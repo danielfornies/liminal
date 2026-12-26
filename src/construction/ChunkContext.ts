@@ -45,9 +45,11 @@ import type { WallBand } from './perimeter';
 import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
 import {
+    type BaredGround,
     type FlatArea,
     groundHeight,
     levelledAmong,
+    type Pond,
     type Relief,
     standingWaterOf,
     type TerrainShape,
@@ -770,6 +772,16 @@ export class ChunkContext {
     /** Raises and sinks the open ground by `relief`. Call it before anything is set down on it. */
     shapeGround(relief: Relief): void {
         this.terrain = { ...this.terrain, relief };
+    }
+
+    /** Takes the turf off part of the open ground, down to another soil. */
+    bareGround(bared: BaredGround): void {
+        this.terrain = { ...this.terrain, bared };
+    }
+
+    /** Fills a hollow of the open ground with still water, to wade through. */
+    fillHollow(pond: Pond): void {
+        this.terrain = { ...this.terrain, pond };
     }
 
     /**

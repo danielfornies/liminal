@@ -120,6 +120,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A herd that was crossing in single file, the last of it rearing and only a muzzle left of the first; someone still
     hauling on the rope of a horse that stopped; a crowd half under, all of them turned to the one tree that stands.
   - A causeway of planks gone down in the mud; rows of posts, one for each of those it took; a tortoise as big as a hill.
+  - Three rooms where it is not all mud (`swampWilds.ts`): a bed of dead reeds taller than anyone with lanes of black water
+    through it, the one dry place in the swamp with nothing on it, and a farmhouse gone down to its eaves with a light still in
+    its gable. Reeds are drawn on two cards beside the water and on one behind that, since cards over cards are what they cost.
   - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
     `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
@@ -162,6 +165,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   to stand inside, a scrapyard under its crane, a reactor still burning in its broken hall, tank farms, ponds that
   glow green and wells nodding at nothing. A mountain of plant stands in the open with a way through its foot
   between two furnaces, and a robot as tall as a house kneels in its own scrap.
+  - One yard has no plant in it at all (`slagRidges` in `leftGrounds.ts`): slag tipped in long ridges, all one way over the whole world.
   - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
     (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
@@ -192,9 +196,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
   towards the sun in a place or two, so the sun gets in under the overhangs there (`sunGap`).
-- **Desert** (`desert.ts`): bare dunes, and what the sand has half swallowed. Over the open dunes goes nothing but, now and
-  then, the lamps of a lost road, one to a chunk along a line of the world (`design/worldLines.ts`). Its buildings are in
-  `construction/elements/desertBuildings.ts`:
+- **Desert** (`desert.ts`): **great bare dunes, and one thing at a time a long way from the next.** About 97 chunks in a
+  hundred are `dunes`, with nothing on them. The lie of it is worked out over the whole world in `design/desertland.ts`:
+  - The dunes stand up to 8.5 m high, one behind another across the wind, with a long side, a sharp crest and a slip face.
+    They sink to a level pan round each landmark, so it is come upon from a crest.
+  - Every other room of the desert is a landmark, dealt out to a cell of 5 chunks (`desertRoomAt`): never nearer than 3.5
+    chunks to another, nor beside a hall of stone, and the same one not again for a long way. A weight over 0 only puts a
+    room among them; how large it is changes nothing, and the desert has no quarters.
+  - Now and then the lamps of a lost road go over the dunes in a line, one to a chunk, a stretch at a time
+    (`design/worldLines.ts`).
+  - No oddities (`keptEmpty` in `design/oddities.ts`), but at the end of a dead end. No beasts and no tufts, and a colossal
+    sculpture very rarely.
+
+  Its buildings are in `construction/elements/desertBuildings.ts`:
   - The temple (`obeliskCourt`) has obelisks along the way in, each further gone than the last, a pylon gate
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
   - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
@@ -202,7 +216,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - The house the dunes came into (`sandHouse.ts`) is three painted rooms with their doors in line, after Kolmanskop. Its
     sand is the ground itself, shaped by `duneOver` and brought level under the boards by `levelUnder`.
 
-  Every other place in the desert is one thing in bare sand, with no scrub or rubble set round it:
+  Every other landmark is one thing in bare sand, with no scrub or rubble set round it:
   - Yardangs are keels of rock the wind has carved (`addWindKeel` in `rockProps.ts`), their prows all to one wind across
     a whole stretch, with lanes between them. They stand in for `desertSweep`, whose weight is 0.
   - Cars are planted nose down in a row (`form: 'planted'`), or one alone is going under.
@@ -224,6 +238,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A brook along the floor of each valley, to wade, with a chalk path beside it.
   - Now and then another path, off over the hills.
   - One great tree by itself, very rarely (`loneTree`).
+  - Now and then a shape in the land itself (`downsLandforms.ts`): a long barrow, a ring bank with one way in, a chalk pit bitten
+    out of a hill, a round bowl deep enough to lose the horizon in, a dew pond, a maze cut in the turf. They are made of ground alone
+    (`shapeGround`, `context.fillHollow`, `context.bareGround`), and stand clear of every path and brook (`drySpot`).
   - No oddities (`keptEmpty` in `design/oddities.ts`), but at the end of a dead end. No art, beasts, furniture or flowers.
 - **Corn fields** (`cornfield.ts`, family `land`): corn at the end of its year, over head height, is the wall, under a dim
   grey-green dusk that is often fog. `plantCorn`
@@ -237,6 +254,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     Nothing stands in them.
   - **Lost in the corn** (`cornMaze`): a maze of narrow ways, most of them blind, with now and then a scarecrow at the end of
     one. It has wings of its own (`design/quarters.ts`), so only some of the fields are mazes.
+  - **The cut field** (`cutField` in `cutGrounds.ts`): stubble in rows (`layStubble`) with the corn in a wall round it, and in half of them
+    one dead tree. Cut fields side by side are one field.
 - **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`), and between
   them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
   same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one
@@ -245,6 +264,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   An orchard grows at the bottom of some. **In most wings nobody came back** (`letGo` in `design/groundCover.ts`): long
   grass stands to the waist along the fences, the walls and the path, and thins out over the middle of the lawn. Whatever is
   still walked goes in `context.keptClear`, and the grass leaves it open.
+  Two gardens are made of nothing but how they are cut and fenced (`cutGrounds.ts`): one lawn still mown in stripes with nothing on
+  it, and a garden fenced round inside another, inside another, with a chair in the last.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
@@ -294,7 +315,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys): a walk
   between the tight and the enormous, laid out by `design/blockPlan.ts`. `megablockKit.ts` holds what its rooms
   share: blocks, windows, signs and walkways (`layDecks`). The signs spell nothing: motifs and characters in no
-  alphabet (`construction/AGENTS.md`), a third of them blinking, swapping or failing.
+  alphabet (`construction/AGENTS.md`), a third of them blinking, swapping or failing. Over its open streets stands
+  a city without end (`rendering/cityBeyond.ts`).
+  - Its streets are hung with adverts at three heights: boards square to the front on struts over the pavement, so they
+    face whoever walks along it (`streetBoards`), screens and banners several storeys tall above them (`adverts`), and
+    signs on scaffolds along the roofs (`addBlockRow`);
   - **stacked streets** (`megablockStacks.ts`): shops at the paving and along walkways 4.3 and 8.6 m up, bridges
     across, stairs between them, and ways out beneath the blocks; and a knot of bridges over a crossing, one cut
     slantwise over the rest at the second storey;
@@ -311,8 +336,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
   - roofs planted in ranks with one thing to a stretch of them: antenna masts higher towards the middle, ventilators or
     cooling units (`roofCrops` in `megablock.ts`);
-  - the court inside a block (`megablockCourt.ts`), come into under its flats: front doors and galleries on all four sides
-    in the megastructure's own homes (`dwellingKit.ts`), washing hung across, a square of rain overhead and not one sign;
+  - the court inside a block (`megablockCourt.ts`), come into under its cells: steel doors and galleries on all four sides
+    (`dwellingKit.ts`, in the block's own panels and one neon to a wing), washing hung across, a square of rain overhead and
+    not one sign;
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
     windows go down storey after storey into the rain, neon running down its walls.
   - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and
@@ -347,7 +373,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **The flats** (`flats.ts`, `flatShops.ts`, `flatKit.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
   the night streets, so a walk goes off a street into a building and out on the next one. Tile to the shoulder, damp
   distemper, few lamps, the rain and the city heard through the wall. It stands only in blocks within
-  the streets, the alleys, the neon rain and the waste ground (`precincts.ts`), since it only makes sense with them round it.
+  the streets, the alleys and the waste ground (`precincts.ts`), since it only makes sense with them round it.
   - **No room of it is a hall with something in the middle.** The house is one mass, and `hollowHouse` in `flatKit.ts` hollows
     out of it only what a room needs, with passages a body and a half wide in from each way in, all under one low ceiling. What a
     room is about is built along its walls, wherever nothing opens through them (`buildAlong`).
@@ -382,6 +408,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     rooms on them, four to a floor in papers of their own, with sawn joists where the boards were, a door shut on each landing that
     is gone, and one chimney with a fireplace for every floor. One of the fires, out of reach, is lit. In a low house the
     lamp hangs from the top.
+  - Three rooms hold nothing but how the houses were built (`bareHouses.ts`): one loft over the whole terrace, a chimney and a pane to each
+    house (`sharedLoft`); the stairs of every house side by side, each up to the same shut door (`everyStair`); and four empty
+    rooms with the paper still clean where the pictures and the wardrobe were (`whereTheyHung`).
   - The way down goes to a brick cellar, never more than three storeys, since any deeper its last flight has no headroom.
   - A garden window (`addGardenWindow`) goes only in a wall that gives on a garden (`gardenSides`). A front room that can take none
     has a weak bulb, or it would be black.
@@ -429,14 +458,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a red sign.
   - The stair lattice (`megastructureLattice.ts`) is all stairs to nowhere: flights that end on landings in the air, and
     over them others crossing from wall to wall with lit rails, every third with its steps on the underside.
-  - People live in it, in a quarter of its own (`megastructureStreets.ts`, `megastructureHomes.ts`): a cobbled street
-    under a roof forty metres up, with a way through under the flats to whatever is behind them; a square with one tree and one street
-    lamp; a car deck open to a drop, every car sheeted but the one with its headlamps on; a tower of flats with its front wall gone, one
-    of which can be walked into; and homes bolted up and down a pillar. Its climb is a **street of steps** with a
-    front door every few of them (`steppedStreet`), and its other descent a **well of front doors** (`frontDoorWell`).
-  - `dwellingKit.ts` holds what its homes share: fronts, windows, galleries (`addGalleries`), and a home that can be walked into
-    (`addOpenHome`). Every home of a wing wears one render and one colour of door (`homePaintOf`). One or two lamps are lit
-    in each room, and nothing lies about. The small warm light only tells against the dark, so a new room there keeps the rest unlit.
+  - People live in it, in a quarter of its own (`megastructureStreets.ts`, `megastructureHomes.ts`): a slot of a street
+    under a roof forty metres up, capsules hung out over it and a way through under the cells to whatever is behind them; a
+    square with one tree under one cold lamp; a car deck open to a drop, every car sheeted but the one with its headlamps on;
+    a tower of cells with its front wall gone, one of which can be walked into; and pods bolted up and down a pillar. Its
+    climb is a **street of steps** with a hatch every few of them (`steppedStreet`), and its other descent a **well of
+    hatches** (`frontDoorWell`).
+  - **Whoever lives here lives in the structure, never in a house set into it.** Nothing in it is rendered, papered, boarded
+    or curtained, and no door is a front door. `dwellingKit.ts` holds what its homes share: hatches in deep portals, hooded
+    slits of glass, capsules, galleries behind parapets (`addGalleries`), and a cell that can be walked into (`addOpenHome`).
+    `homeLookOf` takes what they are made of from the finish of the wing they stand in, so they match it by themselves.
+    Inside, bunks, counters and tables are cast where they stand (`props/cellProps.ts`).
+  - One or two of its homes are lit in each room, a line of light down the hatch, and nothing lies about. That light only
+    tells against the dark, so a new room there keeps the rest unlit.
   - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
     street, the catwalk grid, the light well, the colonnade, the stair lattice and the slab stair often cut
     their roofs open (`openOntoStructure`), and the chasm and the catwalk grid often fall away with no bottom
@@ -486,7 +520,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   The open places:
   - **Overgrown park** (`ghostPark.ts`, family `overgrown`, with the forest and the fields): a fair left
     decades ago in pale daylight, shut in by the blocks of the town it was built for, after Pripyat. A rusted wheel with yellow gondolas, dodgems in the leaves under a bare
-    roof, birches grown up through it all (`grownOver`).
+    roof, birches grown up through it all (`grownOver`). In one place the ride itself is gone (`whereARideStood` in
+    `leftGrounds.ts`), and nothing has grown on the round it stood on.
   - **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): at
     dusk, almost every bulb dead. Its rooms: the midway and sideshow alley (a paved lane between stall rows),
     the carousel, tea cups, swing ride, helter-skelter and ring of horses, the big wheel, dodgems, ghost
@@ -517,6 +552,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       under slats, and a walk at the height of the crowns, met only below a door a storey up.
     - In `climateHouses.ts`: a gully of ferns, one row of cacti each taller than the last, the same orchid two hundred times
       turned to look at the one empty pot, and a fig that has filled its house.
+    - In `leftGrounds.ts`: a house dug over in straight ridges from wall to wall, with nothing planted in it.
     - The lily house, the open cage and the glasshouse in a glasshouse are below, among the strange rooms.
   - **Japanese gardens** (`japaneseGarden.ts`, zone `japaneseGarden`): out of doors, each room one thing. A red bridge over a still
     pond, a hall on an island, a pavilion under willows, raked gravel with fifteen stones of which one is always hidden,
@@ -551,7 +587,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     while the crypt, the burnt chapel and the Passion have no window at all. Give a new room its own light there.
   - Two halls hold one thing each (`cathedralHalls.ts`): a drowned nave, its pews in their rows in still black water that
     has the whole floor, candles adrift down the aisle; and a labyrinth, a bare hall with a way of pale stone laid seven
-    times round its floor to one candle.
+    times round its floor to one candle (`shared/labyrinth.ts`, which the turf maze of the downs is cut to as well).
   - Five rooms are grown rather than laid (`cathedralGrown.ts`), after Gaudí's Sagrada Família.
     - The forest of stone: columns that branch from glowing knots into a vault of folded stars, tiers of windows
       round it. Giants stand half in the rock, and bodies have grown into the feet of some trees. Where the world
@@ -576,6 +612,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     basin, in white walls without a window under a roof of sky.
   - The reliquary is made like the inside of its own casket: a round chamber gold to the point of its vault, with no
     window and no lamp but the little gold house in the middle.
+  - The seam of light (`lightSeam.ts`) is a bare white hall without a window, open along one thin straight line over its floor and up
+    its walls, with the gold behind it.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
   sky, gravel paths winding over their tops from every opening to a hub, and white arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
@@ -1017,7 +1055,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
-| Megastructure, lived in | `megastructureStreets.ts`, `megastructureHomes.ts`, with `dwellingKit.ts` for what the homes share | a street under a roof, a square under a slab, a car deck over a drop, a street of steps, a flat with a wall gone, a well of front doors, homes on a pillar |
+| Megastructure, lived in | `megastructureStreets.ts`, `megastructureHomes.ts`, with `dwellingKit.ts` for what the homes share | a street under a roof, a square under a slab, a car deck over a drop, a street of steps, cells with a wall gone, a well of hatches, pods on a pillar |
 | Spa, sauna, service | `spaPlaces.ts`, `spaBaths.ts`, `spaFalls.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a ring of water falling from an eye in the ceiling round a dry stone (`waterCurtain`, `addFallRing`), a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, an onsen whose wash row comes before the water (`addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); six baths of one form each (`spaBaths.ts`): three waters in a line of rooms, a crossing of marble columns with a tall pool in each corner, cold cells lit through their water, one deep round well under a shaft, sixteen small pools like a board with one drained, and ranks of loungers turned to a wall of light; treatment rooms with the same couch in each; five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 
@@ -1500,7 +1538,7 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only
     light let into its underside, and the megastructure **void crossing**, the one shaft with bridges over it, and **well of
-    front doors** (`megastructureHomes.ts`), a home at every turn of its stair (`wellStairTurns`);
+    hatches** (`megastructureHomes.ts`), a hatch at every turn of its stair (`wellStairTurns`);
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
   - the sewers' **drop shaft**;
   - the caves' **sinkhole** and **great pillar** (`cavePillar.ts`), a pillar of flowstone left standing in the hole, the way

@@ -1,18 +1,17 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
-import { offsetPath } from '../../construction/elements/organic';
 import { type Landform, shapeGround } from '../../construction/elements/relief';
 import { addGrassTuft } from '../../construction/props/groundCover';
 import { addWhiteBench } from '../../construction/props/heavenProps';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { type FlowerTuft, flowerAt, flowerTufts } from '../flowerFields';
 import type { Archetype } from './archetype';
 import { isOpenGround } from './heavenFields';
-import { crossingOf, turnsToward } from './recipes';
+import { crossingOf, layEarth, turnsToward } from './recipes';
 
 /** The Flower Hills where somebody has drawn on them: flowers sown in ruled stripes, and a hill cut into a spiral. */
 
@@ -26,15 +25,6 @@ const stripes = { pitch: 3.2, furrow: 0.8, row: 0.4, plant: 0.3, height: [0.4, 0
 const stripeFlower = (seed: number, index: number): FlowerTuft => {
     const order = new SeededRandom(hash(seed, 'bulb fields')).shuffle([...flowerTufts]);
     return order[((index % order.length) + order.length) % order.length];
-};
-
-/** A path of pale earth along `points`, `half` metres either side of them, lying on the ground. */
-const layEarth = (context: ChunkContext, points: readonly Vec2[], half: number): void => {
-    const lifted = ([x, z]: Vec2): Vec3 => [x, context.groundHeight([x, z]) + 0.06, z];
-    // In four strips, so that the ground never comes up through the middle of one.
-    const lines = [1, 0.5, 0, -0.5, -1].map((share) => offsetPath([...points], half * share).map(lifted));
-    for (const [strip, line] of lines.slice(1).entries())
-        context.mesh.strip('heavenPath', lines[strip], line, [0, 1, 0]);
 };
 
 /** Where a way crosses `side` into the room: where the next chunk's does along an open side, or the middle of a doorway. */
@@ -122,7 +112,7 @@ const bulbFields: Archetype = {
                 addGrassTuft(context, random, point, random.range(...height), flower, { cards: 2, width: 0.42 });
             }
         }
-        for (const lane of lanes) layEarth(context, lane, spiral.path + 0.1);
+        for (const lane of lanes) layEarth(context, 'heavenPath', lane, spiral.path + 0.1);
         // Weeded: the wild grass keeps to the furrows.
         for (let stripe = 0; stripe <= size / pitch; stripe++) {
             const middle = stripe * pitch;
@@ -216,9 +206,9 @@ const spiralHill: Archetype = {
             }
         // Mown to the foot, so that the shape of it shows.
         context.keptClear.push(rectAround(center, spiral.foot * 0.86));
-        layEarth(context, climb, spiral.path);
-        layEarth(context, ring, spiral.path);
-        for (const way of ways) layEarth(context, way, spiral.path);
+        layEarth(context, 'heavenPath', climb, spiral.path);
+        layEarth(context, 'heavenPath', ring, spiral.path);
+        for (const way of ways) layEarth(context, 'heavenPath', way, spiral.path);
         addWhiteBench(context, {
             position: center,
             turns: turnsToward([Math.cos(start), Math.sin(start)]),

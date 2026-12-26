@@ -178,6 +178,9 @@ describe('places that stand within another', () => {
 
     test('are great buildings by themselves in the wild, each with a front to show it', () => {
         expect(precinctsOf('desert', 17)).toBeUndefined();
+        expect(precinctsOf('desert', 18)).toBe(precincts.halls);
+        expect(precinctsOf('desert', 23)).toBe(precincts.halls);
+        expect(precinctsOf('desert', 24)).toBe(precincts.loneHalls);
         expect(precinctsOf('winter', 17)).toBe(precincts.bathHouses);
         expect(precinctsOf('winter', 18)).toBe(precincts.outposts);
         expect(precinctsOf('forest', 18)).toBeUndefined();
@@ -186,6 +189,7 @@ describe('places that stand within another', () => {
         expect(precinctsOf('cornfield', 21)).toBe(precincts.farmhouses);
         const wild: Precincts['blocks'] = {
             ...precincts.outposts.blocks,
+            ...precincts.loneHalls.blocks,
             ...precincts.hothouses.blocks,
             ...precincts.strays.blocks,
         };
@@ -217,6 +221,14 @@ describe('places that stand within another', () => {
             expect(held).toContain('flats');
             expect(held.size).toBeGreaterThan(3);
         }
+    });
+
+    test('are never old tenements among the neon rain from the twenty-third edition on, though the streets keep theirs', () => {
+        for (const edition of [19, 20, 21, 22] as const)
+            expect(precinctsOf('megablock', edition)).toBe(precincts.rainHomes);
+        expect(precinctsOf('megablock', 23)).toBe(precincts.rain);
+        expect(precinctsOf('street', 23)).toBe(precincts.streetHomes);
+        expect(precinctsOf('alley', 23)).toBe(precincts.alleyHomes);
     });
 
     test('are flats in the waste ground and houses between the gardens, from the nineteenth edition on', () => {

@@ -7,7 +7,7 @@ import { subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { addFrontDoor, addGalleries, addHomeWindow, type HomePaint, homePaintOf, homeStorey } from './dwellingKit';
+import { addGalleries, addHatch, addSlit, type HomeLook, homeLookOf, homeStorey } from './dwellingKit';
 import { bandRect, faceOfRect, plainWindows, soffitLamp, wall } from './megablockKit';
 import { mouthAcross } from './recipes';
 
@@ -51,7 +51,7 @@ const solidFronts = (side: Side, ways: readonly Rect[], size: number): Vec2[] =>
 };
 
 /** The block's own mass: its foot cut through by the ways, and its storeys whole over them, windows on every side that looks out. */
-const raiseBlock = (context: ChunkContext, ways: readonly Rect[]): void => {
+const raiseBlock = (context: ChunkContext, ways: readonly Rect[], look: HomeLook): void => {
     const { mesh, size, random } = context;
     const { depth, top, way } = block;
     const bands = [
@@ -62,10 +62,10 @@ const raiseBlock = (context: ChunkContext, ways: readonly Rect[]): void => {
     ];
     for (const band of bands) {
         for (const solid of subtractRects(band, ways)) {
-            mesh.box('blockPanel', [solid.x0, 0, solid.z0], [solid.x1, way, solid.z1], ['top', 'bottom']);
+            mesh.box(look.front, [solid.x0, 0, solid.z0], [solid.x1, way, solid.z1], ['top', 'bottom']);
             context.addBoxCollider(solid);
         }
-        mesh.box('blockConcrete', [band.x0, way, band.z0], [band.x1, top, band.z1]);
+        mesh.box(look.mass, [band.x0, way, band.z0], [band.x1, top, band.z1]);
         context.placement.reserve(band);
     }
     for (const side of sides) {
@@ -76,29 +76,30 @@ const raiseBlock = (context: ChunkContext, ways: readonly Rect[]): void => {
     }
 };
 
-/** One side of the court: front doors and a window on the ground wherever no way comes in, and galleries over them to the top. */
-const courtFront = (context: ChunkContext, side: Side, ways: readonly Rect[], paint: HomePaint): void => {
+/** One side of the court: steel doors and a slit of glass on the ground wherever no way comes in, and galleries over them to the top. */
+const courtFront = (context: ChunkContext, side: Side, ways: readonly Rect[], look: HomeLook): void => {
     const { size } = context;
     const face = { side, depth: block.depth - wall };
-    addGalleries(context, face, [block.depth, size - block.depth], [homeStorey, block.top], { paint, lit: 0.22 });
+    addGalleries(context, face, [block.depth, size - block.depth], [homeStorey, block.top], { look, lit: 0.22 });
     for (const [index, [from, to]] of solidFronts(side, ways, size).entries()) {
         const middle = (from + to) / 2;
         const roomy = to - from > 3;
         const door = roomy ? from + 0.8 : middle;
-        addFrontDoor(context, face, [door, 0], { paint: paint.door, light: index === 0 ? 'lamp' : 'dark' });
+        addHatch(context, face, [door, 0], look, index === 0 ? 'lamp' : 'dark');
         if (roomy)
-            addHomeWindow(
+            addSlit(
                 context,
                 face,
                 [door + 1.1, Math.min(to - 0.4, door + 2.9)],
-                [0.95, 2.15],
+                1.3,
+                look,
                 index === 0 ? 'glow' : 'dark',
             );
     }
 };
 
 /**
- * The court inside one of the blocks, come into under its flats: front doors all round it and galleries over them, eleven
+ * The court inside one of the blocks, come into under its cells: steel doors all round it and galleries over them, eleven
  * storeys up to a square of rain, washing hung out across it, and not one sign. The city is only a noise in here.
  */
 const blockCourt: Archetype = {
@@ -110,11 +111,11 @@ const blockCourt: Archetype = {
     build: (context) => {
         const { random, size } = context;
         context.standAlone();
-        const paint = homePaintOf(context);
+        const look = homeLookOf(context);
         const ways = sides.map((side) => wayIn(context, side));
         const all = ways.flat();
-        raiseBlock(context, all);
-        for (const side of sides) courtFront(context, side, all, paint);
+        raiseBlock(context, all, look);
+        for (const side of sides) courtFront(context, side, all, look);
         for (const way of all) soffitLamp(context, [(way.x0 + way.x1) / 2, (way.z0 + way.z1) / 2], block.way, 5);
         const [near, far] = [block.depth, size - block.depth];
         for (let line = 0; line < 4; line++) {

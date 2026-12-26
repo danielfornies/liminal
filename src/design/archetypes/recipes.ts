@@ -2,14 +2,16 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
+import { offsetPath } from '../../construction/elements/organic';
 import { addColumn, type ColumnOptions } from '../../construction/elements/structure';
 import type { PlacementOptions } from '../../construction/Placement';
 import { addPalm } from '../../construction/props/desertProps';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
-import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
+import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import { edgeKey } from '../../world/chunkKeys';
 import { moodOf, tintedTraits } from '../moods';
@@ -748,6 +750,14 @@ export const layTrails = (
         for (const point of points) context.placement.reserveWay(rectAround(point, halfWidth));
         return [{ side, points }];
     });
+};
+
+/** A path of `material` along `points`, `half` metres either side of them, lying on the open ground. */
+export const layEarth = (context: ChunkContext, material: MaterialKey, points: readonly Vec2[], half: number): void => {
+    const lifted = ([x, z]: Vec2): Vec3 => [x, context.groundHeight([x, z]) + 0.06, z];
+    // In four strips, so that the ground never comes up through the middle of one.
+    const lines = [1, 0.5, 0, -0.5, -1].map((share) => offsetPath([...points], half * share).map(lifted));
+    for (const [strip, line] of lines.slice(1).entries()) context.mesh.strip(material, lines[strip], line, [0, 1, 0]);
 };
 
 /** The share of a room's trees that stand bare, dead or dying back, as its mood has it (`blight`). */

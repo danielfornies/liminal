@@ -86,6 +86,12 @@ export type Atmosphere = {
      */
     beyond?: number;
     /**
+     * How much of a city without end stands over the place's roofs, from 0 to 1: towers stacked storey on storey out of
+     * sight, and megablocks whose undersides roof whole districts, all hung with neon (`rendering/cityBeyond.ts`). The
+     * sky still shows between them. Left out, there is none.
+     */
+    cityBeyond?: number;
+    /**
      * How much of a sea of cloud lies over the land below, from 0 to 1: heaped cumulus with flat bases a
      * little above the land, drifting on the wind, the land showing far below through its gaps
      * (`rendering/CloudSea.ts`). Left out, there is none.
@@ -317,6 +323,8 @@ export type ZoneDefinition = {
         amplitude: number;
         /** Set where the ground lies in the long waves of the downs, with their brooks and paths (`design/downland.ts`). */
         wold?: true;
+        /** Set where great dunes stand on it, but for round the landmarks between them (`design/desertland.ts`). */
+        erg?: true;
         /** Set where the ground is swamp: mud and standing water to wade (`design/mire.ts`). */
         mire?: true;
     };

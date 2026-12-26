@@ -19,6 +19,7 @@ import { hasWave } from '../design/coastBays';
 import { coastConfig, coastLand, coastSpan, type SeaProfile, waterlineOf } from '../design/coastLand';
 import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
+import { desertlandConfig } from '../design/desertland';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
@@ -1346,11 +1347,11 @@ export class WorldLayout {
     /** What each corner of a chunk is given of `amount`: the least of the four chunks meeting there, so flat zones stay flat. */
     private leastAtCorners(
         { x, z }: ChunkCoordinates,
-        amount: (terrain: NonNullable<ZoneDefinition['terrain']>) => number,
+        amount: (terrain: NonNullable<ZoneDefinition['terrain']>, chunk: ChunkCoordinates) => number,
     ): CornerAmplitudes {
         const amplitudeOf = (coordinates: ChunkCoordinates) => {
             const { terrain }: ZoneDefinition = zones[this.zoneOf(coordinates)];
-            return terrain ? amount(terrain) : 0;
+            return terrain ? amount(terrain, coordinates) : 0;
         };
         const corner = (cornerX: number, cornerZ: number) =>
             Math.min(
@@ -1404,6 +1405,9 @@ export class WorldLayout {
         return {
             dunes: this.terrainCorners(coordinates),
             wold: this.leastAtCorners(coordinates, ({ wold }) => (wold ? 1 : 0)),
+            erg: this.leastAtCorners(coordinates, ({ erg }, chunk) =>
+                erg && this.chunk(chunk).archetype === desertlandConfig.ground ? 1 : 0,
+            ),
             mire: this.leastAtCorners(coordinates, ({ mire }) => (mire ? 1 : 0)),
             anchors,
             soils: this.soilsAround(coordinates),

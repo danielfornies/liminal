@@ -1,12 +1,13 @@
 import { coastLand, outAt, readCoast } from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
+import { desertlandLift } from '../design/desertland';
 import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
 import { landHeight } from '../design/elevation';
 import { mireGround, mireWater } from '../design/mire';
 import { bedSoil } from '../design/seaFloors';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { closestOnSegment } from '../shared/geometry';
+import { closestOnSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
 import type { CoastGround, CornerAmplitudes, GroundInfo, Soils, StandingWater } from '../types/chunk';
@@ -36,7 +37,17 @@ export type TerrainShape = {
     flatAreas: readonly FlatArea[];
     /** Knolls, hollows and banks of the chunk's own on top of the land (see {@link Relief}); none when left out. */
     relief?: Relief;
+    /** A round of still water of the chunk's own, lying in whatever hollow its relief makes for it. */
+    pond?: Pond;
+    /** Ground of the chunk's own with the turf off it. */
+    bared?: BaredGround;
 };
+
+/** Ground of another kind within `outline`, in chunk metres: a face of chalk on a hill. */
+export type BaredGround = { soil: MaterialKey; outline: readonly Vec2[] };
+
+/** Still water within `radius` of `center`, in chunk metres, its surface `surface` metres above the floor plane. */
+export type Pond = { center: Vec2; radius: number; surface: number };
 
 /**
  * How far the ground rises or sinks at each point of a square grid over the chunk, `reliefSteps` cells each way
@@ -193,6 +204,9 @@ export const soilAt = (shape: TerrainShape, point: Vec2): MaterialKey | undefine
     const soils = ground?.soils;
     if (!soils) return undefined;
 
+    const { bared } = shape;
+    if (bared && pointInPolygon(point, bared.outline)) return bared.soil;
+
     const world: Vec2 = [point[0] + origin[0], point[1] + origin[1]];
     const laid = woldAt(origin, ground, world) > 0.55 && downlandSoil(shape.seed, world);
     if (laid) return laid;
@@ -286,18 +300,20 @@ const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2
 
 /**
  * The world height of the open ground at a world point: the land, bent towards the floors it meets
- * (the further the floor is from the land, the longer the slope to it), with dunes, or the waves and brooks of
- * the downs, on top where nothing holds them down. Every chunk works it out alike, from the anchors around it.
+ * (the further the floor is from the land, the longer the slope to it), with dunes, the great dunes of the desert, or
+ * the waves and brooks of the downs, on top where nothing holds them down. Every chunk works it out alike, from the anchors around it.
  */
 export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
     const { height, free } = settledLand(seed, origin, ground, point);
     const amplitude = betweenCorners(ground.dunes, ...acrossChunk(origin, point));
     const wold = woldAt(origin, ground, point);
+    const erg = shareAt(origin, ground.erg, point);
     const mire = shareAt(origin, ground.mire, point) * free;
     const rolling =
         height +
         (amplitude > 0 ? amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain')) : 0) +
-        (wold > 0 ? wold * free * downlandLift(seed, point) : 0);
+        (wold > 0 ? wold * free * downlandLift(seed, point) : 0) +
+        (erg > 0 ? erg * free * desertlandLift(seed, point) : 0);
     return mire > 0 ? mireGround(seed, point, rolling, mire) : rolling;
 };
 
@@ -305,11 +321,15 @@ export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, poin
 export const isMire = ({ ground }: TerrainShape): boolean => !!ground?.mire.some((share) => share > 0);
 
 /**
- * The height of the water that may lie on the ground at a chunk-local point, from the chunk's floor plane: a swamp's or
- * a brook's. None away from both; where the ground stands higher, it is dry.
+ * The height of the water that may lie on the ground at a chunk-local point, from the chunk's floor plane: its pond's, a
+ * swamp's or a brook's. None away from all of them; where the ground stands higher, it is dry.
  */
-export const landWater = ({ seed, ground, origin, elevation }: TerrainShape, [x, z]: Vec2): number | undefined => {
+export const landWater = (
+    { seed, ground, origin, elevation, pond }: TerrainShape,
+    [x, z]: Vec2,
+): number | undefined => {
     if (!ground) return undefined;
+    if (pond && Math.hypot(x - pond.center[0], z - pond.center[1]) < pond.radius) return pond.surface;
 
     const point: Vec2 = [x + origin[0], z + origin[1]];
     const mire = shareAt(origin, ground.mire, point);

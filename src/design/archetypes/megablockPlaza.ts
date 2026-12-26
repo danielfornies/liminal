@@ -18,6 +18,7 @@ import { plazaAt } from '../blockPlan';
 import type { Archetype } from './archetype';
 import {
     addMass,
+    adverts,
     alongOfRect,
     bigScreen,
     bladeSigns,
@@ -29,6 +30,7 @@ import {
     scatterSigns,
     shopsAlong,
     soffitLamp,
+    streetBoards,
     wallElevations,
     wetStreet,
 } from './megablockKit';
@@ -307,6 +309,8 @@ const towerPlaza: Archetype = {
         scatterSigns(context, walls, random.integer(4, 7), [4.8, 16]);
         bladeSigns(context, walls, random.integer(2, 4));
         scatterSigns(context, faces, 3, [8.6, 20]);
+        streetBoards(context, walls, random.integer(3, 5), 24);
+        adverts(context, walls, 2);
         furnish(context, quarter);
         wetStreet(context, 0, random.integer(5, 8));
     },

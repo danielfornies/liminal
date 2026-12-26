@@ -32,6 +32,7 @@ the save, physics, doors and unease.
 | `fronts.ts` | The fronts of buildings that stand in a place with none of its own, and how high their walls are |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
+| `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
@@ -208,8 +209,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     is climbed indoors. The concrete halls and the white-tiled dream have theirs
     from the nineteenth edition (`lakes`).
   - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
-    bath house stands in the snow, halls of amber stone among the dunes, and a spring open to the sky in the middle of
-    the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
+    bath house stands in the snow, halls of amber stone among the dunes (`halls`), and a spring open to the sky in the
+    middle of the baths. From the twenty-fourth edition the halls in the desert stand a long way apart (`loneHalls`). What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
   - **glasshouses in the forest**, from the nineteenth edition (`hothouses`): a botanical house by itself among the trees,
     evening in all its windows, seen between the trunks from far off.
   - **strays**, from the same edition: a furniture store alone in the corn with a chair alight on its roof, and a block of
@@ -218,6 +219,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     (`streetHomes`, `alleyHomes`, `rainHomes`), more often than anything else there, and as panel blocks by themselves in the
     waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`), so a walk goes in at a
     kitchen door and out into the next garden. Neither is ever a district or a pocket of its own.
+    **Homes are built as the place round them is**: from the twenty-third edition the neon rain has no such flats
+    (`laysTenementsInTheRain`), only those of its own blocks, as the megastructure has its own cells.
   - **yards**, from the twentieth edition: the plainest indoor places come out under the sky, on the deck of a car park,
     behind a club or an arcade, in the garden department of a furniture store, or in a storm channel off the sewers.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
@@ -487,6 +490,9 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   ruins, swing sets) are levelled into the hill. Near a chunk's border the land cannot level all the way, so
   a bank of earth runs from the ground at the edge of a hole down to what fills it (`addHoleBanks` in
   `construction/shell.ts`).
+- **The desert's dunes** (`desertland.ts`) stand on the land in the same way, as tall as houses and sinking to a level pan
+  round each landmark. The workers that draw the ground are not told a world's edition, so nothing the ground is worked
+  out from may go by it.
 - **The swamps are one ground of their own** (`mire.ts`), worked out from the world point alone as the downs are.
   Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
   lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
@@ -993,6 +999,8 @@ side by side belongs together, and another part of the place begins round a corn
   are dealt out over its wings in turn, some wings having none, so no wing has the same one as the wing beside it, and
   they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
   room in the quarter it belongs to.
+- **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
+  (`desertRoomAt` in `desertland.ts`).
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run
   along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next,
   except in the megastructure, which only goes on.

@@ -24,7 +24,7 @@ directory holds the pieces it is made from.
 | `props/dreamer/` | The statue of the dreamer: its poses, hands, head and clothes (below) |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
-| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), and the mud and water of the swamps (`design/mire.ts`) |
+| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), the great dunes of the desert (`design/desertland.ts`), and the mud and water of the swamps (`design/mire.ts`). A room may stand water in a hollow it shaped (`context.fillHollow`) or strip the ground to a soil of its own within an outline (`context.bareGround`) |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others |
 | `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
@@ -268,6 +268,7 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   manifolds, cabinets or a blower), solid to the way beside it, to build a warren out of machines.
 - `props/tenementProps.ts`: what a block of flats shares: the lift in its cage, letter boxes, a pram, the corner shop's shelves,
   chillers, counter and strip curtain, a drum of washing still turning, and the sash windows of the light court.
+- `props/cellProps.ts`: what a cell of the megastructure is lived in with, cast in its concrete: a bunk, a counter, a table for two.
 - `props/houseProps.ts`: what only the empty houses have: a stone sink on brick piers.
 - `props/assemblyProps.ts`: `addAssemblyLine` runs unfinished machines along a belt between hoods and a press, and
   `addOverheadLine` carries more of them by overhead. `drawLineShafts` and `gearTrain` in `machineProps.ts` turn under a roof.
@@ -328,7 +329,11 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `slab` (the neon rain): the megacity's blocks (`slabFacades.ts`), after the tong lau of Hong Kong: an arcade
   of pilotis and roller shutters at the foot, then storeys 3.1 m apart, each marked by a slab edge, with
   grilled windows, caged balconies, grids of air-conditioning units and laundry poles. Bays stand a little
-  proud of one another and drainpipes run down the joints. `addWindowRows` draws the same front on the blocks
+  proud of one another and drainpipes run down the joints. Some blocks are of another order (`slabOrders.ts`, `orderOdds`):
+  capsules bolted on with a round window each, storeys that step out as they climb, or a front worn inside out, with
+  its lift, ducts and braces on the street. Whatever stands proud keeps within `slabReach`.
+  The arcade (`slabArcade.ts`) has open shops with their goods lit, stair doors with rows of bells, niches of vending
+  machines and shutters, a lit fascia over each, and bills, meters and lamps on its pilotis. `addWindowRows` draws the same front on the blocks
   the rooms build inside a chunk.
   The rooms of the neon rain put up blocks of their own as well (`archetypes/megablockKit.ts`), with small shops
   at their feet (`props/shopFronts.ts`). A room that covers a side with them adds it to `context.builtOver`, and
@@ -383,8 +388,9 @@ store's, a lit fanlight over the door of the flats, by night and in the waste gr
 
 The player's home has an outside only over the clouds, and draws it itself (`elements/skyGallery.ts`): a long low white
 gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on
-earth it is of black rock and its arches are pointed. The sky beside it raises no wall there (`isAloftEdge`). It says
-nothing of the home inside, and must not come to look like a house: nobody is shown where the player lives.
+earth it is of black rock and its arches are pointed. The sky beside it raises no wall there (`isAloftEdge`), nor
+on a closed side whose neighbour lies far below, where the wall would hang in the air. The gallery says nothing of the
+home inside, and must not come to look like a house: nobody is shown where the player lives.
 
 The souk's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and

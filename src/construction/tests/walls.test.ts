@@ -1,13 +1,13 @@
 import { parseSteps } from '../../design/dreamSteps';
 import { isLand } from '../../design/elevation';
 import { worldConfig } from '../../design/worldConfig';
-import { sides } from '../../types/world';
+import { type ChunkCoordinates, sides } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { WorldPhysics } from '../../world/WorldPhysics';
 import { emptySave } from '../../world/worldSave';
 import { assembleChunk } from '../buildChunk';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
-import { wallSegments } from '../walls';
+import { isAloftEdge, wallSegments } from '../walls';
 
 describe('wallSegments', () => {
     test('a solid wall is one full-height segment', () => {
@@ -57,5 +57,33 @@ describe('an opening between two stretches of open ground', () => {
         }
         expect(openings).toBeGreaterThan(10);
         expect([...new Set(steps)]).toEqual([]);
+    });
+});
+
+describe('a chunk hanging in the air', () => {
+    const { chunkSize: size } = worldConfig;
+    const steps = parseSteps('skyway,office').steps;
+    const layout = new WorldLayout(8, { ...emptySave(), steps });
+    const rooms: ChunkCoordinates[] = Array.from({ length: 21 * 21 }, (_, index) => ({
+        x: (index % 21) - 15,
+        z: Math.floor(index / 21) - 15,
+    }));
+
+    test('raises no wall towards a place shut off far below it, and one towards a place beside it', () => {
+        const raised = rooms.flatMap((room) => {
+            const info = layout.plannedInfo(room);
+            if (!info.zone.aloft) return [];
+
+            const owner = { info, isOutdoor: true, ceilingHeight: 3.2, size, groundHeight: () => 0 };
+            return sides
+                .filter((side) => info.edges[side].shape.kind === 'wall' && info.edges[side].neighbor.zone === 'office')
+                .map((side) => ({ rise: info.edges[side].rise, isRaised: !isAloftEdge(owner, side) }));
+        });
+        const farBelow = raised.filter(({ rise }) => rise < -12);
+        const beside = raised.filter(({ rise }) => Math.abs(rise) < 3);
+        expect(farBelow.length).toBeGreaterThan(3);
+        expect(beside.length).toBeGreaterThan(0);
+        expect(farBelow.filter(({ isRaised }) => isRaised)).toEqual([]);
+        expect(beside.filter(({ isRaised }) => !isRaised)).toEqual([]);
     });
 });

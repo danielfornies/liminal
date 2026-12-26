@@ -3,6 +3,7 @@ import { offsetPath } from '../../construction/elements/organic';
 import { addRockPool } from '../../construction/elements/rock';
 import { addPointedArcade } from '../../construction/elements/sacred';
 import { addFloatingCandle, addNavePew, addPaschalCandle } from '../../construction/props/sacredProps';
+import { labyrinthWay } from '../../shared/labyrinth';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { churchGlassOf } from '../churchGlass';
@@ -103,39 +104,6 @@ const drownedNave: Archetype = {
 const labyrinth = { radius: 6.3, pitch: 0.73, band: 0.42, heart: 1.15 } as const;
 
 /**
- * The seven rounds of the way in the order it walks them, 1 the outermost, and how far off the axis it leaves one for the next:
- * the old Cretan pattern, in which no two turnings cross.
- */
-const [inner, outer] = [labyrinth.pitch / 2, labyrinth.pitch * 1.5];
-const rounds: readonly { round: number; from: number; to: number }[] = [
-    { round: 3, from: -inner, to: outer },
-    { round: 2, from: outer, to: -outer },
-    { round: 1, from: -outer, to: inner },
-    { round: 4, from: inner, to: -inner },
-    { round: 7, from: -inner, to: outer },
-    { round: 6, from: outer, to: -outer },
-    { round: 5, from: -outer, to: inner },
-];
-
-/** The way through the labyrinth about its heart, in from its mouth: `[off the axis, out along it]`. */
-const labyrinthWay = (): Vec2[] => {
-    const steps = 56;
-    const way: Vec2[] = [[-inner, labyrinth.radius + 0.1]];
-    for (const { round, from, to } of rounds) {
-        const radius = labyrinth.radius - (round - 0.5) * labyrinth.pitch;
-        // The long way round, from one side of the axis to the other.
-        const angle = (offset: number) => (Math.asin(offset / radius) + Math.PI * 2) % (Math.PI * 2);
-        const [start, end] = [angle(from), angle(to)];
-        for (let step = 0; step <= steps; step++) {
-            const at = start + ((end - start) * step) / steps;
-            way.push([Math.sin(at) * radius, Math.cos(at) * radius]);
-        }
-    }
-    way.push([inner, labyrinth.heart * 0.8]);
-    return way;
-};
-
-/**
  * A labyrinth: the emptiest hall in the church. A single way in pale stone winds seven times round the dark floor to its heart,
  * where one candle burns; there is nothing to stop anyone walking straight across it.
  */
@@ -155,7 +123,7 @@ const labyrinthFloor: Archetype = {
         context.placement.reserve(rectAround(centre, labyrinth.radius));
         mesh.disc(dark, centre, [0, labyrinth.radius], 0.008);
         mesh.disc(pale, centre, [0, labyrinth.heart], 0.014);
-        const way = labyrinthWay().map(([off, out]) => frame.point(size / 2 + out * toward, size / 2 + off));
+        const way = labyrinthWay(labyrinth).map(([off, out]) => frame.point(size / 2 + out * toward, size / 2 + off));
         const edge = (side: number): Vec3[] =>
             offsetPath(way, (side * labyrinth.band) / 2).map(([x, z]) => [x, 0.014, z]);
         mesh.strip(pale, edge(1), edge(-1), [0, 1, 0]);

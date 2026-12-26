@@ -186,6 +186,9 @@ export const moodConfig = {
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
         serene: [
+            'dewPond',
+            'greenBowl',
+            'lightSeam',
             'labyrinthFloor',
             'emberMound',
             'greatHarp',
@@ -265,6 +268,8 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'turfMaze',
+            'earthRing',
             'flatOverTheDrop',
             'pillarHomes',
             'sameHouse',
@@ -325,6 +330,11 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'slagRidges',
+            'cutField',
+            'barrow',
+            'reedBed',
+            'dryPlace',
             'flatOverTheDrop',
             'slabSquare',
             'columbarium',
@@ -357,6 +367,10 @@ export const moodConfig = {
             'playingField',
         ],
         lonely: [
+            'whereARideStood',
+            'mownLawn',
+            'everyStair',
+            'sunkHouse',
             'roofedStreet',
             'steppedStreet',
             'slabSquare',
@@ -397,6 +411,9 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'fallowHouse',
+            'whereTheyHung',
+            'sharedLoft',
             'blockCourt',
             'openToSky',
             'sameHouse',
@@ -439,6 +456,7 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'gardenInGarden',
             'deckOverTheDrop',
             'frontDoorWell',
             'pillarHomes',

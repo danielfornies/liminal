@@ -79,9 +79,11 @@ export const channels = {
     gold: afterParticles + 24,
     /** How thickly the air catches the sun (`Atmosphere.sunShafts`). CPU only: the eye sees it. */
     sunShafts: afterParticles + 25,
+    /** How much of a city without end stands over the roofs (`Atmosphere.cityBeyond`). Sky map only. */
+    cityBeyond: afterParticles + 26,
 } as const;
 
-export const vectorLength = channels.sunShafts + 1;
+export const vectorLength = channels.cityBeyond + 1;
 /** Enough layers for every particle kind, the wind, the open sky, the smog, the snow and the sea, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.sea + 1) / 4);
 
@@ -123,6 +125,7 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;
     vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');
     vector[channels.beyond] = atmosphere.beyond ?? 0;
+    vector[channels.cityBeyond] = atmosphere.cityBeyond ?? 0;
     vector[channels.cloudSea] = atmosphere.cloudSea ?? 0;
     vector[channels.landFall] = aloft?.depth ?? 0;
     vector[channels.aurora] = atmosphere.aurora ?? 0;

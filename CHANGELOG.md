@@ -2,6 +2,63 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, less
+
+You will find these in places you have not been yet.
+
+- There is more to come upon now, and hardly anything in it. The green downs have been dug, ringed and cut into mazes by people who did not say why.
+- One of the back gardens is still mown. Nobody has seen who does it. In another, somebody has built a fence around a fence around a fence.
+- The empty houses have a loft in common, and all their stairs in one room. Where the pictures hung, the wallpaper is still clean.
+- There are reeds in the swamp, taller than you, and one dry place. There is also a house, from the eaves up. The light is on.
+- Some of the corn has been harvested. A ride has gone from the overgrown park, and nothing has grown where it stood.
+- A white hall in the golden spires has come open along one line. This is considered normal. Do not try to close it.
+
+## 26 December 2026, no outlines
+
+This applies to every dream, including the one you are in.
+
+- From hell on earth, and from heaven, thin lines could be seen in the clouds, in the shape of roofs. There are no roofs. The lines have been told.
+
+## 26 December 2026, further up
+
+This applies to every dream, including the one you are in. Streets you have already walked may have new tenants.
+
+- In the neon rain, the buildings used to stop. They have been asked to continue. Nobody has found the top, though somebody up there has left the lights on.
+- In some districts there is no sky, only the underside of something larger. It has windows. Please do not wave.
+- There are more signs, near and far. They still say nothing, but they now say it facing you.
+- A few shops have opened. You may look at the goods.
+
+## 26 December 2026, seen from a plane
+
+This applies to every dream, including the one you are in.
+
+- The clouds under heaven, and under hell on earth, have opened again. Through them you can see hills, lakes and a mountain or two, all very far away.
+- None of it is where you are going. It is only what is down there while you are up here.
+
+## 26 December 2026, the desert, tidied
+
+- Somebody has cleared the desert. The motels no longer stand next to one another, and neither do the temples. There is one of anything, and then there is sand.
+- The dunes are as tall as houses now. What you are looking for is behind the next one, or it isn't.
+- The sand has settled differently in places you have already been. The buildings are where you left them. Some of the smaller things have wandered off.
+- In dreams you have not started yet, the great stone halls are further apart. You may cross the whole desert and not meet one. This is considered normal.
+
+## 26 December 2026, nothing down there
+
+This applies to every dream, including the one you are in.
+
+- From heaven, and from hell on earth, you could look down and see the roofs of offices and car parks. The clouds have closed over them. There is nothing down there until you go down there.
+- Some walls that hung in the sky, holding up nothing, have been taken away.
+
+## 26 December 2026, someone turned it off
+
+This applies to every dream, including the one you are in. Rooms you have already seen may have been redecorated.
+
+- The megastructure no longer sounds as if someone, somewhere in it, is drying their hair. It rumbles now and then, and in between it is quiet.
+- Draughts under every other roof come and go as well. Most of the time there is none. That is not the same as nobody.
+- Whoever lives in the megastructure has given up the curtains, the wallpaper and the painted front door. They live in the concrete now, behind a hatch, and they left a light on.
+- The court inside the neon blocks has steel doors to match.
+- In dreams you have not started yet, the old tiled flats have moved out of the neon rain. You will still find them behind the night streets.
+
 ## 26 December 2026, a lighter step
 
 This applies to every dream, including the one you are in.
