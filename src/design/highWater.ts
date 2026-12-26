@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../construction/ChunkContext';
-import { addDrift, addPuddle } from '../construction/elements/puddles';
+import { addDrift } from '../construction/elements/puddles';
 import { placementOn, wallFacesOf } from '../construction/elements/wallFace';
 import { layStain, type StainMark, type StainRun, type WallSite } from '../construction/elements/wallWorks';
 import { addStrandedChair } from '../construction/props/classroomProps';
@@ -23,14 +23,16 @@ import { zones } from './zones';
  * - `rooms` is over how many chunks of the walk it is found, from the first room under a roof on.
  * - `heights` is how high it stands, in metres: at the knee of someone who faced the dream, overhead of anyone else, and near the
  *   ceiling, and wet, for someone who fled.
- * - `sand` is how many drifts of it lie in a room, and `chair` the odds of a chair left where the water put it down.
+ * - `sand` is how many drifts of it lie in the corners of a room, and `sandy` the odds of any: each is a draw in every room in
+ *   sight. `chair` is the odds of a chair left where the water put it down, always in sand.
  */
 export const highWaterConfig = {
     rooms: 7,
     heights: { low: 0.55, over: 2.05, wet: 2.4 },
     sand: [2, 4],
+    sandy: 0.5,
     chair: 0.45,
-} as const satisfies { rooms: number; heights: Record<HighWater, number>; sand: Vec2; chair: number };
+} as const satisfies { rooms: number; heights: Record<HighWater, number>; sand: Vec2; sandy: number; chair: number };
 
 /** How the water left its line for someone the last shore answered so. */
 export const highWaterOf = (answer: WaveAnswer | undefined): HighWater =>
@@ -62,7 +64,7 @@ const silt: readonly StainMark[] = [
 ];
 
 /** How far under the line its runs go, in steps, so that a rail or a desk in the way of one step leaves the others. */
-const steps = [0.22, 0.45, 0.8, 1.2, 1.6, 2, 2.35] as const;
+const steps = [0.22, 0.45, 0.8, 1.2, 1.6] as const;
 
 /** Silt run down the wall as far as `deep` metres under the line, thinning out from `cover`, fastest at first. */
 const runsDown = (cover: number, deep: number): readonly (readonly StainMark[])[] =>
@@ -119,7 +121,7 @@ const layers: Record<
             { material: 'seaSalt', marks: saltBelow },
         ],
     },
-    wet: { silt: 'seaStainWet', runs: runsDown(0.5, 2.8), over: [] },
+    wet: { silt: 'seaStainWet', runs: runsDown(0.5, 1.6), over: [] },
 };
 
 /** Less wall than this, in metres, shows no line: a scrap of it would look like dirt. */
@@ -144,10 +146,11 @@ const bareCorners = (context: ChunkContext): Vec2[] => {
     return corners.filter((at) => context.isClear(rectAround(at, chairReach)));
 };
 
-/** Sand lying at `at`, and water still standing in it where it is `wet`. */
+/** Sand lying at `at`, and the floor still dark and shining with water round it where it `isWet`. No water stands there: its shader costs too much. */
 const layDrift = (context: ChunkContext, at: Vec2, isWet: boolean, random: SeededRandom): void => {
-    addDrift(context, at, [random.range(1, 1.5), random.range(0.8, 1.3)], 'beachSand', 0.012);
-    if (isWet) addPuddle(context, at, [random.range(0.3, 0.5), random.range(0.25, 0.4)], { height: 0.016 });
+    const radii: Vec2 = [random.range(1, 1.5), random.range(0.8, 1.3)];
+    if (isWet) addDrift(context, at, [radii[0] + 0.6, radii[1] + 0.6], 'seaStainWet', 0.006);
+    addDrift(context, at, radii, 'beachSand', 0.012);
 };
 
 /** A chair on its back by one of the walls the line runs along, if there is floor for it, and sand round it. */
@@ -194,7 +197,7 @@ export const leaveHighWater = (context: ChunkContext): void => {
 
         const isWet = highWater === 'wet';
         const floor = stream('floor');
-        const drifts = floor.integer(...highWaterConfig.sand);
+        const drifts = floor.chance(highWaterConfig.sandy) ? floor.integer(...highWaterConfig.sand) : 0;
         for (const at of floor.shuffle(bareCorners(context)).slice(0, drifts)) layDrift(context, at, isWet, floor);
         const chair = stream('chair');
         if (chair.chance(highWaterConfig.chair)) strandChair(context, run, isWet, chair);

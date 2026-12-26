@@ -440,7 +440,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - The answer is settled with the bay's mood, as they first come near, and kept in the save (`waveAnswer`).
   - Nothing says any of this. `?zone=sea&wave=1` with `?dreamer=facing` or `?dreamer=fleeing` shows each.
 - **It has already been here** (`highWater.ts`). In the first rooms under a roof past the last shore, a line runs round the
-  walls at one height, with sand in the corners and now and then a chair on its back where the water put it down.
+  walls at one height, with sand in the corners of some and now and then a chair on its back where the water put it down.
   - **The answer sets the line.** For someone who faced the dream it is at the knee, dry, with moss and seedlings along it. For
     someone who fled it is near the ceiling, and still wet. For anyone else it is overhead, crusted with salt.
   - **Only someone who saw the wave finds it**, over `rooms` chunks of the walk from the first such room built
