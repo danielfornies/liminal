@@ -19,6 +19,11 @@ This applies to dreams you have not started yet. The old ones stay how you left 
 - Not every square in the rain has a tower over it any more. One goes down instead, twenty steps on every side, to a floor with nothing on it. You are welcome to stand there.
 - Another has been left empty, except for a ring of light the size of a house. It is not advertising anything. It has been checked.
 
+## 26 December 2026, mind the step
+
+- The machines in the works have never been shown how stairs are done. They take them slowly, miss one, go down on their knees and think about it. You have a railing. Use it.
+- The mud in the Swamps of Sadness no longer sparkles. It was not that sort of mud.
+
 ## 26 December 2026, still coming
 
 - The wave on the horizon has been moved further away, and made larger, so that it looks the same size. This was not done to reassure you.

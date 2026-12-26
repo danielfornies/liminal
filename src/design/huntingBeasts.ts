@@ -51,6 +51,13 @@ type BeastKind = {
      */
     catches?: { every: Vec2; seconds: number; pace: number; gathers: number };
     /**
+     * It is no good on stairs, up or down: it goes at `pace` there, and thrown forward onto them it loses its speed by
+     * `slows` metres a second every second. Every `every` seconds on them it misses its footing, goes down onto its knees
+     * in `falls` seconds and has to get up again. It treats ground as stairs from the second of `slopes` on, in radians,
+     * and as level up to the first.
+     */
+    stumbles?: { pace: number; slows: number; every: Vec2; falls: number; slopes: Vec2 };
+    /**
      * Others of its kind that lie about get up too once it is after the player: up to `most` of them, one every `every`
      * seconds, from `from` to `to` metres off. Each keeps `apart` metres behind the one before it.
      */
@@ -94,6 +101,7 @@ export const beasts: Record<Beast, BeastKind> = {
         pace: 0.95,
         wrecked: { rises: 4.2, lasts: 150, falls: 1.3, turns: 0.95 },
         catches: { every: [8, 15], seconds: 1.3, pace: 2.5, gathers: 4 },
+        stumbles: { pace: 0.45, slows: 6, every: [2.5, 5], falls: 0.45, slopes: [0.12, 0.3] },
         joined: { most: 2, every: [9, 16], from: 5, to: 28, apart: 1.3 },
     },
 };
@@ -244,6 +252,8 @@ export type HuntMeeting = {
     pace?: number;
     /** How fast it gathers speed, in metres a second every second, where not as usual. */
     gathers?: number;
+    /** How fast it loses speed, likewise. */
+    slows?: number;
     lasts?: number;
 };
 
@@ -267,8 +277,8 @@ const wantedSpeed = ({ distance, seen, playerSpeed, eagerness }: HuntMeeting): n
 /** Moves the hunt of one that nothing stops on by a frame. It slips away only where nobody sees it go. */
 const comeOn = (before: Hunt, meeting: HuntMeeting, pace: number): Hunt => {
     const { deltaSeconds, distance, seen, barred, reaches, lasts = Number.POSITIVE_INFINITY } = meeting;
-    const { slows, reach, patience, lost } = huntConfig;
-    const { gathers = huntConfig.gathers } = meeting;
+    const { reach, patience, lost } = huntConfig;
+    const { gathers = huntConfig.gathers, slows = huntConfig.slows } = meeting;
     const speed = barred ? 0 : clamp(pace, before.speed - slows * deltaSeconds, before.speed + gathers * deltaSeconds);
     const waitedFor = barred ? before.waitedFor + deltaSeconds : 0;
     const hunt = { ...before, speed, waitedFor, seconds: before.seconds + deltaSeconds };
@@ -305,8 +315,8 @@ export const advanceHunt = (before: Hunt, meeting: HuntMeeting): Hunt => {
     return distance > lost ? { ...hunt, state: 'lost' } : hunt;
 };
 
-/** What a beast cries at: getting to its feet, standing on them, its motor catching, breaking down. */
-export type BeastCry = 'rouses' | 'stands' | 'catches' | 'falls';
+/** What a beast cries at: getting to its feet, standing on them, its motor catching, missing a stair, breaking down. */
+export type BeastCry = 'rouses' | 'stands' | 'catches' | 'stumbles' | 'falls';
 
 /** How brightly its eyes burn, from 0 to 1: they gutter out as it is stared to stone. */
 export const eyesOf = ({ state, watchedFor }: Hunt): number =>

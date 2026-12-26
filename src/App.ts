@@ -268,7 +268,7 @@ const bedroomClock = inChunk(bedroomConfig.chunk, alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
 const houseWindowsInWorld: Vec2[] = houseWindows.map((window) => inChunk(bedroomConfig.house, window));
 /** Seconds the lamps round a wreck sag and stutter at each of its cries. */
-const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, falls: 0.9 };
+const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, stumbles: 0.4, falls: 0.9 };
 /** How near its open front door someone awake at home goes out through it, in metres. */
 const goesOutWithin = 0.8;
 /** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
