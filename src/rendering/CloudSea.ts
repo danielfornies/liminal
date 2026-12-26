@@ -51,6 +51,12 @@ import { lightningColor } from './weather/weatherAir';
  *   `thickness` of a sheet that rises and falls every `scale`, `thin` beside the sea, and gone past `reach`.
  * - `extinction` is how much light a metre of its thickest cloud stops. Nearer the eye than `clearAround`
  *   it thins away, so someone walking through it sees the way at their feet and mist round it.
+ * - To an eye `aloft`, between these heights over the land, it closes over the places beside it too, whatever stands
+ *   there: `lift` metres higher than out in the sea, with `cover` more of the sky filled, its heaps at least as tall
+ *   as in a `region` so high, and slopes down into the sea over `slope` of
+ *   the way to the eye, so it never ends in a cliff. What still stands out of it pales into the haze between the distances `lost`, but for
+ *   `kept` of it, while out in the sea the ways and slides `under` the eye by as much
+ *   are only `veiled`.
  * - It is marched out to `reach`, and drifts `windMeters` for each unit the sky's clouds drift
  *   (`u_cloudDrift`), reshaping `churn` times as fast as they do.
  */
@@ -65,6 +71,17 @@ export const cloudSeaConfig = {
     banks: { heights: [-6, 62], thickness: 9, scale: 420, thin: 0.16, reach: 420 },
     extinction: 0.6,
     clearAround: 12,
+    beside: {
+        aloft: [12, 34],
+        lift: 24,
+        cover: 0.5,
+        region: 0.52,
+        slope: 0.35,
+        lost: [12, 48],
+        kept: 0.03,
+        under: [8, 34],
+        veiled: 0.35,
+    },
     reach: 1600,
     windMeters: 160,
     churn: 0.16,
@@ -218,9 +235,18 @@ export class CloudSea {
                     const start = interleavedGradientNoise(screenCoordinate.xy);
                     const before = this.march(eye, direction, span, cloudSeaConfig.stepsToGlass, start);
                     const beyond = max(cloud.sub(before.light), 0).add(hazeBehind.mul(clear)).mul(glass);
-                    result.assign(vec4(before.light.add(reflected.mul(before.transmittance)).add(beyond), 1));
+                    const through = before.light.add(reflected.mul(before.transmittance)).add(beyond);
+                    // Open water writes no depth, and hides far more of the sky than glass does: it lies down at the land.
+                    const down = eye.y.sub(skyAir(shared, eye.xz, 3).b).div(max(direction.y.negate(), 0.02));
+                    const water = distance.lessThanEqual(0).and(direction.y.lessThan(0)).and(glass.lessThan(0.5));
+                    const off = select(water, max(down, 0), distance).toVar();
+                    // It is lost in the haze as all else beside the sea is.
+                    const lost = this.lostBeside(eye, eye.add(direction.mul(off)), off);
+                    result.assign(vec4(mix(through, cloud.add(hazeBehind.mul(clear)), lost), 1));
                 }).Else(() => {
-                    result.assign(vec4(cloud.add(result.rgb.mul(clear)), 1));
+                    // An edge too thin for the half-size veil is lost here, or it would draw a line across the cloud.
+                    const kept = this.lostBeside(eye, eye.add(direction.mul(reach)), reach).oneMinus();
+                    result.assign(vec4(cloud.add(result.rgb.mul(min(clear, select(open, 1, kept)))), 1));
                 });
             });
             return result;
@@ -244,8 +270,18 @@ export class CloudSea {
                     seen.assign(below.seen);
                     surface.assign(select(below.seen.greaterThan(0), below.distance, surface));
                 });
+                // The cloud beyond what is lost in it shows in its place, or it would stand there as a flat shape.
+                const lost = float(0).toVar();
+                If(open.not(), () => {
+                    lost.assign(this.lostBeside(eye, eye.add(direction.mul(reach)), reach));
+                    surface.assign(mix(reach, cloudSeaConfig.reach, lost.mul(lost)));
+                });
                 const span = this.spanThroughDeck(eye, direction, surface);
                 const { light, transmittance } = this.march(eye, direction, span, this.steps, startOfMarch());
+                If(lost.greaterThan(0), () => {
+                    light.addAssign(skyAir(shared, eye.xz, 0).rgb.mul(transmittance).mul(lost));
+                    transmittance.mulAssign(lost.oneMinus());
+                });
                 // Under thick cloud the land's colour is not worked out.
                 If(seen.greaterThan(0).and(transmittance.greaterThan(0.01)), () => {
                     const colour = this.land.colourAt(eye, direction, surface, this.lightAt(eye), (point) =>
@@ -257,6 +293,26 @@ export class CloudSea {
             });
             return result;
         })();
+    }
+
+    /** How far the eye has climbed over the land out on the ways of the sea, from 0 on the ground to 1 (`beside`). */
+    private aloftAt(eye: Node<'vec3'>): Node<'float'> {
+        const [from, to] = cloudSeaConfig.beside.aloft;
+        const air = skyAir(this.shared, eye.xz, 3).toVar();
+        return smoothstep(from, to, eye.y.sub(air.b)).mul(smoothstep(0.2, 0.6, air.g));
+    }
+
+    /** How much of a solid thing at `point`, `distance` from an eye up on the ways, is lost in the haze beside the sea. */
+    private lostBeside(eye: Node<'vec3'>, point: Node<'vec3'>, distance: Node<'float'>): Node<'float'> {
+        const { lost, kept, under, veiled } = cloudSeaConfig.beside;
+        const sea = skyAir(this.shared, point.xz, 3).g.toVar();
+        const below = smoothstep(under[0], under[1], eye.y.sub(point.y)).toVar();
+        // At the edge of the sea the ways still show, and only what lies under them is lost.
+        const beside = max(smoothstep(0.15, 0.7, sea).oneMinus(), smoothstep(0.3, 0.8, sea).oneMinus().mul(below));
+        return max(beside, below.mul(veiled))
+            .mul(smoothstep(lost[0], lost[1], distance))
+            .mul(this.aloftAt(eye))
+            .mul(1 - kept);
     }
 
     /** The light of the sky where the eye is: its haze, its zenith and its sun. */
@@ -386,9 +442,9 @@ export class CloudSea {
         };
     }
 
-    /** How the sea lies at `xz`, worked out from the air and the noise. */
-    private lieAt(xz: Node<'vec2'>): SeaLie {
-        const { regions, scale, coverage } = cloudSeaConfig;
+    /** How the sea lies at `xz`, worked out from the air and the noise, to an eye as far `aloft` as given (`beside`). */
+    private lieAt(xz: Node<'vec2'>, aloft: Node<'float'> = float(0), eye: Node<'vec2'> = xz): SeaLie {
+        const { regions, scale, coverage, beside } = cloudSeaConfig;
         const air = skyAir(this.shared, xz, 3).toVar();
         const point = vec3(xz.x, 0, xz.y);
         const broadAt = this.broadNoise(point, this.driftAt(point));
@@ -396,7 +452,24 @@ export class CloudSea {
             .sub(0.5)
             .mul(0.9)
             .add(coverage);
-        return { land: air.b, sea: air.g, region: broadAt(regions, 0.9, 0.17, 0.35).toVar(), cover: cover.toVar() };
+        const spread = length(xz.sub(eye)).mul(beside.slope).toVar();
+        const around = (
+            [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+            ] as const
+        ).map(([x, z]) => skyAir(this.shared, xz.add(vec2(x, z).mul(spread)), 3).g);
+        const sea = around.reduce<Node<'float'>>((sum, each) => sum.add(each), air.g).div(around.length + 1);
+        const closed = smoothstep(0.1, 0.95, sea).oneMinus().mul(aloft).toVar();
+        const region = broadAt(regions, 0.9, 0.17, 0.35).toVar();
+        return {
+            land: air.b.add(closed.mul(beside.lift)),
+            sea: max(air.g, aloft),
+            region: mix(region, max(region, beside.region), closed).toVar(),
+            cover: cover.add(closed.mul(beside.cover)).toVar(),
+        };
     }
 
     /** The corner of the map of how the sea lies round `eye`, which moves a whole texel at a time so it never crawls. */
@@ -410,7 +483,7 @@ export class CloudSea {
     private mapOfLies(eye: Node<'vec3'>): Node<'vec4'> {
         return Fn(() => {
             const xz = this.cornerOfLies(eye).add(uv().mul(cloudSeaConfig.reach * 2));
-            const { land, sea, region, cover } = this.lieAt(xz.toVar());
+            const { land, sea, region, cover } = this.lieAt(xz.toVar(), this.aloftAt(eye).toVar(), eye.xz);
             return vec4(land.sub(eye.y), sea, region, cover);
         })();
     }
@@ -508,6 +581,8 @@ export class CloudSea {
         const flash = shared.u_weatherFlash;
         const struck = eye.xz.add(flash.xy.mul(mix(1200, 160, flash.z))).toVar();
         const belly = vec3(0.86, 0.66, 0.98);
+        // From above, it lies over the roofs that keep it out of the rooms under them.
+        const aloft = this.aloftAt(eye).toVar();
         const jitter = start.toVar();
         const length = max(span.y.sub(span.x), 0).toVar();
         const transmittance = float(1).toVar();
@@ -527,7 +602,7 @@ export class CloudSea {
             const sheet = this.sheetAt(point, lie.land, distance);
             const { density: thickness, height } = this.sample(point, distance, lie, sheet);
             If(thickness.greaterThan(0.002), () => {
-                const open = openAt(shared, point.xz).toVar();
+                const open = mix(openAt(shared, point.xz), 1, aloft).toVar();
                 const density = thickness.mul(open);
                 const towardsSun = point.add(toSun.mul(shadowReach)).toVar();
                 const shading = this.sample(
