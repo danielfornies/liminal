@@ -158,6 +158,7 @@ import { schoolSetArchetypes } from './schoolSets';
 import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { seaBedArchetypes } from './seaBed';
+import { seaCliffArchetypes } from './seaCliff';
 import { seaDeepArchetypes } from './seaDeep';
 import { seafrontArchetypes } from './seafrontRooms';
 import { seaLockArchetypes } from './seaLocks';
@@ -417,6 +418,7 @@ export const archetypes = dressed({
     ...betweenRoomArchetypes,
     ...betweenLandArchetypes,
     ...seaBedArchetypes,
+    ...seaCliffArchetypes,
     ...seaDeepArchetypes,
     ...seaRoomArchetypes,
     ...seafrontArchetypes,

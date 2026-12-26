@@ -1,4 +1,4 @@
-import { coastLand, outAt, readCoast } from '../design/coastLand';
+import { cliffSoil, coastLand, outAt, readCoast } from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
 import { desertlandLift } from '../design/desertland';
 import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
@@ -195,7 +195,7 @@ const outBy = ({ seed, origin }: TerrainShape, ground: GroundInfo, coast: CoastG
 export const outFrom = (shape: TerrainShape, point: Vec2): number | undefined =>
     shape.ground?.coast && outBy(shape, shape.ground, shape.ground.coast, point).out;
 
-/** What the sea bed or the coast road is of at a chunk-local point, nudged to `nudgedTo`; undefined on the beach and inland. */
+/** What the sea bed, a cliff or the coast road is of at a chunk-local point, nudged to `nudgedTo`; undefined on the beach and inland. */
 const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): MaterialKey | undefined => {
     const { ground, origin } = shape;
     if (!ground?.coast) return undefined;
@@ -204,7 +204,9 @@ const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): Materia
     const [x, z] = [point[0] + origin[0], point[1] + origin[1]];
     const style = ground.coast.shores[column + row * 4];
     const at = { x, z, ...outBy(shape, ground, ground.coast, point) };
-    return at.out < 0 ? roadSoil(style, at) : bedSoil(style, at);
+    if (at.out >= 0) return bedSoil(style, at);
+    const { end } = ground.coast;
+    return end === 'beach' ? roadSoil(style, at) : cliffSoil(style, at.out, end);
 };
 
 /**

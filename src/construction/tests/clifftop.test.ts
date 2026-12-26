@@ -1,0 +1,80 @@
+import { coastConfig, guardOut } from '../../design/coastLand';
+import { type ChunkCoordinates, sides } from '../../types/world';
+import { neighborOf } from '../../world/chunkKeys';
+import { WorldLayout } from '../../world/WorldLayout';
+import { emptySave } from '../../world/worldSave';
+import { cellMeters, flood } from '../walkGraph';
+import { build, walkGraph } from './archetypeChecks';
+
+/** The rooms on top of the cliffs beside a bay of a drift, and the ways out to them from the walk. */
+const clifftopOf = (seed: number, bay: number) => {
+    const layout = new WorldLayout(seed, emptySave());
+    const bays = layout.journey?.bays;
+    const { from, to } = bays?.bays[bay] ?? { from: 0, to: 0 };
+    const rooms = new Map<string, ChunkCoordinates>();
+    let ways = 0;
+    for (const [key, { along }] of layout.journey?.places ?? []) {
+        if (along < from || along > to) continue;
+
+        const [x, z] = key.split(',').map(Number);
+        for (const side of sides) {
+            const beside = neighborOf({ x, z }, side);
+            if (!layout.isSea(beside) || layout.edgesOf({ x, z })[side].shape.kind === 'wall') continue;
+
+            ways++;
+            for (const each of [beside, ...sides.map((next) => neighborOf(beside, next))])
+                if (layout.isSea(each) && ['seaCliff', 'seaBank'].includes(layout.chunk(each).archetype))
+                    rooms.set(`${each.x},${each.z}`, each);
+        }
+    }
+    return { layout, kind: bays?.kinds[bay], ways, rooms: [...rooms.values()] };
+};
+
+describe('the first two bays of a drift', () => {
+    const bays = [
+        { bay: 0, kind: 'glimpsed', end: 'bank' },
+        { bay: 1, kind: 'clifftop', end: 'cliff' },
+    ] as const;
+    test.each([2, 5].flatMap((seed) => bays.map((each) => ({ seed, ...each }))))(
+        'seed $seed: the $kind one is walked out to on top of its cliffs, and never got down to, nor come up under',
+        ({ seed, bay, kind, end }) => {
+            const { layout, kind: laid, ways, rooms } = clifftopOf(seed, bay);
+            expect(laid).toBe(kind);
+            expect(ways).toBeGreaterThan(2);
+            const [outX, outZ] = layout.outToSea;
+            for (const { x, z } of rooms)
+                for (let out = 4; out < 18; out++) {
+                    const bed = { x: Math.round(x + outX * out), z: Math.round(z + outZ * out) };
+                    if (layout.isSea(bed)) expect(layout.chunk(bed).archetype).not.toBe('seaHatch');
+                }
+            let railed = 0;
+            for (const chunk of rooms.slice(0, 6)) {
+                const context = build(layout.commitInfo(chunk));
+                const graph = walkGraph(context);
+                const level = layout.seaLevelNear(chunk) ?? 0;
+                const outs = Array.from({ length: graph.count ** 2 }, (_, index) => {
+                    const [i, j] = [index % graph.count, Math.floor(index / graph.count)];
+                    const [x, z] = [(i + 0.5) * cellMeters, (j + 0.5) * cellMeters];
+                    return layout.seaAt([x + chunk.x * context.size, z + chunk.z * context.size], level).out;
+                });
+                const top = outs.flatMap((out, index): [number, number][] =>
+                    out < guardOut(end) - 0.8 ? [[index, graph.grounds[index]]] : [],
+                );
+                const reached = flood(graph, top);
+                const where = `seed ${seed} at ${chunk.x},${chunk.z}`;
+                for (const [index, out] of outs.entries()) {
+                    if (Math.abs(out - guardOut(end)) < 0.2) railed++;
+                    if (out < guardOut(end) + 0.6) continue;
+
+                    expect(
+                        graph.surfaces[index].some((surface) => reached.has(surface)),
+                        where,
+                    ).toBe(false);
+                }
+                for (const [index] of top)
+                    expect(graph.grounds[index] - level, where).toBeGreaterThan(coastConfig.cliff.least - 3);
+            }
+            expect(railed).toBeGreaterThan(20);
+        },
+    );
+});

@@ -27,6 +27,7 @@ the save, physics, doors and unease.
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
+| `clifftops.ts` | What stands at the top of a cliff over the sea on each shore: its rock, its railing, and the wall or bank before it |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -413,6 +414,19 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   over the clouds, which has no way down to a beach. In a custom
   dream the first bay opens a few rooms from the bedroom, even in a dream of a single step. Before that edition, a dream
   of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
+- **It is unveiled little by little** (`unveils`, `BayKind`), in walks planned by edition 29 or later. Nobody can walk the
+  whole dream along its beaches, and the first ones are only looked at:
+  - The first bay is **glimpsed**: a bank, or by the streets a wall, stands between the walk and the sea, with the sound of
+    surf over it. About every 21 m is a gap a few metres wide with a strip of far water in it (`bankWhole`). No room there
+    has its front on the sea, which would give it away.
+  - The second is a **clifftop**: the whole sea from 17 m above it, behind a rope or a railing, and no way down.
+  - From the third on, the shore can be walked. A walk of fewer than four bays holds back one at the most, and one of fewer
+    than three none (`bayConfig.withheld`), so every walk with a sea has a beach in it.
+  - **The drop is what keeps people out, never a locked door**, and no hatch or door in the deep lets anyone out under
+    these cliffs. The guard at the brink stops them (`guardOut`), and `clifftop.test.ts` checks that nobody gets past it.
+  - The first two bays come sooner and are shorter than the rest, so the first beach lies no further into the dream than it
+    did. The headlands reach less far out (`reach`), so from above they have tips with open sea past them.
+  - `?archetype=seaBank` and `?archetype=seaCliff` with `?zone=sea` show each. `archetypes/seaCliff.ts` builds both.
 - **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
   from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
@@ -423,7 +437,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   haze (`WorldLayout.lightAshore`), and its own light comes in over the metres of `shoreConfig.lent`. The weather comes along
   too (§ Weather), and so does a garden's evening (§ The hours).
 - **How a room under a roof meets it.** Most have a doorway onto the beach, or a wall. Now and then one is a room with its
-  front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, nearly two to
+  front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, about one to
   a walk (`WorldLayout.seafrontRoom`):
   - It stands only on the band, where it meets the beach on the level and no doorway stands above its floor, since a stair
     would come between it and its view.
@@ -434,7 +448,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     it, dressed like its neighbours, so nothing further inland shows above the glass.
   - A walk that already holds that edge as a wall or a door keeps it, and the room it had.
 - **How the land goes down.** `coastLand` works out the ground from how far `offshore` a point lies: a beach, the
-  waterline, shallows, a bed that falls away, and at `lip` the abyss. The band's own ground is never touched.
+  waterline, shallows, a bed that falls away, and at `lip` the abyss. The band's own ground is never touched. Where the
+  land ends in a `cliff` or behind a `bank` (`LandsEnd`), it breaks off over the beach instead.
 - **There are two seas** (`seaProfiles` in `coastLand.ts`), alike down to 11 m. The `deep`, of walks planned by edition 11 or
   later, goes on past the end of the daylight, down two long slopes with a terrace between them, to a floor 80 m down.
   The `shelf`, of edition 10, ends in the abyss at 17 m. **Never change a profile walks already have**: add another.
