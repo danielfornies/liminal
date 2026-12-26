@@ -165,6 +165,7 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **where edges close on rock** (`form.crags`) their ridges stand before it;
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
 - **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
+- **the wall against the sea** breaks off at one height and another, and ends in spikes (`elements/seawall.ts`);
 - **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
   (`elements/outerWalls.ts`, a facing and windows for each kind of building). Its flat roof is `outerRoof`;
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
@@ -407,6 +408,9 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
   (`addGlasshouseFront`), the evening in its panes.
+- `seawall` (the shore under a menacing sky): the great wall against the sea (`seawall.ts`). Blades of its own concrete grow
+  out of it, starting over anyone's reach, some ending in a spike over the crest, with black slits between them. One function
+  draws it built and from afar, as `rooftops.ts` does its broken crest.
 - `gable`: the side of the next house where one has been pulled down (`gableFacades.ts`), wallpaper over wallpaper with the
   slant of the stairs. A room asks for it over its zone's own fronts (`context.frontStyle`).
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
