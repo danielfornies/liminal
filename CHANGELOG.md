@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, a gap in the railing
+
+This applies to every dream with a cove you have not come to yet.
+
+- On a shore with a road, the lamps out of the cove led straight up to a railing. Somebody has now taken out the part that was in the way. They have not said where they put it.
+- Further out, some of the rows cut the corner of a wall. They now go somewhere without one.
+
 ## 26 December 2026, the lamps go on
 
 This applies to every dream with a cove you have not come to yet.

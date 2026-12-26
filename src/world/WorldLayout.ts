@@ -85,7 +85,7 @@ import {
     useDreamtStretches,
     useJourneyEdition,
 } from '../design/journey';
-import { lampsOut, lampsOutConfig } from '../design/lampsOut';
+import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { metOdds } from '../design/meetings';
 import {
     bayMood,
@@ -149,6 +149,7 @@ import { clamp, lerp, smoothstep, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
 import { plannedEdgesOf, roomsOf } from '../shared/plans';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
+import { distanceToRect } from '../shared/rect';
 import type {
     ChunkEdge,
     ChunkInfo,
@@ -710,7 +711,12 @@ export class WorldLayout {
     }
 
     /** Where a lock in a chunk of the sea could let out, from a shore `from` along the walk: best on ahead, or there alone. */
-    private lockOut(sea: ChunkCoordinates, from: number, aheadOnly = false): LockRoom | undefined {
+    private lockOut(
+        sea: ChunkCoordinates,
+        from: number,
+        aheadOnly = false,
+        beside = this.lockBeside.bind(this),
+    ): LockRoom | undefined {
         const plan = this.journey;
         if (!plan) return undefined;
 
@@ -724,7 +730,7 @@ export class WorldLayout {
 
                 const [x, z] = key.split(',').map(Number);
                 // Few rooms have space beside them, and how deep each lies is dear to work out.
-                const way = this.lockBeside({ x, z }, fit);
+                const way = beside({ x, z }, fit);
                 if (!way || !this.isAsDeep({ x, z }, sea, fit)) return [];
                 // Best on ahead, and best of all into another kind of place.
                 const isElsewhere = this.zoneOf({ x, z }) !== ashore;
@@ -867,6 +873,13 @@ export class WorldLayout {
         });
         const [outX, outZ] = this.outToSea;
         const { far, aside } = wayOutConfig;
+        // Which rooms have space beside them is the same for every bed, and there are dozens of beds to try.
+        const known = new Map<string, LockRoom | undefined>();
+        const beside = (room: ChunkCoordinates, fit: LockFit): LockRoom | undefined => {
+            const key = `${chunkKey(room)} ${lockConfig.fits.indexOf(fit)}`;
+            if (!known.has(key)) known.set(key, this.lockBeside(room, fit));
+            return known.get(key);
+        };
         for (const { shore, along } of shores) {
             const beds = far.flatMap((out) =>
                 aside.map((by) => ({
@@ -878,32 +891,57 @@ export class WorldLayout {
                 const deep = this.isSea(bed) && coast.bayOf(bed) === bay ? this.offshoreIn(bed) : 0;
                 if (deep < wayOutConfig.out[0] || deep > wayOutConfig.out[1] || this.isCommitted(bed)) continue;
 
-                const lock = this.lockOut(bed, along, true);
-                if (lock) return { way: { shore, bed }, lock };
+                const lock = this.lockOut(bed, along, true, beside);
+                // Asked last, since laying out the edges along the row is the dearest of these.
+                if (lock && this.isStraightWay(shore, bed)) return { way: { shore, bed }, lock };
             }
         }
         return undefined;
     }
 
-    /** The lamps that lead to the way out of a cove, those of them that stand in a chunk of its sea. */
-    private lampsIn(chunk: ChunkCoordinates): readonly Vec2[] {
+    /** Whether the row of lamps between two chunks of the sea would keep clear of every wall that closes its rooms. */
+    private isStraightWay(shore: ChunkCoordinates, bed: ChunkCoordinates): boolean {
+        const { chunkSize } = worldConfig;
+        const [from, to] = [middleOf(shore), middleOf(bed)];
+        const steps = Math.ceil(distanceBetween(from, to));
+        return Array.from({ length: steps + 1 }, (_, step) => step / steps).every((part) => {
+            const [x, z] = [lerp(from[0], to[0], part), lerp(from[1], to[1], part)];
+            const chunk = chunkAt(x, z, chunkSize);
+            const [u, v] = [x - chunk.x * chunkSize, z - chunk.z * chunkSize];
+            const off = { n: v, s: chunkSize - v, w: u, e: chunkSize - u } satisfies Record<Side, number>;
+            return sides.every(
+                (side) => off[side] >= lampsOutConfig.clear || this.edge(edgeKey(chunk, side)).kind !== 'wall',
+            );
+        });
+    }
+
+    /** The row of lamps to the way out of a cove, where it goes through a chunk of its sea or close beside it. */
+    private lampsIn(chunk: ChunkCoordinates): LampRow | undefined {
         const bay = this.coveBy(chunk);
         const way = bay === undefined ? undefined : this.save.waysOut?.[bay];
-        if (!way || !this.isSea(chunk)) return [];
+        if (!way || !this.isSea(chunk)) return undefined;
 
         const { chunkSize } = worldConfig;
-        const { border } = lampsOutConfig;
-        return lampsOut(this.seed, middleOf(way.shore), middleOf(way.bed)).flatMap((at): Vec2[] => {
+        const { border, clear } = lampsOutConfig;
+        const [from, to] = [middleOf(way.shore), middleOf(way.bed)];
+        const within = ([x, z]: Vec2): Vec2 => [x - chunk.x * chunkSize, z - chunk.z * chunkSize];
+        const room = { x0: 0, z0: 0, x1: chunkSize, z1: chunkSize };
+        const row = [within(from), within(to)] as const;
+        const steps = Math.ceil(distanceBetween(...row));
+        const passes = Array.from({ length: steps + 1 }, (_, step) => step / steps).some(
+            (part) =>
+                distanceToRect([lerp(row[0][0], row[1][0], part), lerp(row[0][1], row[1][1], part)], room) < clear,
+        );
+        if (!passes) return undefined;
+
+        const lamps = lampsOut(this.seed, from, to).flatMap((at): Vec2[] => {
             const { x, z } = chunkAt(at[0], at[1], chunkSize);
             if (x !== chunk.x || z !== chunk.z) return [];
 
-            return [
-                [
-                    clamp(at[0] - x * chunkSize, border, chunkSize - border),
-                    clamp(at[1] - z * chunkSize, border, chunkSize - border),
-                ],
-            ];
+            const [u, v] = within(at);
+            return [[clamp(u, border, chunkSize - border), clamp(v, border, chunkSize - border)]];
         });
+        return { from: row[0], to: row[1], lamps };
     }
 
     /** Whether what lies `along` the band may yet be laid otherwise, by the next choice of the dream. */
@@ -1431,7 +1469,7 @@ export class WorldLayout {
         const lamps = this.lampsIn(coordinates);
         return {
             ...(lock ? { letsInto: this.zoneOf(neighborOf(lock.room, lock.opens)) } : {}),
-            ...(lamps.length ? { lampsOut: lamps } : {}),
+            ...(lamps ? { lampsOut: lamps } : {}),
         };
     }
 
@@ -2494,7 +2532,7 @@ export class WorldLayout {
         const { x, z } = coordinates;
         const out = this.offshoreIn(coordinates);
         const end = this.landsEndBy(coordinates);
-        const hasLamps = this.lampsIn(coordinates).length > 0;
+        const hasLamps = this.lampsIn(coordinates) !== undefined;
         const odds = Object.fromEntries(
             typedEntries(archetypeWeights('sea')).flatMap(([id, weight]) => {
                 const { offshore, shores, landsEnd = end }: Archetype = archetypes[id];

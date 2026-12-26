@@ -13,10 +13,12 @@ import { addLounger } from '../../construction/props/spaProps';
 import { addSinkingPerson, sinkingPersonFrom } from '../../construction/props/swampProps';
 import { addSled } from '../../construction/props/winterProps';
 import { outFrom } from '../../construction/terrain';
-import { smoothstep } from '../../shared/math';
+import { distanceBetween } from '../../shared/geometry';
+import { lerp, smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
+import { lampsOutConfig } from '../lampsOut';
 import type { ShoreStyle } from '../shores';
 import { askew } from './recipes';
 import { depthAt, shoreOfRoom } from './seaGround';
@@ -330,12 +332,25 @@ const layLines = (
     return laid;
 };
 
-/** Stands whatever lamps lead through a room to the way out of a cove, before anything else is there; true if there are any. */
+/**
+ * Stands the lamps that lead to the way out of a cove, and keeps the way along them clear, before anything else is there.
+ * True if they lead through the room, whether or not one stands in it.
+ */
 export const layLampsOut = (context: ChunkContext): boolean => {
-    const { lampsOut = [] } = context.info;
+    const { lampsOut } = context.info;
+    if (!lampsOut) return false;
+
+    const { from, to, lamps } = lampsOut;
+    const room = { x0: 0, z0: 0, x1: context.size, z1: context.size };
+    const steps = Math.ceil(distanceBetween(from, to));
+    for (let step = 0; step <= steps; step++) {
+        const at: Vec2 = [lerp(from[0], to[0], step / steps), lerp(from[1], to[1], step / steps)];
+        const kept = rectAround(at, lampsOutConfig.clear);
+        if (rectsOverlap(kept, room)) context.placement.reserve(kept);
+    }
+
     const { axis, sign } = seaward(context);
-    for (const at of lampsOut) {
-        context.placement.reserve(rectAround(at, 0.6));
+    for (const at of lamps)
         addStreetLamp(
             context,
             {
@@ -346,8 +361,7 @@ export const layLampsOut = (context: ChunkContext): boolean => {
             },
             { state: 'lit', height: 4.8, head: 'globe' },
         );
-    }
-    return lampsOut.length > 0;
+    return true;
 };
 
 /** Lays what the tale of its stretch of the coast sets down in a room, before anything else is; true if it has any. */

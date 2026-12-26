@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { drawChunk } from '../../construction/buildChunk';
-import type { ChunkCoordinates } from '../../types/world';
+import { colliderBounds, distanceBetween } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { distanceToRect, rectContains } from '../../shared/rect';
+import type { Vec2 } from '../../types/geometry';
+import type { ChunkCoordinates, Collider } from '../../types/world';
 import { chunkKey, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
@@ -51,13 +55,51 @@ describe('the way out of a cove along the bed', () => {
                 const info = layout.commitInfo({ x, z });
                 if (!info.lampsOut) continue;
 
-                expect(drawChunk(info).contents.fixtures.length).toBeGreaterThanOrEqual(info.lampsOut.length);
+                expect(drawChunk(info).contents.fixtures.length).toBeGreaterThanOrEqual(info.lampsOut.lamps.length);
                 const level = layout.seaLevelNear({ x, z }) ?? 0;
-                depths.push(...info.lampsOut.map(([u, v]) => layout.seaAt([x * 16 + u, z * 16 + v], level).depth));
+                depths.push(
+                    ...info.lampsOut.lamps.map(([u, v]) => layout.seaAt([x * 16 + u, z * 16 + v], level).depth),
+                );
             }
         expect(depths.length).toBeGreaterThan(4);
         expect(Math.min(...depths)).toBeLessThan(0);
         expect(Math.max(...depths)).toBeGreaterThan(5);
+    });
+
+    it('can be walked along the lamps, with nothing standing across the way', () => {
+        // The road of seed 4's cove has a railing, and the row goes through it.
+        for (const { layout, bay } of [walkedToCove(3), walkedToCove(4)]) {
+            const way = layout.save.waysOut?.[bay];
+            expect(way).toBeTruthy();
+            if (!way) continue;
+
+            const [from, to] = [way.shore, way.bed];
+            for (let x = Math.min(from.x, to.x) - 1; x <= Math.max(from.x, to.x) + 1; x++)
+                for (let z = Math.min(from.z, to.z) - 1; z <= Math.max(from.z, to.z) + 1; z++) {
+                    const info = layout.commitInfo({ x, z });
+                    if (!info.lampsOut || chunkKey({ x, z }) === chunkKey(to)) continue;
+
+                    // What a drawn chunk holds is in world coordinates, and the row in the chunk's own.
+                    const inWorld = ([u, v]: Vec2): Vec2 => [x * 16 + u, z * 16 + v];
+                    const [start, end] = [inWorld(info.lampsOut.from), inWorld(info.lampsOut.to)];
+                    const lamps = info.lampsOut.lamps.map(inWorld);
+                    const room = { x0: x * 16, z0: z * 16, x1: x * 16 + 16, z1: z * 16 + 16 };
+                    const isLamp = (collider: Collider) =>
+                        collider.shape === 'circle' && lamps.some((at) => distanceBetween(at, collider.center) < 0.1);
+                    // A box with a top is the ground's own edge between two rooms, which is stepped over.
+                    const standing = drawChunk(info).contents.colliders.filter(
+                        (collider) => !isLamp(collider) && !(collider.shape === 'box' && collider.top !== undefined),
+                    );
+                    const steps = Math.ceil(distanceBetween(start, end) * 2);
+                    const across = standing.filter((collider) =>
+                        Array.from({ length: steps + 1 }, (_, step) => step / steps).some((part) => {
+                            const at: Vec2 = [lerp(start[0], end[0], part), lerp(start[1], end[1], part)];
+                            return rectContains(room, at) && distanceToRect(at, colliderBounds(collider)) < 0.35;
+                        }),
+                    );
+                    expect(across).toEqual([]);
+                }
+        }
     });
 
     it('is kept by the save', () => {

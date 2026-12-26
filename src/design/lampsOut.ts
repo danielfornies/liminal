@@ -1,6 +1,9 @@
 import { hash, hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 
+/** The row in one room: the line it goes along, in the room's own coordinates, and where its lamps stand there, if any do. */
+export type LampRow = { from: Vec2; to: Vec2; lamps: readonly Vec2[] };
+
 /**
  * The row of street lamps from the one way down to a cove across its beach, into the water and on along the bed, to the
  * lock that is the other way out of it. Lengths are in metres.
@@ -13,6 +16,8 @@ export const lampsOutConfig = {
     /** How far from its ends the row begins and stops: the lock has lamps of its own. */
     begins: 6,
     stops: 9,
+    /** How far to either side of the row nothing stands. */
+    clear: 1.6,
 } as const;
 
 /** The world points the lamps stand at, from the way down at `from` to the lock at `to`. */
