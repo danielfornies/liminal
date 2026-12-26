@@ -11,6 +11,10 @@ This applies to every dream, including the one you are in.
 - There was a bright green strip along some horizons. It was a meadow, seen from a place that has no meadow. It has been put back.
 - Part of the sea was out of focus, up to a line. The line has been removed, and the sea is in focus all the way out. You may not find this a comfort.
 
+## 26 December 2026, 16:47
+
+- Check the floors of each world in a test of its own, so a slow machine no longer holds a deploy back
+
 ## 26 December 2026, the last shore
 
 This applies to every dream whose last shore you have not reached yet.
