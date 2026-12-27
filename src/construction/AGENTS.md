@@ -177,7 +177,8 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **a cathedral** ends in gables, pinnacles and spires (`elements/minster.ts`);
 - **the wall against the sea** breaks off at one height and another, and ends in spikes (`elements/seawall.ts`);
 - **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
-  (`elements/outerWalls.ts`, a facing and windows for each kind of building). Its flat roof is `outerRoof`;
+  (`elements/outerWalls.ts`, a facing and windows for each kind of building, near to those of the front it wears in the wild).
+  Its flat roof is `outerRoof`;
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`);
 - **houses have another side**, rows of windows over open land that raises no wall of its own there, by the style of their front
@@ -445,7 +446,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
 
 - `court` (the courts in the middle of buildings): every bay the same all the way round, in the brick, stone or glass of the
-  building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table. Two
+  building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table. A building
+  that stands in the wild wears one of them too, by what it is (`wildFronts`). Two
   have no windowed wall (`yardFronts.ts`): a multi-storey car park, its decks standing 0.95 m out from the wall overhead
   and as high as `deck.levels` whatever the wall behind does, and the blind brick back of a club. The car park's helix
   is `carHelix.ts`, with nothing on it to walk on.

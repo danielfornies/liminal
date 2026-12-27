@@ -80,7 +80,7 @@ export const snowOn = (
             // Rime on what stood in the wind, in crusts that follow the bumps under them.
             const intoWind = dot(mix(surfaceNormal, bumped, 0.45), normalize(vec3(...windward)));
             const crust = broad.mul(0.8).add(fine.mul(0.2)).sub(0.5);
-            const rime = smoothstep(0.7, 1.15, intoWind.add(crust.mul(1.1))).mul(hold === 'thin' ? 0 : 0.7);
+            const rime = smoothstep(0.7, 1.15, intoWind.add(crust.mul(0.5))).mul(hold === 'thin' ? 0 : 0.7);
             const thinning = smoothstep(0, 0.55, lying.add(ragged.mul(0.5).mul(lying.oneMinus())));
             const open = openSkyAt(shared, position.add(vec3(surfaceNormal.x, 0, surfaceNormal.z).mul(0.3)));
             amount.assign(max(level, rime).mul(thinning).mul(open));

@@ -20,58 +20,60 @@ export type Front = {
 /** What a cathedral shows to a place in the wild: its own stone, buttressed and gabled. */
 const minster: Front = { style: 'minster', wall: 'ownStone' };
 
-/** What the great houses of a resort show to the sea: rendered terraces, storey over storey. */
-const seasideTerrace: Front = { style: 'city', height: 12, facing: 'fieldRender', wall: 'facing' };
+/** The front of a great building, floors of windows all alike (`courtFacades.ts`), its wall of the same stone or brick. */
+const great = (height: number, facing: MaterialKey): Front => ({ style: 'court', height, facing, wall: 'facing' });
 
-/** What the last blocks of a town show to the sea. */
-const townBlock: Front = { style: 'city', height: 14, facing: 'seaConcrete', wall: 'facing' };
+/** What a block of a town shows where no town stands round it. */
+const townBlock: Front = { style: 'city', height: 14, facing: 'brickDark', wall: 'facing' };
+
+/**
+ * What each building is, from the open country it stands in: that building, and never a rock, a hedge or a bank of the land
+ * with a doorway in it. Those are for caves and vaults, which are in the land.
+ */
+const inTheWild: Partial<Record<ZoneId, Front>> = {
+    cathedral: minster,
+    celestial: minster,
+    amberHalls: { style: 'temple', height: 16, wall: 'ownStone' },
+    palace: great(15.6, 'limestone'),
+    gallery: great(11.4, 'limestone'),
+    school: great(15.2, 'brickRed'),
+    spa: great(9.8, 'spaWall'),
+    nightPools: great(14.6, 'boardConcrete'),
+    poolrooms: great(7.6, 'dreamWall'),
+    hotel: great(16.6, 'houseCream'),
+    office: { style: 'office', height: 21.6, facing: 'skylineGlass' },
+    houses: { style: 'suburb', height: 7.2, facing: 'fieldBrick', wall: 'facing' },
+    furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey', wall: 'facing' },
+    sauna: { style: 'cabin', height: 3.9, facing: 'cabinLog' },
+    winterGarden: { height: 9.6, facing: 'hothouseGlass' },
+    fairHall: { style: 'fair', facing: 'fairBoards', wall: 'facing' },
+    arcade: townBlock,
+    club: townBlock,
+    parking: townBlock,
+    // No sheet of concrete stands over the works: they come out in a face of their own plant.
+    works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
+};
 
 /** The fronts of buildings that stand in a place whose own sides are something else, by that place and the building. */
 const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
-    ghostPark: { fairHall: { style: 'fair' }, cathedral: minster },
+    ghostPark: { ...inTheWild, fairHall: { style: 'fair' } },
     field: { fairHall: { style: 'fair' }, cathedral: minster },
-    cemetery: { cathedral: minster },
-    swamp: { cathedral: minster },
-    backyards: { cathedral: minster },
-    meadow: { cathedral: minster },
-    winter: {
-        cathedral: minster,
-        hotel: { style: 'lodge', height: 9.9, facing: 'fieldStone' },
-        sauna: { style: 'cabin', height: 3.9, facing: 'cabinLog' },
-    },
+    backyards: { cathedral: minster, school: inTheWild.school, winterGarden: inTheWild.winterGarden },
+    cemetery: inTheWild,
+    swamp: inTheWild,
+    meadow: inTheWild,
+    forest: inTheWild,
+    downs: inTheWild,
+    // A great hotel in the snow is a lodge under a steep roof.
+    winter: { ...inTheWild, hotel: { style: 'lodge', height: 9.9, facing: 'fieldStone' } },
     cornfield: {
-        cathedral: minster,
+        ...inTheWild,
         furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey' },
         houses: { style: 'suburb', height: 7.2, facing: 'brickRed' },
     },
-    downs: { cathedral: minster, office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
-    forest: { cathedral: minster, winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
     desert: { amberHalls: { style: 'temple', height: 16, wall: 'ownStone' } },
-    // Whichever shore a building stands on, it is that building from the beach, and no cliff with a doorway in it. No sheet of
-    // concrete stands over the works: they come down to the beach in a face of their own plant.
-    sea: {
-        fairHall: { style: 'fair', facing: 'fairBoards', wall: 'facing' },
-        cathedral: minster,
-        celestial: minster,
-        amberHalls: { style: 'temple', height: 16, wall: 'ownStone' },
-        houses: { style: 'suburb', height: 7.2, facing: 'brickRed', wall: 'facing' },
-        furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey', wall: 'facing' },
-        sauna: { style: 'cabin', height: 3.9, facing: 'cabinLog' },
-        office: { style: 'office', height: 21.6, facing: 'skylineGlass' },
-        winterGarden: { height: 9.6, facing: 'hothouseGlass' },
-        hotel: { style: 'lodge', height: 9.9, facing: 'fieldStone' },
-        school: { style: 'estate', height: 14, facing: 'fieldRender', wall: 'facing' },
-        spa: seasideTerrace,
-        nightPools: seasideTerrace,
-        poolrooms: seasideTerrace,
-        palace: seasideTerrace,
-        gallery: seasideTerrace,
-        arcade: townBlock,
-        club: townBlock,
-        parking: townBlock,
-        works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
-        gasworks: { style: 'plant', height: 12, facing: 'worksPlate' },
-    },
+    // Whichever shore a building stands on, it is that building from the beach.
+    sea: { ...inTheWild, gasworks: { style: 'plant', height: 12, facing: 'worksPlate' } },
     // The yards inside buildings draw their own fronts (`yardFronts.ts` and `groundFronts.ts` in `construction/elements/`).
     courtyard: {
         parking: { height: 16.1, facing: 'garageConcrete' },
