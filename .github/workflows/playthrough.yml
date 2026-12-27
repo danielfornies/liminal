@@ -1,0 +1,56 @@
+# Has the game play itself on a Mac of GitHub's and keeps the report, by hand from the Actions tab, a phone's too, or with
+#   gh workflow run playthrough.yml -f world="seed=7&preset=lastTrain" -f minutes=20
+# The report is one file, share.html, that opens in the browser from the run's page. See README.md § Playthroughs.
+name: Playthrough
+
+on:
+  workflow_dispatch:
+    inputs:
+      world:
+        description: The world to walk, as in the game's address, such as seed=7&preset=lastTrain
+        default: seed=11
+      minutes:
+        description: Minutes to walk in the dream
+        default: '20'
+      every:
+        description: Photograph one room in so many
+        default: '2'
+      quality:
+        description: Graphics quality
+        type: choice
+        options: [low, medium, high]
+        default: low
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: macos-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Metal draws where the machine lends out its graphics card, and Chrome's own software renderer where it does not.
+      - run: |
+          pnpm preview --port 5173 --strictPort &
+          sleep 5
+          pnpm playthrough --world "$WORLD" --minutes "$MINUTES" --every "$EVERY" --quality "$QUALITY" --leg 10 --share
+        env:
+          WORLD: ${{ inputs.world }}
+          MINUTES: ${{ inputs.minutes }}
+          EVERY: ${{ inputs.every }}
+          QUALITY: ${{ inputs.quality }}
+          CHROME_FLAGS: --enable-unsafe-swiftshader --ignore-gpu-blocklist
+      - uses: actions/upload-artifact@v7
+        with:
+          path: playthroughs/*/share.html
+          archive: false

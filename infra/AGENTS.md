@@ -13,6 +13,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `fetch-music.sh` | Downloads the music before a build that has none, and fails rather than ship the game silent |
 | `../.github/workflows/test.yml` | Every suite, dealt out evenly over ten machines (`scripts/tests/evenShards.ts`), on every push to any branch |
 | `../.github/workflows/deploy.yml` | Runs `ship.sh` when the tests pass on `main`, or by hand |
+| `../.github/workflows/playthrough.yml` | Has the game play itself on one of GitHub's Macs, by hand, and keeps the report |
 | `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
 | `../staticwebapp.config.json` | The `noindex` header on every file, and a year's caching for `/assets/` |
 
