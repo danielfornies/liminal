@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, looking away
+
+Nothing in the dream has changed.
+
+- The distance looks round now and then, to see whether anything is missing. It was once caught at it and blamed. It has been told that this is allowed.
+
 ## 27 December 2026, a look round the door
 
 Nothing in the dream has changed.
