@@ -10,6 +10,7 @@ import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { uneaseKinds } from './design/unease';
 import { Game } from './Game';
+import { isHandheld, watchTouch } from './player/touch';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
@@ -40,7 +41,7 @@ const parseView = (text: string | null): DebugView | undefined => {
 
 const showFatal = (root: HTMLElement, error: unknown) => {
     console.error(error);
-    root.textContent = 'Wake Up needs WebGL 2. Try a recent desktop browser.';
+    root.textContent = 'Wake Up needs WebGL 2. Try a recent browser.';
     root.classList.add('fatal');
 };
 
@@ -92,10 +93,11 @@ export const openGame = (): void => {
     const root = document.getElementById('app');
     if (!root) return;
 
+    watchTouch();
     const game = new Game(
         root,
         {
-            quality: isQualityLevel(qualityParameter) ? qualityParameter : 'high',
+            quality: isQualityLevel(qualityParameter) ? qualityParameter : isHandheld ? 'low' : 'high',
             resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : defaultResolution,
             debugView: parseView(parameters.get('view')),
             overrides: {

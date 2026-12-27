@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     defaultResolution,
+    fieldOfViewAt,
+    inHand,
     isResolutionLevel,
     nextResolutionLevel,
     qualityPresets,
@@ -44,6 +46,24 @@ describe('renderPixelRatio', () => {
         expect(at('1440p')).toBeCloseTo(2560 * 1440);
         expect(at('full')).toBeCloseTo(2560 * 1.5 * 1440 * 1.5);
         expect(renderPixelRatio(qualityPresets.low, 'full', 2, 7680, 4320)).toBe(0.5);
+    });
+});
+
+describe('inHand', () => {
+    it('draws a phone finer than a pixel for each CSS pixel, and a large tablet no larger than the preset allows', () => {
+        expect(renderPixelRatio(inHand('low'), '1080p', 3, 844, 390)).toBe(1.5);
+        const tablet = drawn(renderPixelRatio(inHand('low'), '1080p', 2, 1366, 1024), 1366, 1024);
+        expect(tablet).toBeLessThanOrEqual(qualityPresets.low.maxPixels * 1.0001);
+    });
+});
+
+describe('fieldOfViewAt', () => {
+    it('leaves a wide window as it is and never narrows to a tube on a phone held upright', () => {
+        expect(fieldOfViewAt(16 / 9)).toBe(72);
+        expect(fieldOfViewAt(1)).toBe(72);
+        const aspect = 390 / 760;
+        const across = 2 * Math.atan(Math.tan((fieldOfViewAt(aspect) * Math.PI) / 360) * aspect);
+        expect((across * 180) / Math.PI).toBeCloseTo(60);
     });
 });
 

@@ -23,6 +23,19 @@ pnpm build
 | N | music on / off |
 | Esc | pause |
 
+On a phone or a tablet, thumbs do it instead, whichever way round it is held:
+
+| Touch | Action |
+| --- | --- |
+| Drag on the left | walk from wherever the thumb comes down; drawn further, past the ring, run |
+| Drag on the right | look round |
+| Tap on the right, or on the prompt | what the prompt says: open or close a door, sit, lean, get up, crouch |
+| The buttons | crouch and stand, the map, pause |
+
+Music and graphics are on the paused card. A phone or a tablet starts at low graphics. Leaving the game for another app
+pauses it and keeps the dream. Opened from the home screen (*Share → Add to Home Screen* on an iPhone), the game has the
+whole screen; there it keeps its own dreams, apart from the browser's.
+
 **Architect mode** is switched on and off with the key left of 1 (`§` on a Mac ISO keyboard, `` ` `` elsewhere), in development and in the deployed game alike. On purpose, no list of controls in the game mentions it. Its edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place. Its HUD also shows what the dream makes of how you walk: the moods it leans to, how it colours the places ahead and the one you stand in, what it remembers, and which uneasy moments move you.
 
 | Key | Edit |
@@ -50,7 +63,7 @@ A URL naming a world, or a way of looking at one, opens it at once, without the 
 - `?seed=anything`: the world seed. The same seed always gives the same world.
 - `?preset=<id>`: the kind of dream a new world is (`drift`, `greyHours`, `farWeather`, `gildedSleep`, `lastTrain`, `stillWater`, `holyGround`, `afterHours`, `schoolTrip`, `fever`, `closingTime`, `longWinter`, `heavyGround`, `ironLung`, `goldenHour`; `design/presets.ts`). The same seed under another preset is another world.
 - `?dream=spa,hotel,grandPool,desert`: a custom dream that walks through these places in this order, about twelve rooms' walk each, to the exit at the end of the last. A step names a zone, or an archetype to build every room of its stretch from. The title card sets the same thing: press *New world*, then *Custom* beside the dream dial, or step the dial to *Custom*, and pick the places from a gallery of photographs. The same seed with other places is another world.
-- `?quality=high|medium|low`
+- `?quality=high|medium|low`: `high` unless you have chosen another, and `low` on a phone or a tablet.
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.
 - `?oddity=<id>`: puts that oddity in every chunk where it fits, for checking one in isolation.

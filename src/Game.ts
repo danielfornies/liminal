@@ -49,6 +49,12 @@ export class Game {
             },
             newWorld: (seed, dream) => this.switchTo({ seed, dream }),
             enter: () => this.app?.enter(),
+            settings: {
+                musicOn: storedMusicOn,
+                toggleMusic: () => this.app?.toggleMusic(),
+                graphics: () => this.app?.graphics,
+                cycleGraphics: () => this.app?.cycleQuality(),
+            },
             kept: {
                 list: () => this.shelf.list(),
                 walking: () => this.walking,

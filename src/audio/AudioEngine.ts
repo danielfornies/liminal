@@ -268,6 +268,11 @@ export class AudioEngine {
         void this.context?.close();
     }
 
+    /** Falls silent until {@link start} is next called, as when the game is left for another app. */
+    suspend(): void {
+        void this.context?.suspend();
+    }
+
     /** Starts audio; browsers only allow it inside a user gesture. */
     start(): void {
         this.titleMusic?.end();

@@ -47,6 +47,11 @@ body {
     background: #0b1011;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    /* No pull to reload, and no zoom to be left in with the cards out of reach. */
+    overscroll-behavior: none;
+    touch-action: pan-x pan-y;
 }
 
 /* Typing a seed needs a caret, and Safari gives none to a field whose text cannot be selected. */
@@ -60,7 +65,7 @@ img {
     -webkit-user-drag: none;
 }
 
-#app canvas:first-child {
+.world-view > canvas {
     display: block;
     width: 100vw;
     height: 100vh;
@@ -621,6 +626,53 @@ img {
     color: inherit;
 }
 
+/* What keys do on a keyboard; the list for thumbs, and the settings without keys, only where a finger points. */
+:root.touched .controls.by-key,
+:root:not(.touched) :is(.controls.by-touch, .title-screen .settings) {
+    display: none;
+}
+
+.title-screen .settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 32px;
+    margin-top: 26px;
+}
+
+.title-screen .settings[hidden] {
+    display: none;
+}
+
+.title-screen .settings button {
+    padding: 8px 0;
+    font: 17px / 1.4 var(--text);
+    color: var(--paper-faint);
+}
+
+.title-screen .settings button::before {
+    content: none;
+}
+
+/* Room for a fingertip round what a mouse can hit as it is. */
+:root.touched .title-screen .dial .arrow {
+    padding: 8px 0.6em;
+}
+
+:root.touched .title-screen .strip .moves button {
+    padding: 6px 9px;
+    margin-left: -9px;
+    font-size: 22px;
+}
+
+:root.touched .title-screen .gallery .moves button {
+    padding: 10px 0;
+    font-size: 15px;
+}
+
+:root.touched .title-screen .gallery :is(.back, .load, .close) {
+    padding: 10px 0;
+}
+
 /* The orange date a film camera burns into the corner of the print. */
 .title-screen .date-stamp {
     position: absolute;
@@ -744,6 +796,62 @@ img {
 
     .title-screen .dream {
         flex-wrap: wrap;
+    }
+
+    .title-screen .gallery {
+        padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 0
+            max(20px, env(safe-area-inset-left));
+    }
+
+    .title-screen .gallery header {
+        gap: 1.2em;
+    }
+
+    .title-screen .gallery h2 {
+        font-size: 28px;
+    }
+
+    .title-screen .gallery .hint {
+        margin: 6px 0 18px;
+        font-size: 15px;
+    }
+
+    .title-screen .gallery .grid {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 22px 16px;
+    }
+}
+
+/*
+ * A phone on its side: the card takes the whole screen, its buttons in a row, and scrolls where a custom dream's
+ * places make it longer.
+ */
+@media (max-height: 560px) {
+    .title-screen .card,
+    .title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
+        inset: 0;
+        width: auto;
+        box-sizing: border-box;
+        padding: max(26px, 9vh) max(28px, 9vw, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
+            max(28px, 9vw, env(safe-area-inset-left));
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+
+    .title-screen .world,
+    .title-screen .status,
+    .title-screen .dream {
+        margin-top: 16px;
+    }
+
+    .title-screen .buttons {
+        flex-flow: row wrap;
+        gap: 4px 26px;
+        margin-top: 20px;
+    }
+
+    .title-screen .settings {
+        margin-top: 14px;
     }
 }
 
@@ -879,6 +987,8 @@ img {
 
 .minimap canvas {
     display: block;
+    width: var(--size);
+    height: var(--size);
     filter: saturate(0.6) sepia(0.28) brightness(0.92) blur(0.5px);
 }
 
@@ -893,6 +1003,19 @@ img {
 
 .minimap .grain {
     opacity: 0.16;
+}
+
+/* On the other side from the buttons under a finger, and no larger than leaves the middle of the view clear. */
+:root.touched .minimap {
+    top: max(10px, env(safe-area-inset-top));
+    right: auto;
+    left: max(10px, env(safe-area-inset-left));
+}
+
+:root.touched .minimap canvas {
+    --fits: min(var(--size), 58vh, 62vw);
+    width: var(--fits);
+    height: var(--fits);
 }
 
 @keyframes surface {
@@ -1018,6 +1141,137 @@ img {
     letter-spacing: 0;
     border: 1px solid rgba(232, 225, 211, 0.5);
     box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+}
+
+:root.touched .prompt.visible {
+    padding: 14px 18px;
+    margin-top: -14px;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+/* What thumbs hold the game by, over the view: faint, since it is there the whole walk. */
+.touch-controls {
+    --edge-top: max(14px, env(safe-area-inset-top));
+    --edge-right: max(18px, env(safe-area-inset-right));
+    --edge-bottom: max(22px, env(safe-area-inset-bottom));
+    position: fixed;
+    inset: 0;
+    display: none;
+    touch-action: none;
+}
+
+.touch-controls.held {
+    display: block;
+}
+
+.touch-controls button {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    color: var(--paper);
+    background: rgba(8, 7, 6, 0.22);
+    border: 1px solid rgba(232, 225, 211, 0.28);
+    border-radius: 50%;
+    opacity: 0.6;
+    transition: opacity 0.4s;
+}
+
+.touch-controls button:is(:active, .down) {
+    opacity: 1;
+    border-color: rgba(232, 225, 211, 0.7);
+}
+
+.touch-controls svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
+}
+
+.touch-controls .pause {
+    top: var(--edge-top);
+    right: var(--edge-right);
+}
+
+.touch-controls .map {
+    top: var(--edge-top);
+    right: calc(var(--edge-right) + 60px);
+}
+
+.touch-controls .crouch {
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    width: 58px;
+    height: 58px;
+}
+
+/* Where the walking thumb came down: a ring at the pace of a run, and the knob the thumb draws. */
+.touch-controls .stick {
+    position: absolute;
+    top: calc(var(--reach) * -1);
+    left: calc(var(--reach) * -1);
+    width: calc(var(--reach) * 2);
+    height: calc(var(--reach) * 2);
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(232, 225, 211, 0.24);
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+
+.touch-controls .stick.visible {
+    opacity: 1;
+}
+
+.touch-controls .stick.running {
+    border-color: rgba(255, 207, 176, 0.75);
+}
+
+.touch-controls .knob {
+    width: 46px;
+    height: 46px;
+    background: radial-gradient(circle, rgba(232, 225, 211, 0.34), rgba(232, 225, 211, 0.1));
+    border-radius: 50%;
+}
+
+/* Said once the player is free to move, until each thumb has done it. */
+.touch-controls p {
+    position: absolute;
+    bottom: calc(var(--edge-bottom) + 76px);
+    margin: 0;
+    max-width: 38vw;
+    font: 16px / 1.5 var(--text);
+    letter-spacing: 0.03em;
+    text-align: center;
+    text-shadow: var(--halo);
+    opacity: 0;
+    transition: opacity 1.2s;
+    pointer-events: none;
+}
+
+.touch-controls .walk-hint {
+    left: 21%;
+    translate: -50% 0;
+}
+
+.touch-controls .look-hint {
+    left: 71%;
+    translate: -50% 0;
+}
+
+.touch-controls.free p:not(.learnt) {
+    opacity: 0.75;
 }
 
 /*

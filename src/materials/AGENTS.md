@@ -34,6 +34,9 @@ paints in its own grid, so it comes out the same, only finer:
   match. Paintings are painted pixel by pixel and stay at their own size (`new TexelCanvas(…, true)`);
   hard-edged abstracts and the largest scenes are painted at 512 to 640 rows (`paintingRows` in
   `textures/paintingTexture.ts`), the rest at 384;
+- a detail below 1, as the lowest preset has on a phone or a tablet (`inHand` in `quality.ts`), bakes at the generator's own
+  size and halves the images after: they take most of what a view holds, and a phone's browser closes a page that holds too
+  much;
 - the preset applies after a reload, and the cache keeps each detail apart (`material:key@detail`).
 
 The workers keep what they bake in the browser's IndexedDB (`textures/TextureCache.ts`), so the next visit,

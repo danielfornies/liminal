@@ -7,6 +7,7 @@ import {
     presetIds,
     worldPreset,
 } from '../design/presets';
+import type { QualityLevel } from '../rendering/quality';
 import { clamp } from '../shared/math';
 import { randomSeed, seedFromText } from '../shared/random';
 import { CustomDreamEditor } from './CustomDreamEditor';
@@ -15,6 +16,14 @@ import { KeptDreams, type KeptDreamsActions } from './KeptDreams';
 import { neonTitle } from './neon';
 import { walkedFor } from './words';
 
+/** What keys change on a keyboard, and the paused card where there is none. */
+export type SettingsActions = {
+    musicOn: () => boolean;
+    toggleMusic: () => void;
+    graphics: () => QualityLevel | undefined;
+    cycleGraphics: () => void;
+};
+
 export type TitleScreenActions = {
     /** Takes up the world played last, where it was left. */
     continueLast: () => void;
@@ -22,6 +31,7 @@ export type TitleScreenActions = {
     /** Steps into the world loaded behind the card. */
     enter: () => void;
     kept: KeptDreamsActions;
+    settings: SettingsActions;
 };
 
 /** A world as the card names it: its dream, and how long it was walked, or undefined if it is new. */
@@ -49,6 +59,20 @@ const controls = [
     ['N', 'music on / off'],
     ['Esc', 'pause'],
 ] as const;
+
+/** The same for thumbs. */
+const touchControls = [
+    ['left thumb', 'walk, and further out run'],
+    ['right thumb', 'look round'],
+    ['tap', 'do what the prompt says'],
+] as const;
+
+const controlsList = (className: string, list: readonly (readonly [string, string])[]): HTMLDListElement =>
+    element(
+        'dl',
+        { className: `controls ${className}` },
+        list.flatMap(([key, action]) => [element('dt', { text: key }), element('dd', { text: action })]),
+    );
 
 /**
  * The orange date a film camera burns into the corner of a print: today's month and day, in a year of the
@@ -133,6 +157,10 @@ export class TitleScreen {
         this.otherButton,
         this.leaveButton,
     ]);
+    private readonly musicButton = element('button');
+    private readonly graphicsButton = element('button');
+    /** For thumbs only, paused: a keyboard has keys for these (`styles.css`). */
+    private readonly settings = element('div', { className: 'settings' }, [this.musicButton, this.graphicsButton]);
     private readonly beginButton = element('button', { text: 'Begin' });
     private readonly backButton = element('button', { text: 'Back' });
     /** For someone with no dream kept in this browser, who may bring one from another. */
@@ -156,7 +184,10 @@ export class TitleScreen {
     /** Where *Back* returns from the new world's settings, or undefined where there is nowhere to go back to. */
     private backTo?: Mode;
 
-    constructor(parent: HTMLElement, actions: TitleScreenActions) {
+    constructor(
+        parent: HTMLElement,
+        private readonly actions: TitleScreenActions,
+    ) {
         this.custom = new CustomDreamEditor();
         this.kept = new KeptDreams({
             ...actions.kept,
@@ -173,6 +204,14 @@ export class TitleScreen {
         for (const button of [this.keptButton, this.otherButton])
             button.addEventListener('click', () => void this.kept.open());
         this.loadButton.addEventListener('click', () => void this.kept.loadCopy());
+        this.musicButton.addEventListener('click', () => {
+            actions.settings.toggleMusic();
+            this.showSettings();
+        });
+        this.graphicsButton.addEventListener('click', () => {
+            actions.settings.cycleGraphics();
+            this.showSettings();
+        });
         this.root = dreamOverlay('', this.stamp, [
             element('div', { className: 'card' }, [
                 neonTitle(
@@ -187,13 +226,11 @@ export class TitleScreen {
                 this.progress,
                 this.opening,
                 this.inWorld,
+                this.settings,
                 this.newWorld,
             ]),
-            element(
-                'dl',
-                { className: 'controls' },
-                controls.flatMap(([key, action]) => [element('dt', { text: key }), element('dd', { text: action })]),
-            ),
+            controlsList('by-key', controls),
+            controlsList('by-touch', touchControls),
             this.custom.gallery.element,
             this.kept.element,
         ]);
@@ -327,8 +364,16 @@ export class TitleScreen {
         this.inWorld.hidden = mode !== 'ready' && mode !== 'paused';
         this.otherButton.hidden = mode !== 'paused';
         this.leaveButton.hidden = mode !== 'paused';
+        this.settings.hidden = mode !== 'paused';
+        if (mode === 'paused') this.showSettings();
         if (mode === 'paused') this.enterButton.textContent = 'Continue';
         if (mode === 'choosing' || mode === 'newWorld') this.status.textContent = '';
+    }
+
+    private showSettings(): void {
+        const { musicOn, graphics } = this.actions.settings;
+        this.musicButton.textContent = `music ${musicOn() ? 'on' : 'off'}`;
+        this.graphicsButton.textContent = `graphics ${graphics() ?? ''}`;
     }
 
     private showStamp(seed: number): void {

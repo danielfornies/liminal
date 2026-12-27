@@ -1,19 +1,24 @@
+import { isTouched } from '../player/touch';
 import { element } from './dom';
 
 /**
  * A quiet hint under the centre of the view: what pressing E would do to the door in front of you, or that
- * C would let you duck under the low ceiling ahead.
+ * C would let you duck under the low ceiling ahead. Under a finger it says to tap, and can be pressed itself.
  */
 export class Prompt {
     private readonly root = element('div', { className: 'prompt' });
     private shown?: string;
 
-    constructor(parent: HTMLElement) {
+    /** @param pressed Does what the hint says. */
+    constructor(parent: HTMLElement, pressed: () => void) {
+        // Not a click, which a browser gives only the first of two fingers: the other thumb may be walking.
+        this.root.addEventListener('pointerdown', pressed);
         parent.append(this.root);
     }
 
-    /** Shows `action`, such as "open", beside `key`, or hides the hint when there is none. */
-    show(action: string | undefined, key = 'E'): void {
+    /** Shows `action`, such as "open", beside `usualKey`, or hides the hint when there is none. */
+    show(action: string | undefined, usualKey = 'E'): void {
+        const key = isTouched() ? 'tap' : usualKey;
         const label = action && `${key} ${action}`;
         if (label === this.shown) return;
 

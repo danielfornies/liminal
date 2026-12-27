@@ -80,6 +80,7 @@ import {
     noddingOff,
     wakingUp,
 } from './player/sleep';
+import { isHandheld } from './player/touch';
 import { tremorAt } from './player/tremor';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
@@ -102,9 +103,12 @@ import { PlanarReflection } from './rendering/PlanarReflection';
 import { PointReach } from './rendering/PointReach';
 import { PostProcessing } from './rendering/PostProcessing';
 import {
+    fieldOfViewAt,
+    inHand,
     nextQualityLevel,
     nextResolutionLevel,
     type QualityLevel,
+    type QualityPreset,
     qualityPresets,
     type ResolutionLevel,
     renderPixelRatio,
@@ -161,6 +165,7 @@ import { Prompt } from './ui/Prompt';
 import { photographOf } from './ui/photograph';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
+import { TouchControls } from './ui/TouchControls';
 import { Abyss } from './world/Abyss';
 import { Autopilot, type WalkGoal, type WalkStep } from './world/Autopilot';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
@@ -353,7 +358,7 @@ type Action =
  */
 export class App {
     private readonly scene = new Scene();
-    private readonly camera = new PerspectiveCamera(72, 1, 0.05, farPlane);
+    private readonly camera = new PerspectiveCamera(fieldOfViewAt(1), 1, 0.05, farPlane);
     private readonly shared = createSharedUniforms();
     private readonly ripples = new WaterRipples(this.shared);
     private readonly lookDirection = new Vector3();
@@ -444,6 +449,7 @@ export class App {
     /** Architect mode, behind a key no list of controls mentions. */
     private readonly architect: ArchitectTools;
     private readonly doors: DoorSystem;
+    private readonly touchControls: TouchControls;
     private readonly prompt: Prompt;
     /** The uneasy moments, and what the one playing does to the light and the picture. */
     private readonly unease: Unease;
@@ -552,7 +558,7 @@ export class App {
         this.quality = options.quality;
         this.resolution = options.resolution;
         this.audio.musicEnabled = storedMusicOn();
-        const preset = qualityPresets[this.quality];
+        const { preset } = this;
         this.configureRenderer();
         for (const layer of [reflectiveLayer, airLayer, weatherLayer, standInLayer, mirrorLayer])
             this.camera.layers.enable(layer);
@@ -683,7 +689,8 @@ export class App {
         ]);
         this.eyes = new Eyes(root);
         this.toast = new Toast(root);
-        this.prompt = new Prompt(root);
+        this.touchControls = this.createTouchControls(root);
+        this.prompt = new Prompt(root, () => this.doAsPrompted());
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
         this.title = host.title;
@@ -750,6 +757,19 @@ export class App {
             this.previewing,
         );
         this.bindEvents();
+    }
+
+    private createTouchControls(root: HTMLElement): TouchControls {
+        const putAway = () => {
+            if (this.input.heldByTouch) this.input.releaseLock();
+            this.audio.suspend();
+        };
+        return new TouchControls(
+            root,
+            this.input,
+            { use: () => this.doAsPrompted(), toggleMap: () => this.toggleMap(), putAway },
+            this.listening.signal,
+        );
     }
 
     /** What the stand-ins of every kind ask of the world. */
@@ -1643,23 +1663,20 @@ export class App {
         const { signal } = this.listening;
         window.addEventListener('resize', () => this.resize(), { signal });
         this.renderer.domElement.addEventListener('click', () => this.enter());
-        document.addEventListener(
-            'pointerlockchange',
-            () => {
-                if (this.options.debugView) return;
+        this.input.onLockChange = () => {
+            this.touchControls.held = this.input.heldByTouch;
+            if (this.options.debugView) return;
 
-                if (!this.input.locked) this.leaveOff();
-                this.title.visible = !this.input.locked && !this.ending.visible;
-            },
-            { signal },
-        );
+            if (!this.input.locked) this.leaveOff();
+            this.title.visible = !this.input.locked && !this.ending.visible;
+        };
         window.addEventListener(
             'keydown',
             (event) => {
                 // Letters typed into the title card's seed or places are words, not keys.
                 if (event.target instanceof HTMLInputElement) return;
 
-                if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
+                if (event.code === 'KeyM') this.toggleMap();
                 if (event.code === 'KeyG') this.cycleQuality();
                 if (event.code === 'KeyR') this.cycleResolution();
                 if (event.code === 'KeyE' && !event.repeat) this.use();
@@ -1677,37 +1694,46 @@ export class App {
         this.input.requestLock();
     }
 
+    /** What the picture is drawn with, at the quality chosen, on this kind of screen. */
+    private get preset(): QualityPreset {
+        return isHandheld ? inHand(this.quality) : qualityPresets[this.quality];
+    }
+
     private resize(): void {
         const [width, height] = [window.innerWidth, window.innerHeight];
-        const pixelRatio = renderPixelRatio(
-            qualityPresets[this.quality],
-            this.resolution,
-            devicePixelRatio,
-            width,
-            height,
-        );
+        const { preset } = this;
+        const pixelRatio = renderPixelRatio(preset, this.resolution, devicePixelRatio, width, height);
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;
+        if (isHandheld) this.camera.fov = fieldOfViewAt(this.camera.aspect);
         this.camera.updateProjectionMatrix();
-        this.reflection.setSize(width * pixelRatio, height * pixelRatio, qualityPresets[this.quality].reflectionScale);
+        this.reflection.setSize(width * pixelRatio, height * pixelRatio, preset.reflectionScale);
         this.contactShadows.setSize(width * pixelRatio, height * pixelRatio);
         // Both make their textures anew, and the captures, which never change size, would go on reading the old.
         this.mirrors?.relink();
         this.sheens?.relink();
     }
 
-    private toggleMusic(): void {
+    private toggleMap(): void {
+        this.minimap.visible = !this.minimap.visible;
+    }
+
+    toggleMusic(): void {
         this.audio.musicEnabled = !this.audio.musicEnabled;
         localStorage.setItem(musicStorageKey, this.audio.musicEnabled ? 'on' : 'off');
         this.toast.show(`Music ${this.audio.musicEnabled ? 'on' : 'off'}.`);
     }
 
-    private cycleQuality(): void {
+    get graphics(): QualityLevel {
+        return this.quality;
+    }
+
+    cycleQuality(): void {
         this.quality = nextQualityLevel(this.quality);
         localStorage.setItem(qualityStorageKey, this.quality);
-        this.post.ambientOcclusionVisible = qualityPresets[this.quality].ambientOcclusion;
-        this.contactShadows.enabled = qualityPresets[this.quality].contactShadows;
+        this.post.ambientOcclusionVisible = this.preset.ambientOcclusion;
+        this.contactShadows.enabled = this.preset.contactShadows;
         this.resize();
         this.toast.show(`Graphics: ${this.quality}. Shadows and lights follow on reload.`);
     }
@@ -2505,6 +2531,17 @@ export class App {
         }
     }
 
+    /** Does what the prompt says, for a finger, which has no key for each. */
+    private doAsPrompted(): void {
+        if (this.offersCrouch(this.action())) this.input.toggleCrouch();
+        else this.use();
+    }
+
+    /** Whether the prompt says to crouch: a low ceiling ahead, and no other `action` to take. */
+    private offersCrouch(action: Action | undefined): boolean {
+        return !action && this.player.facesLowCeiling && this.canUse && !this.repose;
+    }
+
     /** Shows what E would do; once settled in a rest for a while, nothing, to leave the view alone. */
     private updatePrompt(): void {
         const action = this.action();
@@ -2524,7 +2561,9 @@ export class App {
             },
         };
         const label = action && labels[action.kind]();
-        if (!label && this.canUse && !this.repose && this.player.facesLowCeiling) this.prompt.show('crouch', 'C');
+        if (this.input.heldByTouch)
+            this.touchControls.show({ free: !this.bedScene, crouching: this.player.crouching > 0.5 });
+        if (this.offersCrouch(action)) this.prompt.show('crouch', 'C');
         else this.prompt.show(label);
     }
 
@@ -2734,7 +2773,7 @@ export class App {
         this.layout.save.wentOut = true;
         this.save();
         this.showLastCard();
-        document.exitPointerLock();
+        this.input.releaseLock();
     }
 
     /** The last card: only a new world follows. */

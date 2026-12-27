@@ -42,8 +42,7 @@ export class Minimap {
         const size = (radiusInChunks * 2 + 1) * cellPixels;
         this.canvas.width = size * devicePixelRatio;
         this.canvas.height = size * devicePixelRatio;
-        this.canvas.style.width = `${size}px`;
-        this.canvas.style.height = `${size}px`;
+        this.root.style.setProperty('--size', `${size}px`);
         const context = this.canvas.getContext('2d');
         if (!context) throw new Error('2D canvas unavailable');
 

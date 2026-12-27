@@ -21,7 +21,7 @@ export type QualityPreset = {
     /**
      * How many times finer than its recipe's own size each material's textures are baked, up to 1024 texels a
      * side: walls, floors and woods stay sharp close to. The bake takes, and the textures hold, about its square
-     * as much. Applies after a reload.
+     * as much. Below 1, they are halved once baked. Applies after a reload.
      */
     textureDetail: number;
     /** The share of each kind of particle's motes drawn: rain, dust, steam. Applies after a reload. */
@@ -149,6 +149,36 @@ export const nextResolutionLevel = (level: ResolutionLevel): ResolutionLevel =>
 
 /** No coarser than this, however big the window: below it the picture breaks into blocks. */
 const minimumPixelRatio = 0.5;
+
+/** The least pixel ratio a phone or a tablet is drawn at: its screen is dense, and a pixel for each CSS pixel is a blur. */
+const handheldPixelRatio = 1.5;
+
+/**
+ * The preset of a level on a phone or a tablet. Its `maxPixels` still holds, so a large tablet draws no more than a desktop
+ * does. At the lowest, textures are halved, since a phone's browser closes a page that holds as many as a desktop's may.
+ */
+export const inHand = (level: QualityLevel): QualityPreset => {
+    const preset = qualityPresets[level];
+    return {
+        ...preset,
+        pixelRatioMax: Math.max(preset.pixelRatioMax, handheldPixelRatio),
+        textureDetail: level === 'low' ? 0.5 : preset.textureDetail,
+    };
+};
+
+/** The vertical field of view, in degrees, of a window at least about as wide as it is tall. */
+const fieldOfView = 72;
+/** The least the view takes in from side to side, in degrees. */
+const narrowestView = 60;
+
+/**
+ * The vertical field of view, in degrees, of a phone or a tablet at an `aspect` of width to height: taller held upright, or it
+ * looks down a tube.
+ */
+export const fieldOfViewAt = (aspect: number): number => {
+    const across = Math.tan((narrowestView * Math.PI) / 360);
+    return Math.max(fieldOfView, (Math.atan(across / aspect) * 360) / Math.PI);
+};
 
 /**
  * The pixel ratio to draw a `width` × `height` window at (CSS pixels): the screen's, within the preset's

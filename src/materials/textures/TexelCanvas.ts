@@ -50,6 +50,32 @@ export const withTextureScale = <Result>(scale: number, bake: () => Result): Res
     }
 };
 
+/** An image with half the texels along each side, each the mean of the four it stands for. */
+const halved = ({ columns, rows, pixels, isColor }: PixelImage): PixelImage => {
+    const half: PixelImage = {
+        columns: columns / 2,
+        rows: rows / 2,
+        pixels: new Uint8Array(pixels.length / 4),
+        isColor,
+    };
+    const rowBytes = columns * 4;
+    for (let y = 0; y < half.rows; y++)
+        for (let x = 0; x < half.columns; x++)
+            for (let channel = 0; channel < 4; channel++) {
+                const from = y * 2 * rowBytes + x * 8 + channel;
+                const sum = pixels[from] + pixels[from + 4] + pixels[from + rowBytes] + pixels[from + rowBytes + 4];
+                half.pixels[(y * half.columns + x) * 4 + channel] = Math.round(sum / 4);
+            }
+    return half;
+};
+
+/** The images of a set halved, for a screen too small to show them whole. */
+export const halvedSet = ({ map, normalMap, roughnessMap }: TextureSet): TextureSet => ({
+    map: halved(map),
+    normalMap: normalMap && halved(normalMap),
+    roughnessMap: roughnessMap && halved(roughnessMap),
+});
+
 const toByte = (value: number) => Math.max(0, Math.min(255, Math.round(value * 255)));
 
 /**
