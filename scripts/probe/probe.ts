@@ -78,7 +78,7 @@ for (const each of cases) {
             const dream = JSON.stringify({ ...save, player: { ...save.player, ...places[place] } });
             await tab.send('Page.enable');
             await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `${listening} globalThis.walkedSoFar = ${JSON.stringify(dream)}; ${watching}` });
-            await tab.send('Page.navigate', { url: `${process.env.SERVER ?? "http://localhost:5173"}/?seed=3333&preset=drift&playthrough=2&quality=low${query && `&${query}`}` });
+            await tab.send('Page.navigate', { url: `${process.env.SERVER ?? "http://localhost:5173"}/?seed=3333&preset=drift&playthrough=2${query.includes("quality") ? "" : "&quality=low"}${query && `&${query}`}` });
             type Read = { at: number; frames: number; lost: unknown; slow: unknown[]; queue: number } & Record<string, unknown>;
             let last: Read | undefined;
             const began = Date.now();

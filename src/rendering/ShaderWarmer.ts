@@ -18,9 +18,9 @@ export const shaderWarmerConfig = {
     passTimeoutSeconds: 20,
     /**
      * How many surfaces are tried out at once, to begin with, and how long the graphics card may take over them, in
-     * seconds, before fewer are, or more (see {@link ShaderWarmer.tryOut}).
+     * seconds, before fewer are, or up to `most` (see {@link ShaderWarmer.tryOut}).
      */
-    tryOut: { atOnce: 3, tooLong: 1.2, soon: 0.1 },
+    tryOut: { atOnce: 3, most: 6, tooLong: 1.2, soon: 0.1 },
 } as const;
 
 /** The side of the picture surfaces are tried out in, in pixels: nobody sees it. */
@@ -107,7 +107,7 @@ export class ShaderWarmer {
     private async tryOut(root: Object3D, pass: ScenePass, wanted: () => boolean): Promise<void> {
         if (!this.device) return;
 
-        const { tooLong, soon } = shaderWarmerConfig.tryOut;
+        const { most, tooLong, soon } = shaderWarmerConfig.tryOut;
         const untried = this.untried(root, pass.target);
         while (untried.length > 0 && wanted()) {
             const started = performance.now();
@@ -116,7 +116,7 @@ export class ShaderWarmer {
             this.progressed = performance.now();
             const seconds = (this.progressed - started) / 1000;
             if (seconds > tooLong) this.atOnce = Math.max(1, Math.floor(this.atOnce / 2));
-            else if (seconds < soon) this.atOnce *= 2;
+            else if (seconds < soon) this.atOnce = Math.min(most, this.atOnce * 2);
         }
     }
 
@@ -143,7 +143,7 @@ export class ShaderWarmer {
     /** Draws `surfaces` of `root`, in view or not, and nothing else of the scene, in a small picture nobody sees. */
     private drawOnly(surfaces: Mesh[], root: Object3D, { target, camera }: ScenePass): void {
         const { renderer, scene } = this;
-        const isApart = !root.parent;
+        const isApart = root !== scene && !root.parent;
         if (isApart) scene.add(root);
         const { visible } = root;
         root.visible = true;
