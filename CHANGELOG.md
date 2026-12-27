@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, after you
+
+This applies to every dream, including the one you are in.
+
+- Doors that open towards you used to stop and wait for you to understand. You now step back. If there is a wall behind you, you step out along the door. Nobody pushed you.
+- If you have been walking for some time and have not got anywhere, one of the lamps has noticed. It will not say anything.
+- Where a room has too many ways out, somebody has painted a few more arrows. They are all correct. That has been checked.
+- Places you had left were kept exactly as they were, all of them, for as long as you went on. They are now put away behind you, and taken out again if you turn round. Long dreams should be easier to carry.
+- There was a hole in your blanket. It was the first thing you saw every night, and nobody liked to mention it.
+
 ## 27 December 2026, the evening in the glass
 
 This applies to every dream, including the one you are in.
