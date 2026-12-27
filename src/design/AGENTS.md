@@ -433,12 +433,13 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     settled for it to lead to, and only then is it settled and saved (`WorldLayout.settleWayOut`, `waysOut`). A cove
     where no lock fits, or none in a straight line clear of every wall (`isStraightWay`), has no lamps. It is worked out
     as someone walks, so keep it to a few tens of milliseconds.
-  - Of the bays after it, every other one is **cut off** by a spur of rock across the beach and 30 m out into the water
+  - Of the bays after it, every other one is **cut off** by a spur of rock across the beach and out into the water
     (`onSpur`, `archetypes/seaSpur.ts`), the rest of the beach in sight past it. The way on is inland, or down on the bed and
-    round its tip. No room of the walk leads out close beside it (`offSpur`), so nobody finds it at their door.
+    round its tip. From edition 32 on (`tideSpurs`) its tip stands 3.2 m under the sea at the lowest the tide draws out to in
+    its bay (`spurIn` in `coast.ts`), 50 to 65 m out, so nobody strolls round it on the bared bed. Before, it ended 30 m out. No room of the walk leads out close beside it (`offSpur`), so nobody finds it at their door.
   - The bays between are **longer** than they were, and the last is always open, for the great wave is there. A short dream has
     a cove first if it has two bays, and nothing but an open shore if it has one.
-  - `enclosedShore.test.ts` checks that a cove has one way down, and that nobody crosses a spur but round its tip.
+  - `enclosedShore.test.ts` checks that a cove has one way down, and that nobody crosses a spur but round its tip, under water.
   - A walk of fewer than four bays holds back one at the most, and one of fewer
     than three none (`bayConfig.withheld`), so every walk with a sea has a beach in it.
   - **The drop is what keeps people out, never a locked door**, and no hatch or door in the deep lets anyone out under

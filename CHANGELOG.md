@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the rocks go further out
+
+This applies to new dreams.
+
+- Some beaches have a wall of rock across them. The sea draws back before the great wave comes, and late in a dream it had drawn back so far that you could walk round the end of the rock in dry shoes. The rock has been told.
+- There are still two ways past. One is inland. For the other you will have to hold your breath, or whatever it is you do down there.
+
 ## 27 December 2026, the sea has been told where to stay
 
 This applies to dreams you begin from now on. The last part applies to every dream.

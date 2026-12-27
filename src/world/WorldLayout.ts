@@ -26,6 +26,7 @@ import {
     type LandsEnd,
     onSpur,
     type SeaProfile,
+    type Spur,
     waterlineOf,
 } from '../design/coastLand';
 import { courtOdds } from '../design/courts';
@@ -2439,15 +2440,15 @@ export class WorldLayout {
     }
 
     /** Where a spur of rock cuts off the shore a chunk lies by. */
-    private spurAcross(chunk: ChunkCoordinates): { spur?: number } {
+    private spurAcross(chunk: ChunkCoordinates): { spur?: Spur } {
         const spur = this.coast?.spurAt?.(chunk);
-        return spur === undefined ? {} : { spur };
+        return spur ? { spur } : {};
     }
 
     /** Whether a spur of rock comes out over the shore in a chunk, or close beside it. */
     private isBySpur(chunk: ChunkCoordinates): boolean {
         const { spur } = this.spurAcross(chunk);
-        return spur !== undefined && Math.abs(alongShore(middleOf(chunk), this.outToSea) - spur) < shoreConfig.offSpur;
+        return !!spur && Math.abs(alongShore(middleOf(chunk), this.outToSea) - spur.along) < shoreConfig.offSpur;
     }
 
     /** Whether a room of the band may lead down to the shore beside it: any may, but by a cove, which has one way down. */
@@ -2555,7 +2556,7 @@ export class WorldLayout {
     /** Whether any of a spur of rock stands in a chunk of the sea. */
     private holdsSpur(chunk: ChunkCoordinates): boolean {
         const { spur } = this.spurAcross(chunk);
-        if (spur === undefined || !this.isBySpur(chunk)) return false;
+        if (!spur || !this.isBySpur(chunk)) return false;
 
         const outward = this.outToSea;
         const level = this.seaLevelBy(chunk);
@@ -2565,7 +2566,7 @@ export class WorldLayout {
             onSpur(spur, outward, middle + index - worldConfig.chunkSize),
         ).some((at) => {
             const { x: column, z: row } = chunkAt(at[0], at[1], worldConfig.chunkSize);
-            return column === chunk.x && row === chunk.z && this.seaAt(at, level).out < coastConfig.spur.until;
+            return column === chunk.x && row === chunk.z && this.seaAt(at, level).out < spur.until;
         });
     }
 
