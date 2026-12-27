@@ -919,10 +919,12 @@ shows a plain mark in its place.
 ### The light over the way on
 
 **Someone getting nowhere is shown the way by a lamp.** Once they have walked `leadingLightConfig.lostAfter` seconds without
-getting any further along the band than they have ever been, the lamp nearest the opening the way on leaves their room by
-burns brighter than the others, swelling and sinking slowly (`leadingLight.ts`, played out by `world/LeadingLight.ts`). It
-goes back to itself as they get on, and moves from room to room with them until then. Standing still and looking is not
-getting nowhere, so it counts for nothing. A room with no lamp within `within` metres of that opening has none.
+getting any further along the band than they have ever been, the lamp nearest where the way on foot leaves their room burns
+brighter than the others, swelling and sinking slowly (`leadingLight.ts`, played out by `world/LeadingLight.ts`). That way
+is looked for from where they stand (`App.lampOverWayOn`): about one room in forty can only be crossed by going round
+through others, and a lamp over the opening on the map would lead them to a wall. It goes back to itself as they get on,
+and moves from room to room with them until then. Standing still and looking is not getting nowhere, so it counts for
+nothing. A room with no lamp within `within` metres of that place has none.
 
 ### A light in the dark
 

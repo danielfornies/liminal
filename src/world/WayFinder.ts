@@ -27,7 +27,7 @@ type Step = { at: Vec3; length: number; least: number; before?: Step };
 const pitch = 0.3;
 /** Two floors at least this far apart are different places, one over the other. */
 const storey = 1.2;
-/** How many places are tried before it settles for the nearest. */
+/** How many places are tried before it settles for the nearest, unless told otherwise. */
 const mostTried = 24_000;
 
 const neighbours = [-1, 0, 1].flatMap((i) => [-1, 0, 1].filter((j) => i || j).map((j): Vec2 => [i, j]));
@@ -83,6 +83,7 @@ export class WayFinder {
         private readonly world: WayWorld,
         private readonly body: WayBody,
         private readonly wish: WayWish,
+        private readonly most = mostTried,
     ) {
         this.nearest = { at: wish.from, length: 0, least: this.leastFrom(wish.from) };
         this.frontier.push(this.nearest);
@@ -93,7 +94,7 @@ export class WayFinder {
     advance(milliseconds: number): Way | 'looking' {
         const until = performance.now() + milliseconds;
         do {
-            const step = this.tried++ < mostTried ? this.frontier.pop() : undefined;
+            const step = this.tried++ < this.most ? this.frontier.pop() : undefined;
             if (!step) return { places: placesTo(this.nearest), arrives: false };
             if (this.wish.isThere(step.at)) return { places: placesTo(step), arrives: true };
             if (step.length > (this.reached.get(this.keyOf(step.at)) ?? 0) + 1e-6) continue;

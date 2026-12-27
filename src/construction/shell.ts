@@ -1,4 +1,4 @@
-import { landHeight } from '../design/elevation';
+import { isOpenFloor, landHeight } from '../design/elevation';
 import { craterBank, landFall, standsOnLand } from '../design/skyLines';
 import { slideCleft } from '../design/skySlides';
 import { isLoose } from '../design/soils';
@@ -59,13 +59,32 @@ const groundNormal = (heightOf: Heights, [x, z]: Vec2): Vec3 => {
     return [-dx / length, (step * 2) / length, -dz / length];
 };
 
-/** Vertical strips along the chunk border, down from the ground, so seams with a neighbour never gape. */
-const buildSkirts = (mesh: MeshBatcher, terrain: TerrainShape, floor: MaterialKey, count: number): void => {
+/** How far down the face of the ground goes past its edge, and past a floor beside it, in metres. */
+const skirtDepth = { ground: 0.8, floor: 0.3 } as const;
+
+/** The floors in the open that the ground ends against, by side, in metres above its floor plane: it stands on them as a bank. */
+export const floorsBeside = ({ edges }: Pick<ChunkInfo, 'edges'>): Partial<Record<Side, number>> =>
+    Object.fromEntries(
+        sides.filter((side) => isOpenFloor(edges[side].neighbor.zone)).map((side) => [side, edges[side].rise]),
+    );
+
+/**
+ * Vertical strips along the chunk border, down from the ground, so seams with a neighbour never gape: down to the floor
+ * `beside` it, where that lies far below, so that nobody down there sees in under a hill.
+ */
+const buildSkirts = (
+    mesh: MeshBatcher,
+    terrain: TerrainShape,
+    floor: MaterialKey,
+    count: number,
+    beside: Partial<Record<Side, number>>,
+): void => {
     const size = worldConfig.chunkSize;
     const step = size / count;
-    const skirt = (from: Vec2, to: Vec2, normal: Vec3) => {
+    const skirt = (side: Side, from: Vec2, to: Vec2, normal: Vec3) => {
         const [h0, h1] = [groundHeight(terrain, from), groundHeight(terrain, to)];
-        const foot = Math.min(h0, h1) - 0.8;
+        const below = beside[side] ?? Number.POSITIVE_INFINITY;
+        const foot = Math.min(h0 - skirtDepth.ground, h1 - skirtDepth.ground, below - skirtDepth.floor);
         mesh.quad(
             floor,
             [
@@ -79,10 +98,10 @@ const buildSkirts = (mesh: MeshBatcher, terrain: TerrainShape, floor: MaterialKe
     };
     for (let i = 0; i < count; i++) {
         const [a, b] = [i * step, (i + 1) * step];
-        skirt([a, 0], [b, 0], [0, 0, -1]);
-        skirt([a, size], [b, size], [0, 0, 1]);
-        skirt([0, a], [0, b], [-1, 0, 0]);
-        skirt([size, a], [size, b], [1, 0, 0]);
+        skirt('n', [a, 0], [b, 0], [0, 0, -1]);
+        skirt('s', [a, size], [b, size], [0, 0, 1]);
+        skirt('w', [0, a], [0, b], [-1, 0, 0]);
+        skirt('e', [size, a], [size, b], [1, 0, 0]);
     }
 };
 
@@ -387,7 +406,7 @@ const groundGrid = (count: number) => {
 
 /**
  * Rolling ground as a smooth grid of cells about `cellMeters` across, cut round the holes in it and
- * banked down to the floor plane at their edges, and skirts round its border. Where the ground runs into a neighbour's
+ * banked down to the floor plane at their edges, and skirts round its border, down to the floors `beside` it. Where the ground runs into a neighbour's
  * (`soilAt`), the looser of the two lies over the other and thins out across it (`soilLayers`), level with it or `raised` over it.
  */
 export const buildGround = (
@@ -395,7 +414,11 @@ export const buildGround = (
     terrain: TerrainShape,
     floor: MaterialKey,
     cellMeters: number,
-    { holes = [], raised = 0 }: { holes?: readonly Rect[]; raised?: number } = {},
+    {
+        holes = [],
+        raised = 0,
+        beside = {},
+    }: { holes?: readonly Rect[]; raised?: number; beside?: Partial<Record<Side, number>> } = {},
 ): void => {
     const count = Math.round(worldConfig.chunkSize / cellMeters);
     const { step, points, cells, between } = groundGrid(count);
@@ -428,7 +451,7 @@ export const buildGround = (
     }
     addHoleBanks(mesh, holes, step, heightAt, (point) => soilAt(terrain, point) ?? floor);
     buildLandWater(mesh, terrain, Math.max(1, cellMeters), heightOf);
-    buildSkirts(mesh, terrain, floor, count);
+    buildSkirts(mesh, terrain, floor, count, beside);
 };
 
 /** The grounds beside a level floor in the open, creeping in over it from its edges round the holes in it. */
@@ -466,7 +489,10 @@ const shapeShell = (context: ChunkContext): void => {
         for (const rect of subtractRects(area, context.floorHoles)) mesh.level(floor, rect, 0);
         if (context.info.soils && !context.info.zone.aloft) buildCreep(context);
     } else {
-        buildGround(mesh, context.terrain, floor, terrainCellMeters, { holes: context.floorHoles });
+        buildGround(mesh, context.terrain, floor, terrainCellMeters, {
+            holes: context.floorHoles,
+            beside: floorsBeside(context.info),
+        });
     }
     if (!context.isOutdoor) {
         for (const rect of subtractRects(area, context.ceilingHoles)) mesh.level(ceiling, rect, ceilingHeight, 'down');

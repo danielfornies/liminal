@@ -48,7 +48,8 @@ export const megastructureZones = {
             sun: { intensity: 3.2, color: '#e4eef4' },
             environment: { intensity: 0.1 },
             exposure: 1.05,
-            darkness: 0.8,
+            // Dark, though never so dark that a hall is lost altogether past its last lamp.
+            darkness: 0.68,
             reflection: { intensity: 0.2 },
             grade: { tint: [0.95, 1, 1.04], shade: [0.86, 0.94, 1], saturation: 0.5, contrast: 1.14, vignette: 0.65 },
             particles: { dust: 0.22, ash: 0.04 },

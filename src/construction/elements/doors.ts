@@ -15,6 +15,7 @@ import { regionContains, regionHeight } from '../../world/WorldPhysics';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
+import { buildWalkGraph, flood, isEntered, openingCells } from '../walkGraph';
 
 /** How thick each kind of leaf is, in metres. */
 const thicknesses: Record<DoorStyle, number> = {
@@ -124,6 +125,54 @@ const freeSwing = (context: ChunkContext, door: Door, leaf: DoorLeaf): number =>
     return reached;
 };
 
+/**
+ * The room someone needs to walk past the end of a leaf, how finely the floor there is tried, and how much more than the
+ * width of a body the way round a leaf must leave, so that nobody has to edge past it, in metres.
+ */
+const passing = { room: 0.42, body: 0.31, step: 0.3, ease: 0.12 } as const;
+
+/** Whether the floor past the ends of a door's open leaves is clear from one side of the doorway to the other. */
+const isRoomyBefore = (context: ChunkContext, { side, span: [start, end], level }: Doorway, door: Door): boolean => {
+    const span = { bottom: level + 0.05, top: level + worldConfig.bodyHeight };
+    const depth = Math.max(...door.leaves.map(({ width }) => width)) + passing.room;
+    for (let along = start - passing.room; along <= end + passing.room + 1e-6; along += passing.step)
+        if (!context.isFloorClear(toPlan(wallFacePoint(side, along, 0, depth)), passing.body, span, level))
+            return false;
+    return true;
+};
+
+/**
+ * Whether whoever comes in by `side` still gets from there to every other way out they could, with this door and all
+ * hung before it standing open. On a landing no deeper than its leaves, they would stand penned between them.
+ */
+const letsPast = (context: ChunkContext, doorway: Doorway, door: Door): boolean => {
+    if (isRoomyBefore(context, doorway, door)) return true;
+
+    const graph = buildWalkGraph(context);
+    const openings = openingCells(context, graph);
+    const own = openings.find(({ side }) => side === doorway.side);
+    if (!own) return true;
+
+    const reachedFrom = () => {
+        const reached = flood(graph, own.cells);
+        return openings.filter(({ side, cells }) => side !== doorway.side && isEntered(graph, reached, cells));
+    };
+    const ways = reachedFrom();
+    const [ox, oz] = context.origin;
+    for (const hung of [...context.hungDoors, door]) {
+        if (hung.painted || hung.motion !== 'swing') continue;
+
+        for (const leaf of hung.leaves) {
+            const { segment, bottom: lifted } = leafPose(hung, leaf, 1);
+            const bottom = lifted + context.info.elevation;
+            const [from, to] = segment.map(([x, z]): Vec2 => [x + ox, z + oz]);
+            const radius = hung.thickness / 2 + 0.005 + passing.ease;
+            graph.block({ shape: 'segment', from, to, radius, bottom, top: bottom + hung.height });
+        }
+    }
+    return reachedFrom().length === ways.length;
+};
+
 /** The stops round the opening, on the far side of the shut leaf, so no light shows round it. */
 const addStops = (context: ChunkContext, side: Side, [start, end]: Vec2, [level, top]: Vec2, behind: number) => {
     const { stopWidth } = doorLayout;
@@ -191,7 +240,10 @@ const leafAt = (
     travel,
 });
 
-/** Hinged leaves, one or a pair, each swinging as far as the room lets it; none if one cannot swing far enough. */
+/**
+ * Hinged leaves, one or a pair, each swinging as far as the room lets it; none if one cannot swing far enough, or if
+ * nobody would get past it open.
+ */
 const swingingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined => {
     const { side, span, thickness } = doorway;
     const [start, end] = span;
@@ -211,7 +263,8 @@ const swingingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined
               : [leafAt(doorway, end - inset, recess, back, clear - inset - latchGap)];
     const door = doorIn(doorway, 'swing', leaves);
     for (const each of leaves) each.maxAngle = freeSwing(context, door, each);
-    if (leaves.some((each) => each.maxAngle < doorConfig.narrowestSwing)) return undefined;
+    if (leaves.some((each) => each.maxAngle < doorConfig.narrowestSwing) || !letsPast(context, doorway, door))
+        return undefined;
 
     addStops(context, side, span, [doorway.level, doorway.height], -recess - thickness - 0.004);
     return door;

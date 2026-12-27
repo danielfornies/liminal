@@ -24,7 +24,7 @@ import { plantCladding, plantLamps, plantLimitOf, plantOutline, plantSteps, spir
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { landWallOn } from './landCrest';
 import { type BatchedGeometry, type BoxFace, MeshBatcher } from './MeshBatcher';
-import { buildGround, buildLandBelow, buildLandOver } from './shell';
+import { buildGround, buildLandBelow, buildLandOver, floorsBeside } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
 import {
     type EdgeOwner,
@@ -343,7 +343,11 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
     if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters[grain], 0.6);
     else if (isFlat(terrain)) mesh.level(floor, area, 0);
-    else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters[grain], { raised: standInConfig.laidLift });
+    else
+        buildGround(mesh, terrain, floor, standInConfig.groundCellMeters[grain], {
+            raised: standInConfig.laidLift,
+            beside: floorsBeside(info),
+        });
     if (!owner.isOutdoor) {
         mesh.level(ceiling, area, owner.ceilingHeight, 'down');
         if (info.landOver) buildLandOver(mesh, info, owner.ceilingHeight);

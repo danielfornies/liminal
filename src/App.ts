@@ -497,6 +497,8 @@ export class App {
     private readonly shelter = new Shelter();
     /** The lamp over the way on, for someone who is getting nowhere. */
     private readonly leadingLight = new LeadingLight();
+    /** The way on foot being looked for out of a room, for the lamp over it. */
+    private leadingWay?: { room: string; finder: WayFinder };
     /** The doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
@@ -539,7 +541,7 @@ export class App {
     private movementReleased = false;
     private readonly drowsiness = new Drowsiness();
     /** The dream walking itself, and the record of it. */
-    private readonly selfWalk?: { pilot: Autopilot; record: Playthrough; forward: WalkStep['forward'] };
+    private readonly selfWalk?: { pilot: Autopilot; record: Playthrough } & Pick<WalkStep, 'forward' | 'crouching'>;
 
     private constructor(
         private readonly root: HTMLElement,
@@ -953,7 +955,13 @@ export class App {
      * A way for `body` over the floors of the built chunks, through every door that is one. One `asPlayer` goes through
      * water, and round the leaves of doors that stand open, as a beast need not.
      */
-    private wayFinder(body: WayBody, wish: WayWish, mayGo: (at: Vec3) => boolean, asPlayer = false): WayFinder {
+    private wayFinder(
+        body: WayBody,
+        wish: WayWish,
+        mayGo: (at: Vec3) => boolean,
+        asPlayer = false,
+        most?: number,
+    ): WayFinder {
         const obstacles = new Obstacles((coordinates) => {
             const chunk = this.streamer.chunk(coordinates);
             const stands = (door: Door) => door.sealed || (asPlayer && this.doors.openness(door) > 0.5);
@@ -963,7 +971,7 @@ export class App {
             const floor = this.physics.floorAt(position, feet);
             return asPlayer ? { ...floor, water: false } : floor;
         };
-        return new WayFinder({ floorAt, obstacles, mayGo }, body, wish);
+        return new WayFinder({ floorAt, obstacles, mayGo }, body, wish, most);
     }
 
     private metresTo([x, z]: Vec2): number {
@@ -1756,7 +1764,8 @@ export class App {
         if (!playthrough) return undefined;
 
         const { chunkSize } = worldConfig;
-        const body = { radius: playerRadius + 0.02, height: worldConfig.bodyHeight, climbs: worldConfig.maximumStep };
+        const radius = playerRadius + 0.02;
+        const { bodyHeight, crouch, maximumStep: climbs } = worldConfig;
         const feet = (): Vec3 => [this.player.position.x, this.player.position.y, this.player.position.z];
         const around = () => this.streamer.around([this.player.position.x, this.player.position.z]);
         const record = new Playthrough(playthrough, () => {
@@ -1768,9 +1777,15 @@ export class App {
             yaw: () => this.player.yaw,
             chunk: () => chunkAt(this.player.position.x, this.player.position.z, chunkSize),
             goalFrom: (chunk) => this.goalFrom(chunk),
-            findWay: (from, goal) =>
+            findWay: (from, goal, crouched) =>
                 this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], chunkSize))
-                    ? this.wayFinder(body, { from, ...goal }, () => true, true)
+                    ? this.wayFinder(
+                          { radius, height: crouched ? crouch.bodyHeight : bodyHeight, climbs },
+                          { from, ...goal },
+                          () => true,
+                          true,
+                          playthroughPace.placesTried,
+                      )
                     : undefined,
             openDoors: (way) => {
                 const near = around()
@@ -1793,11 +1808,12 @@ export class App {
             onTrouble: (trouble) => record.trouble(this.walkPlace(), trouble),
         });
         globalThis.playthrough = record;
-        return { pilot, record, forward: 0 };
+        return { pilot, record, forward: 0, crouching: false };
     }
 
     private selfWalkIntent(): MovementIntent {
-        return { forward: this.selfWalk?.forward ?? 0, strafe: 0, running: false, crouching: false };
+        const { forward = 0, crouching = false } = this.selfWalk ?? {};
+        return { forward, strafe: 0, running: false, crouching };
     }
 
     /** Takes a dream that walks itself a few steps on, or holds it still for its photograph. */
@@ -1831,8 +1847,9 @@ export class App {
         const { selfWalk } = this;
         if (!selfWalk) return;
 
-        const { forward, yaw } = selfWalk.pilot.update(deltaSeconds);
+        const { forward, yaw, crouching } = selfWalk.pilot.update(deltaSeconds);
         selfWalk.forward = forward;
+        selfWalk.crouching = crouching;
         this.player.yaw = yaw;
     }
 
@@ -3344,13 +3361,39 @@ export class App {
         });
     }
 
-    /** The lamp of a room that hangs nearest the opening the way on leaves it by, if one is near. */
-    private lampOverWayOn(room: ChunkCoordinates): Vec2 | undefined {
-        const side = this.layout.wayOn(room);
+    /**
+     * The lamp of a room that hangs nearest where the way on foot from the player leaves it, if one is near: not always the
+     * opening the way on goes through, which some rooms can only be gone round to. The way is looked for a little each frame.
+     */
+    private lampOverWayOn(room: ChunkCoordinates): Vec2 | 'looking' | undefined {
         const chunk = this.streamer.chunk(room);
-        if (!side || !chunk) return undefined;
+        const goal = this.goalFrom(room);
+        if (!goal || !chunk) return undefined;
 
-        const opening = this.openingOf(room, side);
+        const { chunkSize } = worldConfig;
+        const key = chunkKey(room);
+        if (this.leadingWay?.room !== key) {
+            if (!this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], chunkSize))) return 'looking';
+
+            const { x, y, z } = this.player.position;
+            const body = {
+                radius: playerRadius + 0.02,
+                height: worldConfig.bodyHeight,
+                climbs: worldConfig.maximumStep,
+            };
+            this.leadingWay = {
+                room: key,
+                finder: this.wayFinder(body, { from: [x, y, z], ...goal }, () => true, true),
+            };
+        }
+        const way = this.leadingWay.finder.advance(leadingLightConfig.looksFor);
+        if (way === 'looking') return way;
+
+        this.leadingWay = undefined;
+        const leaves = way.places.find(([x, , z]) => chunkKey(chunkAt(x, z, chunkSize)) !== key);
+        if (!way.arrives || !leaves) return undefined;
+
+        const opening: Vec2 = [leaves[0], leaves[2]];
         const lamps = chunk.fixtures
             .filter(({ fill, candela }) => !fill && candela > 0)
             .map(({ position: [x, , z] }): Vec2 => [x, z]);

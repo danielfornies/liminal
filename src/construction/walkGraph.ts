@@ -48,7 +48,8 @@ export type Surface = { height: number; water: boolean; free: boolean; bare: boo
 
 /**
  * Where a player can stand: every floor over each grid cell (a bridge and the pit beneath it are two),
- * each free unless a collider spanning that height is in the way.
+ * each free unless a collider spanning that height is in the way. Anything stood there after, in world coordinates, is
+ * put in the way with `block`.
  */
 export const buildWalkGraph = (context: ChunkContext) => {
     const { colliders, floorRegions, ground } = context.contents();
@@ -80,7 +81,7 @@ export const buildWalkGraph = (context: ChunkContext) => {
             : regionSurfaces;
     });
     const cell = (value: number) => Math.min(count - 1, Math.max(0, Math.floor(value / cellMeters)));
-    for (const collider of colliders) {
+    const block = (collider: Collider): void => {
         const [x0, z0, x1, z1] = reachOf(collider);
         for (let i = cell(x0 - ox); i <= cell(x1 - ox); i++) {
             for (let j = cell(z0 - oz); j <= cell(z1 - oz); j++) {
@@ -91,7 +92,8 @@ export const buildWalkGraph = (context: ChunkContext) => {
                     if (blocksBodyAt(collider, surface.height, worldConfig.crouch.bodyHeight)) surface.free = false;
             }
         }
-    }
+    };
+    for (const collider of colliders) block(collider);
     /** The surface the player lands on stepping into cell `index` with feet at `feet`, as physics decides. */
     const landing = (index: number, feet: number): Surface => {
         const point = world(index);
@@ -100,7 +102,7 @@ export const buildWalkGraph = (context: ChunkContext) => {
         const height = regionHeight(region, point);
         return surfaces[index].find((surface) => Math.abs(surface.height - height) < 1e-6) ?? surfaces[index][0];
     };
-    return { count, surfaces, landing, grounds };
+    return { count, surfaces, landing, grounds, block };
 };
 
 export type WalkGraph = ReturnType<typeof buildWalkGraph>;

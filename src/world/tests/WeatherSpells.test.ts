@@ -96,6 +96,18 @@ describe('weather spells', () => {
         }
     });
 
+    test('mist lies thin over the ways above the clouds, and thickens again on the way down', () => {
+        const spells = new WeatherSpells(new SeededRandom(1), 'mist');
+        const { hazeFloor } = weatherConfig.states.mist;
+        const { keeps, seconds } = weatherConfig.aloft;
+        const skyway: WeatherPlace = { zone: 'skyway', archetype: 'cloudWalk', mood: 'eerie' };
+        const meadow: WeatherPlace = { zone: 'meadow', archetype: 'rollingDowns', mood: 'eerie' };
+        expect(spells.update(1, meadow).traits.hazeFloor).toBeCloseTo(hazeFloor);
+        expect(spells.update(1, skyway).traits.hazeFloor).toBeGreaterThan(hazeFloor * 0.8);
+        expect(walk(spells, skyway, seconds).at(-1)?.traits.hazeFloor).toBeCloseTo(hazeFloor * keeps);
+        expect(walk(spells, meadow, seconds + 1).at(-1)?.traits.hazeFloor).toBeCloseTo(hazeFloor);
+    });
+
     test('a restless mood turns the weather more often than a calm one', () => {
         const turns = (mood: Mood) => {
             const states = walk(new WeatherSpells(new SeededRandom(11)), field(mood), 4 * 3600).map((now) => now.state);

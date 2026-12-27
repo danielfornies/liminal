@@ -203,7 +203,7 @@ export const doorConfig = {
     pairFrom: 1.5,
     /** The furthest a leaf swings, in radians, where nothing stops it sooner. */
     widestSwing: 1.66,
-    /** A leaf that cannot swing at least this far is left off: the doorway stays empty. */
+    /** A leaf that cannot swing at least this far, or that nobody would get past, slides or is left off: the doorway stays empty. */
     narrowestSwing: 1.35,
 } as const;
 

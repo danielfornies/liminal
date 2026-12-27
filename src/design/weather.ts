@@ -574,6 +574,12 @@ export const weatherConfig = {
      * veil over the land, and the next shuts out everything past a few steps.
      */
     thickness: [0.45, 1.5],
+    /**
+     * The ways over the clouds stand in the haze of their own already, so a mist rolling through leaves them this much of
+     * itself: they pale, and their pillars and rails still show. It thins and thickens over so many `seconds` on the way
+     * in and out.
+     */
+    aloft: { zone: 'skyway', keeps: 0.4, seconds: 8 } satisfies { zone: ZoneId; keeps: number; seconds: number },
     /** Seconds before a weather the place cannot have begins to give way, once the player walks into it. */
     outOfPlaceSeconds: 10,
     /** The most, in radians, a new spell turns the wind's heading either way. */

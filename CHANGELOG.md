@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the other side of the hill
+
+This applies to every dream, including the one you are in.
+
+- Some doors opened onto a landing exactly as deep as the door. You were then between the door, the other door and a wall, and were expected to work it out. Those doors now slide. A few have been taken away.
+- The lamp that shows you the way on sometimes meant well and shone at a wall. It has walked the route now.
+- One of the hills was empty. You could see in from the cornfield. It has been filled down to the ground, and we would rather not say with what.
+- Terraces on the farms are built of several kinds of stone, so that you can tell when you have left one. Somebody has put the hay out.
+- Mist over the ways above the clouds is thinner. You can see the edge again.
+- It is a little less dark at the bottom of the megastructure. This was not requested by anyone who lives there.
+
 ## 27 December 2026, looking away
 
 Nothing in the dream has changed.

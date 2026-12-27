@@ -28,7 +28,7 @@ directory holds the pieces it is made from.
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), the great dunes of the desert (`design/desertland.ts`), the mud and water of the swamps (`design/mire.ts`), and the banks of slag and mud that are part of the ground (`design/groundBanks.ts`). A room may stand water in a hollow it shaped (`context.fillHollow`) or strip the ground to a soil of its own within an outline (`context.bareGround`) |
 | `soilLayers.ts` | How much of the ground under it each ground of a chunk hides at every point of its grid, where two run into one another or one creeps in over a floor. The shell lays them with `mesh.laidQuad`, and `materials/nodes/laidCover.ts` breaks the border up |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
-| `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others |
+| `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others. A door is hung only where nobody is shut in by its open leaves (`letsPast` in `elements/doors.ts`); otherwise it slides, or the doorway stays empty |
 | `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `landCrest.ts` | How high the top of a wall runs that is the land itself, near and far |

@@ -11,8 +11,8 @@ export type LeadingState = {
     /** The room they are in, and how far along the band it lies, in chunks, if it is on it. */
     room: string;
     along?: number;
-    /** The lamp nearest the opening the way on leaves their room by, if one hangs there. */
-    lamp: () => Vec2 | undefined;
+    /** The lamp nearest where the way on foot leaves their room, if one hangs there, or `looking` until that way is found. */
+    lamp: () => Vec2 | 'looking' | undefined;
 };
 
 /** Metres from the lamp chosen within which its other bulbs burn brighter with it. */
@@ -45,7 +45,12 @@ export class LeadingLight {
         // The lamp of the room they left goes back to itself before the next one takes over.
         if (!this.isLost || leads || this.level > 0) return;
 
-        if (this.room !== room) this.lamp = lamp();
+        if (this.room === room) return;
+
+        const found = lamp();
+        if (found === 'looking') return;
+
+        this.lamp = found;
         this.room = room;
     }
 

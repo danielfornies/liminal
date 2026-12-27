@@ -7,7 +7,7 @@ import { assembleChunk } from '../buildChunk';
 import { ChunkContext } from '../ChunkContext';
 import { MeshBatcher } from '../MeshBatcher';
 import { addBoardwalk } from '../props/woodlandProps';
-import { buildGround } from '../shell';
+import { buildGround, floorsBeside } from '../shell';
 import { groundHeight } from '../terrain';
 
 /** Rooms that cut holes in ground that does not always lie level with their floor plane. */
@@ -91,6 +91,30 @@ describe('open ground', () => {
         } finally {
             spy.mockRestore();
         }
+    });
+
+    test('the side of a hill goes all the way down to a floor far below it', () => {
+        const context = new ChunkContext(
+            new WorldLayout(41, emptySave(), { zone: 'downs', archetype: 'rollingDowns' }).commitInfo({ x: 3, z: -5 }),
+        );
+        const { terrain, size } = context;
+        const beside = { w: -4 };
+        const mesh = new MeshBatcher([0, 0]);
+        buildGround(mesh, terrain, 'downsTurf', cellMeters, { beside });
+        const feet = { w: Number.POSITIVE_INFINITY, e: Number.POSITIVE_INFINITY };
+        for (const { positions, normals } of mesh.entries())
+            for (let k = 0; k < positions.length; k += 3) {
+                if (normals[k] < -0.9 && positions[k] < 1e-6) feet.w = Math.min(feet.w, positions[k + 1]);
+                if (normals[k] > 0.9 && positions[k] > size - 1e-6) feet.e = Math.min(feet.e, positions[k + 1]);
+            }
+        expect(feet.w).toBeLessThan(beside.w);
+        expect(feet.e).toBeGreaterThan(beside.w);
+    });
+
+    test('ends against the floors of built places in the open, and runs on into more land', () => {
+        const edge = (zone: 'cornfield' | 'downs' | 'hotel', rise: number) => ({ neighbor: { zone }, rise });
+        const edges = { n: edge('cornfield', 2), e: edge('downs', 1), s: edge('hotel', -9), w: edge('cornfield', -3) };
+        expect(floorsBeside({ edges } as never)).toEqual({ n: 2, w: -3 });
     });
 
     test('a boardwalk stands in the ground and lies along it, uphill and down', () => {

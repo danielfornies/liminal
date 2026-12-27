@@ -38,14 +38,14 @@ const walk = (
         yaw: () => yaw,
         chunk: () => ({ x: 0, z: 0 }),
         goalFrom: () => ({ aim: [14, 0, 8], isThere: ([x]) => x > 13.5 }),
-        findWay: (from, goal) =>
+        findWay: (from, goal, crouched) =>
             new WayFinder(
                 {
                     floorAt: () => ({ height: 0, surface: 0, water: false }),
                     obstacles: new Obstacles(() => colliders),
                     mayGo: ([x, , z]) => x > 0 && x < 16 && z > 0 && z < 16,
                 },
-                { radius: 0.3, height: 1.75, climbs: 0.45 },
+                { radius: 0.3, height: crouched ? 1.1 : 1.75, climbs: 0.45 },
                 { from, ...goal },
             ),
         openDoors: () => {
@@ -59,9 +59,11 @@ const walk = (
         onTrouble: (trouble) => troubles.push(trouble),
     };
     const pilot = new Autopilot(host);
+    let crouched = false;
     for (let passed = 0; passed < seconds; passed += stepSeconds) {
         const step = pilot.update(stepSeconds);
         forward = step.forward;
+        crouched ||= step.crouching;
         yaw = step.yaw;
         const metres = held ? 0 : forward * 1.45 * stepSeconds;
         const x = feet[0] - Math.sin(yaw) * metres;
@@ -70,7 +72,7 @@ const walk = (
         feet[0] = x;
         feet[2] -= Math.cos(yaw) * metres;
     }
-    return { feet, troubles };
+    return { feet, troubles, crouched };
 };
 
 describe('Autopilot', () => {
@@ -90,5 +92,14 @@ describe('Autopilot', () => {
         const { feet, troubles } = walk(16, { held: true });
         expect(troubles).toEqual(['stuck', 'stuck', 'carried']);
         expect(feet[0]).toBe(14);
+    });
+
+    test('goes crouched under what is too low to walk under, and only there', () => {
+        const low: Collider = { shape: 'box', x0: 7, x1: 9, z0: 0, z1: 16, bottom: 1.4, top: 4 };
+        const { feet, troubles, crouched } = walk(20, { colliders: [low] });
+        expect(feet[0]).toBeGreaterThan(13);
+        expect(troubles).toEqual([]);
+        expect(crouched).toBe(true);
+        expect(walk(20).crouched).toBe(false);
     });
 });

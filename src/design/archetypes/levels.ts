@@ -21,7 +21,7 @@ import { addWallGallery } from '../../construction/elements/wallGallery';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { hash, SeededRandom } from '../../shared/random';
+import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
@@ -29,7 +29,7 @@ import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { fixtureState, gridCenters } from './recipes';
 import { fillWell } from './stairWells';
-import { addTerraceHeart } from './terraceHearts';
+import { addTerraceHeart, leaveOnTerraces } from './terraceHearts';
 
 /**
  * Rooms that climb. Where a wing of the world stands a storey or several above its neighbour, the layout
@@ -669,12 +669,25 @@ const balconyBaths: Archetype = {
     },
 };
 
+/**
+ * What else terraces are built of, steps and all, where the land steps so often that several stand in a row: one of them to
+ * a room, as likely as the zone's own.
+ */
+const terraceFinishes: Partial<Record<ZoneId, readonly MaterialKey[]>> = {
+    cornfield: ['mossStone', 'fieldBrick', 'fieldStone'],
+    backyards: ['mossStone', 'fieldBrick'],
+};
+
 /** Terraces in the street's own stone, or a zone's walls where it has no terraces of its own. */
 const terraceStyleFor = (context: ChunkContext): TerraceStyle => {
-    const { materials } = context.info.zone;
+    const { zone, record, worldSeed, coordinates } = context.info;
+    const { materials } = zone;
+    const finishes = [undefined, ...(terraceFinishes[record.zone] ?? [])];
+    const drawn = hashUnit(worldSeed, coordinates.x, coordinates.z, record.variant, 'terrace finish');
+    const finish = finishes[Math.floor(drawn * finishes.length)];
     return {
-        top: context.info.record.zone === 'street' ? 'concrete' : materials.floor,
-        wall: materials.wallLower,
+        top: finish ?? (record.zone === 'street' ? 'concrete' : materials.floor),
+        wall: finish ?? materials.wallLower,
         guard: stairLookFor(context).guard,
         depth: 2.6,
         stairWidth: 2.2,
@@ -683,7 +696,7 @@ const terraceStyleFor = (context: ChunkContext): TerraceStyle => {
 
 /**
  * Outdoors, a block standing on higher ground: terraces against its retaining walls, reached by steps, round a
- * square with lamps and at most one thing in it (see `terraceHearts.ts`).
+ * square with lamps, at most one thing in the middle of it and on a farm some of its gear (see `terraceHearts.ts`).
  */
 const terraces: Archetype = {
     zone: 'street',
@@ -704,6 +717,7 @@ const terraces: Archetype = {
                     { state: fixtureState(random, { flickering: 0.2, dead: 0.15 }) },
                 );
         }
+        leaveOnTerraces(context);
     },
 };
 

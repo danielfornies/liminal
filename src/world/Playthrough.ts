@@ -60,9 +60,16 @@ const playthroughConfig = {
 
 /**
  * How fast a playthrough goes: steps of the world a frame, how long each is, how many frames go undrawn, and how long
- * a frame lasts for the eye while the world is held still.
+ * a frame lasts for the eye while the world is held still. It tries far more `placesTried` than a beast does before it takes
+ * a room to have no way through: a hall of many stairs has tens of thousands.
  */
-export const playthroughPace = { steps: 4, stepSeconds: 0.05, drawsEvery: 40, settleSeconds: 0.5 } as const;
+export const playthroughPace = {
+    steps: 4,
+    stepSeconds: 0.05,
+    drawsEvery: 40,
+    settleSeconds: 0.5,
+    placesTried: 120_000,
+} as const;
 
 /**
  * The record of a dream that walks itself (`?playthrough`): every room, uneasy moment and trouble in order. For each

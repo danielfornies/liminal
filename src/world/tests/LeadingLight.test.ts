@@ -48,4 +48,10 @@ describe('the light over the way on', () => {
         expect(light.liftAt([lamp[0], 2, lamp[1]])).toBe(1);
         expect(light.liftAt([next[0], 2, next[1]])).toBeGreaterThan(1);
     });
+
+    test('waits for the way on foot to be found, and then shows it', () => {
+        const light = new LeadingLight();
+        expect(walk(light, lostAfter + 20, { lamp: () => 'looking' }).most).toBe(1);
+        expect(walk(light, comes + 2 * swells).most).toBeGreaterThan(1);
+    });
 });
