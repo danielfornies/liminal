@@ -209,10 +209,10 @@ snow lies, it lies on far trees, crags and roofs too, and thins out over the bor
 recipe really plants. A new room of a wooded zone takes what its zone has in `wooded`. If it grows something else it needs
 its line in `planted`, and a new garden always does, in `gardens`.
 
-A stand-in has no room, no lamps and no other props: a few hundred triangles at most, and twice that for a yard heaped with
+A stand-in has no room, no other props and no lamps but those of the works: a few hundred triangles at most, and twice that for a yard heaped with
 plant on every side (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
-would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in goes at once, and the eye sees it do so
+would (`materials/standInMaterial.ts`), but a lamp or a lit window burns as brightly as it does near to (`burning`). When the real chunk is built, the stand-in goes at once, and the eye sees it do so
 slowly (`rendering/Arrivals.ts`). Nearer than that reaches, it dissolves away.
 
 **The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
@@ -457,7 +457,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Some of them rise
   in clusters like spires (`spires`), a nave of them with its aisles and porch, into the smog. Afar, a
   stand-in draws the same heap's outline (`plantSteps`, `plantOutline`) in tiers that stand out by different depths, in the one
-  cladding the real front has (`plantCladding`): colours picked tier by tier read as a patchwork. It goes down to the ground, or the
+  cladding the real front has (`plantCladding`): colours picked tier by tier read as a patchwork. Both hang the same lamps
+  (`plantLamps`), or every light in the works would jump as the player came up to it. It goes down to the ground, or the
   bare wall behind would stand as a pale slab before the chimneys past it. Over `nearHeight` it is drawn coarser and without rails.
   `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
   (`props/plantMountain.ts`). Round an open yard it stands no higher than the roof behind it (`plantLimitOf`).

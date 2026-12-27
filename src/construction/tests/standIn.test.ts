@@ -3,9 +3,11 @@ import { standingHeight } from '../../design/standingHeights';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { swellAt } from '../../shared/swell';
+import type { Vec2 } from '../../types/geometry';
 import { sides, type ZoneId, zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { plantLamps } from '../elements/plantFacades';
 import { MeshBatcher } from '../MeshBatcher';
 import { drawStandIn, farWaysOf, type StandInGrain } from '../standIn';
 
@@ -79,6 +81,21 @@ describe('stand-ins', () => {
             expect(fromMiddle.some((away) => away < 5)).toBe(true);
             expect(Math.min(...fromMiddle)).toBeGreaterThan(1);
         }
+    });
+
+    test('the lamps of a heap of plant burn in the same places from afar as in the bays it is built of', () => {
+        const [west, east]: Vec2[] = [
+            [160, 32],
+            [256, 32],
+        ];
+        const placesOf = (from: Vec2, to: Vec2): string[] =>
+            plantLamps(5, from, to, 40).map(({ share, y }) =>
+                [from[0] + (to[0] - from[0]) * share, y].map((meters) => meters.toFixed(3)).join(),
+            );
+        const whole = placesOf(west, east);
+        expect(whole.length).toBeGreaterThan(0);
+        expect([...placesOf(west, [197, 32]), ...placesOf([197, 32], east)].sort()).toEqual([...whole].sort());
+        expect(placesOf(east, west).sort()).toEqual([...whole].sort());
     });
 
     test('a glasshouse carries its iron against the sky from afar', () => {

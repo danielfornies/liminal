@@ -97,6 +97,9 @@ const bedAt = (point: Node<'vec3'>, thick: Node<'float'>): Node<'float'> => {
     return mix(1 + farBeds.contrast, 1 - farBeds.contrast, tone);
 };
 
+/** What `a_beds` says of a surface that gives its own light: no rock, and nothing shines on it. */
+export const burning = -1;
+
 /** How far from the player the stand-ins go, in metres. */
 export type StandInReach = { reachMeters: number };
 
@@ -145,7 +148,7 @@ const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: n
  * the view ray like every other surface. The outside of a building is seen through the open air over the roofs
  * instead. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo` is its colour from far off, and
  * `a_light` the share of its place's fill that reaches it, whether the sun does, and whether it is such an outside. In the
- * ring of stand-ins `a_beds` says how thick the beds of its rock are, if it has any.
+ * ring of stand-ins `a_beds` says how thick the beds of its rock are, if it has any, or that it is {@link burning}.
  */
 export const createStandInMaterial = (
     shared: SharedUniforms,
@@ -173,19 +176,19 @@ export const createStandInMaterial = (
         const fill = mix(ground.rgb, sky.rgb, normal.y.mul(0.5).add(0.5)).mul(light.x);
         const direct = sun.mul(max(dot(normal, shared.u_sunDirection), 0)).mul(light.y);
         const environment = vec3(environmentFill.mul(sky.a).mul(light.x));
-        const own = vec3(albedo).toVar();
+        const lit = fill
+            .add(direct)
+            .mul(1 / Math.PI)
+            .add(environment);
+        const color = albedo.mul(lit).toVar();
         if (!skyline) {
             const beds = attribute<'float'>('a_beds', 'float').toVar();
             If(beds.greaterThan(0), () => {
-                own.mulAssign(bedAt(positionWorld, beds));
+                color.mulAssign(bedAt(positionWorld, beds));
+            }).ElseIf(beds.lessThan(0), () => {
+                color.assign(albedo);
             });
         }
-        const color = own.mul(
-            fill
-                .add(direct)
-                .mul(1 / Math.PI)
-                .add(environment),
-        );
         if (skyline && remains) return vec4(skyline.throughAir(color, positionWorld), remains);
 
         const seen = vec3(0).toVar();

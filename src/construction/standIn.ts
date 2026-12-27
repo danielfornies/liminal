@@ -20,7 +20,7 @@ import { drawFarSlides, drawFarWays, farWayConfig } from './elements/farWays';
 import { drawBorderOutline } from './elements/landBorders';
 import { drawLandWall, type FaceGrain } from './elements/landFace';
 import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
-import { plantCladding, plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
+import { plantCladding, plantLamps, plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { landWallOn } from './landCrest';
 import { type BatchedGeometry, type BoxFace, MeshBatcher } from './MeshBatcher';
@@ -249,6 +249,22 @@ const raiseChimneysAfar = ({ mesh, side, random, cladding, span }: PlantStep, fo
         }
 };
 
+/** A lamp in the heap along `side`, its near lower corner at `along` and `low`. */
+const burnLampAfar = (mesh: MeshBatcher, side: Side, along: number, low: number): void => {
+    const { size, front } = plantOutline.lamp;
+    const [end, high] = [along + size[0], low + size[1]];
+    mesh.quad(
+        'sodiumLamp',
+        [
+            wallFacePoint(side, along, low, front),
+            wallFacePoint(side, end, low, front),
+            wallFacePoint(side, end, high, front),
+            wallFacePoint(side, along, high, front),
+        ],
+        wallFaceNormal(side),
+    );
+};
+
 /**
  * The heap of plant along a yard's closed edge: tiers of it up from the ground, in the cladding the real one has, with
  * chimneys out of the top. No bare wall shows, or it would stand pale against the dark plant past it.
@@ -265,7 +281,8 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
     const width = size / steps;
     const opening = openSpanOf(info.edges[side].shape);
     const overOpening = edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side);
-    const heap = plantSteps(info.worldSeed, world(0), world(size), plantLimitOf(info, side, wall));
+    const limit = plantLimitOf(info, side, wall);
+    const heap = plantSteps(info.worldSeed, world(0), world(size), limit);
     for (const [index, { height, chimney, spire }] of heap.entries()) {
         const span: Vec2 = [index * width, (index + 1) * width];
         const random = new SeededRandom(hash(info.worldSeed, ...world(span[0]), 'plant tiers from afar'));
@@ -283,6 +300,8 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
         heapPlantAfar(step, [deck, top]);
         if (chimney) raiseChimneysAfar(step, top, spire);
     }
+    for (const { share, y } of plantLamps(info.worldSeed, world(0), world(size), limit))
+        if (y > overOpening) burnLampAfar(mesh, side, share * size, y);
     for (const share of decks.shares) {
         const under = wall * share;
         if (under < overOpening) continue;
@@ -295,7 +314,7 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
 /**
  * A rough likeness of a chunk too far off to build, from its plan alone: its floor or rolling ground, its
  * ceiling and roof indoors, and its edge walls round their openings, in the zone's materials. It has no room, no
- * lamps, and no props but trees, so it costs a few hundred triangles at most, and the haze and the
+ * props but trees, and no lamps but those of the works, so it costs a few hundred triangles at most, and the haze and the
  * distance blur do the rest.
  */
 export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGrain = 'near'): void => {

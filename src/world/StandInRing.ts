@@ -9,6 +9,7 @@ import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
 import { farSnowColor, farSnowOn } from '../materials/nodes/snowCover';
+import { burning } from '../materials/standInMaterial';
 import { arrivalConfig } from '../rendering/Arrivals';
 import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
 import { clamp, lerp } from '../shared/math';
@@ -43,7 +44,7 @@ type StandInSurfaces = {
     normals: Float32Array;
     albedos: Float32Array;
     lights: Float32Array;
-    /** How thick the beds each vertex's rock is laid down in are, in metres, or 0. */
+    /** How thick the beds each vertex's rock is laid down in are, in metres, or 0; and `burning` for a lamp, or a lit window. */
     beds: Float32Array;
     /** How much of what lies under it each vertex hides, which is all but where one ground thins out over another. */
     covers: Float32Array;
@@ -487,8 +488,8 @@ const standInSurfaces = (
         const outside = spec.kind === 'standard' && !!spec.outside;
         const hold = spec.kind === 'standard' ? (spec.snow ?? 'lies') : 'never';
         normals.set(entry.normals, vertex * 3);
-        if (spec.kind === 'standard' && spec.beds)
-            surfaces.beds.fill(spec.beds, vertex, vertex + entry.positions.length / 3);
+        const own = spec.kind === 'emissive' && !spec.daylight ? burning : spec.kind === 'standard' ? spec.beds : 0;
+        if (own) surfaces.beds.fill(own, vertex, vertex + entry.positions.length / 3);
         if (entry.covers) covers.set(entry.covers, vertex);
         for (let index = 0; index < entry.positions.length; index += 3, vertex++) {
             const height = entry.positions[index + 1];

@@ -1,7 +1,7 @@
 import { isOpenYard } from '../../design/openYards';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
-import { hash, valueNoise } from '../../shared/random';
+import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -38,14 +38,44 @@ export const plantLimitOf = (
 ): number =>
     [record, edges[side].neighbor].some(({ archetype }) => isOpenYard(archetype)) ? wall + 1 : Number.POSITIVE_INFINITY;
 
+/** Where lamps burn in a heap: the odds of one to each cell of its face, and how low the lowest hangs. All in metres. */
+const heapLamps = { odds: 0.16, cell: [3.2, 4.8], lowest: 5.5, window: [0.42, 0.62] } as const;
+
+/** A lamp in a heap: how far along its edge it hangs, as a share of it, and how high. */
+type HeapLamp = { share: number; y: number };
+
+/**
+ * The lamps in the heap over an edge from `from` to `to` in the world, under `most`. A heap and its likeness from afar
+ * burn the same ones, so none of them moves as the player comes up to it.
+ */
+export const plantLamps = (seed: number, from: Vec2, to: Vec2, most: number): HeapLamp[] => {
+    const { odds, cell, lowest } = heapLamps;
+    const along = Math.abs(to[0] - from[0]) > Math.abs(to[1] - from[1]) ? 0 : 1;
+    const [start, end] = [from[along], to[along]];
+    const across = Math.round(from[1 - along]);
+    const lamps: HeapLamp[] = [];
+    for (let column = Math.floor(Math.min(start, end) / cell[0]); column * cell[0] < Math.max(start, end); column++)
+        for (let row = 0; lowest + row * cell[1] < Math.min(most, plantHeap.highest); row++) {
+            const random = new SeededRandom(hash(seed, along, across, column, row, 'plant lamps'));
+            if (!random.chance(odds)) continue;
+
+            const share = ((column + random.next()) * cell[0] - start) / (end - start);
+            const y = lowest + (row + random.next()) * cell[1];
+            const [x, z] = [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+            if (share >= 0 && share < 1 && y + 1 < Math.min(most, plantHeightAt(seed, [x, z])))
+                lamps.push({ share, y });
+        }
+    return lamps;
+};
+
 const steels = ['rustDeep', 'rustBright', 'sootyIron', 'rustDeep', 'machineGreen'] as const;
 const claddings = ['worksPlate', 'worksConcrete', 'worksSheeting', 'worksBrick'] as const satisfies MaterialKey[];
 
 /** Whatever plant is heaped against: a yard's side, or the flank of a mountain of it. */
 export type PlantSite = Pick<FacadeSite, 'mesh' | 'random' | 'context'>;
 
-/** A stretch of the face: along the wall, up it, and how far its front stands out. */
-type Tier = { span: Vec2; heights: Vec2; front: number };
+/** A stretch of the face: along the wall, up it, how far its front stands out, and how often a window in it is lit. */
+type Tier = { span: Vec2; heights: Vec2; front: number; litOdds?: number };
 
 const middleOf = ([from, to]: Vec2): number => (from + to) / 2;
 
@@ -297,7 +327,7 @@ const drawLyingTank = (site: PlantSite, { span, heights: [low, high], front }: T
 };
 
 /** A blank block of the works with a row of small windows, most of them dead. */
-const drawBlock = (site: PlantSite, { span, heights: [low, high], front }: Tier): void => {
+const drawBlock = (site: PlantSite, { span, heights: [low, high], front, litOdds = 0.07 }: Tier): void => {
     const { mesh, random } = site;
     mesh.box(claddingOf(site), [span[0], low, -0.1], [span[1], high, front]);
     mesh.box('sootyIron', [span[0] - 0.05, high - 0.18, -0.1], [span[1] + 0.05, high + 0.06, front + 0.08]);
@@ -313,7 +343,7 @@ const drawBlock = (site: PlantSite, { span, heights: [low, high], front }: Tier)
     }
     for (let y = low + 1; y < high - 1; y += 2.4)
         for (let x = span[0] + 0.45; x < span[1] - 0.6; x += 0.95) {
-            const lit = random.chance(0.07);
+            const lit = random.chance(litOdds);
             mesh.box(lit ? 'sodiumLamp' : 'greasyIron', [x, y, front], [x + 0.42, y + 0.62, front + 0.02], ['n']);
         }
 };
@@ -444,24 +474,43 @@ const drawFoot = (site: PlantSite, bay: Bay, deck: number): void => {
     else drawShutter(site, bay.span, heights);
 };
 
+/** The lamps of a tier, each in an iron housing that stands out through whatever machine is there. */
+const hangLamps = ({ mesh }: PlantSite, lamps: readonly Vec2[], front: number): void => {
+    const [wide, high] = heapLamps.window;
+    for (const [x, y] of lamps) {
+        mesh.box('greasyIron', [x - 0.08, y - 0.08, 0], [x + wide + 0.08, y + high + 0.1, front + 0.12]);
+        mesh.box('sodiumLamp', [x, y, front + 0.12], [x + wide, y + high, front + 0.14], ['n']);
+    }
+};
+
 /**
  * Heaps tiers on one another up `heights` of the face, the first standing out `reach`, and says where they end. Over
- * `straightTo` each draws in at its sides.
+ * `straightTo` each draws in at its sides. `lamps` hang in whichever tier is there.
  */
-const heapTiers = (site: PlantSite, [x0, x1]: Vec2, [from, summit]: Vec2, reach: number, straightTo: number) => {
+const heapTiers = (
+    site: PlantSite,
+    [x0, x1]: Vec2,
+    [from, summit]: Vec2,
+    { reach, straightTo, lamps }: { reach: number; straightTo: number; lamps: readonly Vec2[] },
+): number => {
     const { mesh, random } = site;
     let [low, front] = [from, reach];
     drawDeck(site, [x0, x1], low, front + 0.25);
     while (low < summit) {
         const high = low + random.range(2.8, 6.2);
         const inset = low > straightTo ? random.range(0, (x1 - x0) * 0.16) : 0;
-        const tier: Tier = { span: [x0 + inset, x1 - inset], heights: [low, high], front };
+        const tier: Tier = { span: [x0 + inset, x1 - inset], heights: [low, high], front, litOdds: 0 };
         const kind = random.weighted({ block: 2.4, vessels: 1.6, duct: 1.1, hoppers: 0.9, tank: 1.1 });
         // Over the wall there is nothing behind it to stand against.
         if (kind !== 'block')
             mesh.box('sootyIron', [tier.span[0] + 0.15, low, -0.1], [tier.span[1] - 0.15, high, 0.12]);
         tierKinds[kind](site, tier);
         drawRuns(site, tier);
+        hangLamps(
+            site,
+            lamps.filter(([, y]) => y >= low && y < high),
+            front,
+        );
         low = high;
         front = clamp(front + random.range(-0.75, 0.55), 0.7, 2.5);
         if (random.chance(0.45) && low < summit) drawDeck(site, tier.span, low, front + 0.35);
@@ -490,13 +539,19 @@ const drawPlantBay = (site: FacadeSite, bay: Bay): number => {
     const { random, context, mesh } = site;
     const [x0, x1] = bay.span;
     const [wx, wz] = mesh.worldPoint([middleOf(bay.span), 0, 0]);
-    const summit = Math.min(
-        plantHeightAt(context.info.worldSeed, [wx, wz]),
-        plantLimitOf(context.info, site.side, site.top),
+    const { worldSeed } = context.info;
+    const limit = plantLimitOf(context.info, site.side, site.top);
+    const summit = Math.min(plantHeightAt(worldSeed, [wx, wz]), limit);
+    const lamps = plantLamps(worldSeed, mesh.worldPoint([x0, 0, 0]), mesh.worldPoint([x1, 0, 0]), limit).map(
+        ({ share, y }): Vec2 => [Math.min(x0 + (x1 - x0) * share, x1 - heapLamps.window[0]), y],
     );
     const deck = bay.passage ? bay.passage.heights[1] + 0.75 : Math.max(bay.street + 3.1, 3.1) + random.range(0, 1.1);
     drawFoot(site, bay, deck);
-    const low = heapTiers(site, bay.span, [deck, summit], random.range(1.1, 2.2), site.top);
+    const low = heapTiers(site, bay.span, [deck, summit], {
+        reach: random.range(1.1, 2.2),
+        straightTo: site.top,
+        lamps,
+    });
     const stacks = random.weighted({ none: 1, one: 1.6, two: 0.8, spires: 1.3 });
     if (stacks === 'spires') drawSpires(site, bay.span, low);
     for (let stack = stacks === 'one' ? 1 : stacks === 'two' ? 2 : 0; stack > 0; stack--) {
@@ -524,7 +579,7 @@ export const plantFacade: FacadeBuilder = {
 /**
  * How a heap of plant is drawn from afar, in metres: how many steps its outline takes along an edge, how tall the tiers of
  * each are, how far they stand out and draw in at their sides, how wide a flue up them is, how far over its limit a heap comes
- * to stand, how high whatever lies on top of a wall is, and its chimneys.
+ * to stand, how high whatever lies on top of a wall is, how big its lamps are and how far out they hang, and its chimneys.
  */
 export const plantOutline = {
     steps: 5,
@@ -538,6 +593,7 @@ export const plantOutline = {
     flue: { odds: 0.5, wide: [0.35, 0.8] },
     overshoots: 4,
     clutter: [0, 2.6],
+    lamp: { size: heapLamps.window, front: 2.75 },
     chimney: { radius: [0.42, 0.95], height: [13, 25], out: [0.2, 0.9], taper: 0.7, sides: 5 },
     spire: { radius: [0.85, 1.05], beside: [0.55, 0.41], apart: 1.05, sidesBeside: 4 },
 } as const;

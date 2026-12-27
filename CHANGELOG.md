@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, lights on at the works
+
+This applies to every dream, including the one you are in.
+
+- The works were dark from a distance, and lit when you arrived. The lights are now on the whole time, and stay where you first saw them. Nobody has said who for.
+- Lit windows far off are as bright as lit windows near by. Someone is still up.
+
 ## 27 December 2026, taller than previously stated
 
 This applies to every dream, including the one you are in.
