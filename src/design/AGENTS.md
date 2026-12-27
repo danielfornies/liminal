@@ -57,6 +57,7 @@ the save, physics, doors and unease.
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, shared out so that every room recipe has one of its own, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
+| `leadingLight.ts` | The lamp over the way on burning brighter for someone who has walked a while and got no further |
 | `wayLights.ts` | The small lights put up in a dark room wherever a player could stand and see none |
 | `openingLooks.ts` | How each zone cases its doorways and frames its windows |
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
@@ -759,8 +760,9 @@ left open (a toilet stall's, a cabin's, a field gate, a frame standing alone) is
 it as it was left (`Door.ofProp`), to be shut and opened like any other. On a prop that comes apart with age, either is only drawn.
 
 Doors start shut, ajar
-or open. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you
-move is kept in the save. The code behind each part:
+or open. A leaf that opens on you has you step back out of its way (`giveWay` in `player/PlayerController.ts`), or out along
+it where a wall stands behind you. It stops for you instead where there is nowhere dry and level to step to, and always as it
+shuts. You cannot walk through a shut one. Every door you move is kept in the save. The code behind each part:
 
 - `construction/elements/doors.ts` builds the leaves as their own meshes, pivoting on their hinges or
   sliding along their own line.
@@ -910,8 +912,17 @@ shows a plain mark in its place.
   and have none, nor has a preview of one room.
 - On a room's floors and signs, ask `wayAlong` (`construction/elements/wayOn.ts`). On its walls, ask `wayOn`
   of the wall's faces (`wallFace.ts`), which follows the way on foot round the partitions between.
-- One room in fourteen or so points the way on with an arrow on its wall (`wallWorkConfig.arrow`), in its
+- One room in fourteen or so points the way on with an arrow on its wall (`wallWorkConfig.arrow`), and nearly one in five
+  of those with more than two ways out (`arrowAtFork`), in its
   place's manner: brass plates in the hotel, white paint in the car park.
+
+### The light over the way on
+
+**Someone getting nowhere is shown the way by a lamp.** Once they have walked `leadingLightConfig.lostAfter` seconds without
+getting any further along the band than they have ever been, the lamp nearest the opening the way on leaves their room by
+burns brighter than the others, swelling and sinking slowly (`leadingLight.ts`, played out by `world/LeadingLight.ts`). It
+goes back to itself as they get on, and moves from room to room with them until then. Standing still and looking is not
+getting nowhere, so it counts for nothing. A room with no lamp within `within` metres of that opening has none.
 
 ### A light in the dark
 

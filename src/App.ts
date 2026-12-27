@@ -1,4 +1,13 @@
-import { AgXToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3 } from 'three';
+import {
+    AgXToneMapping,
+    type Mesh,
+    PCFShadowMap,
+    PerspectiveCamera,
+    Scene,
+    SRGBColorSpace,
+    Texture,
+    Vector3,
+} from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
@@ -26,7 +35,9 @@ import { lampBefore } from './design/followingDark';
 import { underWave, type WaveWonder } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
+import { placeOf } from './design/journey';
 import { knockConfig } from './design/knocking';
+import { leadingLightConfig } from './design/leadingLight';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
@@ -48,7 +59,7 @@ import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { homeZones } from './design/zones/home';
 import { createLockSigns } from './materials/lockSignsMaterial';
-import { MaterialLibrary } from './materials/MaterialLibrary';
+import { MaterialLibrary, textureKeeping } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
 import { createStandInMaterial } from './materials/standInMaterial';
 import { Drowsiness } from './player/Drowsiness';
@@ -167,6 +178,7 @@ import { HeldFast } from './world/HeldFast';
 import { type HallWorld, hallAhead } from './world/hallAhead';
 import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
+import { LeadingLight } from './world/LeadingLight';
 import { LockPassage } from './world/LockPassage';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
@@ -483,6 +495,8 @@ export class App {
     private dimmedFor?: Standing;
     private soundLeft = 1;
     private readonly shelter = new Shelter();
+    /** The lamp over the way on, for someone who is getting nowhere. */
+    private readonly leadingLight = new LeadingLight();
     /** The doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
@@ -496,6 +510,7 @@ export class App {
     private lastFrameMilliseconds = performance.now();
     private lastSaveSeconds = 0;
     private lastOverlaySeconds = 0;
+    private lastTidySeconds = 0;
     /** How far along the band the player last stood, in chunks, for the dead ends they walk past. */
     private alongBand?: number;
     /** The chunk the player stood in last frame: the dreamer chooses the way ahead on stepping into another. */
@@ -1859,16 +1874,22 @@ export class App {
         return side && this.goalThrough(chunk, side);
     }
 
+    /** The middle of the opening on `side` of `chunk`, in the world. */
+    private openingOf(chunk: ChunkCoordinates, side: Side): Vec2 {
+        const { chunkSize } = worldConfig;
+        const span = openSpanOf(this.layout.edge(edgeKey(chunk, side))) ?? [0, chunkSize];
+        return middleOf(chunk, { side, span });
+    }
+
     /** A little way through the opening on `side` of `chunk`. */
     private goalThrough(chunk: ChunkCoordinates, side: Side): WalkGoal {
         const { chunkSize } = worldConfig;
         const next = neighborOf(chunk, side);
         const beyond = 1;
-        const [start, end] = openSpanOf(this.layout.edge(edgeKey(chunk, side))) ?? [0, chunkSize];
-        const along = (start + end) / 2;
+        const opening = this.openingOf(chunk, side);
         const isAlongX = side === 'n' || side === 's';
-        const across = side === 'n' || side === 'w' ? chunkSize - beyond : beyond;
-        const [x, z] = inChunk(next, isAlongX ? [along, across] : [across, along]);
+        const x = opening[0] + (next.x - chunk.x) * beyond;
+        const z = opening[1] + (next.z - chunk.z) * beyond;
         return {
             aim: [x, this.player.position.y, z],
             isThere: (at) =>
@@ -1964,6 +1985,7 @@ export class App {
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease);
         this.moveStatue(deltaSeconds, focus);
         this.watchDreamer(deltaSeconds, focus);
+        this.leadOn(deltaSeconds, here);
         this.wade(deltaSeconds);
         // Paused, nothing is breathed; with the head under water the breath is held.
         const breathing = this.input.locked && !this.player.isUnderwater;
@@ -1975,6 +1997,7 @@ export class App {
             position: focus,
             radius: playerRadius,
             feet: this.player.position.y,
+            yields: (step) => this.input.locked && !this.bedScene && !this.repose && this.player.giveWay(step),
         });
         const castersMoved = this.haveCastersChanged() || doorsTurned;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
@@ -1990,6 +2013,21 @@ export class App {
         this.lookIntoTheAbyss(deltaSeconds);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
+        this.tidyTextures();
+    }
+
+    /** Has the library put away the textures of places left behind, going by all that stands in the scene. */
+    private tidyTextures(): void {
+        if (this.seconds - this.lastTidySeconds < textureKeeping.tidiesEvery) return;
+
+        this.lastTidySeconds = this.seconds;
+        const inScene = new Set<Texture>();
+        this.scene.traverse((object) => {
+            const { material } = object as Partial<Mesh>;
+            for (const each of Array.isArray(material) ? material : material ? [material] : [])
+                if ('map' in each && each.map instanceof Texture) inScene.add(each.map);
+        });
+        this.library.tidy(inScene, this.seconds);
     }
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
@@ -3287,7 +3325,37 @@ export class App {
 
     /** How much more light a lamp at `position` gives as the room warms, or less, if it is the one gone dim. */
     private liftAt(position: Vec3): number {
-        return this.tiredLamp.levelAt(position) * (1 + statueConfig.beside.brighter * this.warmthAt(position));
+        const warmed = 1 + statueConfig.beside.brighter * this.warmthAt(position);
+        return this.tiredLamp.levelAt(position) * warmed * this.leadingLight.liftAt(position);
+    }
+
+    /** Has the lamp over the way on burn brighter for someone who has walked a while and got no further. */
+    private leadOn(deltaSeconds: number, here: ChunkCoordinates): void {
+        const { journey } = this.layout;
+        if (!journey) return;
+
+        const place = placeOf(journey, here);
+        this.leadingLight.update({
+            deltaSeconds,
+            walking: this.outInTheDream && !this.repose && this.player.speed > 0.3 && this.zone !== 'bedroom',
+            room: chunkKey(here),
+            along: place && place.deadEnd === undefined ? place.along : undefined,
+            lamp: () => this.lampOverWayOn(here),
+        });
+    }
+
+    /** The lamp of a room that hangs nearest the opening the way on leaves it by, if one is near. */
+    private lampOverWayOn(room: ChunkCoordinates): Vec2 | undefined {
+        const side = this.layout.wayOn(room);
+        const chunk = this.streamer.chunk(room);
+        if (!side || !chunk) return undefined;
+
+        const opening = this.openingOf(room, side);
+        const lamps = chunk.fixtures
+            .filter(({ fill, candela }) => !fill && candela > 0)
+            .map(({ position: [x, , z] }): Vec2 => [x, z]);
+        const [nearest] = lamps.sort((a, b) => distanceBetween(a, opening) - distanceBetween(b, opening));
+        return nearest && distanceBetween(nearest, opening) < leadingLightConfig.within ? nearest : undefined;
     }
 
     /**

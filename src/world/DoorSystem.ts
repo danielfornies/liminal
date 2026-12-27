@@ -2,7 +2,7 @@ import type { Object3D } from 'three';
 import { type Bounce, type Moving, movingOf } from '../design/doorManners';
 import { worldConfig } from '../design/worldConfig';
 import { easeSwing, leafPose, leafYaw, mannerOf } from '../shared/doorMath';
-import { distanceToSegment } from '../shared/geometry';
+import { closestOnSegment } from '../shared/geometry';
 import { clamp, inverseSmoothFraction, smoothFraction } from '../shared/math';
 import type { Door, DoorDeed, DoorHandle, DoorLeaf } from '../types/doors';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -116,8 +116,11 @@ const poseHandles = ({ handles, follow }: LeafParts, grip: number): void => {
     if (moved) follow?.();
 };
 
-/** Who might stand in a door's way: where on the floor, how wide, and the height of their feet. */
-export type DoorBody = { position: Vec2; radius: number; feet: number };
+/**
+ * Who might stand in a door's way: where on the floor, how wide, and the height of their feet. One who can be moved
+ * `yields` to a leaf that opens on them, by a step in metres: false where there is no room for it.
+ */
+export type DoorBody = { position: Vec2; radius: number; feet: number; yields?: (step: Vec2) => boolean };
 
 /**
  * How a door stands and what a hand is doing to it. `grip` is how far its handle is worked, from 0 to 1. `knocked`
@@ -221,15 +224,38 @@ export const rayToUpright = (
 };
 
 /** Whether a body overlaps the leaves of a door at `openness`. */
-const blocks = (door: Door, openness: number, body: DoorBody): boolean => {
-    return door.leaves.some((leaf) => {
+const blocks = (door: Door, openness: number, body: DoorBody): boolean => stepClear(door, openness, body) !== undefined;
+
+/** Metres a second someone with a wall behind them slips out along a leaf opening on them. */
+const slipSpeed = 1.2;
+
+/** `metres` along a door's leaves at `openness`, out from their hinges into the room. */
+const alongLeaves = (door: Door, openness: number, metres: number): Vec2 => {
+    const [nx, nz] = door.normal;
+    const [out] = door.leaves
+        .map((leaf) => leafPose(door, leaf, openness).segment)
+        .map(([from, to]) => (to[0] - from[0]) * nx + (to[1] - from[1]) * nz);
+    return [nx * Math.sign(out) * metres, nz * Math.sign(out) * metres];
+};
+
+/** The step that takes a body clear of a door's leaves at `openness`, straight away from them, if one would touch it. */
+const stepClear = (door: Door, openness: number, body: DoorBody): Vec2 | undefined => {
+    let step: Vec2 | undefined;
+    for (const leaf of door.leaves) {
         const { segment, bottom } = leafPose(door, leaf, openness);
         if (body.feet + worldConfig.maximumStep > bottom + door.height || body.feet + worldConfig.bodyHeight < bottom)
-            return false;
+            continue;
 
-        const [from, to] = segment;
-        return distanceToSegment(body.position, from, to) < body.radius + door.thickness / 2;
-    });
+        const [x, z] = closestOnSegment(body.position, ...segment);
+        const [awayX, awayZ] = [body.position[0] - x, body.position[1] - z];
+        const distance = Math.hypot(awayX, awayZ);
+        const overlap = body.radius + door.thickness / 2 - distance;
+        if (overlap <= 0) continue;
+
+        const share = distance > 1e-6 ? (overlap + 1e-3) / distance : 0;
+        step = [(step?.[0] ?? 0) + awayX * share, (step?.[1] ?? 0) + awayZ * share];
+    }
+    return step;
 };
 
 /**
@@ -458,8 +484,13 @@ export class DoorSystem {
         const isHome = reached >= end;
         const next = isHome ? state.target : inverseSmoothFraction(kind === 'opening' ? reached : 1 - reached);
         if (body && blocks(door, next, body) && !blocks(door, state.openness, body)) {
-            this.wait(door, state, deltaSeconds);
-            return;
+            const step = kind === 'opening' && stepClear(door, next, body);
+            if (!step || !body.yields?.(step)) {
+                // With a wall behind them they slip out along the leaf instead, and it goes on once they are past its edge.
+                const slips = step && body.yields?.(alongLeaves(door, next, slipSpeed * deltaSeconds));
+                if (!slips) this.wait(door, state, deltaSeconds);
+                return;
+            }
         }
         if (state.moving !== kind) this.onEvent?.({ door, kind, seconds: way.seconds * way.leftAt(gone) });
         state.moving = kind;

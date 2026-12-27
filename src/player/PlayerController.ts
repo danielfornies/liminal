@@ -30,6 +30,8 @@ const movement = {
     pitchLimit: 1.45,
     gravity: 9.8,
     strideMeters: 0.75,
+    /** How much higher or lower the floor may be where the body steps back from a door, in metres: never up or down a stair. */
+    givesWayLevel: 0.06,
     /** Coming to a stop, a foot lifted further than this share of a stride is set down beside the other, this quick. */
     footLifted: 0.12,
     settlingRadiansPerSecond: 7,
@@ -239,6 +241,23 @@ export class PlayerController {
             this.followFloor(deltaSeconds);
         }
         this.updateCamera(deltaSeconds);
+    }
+
+    /**
+     * Steps back `[x, z]` metres from a door opening on the body, where the floor there is dry and as high, and nothing
+     * stands on it. Returns whether it did.
+     */
+    giveWay([dx, dz]: Vec2): boolean {
+        const { x, y, z } = this.position;
+        const to: Vec2 = [x + dx, z + dz];
+        const floor = this.physics.floorAt(to, y);
+        if (this.climb || this.plunge || floor.water || Math.abs(floor.height - y) > movement.givesWayLevel)
+            return false;
+        if (this.physics.isAnyBlocked([to], y, this.bodyHeight, movement.radius - 0.02)) return false;
+
+        this.position.x += dx;
+        this.position.z += dz;
+        return true;
     }
 
     private look(): void {

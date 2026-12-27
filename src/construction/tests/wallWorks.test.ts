@@ -125,6 +125,7 @@ describe('working a room’s walls', () => {
 
     test('an arrow stays a rare thing', () => {
         expect(wallWorkConfig.arrow).toBeLessThan(0.1);
+        expect(wallWorkConfig.arrowAtFork).toBeLessThan(0.2);
     });
 });
 

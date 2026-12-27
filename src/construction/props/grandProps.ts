@@ -863,9 +863,11 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover?: 
             [hw - 0.06, 0.99],
         ] as Vec2[])
             addTurnedLeg(mesh, frame, leg, 0.1, 0.035);
-        mesh.roundedBox('plasticWhite', [-(hw - 0.02), 0.3, -1.03], [hw - 0.02, 0.5, 1.03], 0.05);
         const unmade = random.chance(0.3);
         const turned = unmade ? 0.1 : -0.35;
+        // Under the cover the mattress is drawn in, or its corners would come through where the cover rounds them.
+        mesh.roundedBox('plasticWhite', [-(hw - 0.02), 0.3, -1.03], [hw - 0.02, 0.5, turned + 0.1], 0.05);
+        mesh.box('plasticWhite', [-(hw - 0.1), 0.3, turned], [hw - 0.1, 0.45, 0.94], ['bottom', 'n']);
         drawDrape(mesh, spread, {
             top: { x0: -(hw - 0.02), z0: turned, x1: hw - 0.02, z1: 1.03 },
             height: 0.5,

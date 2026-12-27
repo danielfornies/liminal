@@ -30,7 +30,7 @@ import {
 } from '../materials/wallSheets';
 import { hash, SeededRandom } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
-import type { ZoneId } from '../types/world';
+import { sides, type ZoneId } from '../types/world';
 import { abstractSubjects, classicSubjects, paintingTones, surrealSubjects } from './artworks';
 
 /**
@@ -81,8 +81,9 @@ type WallWork = { chance: number } & (
 export const wallWorkConfig = {
     /** The most kinds of work one room takes, so that its walls stay calm. */
     most: 3,
-    /** Odds that a room points the way on with an arrow, where the way on is known. */
+    /** Odds that a room points the way on with an arrow, where the way on is known, and where the room is a fork. */
     arrow: 0.07,
+    arrowAtFork: 0.18,
 } as const;
 
 const mosaic = (band: BandOf<'mosaic'>): BandLook => ({ sheet: 'mosaic', band, material: 'mosaicBands' });
@@ -658,7 +659,9 @@ export const workWalls = (context: ChunkContext): void => {
         // The line the sea has left is the one thing that runs round a room it has been in.
         .filter(({ kind }) => !record.highWater || (kind !== 'bands' && kind !== 'stripes'))
         .slice(0, wallWorkConfig.most);
-    const arrow = context.info.onward && stream('wallArrow').chance(wallWorkConfig.arrow) && arrows[record.zone];
+    const isFork = sides.filter((side) => context.info.edges[side].shape.kind !== 'wall').length > 2;
+    const odds = isFork ? wallWorkConfig.arrowAtFork : wallWorkConfig.arrow;
+    const arrow = context.info.onward && stream('wallArrow').chance(odds) && arrows[record.zone];
     if (!chosen.length && !arrow) return;
 
     const walls = wallFacesOf(context, stream('wallFaces'));

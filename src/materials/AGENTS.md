@@ -14,6 +14,13 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 - loading waits for the textures of the first chunks in reach (`settle`), then for their shaders to
   compile (`rendering/ShaderWarmer.ts`), and for nothing else.
 
+**The textures of places left behind are put away.** Every few seconds the library is told which textures anything in the
+scene draws with (`tidy`). One that nothing has drawn or asked for in `textureKeeping.keepsFor` seconds lets go of its images,
+on the graphics card and off it, and keeps one texel of its mean colour (`shelve` in `textures/gpuTextures.ts`). A chunk that
+needs it again waits for it as for a new one, and it comes back from the cache into the same `Texture`, so no material
+changes and no shader is compiled again. Anything that draws a texture without asking for it through the library first shows
+that mean colour until the next look.
+
 A recipe's `size` is the texel grid its generator is written for, and the preset's `textureDetail` says how
 many times finer than that each texture is baked, up to 1024 texels a side (`quality.ts`). At the high preset
 (1.5) a wall or a floor stays sharp close to; the bake and the memory grow with the square of it, so a finer

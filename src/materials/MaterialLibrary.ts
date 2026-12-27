@@ -1,4 +1,4 @@
-import { Color, DoubleSide, LinearSRGBColorSpace, type Material, SRGBColorSpace } from 'three';
+import { Color, DoubleSide, LinearSRGBColorSpace, type Material, SRGBColorSpace, type Texture } from 'three';
 import { abs, clamp, dot, float, mix, normalize, normalView, positionView, pow, vec4 } from 'three/tsl';
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { layingOrder } from '../design/soils';
@@ -19,7 +19,7 @@ import type { PaintKind } from './paints';
 import { createFireMaterial, createSmokeMaterial } from './plumeMaterial';
 import type { SharedUniforms } from './sharedUniforms';
 import { HazedMaterial, PaintedSurfaceMaterial, PhysicalSurfaceMaterial, SurfaceMaterial } from './surfaceMaterial';
-import { type GpuTextures, toGpuTextures, toTexture } from './textures/gpuTextures';
+import { type GpuTextures, shelve, texturesOf, toGpuTextures, toTexture, unshelve } from './textures/gpuTextures';
 import type { PixelImage } from './textures/TexelCanvas';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
@@ -97,6 +97,9 @@ const layOver = (
 const grainBake = Symbol('grain');
 const wearBake = Symbol('wear');
 
+/** Seconds the images of a texture are kept after anything last drew it: long enough to turn back a few rooms. */
+export const textureKeeping = { keepsFor: 90, tidiesEvery: 5 } as const;
+
 /** Every this many texels are read to find an image's mean colour. */
 const meanStride = 7;
 
@@ -129,6 +132,11 @@ export class MaterialLibrary {
     private readonly textureMeans = new Map<unknown, Color>();
     /** The bakes under way, by recipe, and what waits on each: materials made before it was done. */
     private readonly baking = new Map<unknown, { done: Promise<void>; waiting: ((textures: GpuTextures) => void)[] }>();
+    /** When each recipe's textures were last drawn or asked for, in the world's seconds, and one material that uses it. */
+    private readonly used = new Map<unknown, { at: number; key: MaterialKey }>();
+    /** The recipes whose images are put away until something draws them again. */
+    private readonly shelved = new Set<unknown>();
+    private seconds = 0;
     private readonly baker: TextureBaker;
     private readonly distantColors = new Map<MaterialKey, Color>();
     private readonly daylightGlows: DaylightGlow[] = [];
@@ -158,12 +166,40 @@ export class MaterialLibrary {
         let ready = true;
         for (const key of keys) {
             const recipe = TextureBaker.recipeOf(key);
-            if (!recipe || this.textures.has(recipe)) continue;
+            if (!recipe) continue;
+
+            this.use(key, recipe);
+            if (this.textures.has(recipe) && !this.shelved.has(recipe)) continue;
 
             ready = false;
             this.bake(key, recipe);
         }
         return ready;
+    }
+
+    /** Notes that something draws a recipe's textures, or soon will. */
+    private use(key: MaterialKey, recipe: unknown): void {
+        this.used.set(recipe, { at: this.seconds, key });
+    }
+
+    /**
+     * Puts away the images of every texture nothing in the world has drawn for a while, given the textures `inScene` at
+     * `seconds`, and brings back any put away that something draws again.
+     */
+    tidy(inScene: ReadonlySet<Texture>, seconds: number): void {
+        this.seconds = seconds;
+        for (const [recipe, textures] of this.textures) {
+            const use = this.used.get(recipe);
+            if (!textures || !use) continue;
+
+            if (texturesOf(textures).some((texture) => inScene.has(texture))) {
+                use.at = seconds;
+                if (this.shelved.has(recipe)) this.bake(use.key, recipe);
+            } else if (!this.shelved.has(recipe) && seconds - use.at > textureKeeping.keepsFor) {
+                shelve(textures);
+                this.shelved.add(recipe);
+            }
+        }
     }
 
     /** Waits for every bake under way, and any begun meanwhile, reporting the share done from 0 to 1. */
@@ -188,7 +224,7 @@ export class MaterialLibrary {
         if (!material) {
             material = this.create(key, motion, drawnBySea, laid);
             this.materials.set(name, material);
-        }
+        } else this.prepare([key]);
         return material;
     }
 
@@ -381,6 +417,13 @@ export class MaterialLibrary {
             .bake(key)
             .then(
                 (set) => {
+                    const kept = this.textures.get(recipe);
+                    if (set && kept) {
+                        unshelve(kept, set);
+                        this.shelved.delete(recipe);
+                        for (const give of waiting) give(kept);
+                        return;
+                    }
                     const textures = set && toGpuTextures(set, this.anisotropy);
                     if (set) this.textureMeans.set(recipe, meanColor(set.map));
                     this.textures.set(recipe, textures);
@@ -388,7 +431,7 @@ export class MaterialLibrary {
                 },
                 (error: unknown) => {
                     console.error(`The textures of ${key} failed to bake`, error);
-                    this.textures.set(recipe, undefined);
+                    if (!this.textures.has(recipe)) this.textures.set(recipe, undefined);
                 },
             )
             .finally(() => this.baking.delete(recipe));
@@ -428,6 +471,8 @@ export class MaterialLibrary {
         const recipe = spec.textures;
         if (!recipe) return;
 
+        this.use(key, recipe);
+        if (this.shelved.has(recipe)) this.bake(key, recipe);
         if (this.textures.has(recipe)) {
             const textures = this.textures.get(recipe);
             if (textures) give(textures);

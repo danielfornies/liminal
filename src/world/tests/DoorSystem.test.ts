@@ -5,6 +5,7 @@ import { archetypes } from '../../design/archetypes';
 import { doorManners } from '../../design/doorManners';
 import { doorConfig, planDoor } from '../../design/doors';
 import { leafPose, leafSegment } from '../../shared/doorMath';
+import { distanceToSegment } from '../../shared/geometry';
 import type { Door, DoorMotion } from '../../types/doors';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -270,6 +271,64 @@ describe('DoorSystem', () => {
         expect(blocked).toBeLessThan(1);
         run(system, [shut], 3, { position: [3, 8], radius: 0.3, feet: 0 });
         expect(system.openness(shut)).toBe(1);
+    });
+
+    test('has someone who can step back do so as it opens on them, and never touches them', () => {
+        const system = new DoorSystem({});
+        const shut = door();
+        const events: string[] = [];
+        system.onEvent = ({ kind }) => events.push(kind);
+        const body = {
+            position: [0.6, 5.5] as Vec2,
+            radius: 0.3,
+            feet: 0,
+            yields: ([x, z]: Vec2) => {
+                expect(Math.hypot(x, z)).toBeLessThan(0.2);
+                body.position = [body.position[0] + x, body.position[1] + z];
+                return true;
+            },
+        };
+        system.toggle(shut);
+        run(system, [shut], 3, body);
+        expect(system.openness(shut)).toBe(1);
+        expect(events).not.toContain('held');
+        const { segment } = leafPose(shut, shut.leaves[0], 1);
+        expect(distanceToSegment(body.position, ...segment)).toBeGreaterThanOrEqual(0.3);
+        expect(Math.hypot(body.position[0] - 0.6, body.position[1] - 5.5)).toBeLessThan(1.2);
+    });
+
+    test('has someone with a wall behind them slip out along its leaf, and opens all the way', () => {
+        const system = new DoorSystem({});
+        const shut = door();
+        const body = {
+            position: [0.75, 5.45] as Vec2,
+            radius: 0.3,
+            feet: 0,
+            // The wall stands along x = 0.8, so nobody gets further that way.
+            yields: ([x, z]: Vec2) => {
+                if (body.position[0] + x > 0.8) return false;
+                body.position = [body.position[0] + x, body.position[1] + z];
+                return true;
+            },
+        };
+        system.toggle(shut);
+        run(system, [shut], 5, body);
+        expect(system.openness(shut)).toBe(1);
+        expect(body.position[0]).toBeLessThanOrEqual(0.8);
+    });
+
+    test('waits for someone with no room to step back, and shutting, for anyone', () => {
+        const system = new DoorSystem({});
+        const shut = door();
+        system.toggle(shut);
+        run(system, [shut], 3, { position: [0.6, 5.5], radius: 0.3, feet: 0, yields: () => false });
+        expect(system.openness(shut)).toBeLessThan(1);
+
+        const open = door(1);
+        system.stand(open.key, 1);
+        system.toggle(open);
+        run(system, [open], 3, { position: [0.6, 5.5], radius: 0.3, feet: 0, yields: () => true });
+        expect(system.openness(open)).toBeGreaterThan(0);
     });
 
     test('tells how long its leaf has to go as it sets off, waits for someone in its way, and comes to rest', () => {
