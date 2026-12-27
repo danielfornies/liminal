@@ -20,6 +20,7 @@ import {
 import type { Node, PerspectiveCamera, TextureNode, WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../design/worldConfig';
 import { namedLoop } from '../materials/nodes/namedLoop';
+import type { Arrivals } from './Arrivals';
 import { SmallPasses, type Texel } from './SmallPasses';
 import type { openWaterIn } from './sea/openWater';
 
@@ -34,7 +35,7 @@ export const lensConfig = {
     /**
      * Eyes at rest see far things a little soft, from `start` metres on and most at `end`, by up to `radius`. The
      * sky stays sharp, so the stars keep their points, and so does the sea, which has its own haze. `end` lies just past the rim of the built chunks, so a
-     * room built there, and the stand-in giving way to it, come in already soft rather than all at once.
+     * room built there is already soft, and can come in slowly in the lens's picture (see `Arrivals`).
      */
     distance: { start: 20, end: (worldConfig.loadRadius + 0.75) * worldConfig.chunkSize, radius: 0.011 },
     /**
@@ -246,6 +247,7 @@ export const lensBlur = (
     camera: PerspectiveCamera,
     focus: Node<'float'>,
     waterIn: ReturnType<typeof openWaterIn>,
+    arrivals: Arrivals,
 ): TextureNode => {
     const passes = new SmallPasses(renderer);
     const scale = 1 / reduction;
@@ -255,5 +257,5 @@ export const lensBlur = (
     const near = passes.add(scale / tile, (texel) => nearRoundTile(reduced, texel));
     const lens = { reduced, near };
     const rough = passes.add(scale, (texel) => gathered(lens, texel));
-    return passes.end(scale, (texel) => filled(lens, rough, texel));
+    return arrivals.ending(passes, scale, depth, (texel) => filled(lens, rough, texel));
 };

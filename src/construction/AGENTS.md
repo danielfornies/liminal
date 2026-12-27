@@ -199,7 +199,8 @@ its line in `planted`, and a new garden always does, in `gardens`.
 A stand-in has no room, no lamps and no other props: a few hundred triangles at most, and twice that for a yard heaped with
 plant on every side (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
-would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
+would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in goes at once, and the eye sees it do so
+slowly (`rendering/Arrivals.ts`). Nearer than that reaches, it dissolves away.
 
 **The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
 (`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. What stands over the eye keeps its outline. In
