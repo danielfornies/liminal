@@ -8,7 +8,7 @@
  * `--missing` takes only rooms with no photograph yet, and `--view` stands the camera at one `?view=` only.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { evaluate, inTab, measure, screenshot, sleep, startBrowser, type Tab } from '../browser.ts';
+import { evaluate, inTab, measure, screenshot, sleep, startBrowser, type Tab, worldOpened } from '../browser.ts';
 
 const outputDirectory = new URL('../../public/thumbnails/', import.meta.url);
 /** Pixels of each photograph. */
@@ -66,21 +66,9 @@ const maximumLift = 4;
 
 /** Loads a room, seen from one view, and waits for its light to settle. */
 const load = async (tab: Tab, server: string, room: string, view: string): Promise<void> => {
-    const started = Date.now();
     await tab.send('Page.navigate', { url: `${server}/?seed=7&archetype=${room}&view=${view}&quality=medium` });
-    let frames = 0;
-    while (frames < settleFrames && Date.now() - started < pageTimeoutMilliseconds && !tab.closed()) {
-        await sleep(500);
-        // A page busy building its world may not answer at once; it is asked again.
-        const drawn = await evaluate(tab, 'Number(document.body?.dataset.frames ?? 0)').catch(() => 0);
-        frames = Number(drawn ?? 0);
-    }
-    if (frames < settleFrames) throw new Error(`${room} drew only ${frames} frames`);
+    if (!(await worldOpened(tab, settleFrames, pageTimeoutMilliseconds))) throw new Error(`${room} did not open`);
 
-    // The title card fades only once the room is built, which can come after its first frames.
-    const titleGone = `document.querySelector('.title-screen:not(.end-screen)')?.classList.contains('hidden') ?? true`;
-    while (Date.now() - started < pageTimeoutMilliseconds && !(await evaluate(tab, titleGone).catch(() => false)))
-        await sleep(500);
     await sleep(1000);
 };
 

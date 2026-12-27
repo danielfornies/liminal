@@ -19,6 +19,7 @@ pnpm type-check
 pnpm lint:fix                                  # Biome: format, organise imports, lint
 pnpm build                                     # type-check, then vite build
 pnpm playthrough                               # the game plays itself, photographed into a report
+pnpm looks                                     # open a few places in Chrome; fail if one is broken or blank
 pnpm ship                                      # once GitHub's tests pass, build and publish origin/main
 pnpm curated:map                               # the curated world as a map, and what is left to the rules
 pnpm curated:freeze                            # pin all the curated world leaves to the rules
@@ -26,7 +27,8 @@ pnpm curated:patch <file>                      # lay a plan patch from architect
 ```
 
 There are no git hooks. **The `preflight` skill is the gate before a commit**, and runs only the tests the
-change reaches. Every push runs every suite on GitHub (`.github/workflows/test.yml`).
+change reaches. Every push runs every suite on GitHub (`.github/workflows/test.yml`), and looks at the game on
+Windows (`.github/workflows/windows.yml`).
 
 **A push to `main` deploys the game** once GitHub's tests pass on it: the newest commit goes to the live
 site, and its release notes to `CHANGELOG.md`. `pnpm ship` does the same from the laptop. Never push to `main`
@@ -77,6 +79,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `scripts/scans/` | The import of sculptures scanned in museums into `public/scans/` | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `scripts/bedroom/` | Photographs the real bedroom for the exit's doorway, into `public/bedroom/` | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/playthrough/` | Follows a dream that walks itself (`world/Autopilot.ts`, `world/Playthrough.ts`), photographs it and writes the report, with what `findings.ts` makes of it | [`README.md`](README.md) § Playthroughs |
+| `scripts/looks/` | Opens a few places that use most of what the game draws with, and fails if one does not open, complains or stays blank | |
 | `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `public/thumbnails/` | |
 
 ## Rules that hold everywhere

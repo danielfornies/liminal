@@ -1,12 +1,16 @@
 /**
  * Drives headless Google Chrome over its DevTools protocol, for the scripts that photograph the running game.
- * `CHROME_PATH` names a Chrome elsewhere than a Mac keeps it, and `CHROME_FLAGS` adds flags, parted by spaces.
+ * `CHROME_PATH` names a Chrome elsewhere than a Mac or Windows keeps it, and `CHROME_FLAGS` adds flags, parted by spaces.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const chromePath = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const usualPath =
+    process.platform === 'win32'
+        ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+        : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chromePath = process.env.CHROME_PATH ?? usualPath;
 const debuggingPort = 9333;
 
 type Size = { width: number; height: number };
@@ -36,9 +40,17 @@ const browserReady = async (): Promise<void> => {
  */
 export type Tab = {
     send: (method: string, parameters?: object) => Promise<Reply>;
+    /**
+     * What the browser itself had against the page's drawing so far, such as a shader that WebGPU refused, which the
+     * page never hears of.
+     */
+    refusals: () => string[];
     closed: () => boolean;
     close: () => Promise<void>;
 };
+
+/** What the browser says of drawing that is no refusal: what draws slowly, and that Windows chooses the graphics card itself. */
+const mereAdvice = /performance|powerPreference/i;
 
 const openTab = async (size: Size): Promise<Tab> => {
     const target = await (
@@ -47,8 +59,11 @@ const openTab = async (size: Size): Promise<Tab> => {
     const socket = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((resolve) => socket.addEventListener('open', resolve));
     const waiting = new Map<number, { resolve: (reply: Reply) => void; reject: (error: Error) => void }>();
+    const refusals = new Set<string>();
     socket.addEventListener('message', (event) => {
         const message = JSON.parse(String(event.data));
+        const entry = message.method === 'Log.entryAdded' ? message.params.entry : undefined;
+        if (entry?.source === 'rendering' && !mereAdvice.test(entry.text)) refusals.add(entry.text);
         waiting.get(message.id)?.resolve(message);
         waiting.delete(message.id);
     });
@@ -75,12 +90,13 @@ const openTab = async (size: Size): Promise<Tab> => {
             waiting.set(id, { resolve: settle(resolve), reject: settle(reject) });
             socket.send(JSON.stringify({ id, method, params: parameters }));
         });
+    await send('Log.enable');
     await send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false });
     const close = async () => {
         socket.close();
         await fetch(`http://127.0.0.1:${debuggingPort}/json/close/${target.id}`).catch(() => undefined);
     };
-    return { send, closed: () => socket.readyState !== WebSocket.OPEN, close };
+    return { send, refusals: () => [...refusals], closed: () => socket.readyState !== WebSocket.OPEN, close };
 };
 
 /** Runs one piece of work in a tab of its own, `size` pixels large. */
@@ -129,6 +145,42 @@ export const measure = async (tab: Tab, photograph: string): Promise<Measure> =>
 export const evaluate = async (tab: Tab, expression: string): Promise<unknown> => {
     const reply = await tab.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     return (reply.result?.result as { value?: unknown } | undefined)?.value;
+};
+
+/**
+ * For a page to run before its own code: keeps what the page complains of, each complaint once, and whether it lost the
+ * graphics card, after which it draws nothing.
+ */
+export const listening = `
+    globalThis.complaints = new Set();
+    globalThis.hasLostView = false;
+    addEventListener('webglcontextlost', () => (globalThis.hasLostView = true), true);
+    addEventListener('error', ({ message }) => message && complaints.add(message));
+    addEventListener('unhandledrejection', ({ reason }) => complaints.add(String(reason)));
+    const { error } = console;
+    console.error = (...said) => { complaints.add(said.map(String).join(' ').slice(0, 300)); error(...said); };
+`;
+
+/** Whether the title card has faded, which it does only once the world behind it is built. */
+const titleGone = `document.querySelector('.title-screen:not(.end-screen)')?.classList.contains('hidden') ?? true`;
+
+/**
+ * Waits until the world a tab was sent to is built and `settleFrames` frames of it are drawn, so its light has settled.
+ * Returns whether that took no longer than `patienceMilliseconds`.
+ */
+export const worldOpened = async (tab: Tab, settleFrames: number, patienceMilliseconds: number): Promise<boolean> => {
+    const started = Date.now();
+    const isWaiting = () => Date.now() - started < patienceMilliseconds && !tab.closed();
+    let frames = 0;
+    while (frames < settleFrames && isWaiting()) {
+        await sleep(500);
+        // A page busy building its world may not answer at once; it is asked again.
+        const drawn = await evaluate(tab, 'Number(document.body?.dataset.frames ?? 0)').catch(() => 0);
+        frames = Number(drawn ?? 0);
+    }
+    // The title can fade after the first frames.
+    while (isWaiting() && !(await evaluate(tab, titleGone).catch(() => false))) await sleep(500);
+    return isWaiting();
 };
 
 /** Starts the browser, ready to open tabs. Whoever starts it kills it. */

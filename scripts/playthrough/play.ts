@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Moment } from '../../src/world/Playthrough.ts';
-import { evaluate, inTab, measure, screenshot, sleep, startBrowser, type Tab } from '../browser.ts';
+import { evaluate, inTab, listening, measure, screenshot, sleep, startBrowser, type Tab } from '../browser.ts';
 import type { WalkRecord } from './record.ts';
 import { writeReport, writeSharedReport } from './report.ts';
 
@@ -59,17 +59,6 @@ const parseOptions = (): Options => {
         size: [width, height],
     };
 };
-
-/** Keeps what the page complains of, each complaint once, and whether it lost the graphics card, after which it draws nothing. */
-const listening = `
-    globalThis.complaints = new Set();
-    globalThis.hasLostView = false;
-    addEventListener('webglcontextlost', () => (globalThis.hasLostView = true), true);
-    addEventListener('error', ({ message }) => message && complaints.add(message));
-    addEventListener('unhandledrejection', ({ reason }) => complaints.add(String(reason)));
-    const { error } = console;
-    console.error = (...said) => { complaints.add(said.map(String).join(' ').slice(0, 300)); error(...said); };
-`;
 
 type Answer = { moments: Moment[]; due?: Moment; hasEnded: boolean; hasLostView: boolean; complaints: string[] };
 
