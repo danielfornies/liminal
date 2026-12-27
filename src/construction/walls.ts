@@ -453,10 +453,11 @@ const zoneFinish = (context: ChunkContext): WallFinish => ({
     wainscotHeight: context.info.zone.wainscotHeight,
 });
 
-/** What the building past `side` is built of, where the wall there is its own (`Front.ownStone`). */
+/** What the building past `side` raises its own wall of there; undefined where the wall is the place's (`Front.wall`). */
 export const ownStoneOn = ({ info }: Pick<EdgeOwner, 'info'>, side: Side): MaterialKey | undefined => {
     const { zone, finish } = info.edges[side].neighbor;
-    return frontOn(info.record.zone, zone)?.ownStone && finishedZone(zones[zone], finish).materials.wallUpper;
+    const { wall, facing } = frontOn(info.record.zone, zone) ?? {};
+    return wall === 'ownStone' ? finishedZone(zones[zone], finish).materials.wallUpper : wall && facing;
 };
 
 /** What the edge wall on `side` is finished with. */

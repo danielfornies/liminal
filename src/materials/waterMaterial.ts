@@ -28,12 +28,12 @@ import {
     vec2,
     vec3,
     vec4,
-    viewportTexture,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { coverAt } from '../rendering/weather/CoverMap';
 import type { WaterSpec } from './materialSpec';
 import { luminance, rainAt, sampleLightField } from './nodes/air';
+import { viewUnderWater } from './nodes/viewUnderWater';
 import { simulatedWaterAt, waderChurn } from './nodes/waterDisturbance';
 import { rainRings } from './nodes/wetness';
 import type { SharedUniforms } from './sharedUniforms';
@@ -105,12 +105,6 @@ const foam = (shared: SharedUniforms, at: Node<'vec2'>, amount: Node<'float'>): 
         });
         return covered;
     })();
-
-/**
- * The view so far, copied once a pass for all water. Each target it is drawn into has a copy of its own: one for
- * all of them (`viewportSharedTexture`) is remade at each change of size, under the water still reading the last.
- */
-const viewUnderWater = viewportTexture();
 
 /** How light passing a body of water fares: its colour, how clear it is, and the sky it shows. */
 type WaterLook = { waterColor: Node<'color'>; clarity: Node<'float'>; sky: Node<'color'>; mirrorsRoom: boolean };
@@ -228,6 +222,8 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Ha
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
+        // Level water never lies over itself, so both its sides are drawn at once.
+        forceSinglePass: true,
     });
     material.colorNode = select(frontFacing, above, below);
     return material;

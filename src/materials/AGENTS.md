@@ -46,6 +46,7 @@ generator or helper they use empties it on the next load, in development too.
 | `flameMaterial.ts` | Fire: see Fire |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `fallsMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, falling water, light volumes, beams, and the air lit by a stained window |
+| `addedLight.ts` | How light hanging in the air is drawn: added to what is behind it, and both its sides at once |
 | `plumeMaterial.ts` | Smoke and fire, billowing up a tube open at its mouth, and the smoke seen far off over the roofs |
 | `movedPosition.ts` | What moves a batch in the shaders: nothing, the wind or a machine (`Motion`) |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
@@ -168,7 +169,7 @@ it by it, so change a layout there alone.
 
 Where snow lies (`Atmosphere.snowCover`), every standard surface under the open sky gathers it on whatever faces up,
 broken along its edge by noise and by the surface's own relief, with a little rime on the side the wind comes from
-(`nodes/snowCover.ts`). The cover map keeps it off what a roof shelters, and it thins across the border of the place.
+(`nodes/snowCover.ts`). The rime follows the relief under it. On a smooth wall it is a faint veil, or it would lie in even blots. The cover map keeps it off what a roof shelters, and it thins across the border of the place.
 None of it runs while `u_snowNear` is 0, so other places pay one comparison.
 
 A recipe's `snow` says how it takes it: left out it lies as thick as the surface lets it, `thin` dusts it, as on ice,
@@ -260,6 +261,8 @@ steps three.js builds a material in:
 `HazedMaterial` is the plain, unlit material that glowing things are drawn with, hazed the same way.
 
 - **Uniforms every surface reads live in `sharedUniforms.ts`**, one set shared by all materials.
+- **What is see-through and two-sided is drawn twice**, back and then front, with shaders for each, unless it sets
+  `forceSinglePass`. Light that is added comes out the same in any order, so it always sets it (`addedLight`).
 - **Materials alike share a shader.** three.js keys a shader by the material's type and the nodes set on
   it, never by what its setup methods add. So a material class that adds features there names them in
   `customProgramCacheKey`, as `programKeyOf` does, and reads its own values through `materialReference`

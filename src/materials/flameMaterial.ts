@@ -1,4 +1,3 @@
-import { AdditiveBlending, DoubleSide } from 'three';
 import {
     abs,
     cameraPosition,
@@ -29,6 +28,7 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { hangingPosition } from '../rendering/weather/swing';
 import { flameCard } from '../shared/flameCard';
+import { addedLight } from './addedLight';
 import { fadeIntoHaze } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { leftUnderTiredLamp } from './nodes/tiredLamp';
@@ -133,11 +133,7 @@ export const createFlameMaterial = (
     })();
     const material = new MeshBasicNodeMaterial({
         name: 'flame',
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        side: DoubleSide,
-        fog: false,
+        ...addedLight,
     });
     material.colorNode = vec4(color, 1);
     material.positionNode = facingPosition(shared, hanging);
