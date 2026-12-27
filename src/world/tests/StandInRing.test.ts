@@ -87,8 +87,12 @@ describe('the ring of stand-ins', () => {
     test('at rest it does not look over the world every frame, and wakes when a chunk is built', () => {
         const { ring, scene, settle, looks, build } = ringOver();
         settle([8, 8]);
-        const corners = cornersIn(scene);
+        // A ring at rest looks again now and then, and a slow machine shifts when. The rest is counted from one such look.
+        const settled = looks();
+        for (let frame = 0; frame < 60 && looks() === settled; frame++) ring.update([8, 8], 1 / 60, 50);
         const before = looks();
+        expect(before).toBeGreaterThan(settled);
+        const corners = cornersIn(scene);
         for (let frame = 0; frame < 10; frame++) ring.update([8, 8], 1 / 600, 50);
         expect(looks()).toBe(before);
 
