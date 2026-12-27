@@ -1,4 +1,5 @@
-import type { Camera, Object3D, RenderTarget, Scene, WebGPURenderer } from 'three/webgpu';
+import type { Camera, Material, Mesh, Object3D, RenderTarget, Scene, WebGPURenderer } from 'three/webgpu';
+import { withoutSunShadows } from './sunShadows';
 
 /** A target the frame draws the scene into, and the camera it draws it with. */
 export type ScenePass = { target: RenderTarget; camera: Camera };
@@ -15,14 +16,31 @@ export const shaderWarmerConfig = {
     stallSeconds: 3,
     /** The longest one pass of a warming holds up the next, in seconds, should its compile never settle. */
     passTimeoutSeconds: 20,
+    /**
+     * How many surfaces are tried out at once, to begin with, and how long the graphics card may take over them, in
+     * seconds, before fewer are, or more (see {@link ShaderWarmer.tryOut}).
+     */
+    tryOut: { atOnce: 3, tooLong: 1.2, soon: 0.1 },
 } as const;
 
+/** The side of the picture surfaces are tried out in, in pixels: nobody sees it. */
+const trialSide = 8;
+
 const wait = (seconds: number) => new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
+
+const isSurface = (object: Object3D): object is Mesh => 'material' in object && 'geometry' in object;
+
+/** What a surface's shader is made for besides its material: what its geometry holds, and how it is drawn. */
+const kindOf = ({ geometry, type }: Mesh): string => [type, ...Object.keys(geometry.attributes)].join();
 
 /**
  * Compiles the shaders part of the scene will be drawn with before it is shown, off the frame, so a room
  * coming into view never freezes the picture while its surfaces compile. Each material needs a shader for
  * every kind of target it is drawn into: the scene's own multisampled pass and the floor's mirror.
+ *
+ * Some graphics cards, those lent to virtual Macs among them, put off part of the work until a shader first draws, a
+ * quarter of a second or more for each. A world's first frame then takes one job over ten seconds long, and macOS may
+ * take the card away for it. So each new surface is also drawn once out of sight, a few at a time.
  */
 export class ShaderWarmer {
     /** What waits for its turn: three.js keeps one compile's state at a time. */
@@ -30,6 +48,10 @@ export class ShaderWarmer {
     private isWorking = false;
     /** When a shader last finished compiling, in `performance.now()` milliseconds. */
     private progressed = performance.now();
+    private atOnce: number = shaderWarmerConfig.tryOut.atOnce;
+    /** The kinds of surface tried out with each material, for each target they are drawn into. */
+    private readonly tried = new WeakMap<RenderTarget, WeakMap<Material, Set<string>>>();
+    private readonly trials = new WeakMap<RenderTarget, RenderTarget>();
 
     constructor(
         private readonly renderer: WebGPURenderer,
@@ -77,7 +99,85 @@ export class ShaderWarmer {
             if (!wanted()) return;
 
             await Promise.race([this.compile(root, pass), wait(shaderWarmerConfig.passTimeoutSeconds)]);
+            await this.tryOut(root, pass, wanted);
         }
+    }
+
+    /** Draws every kind of surface under `root` that was never drawn once, a few at a time, waiting for the card between. */
+    private async tryOut(root: Object3D, pass: ScenePass, wanted: () => boolean): Promise<void> {
+        if (!this.device) return;
+
+        const { tooLong, soon } = shaderWarmerConfig.tryOut;
+        const untried = this.untried(root, pass.target);
+        while (untried.length > 0 && wanted()) {
+            const started = performance.now();
+            this.drawOnly(untried.splice(0, this.atOnce), root, pass);
+            await this.caughtUp();
+            this.progressed = performance.now();
+            const seconds = (this.progressed - started) / 1000;
+            if (seconds > tooLong) this.atOnce = Math.max(1, Math.floor(this.atOnce / 2));
+            else if (seconds < soon) this.atOnce *= 2;
+        }
+    }
+
+    /** One surface of each kind under `root` not yet tried out for `target`, which counts them as tried from here on. */
+    private untried(root: Object3D, target: RenderTarget): Mesh[] {
+        const tried = this.tried.get(target) ?? new WeakMap<Material, Set<string>>();
+        this.tried.set(target, tried);
+        const found: Mesh[] = [];
+        const look = (object: Object3D) => {
+            if (object !== root && !object.visible) return;
+
+            if (isSurface(object)) {
+                const kind = kindOf(object);
+                const fresh = [object.material].flat().filter((material) => !tried.get(material)?.has(kind));
+                for (const material of fresh) tried.set(material, (tried.get(material) ?? new Set()).add(kind));
+                if (fresh.length > 0) found.push(object);
+            }
+            object.children.forEach(look);
+        };
+        look(root);
+        return found;
+    }
+
+    /** Draws `surfaces` of `root`, in view or not, and nothing else of the scene, in a small picture nobody sees. */
+    private drawOnly(surfaces: Mesh[], root: Object3D, { target, camera }: ScenePass): void {
+        const { renderer, scene } = this;
+        const isApart = !root.parent;
+        if (isApart) scene.add(root);
+        const { visible } = root;
+        root.visible = true;
+        const kept = new Set<Object3D>(surfaces);
+        const layers = new Map<Object3D, number>();
+        scene.traverse((object) => {
+            if (!isSurface(object) || kept.has(object)) return;
+
+            layers.set(object, object.layers.mask);
+            object.layers.mask = 0;
+        });
+        const culled = surfaces.filter((surface) => surface.frustumCulled);
+        for (const surface of culled) surface.frustumCulled = false;
+        const previous = renderer.getRenderTarget();
+        renderer.setRenderTarget(this.trialOf(target));
+        withoutSunShadows(scene, () => renderer.render(scene, camera));
+        renderer.setRenderTarget(previous);
+        for (const surface of culled) surface.frustumCulled = true;
+        for (const [object, mask] of layers) object.layers.mask = mask;
+        root.visible = visible;
+        if (isApart) scene.remove(root);
+    }
+
+    /** A small target of the same make as `target`, which takes the same shaders. */
+    private trialOf(target: RenderTarget): RenderTarget {
+        const trial = this.trials.get(target) ?? target.clone();
+        if (!this.trials.has(target)) trial.setSize(trialSide, trialSide);
+        this.trials.set(target, trial);
+        return trial;
+    }
+
+    private get device(): GPUDevice | undefined {
+        const { backend } = this.renderer;
+        return backend && 'device' in backend ? ((backend.device as GPUDevice | null) ?? undefined) : undefined;
     }
 
     /** Waits until `warming` is done, or until no shader has finished compiling for `stallSeconds`. */
@@ -96,11 +196,9 @@ export class ShaderWarmer {
      * over: a busy machine is at them for seconds after, and shows nothing new meanwhile.
      */
     async caughtUp(): Promise<void> {
-        const { backend } = this.renderer;
-        if (!('device' in backend)) return;
+        if (!this.device) return;
 
-        const device = backend.device as GPUDevice | null;
-        await Promise.race([device?.queue.onSubmittedWorkDone(), wait(shaderWarmerConfig.passTimeoutSeconds)]);
+        await Promise.race([this.device.queue.onSubmittedWorkDone(), wait(shaderWarmerConfig.passTimeoutSeconds)]);
     }
 
     private compile(root: Object3D, { target, camera }: ScenePass): Promise<void> {
