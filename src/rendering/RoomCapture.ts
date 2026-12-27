@@ -20,6 +20,7 @@ import { colliderBounds } from '../shared/geometry';
 
 import type { Haze } from './HazeGrid';
 import type { ScenePass } from './ShaderWarmer';
+import { SmallerCopies } from './SmallerCopies';
 import { withoutSunShadows } from './sunShadows';
 
 /** How far a capture sees, in metres. */
@@ -59,6 +60,7 @@ export const roomBoxFrom = (start: Vector3, floor: number, ceiling: number, chun
 /** The world round a point as six low views from it, drawn one at a time. */
 export class RoomCapture {
     readonly target: CubeRenderTarget;
+    private readonly copies: SmallerCopies;
     private readonly cubeCamera: CubeCamera;
     /** One view as it is drawn, before it is copied into its face of the cube (see {@link relink}). */
     private view: RenderTarget;
@@ -80,6 +82,7 @@ export class RoomCapture {
             magFilter: LinearFilter,
             depthBuffer: false,
         });
+        this.copies = new SmallerCopies(renderer, this.target.texture);
         // Drawn into before any shader binds it, it is made a target from the start: three.js remakes a sampled
         // texture drawn into later, under the shaders still bound to the old one.
         for (let face = 0; face < 6; face++) {
@@ -140,10 +143,8 @@ export class RoomCapture {
         renderer.setRenderTarget(this.view);
         const camera = this.faceCamera(face);
         withoutSunShadows(scene, () => this.haze.during(camera, () => renderer.render(scene, camera)));
-        // Mipmaps once the last view is in.
-        target.texture.mipmapsAutoUpdate = face === 5;
         renderer.setRenderTarget(target, face);
-        this.quad.render(renderer);
+        this.copies.after(() => this.quad.render(renderer), face === 5);
         renderer.setRenderTarget(previous);
         shared.u_reflectionIntensity.value = reflection;
         for (const chunk of hidden) chunk.group.visible = true;

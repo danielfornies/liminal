@@ -29,6 +29,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `MirrorProbe.ts` | The room the looking-glasses show |
 | `RoomSheens.ts` | How each room looks to its own glossy surfaces, seen once from a fixed point in it |
 | `RoomCapture.ts` | Six low views of the world round a point, which both of those draw |
+| `SmallerCopies.ts` | The mirror's and the captures' ever smaller copies, worked out in one compute call on WebGPU |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
@@ -791,6 +792,10 @@ going through every lamp with none lit took a tenth of the view outdoors.
 corner of the GPU busy: the lens's 64×36 tiles took 0.22 ms. So chain small passes in `SmallPasses.ts`, which works the
 same ones out, to the last bit, in one compute call. The bloom takes half the time there, and the lens a third. The
 ambient occlusion gains nothing by it, since its passes are long enough to be worth beginning.
+
+**three.js makes a drawn texture's mipmaps in a pass for each level and side**: nine for the floor's mirror every frame,
+about 0.5 ms, and over forty at once for a cube. `SmallerCopies.ts` makes the same ones in one compute call for under
+0.1 ms. Give one to any texture that is drawn into again and again and read at more than one level.
 
 **three.js works a shared value out where it is first named.** When that is within an `If` or a loop, what comes after
 it reads nothing, or starts over at every turn, and the light this loses looks like speed. Name such a value before the
