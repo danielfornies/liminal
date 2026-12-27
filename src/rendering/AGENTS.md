@@ -16,6 +16,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `bloom.ts` | The halos round what is bright |
 | `HazeGrid.ts` | The haze of a view, marched once for all that is drawn in it |
 | `SmallPasses.ts` | A chain of small passes over the view, worked out in one compute pass on WebGPU |
+| `Arrivals.ts` | Rooms built or taken down far off coming and going slowly, in the lens's picture |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
 | `CloudNoise.ts`, `skyNoise.ts` | The noise the sea of cloud and the storm clouds are made of, baked a little a frame, and the flat noise the sky's own clouds, aurora and moon read |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
@@ -71,7 +72,8 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 6. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
 7. bloom of the light above a soft knee (`bloom.ts`), gathered at half the picture's size, then tone mapping;
-8. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
+8. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`), with what is new far off coming in
+   slowly (`Arrivals.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
 (`ContactShadows.ts`, see Light and air).
@@ -291,8 +293,18 @@ The blur is gathered at a third of the view's width and height, in four passes, 
   which would read as fog, and skips its own soft focus there;
 - every pixel of the view goes into the reduced one. Leave any out, and the smallest lamps flicker as you turn.
 
-The blur is nearly full by the rim of the built chunks, so a room built there, and the stand-in giving way
-to it, come in already soft rather than all at once. Past the built chunks, rough stand-ins carry the world
+**No room far off appears in one frame** (`Arrivals.ts`). A room is built all at once, trees, lamps and all, about 45 m from
+the eye, where the blur is already nearly full. In the frame it appears or goes, the lens's picture of the frame before is
+kept, and what it differs in from the picture now is laid over the view and fades over `arrivalConfig.seconds`:
+
+- **no surface is see-through for it**, so it costs nothing in the scene, and about 0.01 ms a frame while nothing comes or goes;
+- **it begins between 18 and 30 m off**, so nothing near ever fades;
+- **whatever comes or goes at a stroke counts it**, as `ChunkStreamer.version` and `StandInRing.version` do. Anything else that
+  changes the distance in one frame adds its own count to `changes` in `App.draw`;
+- **the kept view is moved with the eye**, by the distances kept with it. After a leap of 3 m or more there is none;
+- under WebGL 2, which has no compute passes, the stand-ins dissolve in dots instead.
+
+Past the built chunks, rough stand-ins carry the world
 on into the haze (see [`../construction/AGENTS.md`](../construction/AGENTS.md)).
 
 The light field (`lightField/`) bakes how every fixture's light spreads through the rooms around it, walls
