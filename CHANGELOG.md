@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, please approach
+
+This applies to every dream, including the one you are in.
+
+- The farthest buildings used to stand at the end of the world in full, whitewashed, whatever the sky was doing. They now begin as air, in the colour of whatever sky is behind them, and become buildings as you walk up. Some of them seem to need encouragement.
+
 ## 27 December 2026, there is more of it
 
 This applies to every dream, including the one you are in.

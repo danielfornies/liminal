@@ -205,9 +205,9 @@ slowly (`rendering/Arrivals.ts`). Nearer than that reaches, it dissolves away.
 
 **The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
 (`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. Only the ground is lost: whatever stands upright
-keeps most of itself, or a dark wall hangs over a pale hole, and what stands over the eye keeps its outline. In sight of the sea
-the ground is not lost either, since there the land beyond is drawn with the water (`oceanMaterial.ts`). Only what stands against
-the sky pales a little (`bySea`).
+keeps most of itself, or a dark wall hangs over a pale hole, and what stands over the eye keeps its outline. At the very `rim`
+that pales as well, towards the colour of the sky at its own height, and comes out of the air as the player walks up to it. In
+sight of the sea the ground is not lost, since there the land beyond is drawn with the water (`oceanMaterial.ts`).
 
 The ring merges the stand-ins of each square of chunks into one mesh (`sectorChunks`), so the whole ring costs a handful of
 draws rather than one for each. Only the main camera draws them (`standInLayer`), since the floor's mirror reaches no farther

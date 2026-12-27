@@ -35,7 +35,7 @@ import { solidHash } from '../materials/nodes/solidPattern';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { cityBeyond } from './cityBeyond';
-import { skyAir } from './skyAir';
+import { clearnessOf, skyAir } from './skyAir';
 import { skyNoise } from './skyNoise';
 import { structureBeyond } from './structureBeyond';
 import { boltIn } from './weather/bolts';
@@ -139,9 +139,6 @@ type SkyView = {
     aurora: Node<'float'>;
     polarAurora: Node<'float'>;
 };
-
-/** How clear the air of a place is, from 0 in thick haze to 1. */
-const clearnessOf = (haze: Node<'vec4'>): Node<'float'> => smoothstep(0.012, 0.03, haze.a).oneMinus();
 
 const skyViewOf = (shared: SharedUniforms): SkyView => {
     const direction = normalize(positionLocal).toVar();

@@ -1,4 +1,4 @@
-import { cameraPosition, clamp, exp, float, int, max, min, mix, select, vec4 } from 'three/tsl';
+import { cameraPosition, clamp, exp, float, int, max, min, mix, select, smoothstep, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { weatheredSky } from './weather/weatherAir';
@@ -14,6 +14,9 @@ export const skyAir = (shared: SharedUniforms, position: Node<'vec2'>, layer: nu
     const air = shared.u_skyAir.sample(coordinates).depth(int(layer)).level(float(0));
     return weatheredSky(shared, air, layer, position);
 };
+
+/** How clear the air of a place is, from 0 in thick haze to 1, `haze` being its layer 0 of {@link skyAir}. */
+export const clearnessOf = (haze: Node<'vec4'>): Node<'float'> => smoothstep(0.012, 0.03, haze.a).oneMinus();
 
 /** Where the haze towards the horizon is read, in metres from the eye, and how much of the way each stands for. */
 const horizonReads = [

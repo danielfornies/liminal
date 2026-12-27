@@ -4,6 +4,7 @@ import {
     cameraPosition,
     Discard,
     dot,
+    exp,
     Fn,
     floor,
     fract,
@@ -23,7 +24,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { clearThrough, horizonAir, skyAir } from '../rendering/skyAir';
+import { clearnessOf, clearThrough, horizonAir, skyAir } from '../rendering/skyAir';
 import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import type { SharedUniforms } from './sharedUniforms';
@@ -49,10 +50,13 @@ const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0
  * others, in banks `banks` metres wide, or it would close in a ring round the eye. Whatever stands upright loses no more
  * than `upright` of itself: only the ground goes, or a dark wall hangs over a pale hole where its foot should be.
  *
- * In sight of the sea it is the water that lies behind, and the land beyond is drawn with it. There only what stands against
- * the sky, past `bySea.skyline` as such a sine, pales over the last of the way, up to `bySea.most`, or the front of a house would stand
- * out alone at the rim before the house behind it is in reach. The air down at the horizon is paler than the sky over it, so
- * with more of it a dark ruin would turn white.
+ * At the very `rim` whatever stands there pales too, up to `rim.most`, and comes out of the air as the player nears it, or
+ * the front of a house would stand out alone before the house behind it is in reach. In sight of the sea it is the water that
+ * lies behind the ground, and the land beyond is drawn with it: there only what stands against the sky pales, past
+ * `rim.skyline` as such a sine.
+ *
+ * What the air takes turns the colour of the sky behind it, which in clear air darkens over the horizon towards the zenith,
+ * quicker the greater `deepens`: given the air of the horizon itself, a dark ruin would stand white against the blue.
  */
 export const farAir = {
     from: 0.72,
@@ -61,7 +65,8 @@ export const farAir = {
     uneven: 20,
     banks: 13,
     upright: 0.25,
-    bySea: { from: 0.74, to: 1.04, skyline: [-0.02, 0.005], most: 0.52 },
+    rim: { from: 0.74, to: 1.04, skyline: [-0.02, 0.005], most: 0.8 },
+    deepens: 5,
 } as const;
 
 /** What the air between the eye and `position` makes of `color` there. */
@@ -83,7 +88,7 @@ export type StandInReach = { reachMeters: number };
 /** `seen` at `positionWorld`, given over to the air of the horizon behind it towards the end of the land. */
 const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: number): Node<'vec3'> => {
     const ray = positionWorld.sub(cameraPosition);
-    const { from, to, keepsOutline, uneven, banks, upright, bySea } = farAir;
+    const { from, to, keepsOutline, uneven, banks, upright, rim, deepens } = farAir;
     const [near, far] = [from * reachMeters, to * reachMeters];
     const horizon = varying(
         Fn(() => {
@@ -98,16 +103,25 @@ const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: n
         })(),
         'v_standInHorizon',
     );
+    // The zenith that way, and how clear the air is before it.
+    const overhead = varying(
+        Fn(() => {
+            const there = cameraPosition.xz.add(normalize(ray.xz).mul(60)).toVar();
+            return vec4(skyAir(shared, there, 1).rgb, clearnessOf(skyAir(shared, there, 0)));
+        })(),
+        'v_standInZenith',
+    );
     const away = length(ray.xz).add(horizon.w).toVar();
     const rises = ray.y.div(length(ray)).toVar();
     const overLand = smoothstep(near, far, away)
         .mul(smoothstep(...keepsOutline, rises).oneMinus())
         .mul(mix(upright, 1, smoothstep(0.3, 0.75, abs(normalWorld.y))));
-    const overSea = smoothstep(bySea.from * reachMeters, bySea.to * reachMeters, away).mul(
-        smoothstep(...bySea.skyline, rises).mul(bySea.most),
-    );
-    const lost = mix(overLand, overSea, shared.u_sea.y).toVar();
-    return mix(seen, horizon.rgb.mul(leftByDark(shared, positionWorld.xz)), lost);
+    const atRim = smoothstep(rim.from * reachMeters, rim.to * reachMeters, away)
+        .mul(rim.most)
+        .toVar();
+    const lost = mix(max(overLand, atRim), atRim.mul(smoothstep(...rim.skyline, rises)), shared.u_sea.y).toVar();
+    const behind = mix(horizon.rgb, overhead.rgb, exp(max(rises, 0).mul(overhead.w).mul(-deepens)).oneMinus());
+    return mix(seen, behind.mul(leftByDark(shared, positionWorld.xz)), lost);
 };
 
 /**
