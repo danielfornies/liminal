@@ -16,6 +16,7 @@
     "curated:freeze": "node scripts/curated/curated.ts freeze",
     "curated:patch": "node scripts/curated/curated.ts patch",
     "playthrough": "node scripts/playthrough/play.ts",
+    "looks": "node scripts/looks/look.ts",
     "format": "biome format .",
     "format:fix": "biome format . --write",
     "lint": "biome lint .",

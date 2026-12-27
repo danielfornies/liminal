@@ -1,0 +1,82 @@
+# Looks at the game on Windows, on every push to any branch: a few places are opened in Chrome and photographed, and the
+# run fails if one does not open, complains or stays blank (scripts/looks/look.ts). Nobody waits for it: a deploy
+# needs only test.yml. The photographs are one file, looks.html, that opens in the browser from the run's page.
+#
+# GitHub's Windows machines have no graphics card. Windows then draws in software, by the same Direct3D 12 a card is
+# reached through, so shaders that Direct3D refuses are caught here, and faults of a card's own driver are not. By hand, it
+# also looks at what a browser without WebGPU draws, by Direct3D 11:
+#   gh workflow run windows.yml -f draws=webgl
+# That one fails: Chrome's graphics process crashes in the game's first frame, so it is not looked at on every push.
+name: Windows
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      draws:
+        description: What the game draws with
+        type: choice
+        options: [webgpu, webgl]
+        default: webgpu
+
+permissions:
+  contents: read
+
+# A newer push to a branch stops the run of the one before, as in test.yml.
+concurrency:
+  group: windows-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Built on Linux, as the live site is, and so the same files.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+
+  look:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      # Chrome keeps WebGPU from a machine without a graphics card unless told to ignore its list of those.
+      - run: |
+          pnpm preview --port 5173 --strictPort &
+          sleep 10
+          pnpm looks --draws "$DRAWS"
+        shell: bash
+        env:
+          DRAWS: ${{ inputs.draws || 'webgpu' }}
+          CHROME_FLAGS: --ignore-gpu-blocklist
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          path: looks/looks.html
+          archive: false
