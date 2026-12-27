@@ -1,7 +1,16 @@
 import { parseSteps } from '../../design/dreamSteps';
-import { bandRoomBeside, journeyPlan, latestJourney, placeOf } from '../../design/journey';
+import {
+    bandRoomBeside,
+    type JourneyEdition,
+    journeyPlan,
+    latestJourney,
+    placeOf,
+    useJourneyEdition,
+} from '../../design/journey';
 import { waysBetween } from '../../design/precincts';
 import { defaultDream, presetDream, presetIds, useDream, worldPreset } from '../../design/presets';
+import { chunkStrangeness } from '../../design/strangeness';
+import { transitionConfig } from '../../design/transitions';
 import { regionConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
 import { type ZoneId, zoneIds } from '../../types/world';
@@ -45,6 +54,51 @@ describe('proceduralZone', () => {
         }
         expect(seen.size).toBeGreaterThanOrEqual(10);
         for (const zone of seen) expect(zoneIds).toContain(zone);
+    });
+});
+
+describe('country whose weather never meets', () => {
+    /** Every zone beside another in dreams of `steps`, by the rules of `edition`. */
+    const metIn = (steps: string, edition: JourneyEdition): Set<string> => {
+        const met = new Set<string>();
+        for (const seed of [1, 2, 3, 4, 5, 6]) {
+            useDream(seed, { kind: 'custom', ...parseSteps(steps) });
+            useJourneyEdition(seed, edition);
+            try {
+                for (let x = -30; x <= 30; x++)
+                    for (let z = -40; z <= 10; z++) {
+                        if (chunkStrangeness(seed, { x, z }) >= transitionConfig.surrealFrom) continue;
+
+                        const own = proceduralZone(seed, { x, z });
+                        for (const beside of [
+                            { x: x + 1, z },
+                            { x, z: z + 1 },
+                        ]) {
+                            if (chunkStrangeness(seed, beside) >= transitionConfig.surrealFrom) continue;
+
+                            met.add([own, proceduralZone(seed, beside)].sort().join('|'));
+                        }
+                    }
+            } finally {
+                useDream(seed, defaultDream);
+                useJourneyEdition(seed, latestJourney);
+            }
+        }
+        return met;
+    };
+
+    test.each([
+        ['desert,winter', 'canyon'],
+        ['japaneseGarden,winter', 'forest'],
+    ])('has a room of other country between it: %s', (steps, between) => {
+        const pair = steps.split(',').sort().join('|');
+        const met = metIn(steps, latestJourney);
+        expect(met).not.toContain(pair);
+        for (const zone of steps.split(',')) expect(met).toContain([zone, between].sort().join('|'));
+    });
+
+    test('meets all the same in dreams begun before', () => {
+        expect(metIn('desert,winter', 32)).toContain('desert|winter');
     });
 });
 

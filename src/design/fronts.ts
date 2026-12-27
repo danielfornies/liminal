@@ -57,9 +57,16 @@ const inTheWild: Partial<Record<ZoneId, Front>> = {
 };
 
 /** The way into a deep place from open country that has no rock of its own: an outcrop of rock, with the opening in it. */
-const outcrop: Front = { facing: 'outcropRock', wall: 'facing', land: 'rock' };
+const outcrop = (facing: MaterialKey): Front => ({ facing, wall: 'facing', land: 'rock' });
 
-const outcrops: Partial<Record<ZoneId, Front>> = { cave: outcrop, catacombs: outcrop, hell: outcrop };
+const outcrops: Partial<Record<ZoneId, Front>> = {
+    cave: outcrop('outcropRock'),
+    catacombs: outcrop('outcropRock'),
+    hell: outcrop('outcropRock'),
+};
+
+/** The cliffs a canyon is cut through, and whatever lies under the sand, from the dunes. */
+const redCliff = outcrop('canyonRock');
 
 /** Whether a room of `zone` lies in rock, which shows wherever the room stands over the land beside it. */
 export const isOutcrop = (zone: ZoneId): boolean => !!outcrops[zone];
@@ -82,7 +89,13 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
         furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey' },
         houses: { style: 'suburb', height: 7.2, facing: 'brickRed' },
     },
-    desert: { amberHalls: { style: 'temple', height: 16, wall: 'ownStone' } },
+    desert: {
+        amberHalls: { style: 'temple', height: 16, wall: 'ownStone' },
+        canyon: redCliff,
+        cave: redCliff,
+        catacombs: redCliff,
+        hell: redCliff,
+    },
     // Whichever shore a building stands on, it is that building from the beach.
     sea: { ...inTheWild, gasworks: { style: 'plant', height: 12, facing: 'worksPlate' } },
     // The yards inside buildings draw their own fronts (`yardFronts.ts` and `groundFronts.ts` in `construction/elements/`).

@@ -171,7 +171,7 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   face with hollows in it (`elements/landFace.ts`). The face starts over the head of whoever walks by and over any way
   through (`tests/landWalls.test.ts`). It hides what stands behind it, and dips only where the same land goes on there;
 - **a cave, a tomb or a hall of hell** opens out of an outcrop of rock where the country has no rock of its own (`outcrops` in
-  `design/fronts.ts`), in place of a house or a plastered wall with a door in it;
+  `design/fronts.ts`), and a canyon out of a red cliff over the dunes, in place of a house or a plastered wall with a door in it;
 - **where edges close on rock** (`form.crags`) their ridges stand before it, leaning back at the shoulder, where snow lies in
   the north, and running down to the ground on either side of a way through;
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);

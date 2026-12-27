@@ -364,6 +364,9 @@ Themes belong to families (`regionConfig.families`), and `transitions.ts` says h
     nothing else is kin to both.
   - **Before it, service corridors**, so you pass through the back-of-house, as in a real building. Where unrelated places do touch, such as an office opening onto a street, they mostly meet
   through a door, with no wide gap.
+- **Open country whose weather never meets** has a room of other country between it from edition 33 on (`countryBetween`): a
+  canyon between the sand and the snow or the mud, a wood between a garden and either. Any other country runs into its
+  neighbour, as sand does into a wood, which looks better than a strip of something else.
 - **Where the world frays** (the same `strangenessAt` that brings oddities, above
   `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the
   desert, and a hotel corridor opens wide onto a bath hall.
