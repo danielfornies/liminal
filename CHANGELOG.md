@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, 21:43
+
+- Hold the dream still while a walk of its own waits for the rooms ahead to be built
+
 ## 27 December 2026, a different room
 
 This applies to every dream, though the rooms you have already seen will stay as they are.
