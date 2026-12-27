@@ -4,14 +4,18 @@ import { standInLayer } from '../construction/buildChunk';
 import type { BatchedGeometry } from '../construction/MeshBatcher';
 import type { StandInGrain } from '../construction/standIn';
 import { worldConfig } from '../design/worldConfig';
+import { zones } from '../design/zones';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
+import { farSnowColor, farSnowOn } from '../materials/nodes/snowCover';
 import { arrivalConfig } from '../rendering/Arrivals';
 import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
+import { clamp, lerp } from '../shared/math';
 import type { ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
-import type { ChunkCoordinates } from '../types/world';
+import { type ChunkCoordinates, type Side, sides } from '../types/world';
+import type { ZoneDefinition } from '../types/zones';
 import { chunkAt, chunkKey, chunkOfKey, chunksBetween, metersToChunk, offsetsAround } from './chunkKeys';
 
 /**
@@ -427,10 +431,30 @@ export class StandInRing {
 }
 
 /**
+ * How much snow lies at a point of the land of `info`, from 0 to 1, thinning out over the borders of the north as the air
+ * does. Undefined where none lies near.
+ */
+const snowRound = ({ zone, edges }: ChunkInfo): ((point: Vec2) => number) | undefined => {
+    const own = zone.atmosphere.snowCover ?? 0;
+    const size = worldConfig.chunkSize;
+    const beyond = sides.map((side) => {
+        const { atmosphere }: ZoneDefinition = zones[edges[side].neighbor.zone];
+        return { side, more: (atmosphere.snowCover ?? 0) - own };
+    });
+    if (!own && beyond.every(({ more }) => more === 0)) return undefined;
+
+    return ([x, z]) => {
+        const from: Record<Side, number> = { n: z, s: size - z, w: x, e: size - x };
+        const over = beyond.reduce((sum, { side, more }) => sum + more * Math.max(0, 0.5 - from[side] / size), 0);
+        return clamp(own + over, 0, 1);
+    };
+};
+
+/**
  * A drawn stand-in's surfaces, `offset` from its sector's corner: each vertex carries its material's colour
  * from far off, the share of its place's fill that reaches it (dimmed by the zone's darkness, as the light
  * field dims it between lamps), whether the sun reaches it: everywhere in the open air, only on the
- * roof indoors, and whether it is the outside of a building.
+ * roof indoors, and whether it is the outside of a building. Where snow lies, it lies on whatever faces the sky.
  */
 const standInSurfaces = (
     info: ChunkInfo,
@@ -452,20 +476,24 @@ const standInSurfaces = (
         covers: new Float32Array(count).fill(1),
     };
     const { positions, normals, albedos, lights, covers } = surfaces;
+    const snow = outdoor ? snowRound(info) : undefined;
     let vertex = 0;
     for (const entry of batches) {
         const color = library.distantColor(entry.slot.material);
         const spec: MaterialSpec = materialCatalog[entry.slot.material];
         const outside = spec.kind === 'standard' && !!spec.outside;
+        const hold = spec.kind === 'standard' ? (spec.snow ?? 'lies') : 'never';
         normals.set(entry.normals, vertex * 3);
         if (entry.covers) covers.set(entry.covers, vertex);
         for (let index = 0; index < entry.positions.length; index += 3, vertex++) {
             const height = entry.positions[index + 1];
             for (let axis = 0; axis < 3; axis++)
                 positions[vertex * 3 + axis] = entry.positions[index + axis] + offset[axis];
-            albedos[vertex * 3] = color.r;
-            albedos[vertex * 3 + 1] = color.g;
-            albedos[vertex * 3 + 2] = color.b;
+            const lies = snow && hold !== 'never' ? snow([entry.positions[index], entry.positions[index + 2]]) : 0;
+            const white = lies && hold !== 'never' ? farSnowOn(entry.normals[index + 1], lies, hold) : 0;
+            albedos[vertex * 3] = lerp(color.r, farSnowColor[0], white);
+            albedos[vertex * 3 + 1] = lerp(color.g, farSnowColor[1], white);
+            albedos[vertex * 3 + 2] = lerp(color.b, farSnowColor[2], white);
             lights[vertex * 3] = outside ? outsideFill : fill;
             lights[vertex * 3 + 1] = outdoor || outside || height >= zone.ceilingHeight - 0.01 ? 1 : 0;
             lights[vertex * 3 + 2] = outside ? 1 : 0;

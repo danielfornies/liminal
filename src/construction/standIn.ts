@@ -2,9 +2,9 @@ import { standingHeight } from '../design/courtWalls';
 import { frontOn } from '../design/fronts';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { clamp } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { swellAt } from '../shared/swell';
+import { cross, dot, minus, times, unit } from '../shared/vectors';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { oppositeSide, type Side, sides } from '../types/world';
@@ -57,64 +57,75 @@ export type StandInGrain = keyof typeof standInConfig.groundCellMeters;
 const landGrain: FaceGrain = { column: 2, row: 2.6, proud: 0.03 - standInConfig.wallInset, isHollow: true };
 
 /**
- * How a ridge of crags is drawn from afar, in metres: the pieces along an edge, how far its foot and its shoulder reach into
- * the chunk, and the share of its height at which the shoulder leans back. It runs down over `end` where it stops.
+ * How a ridge of crags is drawn from afar, in metres: pieces so `long` along an edge, and its face in rows from the foot to the
+ * crest, each by its share of the height and how far it stands into the chunk. Every corner of it lies aside, up and in or out
+ * by as much as `rough` says, or it would stand there like a tower of concrete. It goes up steeply to a
+ * ledge and in over it, and leans back to its crest; what snow there is lies there. Where it stops it comes round to its own
+ * middle within `end`, still so much of its height, blunt as a tower. Its foot is `sunk` in the ground.
  */
-const ridgeConfig = { peaks: 6, foot: 1.7, shoulder: 1.05, crest: -0.35, leansAt: 0.8, end: 3.4 } as const;
+const ridgeConfig = {
+    long: 6.7,
+    rows: [
+        [0, 1.8],
+        [0.42, 1.5],
+        [0.5, 0.85],
+        [0.84, 0.55],
+        [1, -0.35],
+    ],
+    rough: { along: 1.1, up: 0.13, out: 0.75, crest: 0.24 },
+    sunk: 1.5,
+    end: { within: 1.5, high: 0.6 },
+} as const;
 
-/** A jagged ridge along a closed edge, as high as the crag that stands there, coming down to the ground where a way goes through. */
+/** A jagged ridge along a closed edge, as high as the crag that stands there, stopping short of a way that goes through. */
 const drawRidge = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const { info, size } = owner;
     const { key, shape, neighbor } = info.edges[side];
-    const span = openSpanOf(shape);
     const height = ridgeHeightOf(info.worldSeed, key, [info.record, neighbor]);
     const seed = hash(info.worldSeed, 'ridge from afar');
-    const { peaks, foot, shoulder, crest, leansAt, end } = ridgeConfig;
-    const crestAt = (along: number, [start, stop]: Vec2): number => {
+    const { long, rows, rough, sunk, end } = ridgeConfig;
+    const middle = rows[rows.length - 1][1];
+    /** The face from its foot to its crest, so far along the edge: no two pieces stand as far out, or have their ledges level. */
+    const profileAt = (along: number, isEnd: boolean): Vec3[] => {
         const [x, , z] = wallFacePoint(side, along, 0, 0);
         const [wx, wz] = [info.coordinates.x * size + x, info.coordinates.z * size + z];
-        const inward = clamp(Math.min(along - start, stop - along) / Math.min(end, (stop - start) / 2), 0, 1);
-        return height * (0.9 + 0.5 * valueNoise(wx * 0.31, wz * 0.31, seed)) * Math.sqrt(inward * (2 - inward));
+        const lump = (row: number): number => valueNoise(wx * 1.9 + row * 7.3, wz * 1.9 + row * 3.1, seed);
+        const swell = 0.9 + 0.5 * valueNoise(wx * 0.31, wz * 0.31, seed) + rough.crest * lump(-1);
+        const high = height * swell * (isEnd ? end.high : 1);
+        return rows.map(([share, inset], row) => {
+            const isCrest = row === rows.length - 1;
+            // An end keeps to its edge, or it would run into the way beside it.
+            const at = along + (isEnd ? 0 : lump(row + 20) * rough.along);
+            if (isCrest) return wallFacePoint(side, at, high, middle);
+
+            const up = row ? high * (share + lump(row) * rough.up) : -sunk;
+            return wallFacePoint(side, at, up, isEnd ? middle : inset + lump(row + 40) * rough.out);
+        });
     };
-    const { wallLower, floor } = info.zone.materials;
-    const lying = info.record.zone === 'winter' ? floor : wallLower;
-    const [nx, , nz] = wallFaceNormal(side);
-    const point = (along: number, up: number, inset: number): Vec3 => wallFacePoint(side, along, up, inset);
+    const { wallLower } = info.zone.materials;
+    const outward = wallFaceNormal(side);
+    const span = openSpanOf(shape);
     const stretches: Vec2[] = span
         ? [
               [0, span[0]],
               [span[1], size],
           ]
         : [[0, size]];
-    for (const stretch of stretches) {
-        const [start, stop] = stretch;
+    for (const [start, stop] of stretches) {
         if (stop - start < 0.8) continue;
 
-        const count = Math.max(2, Math.round(((stop - start) / size) * peaks));
-        for (let peak = 0; peak < count; peak++) {
-            const [from, to] = [peak, peak + 1].map((at) => start + ((stop - start) * at) / count);
-            const [high, next] = [crestAt(from, stretch), crestAt(to, stretch)];
-            mesh.quad(
-                wallLower,
-                [
-                    point(from, -1.5, foot),
-                    point(to, -1.5, foot),
-                    point(to, next * leansAt, shoulder),
-                    point(from, high * leansAt, shoulder),
-                ],
-                [nx * 0.99, 0.14, nz * 0.99],
-            );
-            mesh.quad(
-                lying,
-                [
-                    point(from, high * leansAt, shoulder),
-                    point(to, next * leansAt, shoulder),
-                    point(to, next, crest),
-                    point(from, high, crest),
-                ],
-                [nx * 0.7, 0.7, nz * 0.7],
-            );
-        }
+        const within = Math.min(end.within, (stop - start) / 3);
+        const [from, to] = [start + within, stop - within];
+        const count = Math.max(1, Math.round((to - from) / long));
+        const between = Array.from({ length: count + 1 }, (_, piece) => from + ((to - from) * piece) / count);
+        const profiles = [start, ...between, stop].map((along, at) => profileAt(along, at === 0 || at === count + 2));
+        for (let piece = 0; piece + 1 < profiles.length; piece++)
+            for (let row = 0; row + 1 < rows.length; row++) {
+                const [near, far] = [profiles[piece], profiles[piece + 1]];
+                const [a, b, c, d] = [near[row], far[row], far[row + 1], near[row + 1]];
+                const across = unit(cross(minus(c, a), minus(d, b)));
+                mesh.quad(wallLower, [a, b, c, d], dot(across, outward) < 0 ? times(across, -1) : across);
+            }
     }
 };
 

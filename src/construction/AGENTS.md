@@ -172,8 +172,8 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   through (`tests/landWalls.test.ts`). It hides what stands behind it, and dips only where the same land goes on there;
 - **a cave, a tomb or a hall of hell** opens out of an outcrop of rock where the country has no rock of its own (`outcrops` in
   `design/fronts.ts`), and a canyon out of a red cliff over the dunes, in place of a house or a plastered wall with a door in it;
-- **where edges close on rock** (`form.crags`) their ridges stand before it, leaning back at the shoulder, where snow lies in
-  the north, and running down to the ground on either side of a way through;
+- **where edges close on rock** (`form.crags`) their ridges stand before it, rough as a crag, with a ledge where snow lies in the
+  north, and come round blunt on either side of a way through (`drawRidge` in `standIn.ts`);
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
 - **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
 - **a cathedral** ends in gables, pinnacles and spires (`elements/minster.ts`);
@@ -197,7 +197,9 @@ the slates and the odds of a gable and a chimney it is built with (`terraceOf`, 
 Japanese garden's wall is plastered as high up as the real one.
 
 **Woods go on to the horizon** (`elements/farTrees.ts`): spruces, birches, dead trees, the wrung trunks of the swamps, the
-old yews of the graveyards, the maples and bamboo of the gardens, one simple shape for each kind. How many of each stand in a room is counted from what its
+old yews of the graveyards, the maples and bamboo of the gardens, one simple shape for each kind, a spruce in ragged tiers. Where
+snow lies, it lies on far trees, crags and roofs too, and thins out over the border of the north (`snowRound` in
+`world/StandInRing.ts`). How many of each stand in a room is counted from what its
 recipe really plants. A new room of a wooded zone takes what its zone has in `wooded`. If it grows something else it needs
 its line in `planted`, and a new garden always does, in `gardens`.
 

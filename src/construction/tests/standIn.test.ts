@@ -11,9 +11,10 @@ import { drawStandIn, farWaysOf, type StandInGrain } from '../standIn';
 
 /**
  * Some 310 stand-ins fill the ring at full quality, so each must stay a few hundred triangles. A yard is heaped with plant
- * along as many as four sides, and few are.
+ * along as many as four sides, and few are. A wood of spruces may have crags on all of its sides too.
  */
-const mostTriangles = (zone: ZoneId): number => (zone === 'gasworks' ? 1200 : 600);
+const mostTriangles = (zone: ZoneId): number =>
+    (({ gasworks: 1200, forest: 660 }) as Partial<Record<ZoneId, number>>)[zone] ?? 600;
 /** Some fifty rooms of the ways over the clouds are in sight from any of them, and each may cost a little more. */
 const mostWayTriangles = 2200;
 const chunks = Array.from({ length: 12 }, (_, index) => ({ x: index * 3 - 18, z: (index * 7) % 11 }));

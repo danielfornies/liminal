@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, snow on the ones at the back
+
+This applies to every dream, including the one you are in.
+
+- In the north the snow lay only on the trees you were near. It has now also fallen on the others. They had been waiting quite patiently.
+- Spruces in the distance have branches. The rocks behind them have stopped being pyramids, which had begun to raise questions.
+
 ## 27 December 2026, the back of the school
 
 This applies to every dream, including the one you are in. Rooms you have been in keep their floors, and are given a roof.

@@ -12,7 +12,7 @@ import type { EdgeOwner } from '../walls';
  * How a kind of tree looks from too far off to be built. Lengths are in metres: how high its top is, and how wide it spreads
  * from its stem.
  */
-type FarTree = { stem: MaterialKey; tall: Vec2; wide: Vec2 } & (Crowned | Bare);
+type FarTree = { stem: MaterialKey; tall: Vec2; wide: Vec2 } & (Crowned | Tiered | Bare);
 
 /**
  * One crown of leaves on a stem: the share of the tree's height that is crown. It is cut `around` its stem into so many
@@ -20,6 +20,12 @@ type FarTree = { stem: MaterialKey; tall: Vec2; wide: Vec2 } & (Crowned | Bare);
  * width.
  */
 type Crowned = { leaves: MaterialKey; crown: number; around: number; rings: readonly Vec2[] };
+
+/**
+ * A spruce: `tiers` of boughs one over the other, each hanging out ragged over the one below. `crown` is the share of its
+ * height they take, and each is cut into `boughs`, every other one shorter.
+ */
+type Tiered = { needles: MaterialKey; crown: number; tiers: number; boughs: number };
 
 /** Nothing but wood against the sky: so many limbs, and how far aside the stem leans and bends, as a share of its height. */
 type Bare = { limbs: number; crooked: number };
@@ -45,7 +51,7 @@ const shaggy: readonly Vec2[] = [
     [0.84, 0.46],
 ];
 
-/** A spire, widest at its foot: a spruce, or a clipped yew. */
+/** A spire, widest at its foot: a clipped yew. */
 const spire: readonly Vec2[] = [[-0.86, 1]];
 
 /** A feather, no wider anywhere than its few leaves: a culm of bamboo, which comes by the dozen. */
@@ -85,13 +91,13 @@ const farTrees = {
         rings: feather,
     },
     spruce: {
-        leaves: 'foliageDark',
+        needles: 'foliageDark',
         stem: 'bark',
         tall: [6, 13.5],
         wide: [1.2, 2.2],
         crown: 0.8,
-        around: 5,
-        rings: spire,
+        tiers: 3,
+        boughs: 5,
     },
     broadleaf: {
         leaves: 'foliageOlive',
@@ -264,10 +270,14 @@ export const drawFarTrees = ({ info, size, groundHeight }: EdgeOwner, mesh: Mesh
 
 const drawTree = (mesh: MeshBatcher, kind: FarTree, foot: Vec3, random: SeededRandom): void => {
     if ('leaves' in kind) drawCrowned(mesh, kind, foot, random);
+    else if ('tiers' in kind) drawTiered(mesh, kind, foot, random);
     else drawBare(mesh, kind, foot, random);
 };
 
-/** A length of wood, three-sided and open at its ends, from one radius to another. With none left it ends in a point. */
+/**
+ * A length of wood, three-sided and open at its ends, from one radius to another. With none left it ends in a point. It faces
+ * the sky less than it does, or all the snow on a bough would lie on it as one white blade.
+ */
 const drawSpike = (mesh: MeshBatcher, wood: MaterialKey, from: Vec3, to: Vec3, [thick, thin]: Vec2): void => {
     const along = unit(minus(to, from));
     const across = unit(cross(along, Math.abs(along[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
@@ -282,8 +292,9 @@ const drawSpike = (mesh: MeshBatcher, wood: MaterialKey, from: Vec3, to: Vec3, [
             [plus(from, a, thick), plus(from, b, thick)],
             [plus(to, a, thin), plus(to, b, thin)],
         ];
-        mesh.smoothTriangle(wood, [low[0], low[1], high[0]], [a, b, a]);
-        if (thin > 0) mesh.smoothTriangle(wood, [low[1], high[1], high[0]], [b, b, a]);
+        const [facingA, facingB] = [a, b].map(([nx, ny, nz]) => unit([nx, ny * 0.4, nz]));
+        mesh.smoothTriangle(wood, [low[0], low[1], high[0]], [facingA, facingB, facingA]);
+        if (thin > 0) mesh.smoothTriangle(wood, [low[1], high[1], high[0]], [facingB, facingB, facingA]);
     }
 };
 
@@ -305,6 +316,35 @@ const drawBare = (mesh: MeshBatcher, kind: FarTree & Bare, [x, y, z]: Vec3, rand
         const reach = random.range(...kind.wide) * (1 - up * 0.45);
         const tip = plus(from, [Math.cos(angle) * reach, reach * random.range(0.25, 0.95), Math.sin(angle) * reach]);
         drawSpike(mesh, stem, from, tip, [girth * 0.42, 0]);
+    }
+};
+
+/** How far a tier hangs over the one below it, in tiers, and how long the shorter boughs of it are. */
+const tierShape = { hangs: 1.6, narrows: 0.75, short: 0.62 } as const;
+
+const drawTiered = (mesh: MeshBatcher, kind: FarTree & Tiered, [x, y, z]: Vec3, random: SeededRandom): void => {
+    const { needles, stem, crown, tiers, boughs } = kind;
+    const tall = random.range(...kind.tall);
+    const wide = random.range(...kind.wide);
+    const step = (tall * crown) / (tiers + tierShape.hangs - 1);
+    drawSpike(mesh, stem, [x, y - 0.2, z], [x, y + tall, z], [Math.min(0.18, wide * 0.4), 0]);
+    for (let tier = 0; tier < tiers; tier++) {
+        const apex: Vec3 = [x, y + tall - (tiers - 1 - tier) * step, z];
+        const reach = wide * (1 - (tier / tiers) * tierShape.narrows) * random.range(0.85, 1.15);
+        const drop = step * tierShape.hangs;
+        const first = random.range(0, Math.PI * 2);
+        const rim = Array.from({ length: boughs }, (_, bough) => {
+            const angle = first + (bough / boughs) * Math.PI * 2;
+            const out = reach * (bough % 2 ? tierShape.short : 1) * random.range(0.88, 1.12);
+            const [aside, ahead] = [Math.cos(angle), Math.sin(angle)];
+            const foot: Vec3 = [x + aside * out, apex[1] - drop * (bough % 2 ? 0.8 : 1), z + ahead * out];
+            return { foot, normal: unit([aside * drop, reach, ahead * drop]) };
+        });
+        for (const [bough, a] of rim.entries()) {
+            const b = rim[(bough + 1) % boughs];
+            const up = unit(plus(a.normal, b.normal));
+            mesh.smoothTriangle(needles, [a.foot, b.foot, apex], [a.normal, b.normal, up]);
+        }
     }
 };
 

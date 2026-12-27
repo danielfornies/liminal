@@ -2,6 +2,8 @@ import { clamp, dot, float, floor, fwidth, If, length, max, mix, normalize, smoo
 import type { Node } from 'three/webgpu';
 import { channels } from '../../rendering/atmosphere/atmosphereBlend';
 import { openSkyAt } from '../../rendering/weather/CoverMap';
+import { smoothstep as smoothstepAt } from '../../shared/math';
+import type { Vec3 } from '../../types/geometry';
 import type { SharedUniforms } from '../sharedUniforms';
 import { airChannel } from './air';
 import { dryOver, seaSoaked } from './sea';
@@ -11,17 +13,29 @@ import { viewToWorld, worldToView } from './wetness';
 /**
  * How snow lies on the world: `windward` is the way the wind that plastered it blew, which is not the wind now;
  * `lies` how steep a face it still lies on, as the height of its normal, thinly and then deep; `sheds` how much
- * of a surface it is blown off (ice) still holds it.
+ * of a surface it is blown off (ice) still holds it. `fromAfar` is the same where its ragged edge is too fine to see: on
+ * the whole it lies more thinly over a wider range of slopes, and off ice is `thin`.
  */
 const snowConfig = {
     windward: [-0.86, 0.12, -0.5],
     lies: [0.34, 0.62],
     sheds: [0.55, 0.72],
     roughness: 0.82,
+    color: [0.8, 0.86, 0.94],
+    fromAfar: { lies: [0.12, 0.84], thin: 0.4, sunk: 0.94 },
 } as const;
 
 /** How a surface takes snow: `lies` as anything does, or blown `thin`, as off ice. */
 export type SnowHold = 'lies' | 'thin';
+
+/** The colour snow has from far off, linear. */
+export const farSnowColor = snowConfig.color.map((channel) => channel * snowConfig.fromAfar.sunk) as Vec3;
+
+/** How much of a surface snow hides seen from far off, from 0 to 1, by the height `up` of its normal and how much `lies` there. */
+export const farSnowOn = (up: number, lies: number, hold: SnowHold): number => {
+    const { fromAfar } = snowConfig;
+    return smoothstepAt(...fromAfar.lies, up) * Math.min(lies, 1) * (hold === 'thin' ? fromAfar.thin : 1);
+};
 
 /** The snow on a surface: how much of it hides what is under it, from 0 to 1, and its colour, normal and roughness. */
 export type Snow = { amount: Node<'float'>; color: Node<'vec3'>; normal: Node<'vec3'>; roughness: Node<'float'> };
@@ -51,7 +65,7 @@ export const snowOn = (
 ): Snow => {
     const footprint = length(fwidth(position)).toVar();
     const amount = float(0).toVar();
-    const color = vec3(0.8, 0.86, 0.94).toVar();
+    const color = vec3(...snowConfig.color).toVar();
     const settled = vec3(normal).toVar();
     const roughness = float(snowConfig.roughness).toVar();
     If(shared.u_snowNear.greaterThan(0.001), () => {
@@ -85,7 +99,7 @@ export const snowOn = (
             const open = openSkyAt(shared, position.add(vec3(surfaceNormal.x, 0, surfaceNormal.z).mul(0.3)));
             amount.assign(max(level, rime).mul(thinning).mul(open));
             const sunk = broad.mul(0.1).add(fine.mul(0.07)).add(0.86);
-            color.assign(vec3(0.8, 0.86, 0.94).mul(sunk));
+            color.assign(vec3(...snowConfig.color).mul(sunk));
             // Snow rounds off what it lies on, and settles towards level.
             const rounded = normalize(mix(bumped, mix(surfaceNormal, vec3(0, 1, 0), 0.25), 0.7));
             const glinting = smoothstep(0.0012, 0.006, footprint).oneMinus().toVar();
