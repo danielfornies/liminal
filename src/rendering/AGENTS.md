@@ -83,6 +83,9 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 
 - each material needs one shader for the scene's multisampled pass and one for the floor's mirror, and both
   are compiled, a piece at a time between frames, before a streamed chunk joins the scene;
+- each new surface is then drawn once out of sight, a few at a time, since some graphics cards finish a shader only as it
+  first draws (`tryOut`). Drawn all at once they made one job of 8 to 14 seconds on GitHub's Macs, against
+  under 4 now, and the card was sometimes lost;
 - loading compiles the whole scene that way, then draws one frame behind the title, which compiles the
   shadows, the mirror and the passes after the scene, and keeps the title up until the GPU is through with them
   (`caughtUp`), or a busy machine freezes for seconds as the player sets off;

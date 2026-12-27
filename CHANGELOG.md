@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, one thing at a time
+
+This applies to every dream, including the one you are in.
+
+- On some machines a dream asked for everything at once as it opened, and the graphics card resigned. The dream now introduces its walls, floors and ferns a few at a time, behind the title, where you will not see it being polite.
+
 ## 27 December 2026, in your hands
 
 This applies to every dream, including the one you are in. If you dream at a desk, nothing has changed.
