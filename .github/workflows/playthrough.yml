@@ -43,14 +43,10 @@ jobs:
       - run: |
           pnpm preview --port 5173 --strictPort &
           sleep 5
-          pnpm playthrough --world "$WORLD" --minutes "$MINUTES" --every "$EVERY" --quality "$QUALITY" --leg 10 --share
+          node scripts/probe/probe.ts
         env:
-          WORLD: ${{ inputs.world }}
+          CASES: ${{ inputs.world }}
           MINUTES: ${{ inputs.minutes }}
           EVERY: ${{ inputs.every }}
           QUALITY: ${{ inputs.quality }}
           CHROME_FLAGS: --enable-unsafe-swiftshader --ignore-gpu-blocklist
-      - uses: actions/upload-artifact@v7
-        with:
-          path: playthroughs/*/share.html
-          archive: false
