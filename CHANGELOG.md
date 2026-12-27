@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, in your hands
+
+This applies to every dream, including the one you are in. If you dream at a desk, nothing has changed.
+
+- The dream can now be held. On a phone or a tablet, your left thumb walks, and runs if you draw it further. Your right thumb looks round.
+- Tap, and you do whatever the words in front of you suggest: open, sit, lean, get up. The hand held out to you can be taken this way too.
+- It works upright or on its side. Upright, you see more of the ceiling. This is usually fine.
+- If you leave for something else, the dream stops where it is and keeps quiet until you come back.
+- A hand is a small place to keep a dream, so it starts out a little plainer there. You can ask for more on the card, under graphics.
+
 ## 27 December 2026, mind your head
 
 This applies to every dream, including the one you are in.
