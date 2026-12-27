@@ -357,16 +357,19 @@ export class MaterialLibrary {
 
     private distantColorOf(spec: MaterialSpec): Color {
         switch (spec.kind) {
-            case 'standard': {
-                const color = new Color(spec.color ?? 0xffffff);
-                const mean = spec.textures && this.textureMeans.get(spec.textures);
-                return mean ? color.multiply(mean) : color;
-            }
+            case 'standard':
+                return this.overMeanOf(spec.textures, new Color(spec.color ?? 0xffffff));
             case 'emissive':
-                return new Color(spec.color).multiplyScalar(spec.luminance);
+                return this.overMeanOf(spec.textures, new Color(spec.color).multiplyScalar(spec.luminance));
             default:
                 return new Color(spec.color);
         }
+    }
+
+    /** `color` over the mean of a texture, once that is baked. */
+    private overMeanOf(recipe: unknown, color: Color): Color {
+        const mean = this.textureMeans.get(recipe);
+        return mean ? color.multiply(mean) : color;
     }
 
     /** Bakes a texture recipe on the worker pool, then hands its textures to whatever waits on them. */

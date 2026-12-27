@@ -191,7 +191,7 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **a room taller than its zone's** stands so from afar as well (`heightFromAfar` in `design/standingHeights.ts`): a storey over
   the highest floor it climbs to, or as high as its recipe raises it, by a table there. Pool halls, galleries and spas are lit by
   a `lantern`, a row of tall windows under their eaves, or a tall one stands over a court as a blank block;
-- **a glasshouse** keeps its brick, its arched windows and the iron over it (`elements/farGlasshouse.ts`);
+- **a glasshouse** keeps its brick, the evening in its arched windows and the iron over it (`elements/farGlasshouse.ts`);
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`);
 - **houses have another side**, rows of windows over open land that raises no wall of its own there, by the style of their front
@@ -209,11 +209,12 @@ snow lies, it lies on far trees, crags and roofs too, and thins out over the bor
 recipe really plants. A new room of a wooded zone takes what its zone has in `wooded`. If it grows something else it needs
 its line in `planted`, and a new garden always does, in `gardens`.
 
-A stand-in has no room, no other props and no lamps but those of the works: a few hundred triangles at most, and twice that for a yard heaped with
-plant on every side (`tests/standIn.test.ts`). Its one
-material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
-would (`materials/standInMaterial.ts`), but a lamp or a lit window burns as brightly as it does near to (`burning`). When the real chunk is built, the stand-in goes at once, and the eye sees it do so
-slowly (`rendering/Arrivals.ts`). Nearer than that reaches, it dissolves away.
+A stand-in has no room, no other props and no lamps but those of the works: a few hundred triangles at most, and twice that
+for a yard heaped with plant on every side (`tests/standIn.test.ts`). Its one material lights it with its place's air alone
+and dims it by the zone's `darkness`, as the light field would (`materials/standInMaterial.ts`), but whatever glows burns as
+brightly as it does near to (`burning`). It is seen through the same haze as what is built, the outsides of buildings too: a
+roof with a haze of its own turns from grey to brown as it is built. When the real chunk is built, the stand-in goes at once,
+and the eye sees it do so slowly (`rendering/Arrivals.ts`). Nearer than that reaches, it dissolves away.
 
 **The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
 (`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. Only the ground is lost: whatever stands upright

@@ -24,7 +24,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { clearnessOf, clearThrough, horizonAir, skyAir } from '../rendering/skyAir';
+import { clearnessOf, horizonAir, skyAir } from '../rendering/skyAir';
 import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import type { SharedUniforms } from './sharedUniforms';
@@ -145,8 +145,7 @@ const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: n
 /**
  * The one material of every stand-in (see `construction/standIn.ts`): lit by the air of its own place alone,
  * its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the haze along
- * the view ray like every other surface. The outside of a building is seen through the open air over the roofs
- * instead. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo` is its colour from far off, and
+ * the view ray like every other surface, outsides of buildings too, or they would change colour as they are built. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo` is its colour from far off, and
  * `a_light` the share of its place's fill that reaches it, whether the sun does, and whether it is such an outside. In the
  * ring of stand-ins `a_beds` says how thick the beds of its rock are, if it has any, or that it is {@link burning}.
  */
@@ -191,15 +190,7 @@ export const createStandInMaterial = (
         }
         if (skyline && remains) return vec4(skyline.throughAir(color, positionWorld), remains);
 
-        const seen = vec3(0).toVar();
-        // Over the roofs lies the open air the eye is in, and not that of the rooms under them.
-        If(light.z.greaterThan(0.5), () => {
-            const haze = skyAir(shared, cameraPosition.xz, 0).toVar();
-            const away = length(positionWorld.sub(cameraPosition));
-            seen.assign(mix(haze.rgb, color, clearThrough(shared, away, positionWorld.y, haze.a)));
-        }).Else(() => {
-            seen.assign(applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }));
-        });
+        const seen = applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }).toVar();
         if ('reachMeters' in look) seen.assign(lostInFarAir(shared, seen, look.reachMeters));
         return vec4(seen, 1);
     })();

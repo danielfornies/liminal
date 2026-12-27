@@ -1,3 +1,4 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
@@ -6,13 +7,16 @@ import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } f
 import { barrelRise, glasshouseBay, glasshouseSill } from './glasshouse';
 
 /**
- * How a glasshouse is drawn on a chunk too far off to build, in metres: how far its brick stands before its glass, and the
+ * How a glasshouse is drawn on a chunk too far off to build, in metres: how far its brick stands before its glass, the evening in its panes and the
  * iron over it, a few ribs of the many it has, each thick enough to be seen. The brick is darker than the real one, which
  * stands dark before the light in the house.
  */
 const farGlasshouse = {
-    brick: 'brickDark',
+    brick: 'yellowBrick',
     proud: 0.12,
+    /** How far the evening stands out before the glass, and how high the trees along its foot go. */
+    evening: 0.06,
+    treetops: 3.1,
     ribs: 4,
     lengths: 6,
     purlins: [0.25, 0.5, 0.75],
@@ -34,6 +38,10 @@ export const drawFarGlasshouse = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
         if (high - low > 0.05)
             mesh.quad(farGlasshouse.brick, [at([from, low]), at([to, low]), at([to, high]), at([from, high])], normal);
     };
+    const shine = (material: MaterialKey, [from, to]: Vec2, [low, high]: Vec2): void => {
+        const pane = (along: number, y: number): Vec3 => wallFacePoint(side, along, y, farGlasshouse.evening - inset);
+        mesh.quad(material, [pane(from, low), pane(to, low), pane(to, high), pane(from, high)], normal);
+    };
     const span = openSpanOf(shape);
     const over = edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side) + glasshouseBay.lintel;
     const isOver = (from: number, to: number): boolean => !!span && to > span[0] && from < span[1];
@@ -50,7 +58,11 @@ export const drawFarGlasshouse = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
         if (index === bays) continue;
 
         const window: Vec2 = [place + glasshouseBay.pier, place + wide - glasshouseBay.pier];
-        if (!isOver(...window)) brick(window, [ground, glasshouseSill]);
+        const foot = isOver(...window) ? over : glasshouseSill;
+        if (foot === glasshouseSill) brick(window, [ground, foot]);
+        const treetops = Math.max(foot, farGlasshouse.treetops);
+        if (foot < treetops) shine('farTreetops', window, [foot, treetops]);
+        shine('farEvening', window, [treetops, crown]);
         const half = (window[1] - window[0]) / 2;
         const springs = crown - half;
         for (const way of [-1, 1]) {

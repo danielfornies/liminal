@@ -212,6 +212,9 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
 /** The least a room rises over the highest floor there is a way out to. */
 const leastStorey = 3.2;
 
+/** The rooms that rise less over the highest way out than their zone's ceiling, by how much they do. */
+const lowOverWays: Partial<Record<ArchetypeId, number>> = { rockfall: 4, slagFall: 4 };
+
 /** How high a room stands over its floor before its recipe raises it: its zone's ceiling, or under the sky the fronts round it. */
 export const standingHeight = ({ record, zone }: Pick<ChunkInfo, 'record' | 'zone'>): number =>
     courtWalls[record.archetype] ?? zone.ceilingHeight;
@@ -226,6 +229,7 @@ export const heightFromAfar = (info: ChunkInfo): number => {
 
     const climbs = sides.map((side) => (info.edges[side].shape.kind === 'wall' ? 0 : info.edges[side].level));
     const highest = Math.max(...climbs);
-    const climbed = highest > 0.05 ? highest + Math.max(info.zone.ceilingHeight, leastStorey) : 0;
+    const over = lowOverWays[info.record.archetype] ?? Math.max(info.zone.ceilingHeight, leastStorey);
+    const climbed = highest > 0.05 ? highest + over : 0;
     return Math.max(own, raisedRooms[info.record.archetype] ?? 0, climbed);
 };

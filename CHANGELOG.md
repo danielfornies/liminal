@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the evening in the glass
+
+This applies to every dream, including the one you are in.
+
+- Glasshouses were white from a distance and full of sunset once you arrived. It is now evening in them the whole time.
+- Roofs across a dark swamp were pale until you came near, as if they had heard something. They have been asked to stay calm.
+- Some hills over the caves stood twice as high as they are. You may not have noticed, as they were painted to match the sky.
+
 ## 27 December 2026, lights on at the works
 
 This applies to every dream, including the one you are in.

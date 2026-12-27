@@ -130,6 +130,9 @@ export const gardenMaterials = {
     aridGlass: { ...hothouseWall, luminance: 3.2, textures: textures.aridGlass },
     /** Glass so thick with leaves and slime that the light through it is green. */
     overgrownGlass: { ...hothouseWall, color: '#dfe6b8', luminance: 1.9, textures: textures.overgrownGlass },
+    /** The evening in a hothouse's wall as it shows from afar: the sky, and the trees dark along its foot. */
+    farEvening: { kind: 'emissive', color: '#f07c3c', luminance: 1.35 },
+    farTreetops: { kind: 'emissive', color: '#4a2610', luminance: 1 },
     gardenIron: plain('#33413a', 0.5, 0.2),
     /** The palm court's floor: old brick laid flat, moss coming up in the joints. */
     gardenBrick: { kind: 'standard', textures: textures.brick, repeatMeters: [1.15, 1.15] },
