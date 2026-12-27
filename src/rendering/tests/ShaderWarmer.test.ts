@@ -64,9 +64,9 @@ describe('warming shaders', () => {
 
 describe('trying surfaces out', () => {
     /** A warmer whose renderer notes the surfaces shown in each picture it draws. */
-    const warmerDrawing = (scene: Scene, pictures: string[][]): ShaderWarmer => {
+    const warmerDrawing = (scene: Scene, pictures: string[][], done = async () => undefined): ShaderWarmer => {
         const renderer = {
-            backend: { device: { queue: { onSubmittedWorkDone: async () => undefined } } },
+            backend: { device: { queue: { onSubmittedWorkDone: done } } },
             getRenderTarget: () => null,
             setRenderTarget: () => undefined,
             compileAsync: async () => undefined,
@@ -89,7 +89,10 @@ describe('trying surfaces out', () => {
         const pictures: string[][] = [];
         const room = new Group().add(...['a', 'b', 'c', 'd'].map((name) => surface(name)));
         await warmerDrawing(scene, pictures).warm(room);
-        expect(pictures).toEqual([['a', 'b', 'c'], ['d']]);
+        expect(pictures).toEqual([
+            ['a', 'b'],
+            ['c', 'd'],
+        ]);
     });
 
     test('a material met before is not drawn again', async () => {
@@ -110,6 +113,18 @@ describe('trying surfaces out', () => {
         complained.mockRestore();
         expect(pictures).toEqual([['a', 'b']]);
         expect(scene.parent).toBeNull();
+    });
+
+    test('loading waits for a card that is slow over them', async () => {
+        vi.useFakeTimers();
+        const slowly = () => new Promise<undefined>((resolve) => setTimeout(resolve, 9000));
+        const pictures: string[][] = [];
+        const scene = new Scene().add(...['a', 'b', 'c', 'd'].map((name) => surface(name)));
+        const warmer = warmerDrawing(scene, pictures, slowly);
+        const waited = warmer.settledOrStalled(warmer.warm(scene)).then(() => pictures.flat().length);
+        await vi.advanceTimersByTimeAsync(40_000);
+        vi.useRealTimers();
+        expect(await waited).toBe(4);
     });
 
     test('the scene is left as it was', async () => {

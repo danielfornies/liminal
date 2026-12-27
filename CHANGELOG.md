@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, no hurry
+
+This applies to every dream, including the one you are in.
+
+- The dream used to wait three seconds for a slow graphics card and then go ahead without it. It now waits until the card is ready. They have both been happier.
+
 ## 27 December 2026, one thing at a time
 
 This applies to every dream, including the one you are in.
