@@ -20,7 +20,7 @@ export const shaderWarmerConfig = {
      * How many surfaces are tried out at once, to begin with, and how long the graphics card may take over them, in
      * seconds, before fewer are, or up to `most` (see {@link ShaderWarmer.tryOut}).
      */
-    tryOut: { atOnce: 3, most: 6, tooLong: 1.2, soon: 0.1 },
+    tryOut: { atOnce: 2, most: 4, tooLong: 1.2, soon: 0.1 },
 } as const;
 
 /** The side of the picture surfaces are tried out in, in pixels: nobody sees it. */
@@ -48,6 +48,8 @@ export class ShaderWarmer {
     private isWorking = false;
     /** When a shader last finished compiling, in `performance.now()` milliseconds. */
     private progressed = performance.now();
+    /** Whether the card is at surfaces drawn for the first time, which counts as getting on however long it takes. */
+    private isTrying = false;
     private atOnce: number = shaderWarmerConfig.tryOut.atOnce;
     /** The kinds of surface tried out with each material, for each target they are drawn into. */
     private readonly tried = new WeakMap<RenderTarget, WeakMap<Material, Set<string>>>();
@@ -112,7 +114,9 @@ export class ShaderWarmer {
         while (untried.length > 0 && wanted()) {
             const started = performance.now();
             this.drawOnly(untried.splice(0, this.atOnce), root, pass);
+            this.isTrying = true;
             await this.caughtUp();
+            this.isTrying = false;
             this.progressed = performance.now();
             const seconds = (this.progressed - started) / 1000;
             if (seconds > tooLong) this.atOnce = Math.max(1, Math.floor(this.atOnce / 2));
@@ -180,15 +184,19 @@ export class ShaderWarmer {
         return backend && 'device' in backend ? ((backend.device as GPUDevice | null) ?? undefined) : undefined;
     }
 
-    /** Waits until `warming` is done, or until no shader has finished compiling for `stallSeconds`. */
+    /**
+     * Waits until `warming` is done, or until no shader has finished compiling for `stallSeconds`. It never gives up on a
+     * card still at the last surfaces it was handed: the whole view drawn on top of them is what loses the card.
+     */
     async settledOrStalled(warming: Promise<void>): Promise<void> {
         let settled = false;
         void warming.then(() => {
             settled = true;
         });
         this.progressed = performance.now();
-        while (!settled && performance.now() - this.progressed < shaderWarmerConfig.stallSeconds * 1000)
-            await Promise.race([warming, wait(0.25)]);
+        const isStalled = () =>
+            !this.isTrying && performance.now() - this.progressed >= shaderWarmerConfig.stallSeconds * 1000;
+        while (!settled && !isStalled()) await Promise.race([warming, wait(0.25)]);
     }
 
     /**
