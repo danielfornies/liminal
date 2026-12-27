@@ -15,7 +15,7 @@ import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { crossingAlong } from '../design/archetypes/recipes';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
-import { type BayKind, bayConfig, wayDownBy } from '../design/coastBays';
+import { bayConfig, landsEndOf, wayDownBy } from '../design/coastBays';
 import {
     alongShore,
     backshoreOf,
@@ -26,6 +26,7 @@ import {
     type LandsEnd,
     onSpur,
     type SeaProfile,
+    type Spur,
     waterlineOf,
 } from '../design/coastLand';
 import { courtOdds } from '../design/courts';
@@ -43,6 +44,7 @@ import {
     proceduralElevation,
     roomsRoundCourtOf,
     standsInTheOpen,
+    useLandForm,
 } from '../design/elevation';
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
@@ -69,6 +71,7 @@ import {
     forwardness,
     glimpseZone,
     hallwaysFrom,
+    hasOneSea,
     headingAt,
     type JourneyEdition,
     type JourneyPlan,
@@ -86,6 +89,7 @@ import {
     useJourneyEdition,
 } from '../design/journey';
 import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
+import { type LandForm, seaLevelOf } from '../design/landForm';
 import { metOdds } from '../design/meetings';
 import {
     bayMood,
@@ -311,15 +315,6 @@ const swellOffsets = offsetsWithin(0, 2 * swellReach);
 /** A foot of the sky and the chunks round it: all that the slide down to it may cross. */
 const slideOffsets = offsetsWithin(0, skySlideConfig.rooms + 1);
 
-/** How the land meets the sea in each kind of bay. */
-const landsEndOf = {
-    glimpsed: 'bank',
-    clifftop: 'cliff',
-    cove: 'beach',
-    cutOff: 'beach',
-    open: 'beach',
-} as const satisfies Record<BayKind, LandsEnd>;
-
 /** The chunks round one that lies near enough to the ways over the clouds to be seen from them. */
 const underSkyOffsets = offsetsWithin(1, 8);
 
@@ -490,6 +485,8 @@ export class WorldLayout {
     /** Where the sea lies, once asked for; null where the world has none. */
     private laidCoast?: Coast | null;
     /** The sea's level in each bay as the rules have it, and how wild the land is at each corner of a chunk by it. */
+    /** What the land of this world is laid down to its one sea by; undefined where it has none, or one in each bay. */
+    private readonly landForm?: LandForm;
     private readonly seaLevels = new Map<number, number>();
     private readonly waysDown = new Map<number, number>();
     private readonly wildness = new Map<string, number>();
@@ -530,6 +527,9 @@ export class WorldLayout {
             this.plan = { exit: plan.exit, chunks, edges, hallways: plannedHallways(plan.exit, chunks, edges) };
             this.adoptPlan(planVersion(plan));
         }
+        const bays = hasOneSea(this.journeyEdition) ? this.journey?.bays : undefined;
+        this.landForm = bays?.bays.length ? { bays } : undefined;
+        useLandForm(seed, this.landForm);
         this.discovered = new Set(save.discovered);
     }
 
@@ -1452,6 +1452,7 @@ export class WorldLayout {
             ...(deepPlaces.includes(record.zone) && this.isUnderSky(coordinates) ? { landOver: true as const } : {}),
             ...(this.isBySea(coordinates) ? { bySea: true as const } : {}),
             worldSeed: this.seed,
+            ...(this.landForm ? { landForm: this.landForm } : {}),
             stairSeat: stairSeatOf(record.archetype),
             sameInEveryWorld: archetype.sameInEveryWorld,
             ...((record.zone === 'house' || record.zone === 'realBedroom') && this.save.echo
@@ -2272,6 +2273,7 @@ export class WorldLayout {
         const { coast, journey } = this;
         if (this.previewsSeafront) return -coastConfig.backshore;
         if (!coast || !journey?.bays) return 0;
+        if (this.landForm) return seaLevelOf(this.landForm.bays);
 
         const bay = coast.bayOf(chunk);
         const saved = this.save.seas?.[bay];
@@ -2438,15 +2440,15 @@ export class WorldLayout {
     }
 
     /** Where a spur of rock cuts off the shore a chunk lies by. */
-    private spurAcross(chunk: ChunkCoordinates): { spur?: number } {
+    private spurAcross(chunk: ChunkCoordinates): { spur?: Spur } {
         const spur = this.coast?.spurAt?.(chunk);
-        return spur === undefined ? {} : { spur };
+        return spur ? { spur } : {};
     }
 
     /** Whether a spur of rock comes out over the shore in a chunk, or close beside it. */
     private isBySpur(chunk: ChunkCoordinates): boolean {
         const { spur } = this.spurAcross(chunk);
-        return spur !== undefined && Math.abs(alongShore(middleOf(chunk), this.outToSea) - spur) < shoreConfig.offSpur;
+        return !!spur && Math.abs(alongShore(middleOf(chunk), this.outToSea) - spur.along) < shoreConfig.offSpur;
     }
 
     /** Whether a room of the band may lead down to the shore beside it: any may, but by a cove, which has one way down. */
@@ -2554,7 +2556,7 @@ export class WorldLayout {
     /** Whether any of a spur of rock stands in a chunk of the sea. */
     private holdsSpur(chunk: ChunkCoordinates): boolean {
         const { spur } = this.spurAcross(chunk);
-        if (spur === undefined || !this.isBySpur(chunk)) return false;
+        if (!spur || !this.isBySpur(chunk)) return false;
 
         const outward = this.outToSea;
         const level = this.seaLevelBy(chunk);
@@ -2564,7 +2566,7 @@ export class WorldLayout {
             onSpur(spur, outward, middle + index - worldConfig.chunkSize),
         ).some((at) => {
             const { x: column, z: row } = chunkAt(at[0], at[1], worldConfig.chunkSize);
-            return column === chunk.x && row === chunk.z && this.seaAt(at, level).out < coastConfig.spur.until;
+            return column === chunk.x && row === chunk.z && this.seaAt(at, level).out < spur.until;
         });
     }
 
@@ -3504,6 +3506,8 @@ export class WorldLayout {
         const beside = this.meet(
             sides.flatMap((side) => {
                 const neighbor = neighborOf(coordinates, side);
+                const shore = this.shorePull(neighbor, 1, coordinates, zone);
+                if (shore) return [shore];
                 if (this.sealed(edgeKey(coordinates, side))) return [];
                 const floor = this.openFloorPull(neighbor, 1, zone);
                 if (floor) return [floor];
@@ -3541,6 +3545,8 @@ export class WorldLayout {
             }
             const floor = this.openFloorPull(chunk, rooms, zone);
             if (floor) return [floor];
+            const shore = this.shorePull(chunk, rooms, coordinates, zone);
+            if (shore) return [shore];
             if (!this.isLandOnBand(plan, chunk)) return [];
             const center: Vec2 = [(chunk.x + 0.5) * worldConfig.chunkSize, (chunk.z + 0.5) * worldConfig.chunkSize];
             return [reachOf(landHeight(this.seed, center), (rooms - 1) * (maximumRise - storey))];
@@ -3572,6 +3578,30 @@ export class WorldLayout {
         const court = proceduralElevation(this.seed, chunk, theirs);
         const isStormDrain = this.isDeep(chunk);
         return [court - (isStormDrain ? maximumRise : 0) - further, Number.POSITIVE_INFINITY];
+    }
+
+    /**
+     * The levels a built `room` lying `rooms` rooms from `chunk` may have to meet the shore there, where every bay has the one sea:
+     * beside it at the back of the beach or a storey over it, never under the water, and a climb off that for each room
+     * further in. A deep place comes up to a beach too, the one mouth it has at the foot of the land, but to no cliff,
+     * nor where the ways over the clouds look down on it.
+     * Undefined where no shore is to be met.
+     */
+    private shorePull(
+        chunk: ChunkCoordinates,
+        rooms: number,
+        room: ChunkCoordinates,
+        zone: ZoneId,
+    ): [number, number] | undefined {
+        if (!this.landForm || !this.isSea(chunk)) return undefined;
+
+        const end = this.landsEndBy(chunk);
+        if (deepPlaces.includes(zone) && (end !== 'beach' || this.isUnderSky(room))) return undefined;
+
+        const { maximumRise, storey } = elevationConfig;
+        const shore = Math.round((this.seaLevelBy(chunk) + backshoreOf(end)) / storey) * storey;
+        const further = (rooms - 1) * (maximumRise - storey);
+        return [shore - further, shore + storey + further];
     }
 
     /** The level of a built place open to the sky on the band, by the land alone. */

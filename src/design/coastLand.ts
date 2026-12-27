@@ -38,10 +38,11 @@ export const coastConfig = {
     bank: { high: 2.9, wide: 7.5, back: 11, gaps: { apart: 21, strays: 0.5, open: [0.6, 1.6], whole: 2.8 } },
     /**
      * A spur of rock across a beach that is cut off: how `high` over the sea it stands, and at the least over the land it
-     * comes out of; the water it reaches out to, as metres `until` its tip; half its width along the top, how far its
-     * sides run out from there, and how far it `wanders` over what length.
+     * comes out of; how far out from the waterline its tip lies, in metres, in walks where the tide has no say in it
+     * (`until`), and how deep `under` the sea its tip stands in the others, however far the tide draws out; half its
+     * width along the top, how far its sides run out from there, and how far it `wanders` over what length.
      */
-    spur: { high: 5.6, overLand: 3.2, until: 30, half: 1.5, side: 1.7, wanders: 3, wavelength: 13 },
+    spur: { high: 5.6, overLand: 3.2, until: 30, under: 3.2, half: 1.5, side: 1.7, wanders: 3, wavelength: 13 },
     /** Banks and troughs on the sea bed, as deep as they may be at most. */
     ripple: { amplitude: 0.5, wavelength: 13 },
     /** Metres between the points the coast is worked out at; between them it is even. */
@@ -103,6 +104,18 @@ export const bedDepth = (out: number, profile: SeaProfile): number => {
     return bed[bed.length - 1][1];
 };
 
+/** Metres out from the waterline where the bed of the shallows lies `deep` under the sea at rest, alike in every sea. */
+export const outWhereDeep = (deep: number): number => {
+    const step = 0.25;
+    let out = 0;
+    while (bedDepth(out + step, 'deep') < deep) out += step;
+    const [from, to] = [bedDepth(out, 'deep'), bedDepth(out + step, 'deep')];
+    return out + step * clamp((deep - from) / (to - from), 0, 1);
+};
+
+/** A spur of rock across a shore: where along it, as `alongShore` has it, and how many metres out from the waterline its tip lies. */
+export type Spur = { along: number; until: number };
+
 /**
  * How the land meets the sea: it runs down to the `beach`, or breaks off in a `cliff` that nobody gets down, or does so
  * behind a `bank` that hides all but a strip of the water.
@@ -119,8 +132,8 @@ export type CoastPoint = {
     end: LandsEnd;
     /** The way out to the open sea, a unit vector. */
     outward: Vec2;
-    /** Where along the shore a spur of rock cuts it off, as `alongShore` has it; none on most. */
-    spur?: number;
+    /** The spur of rock that cuts the shore off; none on most. */
+    spur?: Spur;
 };
 
 /** How far a bank sets a cliff's brink back from where it stands without one. */
@@ -146,14 +159,14 @@ export const guardOut = (end: Exclude<LandsEnd, 'beach'>): number =>
 export const alongShore = ([x, z]: Vec2, [outX, outZ]: Vec2): number => z * outX - x * outZ;
 
 /** The world point on the line of a spur that lies `toSea` metres out along the way to the open sea. */
-export const onSpur = (spur: number, [outX, outZ]: Vec2, toSea: number): Vec2 => {
+export const onSpur = ({ along: middle }: Spur, [outX, outZ]: Vec2, toSea: number): Vec2 => {
     const { wanders, wavelength } = coastConfig.spur;
-    const along = spur + valueNoise(toSea / wavelength, spur / wavelength, 4181) * wanders;
+    const along = middle + valueNoise(toSea / wavelength, middle / wavelength, 4181) * wanders;
     return [outX * toSea - outZ * along, outZ * toSea + outX * along];
 };
 
 /** How far a world point lies from the middle line of a spur, in metres. */
-const offSpur = (spur: number, outward: Vec2, [x, z]: Vec2): number =>
+const offSpur = (spur: Spur, outward: Vec2, [x, z]: Vec2): number =>
     Math.abs(alongShore([x, z], outward) - alongShore(onSpur(spur, outward, x * outward[0] + z * outward[1]), outward));
 
 /** What the ground is of under a spur of rock and at its foot, at a world point `out` from the waterline; undefined off it. */
@@ -163,8 +176,8 @@ export const spurSoil = (
     [x, z]: Vec2,
     out: number,
 ): MaterialKey | undefined => {
-    const { until, half, side } = coastConfig.spur;
-    if (spur === undefined || out >= until) return undefined;
+    const { half, side } = coastConfig.spur;
+    if (!spur || out >= spur.until) return undefined;
 
     const foot = half + side + 0.5 + 0.5 * valueNoise(x / 1.7, z / 1.7, 4183);
     return offSpur(spur, outward, [x, z]) < foot ? spurRock(style) : undefined;
@@ -177,9 +190,10 @@ const underSpur = (
     [x, z]: Vec2,
     out: number,
 ): number => {
-    const { high, overLand, until, half, side } = coastConfig.spur;
-    if (spur === undefined || offshore <= 0 || out >= until) return ground;
+    const { high, overLand, half, side } = coastConfig.spur;
+    if (!spur || offshore <= 0 || out >= spur.until) return ground;
 
+    const { until } = spur;
     const off = offSpur(spur, outward, [x, z]);
     if (off >= half + side) return ground;
 

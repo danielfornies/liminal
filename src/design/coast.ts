@@ -3,16 +3,17 @@ import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
 import { type Bays, bayNear, seawardWidthAt, spurBy, standoffAt } from './coastBays';
-import { alongShore, backshoreOf, coastConfig, type LandsEnd, waterlineOf } from './coastLand';
-import { bandHalfWidthAt, bandHeading, bandRoomToward, type JourneyPlan, placeOf } from './journey';
+import { alongShore, backshoreOf, coastConfig, type LandsEnd, outWhereDeep, type Spur, waterlineOf } from './coastLand';
+import { waveEbb, waveSpan } from './greatWave';
+import { bandHalfWidthAt, bandHeading, bandRoomToward, type JourneyPlan, laysTideSpurs, placeOf } from './journey';
 import { worldConfig } from './worldConfig';
 
 /** Where the sea lies in a world: how far out any point is, and which chunks are its own. */
 export type Coast = {
     /** How far a world point lies offshore, in metres out from the band's edge; negative inland. */
     offshoreAt: (point: Vec2) => number;
-    /** Where the shore by a chunk is cut off by a spur of rock, as `alongShore` has it; undefined where it is not. */
-    spurAt?: (chunk: ChunkCoordinates) => number | undefined;
+    /** The spur of rock that cuts off the shore by a chunk; undefined where none does. */
+    spurAt?: (chunk: ChunkCoordinates) => Spur | undefined;
     /** The bay a chunk lies by. */
     bayOf: (chunk: ChunkCoordinates) => number;
     /** Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. */
@@ -59,15 +60,23 @@ const onLattice = (at: (point: Vec2) => number): ((point: Vec2) => number) => {
     };
 };
 
-/** Where a bay's shore is cut off by a spur of rock, in metres along it as `alongShore` has it; undefined where it is not. */
-const spurIn = (seed: number, { spine: [start] }: JourneyPlan, bays: Bays, bay: number): number | undefined => {
+/**
+ * The spur of rock that cuts off a bay's shore; undefined where none does. Where the tide has a say in it, its tip stands
+ * under water even once the great wave has come as near as that bay lets it, so nobody ever walks round it dry.
+ */
+const spurIn = (seed: number, { edition, spine: [start] }: JourneyPlan, bays: Bays, bay: number): Spur | undefined => {
     const along = spurBy(seed, bays, bay);
     if (along === undefined) return undefined;
 
     const [x, z] = bandHeading(seed);
     // The sea lies square to the band's heading, on the one side of it.
     const outward: Vec2 = [-z * bays.side, x * bays.side];
-    return alongShore([(start.x + x * along) * size, (start.z + z * along) * size], outward);
+    const { until, under } = coastConfig.spur;
+    const [, nearest] = waveSpan(bays, bay, true);
+    return {
+        along: alongShore([(start.x + x * along) * size, (start.z + z * along) * size], outward),
+        until: laysTideSpurs(edition) ? outWhereDeep(waveEbb(nearest) + under) : until,
+    };
 };
 
 /** The coast along a journey, on the side its bays lie. */

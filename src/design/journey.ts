@@ -134,6 +134,10 @@ type JourneyShape = {
      * `views` from out of its reach at first, and then in `shores` that shut the walk in, too.
      */
     unveils?: 'views' | 'shores';
+    /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
+    oneSea?: true;
+    /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
+    tideSpurs?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -766,6 +770,71 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the thirtieth, the sea at one level in every bay, and the land coming down to it (`landForm.ts`). */
+    31: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
+        oneSea: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the thirty-first, the spurs of rock across its beaches standing in deep water even at the lowest tide. */
+    32: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
+        oneSea: true,
+        tideSpurs: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -833,10 +902,22 @@ export const laysWideYards = (edition: JourneyEdition): boolean => {
     return shape.wideYards === true;
 };
 
+/** Whether the spurs of rock across the beaches of worlds planned by `edition` reach out past the lowest tide. */
+export const laysTideSpurs = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.tideSpurs === true;
+};
+
 /** Whether whatever is open to the sky in worlds planned by `edition` lies on the ground, and the deep places under it. */
 export const keepsLevels = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.keepsLevels === true;
+};
+
+/** Whether the sea lies at one level in every bay of worlds planned by `edition`, the land coming down to it. */
+export const hasOneSea = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.oneSea === true;
 };
 
 /** Whether worlds planned by `edition` have buildings behind their streets, and the other places that stand in one another. */
@@ -897,7 +978,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 30;
+export const latestJourney: JourneyEdition = 32;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1160,18 +1241,23 @@ export const bandHeading = (seed: number): Vec2 => {
     return [doorX * Math.cos(turn) - doorZ * Math.sin(turn), doorX * Math.sin(turn) + doorZ * Math.cos(turn)];
 };
 
+/** How far the band's middle line lies to the left of its heading `along` it, in chunks: it winds from side to side. */
+export const bandOffsetAt = (seed: number, along: number): number => {
+    const { amplitude, wavelength, straightFor } = journeyConfig.meander;
+    return (
+        amplitude *
+        valueNoise(along / wavelength, 0.5, hash(seed, 'journey', 'meander')) *
+        smoothstep(0, straightFor, along)
+    );
+};
+
 const laySpine = (seed: number, length: number): SpineSample[] => {
-    const { meander } = journeyConfig;
     const heading = bandHeading(seed);
     const normal: Vec2 = [-heading[1], heading[0]];
-    const offset = (along: number) =>
-        meander.amplitude *
-        valueNoise(along / meander.wavelength, 0.5, hash(seed, 'journey', 'meander')) *
-        smoothstep(0, meander.straightFor, along);
     const origin: Vec2 = [bedroomConfig.chunk.x + 0.5, bedroomConfig.chunk.z + 0.5];
     const at = (along: number): Vec2 => [
-        origin[0] + heading[0] * along + normal[0] * offset(along),
-        origin[1] + heading[1] * along + normal[1] * offset(along),
+        origin[0] + heading[0] * along + normal[0] * bandOffsetAt(seed, along),
+        origin[1] + heading[1] * along + normal[1] * bandOffsetAt(seed, along),
     ];
     const samples: SpineSample[] = [];
     for (let along = 0; along <= length + 1e-6; along += spineStep) {
