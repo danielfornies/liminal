@@ -174,6 +174,9 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   `design/fronts.ts`), and a canyon out of a red cliff over the dunes, in place of a house or a plastered wall with a door in it;
 - **where edges close on rock** (`form.crags`) their ridges stand before it, rough as a crag, with a ledge where snow lies in the
   north, and come round blunt on either side of a way through (`drawRidge` in `standIn.ts`);
+- **a canyon** is full of rock but for its ways (`elements/farCanyon.ts`), in stacks that end at the same beds as the built
+  rock (`design/canyonBeds.ts`), or an opening in its cliffs shows sky until the rock is built. A material's `beds` are drawn on
+  it from afar;
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
 - **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
 - **a cathedral** ends in gables, pinnacles and spires (`elements/minster.ts`);

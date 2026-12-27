@@ -301,6 +301,8 @@ kept, and what it differs in from the picture now is laid over the view and fade
 - **it begins between 18 and 30 m off**, so nothing near ever fades;
 - **whatever comes or goes at a stroke counts it**, as `ChunkStreamer.version` and `StandInRing.version` do. Anything else that
   changes the distance in one frame adds its own count to `changes` in `App.draw`;
+- **no colour goes past the two it lies between**, the old one and the new. The difference is soft and the view sharp, so a bright
+  line would run round everything new that stands against the sky;
 - **the kept view is moved with the eye**, by the distances kept with it. After a leap of 3 m or more there is none;
 - under WebGL 2, which has no compute passes, the stand-ins dissolve in dots instead.
 

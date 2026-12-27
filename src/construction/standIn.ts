@@ -11,6 +11,7 @@ import { oppositeSide, type Side, sides } from '../types/world';
 import { borderOf } from './borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
+import { drawFarCanyon } from './elements/farCanyon';
 import { drawFarFront } from './elements/farFronts';
 import { drawFarGlasshouse, raiseFarGlazing } from './elements/farGlasshouse';
 import { drawFarmOutline } from './elements/farmFacades';
@@ -353,6 +354,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
             drawFarmOutline(owner, mesh, side);
     }
     drawFarTrees(owner, mesh);
+    drawFarCanyon(owner, mesh);
     if (hangsInTheSky(info)) raiseSkyGallery(mesh, info, true);
 };
 

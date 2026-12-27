@@ -82,6 +82,21 @@ export type SkylineLook = {
     corners?: Node<'vec4'>;
 };
 
+/** How far the beds of rock run aside of level, in metres, and how much paler or darker one is than the next. */
+const farBeds = { wavers: 0.22, contrast: 0.15 } as const;
+
+/** How pale the bed of rock `thick` metres through is that a point lies in, as a factor on the rock's colour. */
+const bedAt = (point: Node<'vec3'>, thick: Node<'float'>): Node<'float'> => {
+    const waver = sin(point.x.mul(0.31).add(sin(point.z.mul(0.23))))
+        .add(sin(point.z.mul(0.37)))
+        .mul(farBeds.wavers);
+    const depth = point.y.add(waver).div(thick).toVar();
+    const toneOf = (bed: Node<'float'>) => fract(sin(bed.mul(12.9898)).mul(43758.5453));
+    const bed = floor(depth).toVar();
+    const tone = mix(toneOf(bed), toneOf(bed.add(1)), smoothstep(0.7, 1, depth.sub(bed)));
+    return mix(1 + farBeds.contrast, 1 - farBeds.contrast, tone);
+};
+
 /** How far from the player the stand-ins go, in metres. */
 export type StandInReach = { reachMeters: number };
 
@@ -129,7 +144,8 @@ const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: n
  * its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the haze along
  * the view ray like every other surface. The outside of a building is seen through the open air over the roofs
  * instead. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo` is its colour from far off, and
- * `a_light` the share of its place's fill that reaches it, whether the sun does, and whether it is such an outside.
+ * `a_light` the share of its place's fill that reaches it, whether the sun does, and whether it is such an outside. In the
+ * ring of stand-ins `a_beds` says how thick the beds of its rock are, if it has any.
  */
 export const createStandInMaterial = (
     shared: SharedUniforms,
@@ -157,7 +173,14 @@ export const createStandInMaterial = (
         const fill = mix(ground.rgb, sky.rgb, normal.y.mul(0.5).add(0.5)).mul(light.x);
         const direct = sun.mul(max(dot(normal, shared.u_sunDirection), 0)).mul(light.y);
         const environment = vec3(environmentFill.mul(sky.a).mul(light.x));
-        const color = albedo.mul(
+        const own = vec3(albedo).toVar();
+        if (!skyline) {
+            const beds = attribute<'float'>('a_beds', 'float').toVar();
+            If(beds.greaterThan(0), () => {
+                own.mulAssign(bedAt(positionWorld, beds));
+            });
+        }
+        const color = own.mul(
             fill
                 .add(direct)
                 .mul(1 / Math.PI)

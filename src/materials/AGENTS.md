@@ -95,6 +95,7 @@ needs, since each one costs on every pixel it covers:
 | `condensation` | Beads with drops that glint and, on walls, run |
 | `puddles` | Gathers puddles in its hollows in the rain, spreading as the shower builds |
 | `wear` | The scuffs and scratches of years of use, from the photograph of a worn floor (see Grain) |
+| `beds` | Rock laid down in beds so many metres thick. A stand-in draws them on it, paler and darker, where it is too far off for the texture |
 | `grime` | Rust and old grease eating into a metal or its paint, from the mottling of the grain. A flat paint may have it and stays a paint |
 | `patches` | Blotches that never repeat: damp stains, scuffs, polish worn into lanes, dry grass, moss (see Grain) |
 | `sway` | Leans and flutters with the wind |

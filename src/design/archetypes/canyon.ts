@@ -34,13 +34,12 @@ import {
 } from '../../construction/props/rockProps';
 import { addCairn } from '../../construction/props/sculptureProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf, distanceBetween, pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
-import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
+import { bedDipAt, bedTops, highestRim, strataOf } from '../canyonBeds';
 import { wingRandom } from '../moods';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
@@ -56,35 +55,11 @@ import {
     type Trail,
 } from './recipes';
 
-/** The rock that pairs with each canyon wall finish in the tiers above it. */
-const companion: Partial<Record<MaterialKey, MaterialKey>> = {
-    canyonRock: 'canyonRockPale',
-    canyonRockViolet: 'canyonRockBuff',
-    canyonRockBuff: 'canyonRockViolet',
-};
-
-/**
- * The finishes of a canyon wall's tiers, one above the other: the zone's wall and the rock that goes with
- * it, so a wing done out in another finish is cut from another stone.
- */
-export const strataOf = (context: ChunkContext): MaterialKey[] => {
-    const { wallLower, wallUpper } = context.info.zone.materials;
-    const pair = [wallLower, companion[wallLower] ?? wallUpper];
-    return pair.filter((material, index) => pair.indexOf(material) === index);
-};
-
 /** The unit from `from` to `to`, or along the x axis where they coincide. */
 const unitBetween = (from: Vec2, to: Vec2): Vec2 => {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     return length < 1e-6 ? [1, 0] : [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
 };
-
-/** The most the canyon's walls rise above its floor, in metres. */
-const highestRim = 28;
-
-/** How high over the floor each bed of the canyon's rock ends, in metres. They dip and rise together over a long way. */
-const bedTops = [6.8, 11.2, 15.4, 20.4, 24.2, highestRim] as const;
-const bedDip = { by: 1.1, over: 34 } as const;
 
 /**
  * The tiers of one mass of canyon wall round `center`: a straight foot that stops the player, then stages that overhang the
@@ -93,13 +68,7 @@ const bedDip = { by: 1.1, over: 34 } as const;
  */
 const wallTiers = (context: ChunkContext, center: Vec2, minimum: number): RockTier[] => {
     const { random, origin, info } = context;
-    const dip =
-        bedDip.by *
-        valueNoise(
-            (origin[0] + center[0]) / bedDip.over,
-            (origin[1] + center[1]) / bedDip.over,
-            hash(info.worldSeed, 'canyon beds'),
-        );
+    const dip = bedDipAt(info.worldSeed, [origin[0] + center[0], origin[1] + center[1]]);
     const strata = strataOf(context);
     const lowest = bedTops.findIndex((top) => top >= Math.max(minimum, 15));
     const beds = bedTops.slice(0, random.integer(lowest, bedTops.length - 1) + 1);

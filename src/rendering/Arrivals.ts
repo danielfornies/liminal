@@ -186,7 +186,11 @@ export class Arrivals {
             }
             const alike = mix(now, clamp(old.rgb, least, most), this.stirred);
             const change = old.rgb.sub(alike).mul(old.a).toVar();
-            for (const colour of colours) colour.assign(clamp(colour.add(change), 0, 1));
+            // The change is soft and the view sharp, so beside an edge it would overshoot into a bright outline.
+            for (const colour of colours) {
+                const [darker, brighter] = [min(colour, old.rgb), max(colour, old.rgb)];
+                colour.assign(clamp(colour.add(change), darker, brighter));
+            }
         });
     }
 

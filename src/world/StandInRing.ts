@@ -43,6 +43,8 @@ type StandInSurfaces = {
     normals: Float32Array;
     albedos: Float32Array;
     lights: Float32Array;
+    /** How thick the beds each vertex's rock is laid down in are, in metres, or 0. */
+    beds: Float32Array;
     /** How much of what lies under it each vertex hides, which is all but where one ground thins out over another. */
     covers: Float32Array;
 };
@@ -473,6 +475,7 @@ const standInSurfaces = (
         normals: new Float32Array(count * 3),
         albedos: new Float32Array(count * 3),
         lights: new Float32Array(count * 3),
+        beds: new Float32Array(count),
         covers: new Float32Array(count).fill(1),
     };
     const { positions, normals, albedos, lights, covers } = surfaces;
@@ -484,6 +487,8 @@ const standInSurfaces = (
         const outside = spec.kind === 'standard' && !!spec.outside;
         const hold = spec.kind === 'standard' ? (spec.snow ?? 'lies') : 'never';
         normals.set(entry.normals, vertex * 3);
+        if (spec.kind === 'standard' && spec.beds)
+            surfaces.beds.fill(spec.beds, vertex, vertex + entry.positions.length / 3);
         if (entry.covers) covers.set(entry.covers, vertex);
         for (let index = 0; index < entry.positions.length; index += 3, vertex++) {
             const height = entry.positions[index + 1];
@@ -510,12 +515,14 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
     const normals = new Float32Array(count * 3);
     const albedos = new Float32Array(count * 3);
     const lights = new Float32Array(count * 3);
+    const beds = new Float32Array(count);
     let vertex = 0;
     for (const { surfaces } of members) {
         positions.set(surfaces.positions, vertex * 3);
         normals.set(surfaces.normals, vertex * 3);
         albedos.set(surfaces.albedos, vertex * 3);
         lights.set(surfaces.lights, vertex * 3);
+        beds.set(surfaces.beds, vertex);
         vertex += surfaces.positions.length / 3;
     }
     const geometry = new BufferGeometry();
@@ -523,6 +530,7 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
     geometry.setAttribute('normal', new BufferAttribute(normals, 3));
     geometry.setAttribute('a_albedo', new BufferAttribute(albedos, 3));
     geometry.setAttribute('a_light', new BufferAttribute(lights, 3));
+    geometry.setAttribute('a_beds', new BufferAttribute(beds, 1));
     const presence = new BufferAttribute(new Float32Array(count), 1);
     geometry.setAttribute('a_presence', presence);
     writePresence(sector, presence);

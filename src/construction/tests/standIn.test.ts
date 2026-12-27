@@ -11,12 +11,15 @@ import { drawStandIn, farWaysOf, type StandInGrain } from '../standIn';
 
 /**
  * Some 310 stand-ins fill the ring at full quality, so each must stay a few hundred triangles. A yard is heaped with plant
- * along as many as four sides, and few are. A wood of spruces may have crags on all of its sides too.
+ * along as many as four sides, and few are. A wood of spruces may have crags on all of its sides too, and
+ * a canyon is full of rock but for its ways.
  */
 const mostTriangles = (zone: ZoneId): number =>
-    (({ gasworks: 1200, forest: 660 }) as Partial<Record<ZoneId, number>>)[zone] ?? 600;
+    (({ gasworks: 1200, forest: 660, canyon: 660 }) as Partial<Record<ZoneId, number>>)[zone] ?? 600;
 /** Some fifty rooms of the ways over the clouds are in sight from any of them, and each may cost a little more. */
 const mostWayTriangles = 2200;
+/** Well over the head of anyone in the canyon, and under the top of its lowest rock, in metres. */
+const lowestStack = 12;
 const chunks = Array.from({ length: 12 }, (_, index) => ({ x: index * 3 - 18, z: (index * 7) % 11 }));
 
 const drawn = (layout: WorldLayout, coordinates: { x: number; z: number }, grain?: StandInGrain): MeshBatcher => {
@@ -61,6 +64,21 @@ describe('stand-ins', () => {
             return high;
         });
         expect(new Set(heights).size).toBeGreaterThan(1);
+    });
+
+    test('a canyon is full of rock from afar, but where its ways meet', () => {
+        const layout = new WorldLayout(5, emptySave(), { zone: 'canyon' });
+        for (const coordinates of chunks) {
+            const points = drawn(layout, coordinates)
+                .entries()
+                .flatMap(({ positions }) =>
+                    Array.from({ length: positions.length / 3 }, (_, at) => positions.slice(at * 3, at * 3 + 3)),
+                );
+            const high = points.filter(([, up]) => up > lowestStack);
+            const fromMiddle = high.map(([x, , z]) => Math.hypot(x - 8, z - 8));
+            expect(fromMiddle.some((away) => away < 5)).toBe(true);
+            expect(Math.min(...fromMiddle)).toBeGreaterThan(1);
+        }
     });
 
     test('a glasshouse carries its iron against the sky from afar', () => {

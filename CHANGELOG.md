@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, a canyon with something in it
+
+This applies to every dream, including the one you are in.
+
+- Canyons were hollow until you came near, and you could see the sky through them. They are now full of rock at any distance, in layers, which is how rock prefers it.
+- Buildings that arrive in the distance no longer glow at the edges while they do so. They would like to come in without being noticed.
+
 ## 27 December 2026, snow on the ones at the back
 
 This applies to every dream, including the one you are in.

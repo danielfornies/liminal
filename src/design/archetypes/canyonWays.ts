@@ -11,8 +11,9 @@ import {
 import { addBoulder } from '../../construction/props/rockProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { strataOf } from '../canyonBeds';
 import type { Archetype } from './archetype';
-import { courtPoints, cutSlot, frontCourt, openCourt, strataOf, sunInto } from './canyon';
+import { courtPoints, cutSlot, frontCourt, openCourt, sunInto } from './canyon';
 import { layTrails, pointsOf, type Trail } from './recipes';
 
 /**

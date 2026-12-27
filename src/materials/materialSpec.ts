@@ -85,6 +85,8 @@ export type StandardSpec = Common & {
      * ice, or `never`, as what is snow already. Left out, snow lies on it as on anything.
      */
     snow?: 'thin' | 'never';
+    /** Rock laid down in beds so many metres thick, which are drawn on it from too far off for its texture. */
+    beds?: number;
     /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
     sway?: number;
     /**

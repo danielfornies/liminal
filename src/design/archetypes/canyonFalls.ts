@@ -3,9 +3,10 @@ import { addFoam, addWaterSheet } from '../../construction/elements/fallingWater
 import { addRockMass, addRockPool, discKeepout, ragged } from '../../construction/elements/rock';
 import { addHangingLantern } from '../../construction/props/forestProps';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { strataOf } from '../canyonBeds';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { type CourtFront, courtPoints, frontCourt, strataOf, sunInto } from './canyon';
+import { type CourtFront, courtPoints, frontCourt, sunInto } from './canyon';
 import { type AxisFrame, pointsOf } from './recipes';
 
 /** The one place in the canyon where the river still comes over the cliff. */

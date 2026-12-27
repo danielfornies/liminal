@@ -125,8 +125,8 @@ const outcrop = {
 
 /** Bare rock: sandstone canyons cut by water long gone, and the dark, wet stone of caves. */
 export const rockMaterials = {
-    canyonRock: { kind: 'standard', ...textures.canyonRock, normalScale: 1.4 },
-    canyonRockPale: { kind: 'standard', ...textures.canyonRockPale, normalScale: 1.3 },
+    canyonRock: { kind: 'standard', ...textures.canyonRock, normalScale: 1.4, beds: 0.5 },
+    canyonRockPale: { kind: 'standard', ...textures.canyonRockPale, normalScale: 1.3, beds: 0.58 },
     canyonSand,
     /** Sun falling into a slot canyon, gold with the dust and the sandstone it glances off. */
     canyonSunShaft: { kind: 'volume', color: '#ffd29a', intensity: 0.16, daylight: true },
@@ -184,9 +184,10 @@ export const rockMaterials = {
     canyonRockViolet: {
         kind: 'standard',
         ...textures.canyonRockViolet,
+        beds: 0.56,
         normalScale: 1.4,
     },
-    canyonRockBuff: { kind: 'standard', ...textures.canyonRockBuff, normalScale: 1.3 },
+    canyonRockBuff: { kind: 'standard', ...textures.canyonRockBuff, normalScale: 1.3, beds: 0.35 },
     caveLimestone: {
         kind: 'standard',
         ...textures.caveLimestone,
