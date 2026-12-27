@@ -1,16 +1,20 @@
 import { parseSteps } from '../../design/dreamSteps';
+import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
-import { type ZoneId, zoneIds } from '../../types/world';
+import { swellAt } from '../../shared/swell';
+import { sides, type ZoneId, zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { MeshBatcher } from '../MeshBatcher';
-import { drawStandIn } from '../standIn';
+import { drawStandIn, farWaysOf } from '../standIn';
 
 /**
  * About 140 stand-ins fill the ring at full quality, so each must stay a few hundred triangles. A yard is heaped with plant
  * along as many as four sides, and few are.
  */
 const mostTriangles = (zone: ZoneId): number => (zone === 'gasworks' ? 1200 : 600);
+/** Some fifty rooms of the ways over the clouds are in sight from any of them, and each may cost a little more. */
+const mostWayTriangles = 2200;
 const chunks = Array.from({ length: 12 }, (_, index) => ({ x: index * 3 - 18, z: (index * 7) % 11 }));
 
 const drawn = (layout: WorldLayout, coordinates: { x: number; z: number }): MeshBatcher => {
@@ -59,5 +63,47 @@ describe('stand-ins', () => {
         const planned = JSON.stringify(layout.save);
         for (const coordinates of chunks) drawn(layout, coordinates);
         expect(JSON.stringify(layout.save)).toBe(planned);
+    });
+
+    describe.each(['skyway', 'fallenSky'] as const)('the ways of %s from far off', (zone) => {
+        const layout = new WorldLayout(7, { ...emptySave(), steps: parseSteps(`${zone},${zone},${zone}`).steps });
+        void layout.exit;
+        const { chunkSize } = worldConfig;
+        const reach = Array.from({ length: 41 }, (_, index) => index - 20);
+        const rooms = reach
+            .flatMap((x) => reach.map((z) => ({ x, z })))
+            .filter((coordinates) => layout.carriesWay(coordinates))
+            .map((coordinates) => layout.plannedInfo(coordinates));
+
+        test('cost little in every room', () => {
+            expect(rooms.length).toBeGreaterThan(20);
+            for (const info of rooms) {
+                const triangles = farWaysOf(info).reduce((sum, { positions }) => sum + positions.length / 9, 0);
+                expect(triangles).toBeGreaterThan(0);
+                expect(triangles).toBeLessThanOrEqual(mostWayTriangles);
+            }
+        });
+
+        test('reach every border a lane crosses, so no way ends in the air', () => {
+            for (const info of rooms) {
+                const surfaces = farWaysOf(info);
+                for (const side of sides) {
+                    const { crossing, level, shape } = info.edges[side];
+                    if (!crossing || shape.kind !== 'open' || Math.abs(level) > 0.05) continue;
+
+                    const { along } = crossing;
+                    const [x, z] = { n: [along, 0], s: [along, chunkSize], w: [0, along], e: [chunkSize, along] }[side];
+                    const floor = info.swell ? swellAt(info.swell, [x, z]) : 0;
+                    const nearest = surfaces.reduce((least, { positions }) => {
+                        let best = least;
+                        for (let at = 0; at < positions.length; at += 3)
+                            if (Math.abs(positions[at + 1] - floor) < 0.3)
+                                best = Math.min(best, Math.hypot(positions[at] - x, positions[at + 2] - z));
+                        return best;
+                    }, Number.POSITIVE_INFINITY);
+                    expect(nearest).toBeLessThan(1.4);
+                }
+            }
+        });
     });
 });

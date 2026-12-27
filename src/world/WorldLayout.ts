@@ -4162,6 +4162,18 @@ export class WorldLayout {
         return this.laneCrossing(a, b) === undefined;
     }
 
+    /** Whether a way over the clouds, or the slide down from one, may be seen in a chunk from far off. */
+    carriesWay(coordinates: ChunkCoordinates): boolean {
+        if (!isSkyway(this.zoneOf(coordinates)) || !this.onBand(coordinates)) return false;
+
+        return (
+            !this.laned ||
+            this.isFoot(coordinates) ||
+            this.laneSidesOf(coordinates).length > 0 ||
+            this.slidesAt(coordinates).length > 0
+        );
+    }
+
     /** The sides a lane or a bridge between the lanes crosses a room over the clouds by. */
     private laneSidesOf(coordinates: ChunkCoordinates): Side[] {
         return this.sidesCrossed(coordinates, (neighbor) => this.laneCrossing(coordinates, neighbor));
