@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, mind your head
+
+This applies to every dream, including the one you are in.
+
+- Some spiral stairs passed under their own landing at about the height of your forehead. You were expected to crouch, and nobody said so. The stairs now climb a little faster, and you may keep your head where it is.
+
 ## 27 December 2026, 21:43
 
 - Hold the dream still while a walk of its own waits for the rooms ahead to be built

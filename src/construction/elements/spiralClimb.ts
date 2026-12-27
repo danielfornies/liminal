@@ -27,8 +27,11 @@ export type SpiralClimbOptions = {
     random: SeededRandom;
 };
 
-/** Metres climbed in each full turn: enough that the landing stands clear over the turn below it. */
-const risePerTurn: Vec2 = [2.7, 3.6];
+/**
+ * Metres climbed in each full turn: enough that whoever climbs the turn below the landing walks under it upright, their
+ * shoulders as well as their head.
+ */
+const risePerTurn: Vec2 = [3.25, 3.75];
 const landingThickness = 0.22;
 const drumThickness = 0.2;
 /** The arc before the first step where a drum opens at its foot, in radians, and how tall that door is. */

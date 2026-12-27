@@ -118,4 +118,10 @@ describe('Autopilot', () => {
         expect(pilot.update(stepSeconds).forward).toBe(0);
         expect(pilot.awaitsRooms).toBe(true);
     });
+
+    test('tries crouched where it could not get on upright', () => {
+        const { troubles, crouched } = walk(8, { held: true });
+        expect(troubles[0]).toBe('stuck');
+        expect(crouched).toBe(true);
+    });
 });

@@ -181,6 +181,8 @@ export class Autopilot {
         this.tries++;
         this.setOut();
         if (this.tries <= tries || !goal) {
+            // A way there is upright, but so tight under a vault that nobody walks it so, is gone crouched.
+            this.crouches = true;
             this.host.onTrouble('stuck');
             return;
         }

@@ -49,9 +49,9 @@ export type Surface = { height: number; water: boolean; free: boolean; bare: boo
 /**
  * Where a player can stand: every floor over each grid cell (a bridge and the pit beneath it are two),
  * each free unless a collider spanning that height is in the way. Anything stood there after, in world coordinates, is
- * put in the way with `block`.
+ * put in the way with `block`. A body is `bodyHeight` tall: crouched, unless told otherwise.
  */
-export const buildWalkGraph = (context: ChunkContext) => {
+export const buildWalkGraph = (context: ChunkContext, bodyHeight: number = worldConfig.crouch.bodyHeight) => {
     const { colliders, floorRegions, ground } = context.contents();
     const [ox, oz] = context.origin;
     const count = Math.round(context.size / cellMeters);
@@ -87,9 +87,9 @@ export const buildWalkGraph = (context: ChunkContext) => {
             for (let j = cell(z0 - oz); j <= cell(z1 - oz); j++) {
                 const index = j * count + i;
                 if (!pushOut(world(index), playerRadius, collider)) continue;
-                // The player can crouch, so a ceiling counts only where it stops a crouching body.
+                // A ceiling counts only where it stops a body that tall, and the player can crouch.
                 for (const surface of surfaces[index])
-                    if (blocksBodyAt(collider, surface.height, worldConfig.crouch.bodyHeight)) surface.free = false;
+                    if (blocksBodyAt(collider, surface.height, bodyHeight)) surface.free = false;
             }
         }
     };
