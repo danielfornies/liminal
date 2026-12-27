@@ -7,12 +7,15 @@ import type { FacadeStyle } from '../../types/zones';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
+import { courtFrontAfar } from './courtFacades';
+import { drawCourtRoof } from './courtRoofs';
 import { drawBack, drawFlank, flankFoot } from './flanks';
 import { drawMinster } from './minster';
 import { drawRooftops } from './rooftops';
 import { drawSeawall } from './seawall';
 import { chimneyOdds, terraceOf, terraceRoofs } from './suburbFacades';
 import { drawTempleRoof } from './templeRoof';
+import type { WindowedFront } from './windowedFront';
 
 /**
  * How the fronts of an outdoor place are drawn on a chunk too far off to build: house by house, each in a facing of its
@@ -26,7 +29,9 @@ type FarFront = {
     /** How high its ground floor and each floor over it is. */
     storey: { ground: number; upper: number };
     /** How wide and high a window is, how high over its floor, and the metres to each. */
-    window?: { wide: number; high: number; sill: number; every: number; pane?: MaterialKey };
+    window?: { wide: number; high: number; sill: number; every: number; pane?: MaterialKey; lit?: number };
+    /** Whether its ground floor has windows as well. */
+    groundWindows?: boolean;
     /** How high the front itself goes over the ground, where what is behind it stands higher. */
     tall?: number;
     /** The gables over it, by how high they stand, and what they are roofed with. */
@@ -71,11 +76,6 @@ const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
         storey: { ground: 3, upper: 2.9 },
         window: { wide: 0.6, high: 1.05, sill: 0.9, every: 2.6 },
     },
-    court: {
-        house: [16, 16],
-        storey: { ground: 4, upper: 3.8 },
-        window: { wide: 1.3, high: 2.1, sill: 0.7, every: 3.2 },
-    },
     fair: {
         facings: ['fairBoards', 'fairFence', 'fairCanvas', 'fairCanvasRed'],
         house: [3.4, 5.4],
@@ -100,6 +100,27 @@ const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
         window: { wide: 1.1, high: 1.3, sill: 0.9, every: 3.3 },
     },
 };
+
+/** How wide a bay of the front of a court is, and how much of its height the round or pointed head of a window adds. */
+const court = { bay: 3.2, head: 1.15 } as const;
+
+/** The front of a court, or of the same building in the wild, in its own facing and with its own windows. */
+const farCourt = ({ facing, ground, storey, window, groundWindows }: WindowedFront): FarFront => ({
+    facings: [facing],
+    house: [16, 16],
+    storey: { ground, upper: storey },
+    groundWindows: !!groundWindows,
+    ...(window && {
+        window: {
+            wide: window.width * court.bay,
+            high: window.height * (window.head === 'flat' ? 1 : court.head),
+            sill: window.sill,
+            every: court.bay,
+            pane: window.pane,
+            lit: window.lit,
+        },
+    }),
+});
 
 /** How far windows and houses stand before the wall behind them, so the two never flicker far off. */
 const proud = { house: 0.05, window: 0.15 } as const;
@@ -130,22 +151,28 @@ const faceOn =
 /** The rows of windows of the house `from` one end `to` the other, but for those the way through under `head` takes. */
 const drawWindows = (
     face: Face,
-    { storey, window }: FarFront,
+    { storey, window, groundWindows }: FarFront,
     [from, to]: Vec2,
     [foot, top]: Vec2,
     way: { head: number; isOver: (along: Vec2) => boolean },
+    random: SeededRandom,
 ): void => {
     if (!window) return;
 
     const count = Math.max(1, Math.round((to - from) / window.every));
-    for (let floor = foot + storey.ground; floor + storey.upper * 0.85 < top; floor += storey.upper)
+    for (
+        let floor = groundWindows ? foot : foot + storey.ground;
+        floor + storey.upper * 0.85 < top;
+        floor += floor === foot ? storey.ground : storey.upper
+    )
         for (let index = 0; index < count; index++) {
             const middle = from + ((index + 0.5) / count) * (to - from);
             const across: Vec2 = [middle - window.wide / 2, middle + window.wide / 2];
             const sill = floor + window.sill;
             if (sill < way.head && way.isOver(across)) continue;
 
-            face(window.pane ?? 'darkWindow', across, [sill, sill + window.high], proud.window);
+            const isLit = !!window.lit && random.chance(window.lit);
+            face(isLit ? 'litWindow' : (window.pane ?? 'darkWindow'), across, [sill, sill + window.high], proud.window);
         }
 };
 
@@ -161,7 +188,8 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
     drawSeawall(owner, mesh, side, style, inset);
     drawMinster(owner, mesh, side, style, inset);
     drawTempleRoof(owner, mesh, side, style, inset);
-    const front = style && farFronts[style];
+    drawCourtRoof(owner, mesh, side, style, inset);
+    const front = style === 'court' ? farCourt(courtFrontAfar(info, side)) : style && farFronts[style];
     if (!front) return;
 
     const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'front afar', side));
@@ -189,7 +217,7 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
             drawGable(mesh, side, gable.roof, [from + 0.1, to - 0.1], [top, top + random.range(...gable.rises)], inset);
         if (terrace && facing)
             drawTerraceRoof(mesh, side, { wall: facing, roof: terrace.roof }, [from, to], top, inset, random);
-        drawWindows(face, front, [from, to], [foot, top], { head, isOver });
+        drawWindows(face, front, [from, to], [foot, top], { head, isOver }, random);
         from = to;
     }
 };

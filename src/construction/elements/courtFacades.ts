@@ -1,11 +1,13 @@
 import type { ArchetypeId } from '../../design/archetypes';
 import { courtOf } from '../../design/archetypes/courtKit';
-import type { ZoneId } from '../../types/world';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { ChunkInfo } from '../../types/chunk';
+import type { Side, ZoneId } from '../../types/world';
 import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
 import { drawChannelBay, drawDepartmentBay } from './groundFronts';
 import { addLooseSheet } from './looseSheets';
 import { drawWindowedBay, type WindowedFront } from './windowedFront';
-import { drawBackBay, drawDeckBay } from './yardFronts';
+import { deck, drawBackBay, drawDeckBay } from './yardFronts';
 
 /**
  * The fronts a building turns to its own court: every bay the same from one end to the other, in the brick, the stone or
@@ -138,13 +140,43 @@ const wildFronts: Partial<Record<ZoneId, WindowedFront>> = {
     poolrooms: { facing: 'dreamWall', trim: 'dreamWall', ground: 20, storey: 20 },
 };
 
-/** The courts whose fronts are no windowed wall. */
-const builtFronts: Partial<Record<ArchetypeId, FacadeBuilder['drawBay']>> = {
-    openDeck: drawDeckBay,
-    clubYard: drawBackBay,
-    gardenDepartment: drawDepartmentBay,
-    stormChannel: drawChannelBay,
+/** A front that is no windowed wall, and what is made out of it from too far off to build. */
+type BuiltFront = { drawBay: FacadeBuilder['drawBay']; afar: WindowedFront };
+
+const blind = (facing: MaterialKey): WindowedFront => ({ facing, trim: 'concrete', ground: 20, storey: 20 });
+
+const builtFronts: Partial<Record<ArchetypeId, BuiltFront>> = {
+    openDeck: {
+        drawBay: drawDeckBay,
+        afar: {
+            facing: 'streakedConcrete',
+            trim: 'concrete',
+            ground: deck.storey,
+            storey: deck.storey,
+            window: {
+                width: 1,
+                sill: deck.parapet,
+                height: deck.storey - deck.slab - deck.parapet,
+                head: 'flat',
+                panes: [1, 1],
+                frame: 'concrete',
+                pane: 'deckDepth',
+                lit: 0,
+            },
+        },
+    },
+    clubYard: { drawBay: drawBackBay, afar: blind('brickDark') },
+    gardenDepartment: { drawBay: drawDepartmentBay, afar: blind('showroomWall') },
+    stormChannel: { drawBay: drawChannelBay, afar: blind('boardConcrete') },
 };
+
+/** The windowed front the building beyond `side` turns to the room of `info`. */
+const windowedFrontOn = ({ record, edges }: ChunkInfo, side: Side): WindowedFront =>
+    fronts[record.archetype] ?? wildFronts[edges[side].neighbor.zone] ?? schoolFront;
+
+/** The same front as it is made out from far off. */
+export const courtFrontAfar = (info: ChunkInfo, side: Side): WindowedFront =>
+    builtFronts[info.record.archetype]?.afar ?? windowedFrontOn(info, side);
 
 /** The one window still open and lit over the paper drift: how far along its wall from the corner, and how many floors up. */
 const openWindow = { along: 12.5, floors: 2 } as const;
@@ -206,10 +238,10 @@ export const courtFacade: FacadeBuilder = {
     bayWidths: [2.9, 3.6],
     even: true,
     drawBay: (site, bay) => {
-        const { record, edges } = site.context.info;
-        const { archetype } = record;
-        const front = fronts[archetype] ?? wildFronts[edges[site.side].neighbor.zone] ?? schoolFront;
-        const out = builtFronts[archetype]?.(site, bay) ?? drawWindowedBay(site, bay, front);
+        const { info } = site.context;
+        const { archetype } = info.record;
+        const out =
+            builtFronts[archetype]?.drawBay(site, bay) ?? drawWindowedBay(site, bay, windowedFrontOn(info, site.side));
         if (archetype === 'paperDrift') drawOpenWindow(site, bay);
         return out;
     },

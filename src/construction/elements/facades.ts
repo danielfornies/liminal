@@ -9,6 +9,7 @@ import { backsFacade } from './backsFacades';
 import { officeFacade, storeFacade } from './boxFacades';
 import { cityFacade } from './cityFacades';
 import { courtFacade } from './courtFacades';
+import { drawCourtRoof } from './courtRoofs';
 import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { fairFacade } from './fairFacades';
@@ -149,5 +150,6 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         drawSeawall(context, context.mesh, side, style);
         drawMinster(context, context.mesh, side, style);
         drawTempleRoof(context, context.mesh, side, style);
+        drawCourtRoof(context, context.mesh, side, style);
     });
 };

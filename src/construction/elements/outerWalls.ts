@@ -7,6 +7,7 @@ import { type Side, sides, type ZoneId } from '../../types/world';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, facadeOver } from '../walls';
+import { raiseWing } from './courtRoofs';
 
 /** What a building of a zone is on its outside, and the glass of its windows, if its rooms have any there. */
 type Outside = { facing: MaterialKey; glass?: MaterialKey };
@@ -73,7 +74,10 @@ export const drawOuterWalls = (owner: EdgeOwner, mesh: MeshBatcher): void => {
             shape.kind === 'wall'
                 ? beside
                 : Math.max(beside, edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side));
-        if (beyond.aloft || ceilingHeight - roofBeside < least) continue;
+        if (beyond.aloft) continue;
+
+        raiseWing(owner, mesh, side, outside.facing);
+        if (ceilingHeight - roofBeside < least) continue;
 
         const face = faceOn(mesh, side);
         const top = ceilingHeight + parapet;
@@ -93,6 +97,9 @@ export const drawOuterWalls = (owner: EdgeOwner, mesh: MeshBatcher): void => {
             }
     }
 };
+
+/** What the building of a zone is faced with where a wing of it goes on up behind the wall of its court. */
+export const wingFacing = (zone: ZoneId): MaterialKey => outsides[zone]?.facing ?? 'outerBrick';
 
 /** Draws upright faces on the outside of the wall at `side`, `out` metres before it. */
 const faceOn = (mesh: MeshBatcher, side: Side) => {

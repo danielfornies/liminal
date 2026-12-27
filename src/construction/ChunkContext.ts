@@ -1,4 +1,5 @@
 import { Color, Matrix4, Vector3 } from 'three';
+import { standingHeight } from '../design/courtWalls';
 import { wakingStone } from '../design/huntingBeasts';
 import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
@@ -467,9 +468,9 @@ export class ChunkContext {
         return [this.info.coordinates.x * this.size, this.info.coordinates.z * this.size];
     }
 
-    /** Where the ceiling is: the zone's, unless raised. For outdoor zones, the height of the façades. */
+    /** Where the ceiling is: the zone's, unless raised. For outdoor zones, the height of the façades (`design/courtWalls.ts`). */
     get ceilingHeight(): number {
-        return this.soffitHeight ?? this.raisedCeiling ?? this.info.zone.ceilingHeight;
+        return this.soffitHeight ?? this.raisedCeiling ?? standingHeight(this.info);
     }
 
     /** Runs `build` with the ceiling at `height`, so that fixtures made in it hang from a soffit lower than the room's ceiling. */
@@ -512,11 +513,6 @@ export class ChunkContext {
 
     /** What the fronts round this open ground are, where they are not its zone's own (`elements/facades.ts`). */
     frontStyle?: FacadeStyle;
-
-    /** Has the fronts round this open ground stand `height` metres high, whatever they do elsewhere in its zone. */
-    standFronts(height: number): void {
-        this.raisedCeiling = height;
-    }
 
     /**
      * The underside of the ceiling the room shows: a drop ceiling hung over the whole chunk, or the real one.

@@ -94,7 +94,6 @@ export const gardenDepartment: Archetype = {
     courtOf: ['furnitureStore'],
     build: (context) => {
         context.finishIn({ floor: 'showLawn' });
-        context.standFronts(9);
         context.standAlone();
         const { middle, shared, first } = courtOf(context);
         const centre: Vec2 = [middle[0] - garden.shift, middle[1] - garden.shift];
@@ -237,7 +236,6 @@ export const stormChannel: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'galleryRawConcrete' });
-        context.standFronts(12);
         context.standAlone();
         const court = courtOf(context);
         const isSwapped = court.shared.chance(0.5);

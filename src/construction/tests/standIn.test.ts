@@ -1,3 +1,4 @@
+import { standingHeight } from '../../design/courtWalls';
 import { parseSteps } from '../../design/dreamSteps';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
@@ -42,6 +43,23 @@ describe('stand-ins', () => {
         const weigh = (grain: StandInGrain): number =>
             chunks.reduce((sum, coordinates) => sum + trianglesOf(drawn(layout, coordinates, grain)), 0);
         expect(weigh('far')).toBeLessThan(weigh('near') * 0.7);
+    });
+
+    test('the walls of a court stand as high from afar as when they are built', () => {
+        const layout = new WorldLayout(5, emptySave(), { zone: 'courtyard' });
+        const heights = chunks.map((coordinates) => {
+            const info = layout.plannedInfo(coordinates);
+            for (const side of sides) info.edges[side].shape = { kind: 'wall' };
+            const mesh = new MeshBatcher([coordinates.x * 16, coordinates.z * 16]);
+            drawStandIn(info, mesh);
+            const ups = mesh
+                .entries()
+                .flatMap(({ positions }) => Array.from(positions).filter((_, axis) => axis % 3 === 1));
+            const high = standingHeight(info);
+            expect(ups.some((up) => Math.abs(up - high) < 0.05)).toBe(true);
+            return high;
+        });
+        expect(new Set(heights).size).toBeGreaterThan(1);
     });
 
     test('a glasshouse carries its iron against the sky from afar', () => {

@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the back of the school
+
+This applies to every dream, including the one you are in. Rooms you have been in keep their floors, and are given a roof.
+
+- Courtyards were four walls held up by nothing. There is a building behind them now, and on the older ones slates and a chimney. Nobody has seen smoke.
+- From far away every courtyard was the same pale stone, and some grew five metres when you came near. They have decided on a height.
+- Schools and palaces out in the fields leave some of their lights on. This is not an invitation.
+
 ## 27 December 2026, please approach
 
 This applies to every dream, including the one you are in.

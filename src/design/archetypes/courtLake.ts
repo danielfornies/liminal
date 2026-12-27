@@ -83,7 +83,6 @@ export const lakeCourt: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'blockPaving' });
-        context.standFronts(14.6);
         context.standAlone();
         const { point, rect, first, middle } = courtOf(context);
         // Each quarter has its seat off a different walk, so the four go round the court like the arms of a wheel.
@@ -162,7 +161,6 @@ export const skyCourt: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'dreamFloor', wallLower: 'dreamWall', wallUpper: 'dreamWall' });
-        context.standFronts(13.2);
         context.standAlone();
         const court = courtOf(context);
         const { point, first } = court;

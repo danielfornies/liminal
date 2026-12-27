@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { edgeAxis } from '../../construction/edgeFrame';
+import { edgeAxis, endSides } from '../../construction/edgeFrame';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addPathGuard, type GuardOptions } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
@@ -103,12 +103,6 @@ const cellsOf = ({ x0, z0, x1, z1 }: Rect): CellRect => ({
     i1: Math.round(x1 / planCell),
     j1: Math.round(z1 / planCell),
 });
-
-/** The sides that meet the wall at each side, the one at its lower end first. */
-const endSides = { n: ['w', 'e'], s: ['w', 'e'], w: ['n', 's'], e: ['n', 's'] } as const satisfies Record<
-    Side,
-    readonly [Side, Side]
->;
 
 /** What a room lines its walls with: how `depth` deep it is, and the ends of the room it has `walled` itself, where the plan has none. */
 type Lining = { depth: number; walled?: readonly Side[] };

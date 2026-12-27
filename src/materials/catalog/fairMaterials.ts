@@ -112,6 +112,8 @@ export const fairMaterials = {
     },
     weatherboard: { kind: 'standard', ...textures.weatherboard },
     slate: { kind: 'standard', textures: textures.slate, repeatMeters: [1.2, 1.2] },
+    /** The slates over the wings of an old building round its court, in the light of the open air. */
+    outerSlate: { kind: 'standard', textures: textures.slate, repeatMeters: [1.2, 1.2], outside: true },
     /** The dark oak of a timber-framed house front. */
     oakBeam: plain('#3b2d22', 0.85),
     fairRed: plain('#8a2c26', 0.75),

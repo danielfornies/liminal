@@ -218,7 +218,6 @@ export const paperDrift: Archetype = {
     courtSince: 21,
     build: (context) => {
         context.finishIn({ floor: 'strewnPaving' });
-        context.standFronts(14.4);
         context.standAlone();
         const court = courtOf(context);
         heapPaper(context, court);

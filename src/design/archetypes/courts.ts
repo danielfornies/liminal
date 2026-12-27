@@ -135,7 +135,6 @@ const cloisterGarth: Archetype = {
     build: (context) => {
         const { size, mesh } = context;
         context.finishIn({ floor: 'gothicFloor', wallLower: 'gothicStone', wallUpper: 'gothicStone' });
-        context.standFronts(15.5);
         context.standAlone();
         const court = courtOf(context);
         const { point, rect, first } = court;
@@ -174,7 +173,6 @@ const poolCourt: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'gardenFlags' });
-        context.standFronts(10.4);
         context.standAlone();
         const { rect, point, shared } = courtOf(context);
         const pool = rect([4.4, size - 1.7], [4.4, size - 1.7]);
@@ -222,7 +220,6 @@ const parterre: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'gravel' });
-        context.standFronts(10.8);
         context.standAlone();
         const court = courtOf(context);
         for (const [index, inset] of hedge.rings.entries()) plantRing(context, court, inset, index % 2 ? 'v' : 'u');
@@ -241,7 +238,6 @@ const courtPiece: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'rakedGravelLoose', wallLower: 'galleryWhite', wallUpper: 'galleryWhite' });
-        context.standFronts(7.6);
         context.standAlone();
         const { first, point, inward } = courtOf(context);
         if (first) {
@@ -265,7 +261,6 @@ const deskCourt: Archetype = {
     build: (context) => {
         const { size, mesh } = context;
         context.finishIn({ floor: 'concrete' });
-        context.standFronts(14.4);
         context.standAlone();
         const { rect, point, first } = courtOf(context);
         const lawn = rect([4.2, size], [4.2, size]);
@@ -352,7 +347,6 @@ const springCourt: Archetype = {
     build: (context) => {
         const { size, random } = context;
         context.finishIn({ floor: 'gardenFlags' });
-        context.standFronts(9.6);
         context.standAlone();
         const court = courtOf(context);
         const { first, point, inward } = court;

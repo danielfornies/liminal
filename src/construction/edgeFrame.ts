@@ -34,6 +34,12 @@ export const wallFacePoint = (side: Side, along: number, height: number, depth =
     }
 };
 
+/** The sides that meet the wall at each side, the one at its lower end first. */
+export const endSides = { n: ['w', 'e'], s: ['w', 'e'], w: ['n', 's'], e: ['n', 's'] } as const satisfies Record<
+    Side,
+    readonly [Side, Side]
+>;
+
 /** Points from the wall into the room. */
 export const wallFaceNormal = (side: Side): Vec3 => {
     switch (side) {

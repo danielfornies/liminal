@@ -57,7 +57,6 @@ export const openDeck: Archetype = {
     courtOf: ['parking'],
     build: (context) => {
         context.finishIn({ floor: 'wetAsphalt' });
-        context.standFronts(16.1);
         context.standAlone();
         const court = courtOf(context);
         paintBays(context, court);
@@ -122,7 +121,6 @@ export const clubYard: Archetype = {
     build: (context) => {
         const { size, mesh } = context;
         context.finishIn({ floor: 'wetAsphalt' });
-        context.standFronts(12);
         context.standAlone();
         const court = courtOf(context);
         const { point, first } = court;
