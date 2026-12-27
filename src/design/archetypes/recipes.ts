@@ -663,7 +663,7 @@ export type Trail = { side: Side; points: Vec2[] };
  * Where along an open side a way crosses it, the same from the chunks either side of it, so ways laid by
  * both meet at the border and run on as one.
  */
-export const crossingOf = (context: ChunkContext, side: Side): number =>
+export const crossingOf = (context: Pick<ChunkContext, 'info'>, side: Side): number =>
     crossingAlong(context.info.worldSeed, edgeKey(context.info.coordinates, side));
 
 /** Where along the open edge `key` a way crosses it. */

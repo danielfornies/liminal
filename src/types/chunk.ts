@@ -1,4 +1,4 @@
-import type { LandsEnd, SeaProfile } from '../design/coastLand';
+import type { LandsEnd, SeaProfile, Spur } from '../design/coastLand';
 import type { LampRow } from '../design/lampsOut';
 import type { LandForm } from '../design/landForm';
 import type { ShoreStyle } from '../design/shores';
@@ -93,7 +93,7 @@ export type CoastGround = {
     profile: SeaProfile;
     end: LandsEnd;
     outward: Vec2;
-    spur?: number;
+    spur?: Spur;
     level: number;
     offshore: readonly number[];
     wild: readonly number[];

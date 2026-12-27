@@ -3,6 +3,7 @@ import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
+import { swellAt } from '../shared/swell';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { oppositeSide, type Side, sides } from '../types/world';
@@ -12,13 +13,14 @@ import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarFront } from './elements/farFronts';
 import { drawFarmOutline } from './elements/farmFacades';
 import { drawFarTrees } from './elements/farTrees';
+import { drawFarSlides, drawFarWays, farWayConfig } from './elements/farWays';
 import { drawBorderOutline } from './elements/landBorders';
 import { drawLandWall, type FaceGrain } from './elements/landFace';
 import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
 import { plantCladding, plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { landWallOn } from './landCrest';
-import type { BoxFace, MeshBatcher } from './MeshBatcher';
+import { type BatchedGeometry, type BoxFace, MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow, buildLandOver } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
 import {
@@ -329,4 +331,33 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
     }
     drawFarTrees(owner, mesh);
     if (hangsInTheSky(info)) raiseSkyGallery(mesh, info, true);
+};
+
+const originOf = ({ coordinates }: ChunkInfo): Vec2 => [
+    coordinates.x * worldConfig.chunkSize,
+    coordinates.z * worldConfig.chunkSize,
+];
+
+/** The surfaces of a chunk's rough likeness: see {@link drawStandIn}. */
+export const standInOf = (info: ChunkInfo): BatchedGeometry[] => {
+    const mesh = new MeshBatcher(originOf(info));
+    drawStandIn(info, mesh);
+    return mesh.entries();
+};
+
+/**
+ * The surfaces of the ways over the clouds in a chunk as they are seen from far off. The long slope they lie on lifts each
+ * corner where it is, with no face cut along the slope's creases as a built room's are: what is drawn here is in short pieces.
+ */
+export const farWaysOf = (info: ChunkInfo): BatchedGeometry[] => {
+    const [ways, slides] = [drawFarWays, drawFarSlides].map((draw) => {
+        const mesh = new MeshBatcher(originOf(info), farWayConfig.detail);
+        draw(info, mesh);
+        return mesh.entries();
+    });
+    if (info.swell)
+        for (const { positions } of ways)
+            for (let at = 0; at < positions.length; at += 3)
+                positions[at + 1] += swellAt(info.swell, [positions[at], positions[at + 2]]);
+    return [...ways, ...slides];
 };

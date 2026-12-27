@@ -19,7 +19,7 @@ const heap = { apart: 1.6, radius: [1.2, 2.5], down: [0, 0.35, 0.75, 1.15] } as 
 const lineThrough = (context: ChunkContext, apart: number, beyond = 0): Vec2[] => {
     const { info, origin, size } = context;
     const coast = info.ground?.coast;
-    if (coast?.spur === undefined) return [];
+    if (!coast?.spur) return [];
 
     const { spur, outward } = coast;
     const middle = (origin[0] + size / 2) * outward[0] + (origin[1] + size / 2) * outward[1];
@@ -30,7 +30,7 @@ const lineThrough = (context: ChunkContext, apart: number, beyond = 0): Vec2[] =
     }).filter((at) => {
         const out = outFrom(context.terrain, at);
         const isInside = Math.min(...at) >= -beyond && Math.max(...at) < size + beyond;
-        return isInside && out !== undefined && out < coastConfig.spur.until;
+        return isInside && out !== undefined && out < spur.until;
     });
 };
 

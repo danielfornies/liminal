@@ -1,20 +1,17 @@
 import { BufferAttribute, BufferGeometry, type InterleavedBufferAttribute, Mesh, type Scene } from 'three';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { standInLayer } from '../construction/buildChunk';
-import { type BatchedGeometry, MeshBatcher } from '../construction/MeshBatcher';
-import { drawStandIn } from '../construction/standIn';
+import type { BatchedGeometry } from '../construction/MeshBatcher';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
-import type { SharedUniforms } from '../materials/sharedUniforms';
-import { createStandInMaterial } from '../materials/standInMaterial';
 import { arrivalConfig } from '../rendering/Arrivals';
 import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
 import type { ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
-import { chunkAt, chunkKey } from './chunkKeys';
+import { chunkAt, chunkKey, metersToChunk } from './chunkKeys';
 
 /**
  * How the ring of stand-ins behaves. A stand-in dissolves away over `dissolveSeconds` once its chunk is
@@ -24,9 +21,6 @@ import { chunkAt, chunkKey } from './chunkKeys';
  * matched by eye against the chunks they stand in for.
  */
 export const standInRingConfig = { dissolveSeconds: 1.2, lamplight: 0.5, sink: 0.08 } as const;
-
-/** Stand-ins are drawn together, one draw for each square of this many chunks a side. */
-const sectorChunks = 4;
 
 /** A stand-in's surfaces, placed in its sector and ready to merge with the others there. */
 type StandInSurfaces = {
@@ -69,18 +63,28 @@ export type StandInWorld = {
     isEased: () => boolean;
 };
 
-/** How many metres the nearest of a chunk is from a point on the floor plane. */
-const metresTo = ([x, z]: Vec2, chunk: ChunkCoordinates): number => {
-    const size = worldConfig.chunkSize;
-    const beside = (at: number, from: number) => Math.max(from - at, 0, at - from - size);
-    return Math.hypot(beside(x, chunk.x * size), beside(z, chunk.z * size));
+/** What a ring of stand-ins is made of. */
+export type StandInKind = {
+    /** Chunks from the player the ring reaches, from the quality preset. */
+    radius: number;
+    /** Its stand-ins are drawn together, one draw for each square of this many chunks a side. */
+    sectorChunks: number;
+    draw: (info: ChunkInfo) => BatchedGeometry[];
+    /** Whether a chunk has a stand-in in this ring, asked once as it comes within reach; every one has without it. */
+    includes?: (coordinates: ChunkCoordinates) => boolean;
+    material: MeshBasicNodeMaterial;
+    /** Whether it reaches past the far plane of the view, so its meshes are never left out as too far off. */
+    isPastFarPlane?: boolean;
+    renderOrder?: number;
+    /** Compiles what draws a mesh, for a ring that may have nothing to draw until long after the world is built. */
+    warm?: (mesh: Mesh) => Promise<void>;
 };
 
-/** A stand-in drawn and waiting on the textures it takes its colours from. */
-type HeldStandIn = { info: ChunkInfo; batches: BatchedGeometry[] };
+/** A stand-in on its way in: planned, and then drawn too, waiting on the textures it takes its colours from. */
+type HeldStandIn = { info: ChunkInfo; batches?: BatchedGeometry[] };
 
 /**
- * Keeps a stand-in (`construction/standIn.ts`) for every chunk within `radius` chunks of the player that is
+ * Keeps a stand-in for every chunk of its kind within `radius` chunks of the player that is
  * not built, so the world goes on past the built chunks into the haze. It reads the plan without
  * committing anything, so a place seen from afar is still decided only when it is built. A stand-in whose
  * materials' textures are still baking is held back until they are, since its colours come from them.
@@ -90,21 +94,34 @@ type HeldStandIn = { info: ChunkInfo; batches: BatchedGeometry[] };
 export class StandInRing {
     private readonly standIns = new Map<string, StandIn>();
     private readonly sectors = new Map<string, Sector>();
-    /** Stand-ins drawn and waiting on their textures, by chunk key. */
+    /** Stand-ins planned or drawn that do not stand yet, by chunk key. */
     private readonly held = new Map<string, HeldStandIn>();
-    private readonly material: MeshBasicNodeMaterial;
     /** Counts every stand-in there at once, so others can tell when the scene changed at a stroke. */
     private strokes = 0;
+    /** Every chunk within reach of the one at the origin, nearest first. */
+    private readonly steps: readonly ChunkCoordinates[];
+    /** The chunks in reach that have a stand-in here, nearest first, and what each in reach answered, round one chunk. */
+    private reach: { key: string; chunks: ChunkCoordinates[]; answers: Map<string, boolean> } = {
+        key: '',
+        chunks: [],
+        answers: new Map(),
+    };
+    /** Whether what draws the ring is compiled, so showing it does not stall a frame. */
+    private isWarm: 'cold' | 'warming' | 'ready';
 
     constructor(
         private readonly scene: Scene,
         private readonly world: StandInWorld,
         private readonly library: MaterialLibrary,
-        shared: SharedUniforms,
-        /** Chunks from the player the ring reaches, from the quality preset. */
-        private readonly radius: number,
+        private readonly kind: StandInKind,
     ) {
-        this.material = createStandInMaterial(shared, { reachMeters: radius * worldConfig.chunkSize });
+        this.isWarm = kind.warm ? 'cold' : 'ready';
+        const { radius } = kind;
+        const along = Array.from({ length: 2 * radius + 1 }, (_, index) => index - radius);
+        this.steps = along
+            .flatMap((x) => along.map((z) => ({ x, z })))
+            .filter(({ x, z }) => Math.hypot(x, z) <= radius + 0.5)
+            .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
     }
 
     get version(): number {
@@ -117,36 +134,52 @@ export class StandInRing {
      */
     update(position: Vec2, deltaSeconds: number, budgetMilliseconds: number): void {
         const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
-        const { radius } = this;
+        const { radius } = this.kind;
         const missing: ChunkCoordinates[] = [];
-        for (let dx = -radius; dx <= radius; dx++) {
-            for (let dz = -radius; dz <= radius; dz++) {
-                if (Math.hypot(dx, dz) > radius + 0.5) continue;
-
-                const coordinates = { x: center.x + dx, z: center.z + dz };
-                const standIn = this.standIns.get(chunkKey(coordinates));
-                const isUnwanted = this.world.isBuilt(coordinates) || this.world.isGone(coordinates);
-                if (standIn) standIn.leaving = isUnwanted;
-                else if (!isUnwanted) missing.push(coordinates);
-            }
+        for (const coordinates of this.chunksRound(center)) {
+            const standIn = this.standIns.get(chunkKey(coordinates));
+            const isUnwanted = this.world.isBuilt(coordinates) || this.world.isGone(coordinates);
+            if (standIn) standIn.leaving = isUnwanted;
+            else if (!isUnwanted) missing.push(coordinates);
         }
         const distance = ({ x, z }: ChunkCoordinates) => Math.hypot(x - center.x, z - center.z);
         const isEased = this.world.isEased();
         const atStroke = (coordinates: ChunkCoordinates) =>
-            isEased && metresTo(position, coordinates) >= arrivalConfig.far[1];
+            isEased && metersToChunk(position, coordinates) >= arrivalConfig.far[1];
         this.dissolve(deltaSeconds, atStroke, (coordinates) => distance(coordinates) > radius + 1.5);
-        missing.sort((a, b) => distance(a) - distance(b));
         const instant = !Number.isFinite(budgetMilliseconds);
+        if (instant) this.isWarm = 'ready';
         const deadline = performance.now() + budgetMilliseconds;
         for (const coordinates of missing) {
             if (performance.now() > deadline) break;
 
-            const isNear = distance(coordinates) <= worldConfig.loadRadius + 2;
-            const presence = instant || isNear || atStroke(coordinates) ? 1 : 0;
-            this.add(coordinates, presence);
+            const isAtOnce = instant || distance(coordinates) <= worldConfig.loadRadius + 2;
+            this.add(coordinates, isAtOnce || atStroke(coordinates) ? 1 : 0, !isAtOnce);
         }
         this.release(missing);
         for (const sector of this.sectors.values()) this.redraw(sector);
+    }
+
+    /** The chunks within reach of `center` that have a stand-in in this ring, nearest first. */
+    private chunksRound(center: ChunkCoordinates): readonly ChunkCoordinates[] {
+        const key = chunkKey(center);
+        if (this.reach.key === key) return this.reach.chunks;
+
+        const { includes } = this.kind;
+        const known = this.reach.answers;
+        const answers = new Map<string, boolean>();
+        const chunks = this.steps
+            .map(({ x, z }) => ({ x: center.x + x, z: center.z + z }))
+            .filter((coordinates) => {
+                if (!includes) return true;
+
+                const at = chunkKey(coordinates);
+                const answer = known.get(at) ?? includes(coordinates);
+                answers.set(at, answer);
+                return answer;
+            });
+        this.reach = { key, chunks, answers };
+        return chunks;
     }
 
     /** Dissolves each stand-in a step in or out, or all of it `atStroke`, and drops those gone or `beyondReach`. */
@@ -171,11 +204,25 @@ export class StandInRing {
         for (const key of this.held.keys()) if (!wanted.has(key)) this.held.delete(key);
     }
 
-    private add(coordinates: ChunkCoordinates, presence: number): void {
+    /**
+     * Takes the stand-in of a chunk all the way: planned, drawn, and set in its sector. Where it `isSpread` it goes only a
+     * step further, since far off nothing is missed for a few frames.
+     */
+    private add(coordinates: ChunkCoordinates, presence: number, isSpread: boolean): void {
         const key = chunkKey(coordinates);
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [coordinates.x * size, coordinates.z * size];
-        const { info, batches } = this.held.get(key) ?? this.draw(coordinates, origin);
+        const held = this.held.get(key);
+        const info = held?.info ?? this.world.plannedInfo(coordinates);
+        if (!held && isSpread) {
+            this.held.set(key, { info });
+            return;
+        }
+        const batches = held?.batches ?? this.kind.draw(info);
+        if (!held?.batches && isSpread) {
+            this.held.set(key, { info, batches });
+            return;
+        }
         if (!this.library.prepare(batches.map((batch) => batch.slot.material))) {
             this.held.set(key, { info, batches });
             return;
@@ -195,17 +242,11 @@ export class StandInRing {
         this.standIns.set(key, standIn);
     }
 
-    private draw(coordinates: ChunkCoordinates, origin: Vec2): HeldStandIn {
-        const info = this.world.plannedInfo(coordinates);
-        const batcher = new MeshBatcher(origin);
-        drawStandIn(info, batcher);
-        return { info, batches: batcher.entries() };
-    }
-
     private remove(key: string): void {
         const standIn = this.standIns.get(key);
         if (!standIn) return;
 
+        if (standIn.presence > 0) this.strokes++;
         standIn.sector.members.delete(standIn);
         standIn.sector.changed = true;
         this.standIns.delete(key);
@@ -213,6 +254,7 @@ export class StandInRing {
 
     /** The sector a chunk's stand-in belongs to, made the first time one is needed there. */
     private sectorOf({ x, z }: ChunkCoordinates): Sector {
+        const { sectorChunks } = this.kind;
         const corner = { x: Math.floor(x / sectorChunks), z: Math.floor(z / sectorChunks) };
         const key = chunkKey(corner);
         const existing = this.sectors.get(key);
@@ -253,13 +295,31 @@ export class StandInRing {
             this.sectors.delete(sector.key);
             return;
         }
-        const mesh = new Mesh(mergedGeometry(sector), this.material);
+        const { material, isPastFarPlane, renderOrder } = this.kind;
+        const mesh = new Mesh(mergedGeometry(sector), material);
         mesh.position.set(sector.origin[0], 0, sector.origin[1]);
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
         mesh.layers.set(standInLayer);
+        mesh.frustumCulled = !isPastFarPlane;
+        mesh.renderOrder = renderOrder ?? 0;
         this.scene.add(mesh);
         sector.mesh = mesh;
+        this.show(mesh);
+    }
+
+    /** Shows a mesh once what draws the ring is compiled. */
+    private show(mesh: Mesh): void {
+        mesh.visible = this.isWarm === 'ready';
+        const { warm } = this.kind;
+        if (!warm || this.isWarm !== 'cold') return;
+
+        this.isWarm = 'warming';
+        void warm(mesh).then(() => {
+            this.isWarm = 'ready';
+            for (const { mesh: waiting } of this.sectors.values()) if (waiting) waiting.visible = true;
+            this.strokes++;
+        });
     }
 }
 

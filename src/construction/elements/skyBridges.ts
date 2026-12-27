@@ -10,14 +10,20 @@ import { type GuardOptions, polar } from './organic';
  * ever in the way; and every kind crosses the border between two rooms at one height, so it runs on unbroken.
  */
 
-/** A stretch of a way within a room: its middle line, half its width, and whether anything may stand beside or over a point of it. */
-export type BridgeRun = { path: readonly Vec2[]; half: number; isFree: (point: Vec2) => boolean };
+/**
+ * A stretch of a way within a room: its middle line, half its width, and whether anything may stand beside or over a point
+ * of it. One seen only from afar is drawn in long steps, without what is too fine to see from there.
+ */
+export type BridgeRun = { path: readonly Vec2[]; half: number; isFree: (point: Vec2) => boolean; isFar?: boolean };
 
-type Bridge = {
+/** What a bridge is drawn into, and drawn by. */
+type BridgeSite = Pick<ChunkContext, 'mesh' | 'random'>;
+
+export type Bridge = {
     /** Whether the deck is of glass, in panes. Otherwise it is of stone. */
     glazed: boolean;
     guard: GuardOptions;
-    build: (context: ChunkContext, run: Laid) => void;
+    build: (site: BridgeSite, run: Laid) => void;
 };
 
 /** A run measured out: how long it is, and the point `s` metres along it, `across` to its right, `up` from its deck. */
@@ -26,7 +32,14 @@ type Laid = BridgeRun & {
     at: (s: number, across: number, up: number) => Vec3;
     /** Whether anything may stand by the way `s` metres along it. */
     freeAt: (s: number) => boolean;
+    /** Even steps along it from end to end, each about `step` long, or longer from afar. */
+    steps: (step: number) => number[];
+    /** Of the points something bends through, those it is drawn through. */
+    bend: (points: readonly Vec3[]) => readonly Vec3[];
 };
+
+/** How much longer the steps of a bridge seen from afar are. */
+const farStep = 3;
 
 const layOut = (run: BridgeRun): Laid => {
     const reached = run.path.reduce<number[]>(
@@ -55,6 +68,9 @@ const layOut = (run: BridgeRun): Laid => {
             return [x, up, z];
         },
         freeAt: (s) => run.isFree(placeAt(s).point),
+        steps: (step) => stepsAlong(length, run.isFar ? step * farStep : step),
+        bend: (points) =>
+            run.isFar ? points.filter((_, index) => index % 2 === 0 || index === points.length - 1) : points,
     };
 };
 
@@ -73,7 +89,7 @@ const { PI } = Math;
 
 /** A bar bent through `points`, its radius running from `radii[0]` to `radii[1]` along it. */
 const addBentBar = (
-    { mesh }: ChunkContext,
+    { mesh }: BridgeSite,
     material: MaterialKey,
     points: readonly Vec3[],
     [from, to]: Vec2,
@@ -95,7 +111,7 @@ const lostInCloud = 90;
  */
 const arcade =
     (material: MaterialKey, pointed: boolean) =>
-    (context: ChunkContext, run: Laid): void => {
+    (context: BridgeSite, run: Laid): void => {
         const { mesh } = context;
         const { length, at } = run;
         const [crown, pier, side] = [1.1, 0.8, run.half + 0.12];
@@ -108,10 +124,14 @@ const arcade =
             const drop = pointed ? 1 - Math.sqrt(1 - share ** 1.6) + share * 0.35 : 1 - Math.sqrt(1 - share ** 2);
             return -crown - rise * Math.min(1, drop);
         };
-        const outline = stepsAlong(length, 0.45).map((s) => {
-            const off = Math.min(...piers.map((middle) => Math.abs(s - middle))) - pier;
-            return { s, low: off <= 0 ? -crown - rise : soffit(reach - off) };
-        });
+        // Long steps would miss the feet of the arches, which stand on the edges of the piers.
+        const feet = run.isFar ? piers.flatMap((middle) => [middle - pier, middle + pier]) : [];
+        const outline = [...run.steps(0.45), ...feet]
+            .sort((a, b) => a - b)
+            .map((s) => {
+                const off = Math.min(...piers.map((middle) => Math.abs(s - middle))) - pier;
+                return { s, low: off <= 0 ? -crown - rise : soffit(reach - off) };
+            });
         for (const hand of [1, -1]) {
             const out = at(0, hand, 0).map((value, axis) => value - at(0, 0, 0)[axis]) as Vec3;
             mesh.strip(
@@ -140,7 +160,7 @@ const arcade =
  */
 const suspended =
     (mast: MaterialKey, cable: MaterialKey, sharp: boolean) =>
-    (context: ChunkContext, run: Laid): void => {
+    (context: BridgeSite, run: Laid): void => {
         const { mesh } = context;
         const { length, at } = run;
         const middle = length / 2;
@@ -158,10 +178,10 @@ const suspended =
             const top = at(middle, hand * (out + lean), head + (sharp ? 2.5 : 0.6));
             mesh.taperedTube(mast, foot, deck, [0.5, 0.34], sharp ? 4 : 12);
             mesh.taperedTube(mast, deck, top, sharp ? [0.34, 0.01] : [0.34, 0.16], sharp ? 4 : 12);
-            const along = stepsAlong(length, 0.9);
+            const along = run.steps(0.9);
             const points = along.map((s) => at(s, hand * outAt(s), heightAt(s)));
             addBentBar(context, cable, points, [0.045, 0.045], 6);
-            for (const s of along.slice(1, -1))
+            for (const s of run.isFar ? [] : along.slice(1, -1))
                 if (Math.abs(s - middle) > 0.6)
                     mesh.tube(
                         cable,
@@ -182,7 +202,7 @@ const suspended =
 /** A nave with no walls: pointed ribs over the way, one after another, joined along their crowns and at their springing. */
 const nave =
     (rib: MaterialKey, ridge: MaterialKey, broken: boolean) =>
-    (context: ChunkContext, run: Laid): void => {
+    (context: BridgeSite, run: Laid): void => {
         const { random } = context;
         const { length, at } = run;
         const [out, spring, apex] = [run.half + 0.3, 2.7, 6.1];
@@ -200,9 +220,9 @@ const nave =
                 const whole = arch(s, hand);
                 // Over hell on earth some have broken off short, and end in the air.
                 const kept = broken && random.chance(0.45) ? whole.slice(0, random.integer(3, 6)) : whole;
-                addBentBar(context, rib, kept, kept.length < whole.length ? [0.11, 0.03] : [0.11, 0.08], 8);
+                addBentBar(context, rib, run.bend(kept), kept.length < whole.length ? [0.11, 0.03] : [0.11, 0.08], 8);
             }
-        const line = stepsAlong(length, 1.6).filter((s) => run.freeAt(s));
+        const line = run.steps(1.6).filter((s) => run.freeAt(s));
         if (line.length < 2) return;
 
         if (!broken)
@@ -226,8 +246,9 @@ const nave =
 /** Nothing but the deck and one deep keel under it, thin as a blade: a fish's belly in heaven, a knife over hell on earth. */
 const keeled =
     (material: MaterialKey, deepest: number) =>
-    ({ mesh }: ChunkContext, { length, at, half }: Laid): void => {
-        const steps = stepsAlong(length, 0.8);
+    ({ mesh }: BridgeSite, run: Laid): void => {
+        const { length, at, half } = run;
+        const steps = run.steps(0.8);
         const keel = steps.map((s) =>
             at(s, 0, -0.35 - deepest * (0.12 + 0.88 * Math.max(0, Math.sin((PI * s) / length)) ** 1.2)),
         );
@@ -241,12 +262,16 @@ const keeled =
 /** Columns to either side carrying a long beam, open to the sky between: a walk through a temple that is only its outline. */
 const colonnade =
     (material: MaterialKey) =>
-    (context: ChunkContext, run: Laid): void => {
+    (context: BridgeSite, run: Laid): void => {
         const { mesh } = context;
         const { length, at } = run;
         const [out, top] = [run.half + 0.42, 4.3];
         for (const s of bayMiddles(length, 3.6).filter((each) => run.freeAt(each)))
             for (const hand of [1, -1]) {
+                if (run.isFar) {
+                    mesh.taperedTube(material, at(s, hand * out, -1.5), at(s, hand * out, top), [0.2, 0.24], 8);
+                    continue;
+                }
                 const [x, , z] = at(s, hand * out, 0);
                 mesh.lathe(
                     material,
@@ -265,7 +290,7 @@ const colonnade =
                     14,
                 );
             }
-        const line = stepsAlong(length, 1.2).filter((s) => run.freeAt(s));
+        const line = run.steps(1.2).filter((s) => run.freeAt(s));
         if (line.length < 2) return;
 
         for (const hand of [1, -1]) {
@@ -287,7 +312,7 @@ const colonnade =
  */
 const ribcage =
     (material: MaterialKey) =>
-    (context: ChunkContext, run: Laid): void => {
+    (context: BridgeSite, run: Laid): void => {
         const { mesh } = context;
         const { length, at, half } = run;
         /** Across the way and up, from the spine out and round to a rib's end. */
@@ -319,7 +344,7 @@ const ribcage =
                 addBentBar(
                     context,
                     material,
-                    kept.map(([across, up], step) => at(s + step * 0.07, hand * across, up)),
+                    run.bend(kept.map(([across, up], step) => at(s + step * 0.07, hand * across, up))),
                     [0.17, 0.012],
                     6,
                 );
@@ -346,8 +371,12 @@ export const skyBridges = {
     ],
 } as const satisfies Record<string, readonly Bridge[]>;
 
-/** Builds `bridge` along `run`, for looking at only: the rails stop everyone short of it. */
-export const buildBridge = (context: ChunkContext, bridge: Bridge, run: BridgeRun): void => {
+/** Draws `bridge` along `run`, unless that is too short to be carried by anything. */
+export const drawBridge = (site: BridgeSite, bridge: Bridge, run: BridgeRun): void => {
     const laid = layOut(run);
-    if (laid.length > 1.5) context.outOfReach(() => bridge.build(context, laid));
+    if (laid.length > 1.5) bridge.build(site, laid);
 };
+
+/** Builds `bridge` along `run`, for looking at only: the rails stop everyone short of it. */
+export const buildBridge = (context: ChunkContext, bridge: Bridge, run: BridgeRun): void =>
+    context.outOfReach(() => drawBridge(context, bridge, run));

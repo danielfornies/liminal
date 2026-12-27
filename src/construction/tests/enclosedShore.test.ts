@@ -1,5 +1,6 @@
 import { middleOf } from '../../design/coast';
-import { alongShore, coastConfig, onSpur } from '../../design/coastLand';
+import { alongShore, coastConfig, onSpur, type Spur } from '../../design/coastLand';
+import { waveEbb, waveSpan } from '../../design/greatWave';
 import { worldConfig } from '../../design/worldConfig';
 import type { Vec2 } from '../../types/geometry';
 import { type ChunkCoordinates, sides } from '../../types/world';
@@ -31,16 +32,21 @@ const roomsBeside = (layout: WorldLayout, bay: number): { chunk: ChunkCoordinate
 const bayOfKind = (layout: WorldLayout, kind: string): number =>
     layout.journey?.bays?.kinds.findIndex((each) => each === kind) ?? -1;
 
+/** A chunk of the sea beside a bay of the walk, and the spur across its shore, if there is one. */
+const shoreBy = (layout: WorldLayout, bay: number): { shore?: ChunkCoordinates; spur?: Spur } => {
+    const shore = roomsBeside(layout, bay)
+        .flatMap(({ chunk }) => sides.map((side) => neighborOf(chunk, side)))
+        .find((chunk) => layout.isSea(chunk));
+    return { shore, spur: shore && layout.commitInfo(shore).ground?.coast?.spur };
+};
+
 /** The spur across the first shore of a walk that has one: where it lies, the rooms beside that shore, and those it stands in. */
 const spurOf = (seed: number) => {
     const layout = new WorldLayout(seed, emptySave());
     const outward = layout.outToSea;
     const rooms = roomsBeside(layout, bayOfKind(layout, 'cutOff'));
-    const shore = rooms
-        .flatMap(({ chunk }) => sides.map((side) => neighborOf(chunk, side)))
-        .find((chunk) => layout.isSea(chunk));
-    const spur = shore && layout.commitInfo(shore).ground?.coast?.spur;
-    if (!shore || spur === undefined) throw new Error(`no spur in ${seed}`);
+    const { shore, spur } = shoreBy(layout, bayOfKind(layout, 'cutOff'));
+    if (!shore || !spur) throw new Error(`no spur in ${seed}`);
 
     const [x, z] = middleOf(shore);
     const start = x * outward[0] + z * outward[1];
@@ -53,10 +59,10 @@ const spurOf = (seed: number) => {
 };
 
 /**
- * What lies on either side of a spur in one of its rooms: whether there is a shore on both, whether its tip and the bed
- * past it are there too, and whether anyone can walk from the one side to the other.
+ * What lies on either side of a spur in one of its rooms: whether there is ground on both, whether the bed past its tip is
+ * there too, whether anyone can walk from the one side to the other, and whether each side there is leads out past the tip.
  */
-const sidesOfSpur = (layout: WorldLayout, spur: number, chunk: ChunkCoordinates) => {
+const sidesOfSpur = (layout: WorldLayout, spur: Spur, chunk: ChunkCoordinates) => {
     const graph = walkGraph(build(layout.commitInfo(chunk)));
     const level = layout.seaLevelNear(chunk) ?? 0;
     const outward = layout.outToSea;
@@ -67,17 +73,24 @@ const sidesOfSpur = (layout: WorldLayout, spur: number, chunk: ChunkCoordinates)
         const past = alongShore(at, outward) - alongShore(line, outward);
         return { index, ground, past, out: layout.seaAt(at, level).out };
     });
-    const { until, half, side } = coastConfig.spur;
+    const { half, side } = coastConfig.spur;
+    const { until } = spur;
     const beside = cells.filter(({ out, past }) => out < until - 4 && Math.abs(past) > half + side + 0.6);
     const [near, far] = [beside.filter(({ past }) => past < 0), beside.filter(({ past }) => past > 0)];
-    const reached = flood(
-        graph,
-        near.map(({ index, ground }) => [index, ground]),
-    );
+    const beyond = cells.filter(({ out }) => out > until + 0.5);
+    const reaches = (from: typeof cells, to: typeof cells): boolean => {
+        const reached = flood(
+            graph,
+            from.map(({ index, ground }) => [index, ground]),
+        );
+        return to.some(({ index }) => graph.surfaces[index].some((surface) => reached.has(surface)));
+    };
+    const held = [near, far].filter((cellsBeside) => cellsBeside.length > 0);
     return {
-        ashore: near.length > 0 && far.length > 0,
-        hasTip: cells.some(({ out }) => out > until),
-        isCrossed: far.some(({ index }) => graph.surfaces[index].some((surface) => reached.has(surface))),
+        ashore: held.length === 2,
+        hasTip: beyond.length > 0,
+        isCrossed: reaches(near, far),
+        isRounded: held.length > 0 && beyond.length > 0 && held.every((cellsBeside) => reaches(cellsBeside, beyond)),
     };
 };
 
@@ -95,7 +108,7 @@ describe('the shores that shut the walk in', () => {
     test('no room of the walk leads down to the shore beside a spur', () => {
         for (const { layout, spur, rooms } of cutOff)
             for (const { chunk, ways } of rooms) {
-                const off = Math.abs(alongShore(middleOf(chunk), layout.outToSea) - spur);
+                const off = Math.abs(alongShore(middleOf(chunk), layout.outToSea) - spur.along);
                 if (off < size) expect(ways).toBe(0);
             }
     });
@@ -105,16 +118,43 @@ describe('the shores that shut the walk in', () => {
         for (const { seed, layout, spur, held } of cutOff) {
             expect(held.length).toBeGreaterThan(2);
             for (const chunk of held) {
-                const { ashore, hasTip, isCrossed } = sidesOfSpur(layout, spur, chunk);
-                if (!ashore) continue;
-                if (hasTip) rounded += isCrossed ? 1 : 0;
-                else {
-                    barred++;
-                    expect(isCrossed, `seed ${seed} at ${chunk.x},${chunk.z}`).toBe(false);
-                }
+                const { ashore, hasTip, isCrossed, isRounded } = sidesOfSpur(layout, spur, chunk);
+                if (isRounded) rounded++;
+                if (!ashore || hasTip) continue;
+
+                barred++;
+                expect(isCrossed, `seed ${seed} at ${chunk.x},${chunk.z}`).toBe(false);
             }
         }
         expect(barred).toBeGreaterThan(3);
         expect(rounded).toBeGreaterThan(0);
+    });
+
+    test('nobody rounds a spur but under water, however far the tide has drawn out before the wave', () => {
+        for (const { seed, layout } of cutOff) {
+            const { bays, kinds } = layout.journey?.bays ?? { bays: [], kinds: [] };
+            for (const bay of kinds.keys()) {
+                if (kinds[bay] !== 'cutOff') continue;
+
+                const { shore, spur } = shoreBy(layout, bay);
+                if (!shore || !spur) throw new Error(`no spur in ${seed} at bay ${bay}`);
+
+                const [x, z] = middleOf(shore);
+                const outward = layout.outToSea;
+                const start = x * outward[0] + z * outward[1];
+                const level = layout.seaLevelNear(shore) ?? 0;
+                const [, nearest] = waveSpan({ bays }, bay, true);
+                const pastTip = Array.from({ length: 160 }, (_, metres) => onSpur(spur, outward, start + metres))
+                    .filter((at) => layout.isSea(chunkAt(...at, size)))
+                    .map((at) => layout.seaAt(at, level))
+                    .filter(({ out }) => out > spur.until && out < spur.until + 12);
+                for (const { depth } of pastTip) expect(depth - waveEbb(nearest)).toBeGreaterThan(2);
+            }
+        }
+    });
+
+    test('a dream planned before the tide had a say in it keeps its spurs as they are', () => {
+        const layout = new WorldLayout(seeds[0], { ...emptySave(), journey: 30 });
+        expect(shoreBy(layout, bayOfKind(layout, 'cutOff')).spur?.until).toBe(coastConfig.spur.until);
     });
 });

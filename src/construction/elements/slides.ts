@@ -3,7 +3,7 @@ import { clippedTo, distanceBetween, shareWithin } from '../../shared/geometry';
 import { minus } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { signedArea } from '../MeshBatcher';
+import { type MeshBatcher, signedArea } from '../MeshBatcher';
 import { polar } from './organic';
 
 export type SlideOptions = {
@@ -95,6 +95,35 @@ const stretchWithin = ({ top, heading, length, within }: SlideOptions): Vec2 | u
  * from walking through.
  */
 export const addSlide = (context: ChunkContext, options: SlideOptions): void => {
+    const { top, heading, length, from, to, width } = options;
+    const across = heading + Math.PI / 2;
+    const { wall } = slideBuild;
+    const half = width / 2;
+    const heightAt = (along: number): number => from + ((to - from) * along) / length;
+    const corner = (along: number, side: number): Vec3 => {
+        const [x, z] = polar(polar(top, heading, along), across, side);
+        return [x, heightAt(along), z];
+    };
+    addBedFloor(
+        context,
+        [corner(0, half), corner(length, half), corner(length, -half), corner(0, -half)],
+        options.within,
+    );
+    drawSlide(context.mesh, options);
+    const stretch = stretchWithin(options);
+    if (!stretch) return;
+
+    for (const sign of [1, -1])
+        addRimCollider(
+            context,
+            (along) => polar(polar(top, heading, along), across, sign * (half + wall / 2)),
+            stretch,
+            heightAt,
+        );
+};
+
+/** The bed, the walls and the underside of a slide, for looking at only. */
+export const drawSlide = (mesh: MeshBatcher, options: SlideOptions): void => {
     const { top, heading, length, from, to, width, material } = options;
     const sides = options.sideMaterial ?? material;
     const { bed, wall, rim } = slideBuild;
@@ -110,11 +139,10 @@ export const addSlide = (context: ChunkContext, options: SlideOptions): void => 
     const face = (key: MaterialKey, corners: [Vec3, Vec3, Vec3, Vec3], outward: Vec3) => {
         const normal = normalOf(corners[0], corners[1], corners[2]);
         const agrees = normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] >= 0;
-        context.mesh.quad(key, corners, agrees ? normal : scaled(normal, -1));
+        mesh.quad(key, corners, agrees ? normal : scaled(normal, -1));
     };
     const half = width / 2;
     const outer = half + wall;
-    addBedFloor(context, [at(0, half, 0), at(length, half, 0), at(length, -half, 0), at(0, -half, 0)], options.within);
     const stretch = stretchWithin(options);
     if (!stretch) return;
 
@@ -151,7 +179,5 @@ export const addSlide = (context: ChunkContext, options: SlideOptions): void => 
                 scaled(ahead, facing),
             );
         }
-        const line = (along: number) => polar(polar(top, heading, along), across, sign * (half + wall / 2));
-        addRimCollider(context, line, stretch, (along) => at(along, 0, 0)[1]);
     }
 };

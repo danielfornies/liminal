@@ -31,6 +31,8 @@ export type QualityPreset = {
      * after a reload.
      */
     standInRadius: number;
+    /** Chunks from the player the ways over the clouds are drawn out to, past everything else. */
+    farWayRadius: number;
     /** Texels across the pools' simulated water round the player, 6 cm each. Applies after a reload. */
     waterTexels: number;
     /** Steps each ray takes through a sea of cloud (see `CloudSea`). Applies after a reload. */
@@ -63,6 +65,7 @@ export const qualityPresets = {
         textureDetail: 1.5,
         particles: 1,
         standInRadius: 7,
+        farWayRadius: 16,
         waterTexels: 256,
         cloudSteps: 72,
         shaftSteps: 20,
@@ -82,6 +85,7 @@ export const qualityPresets = {
         textureDetail: 1,
         particles: 0.75,
         standInRadius: 6,
+        farWayRadius: 14,
         waterTexels: 256,
         cloudSteps: 48,
         shaftSteps: 16,
@@ -101,6 +105,7 @@ export const qualityPresets = {
         textureDetail: 1,
         particles: 0.5,
         standInRadius: 5,
+        farWayRadius: 11,
         waterTexels: 192,
         cloudSteps: 28,
         shaftSteps: 10,
