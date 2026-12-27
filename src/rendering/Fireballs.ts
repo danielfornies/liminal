@@ -28,6 +28,7 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 import { clamp, dampFactor } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
+import { farPlane } from './farPlane';
 import { skyAir } from './skyAir';
 
 /** How the fire comes down out of the blood-red aurora. Metres are those of the sky, far past anything drawn. */
@@ -55,7 +56,7 @@ export const fireballConfig = {
      */
     gathers: { after: 50, over: 170, leaves: 4 },
     /** Metres from the eye they are drawn at: inside the far plane, behind everything solid. */
-    drawnAt: 130,
+    drawnAt: farPlane * 0.93,
 } as const;
 
 /**

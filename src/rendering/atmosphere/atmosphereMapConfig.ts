@@ -3,7 +3,7 @@ import { worldConfig } from '../../design/worldConfig';
 export const atmosphereMapConfig = {
     /** One texel per metre, so walls between unlike places stay sharp. */
     texelMeters: 1,
-    /** Chunks covered either side of the player's: past the far plane. */
+    /** Chunks covered either side of the player's. What stands further off is seen in the air of the last of them. */
     radiusChunks: 8,
     /** Haze thins above head height by this fraction per metre, so the sky shows overhead. */
     hazeFalloffPerMeter: 1 / 22,

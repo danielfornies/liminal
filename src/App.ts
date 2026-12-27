@@ -81,6 +81,7 @@ import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/D
 import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
+import { farPlane } from './rendering/farPlane';
 import { farWayLook } from './rendering/farWayLook';
 import { Glimpse } from './rendering/Glimpse';
 import { hazeGridLimits, hazeOf } from './rendering/HazeGrid';
@@ -184,7 +185,7 @@ import {
 } from './world/restingPlaces';
 import { Shelter, showIndoors } from './world/Shelter';
 import { Stalker } from './world/Stalker';
-import { StandInRing, type StandInWorld } from './world/StandInRing';
+import { StandInRing, type StandInWorld, standInRingConfig } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
 import { StoodPlaces } from './world/StoodPlaces';
 import {
@@ -327,7 +328,7 @@ type Action =
  */
 export class App {
     private readonly scene = new Scene();
-    private readonly camera = new PerspectiveCamera(72, 1, 0.05, 140);
+    private readonly camera = new PerspectiveCamera(72, 1, 0.05, farPlane);
     private readonly shared = createSharedUniforms();
     private readonly ripples = new WaterRipples(this.shared);
     private readonly lookDirection = new Vector3();
@@ -723,6 +724,7 @@ export class App {
             isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
             isGone: (coordinates) => this.layout.isGone(coordinates),
             isEased: () => this.post.isEasing,
+            builds: () => this.streamer.version,
         };
     }
 
@@ -731,7 +733,8 @@ export class App {
         const material = createStandInMaterial(this.shared, { reachMeters: radius * worldConfig.chunkSize });
         return new StandInRing(this.scene, this.standInWorld, this.library, {
             radius,
-            sectorChunks: 4,
+            sectorChunks: 6,
+            coarseFrom: standInRingConfig.coarseFrom,
             draw: standInOf,
             material,
         });
@@ -1468,7 +1471,7 @@ export class App {
         const surround = () => {
             this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
             for (const ring of [this.standIns, this.farWays])
-                ring.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
+                ring.surround([this.player.position.x, this.player.position.z]);
             this.skyline.update([this.player.position.x, this.player.position.z], 0, 0, Number.POSITIVE_INFINITY);
             this.raiseCathedrals(0, true);
         };

@@ -13,6 +13,9 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 /** The pitch of a glasshouse's arched ribs, in metres. */
 const ribPitch = 3.1;
 
+/** How far the arched roof of a glasshouse of the gardens rises over its eaves, in metres. */
+export const barrelRise = 3.6;
+
 /** The light the sky lets down through a glazed roof, from each of four places. */
 export type Skylight = { color: number; candela: number };
 
@@ -225,10 +228,10 @@ export const addSlattedRoof = (context: ChunkContext, { paint, light, rise = 2.6
  * out from the glass, the crown of its window `head`
  * under the eaves, and a `lintel` of brick over every way in.
  */
-const bay = { wide: 3.4, pier: 0.4, deep: 0.3, head: 0.5, lintel: 0.35 } as const;
+export const glasshouseBay = { wide: 3.4, pier: 0.4, deep: 0.3, head: 0.5, lintel: 0.35 } as const;
 
 /** How high its windows stand on their apron of brick, as the zone's wainscot does. */
-const sillHeight = 0.9;
+export const glasshouseSill = 0.9;
 
 /** How far brick laps round into an opening, so its reveal is brick too, and how far through the wall it goes. */
 const lap = { into: 0.03, through: -0.15 } as const;
@@ -240,11 +243,11 @@ type WallPiece = { side: Side; along: Vec2; heights: Vec2 };
 const wallPieces = (context: ChunkContext, side: Side, eaves: number): WallPiece[] => {
     const { shape, level = 0 } = context.info.edges[side];
     const span = openSpanOf(shape);
-    const foot = sillHeight;
+    const foot = glasshouseSill;
     if (!span || shape.kind === 'wall' || shape.kind === 'open')
         return shape.kind === 'open' ? [] : [{ side, along: [0, context.size], heights: [foot, eaves] }];
 
-    const over = Math.max(0, level) + openingConfig[shape.kind].height + bay.lintel;
+    const over = Math.max(0, level) + openingConfig[shape.kind].height + glasshouseBay.lintel;
     const beside = [
         [0, span[0]],
         [span[1], context.size],
@@ -285,11 +288,11 @@ const archedWindow = (context: ChunkContext, { iron, brick }: GlasshouseWalls, d
     const { mesh } = context;
     const { at, facing, along, heights } = drawn;
     const middle = (along[0] + along[1]) / 2;
-    const half = (along[1] - along[0]) / 2 - bay.pier;
+    const half = (along[1] - along[0]) / 2 - glasshouseBay.pier;
     const top = heights[1];
     // A window too low for its width takes a flatter arch.
-    const tall = Math.min(half, (top - heights[0] - bay.head) * 0.75);
-    const springs = top - bay.head - tall;
+    const tall = Math.min(half, (top - heights[0] - glasshouseBay.head) * 0.75);
+    const springs = top - glasshouseBay.head - tall;
     const steps = 10;
     const arch = Array.from({ length: steps + 1 }, (_, step): Vec2 => {
         const angle = (step / steps) * Math.PI;
@@ -299,14 +302,23 @@ const archedWindow = (context: ChunkContext, { iron, brick }: GlasshouseWalls, d
         const [a, b] = [arch[step], arch[step + 1]];
         mesh.quad(
             brick,
-            [at(...a, bay.deep), at(...b, bay.deep), at(b[0], top, bay.deep), at(a[0], top, bay.deep)],
+            [
+                at(...a, glasshouseBay.deep),
+                at(...b, glasshouseBay.deep),
+                at(b[0], top, glasshouseBay.deep),
+                at(a[0], top, glasshouseBay.deep),
+            ],
             facing,
         );
         const angle = ((step + 0.5) / steps) * Math.PI;
         const [inward, down] = [-Math.cos(angle), -Math.sin(angle)];
         const across: Vec3 = facing[0] ? [0, down, inward] : [inward, down, 0];
-        mesh.quad(brick, [at(...a, bay.deep), at(...b, bay.deep), at(...b, 0), at(...a, 0)], across);
-        mesh.tube('coping', at(...a, bay.deep), at(...b, bay.deep), 0.05, 5);
+        mesh.quad(
+            brick,
+            [at(...a, glasshouseBay.deep), at(...b, glasshouseBay.deep), at(...b, 0), at(...a, 0)],
+            across,
+        );
+        mesh.tube('coping', at(...a, glasshouseBay.deep), at(...b, glasshouseBay.deep), 0.05, 5);
     }
     windowIron(context, iron, drawn, { middle, half, springs });
 };
@@ -321,28 +333,29 @@ const arcade = (context: ChunkContext, walls: GlasshouseWalls, { side, along, he
     const [foot, top] = heights;
     const at: Bay['at'] = (place, y, depth) => wallFacePoint(side, place, y, depth);
     const length = to - from;
-    const bays = length < 1.7 ? 0 : Math.max(1, Math.round(length / bay.wide));
-    const isOver = foot > sillHeight;
-    const base = isOver ? foot - bay.lintel - lap.into : 0;
+    const bays = length < 1.7 ? 0 : Math.max(1, Math.round(length / glasshouseBay.wide));
+    const isOver = foot > glasshouseSill;
+    const base = isOver ? foot - glasshouseBay.lintel - lap.into : 0;
     const back = isOver ? lap.through : 0;
-    const pier = (a: number, b: number): void => mesh.box(walls.brick, at(a, base, back), at(b, top, bay.deep));
+    const pier = (a: number, b: number): void =>
+        mesh.box(walls.brick, at(a, base, back), at(b, top, glasshouseBay.deep));
     if (!isOver)
         for (const [edge, into] of [
             [from, -lap.into],
             [to, lap.into],
         ])
             if (edge > 0.1 && edge < context.size - 0.1)
-                mesh.box(walls.brick, at(edge - into, 0, lap.through), at(edge + into, top, bay.deep));
-    mesh.box('coping', at(from, foot - 0.07, 0), at(to, foot + 0.02, bay.deep + 0.05));
+                mesh.box(walls.brick, at(edge - into, 0, lap.through), at(edge + into, top, glasshouseBay.deep));
+    mesh.box('coping', at(from, foot - 0.07, 0), at(to, foot + 0.02, glasshouseBay.deep + 0.05));
     if (!bays) {
         pier(from, to);
         return;
     }
-    mesh.box(walls.brick, at(from, base, back), at(to, foot - 0.07, bay.deep - 0.02));
+    mesh.box(walls.brick, at(from, base, back), at(to, foot - 0.07, glasshouseBay.deep - 0.02));
     const wide = length / bays;
     for (let index = 0; index <= bays; index++) {
         const place = from + index * wide;
-        const [a, b] = [Math.max(from, place - bay.pier), Math.min(to, place + bay.pier)];
+        const [a, b] = [Math.max(from, place - glasshouseBay.pier), Math.min(to, place + glasshouseBay.pier)];
         pier(a, b);
         if (index === bays) continue;
 
@@ -374,12 +387,12 @@ export const addGlasshouseFront = (context: ChunkContext, side: Side, top: numbe
         mesh.box(
             'coping',
             wallFacePoint(side, along[0], top - 0.12, 0),
-            wallFacePoint(side, along[1], top + 0.06, bay.deep + 0.14),
+            wallFacePoint(side, along[1], top + 0.06, glasshouseBay.deep + 0.14),
         );
-        if (heights[0] > sillHeight) continue;
+        if (heights[0] > glasshouseSill) continue;
 
-        const [a, b] = along.map((place) => wallFacePoint(side, place, 0, bay.deep / 2));
-        context.addSegmentCollider([a[0], a[2]], [b[0], b[2]], bay.deep / 2, { top: heights[1] });
+        const [a, b] = along.map((place) => wallFacePoint(side, place, 0, glasshouseBay.deep / 2));
+        context.addSegmentCollider([a[0], a[2]], [b[0], b[2]], glasshouseBay.deep / 2, { top: heights[1] });
     }
 };
 
@@ -393,10 +406,10 @@ export const addGlasshouseWalls = (context: ChunkContext, walls: GlasshouseWalls
         const pieces = wallPieces(context, side, ceilingHeight);
         for (const piece of pieces) {
             arcade(context, walls, piece);
-            if (piece.heights[0] > sillHeight) continue;
+            if (piece.heights[0] > glasshouseSill) continue;
 
-            const [a, b] = piece.along.map((along) => wallFacePoint(side, along, 0, bay.deep / 2));
-            context.addSegmentCollider([a[0], a[2]], [b[0], b[2]], bay.deep / 2, { top: piece.heights[1] });
+            const [a, b] = piece.along.map((along) => wallFacePoint(side, along, 0, glasshouseBay.deep / 2));
+            context.addSegmentCollider([a[0], a[2]], [b[0], b[2]], glasshouseBay.deep / 2, { top: piece.heights[1] });
         }
         if (pieces.length) continue;
 

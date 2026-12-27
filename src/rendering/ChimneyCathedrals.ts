@@ -14,6 +14,7 @@ import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkAt, chunkKey } from '../world/chunkKeys';
+import { farPlane } from './farPlane';
 import { PlantInstances } from './PlantInstances';
 import {
     belowClouds,
@@ -41,7 +42,7 @@ const cathedralsConfig = {
     /** How near and how far any of them comes, summits and all. */
     stands: [115, 900],
     /** How deep they are drawn: past every stand-in and short of the far plane. */
-    drawnWithin: [122, 137],
+    drawnWithin: [farPlane * 0.88, farPlane * 0.98],
     /** None stands in the sea, once it is in view: they go as they lie nearer the way out to it, by the cosine of the angle between. */
     givesWay: [-0.3, 0],
     /** By the same measure, from where a piece as wide as the widest is gone from side to side, and is not drawn at all. */

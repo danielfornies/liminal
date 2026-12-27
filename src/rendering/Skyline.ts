@@ -11,7 +11,7 @@ import { createStandInMaterial, type SkylineLook } from '../materials/standInMat
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
-import { chunkAt, chunkKey, chunkOfKey } from '../world/chunkKeys';
+import { chunkAt, chunkKey, chunkOfKey, offsetsAround } from '../world/chunkKeys';
 import { PlantInstances } from './PlantInstances';
 import {
     belowClouds,
@@ -91,6 +91,7 @@ export class Skyline {
     /** Whether the roofs in reach wait for the textures the plant takes its colours from. */
     private isWaiting = false;
     private center?: ChunkCoordinates;
+    private readonly offsets: readonly Vec2[];
 
     constructor(
         scene: Scene,
@@ -103,6 +104,7 @@ export class Skyline {
         layer: number,
         private readonly unveiler: Unveiler,
     ) {
+        this.offsets = offsetsAround(radius);
         const look: SkylineLook = {
             throughAir: throughOpenAir(shared, skylineConfig.hazeAloft),
             remains: belowClouds(shared, skylineConfig.clouds),
@@ -202,15 +204,6 @@ export class Skyline {
         this.center = center;
         return changed;
     }
-
-    /** Every chunk in reach of one, as steps from it, the nearest first. */
-    private readonly offsets: readonly Vec2[] = (() => {
-        const steps = Array.from({ length: this.radius * 2 + 1 }, (_, index) => index - this.radius);
-        return steps
-            .flatMap((dx) => steps.map((dz): Vec2 => [dx, dz]))
-            .filter(([dx, dz]) => Math.hypot(dx, dz) <= this.radius + 0.5)
-            .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-    })();
 
     private roofOver(coordinates: ChunkCoordinates): Roof | undefined {
         const planned = this.world.plannedRoof(coordinates);

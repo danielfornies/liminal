@@ -2,6 +2,7 @@ import { cameraPosition, dot, length, min, mix, sin, smoothstep, vec3 } from 'th
 import { applyAtmosphericFog } from '../materials/nodes/air';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { SkylineLook } from '../materials/standInMaterial';
+import { farPlane } from './farPlane';
 import { skyAir } from './skyAir';
 import { drawnFarOff } from './skylinePlant';
 
@@ -15,7 +16,8 @@ import { drawnFarOff } from './skylinePlant';
  * - They pale over `pales` into the haze that lies their way, up to `palest` of it, or a black way would stand sharp in
  *   white air.
  * - The map of the air ends, so what lies past `airWithin` is seen through the air as it is there. The depth of the view ends
- *   too: what is further off than `depths[0]` is pressed together before `depths[1]`.
+ *   too: what is further off than `depths[0]`, past the last land that is not lost in the air, is pressed together before
+ *   `depths[1]`.
  */
 const farWayConfig = {
     thins: [0.5, 0.94],
@@ -26,7 +28,7 @@ const farWayConfig = {
     pales: [50, 210],
     palest: 0.72,
     airWithin: 118,
-    depths: [96, 137],
+    depths: [farPlane * 0.74, farPlane * 0.98],
 } as const;
 
 /** How far off the haze is read that they pale into, in metres. */

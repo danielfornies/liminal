@@ -1,0 +1,123 @@
+import { Color, Scene } from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeshBatcher } from '../../construction/MeshBatcher';
+import type { StandInGrain } from '../../construction/standIn';
+import type { MaterialLibrary } from '../../materials/MaterialLibrary';
+import { chunkKey, chunkOfKey, chunksBetween } from '../chunkKeys';
+import { StandInRing, standInRingConfig } from '../StandInRing';
+import { WorldLayout } from '../WorldLayout';
+import { emptySave } from '../worldSave';
+
+const radius = 8;
+
+/** How many chunks a chunk lies from the one at the origin. */
+const awayOf = (key: string): number => chunksBetween(chunkOfKey(key), { x: 0, z: 0 });
+
+/** A ring over a plain world, with what it drew, in which chunks are built by naming them. */
+const ringOver = () => {
+    const layout = new WorldLayout(5, emptySave(), { zone: 'downs' });
+    const built = new Set<string>();
+    const drawn: { key: string; grain: StandInGrain }[] = [];
+    let builds = 0;
+    let looks = 0;
+    const scene = new Scene();
+    const library = { prepare: () => true, distantColor: () => new Color(1, 1, 1) } as unknown as MaterialLibrary;
+    const ring = new StandInRing(
+        scene,
+        {
+            plannedInfo: (coordinates) => layout.plannedInfo(coordinates),
+            isBuilt: (coordinates) => {
+                looks++;
+                return built.has(chunkKey(coordinates));
+            },
+            isGone: () => false,
+            isEased: () => true,
+            builds: () => builds,
+        },
+        library,
+        {
+            radius,
+            sectorChunks: 6,
+            coarseFrom: standInRingConfig.coarseFrom,
+            draw: ({ coordinates }, grain) => {
+                drawn.push({ key: chunkKey(coordinates), grain });
+                const mesh = new MeshBatcher([0, 0]);
+                mesh.level('grass', { x0: 0, z0: 0, x1: 16, z1: 16 }, 0);
+                return mesh.entries();
+            },
+            material: new MeshBasicNodeMaterial(),
+        },
+    );
+    const settle = (at: [number, number], frames = 1200) => {
+        for (let frame = 0; frame < frames; frame++) ring.update(at, 1 / 60, 50);
+    };
+    return {
+        ring,
+        scene,
+        drawn,
+        settle,
+        looks: () => looks,
+        build: (key: string) => {
+            built.add(key);
+            builds++;
+        },
+    };
+};
+
+const cornersIn = (scene: Scene): number =>
+    scene.children.reduce(
+        (sum, child) =>
+            sum +
+            ('geometry' in child
+                ? (child.geometry as { attributes: { position: { count: number } } }).attributes.position.count
+                : 0),
+        0,
+    );
+
+describe('the ring of stand-ins', () => {
+    test('only the nearer stand-ins are drawn before the world is shown, and the rest follow', () => {
+        const { ring, drawn, settle } = ringOver();
+        ring.surround([8, 8]);
+        const atOnce = drawn.length;
+        expect(drawn.every(({ key }) => awayOf(key) <= standInRingConfig.atOnceWithin)).toBe(true);
+        settle([8, 8]);
+        expect(drawn.length).toBeGreaterThan(atOnce);
+    });
+
+    test('at rest it does not look over the world every frame, and wakes when a chunk is built', () => {
+        const { ring, scene, settle, looks, build } = ringOver();
+        settle([8, 8]);
+        const corners = cornersIn(scene);
+        const before = looks();
+        for (let frame = 0; frame < 10; frame++) ring.update([8, 8], 1 / 600, 50);
+        expect(looks()).toBe(before);
+
+        build('4,0');
+        ring.update([8, 8], 1 / 60, 50);
+        expect(cornersIn(scene)).toBeLessThan(corners);
+    });
+
+    test('a coarse stand-in gives way to a fine one as it comes nearer, and never stands twice', () => {
+        const { scene, drawn, settle } = ringOver();
+        settle([8, 8]);
+        const of = (key: string) => drawn.filter((one) => one.key === key).map(({ grain }) => grain);
+        expect(of('7,0')).toEqual(['far']);
+
+        settle([8 + 16 * 3, 8]);
+        expect(of('7,0')).toEqual(['far', 'near']);
+        settle([8, 8]);
+        expect(of('7,0')).toEqual(['far', 'near']);
+        // Those a little past the rim are kept, should the player turn back.
+        const kept = new Set(drawn.map(({ key }) => key).filter((key) => awayOf(key) <= radius + 1.5));
+        expect(cornersIn(scene)).toBe(kept.size * 6);
+    });
+
+    test('a square far off is drawn anew once for all that comes into it', () => {
+        const { ring, settle } = ringOver();
+        settle([8, 8]);
+        const before = ring.version;
+        settle([8 + 16, 8]);
+        // Seventeen or so come in along the rim and as many go, in a handful of squares.
+        expect(ring.version - before).toBeLessThanOrEqual(12);
+    });
+});

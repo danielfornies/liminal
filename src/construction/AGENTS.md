@@ -160,7 +160,7 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 Past the built chunks, the world goes on in rough stand-ins out to the quality preset's `standInRadius`
 (`world/StandInRing.ts`). Each one is drawn from the chunk's plan alone, by the same rules as its real shell:
 
-- its rolling ground on coarser cells, or its floor, or in the air the land falling away below it;
+- its rolling ground on coarser cells, coarser still further than `coarseFrom` chunks off, or its floor, or in the air the land falling away below it;
 - its ceiling and roof indoors;
 - its edge walls round their openings.
 
@@ -179,6 +179,7 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
   (`elements/outerWalls.ts`, a facing and windows for each kind of building, near to those of the front it wears in the wild).
   Its flat roof is `outerRoof`;
+- **a glasshouse** keeps its brick, its arched windows and the iron over it (`elements/farGlasshouse.ts`);
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`);
 - **houses have another side**, rows of windows over open land that raises no wall of its own there, by the style of their front
@@ -201,13 +202,19 @@ would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-
 slowly (`rendering/Arrivals.ts`). Nearer than that reaches, it dissolves away.
 
 **The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
-(`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. What stands over the eye keeps its outline. In
-sight of the sea nothing is lost so, since there the land beyond is drawn with the water (`oceanMaterial.ts`). Only the ground is lost
-there: whatever stands upright keeps most of itself, or a dark wall hangs over a pale hole.
+(`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. Only the ground is lost: whatever stands upright
+keeps most of itself, or a dark wall hangs over a pale hole, and what stands over the eye keeps its outline. In sight of the sea
+the ground is not lost either, since there the land beyond is drawn with the water (`oceanMaterial.ts`). Only what stands against
+the sky pales a little (`bySea`).
 
-The ring merges the stand-ins of each square four chunks a side into one mesh (`sectorChunks`), so the whole ring
-costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
-the floor's mirror reaches no farther than the next room or two.
+The ring merges the stand-ins of each square of chunks into one mesh (`sectorChunks`), so the whole ring costs a handful of
+draws rather than one for each. Only the main camera draws them (`standInLayer`), since the floor's mirror reaches no farther
+than the next room or two:
+
+- **a square is merged once** for all that is on its way there, and one square a frame;
+- **a ring at rest does no work**, until a chunk is built or taken down or the player walks into the next one;
+- **before the world is shown** only the nearer stand-ins are drawn (`atOnceWithin`), and the rest follow;
+- **where the reach grows, `farPlane` grows with it** (`rendering/farPlane.ts`). What stands past it is pressed in depth before it.
 
 ### The ways over the clouds go on further
 
@@ -221,7 +228,7 @@ Nothing hides a way over the clouds, so the eye follows it much further than lan
 - **a way never ends in the air.** It pales into the haze and thins away before the last room drawn (`rendering/farWayLook.ts`);
 - **its slope lifts it corner by corner**, so draw it in short pieces.
 
-A room of either ring comes in over several frames, planned, then drawn, then set in its mesh, or a runner would feel each one.
+A far room of either ring comes in over several frames, planned, then drawn, then set in its mesh, or a runner would feel each one.
 
 ## Land under and over the ways in the sky
 

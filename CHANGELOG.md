@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, there is more of it
+
+This applies to every dream, including the one you are in.
+
+- You can see about half as far again. There were always more woods behind the woods, and a headland after the headland. Nobody had asked.
+- Glasshouses in the distance used to be pale boxes. They have their arches and their iron back.
+
 ## 27 December 2026, the floor has stopped counting
 
 This applies to every dream, including the one you are in.

@@ -11,6 +11,7 @@ import { borderOf } from './borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarFront } from './elements/farFronts';
+import { drawFarGlasshouse, raiseFarGlazing } from './elements/farGlasshouse';
 import { drawFarmOutline } from './elements/farmFacades';
 import { drawFarTrees } from './elements/farTrees';
 import { drawFarSlides, drawFarWays, farWayConfig } from './elements/farWays';
@@ -37,11 +38,19 @@ import {
 
 /**
  * How a stand-in is drawn. Its ground is a grid of `groundCellMeters` cells, and the land far below a chunk
- * in the air one of `landCellMeters`. Its walls stand `wallInset`
+ * in the air one of `landCellMeters`, each by how far off it is. Its walls stand `wallInset`
  * metres behind the faces of the chunk's real walls, so the two never flicker into each other while one
  * gives way to the other. A ground that runs out over another lies `laidLift` over it, as far off as it is seen from.
  */
-export const standInConfig = { groundCellMeters: 2, landCellMeters: 4, wallInset: 0.06, laidLift: 0.08 } as const;
+export const standInConfig = {
+    groundCellMeters: { near: 2, far: 4 },
+    landCellMeters: { near: 4, far: 8 },
+    wallInset: 0.06,
+    laidLift: 0.08,
+} as const;
+
+/** How far off a stand-in is drawn for: the ground of one far off is coarser. */
+export type StandInGrain = keyof typeof standInConfig.groundCellMeters;
 
 /** How finely the face of a wall that is the land itself is drawn from afar. */
 const landGrain: FaceGrain = { column: 2, row: 2.6, proud: 0.03 - standInConfig.wallInset, isHollow: true };
@@ -276,7 +285,7 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
  * lamps, and no props but trees, so it costs a few hundred triangles at most, and the haze and the
  * distance blur do the rest.
  */
-export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
+export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGrain = 'near'): void => {
     const { zone } = info;
     const size = worldConfig.chunkSize;
     const terrain: TerrainShape = {
@@ -300,14 +309,15 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         : { ...plain, ceilingHeight: Math.max(...sides.map((side) => edgeWallHeight(plain, side))) };
     const { floor, ceiling } = zone.materials;
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
-    if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters, 0.6);
+    if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters[grain], 0.6);
     else if (isFlat(terrain)) mesh.level(floor, area, 0);
-    else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters, { raised: standInConfig.laidLift });
+    else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters[grain], { raised: standInConfig.laidLift });
     if (!owner.isOutdoor) {
         mesh.level(ceiling, area, owner.ceilingHeight, 'down');
         if (info.landOver) buildLandOver(mesh, info, owner.ceilingHeight);
         else mesh.level(farRoofOf(info), area, owner.ceilingHeight);
         drawOuterWalls(owner, mesh);
+        raiseFarGlazing(owner, mesh);
     }
     for (const side of sides) {
         if (isAloftEdge(owner, side)) continue;
@@ -320,6 +330,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
             drawEdgeWall(owner, mesh, side);
             drawLandWall(owner, mesh, side, landGrain);
             drawFarFront(owner, mesh, side, standInConfig.wallInset);
+            drawFarGlasshouse(owner, mesh, side, standInConfig.wallInset);
             // The rock stands before a building's wall and before other land as well.
             if (standsInCrags(info.record) && landWallOn(owner, side)) drawRidge(owner, mesh, side);
         }
@@ -339,9 +350,9 @@ const originOf = ({ coordinates }: ChunkInfo): Vec2 => [
 ];
 
 /** The surfaces of a chunk's rough likeness: see {@link drawStandIn}. */
-export const standInOf = (info: ChunkInfo): BatchedGeometry[] => {
+export const standInOf = (info: ChunkInfo, grain: StandInGrain): BatchedGeometry[] => {
     const mesh = new MeshBatcher(originOf(info));
-    drawStandIn(info, mesh);
+    drawStandIn(info, mesh, grain);
     return mesh.entries();
 };
 

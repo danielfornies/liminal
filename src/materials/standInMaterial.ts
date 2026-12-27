@@ -48,8 +48,21 @@ const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0
  * outline. A tower's foot is lost, and its top is not. The air takes it up to `uneven` metres sooner in some places than in
  * others, in banks `banks` metres wide, or it would close in a ring round the eye. Whatever stands upright loses no more
  * than `upright` of itself: only the ground goes, or a dark wall hangs over a pale hole where its foot should be.
+ *
+ * In sight of the sea it is the water that lies behind, and the land beyond is drawn with it. There only what stands against
+ * the sky, past `bySea.skyline` as such a sine, pales over the last of the way, up to `bySea.most`, or the front of a house would stand
+ * out alone at the rim before the house behind it is in reach. The air down at the horizon is paler than the sky over it, so
+ * with more of it a dark ruin would turn white.
  */
-export const farAir = { from: 0.72, to: 0.97, keepsOutline: [0, 0.09], uneven: 20, banks: 13, upright: 0.25 } as const;
+export const farAir = {
+    from: 0.72,
+    to: 0.97,
+    keepsOutline: [0, 0.09],
+    uneven: 20,
+    banks: 13,
+    upright: 0.25,
+    bySea: { from: 0.74, to: 1.04, skyline: [-0.02, 0.005], most: 0.52 },
+} as const;
 
 /** What the air between the eye and `position` makes of `color` there. */
 export type ThroughAir = (color: Node<'vec3'>, position: Node<'vec3'>) => Node<'vec3'>;
@@ -70,7 +83,7 @@ export type StandInReach = { reachMeters: number };
 /** `seen` at `positionWorld`, given over to the air of the horizon behind it towards the end of the land. */
 const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: number): Node<'vec3'> => {
     const ray = positionWorld.sub(cameraPosition);
-    const { from, to, keepsOutline, uneven, banks, upright } = farAir;
+    const { from, to, keepsOutline, uneven, banks, upright, bySea } = farAir;
     const [near, far] = [from * reachMeters, to * reachMeters];
     const horizon = varying(
         Fn(() => {
@@ -85,12 +98,15 @@ const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: n
         })(),
         'v_standInHorizon',
     );
-    const lost = smoothstep(near, far, length(ray.xz).add(horizon.w))
-        .mul(smoothstep(...keepsOutline, ray.y.div(length(ray))).oneMinus())
-        .mul(mix(upright, 1, smoothstep(0.3, 0.75, abs(normalWorld.y))))
-        // In sight of the sea it is the water that lies behind, and the land beyond is drawn with it.
-        .mul(shared.u_sea.y.oneMinus())
-        .toVar();
+    const away = length(ray.xz).add(horizon.w).toVar();
+    const rises = ray.y.div(length(ray)).toVar();
+    const overLand = smoothstep(near, far, away)
+        .mul(smoothstep(...keepsOutline, rises).oneMinus())
+        .mul(mix(upright, 1, smoothstep(0.3, 0.75, abs(normalWorld.y))));
+    const overSea = smoothstep(bySea.from * reachMeters, bySea.to * reachMeters, away).mul(
+        smoothstep(...bySea.skyline, rises).mul(bySea.most),
+    );
+    const lost = mix(overLand, overSea, shared.u_sea.y).toVar();
     return mix(seen, horizon.rgb.mul(leftByDark(shared, positionWorld.xz)), lost);
 };
 

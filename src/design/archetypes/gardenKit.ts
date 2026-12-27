@@ -5,6 +5,7 @@ import {
     addGlazedRoof,
     addSlattedRoof,
     addTriangleRoof,
+    barrelRise,
     type Skylight,
 } from '../../construction/elements/glasshouse';
 import { offsetPath } from '../../construction/elements/organic';
@@ -49,7 +50,7 @@ export const underGlass = (
         const { glass, light } = climates[climate];
         context.finishIn({ wallUpper: glass });
         archetype.build(context);
-        roofs[roof](context, { paint: 'gardenIron', light, rise: 3.6 });
+        roofs[roof](context, { paint: 'gardenIron', light, rise: barrelRise });
         addGlasshouseWalls(context, { iron: 'gardenIron', brick: context.info.zone.materials.wallLower });
     },
 });

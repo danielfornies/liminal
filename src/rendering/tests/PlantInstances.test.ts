@@ -2,6 +2,7 @@ import { BufferAttribute, InstancedBufferAttribute, Matrix4, PerspectiveCamera, 
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { SeededRandom } from '../../shared/random';
+import { farPlane } from '../farPlane';
 import { PlantInstances } from '../PlantInstances';
 
 const most = 400;
@@ -28,7 +29,7 @@ const standing = (): { plant: PlantInstances; laid: Matrix4[] } => {
 };
 
 const cameraFacing = (yaw: number, pitch: number): PerspectiveCamera => {
-    const camera = new PerspectiveCamera(72, 16 / 9, 0.05, 140);
+    const camera = new PerspectiveCamera(72, 16 / 9, 0.05, farPlane);
     camera.position.set(4, 1.6, 7);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     camera.updateMatrixWorld();

@@ -76,6 +76,15 @@ export const chunkAt = (x: number, z: number, chunkSize: number): ChunkCoordinat
     z: Math.floor(z / chunkSize),
 });
 
+/** Offsets of the chunks no further than `radius` chunks off as the crow flies, nearest first. */
+export const offsetsAround = (radius: number): readonly Vec2[] => {
+    const span = Array.from({ length: radius * 2 + 1 }, (_, index) => index - radius);
+    return span
+        .flatMap((dx) => span.map((dz): Vec2 => [dx, dz]))
+        .filter((offset) => Math.hypot(...offset) <= radius + 0.5)
+        .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+};
+
 /** Offsets of the chunks from `least` to `most` rooms' walk away, nearest first. */
 export const offsetsWithin = (least: number, most: number): readonly Vec2[] => {
     const span = Array.from({ length: 2 * most + 1 }, (_, index) => index - most);

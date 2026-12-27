@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, type InterleavedBufferAttribute, Mesh,
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { standInLayer } from '../construction/buildChunk';
 import type { BatchedGeometry } from '../construction/MeshBatcher';
+import type { StandInGrain } from '../construction/standIn';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { materialCatalog } from '../materials/materialCatalog';
@@ -11,16 +12,26 @@ import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
 import type { ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
-import { chunkAt, chunkKey, metersToChunk } from './chunkKeys';
+import { chunkAt, chunkKey, chunkOfKey, chunksBetween, metersToChunk, offsetsAround } from './chunkKeys';
 
 /**
  * How the ring of stand-ins behaves. A stand-in dissolves away over `dissolveSeconds` once its chunk is
  * built, and in over as long when it comes into the ring's far rim; nearer in, where a built chunk has just
- * been taken down, it is there at once. Far off, where the eye eases the change itself, it comes and goes at once. `lamplight` is how brightly a stand-in's rooms seem lit by their
+ * been taken down, it is there at once. Far off, where the eye eases the change itself, it comes and goes at once. Further than
+ * `coarseFrom` chunks off its ground is drawn coarsely, until it comes nearer. Before the world is shown the ring is
+ * drawn within `atOnceWithin` chunks. A ring at rest looks
+ * for places gone every `looksAgainSeconds`. `lamplight` is how brightly a stand-in's rooms seem lit by their
  * lamps, as the light field's luminance, and `sink` how far it sits below its chunk's floor plane, both
  * matched by eye against the chunks they stand in for.
  */
-export const standInRingConfig = { dissolveSeconds: 1.2, lamplight: 0.5, sink: 0.08 } as const;
+export const standInRingConfig = {
+    dissolveSeconds: 1.2,
+    coarseFrom: 5.5,
+    atOnceWithin: 7.5,
+    looksAgainSeconds: 0.5,
+    lamplight: 0.5,
+    sink: 0.08,
+} as const;
 
 /** A stand-in's surfaces, placed in its sector and ready to merge with the others there. */
 type StandInSurfaces = {
@@ -36,6 +47,7 @@ type StandIn = {
     coordinates: ChunkCoordinates;
     sector: Sector;
     surfaces: StandInSurfaces;
+    grain: StandInGrain;
     presence: number;
     leaving: boolean;
 };
@@ -48,6 +60,8 @@ type Sector = {
     mesh?: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
     /** Whether a stand-in came or went, so the mesh is merged again. */
     changed: boolean;
+    /** Whether the change is near enough to be missed, and cannot wait for the rest of the square. */
+    isUrgent: boolean;
     /** Whether a stand-in dissolved a little, so the presence of its vertices is written again. */
     dissolving: boolean;
 };
@@ -61,6 +75,8 @@ export type StandInWorld = {
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
     isGone: (coordinates: ChunkCoordinates) => boolean;
     isEased: () => boolean;
+    /** Counts the chunks built and taken down, so that a ring with nothing on its way rests until one is. */
+    builds: () => number;
 };
 
 /** What a ring of stand-ins is made of. */
@@ -69,7 +85,9 @@ export type StandInKind = {
     radius: number;
     /** Its stand-ins are drawn together, one draw for each square of this many chunks a side. */
     sectorChunks: number;
-    draw: (info: ChunkInfo) => BatchedGeometry[];
+    /** From how many chunks off a stand-in is drawn coarsely; left out, all are drawn alike. */
+    coarseFrom?: number;
+    draw: (info: ChunkInfo, grain: StandInGrain) => BatchedGeometry[];
     /** Whether a chunk has a stand-in in this ring, asked once as it comes within reach; every one has without it. */
     includes?: (coordinates: ChunkCoordinates) => boolean;
     material: MeshBasicNodeMaterial;
@@ -80,8 +98,11 @@ export type StandInKind = {
     warm?: (mesh: Mesh) => Promise<void>;
 };
 
+/** A stand-in the ring lacks, or has only coarsely. */
+type WantedStandIn = { coordinates: ChunkCoordinates; away: number; grain: StandInGrain };
+
 /** A stand-in on its way in: planned, and then drawn too, waiting on the textures it takes its colours from. */
-type HeldStandIn = { info: ChunkInfo; batches?: BatchedGeometry[] };
+type HeldStandIn = { info: ChunkInfo; grain: StandInGrain; batches?: BatchedGeometry[] };
 
 /**
  * Keeps a stand-in for every chunk of its kind within `radius` chunks of the player that is
@@ -96,7 +117,9 @@ export class StandInRing {
     private readonly sectors = new Map<string, Sector>();
     /** Stand-ins planned or drawn that do not stand yet, by chunk key. */
     private readonly held = new Map<string, HeldStandIn>();
-    /** Counts every stand-in there at once, so others can tell when the scene changed at a stroke. */
+    /** What the ring last came to rest round, and how many seconds ago, while nothing in it comes or goes. */
+    private rest?: { round: string; builds: number; seconds: number };
+    /** Counts the squares merged again, so others can tell when the scene changed at a stroke. */
     private strokes = 0;
     /** Every chunk within reach of the one at the origin, nearest first. */
     private readonly steps: readonly ChunkCoordinates[];
@@ -116,48 +139,104 @@ export class StandInRing {
         private readonly kind: StandInKind,
     ) {
         this.isWarm = kind.warm ? 'cold' : 'ready';
-        const { radius } = kind;
-        const along = Array.from({ length: 2 * radius + 1 }, (_, index) => index - radius);
-        this.steps = along
-            .flatMap((x) => along.map((z) => ({ x, z })))
-            .filter(({ x, z }) => Math.hypot(x, z) <= radius + 0.5)
-            .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+        this.steps = offsetsAround(kind.radius).map(([x, z]) => ({ x, z }));
     }
 
     get version(): number {
         return this.strokes;
     }
 
+    /** Draws the nearer stand-ins at once, before the world is shown, so as not to keep the player waiting. The rest follow. */
+    surround(position: Vec2): void {
+        this.update(position, 0, Number.POSITIVE_INFINITY, standInRingConfig.atOnceWithin);
+    }
+
     /**
      * Gives way to built chunks, drops what fell out of reach, dissolves what is coming or going, and draws
-     * new stand-ins, nearest first, until the budget runs out.
+     * new stand-ins `within` so many chunks, nearest first, until the budget runs out.
      */
-    update(position: Vec2, deltaSeconds: number, budgetMilliseconds: number): void {
+    update(position: Vec2, deltaSeconds: number, budgetMilliseconds: number, within = Number.POSITIVE_INFINITY): void {
         const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
-        const { radius } = this.kind;
-        const missing: ChunkCoordinates[] = [];
-        for (const coordinates of this.chunksRound(center)) {
-            const standIn = this.standIns.get(chunkKey(coordinates));
-            const isUnwanted = this.world.isBuilt(coordinates) || this.world.isGone(coordinates);
-            if (standIn) standIn.leaving = isUnwanted;
-            else if (!isUnwanted) missing.push(coordinates);
-        }
-        const distance = ({ x, z }: ChunkCoordinates) => Math.hypot(x - center.x, z - center.z);
+        if (this.isAtRest(center, deltaSeconds)) return;
+
+        const wanted = this.wantedAround(center, within);
         const isEased = this.world.isEased();
         const atStroke = (coordinates: ChunkCoordinates) =>
             isEased && metersToChunk(position, coordinates) >= arrivalConfig.far[1];
-        this.dissolve(deltaSeconds, atStroke, (coordinates) => distance(coordinates) > radius + 1.5);
+        const isDissolving = this.dissolve(
+            deltaSeconds,
+            atStroke,
+            (coordinates) => chunksBetween(coordinates, center) > this.kind.radius + 1.5,
+        );
         const instant = !Number.isFinite(budgetMilliseconds);
         if (instant) this.isWarm = 'ready';
         const deadline = performance.now() + budgetMilliseconds;
-        for (const coordinates of missing) {
+        for (const one of wanted) {
             if (performance.now() > deadline) break;
 
-            const isAtOnce = instant || distance(coordinates) <= worldConfig.loadRadius + 2;
-            this.add(coordinates, isAtOnce || atStroke(coordinates) ? 1 : 0, !isAtOnce);
+            const isAtOnce = instant || one.away <= worldConfig.loadRadius + 2;
+            this.add(one, isAtOnce || atStroke(one.coordinates) ? 1 : 0, !isAtOnce);
         }
-        this.release(missing);
-        for (const sector of this.sectors.values()) this.redraw(sector);
+        this.release(wanted);
+        const isDrawn = this.redrawSquares(wanted, instant);
+        const isDone = isDrawn && !wanted.length && !isDissolving && within >= this.kind.radius;
+        this.rest = isDone ? { round: chunkKey(center), builds: this.world.builds(), seconds: 0 } : undefined;
+    }
+
+    /**
+     * Draws the squares anew in which something came, went or dissolved. One far off is merged once for all that is on its
+     * way there, and only one a frame unless all are wanted at once. Returns whether none is left to draw.
+     */
+    private redrawSquares(wanted: readonly WantedStandIn[], isAllAtOnce: boolean): boolean {
+        const awaited = new Set(
+            wanted.filter((one) => !this.stands(one)).map(({ coordinates }) => this.sectorKeyOf(coordinates)),
+        );
+        let isDrawn = true;
+        let mayMerge = true;
+        for (const sector of this.sectors.values()) {
+            const isNow = isAllAtOnce || sector.isUrgent || sector.dissolving;
+            if (isNow || !sector.changed || (mayMerge && !awaited.has(sector.key))) {
+                mayMerge &&= isAllAtOnce || !sector.changed;
+                this.redraw(sector);
+            } else isDrawn = false;
+        }
+        return isDrawn;
+    }
+
+    /** Whether every stand-in round `center` stands as it should, and nothing was built or taken down since. */
+    private isAtRest(center: ChunkCoordinates, deltaSeconds: number): boolean {
+        const { rest } = this;
+        if (!rest) return false;
+
+        rest.seconds += deltaSeconds;
+        return (
+            rest.seconds < standInRingConfig.looksAgainSeconds &&
+            rest.builds === this.world.builds() &&
+            rest.round === chunkKey(center)
+        );
+    }
+
+    /** Has every stand-in in reach whose chunk is built leave, and lists those that are missing or too coarse, nearest first. */
+    private wantedAround(center: ChunkCoordinates, within: number): WantedStandIn[] {
+        const { coarseFrom = Number.POSITIVE_INFINITY } = this.kind;
+        const wanted: WantedStandIn[] = [];
+        for (const coordinates of this.chunksRound(center)) {
+            const away = chunksBetween(coordinates, center);
+            if (away > within) break;
+
+            const standIn = this.standIns.get(chunkKey(coordinates));
+            const isUnwanted = this.world.isBuilt(coordinates) || this.world.isGone(coordinates);
+            const one: WantedStandIn = { coordinates, away, grain: away > coarseFrom ? 'far' : 'near' };
+            if (standIn) standIn.leaving = isUnwanted;
+            if (!isUnwanted && !this.stands(one)) wanted.push(one);
+        }
+        return wanted;
+    }
+
+    /** Whether a stand-in stands as finely as it is wanted, or finer. */
+    private stands({ coordinates, grain }: WantedStandIn): boolean {
+        const standIn = this.standIns.get(chunkKey(coordinates));
+        return !!standIn && (standIn.grain === 'near' || grain === 'far');
     }
 
     /** The chunks within reach of `center` that have a stand-in in this ring, nearest first. */
@@ -182,52 +261,66 @@ export class StandInRing {
         return chunks;
     }
 
-    /** Dissolves each stand-in a step in or out, or all of it `atStroke`, and drops those gone or `beyondReach`. */
+    /**
+     * Dissolves each stand-in a step in or out, or all of it `atStroke`, and drops those gone or `beyondReach`. Returns whether
+     * any is still on its way.
+     */
     private dissolve(
         deltaSeconds: number,
         atStroke: (coordinates: ChunkCoordinates) => boolean,
         beyondReach: (coordinates: ChunkCoordinates) => boolean,
-    ): void {
-        for (const [key, standIn] of this.standIns) {
+    ): boolean {
+        let isDissolving = false;
+        for (const standIn of this.standIns.values()) {
             const step = atStroke(standIn.coordinates) ? 1 : deltaSeconds / standInRingConfig.dissolveSeconds;
             const presence = Math.min(1, Math.max(0, standIn.presence + (standIn.leaving ? -step : step)));
             if (presence !== standIn.presence) standIn.sector.dissolving = true;
             standIn.presence = presence;
             const gone = standIn.leaving && standIn.presence <= 0;
-            if (gone || beyondReach(standIn.coordinates)) this.remove(key);
+            if (gone || beyondReach(standIn.coordinates)) {
+                this.remove(standIn);
+                standIn.sector.isUrgent ||= gone;
+            } else isDissolving ||= standIn.leaving || presence < 1;
         }
+        return isDissolving;
     }
 
-    /** Lets go of held stand-ins whose chunks are no longer missing. */
-    private release(missing: readonly ChunkCoordinates[]): void {
-        const wanted = new Set(missing.map(chunkKey));
-        for (const key of this.held.keys()) if (!wanted.has(key)) this.held.delete(key);
+    /** Lets go of held stand-ins that are no longer wanted. */
+    private release(wanted: readonly WantedStandIn[]): void {
+        if (!this.held.size) return;
+
+        const keys = new Set(wanted.map(({ coordinates }) => chunkKey(coordinates)));
+        for (const key of this.held.keys()) if (!keys.has(key)) this.held.delete(key);
     }
 
     /**
-     * Takes the stand-in of a chunk all the way: planned, drawn, and set in its sector. Where it `isSpread` it goes only a
-     * step further, since far off nothing is missed for a few frames.
+     * Takes the stand-in of a chunk all the way: planned, drawn, and set in its sector, in the place of the
+     * coarser one there if there is one. Where it `isSpread` it goes only a step further, since far off nothing is missed for
+     * a few frames.
      */
-    private add(coordinates: ChunkCoordinates, presence: number, isSpread: boolean): void {
+    private add({ coordinates, grain }: WantedStandIn, presence: number, isSpread: boolean): void {
         const key = chunkKey(coordinates);
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [coordinates.x * size, coordinates.z * size];
         const held = this.held.get(key);
         const info = held?.info ?? this.world.plannedInfo(coordinates);
         if (!held && isSpread) {
-            this.held.set(key, { info });
+            this.held.set(key, { info, grain });
             return;
         }
-        const batches = held?.batches ?? this.kind.draw(info);
-        if (!held?.batches && isSpread) {
-            this.held.set(key, { info, batches });
+        const drawn = held && held.grain === grain ? held.batches : undefined;
+        const batches = drawn ?? this.kind.draw(info, grain);
+        if (!drawn && isSpread) {
+            this.held.set(key, { info, grain, batches });
             return;
         }
         if (!this.library.prepare(batches.map((batch) => batch.slot.material))) {
-            this.held.set(key, { info, batches });
+            this.held.set(key, { info, grain, batches });
             return;
         }
         this.held.delete(key);
+        const coarser = this.standIns.get(key);
+        if (coarser) this.remove(coarser);
         const sector = this.sectorOf(coordinates);
         const offset: Vec3 = [
             origin[0] - sector.origin[0],
@@ -235,37 +328,45 @@ export class StandInRing {
             origin[1] - sector.origin[1],
         ];
         const surfaces = standInSurfaces(info, batches, this.library, offset);
-        const standIn: StandIn = { coordinates, sector, surfaces, presence, leaving: false };
+        const standIn: StandIn = {
+            coordinates,
+            sector,
+            surfaces,
+            grain,
+            presence: coarser?.presence ?? presence,
+            leaving: false,
+        };
         sector.members.add(standIn);
-        if (presence === 1) this.strokes++;
         sector.changed = true;
+        sector.isUrgent ||= !isSpread;
         this.standIns.set(key, standIn);
     }
 
-    private remove(key: string): void {
-        const standIn = this.standIns.get(key);
-        if (!standIn) return;
-
-        if (standIn.presence > 0) this.strokes++;
+    private remove(standIn: StandIn): void {
         standIn.sector.members.delete(standIn);
         standIn.sector.changed = true;
-        this.standIns.delete(key);
+        this.standIns.delete(chunkKey(standIn.coordinates));
+    }
+
+    private sectorKeyOf({ x, z }: ChunkCoordinates): string {
+        const { sectorChunks } = this.kind;
+        return chunkKey({ x: Math.floor(x / sectorChunks), z: Math.floor(z / sectorChunks) });
     }
 
     /** The sector a chunk's stand-in belongs to, made the first time one is needed there. */
-    private sectorOf({ x, z }: ChunkCoordinates): Sector {
-        const { sectorChunks } = this.kind;
-        const corner = { x: Math.floor(x / sectorChunks), z: Math.floor(z / sectorChunks) };
-        const key = chunkKey(corner);
+    private sectorOf(coordinates: ChunkCoordinates): Sector {
+        const key = this.sectorKeyOf(coordinates);
         const existing = this.sectors.get(key);
         if (existing) return existing;
 
-        const reach = sectorChunks * worldConfig.chunkSize;
+        const corner = chunkOfKey(key);
+        const reach = this.kind.sectorChunks * worldConfig.chunkSize;
         const sector: Sector = {
             key,
             origin: [corner.x * reach, corner.z * reach],
             members: new Set(),
             changed: false,
+            isUrgent: false,
             dissolving: false,
         };
         this.sectors.set(key, sector);
@@ -280,10 +381,12 @@ export class StandInRing {
             writePresence(sector, sector.mesh.geometry.getAttribute('a_presence'));
         }
         sector.changed = false;
+        sector.isUrgent = false;
         sector.dissolving = false;
     }
 
     private merge(sector: Sector): void {
+        this.strokes++;
         if (sector.mesh) {
             this.scene.remove(sector.mesh);
             sector.mesh.geometry.dispose();

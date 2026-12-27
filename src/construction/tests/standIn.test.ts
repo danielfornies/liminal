@@ -6,10 +6,10 @@ import { sides, type ZoneId, zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { MeshBatcher } from '../MeshBatcher';
-import { drawStandIn, farWaysOf } from '../standIn';
+import { drawStandIn, farWaysOf, type StandInGrain } from '../standIn';
 
 /**
- * About 140 stand-ins fill the ring at full quality, so each must stay a few hundred triangles. A yard is heaped with plant
+ * Some 310 stand-ins fill the ring at full quality, so each must stay a few hundred triangles. A yard is heaped with plant
  * along as many as four sides, and few are.
  */
 const mostTriangles = (zone: ZoneId): number => (zone === 'gasworks' ? 1200 : 600);
@@ -17,9 +17,9 @@ const mostTriangles = (zone: ZoneId): number => (zone === 'gasworks' ? 1200 : 60
 const mostWayTriangles = 2200;
 const chunks = Array.from({ length: 12 }, (_, index) => ({ x: index * 3 - 18, z: (index * 7) % 11 }));
 
-const drawn = (layout: WorldLayout, coordinates: { x: number; z: number }): MeshBatcher => {
+const drawn = (layout: WorldLayout, coordinates: { x: number; z: number }, grain?: StandInGrain): MeshBatcher => {
     const mesh = new MeshBatcher([coordinates.x * 16, coordinates.z * 16]);
-    drawStandIn(layout.plannedInfo(coordinates), mesh);
+    drawStandIn(layout.plannedInfo(coordinates), mesh, grain);
     return mesh;
 };
 
@@ -35,6 +35,21 @@ describe('stand-ins', () => {
             if (!zones[zone].aloft) expect(triangles).toBeGreaterThan(0);
             expect(triangles).toBeLessThanOrEqual(mostTriangles(zone));
         }
+    });
+
+    test('rolling ground is drawn lighter for a stand-in further off', () => {
+        const layout = new WorldLayout(5, emptySave(), { zone: 'downs' });
+        const weigh = (grain: StandInGrain): number =>
+            chunks.reduce((sum, coordinates) => sum + trianglesOf(drawn(layout, coordinates, grain)), 0);
+        expect(weigh('far')).toBeLessThan(weigh('near') * 0.7);
+    });
+
+    test('a glasshouse carries its iron against the sky from afar', () => {
+        const layout = new WorldLayout(5, emptySave(), { zone: 'winterGarden' });
+        const materials = drawn(layout, chunks[0])
+            .entries()
+            .map(({ slot }) => slot.material);
+        expect(materials).toContain('gardenIron');
     });
 
     test('no land climbs through the clouds to the hallway a dream over them is walked into from', () => {
