@@ -232,8 +232,9 @@ point and what lies beside it:
 - **Round a crater** (`ChunkInfo.crater`) it banks down from the ground to the floor, but for the sides a way leaves by.
 - **Under a long slide** it is cut away in a cleft (`slideCleft` in `design/skySlides.ts`), so no hill stands in its way.
 - **Over a deep place** (`ChunkInfo.landOver`) `buildLandOver` lays the land in place of the roof: knolls of bare rock, or meadow
-  where the sky is over it. Its sides are rock too (`outerWalls.ts`). Both are drawn in the light of the open air rather than the room's. Its edge hangs down to the land only over a
-  closed side with sky beside it, or it would hang in the ways in (`tests/landOver.test.ts`).
+  where the sky is over it. Its sides are rock too (`outerWalls.ts`). All of it is drawn in the light of the open air rather
+  than the room's. Its edge hangs down to the land only over a closed side with sky beside it, or it would hang in the ways
+  in (`tests/landOver.test.ts`).
 
 A stand-in draws all three as its chunk does, so nothing changes as the real one comes in.
 
