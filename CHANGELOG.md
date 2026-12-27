@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the buildings admit it
+
+This applies to every dream, including the one you are in.
+
+- A school in a swamp used to be a bank of mud with a door in it. On a cliff it was a cliff with a door in it. Buildings that stand out in the open now look like the buildings they are, from outside as well. The school was relieved.
+- This holds in the snow, the woods, the corn, the graveyards, the back gardens, the park nobody visits and all along the sea. Caves are still holes in the ground. They were asked.
+- The backs of things that stand up behind other things now match the things.
+- Snow no longer lies on smooth walls in spots, like a cow.
+
 ## 27 December 2026, the bridges go on
 
 This applies to every dream with ways over the clouds, including the one you are in.
