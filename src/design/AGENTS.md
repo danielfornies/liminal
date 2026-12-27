@@ -36,7 +36,7 @@ the save, physics, doors and unease.
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `courts.ts` | Which kind of court stands in the middle of which building |
-| `fronts.ts` | The fronts of buildings that stand in a place with none of its own, and how high their walls are |
+| `fronts.ts` | What each building is from the open place it stands in: its front, how high its wall is, and what of |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -451,8 +451,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
   from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
-  `shores.ts`): dunes by the desert, a wood by the forest, a sheer wall of concrete by the megastructure. The works stand on
-  their beach in their own plant (`fronts.ts`), since that wall would tower over them by itself. Each finish in
+  `shores.ts`): dunes by the desert, a wood by the forest, a sheer wall of concrete by the megastructure. **A building on
+  it is that building from the sand** (`inTheWild` in `fronts.ts`), on whichever shore it stands: a cathedral has its lit windows,
+  an office its glass, a fair its boards, the works their plant. Only rock, deep places and concrete halls take the shore's own wall.
+  Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.
 - **It is the same day on both sides of the doorway.** Near an open place the coast is lit by that place's own sky, sun and
   haze (`WorldLayout.lightAshore`), and its own light comes in over the metres of `shoreConfig.lent`. The weather comes along

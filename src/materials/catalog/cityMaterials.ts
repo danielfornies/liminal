@@ -251,6 +251,7 @@ export const cityMaterials = {
     darkWindow: plain('#14171c', 0.08, 0.3),
     /** What buildings are faced with where they stand over the roof beside them (`construction/elements/outerWalls.ts`). */
     outerBrick: { kind: 'standard', textures: textures.brickDark, repeatMeters: [1, 1.2], outside: true },
+    outerRedBrick: { kind: 'standard', textures: textures.brickRed, repeatMeters: [1, 1.2], outside: true },
     outerConcrete: { kind: 'standard', textures: textures.grimeConcrete, repeatMeters: [2.5, 2.5], outside: true },
     outerStone: { ...plain('#b7ac96', 0.9), outside: true },
     outerRoof: { ...plain('#54524e', 0.97), outside: true },

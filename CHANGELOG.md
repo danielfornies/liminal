@@ -9,6 +9,15 @@ This applies to every dream, including the one you are in.
 - Whenever there was water anywhere ahead of you, everything stopped for a moment, sixty times a second, to see what was under it. It did this even when the water was behind a hill, or a house. It now waits until some of the water can be seen. If you come round the hill quickly, please give it a moment.
 - Beams of light, flames and neon were each being put up twice, once from behind. Once has turned out to be enough.
 
+## 27 December 2026, the buildings admit it
+
+This applies to every dream, including the one you are in.
+
+- A school in a swamp used to be a bank of mud with a door in it. On a cliff it was a cliff with a door in it. Buildings that stand out in the open now look like the buildings they are, from outside as well. The school was relieved.
+- This holds in the snow, the woods, the corn, the graveyards, the back gardens, the park nobody visits and all along the sea. Caves are still holes in the ground. They were asked.
+- The backs of things that stand up behind other things now match the things.
+- Snow no longer lies on smooth walls in spots, like a cow.
+
 ## 27 December 2026, the bridges go on
 
 This applies to every dream with ways over the clouds, including the one you are in.

@@ -1,5 +1,6 @@
 import type { ArchetypeId } from '../../design/archetypes';
 import { courtOf } from '../../design/archetypes/courtKit';
+import type { ZoneId } from '../../types/world';
 import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
 import { drawChannelBay, drawDepartmentBay } from './groundFronts';
 import { addLooseSheet } from './looseSheets';
@@ -118,6 +119,25 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
     },
 };
 
+/** The front the same buildings turn to open country, where they stand in the wild or by the sea (`design/fronts.ts`). */
+const wildFronts: Partial<Record<ZoneId, WindowedFront>> = {
+    school: schoolFront,
+    palace: fronts.parterre,
+    hotel: fronts.poolCourt,
+    spa: fronts.springCourt,
+    nightPools: fronts.lakeCourt,
+    gallery: {
+        facing: 'limestone',
+        trim: 'limestone',
+        ground: 5.4,
+        storey: 5,
+        pilasters: true,
+        window: { width: 0.4, sill: 0.9, height: 2, head: 'round', panes: [2, 3], frame: 'metalDark', lit: 0.12 },
+    },
+    // Nothing on it says what is in there: a block of tiles in the open.
+    poolrooms: { facing: 'dreamWall', trim: 'dreamWall', ground: 20, storey: 20 },
+};
+
 /** The courts whose fronts are no windowed wall. */
 const builtFronts: Partial<Record<ArchetypeId, FacadeBuilder['drawBay']>> = {
     openDeck: drawDeckBay,
@@ -186,8 +206,10 @@ export const courtFacade: FacadeBuilder = {
     bayWidths: [2.9, 3.6],
     even: true,
     drawBay: (site, bay) => {
-        const { archetype } = site.context.info.record;
-        const out = builtFronts[archetype]?.(site, bay) ?? drawWindowedBay(site, bay, fronts[archetype] ?? schoolFront);
+        const { record, edges } = site.context.info;
+        const { archetype } = record;
+        const front = fronts[archetype] ?? wildFronts[edges[site.side].neighbor.zone] ?? schoolFront;
+        const out = builtFronts[archetype]?.(site, bay) ?? drawWindowedBay(site, bay, front);
         if (archetype === 'paperDrift') drawOpenWindow(site, bay);
         return out;
     },
