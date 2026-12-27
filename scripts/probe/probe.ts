@@ -66,7 +66,7 @@ for (const each of cases) {
             const dream = JSON.stringify({ ...save, player: { ...save.player, ...places[place] } });
             await tab.send('Page.enable');
             await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `${listening} globalThis.walkedSoFar = ${JSON.stringify(dream)}; ${watching}` });
-            await tab.send('Page.navigate', { url: `http://127.0.0.1:5173/?seed=3333&preset=drift&playthrough=2&quality=low${query && `&${query}`}` });
+            await tab.send('Page.navigate', { url: `${process.env.SERVER ?? "http://localhost:5173"}/?seed=3333&preset=drift&playthrough=2&quality=low${query && `&${query}`}` });
             type Read = { at: number; frames: number; lost: unknown; slow: unknown[]; queue: number } & Record<string, unknown>;
             let last: Read | undefined;
             const began = Date.now();
@@ -80,7 +80,7 @@ for (const each of cases) {
                 if (read.frames > 0 && !ready) ready = Date.now();
                 if (Date.now() - printed > 10_000) { printed = Date.now(); const { slow, events, ...rest } = read; console.log('  .', JSON.stringify(rest).slice(0, 260)); }
                 await evaluate(tab, 'globalThis.playthrough?.due() && playthrough.goOn()').catch(() => undefined);
-                if (read.lost || (ready && Date.now() - ready > 60_000)) break;
+                if (read.lost || (ready && Date.now() - ready > Number(process.env.STAY ?? 60_000))) break;
             }
             const { slow = [], lost, ...rest } = last ?? {};
             console.log(`CASE ${each}: ${lost ? 'LOST' : 'ok'} ${JSON.stringify(rest)}`);
