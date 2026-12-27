@@ -1,5 +1,5 @@
-import { standingHeight } from '../../design/courtWalls';
 import { parseSteps } from '../../design/dreamSteps';
+import { standingHeight } from '../../design/standingHeights';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { swellAt } from '../../shared/swell';

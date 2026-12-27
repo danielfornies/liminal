@@ -1,4 +1,10 @@
 /**
+ * How much taller or lower a room may stand than its stand-in, in metres or as a share of its height: a storey and a bit, since
+ * some halls climb one more than they are asked to, and some recipes pick their height.
+ */
+const mostOff = { taller: 5.6, lower: 7.1, share: 0.2 } as const;
+
+/**
  * The checks every built room must pass, shared by the files that run them: `archetypes.N.test.ts` deal out
  * every archetype, climbing and descending room, oddity and overgrown zone, and `house.test.ts` checks the
  * house and bedroom.
@@ -6,6 +12,7 @@
 import { dealt } from '../../../scripts/tests/dealt';
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
+import { heightFromAfar } from '../../design/standingHeights';
 import { zones } from '../../design/zones';
 import { typedKeys } from '../../shared/objects';
 import { hash, SeededRandom } from '../../shared/random';
@@ -120,6 +127,17 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
                 expect(inside(position[0], position[2])).toBe(true);
                 expect(position[1]).toBeGreaterThan((context.info.record.elevation ?? 0) - 40);
             }
+        }
+    });
+
+    test('stands as high as it does from afar', () => {
+        for (const { info, context } of built) {
+            if (context.isOutdoor) continue;
+
+            const [high, afar] = [context.ceilingHeight, heightFromAfar(info)];
+            const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z} (raisedRooms in design/standingHeights.ts)`;
+            expect(high - afar, where).toBeLessThanOrEqual(Math.max(mostOff.taller, high * mostOff.share));
+            expect(afar - high, where).toBeLessThanOrEqual(Math.max(mostOff.lower, high * mostOff.share));
         }
     });
 

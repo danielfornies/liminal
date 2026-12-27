@@ -1,5 +1,5 @@
-import { standingHeight } from '../design/courtWalls';
 import { frontOn } from '../design/fronts';
+import { heightFromAfar } from '../design/standingHeights';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
@@ -312,7 +312,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
     const plain: EdgeOwner = {
         info,
         isOutdoor: zone.enclosure === 'outdoor',
-        ceilingHeight: standingHeight(info),
+        ceilingHeight: heightFromAfar(info),
         size,
         groundHeight: (point) => groundHeight(terrain, point),
     };

@@ -9,21 +9,30 @@ import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, facadeOver } from '../walls';
 import { raiseWing } from './courtRoofs';
 
-/** What a building of a zone is on its outside, and the glass of its windows, if its rooms have any there. */
-type Outside = { facing: MaterialKey; glass?: MaterialKey };
+/** The windows of a building, in metres: their size, how far apart they stand, and how far under the eaves the first row begins. */
+const outerWindows = {
+    rooms: { wide: 1.6, high: 1.3, every: 3.2, storey: 3.2, head: 0.75 },
+    lantern: { wide: 0.6, high: 3, every: 2, storey: 7.5, head: 1.1 },
+} as const;
+
+/**
+ * What a building of a zone is on its outside, and the glass of its windows, if it has any there: those of its rooms, storey over
+ * storey, or a `lantern`, a row of tall narrow ones under the eaves of a hall.
+ */
+type Outside = { facing: MaterialKey; glass?: MaterialKey; windows?: keyof typeof outerWindows };
 
 const outsides: Partial<Record<ZoneId, Outside>> = {
     office: { facing: 'outerConcrete', glass: 'outerWindow' },
     hotel: { facing: 'outerStone', glass: 'outerWindow' },
     palace: { facing: 'outerStone', glass: 'outerWindow' },
-    gallery: { facing: 'outerStone' },
-    brutalist: { facing: 'outerConcrete' },
+    gallery: { facing: 'outerStone', glass: 'outerWindow', windows: 'lantern' },
+    brutalist: { facing: 'outerConcrete', glass: 'outerWindow', windows: 'lantern' },
     megastructure: { facing: 'outerConcrete', glass: 'outerWindow' },
     parking: { facing: 'outerConcrete' },
     furnitureStore: { facing: 'outerConcrete' },
-    spa: { facing: 'outerStone' },
+    spa: { facing: 'outerStone', glass: 'outerWindow', windows: 'lantern' },
     nightPools: { facing: 'outerConcrete', glass: 'outerWindow' },
-    poolrooms: { facing: 'outerStone' },
+    poolrooms: { facing: 'outerStone', glass: 'outerWindow', windows: 'lantern' },
     flats: { facing: 'outerBrick', glass: 'outerGlass' },
     houses: { facing: 'outerBrick', glass: 'outerGlass' },
     school: { facing: 'outerRedBrick', glass: 'outerGlass' },
@@ -43,12 +52,11 @@ export const farRoofOf = (info: ChunkInfo): MaterialKey =>
 
 /**
  * How an outer wall is drawn, in metres: how much higher than the roof beside it one must stand, its parapet over its own
- * roof, its windows, and how far its face and they stand out from it.
+ * roof, and how far its face and its windows stand out from it.
  */
 const outerConfig = {
     least: 0.8,
     parapet: 0.45,
-    window: { wide: 1.6, high: 1.3, every: 3.2, storey: 3.2, head: 0.75 },
     proud: { face: 0.02, window: 0.06 },
 } as const;
 
@@ -62,7 +70,8 @@ export const drawOuterWalls = (owner: EdgeOwner, mesh: MeshBatcher): void => {
     const outside = outsideOf(info);
     if (!outside) return;
 
-    const { least, parapet, window, proud } = outerConfig;
+    const { least, parapet, proud } = outerConfig;
+    const window = outerWindows[outside.windows ?? 'rooms'];
     for (const side of sides) {
         const { neighbor, rise, shape } = info.edges[side];
         const beyond = zones[neighbor.zone];

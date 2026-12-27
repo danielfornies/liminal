@@ -17,6 +17,8 @@ openings) goes up afterwards around whatever holes the recipe cut. The building 
 - **Stay within budget**: at the highest quality, at most 100,000 triangles on average and 32 lights in a
   chunk (`construction/tests/budgetChecks.ts`). Draw fine finishing parts in `context.withDetail`, so they
   are left out at the lowest quality.
+- **Say how high it stands** where it raises its ceiling much over its zone's (`context.raiseCeiling`), in `raisedRooms` of
+  `design/standingHeights.ts`, or its roof shoots up as the player comes near. The suites check it.
 
 **Every room's id is its own across all zones**, since two rooms of one id would leave only the later in the
 world. Where another zone has the name, start with the zone: `spaColonnade`, `brutalistLightWell`.
@@ -969,7 +971,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     lines unbroken across the four rooms, a walk left all round them, and one chair gone over. Laid from edition 21;
   - in the offices too, every sheet of paper come down and drifted to the sills, a mound walked on as it is seen, parted
     before each door and stair, and one lit window open over it (`courtFacades.ts`). Laid from edition 21.
-  Each court has fronts of its own height (`design/courtWalls.ts`), from a blank 7.6 m to 15.5 m of church.
+  Each court has fronts of its own height (`design/standingHeights.ts`), from a blank 7.6 m to 15.5 m of church.
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:

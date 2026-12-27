@@ -1,5 +1,5 @@
 import type { ArchetypeId } from '../../design/archetypes';
-import { standingHeight } from '../../design/courtWalls';
+import { standingHeight } from '../../design/standingHeights';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';

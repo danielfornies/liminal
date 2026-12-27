@@ -1,8 +1,8 @@
 import { Color, Matrix4, Vector3 } from 'three';
-import { standingHeight } from '../design/courtWalls';
 import { wakingStone } from '../design/huntingBeasts';
 import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
+import { standingHeight } from '../design/standingHeights';
 import { chunkStrangeness, frayingOf } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
@@ -468,7 +468,7 @@ export class ChunkContext {
         return [this.info.coordinates.x * this.size, this.info.coordinates.z * this.size];
     }
 
-    /** Where the ceiling is: the zone's, unless raised. For outdoor zones, the height of the façades (`design/courtWalls.ts`). */
+    /** Where the ceiling is: the zone's, unless raised. For outdoor zones, the height of the façades (`design/standingHeights.ts`). */
     get ceilingHeight(): number {
         return this.soffitHeight ?? this.raisedCeiling ?? standingHeight(this.info);
     }

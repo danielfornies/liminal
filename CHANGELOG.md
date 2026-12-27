@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, taller than previously stated
+
+This applies to every dream, including the one you are in.
+
+- Some buildings were a single storey until you approached, and then thirty metres. They have been asked to be tall from the beginning.
+- The tallest pool halls, spas and galleries have windows on the outside. You will not find them from the inside. We have looked.
+
 ## 27 December 2026, a canyon with something in it
 
 This applies to every dream, including the one you are in.

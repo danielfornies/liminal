@@ -44,6 +44,7 @@ export const serviceArchetypes = { …, coldStore } satisfies Record<string, Arc
   ways or pools leave no floor for anything strange, so no dead end ends in it. Set `connector` or
   `descender` only if the room itself climbs or falls to its neighbour, and then it must reach every raised or
   sunk opening on foot.
+- If the room raises its ceiling, put its height in `raisedRooms` in `design/standingHeights.ts`.
 - Props come from `src/construction/props/<place>Props.ts`. A new prop goes there, drawn inside
   `context.withFrame(placement, …)`, with a collider if a body should not walk through it. A new material
   follows `src/materials/AGENTS.md` § Adding a material.

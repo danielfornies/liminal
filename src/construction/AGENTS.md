@@ -186,8 +186,11 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   Its flat roof is `outerRoof`;
 - **a court** has a wing behind each of its walls, which stand taller than the rooms round it (`elements/courtRoofs.ts`). The room
   behind raises the wing over its own roof, and the court lays slates on it where the building is old enough, as on schools and
-  palaces in the wild. Its walls stand as high from afar as when they are built (`design/courtWalls.ts`), in the same facing and
+  palaces in the wild. Its walls stand as high from afar as when they are built (`design/standingHeights.ts`), in the same facing and
   with the same windows (`courtFrontAfar` in `elements/courtFacades.ts`), or they would jump as they come near;
+- **a room taller than its zone's** stands so from afar as well (`heightFromAfar` in `design/standingHeights.ts`): a storey over
+  the highest floor it climbs to, or as high as its recipe raises it, by a table there. Pool halls, galleries and spas are lit by
+  a `lantern`, a row of tall windows under their eaves, or a tall one stands over a court as a blank block;
 - **a glasshouse** keeps its brick, its arched windows and the iron over it (`elements/farGlasshouse.ts`);
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`);
