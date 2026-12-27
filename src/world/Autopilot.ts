@@ -75,6 +75,11 @@ export class Autopilot {
 
     constructor(private readonly host: AutopilotHost) {}
 
+    /** Whether it knows where to go, but the rooms on the way there are still being built. */
+    get awaitsRooms(): boolean {
+        return this.goal !== undefined && !this.finder && !this.way;
+    }
+
     /** The step to take in the next `deltaSeconds`. */
     update(deltaSeconds: number): WalkStep {
         const { host } = this;

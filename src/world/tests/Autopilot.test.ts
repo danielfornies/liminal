@@ -102,4 +102,20 @@ describe('Autopilot', () => {
         expect(crouched).toBe(true);
         expect(walk(20).crouched).toBe(false);
     });
+
+    test('says when all it waits for is the rooms ahead', () => {
+        const pilot = new Autopilot({
+            feet: () => [2, 0, 8],
+            yaw: () => 0,
+            chunk: () => ({ x: 0, z: 0 }),
+            goalFrom: () => ({ aim: [14, 0, 8], isThere: () => false }),
+            findWay: () => undefined,
+            openDoors: () => false,
+            carryTo: () => undefined,
+            onTrouble: () => undefined,
+        });
+        expect(pilot.awaitsRooms).toBe(false);
+        expect(pilot.update(stepSeconds).forward).toBe(0);
+        expect(pilot.awaitsRooms).toBe(true);
+    });
 });

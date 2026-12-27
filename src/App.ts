@@ -1819,7 +1819,9 @@ export class App {
     /** Takes a dream that walks itself a few steps on, or holds it still for its photograph. */
     private walkItself(record: Playthrough): void {
         for (let i = 0; i < playthroughPace.steps && !record.isHeld && !record.hasEnded; i++) {
-            this.advance(playthroughPace.stepSeconds);
+            // Time all but stops while the rooms ahead are built, or a slow machine would dream for minutes on the spot.
+            const { stepSeconds, waitsSeconds } = playthroughPace;
+            this.advance(this.selfWalk?.pilot.awaitsRooms ? waitsSeconds : stepSeconds);
             const { behind, ahead } = this.statueMemory;
             record.watch({
                 place: this.walkPlace(),
