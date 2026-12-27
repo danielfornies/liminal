@@ -10,6 +10,13 @@ The first two apply to every dream, including the one you are in. The last appli
 - Caves, tombs and hell now open out of a rock, in places that had no rock and used a white wall instead. The rock was delivered this morning.
 - A desert does not run into the snow any more. There is a canyon between them. A garden and the winter have a wood. They are said to get on better.
 
+## 27 December 2026, the floor has stopped counting
+
+This applies to every dream, including the one you are in.
+
+- A wet floor used to look at the room nine times, each time from further away, to find out how blurred it was. It now looks once and knows.
+- Mirrors did this forty-two times, all at the same moment. If you ever felt something hesitate in front of a mirror, it was the mirror.
+
 ## 27 December 2026, nothing arrives
 
 This applies to every dream, including the one you are in.

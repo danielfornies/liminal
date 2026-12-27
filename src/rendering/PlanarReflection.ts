@@ -21,6 +21,7 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 
 import type { Haze } from './HazeGrid';
 import type { ScenePass } from './ShaderWarmer';
+import { SmallerCopies } from './SmallerCopies';
 import { withoutSunShadows } from './sunShadows';
 
 const textureBias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
@@ -56,6 +57,7 @@ export class PlanarReflection {
         minFilter: LinearMipmapLinearFilter,
         magFilter: LinearFilter,
     });
+    private readonly copies: SmallerCopies;
     private readonly mirrorCamera = new PerspectiveCamera();
     private readonly cameraPosition = new Vector3();
     private readonly lookTarget = new Vector3();
@@ -77,6 +79,7 @@ export class PlanarReflection {
         extraLayers: readonly number[] = [],
     ) {
         this.target.texture.name = 'mirror';
+        this.copies = new SmallerCopies(renderer, this.target.texture);
         shared.u_reflectionMap.value = this.target.texture;
         this.mirrorCamera.coordinateSystem = renderer.coordinateSystem;
         for (const layer of extraLayers) this.mirrorCamera.layers.enable(layer);
@@ -159,7 +162,8 @@ export class PlanarReflection {
         renderer.setRenderTarget(this.target);
         this.leaveOutDistant(scene);
         const { mirrorCamera } = this;
-        withoutSunShadows(scene, () => this.haze.during(mirrorCamera, () => renderer.render(scene, mirrorCamera)));
+        const draw = () => this.haze.during(mirrorCamera, () => renderer.render(scene, mirrorCamera));
+        withoutSunShadows(scene, () => this.copies.after(draw));
         for (const object of this.leftOut) object.visible = true;
         this.leftOut.length = 0;
         renderer.setRenderTarget(previousTarget);
