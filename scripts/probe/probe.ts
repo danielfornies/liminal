@@ -65,20 +65,23 @@ const watching = `
 const places: Record<string, { position: number[]; yaw: number }> = {
     crownWalk: { position: [-90, 0, -304.6], yaw: Math.PI / 4 },
     cornAirliner: { position: [-202.3, 0, -537], yaw: -0.8 },
+    spiralHall: { position: [-12.7, 0, -512.4], yaw: 0.42 },
     cherryStream: { position: [-99.1, 0, -393.6], yaw: Math.PI / 4 },
 };
 
-const save = JSON.parse(readFileSync(new URL('dream3333.json', import.meta.url), 'utf8'));
+const saveOf = (seed: number) => JSON.parse(readFileSync(new URL(`dream${seed}.json`, import.meta.url), 'utf8'));
 const cases = (process.env.CASES ?? 'crownWalk').split(',');
 for (const each of cases) {
     const [place, query = ''] = each.split('?');
+    const seed = place.startsWith('spiral') ? 2222 : 3333;
+    const save = saveOf(seed);
     const browser = await startBrowser();
     try {
         await inTab({ width: 960, height: 540 }, async (tab) => {
             const dream = JSON.stringify({ ...save, player: { ...save.player, ...places[place] } });
             await tab.send('Page.enable');
             await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `${listening} globalThis.walkedSoFar = ${JSON.stringify(dream)}; ${watching}` });
-            await tab.send('Page.navigate', { url: `${process.env.SERVER ?? "http://localhost:5173"}/?seed=3333&preset=drift&playthrough=2${query.includes("quality") ? "" : "&quality=low"}${query && `&${query}`}` });
+            await tab.send('Page.navigate', { url: `${process.env.SERVER ?? "http://localhost:5173"}/?seed=${seed}&preset=drift&playthrough=2${query.includes("quality") ? "" : "&quality=low"}${query && `&${query}`}` });
             type Read = { at: number; frames: number; lost: unknown; slow: unknown[]; queue: number } & Record<string, unknown>;
             let last: Read | undefined;
             const began = Date.now();
