@@ -4,6 +4,7 @@ import {
     drawTheme,
     journeyEditionOf,
     keepsLevels,
+    laysClimates,
     laysKindredBands,
     type Stretch,
     skyLinesOf,
@@ -15,7 +16,7 @@ import { blockAt, heldIn, precinctsOf } from '../design/precincts';
 import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
 import { deepPlaces } from '../design/seaLock';
 import { chunkStrangeness } from '../design/strangeness';
-import { bandOdds, kinship, transitionConfig, yieldsTo } from '../design/transitions';
+import { bandOdds, countryBetween, kinship, transitionConfig, yieldsTo } from '../design/transitions';
 import { type FamilyId, regionConfig, type ZoneOdds } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { typedEntries } from '../shared/objects';
@@ -347,12 +348,28 @@ const bandAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): Zone
 };
 
 /**
+ * What stands on a chunk of open country at the border of other country whose weather never meets its own, where one of
+ * the two gives way as unrelated places indoors do (see {@link isBuffer}), or undefined.
+ */
+const countryAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId | undefined => {
+    if (!laysClimates(journeyEditionOf(seed)) || zones[zone].enclosure !== 'outdoor') return undefined;
+    if (chunkStrangeness(seed, coordinates) >= transitionConfig.surrealFrom) return undefined;
+
+    for (const [dx, dz] of ringOffsets) {
+        const other = settledZone(seed, { x: coordinates.x + dx, z: coordinates.z + dz });
+        const country = countryBetween(zone, other);
+        if (country && yieldsTo(seed, zone, other)) return country;
+    }
+    return undefined;
+};
+
+/**
  * Which zone a chunk belongs to by the rules alone: in a dream that starts in the baths, the spa around
  * the origin inside a band of service corridors; then districts of one theme each, drawn from the families of themes that follow one another
  * along the journey (see `design/journey.ts`), with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
  * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
  * side's border chunks become a relative of both or service corridors ({@link bandAt}), so you pass through
- * somewhere that belongs between them.
+ * somewhere that belongs between them, and so with open country whose weather never meets ({@link countryAt}).
  */
 export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     const key = `${worldKey(seed)},${coordinates.x},${coordinates.z}`;
@@ -360,7 +377,9 @@ export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): Zon
     if (!zone) {
         if (finalZones.size >= rawZoneCacheLimit) finalZones.clear();
         const settled = settledZone(seed, coordinates);
-        zone = isBuffer(seed, coordinates, settled) ? bandAt(seed, coordinates, settled) : settled;
+        zone = isBuffer(seed, coordinates, settled)
+            ? bandAt(seed, coordinates, settled)
+            : (countryAt(seed, coordinates, settled) ?? settled);
         finalZones.set(key, zone);
     }
     return zone;

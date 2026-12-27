@@ -175,8 +175,8 @@ export type ChunkInfo = {
     crater?: number;
     /** The long gentle slopes the ways over the clouds climb and fall by here (`design/skySwells.ts`), in the chunk's own coordinates. */
     swell?: Swell;
-    /** Land lies over the room in place of a roof: a deep place, seen from the ways over the clouds. */
-    landOver?: true;
+    /** What lies over the room in place of a roof, over a deep place: bare rock, or meadow where the sky is over it. */
+    landOver?: 'rock' | 'meadow';
     /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */
     hallway?: HallwayPart;
     /**

@@ -135,8 +135,10 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         addGlasshouseFront(context, side, edgeWallHeight(context, side));
         return;
     }
-    const style =
-        frontOn(context.info.record.zone, beyond)?.style ?? context.frontStyle ?? context.info.zone.form?.facade;
+    const front = frontOn(context.info.record.zone, beyond);
+    if (front?.land) return;
+
+    const style = front?.style ?? context.frontStyle ?? context.info.zone.form?.facade;
     if (!style) return;
 
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);

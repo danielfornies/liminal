@@ -7,13 +7,14 @@ import { type MaterialKey, materialCatalog, repeatMetersOf } from '../materials/
 import { clamp } from '../shared/math';
 import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side, ZoneId } from '../types/world';
+import type { LandWall } from '../types/zones';
 import { standsOverLand } from './borderOf';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { addDoorCasing, type CasedDoorway } from './elements/casings';
 import { addThreshold } from './elements/doors';
 import { mouldWallRun } from './elements/mouldings';
-import { type LandWall, landCrest, landWallOn } from './landCrest';
+import { landCrest, landWallOn } from './landCrest';
 import type { BoxFace } from './MeshBatcher';
 import type { Quad } from './quads';
 

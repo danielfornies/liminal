@@ -36,7 +36,7 @@ the save, physics, doors and unease.
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `courts.ts` | Which kind of court stands in the middle of which building |
-| `fronts.ts` | What each building is from the open place it stands in: its front, how high its wall is, and what of |
+| `fronts.ts` | What each building is from the open place it stands in: its front, how high its wall is, and what of. The rock a deep place opens out of |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -364,6 +364,9 @@ Themes belong to families (`regionConfig.families`), and `transitions.ts` says h
     nothing else is kin to both.
   - **Before it, service corridors**, so you pass through the back-of-house, as in a real building. Where unrelated places do touch, such as an office opening onto a street, they mostly meet
   through a door, with no wide gap.
+- **Open country whose weather never meets** has a room of other country between it from edition 33 on (`countryBetween`): a
+  canyon between the sand and the snow or the mud, a wood between a garden and either. Any other country runs into its
+  neighbour, as sand does into a wood, which looks better than a strip of something else.
 - **Where the world frays** (the same `strangenessAt` that brings oddities, above
   `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the
   desert, and a hotel corridor opens wide onto a bath hall.

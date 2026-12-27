@@ -114,6 +114,15 @@ const canyonSand = {
     repeatMeters: canyonSandMeters,
 } satisfies StandardSpec;
 
+/** A cliff of the crags' grey rock, laid larger, and the moss on it in wide patches, so that no pattern shows over so great a face. */
+const outcrop = {
+    kind: 'standard',
+    textures: textures.cragRock.textures,
+    repeatMeters: [7.3, 7.3],
+    patches: { cover: 0.24, meters: 3.4, amount: 0.7, color: '#3a4a26' },
+    normalScale: 1.8,
+} as const satisfies MaterialSpec;
+
 /** Bare rock: sandstone canyons cut by water long gone, and the dark, wet stone of caves. */
 export const rockMaterials = {
     canyonRock: { kind: 'standard', ...textures.canyonRock, normalScale: 1.4 },
@@ -152,6 +161,9 @@ export const rockMaterials = {
         patches: { cover: 0.1, meters: 1.3, amount: 0.6, color: '#3a4a26' },
         normalScale: 1.6,
     },
+    /** The rock a deep place lies in: its face in open country, and what of it stands over the land there (`buildLandOver`). */
+    outcropRock: outcrop,
+    outerRock: { ...outcrop, outside: true },
     cragPale: {
         kind: 'standard',
         ...textures.cragPale,

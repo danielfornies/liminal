@@ -9,6 +9,14 @@ This applies to every dream, including the one you are in.
 - You can see about half as far again. There were always more woods behind the woods, and a headland after the headland. Nobody had asked.
 - Glasshouses in the distance used to be pale boxes. They have their arches and their iron back.
 
+## 27 December 2026, a door in the grass
+
+The first two apply to every dream, including the one you are in. The last applies to dreams you begin from now on.
+
+- Some caves had a lawn hanging in the doorway. It had come down from the hill on top, and nobody had asked it to stop. You could walk through it, but nobody likes to be first.
+- Caves, tombs and hell now open out of a rock, in places that had no rock and used a white wall instead. The rock was delivered this morning.
+- A desert does not run into the snow any more. There is a canyon between them. A garden and the winter have a wood. They are said to get on better.
+
 ## 27 December 2026, the floor has stopped counting
 
 This applies to every dream, including the one you are in.

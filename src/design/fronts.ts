@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { ZoneId } from '../types/world';
-import type { FacadeStyle } from '../types/zones';
+import type { FacadeStyle, LandWall } from '../types/zones';
 
 /** The front a building shows to the open place it stands in. */
 export type Front = {
@@ -15,6 +15,8 @@ export type Front = {
      * of inside.
      */
     wall?: 'facing' | 'ownStone';
+    /** What land the wall is, where no building stands there but a way in under the ground (`construction/landCrest.ts`). */
+    land?: LandWall;
 };
 
 /** What a cathedral shows to a place in the wild: its own stone, buttressed and gabled. */
@@ -54,24 +56,46 @@ const inTheWild: Partial<Record<ZoneId, Front>> = {
     works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
 };
 
+/** The way into a deep place from open country that has no rock of its own: an outcrop of rock, with the opening in it. */
+const outcrop = (facing: MaterialKey): Front => ({ facing, wall: 'facing', land: 'rock' });
+
+const outcrops: Partial<Record<ZoneId, Front>> = {
+    cave: outcrop('outcropRock'),
+    catacombs: outcrop('outcropRock'),
+    hell: outcrop('outcropRock'),
+};
+
+/** The cliffs a canyon is cut through, and whatever lies under the sand, from the dunes. */
+const redCliff = outcrop('canyonRock');
+
+/** Whether a room of `zone` lies in rock, which shows wherever the room stands over the land beside it. */
+export const isOutcrop = (zone: ZoneId): boolean => !!outcrops[zone];
+
 /** The fronts of buildings that stand in a place whose own sides are something else, by that place and the building. */
 const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
-    ghostPark: { ...inTheWild, fairHall: { style: 'fair' } },
+    ghostPark: { ...inTheWild, ...outcrops, fairHall: { style: 'fair' } },
     field: { fairHall: { style: 'fair' }, cathedral: minster },
     backyards: { cathedral: minster, school: inTheWild.school, winterGarden: inTheWild.winterGarden },
     cemetery: inTheWild,
     swamp: inTheWild,
-    meadow: inTheWild,
+    meadow: { ...inTheWild, ...outcrops },
     forest: inTheWild,
-    downs: inTheWild,
+    downs: { ...inTheWild, ...outcrops },
     // A great hotel in the snow is a lodge under a steep roof.
     winter: { ...inTheWild, hotel: { style: 'lodge', height: 9.9, facing: 'fieldStone' } },
     cornfield: {
         ...inTheWild,
+        ...outcrops,
         furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey' },
         houses: { style: 'suburb', height: 7.2, facing: 'brickRed' },
     },
-    desert: { amberHalls: { style: 'temple', height: 16, wall: 'ownStone' } },
+    desert: {
+        amberHalls: { style: 'temple', height: 16, wall: 'ownStone' },
+        canyon: redCliff,
+        cave: redCliff,
+        catacombs: redCliff,
+        hell: redCliff,
+    },
     // Whichever shore a building stands on, it is that building from the beach.
     sea: { ...inTheWild, gasworks: { style: 'plant', height: 12, facing: 'worksPlate' } },
     // The yards inside buildings draw their own fronts (`yardFronts.ts` and `groundFronts.ts` in `construction/elements/`).

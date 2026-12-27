@@ -1,4 +1,5 @@
 import { worldConfig } from '../../design/worldConfig';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp, smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { cross, minus, times, unit } from '../../shared/vectors';
@@ -8,7 +9,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { awayFromEnds, landWallConfig, worldAlong } from '../landCrest';
 import type { MeshBatcher } from '../MeshBatcher';
-import { type EdgeOwner, edgeCrest, edgeOpeningHeight, edgeOpeningLevel, edgeWallBottom } from '../walls';
+import { type EdgeOwner, edgeCrest, edgeOpeningHeight, edgeOpeningLevel, edgeWallBottom, ownStoneOn } from '../walls';
 
 /**
  * How finely the face of such a wall is drawn: the metres to a column of it, and to a row, and how far it stands at the least
@@ -71,14 +72,14 @@ export const drawLandWall = (
         points.push(wallFacePoint(side, along, crest, -wallHalfThickness));
         grid.push(points);
     }
-    drawFace(owner, mesh, side, grid);
-    drawBack(owner, mesh, side, grid, isHollow ? edgeWallBottom(owner, side) : wall.lowest);
+    const material = ownStoneOn(owner, side) ?? owner.info.zone.materials.wallUpper;
+    drawFace(mesh, material, side, grid);
+    drawBack(mesh, material, side, grid, isHollow ? edgeWallBottom(owner, side) : wall.lowest);
 };
 
 /** The face from its foot to the crest, and the crest back to the edge, `grid` columns of points of it. */
-const drawFace = ({ info }: EdgeOwner, mesh: MeshBatcher, side: Side, grid: readonly Vec3[][]): void => {
+const drawFace = (mesh: MeshBatcher, material: MaterialKey, side: Side, grid: readonly Vec3[][]): void => {
     const [nx, , nz] = wallFaceNormal(side);
-    const { wallUpper } = info.zone.materials;
     const last = grid[0].length - 1;
     const normalAt = (at: number, level: number): Vec3 => {
         const [left, right] = [grid[Math.max(0, at - 1)][level], grid[Math.min(grid.length - 1, at + 1)][level]];
@@ -98,23 +99,28 @@ const drawFace = ({ info }: EdgeOwner, mesh: MeshBatcher, side: Side, grid: read
             const [a, b, c, d] = corners.map(([column, row]) => grid[column][row]);
             const normals = corners.map(([column, row]) => normalAt(column, row)) as [Vec3, Vec3, Vec3, Vec3];
             const uvs = corners.map(([column, row]) =>
-                mesh.planarUvOf(wallUpper, grid[column][row], level === last - 1 ? [0, 1, 0] : [nx, 0, nz]),
+                mesh.planarUvOf(material, grid[column][row], level === last - 1 ? [0, 1, 0] : [nx, 0, nz]),
             ) as [Vec2, Vec2, Vec2, Vec2];
-            mesh.smoothQuad(wallUpper, [a, b, c, d], normals, uvs);
+            mesh.smoothQuad(material, [a, b, c, d], normals, uvs);
         }
 };
 
 /** The back of what stands over the straight wall, seen over a lower one beyond, and its ends. */
-const drawBack = ({ info }: EdgeOwner, mesh: MeshBatcher, side: Side, grid: readonly Vec3[][], from: number): void => {
+const drawBack = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    side: Side,
+    grid: readonly Vec3[][],
+    from: number,
+): void => {
     const [nx, , nz] = wallFaceNormal(side);
-    const { wallUpper } = info.zone.materials;
     const down = ([x, , z]: Vec3): Vec3 => [x, from, z];
     const tops = grid.map((points) => points[points.length - 1]);
     for (let at = 0; at + 1 < tops.length; at++) {
         const [a, b] = [tops[at], tops[at + 1]];
         if (Math.max(a[1], b[1]) - from < 0.02) continue;
 
-        mesh.quad(wallUpper, [down(a), down(b), b, a], [-nx, 0, -nz]);
+        mesh.quad(material, [down(a), down(b), b, a], [-nx, 0, -nz]);
     }
     for (const [points, towards] of [
         [grid[0], -1],
@@ -124,7 +130,7 @@ const drawBack = ({ info }: EdgeOwner, mesh: MeshBatcher, side: Side, grid: read
         if (back[1] - from < 0.02) continue;
 
         mesh.quad(
-            wallUpper,
+            material,
             [down(front), down(back), back, front],
             [Math.abs(nz) * towards, 0, Math.abs(nx) * towards],
         );

@@ -49,6 +49,7 @@ import {
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
+import { isOutcrop } from '../design/fronts';
 import { type WaveAshore, waveMannerOf, waveSpan, waveWonder } from '../design/greatWave';
 import { bankCrests } from '../design/groundBanks';
 import {
@@ -1449,7 +1450,7 @@ export class WorldLayout {
             ...this.lockInfo(coordinates),
             ...this.slideInfo(coordinates),
             ...this.swellInfo(coordinates),
-            ...(deepPlaces.includes(record.zone) && this.isUnderSky(coordinates) ? { landOver: true as const } : {}),
+            ...this.landOver(coordinates, record.zone),
             ...(this.isBySea(coordinates) ? { bySea: true as const } : {}),
             worldSeed: this.seed,
             ...(this.landForm ? { landForm: this.landForm } : {}),
@@ -1483,6 +1484,12 @@ export class WorldLayout {
     }
 
     /** Whether a chunk lies near enough to the ways over the clouds to be seen from them, where they come to the ground. */
+    private landOver(coordinates: ChunkCoordinates, zone: ZoneId): Pick<ChunkInfo, 'landOver'> {
+        if (deepPlaces.includes(zone) && this.isUnderSky(coordinates)) return { landOver: 'meadow' };
+
+        return isOutcrop(zone) ? { landOver: 'rock' } : {};
+    }
+
     private isUnderSky(coordinates: ChunkCoordinates): boolean {
         if (!this.comesToGround) return false;
 

@@ -1,7 +1,7 @@
 import { typedEntries } from '../shared/objects';
 import { hashUnit } from '../shared/random';
 import type { ZoneId } from '../types/world';
-import { type EdgeOdds, regionConfig } from './worldConfig';
+import { type EdgeOdds, regionConfig, type ZonePairKey, zonePairKey } from './worldConfig';
 import { zones } from './zones';
 
 /**
@@ -67,6 +67,22 @@ export const transitionConfig = {
     surrealEdges: Record<string, EdgeOdds>;
     [key: string]: unknown;
 };
+
+/**
+ * What lies between two kinds of open country whose weather never meets, so that nobody steps from the dunes into the
+ * snow: one room of something that may lie beside either. Any other pair runs into one another (`minglings.ts`).
+ */
+const between: Partial<Record<ZonePairKey, ZoneId>> = {
+    'desert|winter': 'canyon',
+    'desert|swamp': 'canyon',
+    'japaneseGarden|winter': 'forest',
+    'meadow|winter': 'forest',
+    'japaneseGarden|swamp': 'forest',
+    'meadow|swamp': 'forest',
+};
+
+/** What lies between open country of `a` and of `b`, or undefined where the two may meet. */
+export const countryBetween = (a: ZoneId, b: ZoneId): ZoneId | undefined => between[zonePairKey(a, b)];
 
 export type Enclosures = 'indoor' | 'mixed' | 'outdoor';
 
