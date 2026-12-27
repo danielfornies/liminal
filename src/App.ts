@@ -15,6 +15,7 @@ import {
 } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { fetchScans } from './construction/sculpt/scans';
+import { farWaysOf, standInOf } from './construction/standIn';
 import { abyssConfig } from './design/abyss';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
@@ -49,6 +50,7 @@ import { homeZones } from './design/zones/home';
 import { createLockSigns } from './materials/lockSignsMaterial';
 import { MaterialLibrary } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
+import { createStandInMaterial } from './materials/standInMaterial';
 import { Drowsiness } from './player/Drowsiness';
 import { lookRadiansPerPixel, PlayerController } from './player/PlayerController';
 import { PlayerInput } from './player/PlayerInput';
@@ -79,6 +81,7 @@ import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/D
 import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
+import { farWayLook } from './rendering/farWayLook';
 import { Glimpse } from './rendering/Glimpse';
 import { hazeGridLimits, hazeOf } from './rendering/HazeGrid';
 import { LightField } from './rendering/lightField/LightField';
@@ -181,7 +184,7 @@ import {
 } from './world/restingPlaces';
 import { Shelter, showIndoors } from './world/Shelter';
 import { Stalker } from './world/Stalker';
-import { StandInRing } from './world/StandInRing';
+import { StandInRing, type StandInWorld } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
 import { StoodPlaces } from './world/StoodPlaces';
 import {
@@ -334,6 +337,8 @@ export class App {
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
     private readonly standIns: StandInRing;
+    /** The ways over the clouds, running on past the last of the other stand-ins. */
+    private readonly farWays: StandInRing;
     /** Shows what stands on the skyline once its shaders are compiled. */
     private readonly unveiler = new Unveiler((mesh) => this.shaders.warm(mesh));
     private readonly skyline: Skyline;
@@ -541,6 +546,7 @@ export class App {
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
         );
         this.standIns = this.createStandIns(preset.standInRadius);
+        this.farWays = this.createFarWays(preset.farWayRadius);
         this.skyline = this.createSkyline(preset.standInRadius);
         this.cathedrals = new ChimneyCathedrals(
             this.scene,
@@ -710,19 +716,40 @@ export class App {
         this.bindEvents();
     }
 
+    /** What the stand-ins of every kind ask of the world. */
+    private get standInWorld(): StandInWorld {
+        return {
+            plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
+            isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
+            isGone: (coordinates) => this.layout.isGone(coordinates),
+        };
+    }
+
     /** Rough stand-ins carrying the world on, `radius` chunks out, past the chunks built round the player. */
     private createStandIns(radius: number): StandInRing {
-        return new StandInRing(
-            this.scene,
-            {
-                plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
-                isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
-                isGone: (coordinates) => this.layout.isGone(coordinates),
-            },
-            this.library,
-            this.shared,
+        const material = createStandInMaterial(this.shared, { reachMeters: radius * worldConfig.chunkSize });
+        return new StandInRing(this.scene, this.standInWorld, this.library, {
             radius,
-        );
+            sectorChunks: 4,
+            draw: standInOf,
+            material,
+        });
+    }
+
+    /** The ways over the clouds, `radius` chunks out, thinning away into the air at the last. */
+    private createFarWays(radius: number): StandInRing {
+        return new StandInRing(this.scene, this.standInWorld, this.library, {
+            radius,
+            sectorChunks: 8,
+            draw: farWaysOf,
+            includes: (coordinates) => this.layout.carriesWay(coordinates),
+            material: createStandInMaterial(this.shared, farWayLook(this.shared, radius * worldConfig.chunkSize)),
+            isPastFarPlane: true,
+            // Over the sky, and under whatever else is seen through, as the glass of the ways underfoot.
+            renderOrder: -5,
+            // After every room on the way: the far ways can come late, and the next room cannot.
+            warm: (mesh) => this.shaders.warm(mesh, undefined, () => Number.MAX_VALUE),
+        });
     }
 
     /** What stands on the roofs of the works, as far out as the stand-ins of those roofs reach. */
@@ -1439,7 +1466,8 @@ export class App {
         // The first pass draws the chunks in reach and asks for their textures; the second builds them, baked.
         const surround = () => {
             this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
-            this.standIns.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
+            for (const ring of [this.standIns, this.farWays])
+                ring.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
             this.skyline.update([this.player.position.x, this.player.position.z], 0, 0, Number.POSITIVE_INFINITY);
             this.raiseCathedrals(0, true);
         };
@@ -1713,6 +1741,7 @@ export class App {
         this.enterChunk(here);
         this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
         this.standIns.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1.5);
+        this.farWays.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1);
         this.skyline.update(focus, this.seconds, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1);
         this.raiseCathedrals(deltaSeconds, !!this.options.debugView);
         this.streamer.animate(this.seconds);

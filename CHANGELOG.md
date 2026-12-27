@@ -9,6 +9,20 @@ This applies to every dream, including the one you are in.
 - Whenever there was water anywhere ahead of you, everything stopped for a moment, sixty times a second, to see what was under it. It did this even when the water was behind a hill, or a house. It now waits until some of the water can be seen. If you come round the hill quickly, please give it a moment.
 - Beams of light, flames and neon were each being put up twice, once from behind. Once has turned out to be enough.
 
+## 27 December 2026, the bridges go on
+
+This applies to every dream with ways over the clouds, including the one you are in.
+
+- The bridges in heaven, and in hell on earth, used to stop in the air a short way ahead, with a piece of something hanging after them. They go on now, for about as far as you would want to look.
+- Further off they turn pale, and then you cannot say whether they are there. They are. You will be walking on them later.
+
+## 27 December 2026, the rocks go further out
+
+This applies to new dreams.
+
+- Some beaches have a wall of rock across them. The sea draws back before the great wave comes, and late in a dream it had drawn back so far that you could walk round the end of the rock in dry shoes. The rock has been told.
+- There are still two ways past. One is inland. For the other you will have to hold your breath, or whatever it is you do down there.
+
 ## 27 December 2026, the sea has been told where to stay
 
 This applies to dreams you begin from now on. The last part applies to every dream.

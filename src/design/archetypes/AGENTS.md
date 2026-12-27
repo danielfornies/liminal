@@ -666,6 +666,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **The ways climb and fall in long gentle slopes** (`design/skySwells.ts`). Build them level: the slope lifts whatever a
     room holds once it is built. Anything that must stay where it is drawn, as the land below or a slide through several
     rooms, goes in `context.steadily`.
+  - The lines the ways run along are in `construction/elements/skyPaths.ts`, since they are drawn from far off too
+    (`construction/AGENTS.md` § Stand-ins in the distance).
   - The ways are one distance field, and one slab is traced round it and railed along its sides
     (`traceField` in `construction/elements/sweep.ts`). A line of the field that lies exactly on the tracing
     grid breaks the outline, so keep cuts off it.
