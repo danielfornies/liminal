@@ -132,7 +132,7 @@ export class MaterialLibrary {
     private readonly textureMeans = new Map<unknown, Color>();
     /** The bakes under way, by recipe, and what waits on each: materials made before it was done. */
     private readonly baking = new Map<unknown, { done: Promise<void>; waiting: ((textures: GpuTextures) => void)[] }>();
-    /** When each recipe's textures were last drawn or asked for, in the world's seconds, and one material that uses it. */
+    /** When each recipe's textures were last drawn or asked for, in the world's seconds, and the material they were first baked for. */
     private readonly used = new Map<unknown, { at: number; key: MaterialKey }>();
     /** The recipes whose images are put away until something draws them again. */
     private readonly shelved = new Set<unknown>();
@@ -177,9 +177,12 @@ export class MaterialLibrary {
         return ready;
     }
 
-    /** Notes that something draws a recipe's textures, or soon will. */
+    /**
+     * Notes that something draws a recipe's textures, or soon will. They keep the material they were first baked for,
+     * under which the browser holds them, whichever material asks for them again.
+     */
     private use(key: MaterialKey, recipe: unknown): void {
-        this.used.set(recipe, { at: this.seconds, key });
+        this.used.set(recipe, { at: this.seconds, key: this.used.get(recipe)?.key ?? key });
     }
 
     /**
@@ -414,7 +417,7 @@ export class MaterialLibrary {
 
         const waiting: ((textures: GpuTextures) => void)[] = [];
         const done = this.baker
-            .bake(key)
+            .bake(this.used.get(recipe)?.key ?? key)
             .then(
                 (set) => {
                     const kept = this.textures.get(recipe);
@@ -432,6 +435,8 @@ export class MaterialLibrary {
                 (error: unknown) => {
                     console.error(`The textures of ${key} failed to bake`, error);
                     if (!this.textures.has(recipe)) this.textures.set(recipe, undefined);
+                    // Asked for again at every frame, they would only fail again: they stay their mean colour.
+                    this.shelved.delete(recipe);
                 },
             )
             .finally(() => this.baking.delete(recipe));

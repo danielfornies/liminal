@@ -207,13 +207,19 @@ export type FallsSpec = { kind: 'falls'; color: string; opacity: number; whitene
 export type MaterialSpec =
     StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | FallsSpec | VolumeSpec | FlameSpec | PlumeSpec;
 
-/** Wraps a texture generator so it runs once, on first use, for each texture detail it is asked at. */
+/** Whether a set's pixels were handed to another thread, which leaves it with none. */
+const isGivenAway = ({ map }: TextureSet): boolean => map.pixels.length === 0;
+
+/**
+ * Wraps a texture generator so it runs once, on first use, for each texture detail it is asked at, and again only
+ * once what it made was given away.
+ */
 export const recipe = (create: TextureRecipe): TextureRecipe => {
     const cached = new Map<number, TextureSet>();
     return () => {
         const scale = currentTextureScale();
         let set = cached.get(scale);
-        if (!set) {
+        if (!set || isGivenAway(set)) {
             set = create();
             cached.set(scale, set);
         }

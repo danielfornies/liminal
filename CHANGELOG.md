@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the roof tiles
+
+This applies to every dream, including the one you are in.
+
+- Some things that had been put away behind you could not be found again when you turned round, slate in particular. You were given a flat grey and the hope that you would not ask. They have been found.
+
 ## 27 December 2026, after you
 
 This applies to every dream, including the one you are in.

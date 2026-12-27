@@ -1,6 +1,7 @@
 import type { Mesh, Texture } from 'three';
 import { MaterialLibrary, textureKeeping } from '../MaterialLibrary';
 import { createSharedUniforms } from '../sharedUniforms';
+import { TextureBaker } from '../textures/TextureBaker';
 
 const { keepsFor } = textureKeeping;
 
@@ -38,6 +39,36 @@ describe('the textures of places left behind', () => {
         expect(library.prepare(['bedroomWallpaper'])).toBe(true);
         expect(maps[0]()).toBe(paper);
         expect(sideOf(paper)).toBe(full);
+    });
+
+    test('come back for another material than the one they were first baked for', async () => {
+        const { library, maps } = await libraryWith('outerSlate', 'slate');
+        const [slate] = maps.map((map) => map());
+        const baked = vi.spyOn(TextureBaker.prototype, 'bake');
+        library.tidy(new Set(), 0);
+        library.tidy(new Set(), keepsFor + 1);
+        expect(sideOf(slate)).toBe(1);
+        library.prepare(['slate']);
+        await library.settle(() => undefined);
+        expect(sideOf(slate)).toBeGreaterThan(1);
+        expect(baked.mock.calls).toEqual([['outerSlate']]);
+        baked.mockRestore();
+    });
+
+    test('are not asked for over and over where they cannot be read again', async () => {
+        const { library } = await libraryWith('bedroomWallpaper');
+        const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const baked = vi.spyOn(TextureBaker.prototype, 'bake').mockRejectedValue(new Error('no'));
+        library.tidy(new Set(), 0);
+        library.tidy(new Set(), keepsFor + 1);
+        for (let i = 0; i < 3; i++) {
+            library.prepare(['bedroomWallpaper']);
+            await library.settle(() => undefined);
+        }
+        expect(library.prepare(['bedroomWallpaper'])).toBe(true);
+        expect(baked).toHaveBeenCalledTimes(1);
+        baked.mockRestore();
+        said.mockRestore();
     });
 
     test('come back by themselves where something draws them after all', async () => {
