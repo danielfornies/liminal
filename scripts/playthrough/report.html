@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wake Up playthrough</title>
+<meta name="claude:search" content="A photographed playthrough of Wake Up, a liminal walking simulator that walked itself. Step through the walk room by room in a large viewer over a dark ground, scrub a coloured timeline or a map of the route, and read the observation notes pinned to each moment. Also a visual debugging report, session replay or QA walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600&family=Poiret+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1011;--panel:#141c1d;--line:#2a3738;--ink:#e8e1d3;--soft:#a9b3ad;--problem:#ff8a72;--idea:#f2cf7a;--good:#8fd8c0;--about:#a9b3ad}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jura,'Century Gothic',system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+h1,h2{font-family:'Poiret One',Jura,sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,5vw,46px)}h2{font-size:28px}
+p{margin:0}a{color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--soft)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:24px 0 16px}header p{color:var(--soft);margin-top:6px;overflow-wrap:anywhere}
+.view{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:20px;align-items:start}
+.view img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:6px}
+.told{display:grid;gap:12px}.told h2{overflow-wrap:anywhere}.told .facts{color:var(--soft)}
+.steps{display:flex;gap:8px;flex-wrap:wrap}.steps button{flex:1 1 90px}
+.time{position:relative;height:48px;margin:18px 0 6px;border-radius:6px;overflow:hidden;cursor:pointer;background:var(--panel);touch-action:pan-y}
+.time i{position:absolute;top:18px;bottom:0}.time b{position:absolute;top:3px;width:5px;height:11px;border-radius:2px;margin-left:-2px}
+.time u{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff}
+.ends{display:flex;justify-content:space-between;color:var(--soft);font-size:14px}
+@media(max-width:760px){.view{grid-template-columns:minmax(0,1fr);gap:14px}}
+</style>
+<div class="wrap">
+<header><h1 id="title">Playthrough</h1><p id="sum"></p></header>
+<main>
+<section class="view" aria-label="The walk, picture by picture">
+  <img id="picture" alt="">
+  <div class="told">
+    <h2 id="place"></h2><p class="facts" id="facts"></p>
+    <div class="steps"><button id="back">Back</button><button id="on">Next</button><button id="noted">Next note</button></div>
+    <div id="here"></div>
+    <p><a id="spot">Open this spot in the game</a></p>
+  </div>
+</section>
+<div class="time" id="time" role="slider" tabindex="0" aria-label="Time in the dream" aria-valuemin="0"></div>
+<div class="ends"><span>bed</span><span id="last"></span></div>
+<style>
+.note{border-top:1px solid var(--line);padding:10px 0}.note strong{font-weight:600}
+.problem strong{color:var(--problem)}.idea strong{color:var(--idea)}.good strong{color:var(--good)}.about strong{color:var(--about)}
+.low{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;margin:40px 0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#notes button.note{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;width:100%;text-align:start;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0}
+#notes button.note:hover{background:var(--panel)}#notes img{display:block;width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:#000}
+#notes small{color:var(--soft);font-size:14px}#map{width:100%;height:auto;max-height:620px;margin-top:14px;display:block}
+#map rect{cursor:pointer}
+@media(max-width:760px){.low{grid-template-columns:minmax(0,1fr)}#notes button.note{grid-template-columns:92px minmax(0,1fr)}#notes img{width:92px}}
+</style>
+<div class="low">
+  <section><h2>Notes</h2><div class="chips" id="chips"></div><div id="notes"></div></section>
+  <section><h2>The way it went</h2><svg id="map" role="img" aria-label="Map of the rooms walked through"></svg></section>
+</div>
+</main>
+</div>
+<script id="walk" type="application/json">/* walk */</script>
+<script>
+{
+const walk = JSON.parse(document.getElementById('walk').textContent);
+const $ = (id) => document.getElementById(id);
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const words = (id) => id.replace(/([A-Z])/g, ' $1').toLowerCase();
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const names = { problem: 'Problem', idea: 'To improve', good: 'Works well', about: 'About this walk' };
+const events = { uneasy: (f) => `uneasy moment: ${words(f.what)}`, statue: () => 'the statue is seen', stuck: () => 'stuck', carried: () => 'carried on', home: () => 'home again', morning: () => 'awake', end: () => 'the last card' };
+const { frames, notes } = walk;
+const shown = frames.filter((f) => f.photograph);
+const end = frames.at(-1)?.seconds || 1;
+/** The photograph nearest after a moment, for one that has none of its own. */
+const near = (index) => shown.find((f) => f.index >= index) ?? shown.at(-1);
+const notesAt = (f) => notes.filter((n) => n.moment !== undefined && near(n.moment) === f);
+let at = 0, filter = 'all';
+
+const query = new URLSearchParams(walk.world);
+const rooms = frames.filter((f) => f.kind === 'room').length;
+const outcomes = { finished: 'walked to the end', stopped: 'stopped on the way', hung: 'the game stopped answering' };
+$('title').textContent = `Wake Up, ${query.get('dream') ?? words(query.get('preset') ?? (query.get('world') || 'drift'))}`;
+$('sum').textContent = `${outcomes[walk.outcome]}, ${clock(end)} in the dream, ${rooms} rooms, ${shown.length} photographs, ${notes.length} notes. World ${walk.world}, commit ${walk.commit}, ${walk.startedAt.slice(0, 10)}.`;
+$('last').textContent = clock(end);
+
+const noteLine = (n) => `<p class="note ${n.kind}"><strong>${names[n.kind]}</strong> ${esc(n.text)}</p>`;
+const show = (index) => {
+  at = Math.max(0, Math.min(shown.length - 1, index));
+  const f = shown[at];
+  if (!f) return;
+  $('picture').src = f.photograph;
+  $('picture').alt = `${words(f.zone)}: ${words(f.archetype)}`;
+  $('place').textContent = words(f.archetype);
+  $('facts').textContent = [clock(f.seconds), words(f.zone), f.mood, words(f.weather), events[f.kind]?.(f), f.cost && `${(f.cost.triangles / 1e6).toFixed(2)} million triangles, ${f.cost.drawCalls} draw calls, ${(f.cost.memory / 1e9).toFixed(1)} GB of graphics memory`].filter(Boolean).join(' · ');
+  $('here').innerHTML = notesAt(f).map(noteLine).join('');
+  const view = [f.feet[0], f.feet[2], (f.yaw * 180) / Math.PI, 0, f.height].map((v) => v.toFixed(1)).join(',');
+  $('spot').href = `${walk.server}/?${walk.world}&view=${view}`;
+  $('time').querySelector('u').style.left = `${(100 * f.seconds) / end}%`;
+  $('time').setAttribute('aria-valuenow', at);
+  $('time').setAttribute('aria-valuetext', `${clock(f.seconds)}, ${words(f.zone)}`);
+  $('map').querySelector('.now')?.setAttribute('transform', `translate(${f.feet[0] / 16} ${f.feet[2] / 16})`);
+  const next = shown[at + 1];
+  if (next) new Image().src = next.photograph;
+};
+
+const runs = frames.filter((f, i) => i === 0 || f.zone !== frames[i - 1].zone);
+$('time').innerHTML = runs.map((f, i) => `<i title="${esc(words(f.zone))}" style="left:${(100 * f.seconds) / end}%;width:${(100 * ((runs[i + 1]?.seconds ?? end) - f.seconds)) / end}%;background:${esc(f.color)}"></i>`).join('')
+  + notes.filter((n) => n.moment !== undefined).map((n) => `<b style="left:${(100 * frames[n.moment].seconds) / end}%;background:var(--${n.kind})"></b>`).join('') + '<u></u>';
+$('time').setAttribute('aria-valuemax', shown.length - 1);
+
+const chunks = [...new Map(frames.map((f) => [`${f.chunk.x},${f.chunk.z}`, f])).values()];
+if (chunks.length) {
+  const xs = chunks.map((f) => f.chunk.x), zs = chunks.map((f) => f.chunk.z);
+  const [x0, z0] = [Math.min(...xs) - 1, Math.min(...zs) - 1];
+  $('map').setAttribute('viewBox', `${x0} ${z0} ${Math.max(...xs) - x0 + 2} ${Math.max(...zs) - z0 + 2}`);
+  $('map').innerHTML = chunks.map((f) => `<rect data-i="${f.index}" x="${f.chunk.x + 0.04}" y="${f.chunk.z + 0.04}" width=".92" height=".92" fill="${esc(f.color)}"><title>${esc(words(f.zone))}: ${esc(words(f.archetype))}</title></rect>`).join('')
+    + `<polyline points="${frames.map((f) => `${f.feet[0] / 16},${f.feet[2] / 16}`).join(' ')}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".12" pointer-events="none"/><circle class="now" r=".55" fill="#fff" stroke="#000" stroke-width=".15" pointer-events="none"/>`;
+}
+
+const list = () => {
+  const kept = notes.filter((n) => filter === 'all' || n.kind === filter);
+  const count = (kind) => notes.filter((n) => kind === 'all' || n.kind === kind).length;
+  $('chips').innerHTML = ['all', ...Object.keys(names)].map((kind) => `<button data-kind="${kind}" aria-pressed="${kind === filter}">${names[kind] ?? 'All'} ${count(kind)}</button>`).join('');
+  $('notes').innerHTML = kept.map((n) => {
+    const f = n.moment === undefined ? undefined : near(n.moment);
+    if (!f) return noteLine(n);
+    return `<button class="note ${n.kind}" data-i="${f.index}"><img loading="lazy" src="${esc(f.photograph)}" alt=""><span><strong>${names[n.kind]}</strong> ${esc(n.text)}<br><small>${clock(f.seconds)}, ${esc(words(f.zone))}, ${esc(words(f.archetype))}${n.by === 'rule' ? ', found by rule' : ''}</small></span></button>`;
+  }).join('') || '<p>No notes here.</p>';
+};
+const jump = (index) => { show(shown.indexOf(near(index))); scrollTo({ top: 0, behavior: 'smooth' }); };
+$('chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { filter = b.dataset.kind; list(); } });
+for (const id of ['notes', 'map']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) jump(Number(b.dataset.i)); });
+$('back').addEventListener('click', () => show(at - 1));
+$('on').addEventListener('click', () => show(at + 1));
+$('noted').addEventListener('click', () => { const i = shown.findIndex((f, j) => j > at && notesAt(f).length); show(i < 0 ? shown.findIndex((f) => notesAt(f).length) : i); });
+const scrub = (e) => { const box = $('time').getBoundingClientRect(); const s = ((e.clientX - box.left) / box.width) * end; show(shown.reduce((best, f, i) => (Math.abs(f.seconds - s) < Math.abs(shown[best].seconds - s) ? i : best), 0)); };
+$('time').addEventListener('pointerdown', (e) => { $('time').setPointerCapture(e.pointerId); scrub(e); });
+$('time').addEventListener('pointermove', (e) => { if (e.buttons) scrub(e); });
+addEventListener('keydown', (e) => { const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (step) { e.preventDefault(); show(at + step); } });
+list();
+show(0);
+}
+</script>
+</body>
+</html>

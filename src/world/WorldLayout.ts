@@ -1300,6 +1300,11 @@ export class WorldLayout {
         this.dirty = true;
     }
 
+    /** The side to leave a chunk by to get on towards the exit, or, down a dead end, back to where that can be told. */
+    wayOn(coordinates: ChunkCoordinates): Side | undefined {
+        return this.onwardFrom(coordinates) ?? this.wayTo(coordinates, (chunk) => this.isExit(chunk));
+    }
+
     /**
      * The side the way on to the exit leaves a chunk by. On a journey it is worked out as the chunk is first
      * built and kept in its record, so a room built again points the way it always did. The curated world's

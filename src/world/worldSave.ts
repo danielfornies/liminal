@@ -590,22 +590,24 @@ const readSave = (value: unknown): WorldSave => {
     };
 };
 
-/**
- * The save of the world of this seed and dream, or a new one, naming its dream, if it was never played. A new
- * save of the curated world is laid by the plan as it stands.
- */
+/** `save` as that of a world of this dream. One of the curated world is laid by the plan as it stands. */
+const named = (save: WorldSave, dream: Dream): WorldSave => ({
+    ...save,
+    preset: dream.kind === 'preset' && dream.preset !== defaultPreset ? dream.preset : undefined,
+    steps: dream.kind === 'custom' ? dream.steps : undefined,
+    curated: dream.kind === 'curated' ? (save.curated ?? planVersion(curatedWorld)) : undefined,
+});
+
+/** The save of a world of this dream nobody has walked. */
+export const newSave = (dream: Dream): WorldSave => named(emptySave(), dream);
+
+/** The save of the world of this seed and dream, or a new one, naming its dream, if it was never played. */
 export const loadSave = (seed: number, dream: Dream = defaultDream): WorldSave => {
-    const named = (save: WorldSave): WorldSave => ({
-        ...save,
-        preset: dream.kind === 'preset' && dream.preset !== defaultPreset ? dream.preset : undefined,
-        steps: dream.kind === 'custom' ? dream.steps : undefined,
-        curated: dream.kind === 'curated' ? (save.curated ?? planVersion(curatedWorld)) : undefined,
-    });
     try {
         const stored = localStorage.getItem(worldKey(seed, dream));
-        return named(stored ? parseSave(JSON.parse(stored)) : emptySave());
+        return stored ? named(parseSave(JSON.parse(stored)), dream) : newSave(dream);
     } catch {
-        return named(emptySave());
+        return newSave(dream);
     }
 };
 

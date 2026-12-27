@@ -13,7 +13,7 @@ import {
     standInLayer,
     weatherLayer,
 } from './construction/buildChunk';
-import { wallFacePoint } from './construction/edgeFrame';
+import { openSpanOf, wallFacePoint } from './construction/edgeFrame';
 import { fetchScans } from './construction/sculpt/scans';
 import { farWaysOf, standInOf } from './construction/standIn';
 import { abyssConfig } from './design/abyss';
@@ -53,7 +53,7 @@ import { createSharedUniforms } from './materials/sharedUniforms';
 import { createStandInMaterial } from './materials/standInMaterial';
 import { Drowsiness } from './player/Drowsiness';
 import { lookRadiansPerPixel, PlayerController } from './player/PlayerController';
-import { PlayerInput } from './player/PlayerInput';
+import { type MovementIntent, PlayerInput } from './player/PlayerInput';
 import { Repose } from './player/Repose';
 import {
     allDark,
@@ -151,12 +151,13 @@ import { photographOf } from './ui/photograph';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { Abyss } from './world/Abyss';
+import { Autopilot, type WalkGoal, type WalkStep } from './world/Autopilot';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, chunksBetween, edgeKey, neighborOf, offsetsWithin } from './world/chunkKeys';
-import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
+import { type DoorEvent, DoorSystem, doorMotion, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
 import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
@@ -171,6 +172,7 @@ import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
 import { showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
+import { Playthrough, playthroughPace, type WalkPlace } from './world/Playthrough';
 import {
     type AimedSeat,
     aimedSeat,
@@ -203,11 +205,20 @@ import { TakenByDark } from './world/TakenByDark';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
 import { WayCome } from './world/WayCome';
-import { WayFinder } from './world/WayFinder';
+import { type WayBody, WayFinder, type WayWish } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type DreamDoor, type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
-import { emptySave, type HomeMoment, homeSave, loadSave, storeSave, type WorldExport } from './world/worldSave';
+import {
+    emptySave,
+    type HomeMoment,
+    homeSave,
+    loadSave,
+    newSave,
+    parseExport,
+    storeSave,
+    type WorldExport,
+} from './world/worldSave';
 
 /** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
 const underSeaHaze = 0.05;
@@ -256,6 +267,8 @@ export type AppOptions = {
     wonder?: WaveWonder;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
     dreamer?: DreamerPresetId;
+    /** Has the dream walk itself to its end, photographing one room in so many (`world/Playthrough.ts`). */
+    playthrough?: number;
 };
 
 /**
@@ -510,6 +523,8 @@ export class App {
     /** Whether the movement keys have been let go since sitting down, so that pressing one again gets up. */
     private movementReleased = false;
     private readonly drowsiness = new Drowsiness();
+    /** The dream walking itself, and the record of it. */
+    private readonly selfWalk?: { pilot: Autopilot; record: Playthrough; forward: WalkStep['forward'] };
 
     private constructor(
         private readonly root: HTMLElement,
@@ -530,7 +545,9 @@ export class App {
                 ? homeSave(options.home)
                 : this.previewing
                   ? emptySave()
-                  : loadSave(options.seed, options.dream),
+                  : options.playthrough
+                    ? (parseExport(globalThis.walkedSoFar ?? '') ?? newSave(options.dream))
+                    : loadSave(options.seed, options.dream),
             options.overrides,
         );
         this.layout.save.doors ??= {};
@@ -561,7 +578,8 @@ export class App {
             standInLayer,
             this.unveiler,
         );
-        this.input = new PlayerInput(this.renderer.domElement);
+        this.selfWalk = this.createSelfWalk();
+        this.input = new PlayerInput(this.renderer.domElement, this.selfWalk && (() => this.selfWalkIntent()));
         this.player = this.createPlayer();
         this.listenToFeet();
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
@@ -912,19 +930,25 @@ export class App {
 
     /** A way for a beast of `kind` over the floors of the built chunks, through every door that is one. */
     private findWay(kind: Beast, from: Vec3, aim: Vec3, isThere: (at: Vec3) => boolean): WayFinder {
+        const body = { ...beasts[kind].body, climbs: beasts[kind].climbs };
+        return this.wayFinder(body, { from, aim, isThere }, ([x, , z]) => this.huntsAt([x, z], kind));
+    }
+
+    /**
+     * A way for `body` over the floors of the built chunks, through every door that is one. One `asPlayer` goes through
+     * water, and round the leaves of doors that stand open, as a beast need not.
+     */
+    private wayFinder(body: WayBody, wish: WayWish, mayGo: (at: Vec3) => boolean, asPlayer = false): WayFinder {
         const obstacles = new Obstacles((coordinates) => {
             const chunk = this.streamer.chunk(coordinates);
-            return chunk && [...chunk.colliders, ...this.doors.colliders(chunk.doors.filter(({ sealed }) => sealed))];
+            const stands = (door: Door) => door.sealed || (asPlayer && this.doors.openness(door) > 0.5);
+            return chunk && [...chunk.colliders, ...this.doors.colliders(chunk.doors.filter(stands))];
         });
-        return new WayFinder(
-            {
-                floorAt: (position, feet) => this.physics.floorAt(position, feet),
-                obstacles,
-                mayGo: ([x, , z]) => this.huntsAt([x, z], kind),
-            },
-            { ...beasts[kind].body, climbs: beasts[kind].climbs },
-            { from, aim, isThere },
-        );
+        const floorAt = (position: Vec2, feet: number) => {
+            const floor = this.physics.floorAt(position, feet);
+            return asPlayer ? { ...floor, water: false } : floor;
+        };
+        return new WayFinder({ floorAt, obstacles, mayGo }, body, wish);
     }
 
     private metresTo([x, z]: Vec2): number {
@@ -1496,7 +1520,7 @@ export class App {
         this.draw();
         await this.shaders.caughtUp();
         this.title.showReady(this.homecoming);
-        if (this.options.debugView) this.title.visible = false;
+        if (this.options.debugView || this.selfWalk) this.title.visible = false;
         if (this.layout.save.wentOut) this.showLastCard();
         requestAnimationFrame(this.frame);
     }
@@ -1676,12 +1700,31 @@ export class App {
 
         const deltaSeconds = Math.min(0.05, (milliseconds - this.lastFrameMilliseconds) / 1000);
         this.lastFrameMilliseconds = milliseconds;
+        if (!this.selfWalk) this.advance(deltaSeconds);
+        else this.walkItself(this.selfWalk.record);
+        if (!this.selfWalk || this.selfWalk.record.drawsNext()) {
+            this.updatePrompt();
+            this.draw();
+            this.updateOverlays();
+            const { render, memory } = this.renderer.info;
+            this.selfWalk?.record.drawn({
+                triangles: render.triangles,
+                drawCalls: render.drawCalls,
+                memory: memory.total,
+            });
+        }
+        requestAnimationFrame(this.frame);
+    };
+
+    /** Takes the world and the player `deltaSeconds` on. */
+    private advance(deltaSeconds: number): void {
         this.seconds += deltaSeconds;
         this.shared.u_time.value = this.seconds;
         if (this.input.locked) {
             if (this.bedScene) this.advanceScene(deltaSeconds);
             else if (this.repose) this.rest(deltaSeconds);
             else {
+                this.steerItself(deltaSeconds);
                 this.player.tremor.set(...this.groundShake());
                 this.player.update(deltaSeconds);
                 this.comeLoose(deltaSeconds);
@@ -1691,11 +1734,148 @@ export class App {
         this.simulate(deltaSeconds);
         this.growDrowsy(deltaSeconds);
         this.goOut();
-        this.updatePrompt();
-        this.draw();
-        this.updateOverlays();
-        requestAnimationFrame(this.frame);
-    };
+    }
+
+    private createSelfWalk(): typeof this.selfWalk {
+        const { playthrough } = this.options;
+        if (!playthrough) return undefined;
+
+        const { chunkSize } = worldConfig;
+        const body = { radius: playerRadius + 0.02, height: worldConfig.bodyHeight, climbs: worldConfig.maximumStep };
+        const feet = (): Vec3 => [this.player.position.x, this.player.position.y, this.player.position.z];
+        const around = () => this.streamer.around([this.player.position.x, this.player.position.z]);
+        const record = new Playthrough(playthrough, () => {
+            const player = { position: feet(), yaw: this.player.yaw };
+            return JSON.stringify({ seed: this.layout.seed, ...this.layout.save, player });
+        });
+        const pilot = new Autopilot({
+            feet,
+            yaw: () => this.player.yaw,
+            chunk: () => chunkAt(this.player.position.x, this.player.position.z, chunkSize),
+            goalFrom: (chunk) => this.goalFrom(chunk),
+            findWay: (from, goal) =>
+                this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], chunkSize))
+                    ? this.wayFinder(body, { from, ...goal }, () => true, true)
+                    : undefined,
+            openDoors: (way) => {
+                const near = around()
+                    .flatMap(({ doors }) => doors)
+                    .filter(({ sealed, center, halfWidth }) => {
+                        // The way out of the house ends just short of its front door.
+                        const reaches = this.homecoming === 'awake' ? goesOutWithin : halfWidth;
+                        const isAcross = way.some(([x, , z]) => Math.hypot(x - center[0], z - center[1]) < reaches);
+                        // One they already stand in the way of is behind them.
+                        const metres = this.metresTo(center);
+                        return !sealed && isAcross && metres > halfWidth && metres < doorMotion.reach;
+                    });
+                for (const door of near) if (!this.doors.isOpening(door)) this.doors.toggle(door);
+                return near.some((door) => this.doors.openness(door) < 0.9);
+            },
+            carryTo: ({ aim: [x, , z] }) => {
+                const ground = this.streamer.ensure(chunkAt(x, z, chunkSize)).ground([x, z]);
+                this.player.teleport([x, ground, z], this.player.yaw);
+            },
+            onTrouble: (trouble) => record.trouble(this.walkPlace(), trouble),
+        });
+        globalThis.playthrough = record;
+        return { pilot, record, forward: 0 };
+    }
+
+    private selfWalkIntent(): MovementIntent {
+        return { forward: this.selfWalk?.forward ?? 0, strafe: 0, running: false, crouching: false };
+    }
+
+    /** Takes a dream that walks itself a few steps on, or holds it still for its photograph. */
+    private walkItself(record: Playthrough): void {
+        for (let i = 0; i < playthroughPace.steps && !record.isHeld && !record.hasEnded; i++) {
+            this.advance(playthroughPace.stepSeconds);
+            const { behind, ahead } = this.statueMemory;
+            record.watch({
+                place: this.walkPlace(),
+                unease: this.unease.playing,
+                hasView: this.hasView(),
+                statue: { behind, ahead },
+                ending: this.layout.save.wentOut ? 'end' : this.homecoming === 'awake' ? 'morning' : this.homecoming,
+            });
+        }
+        if (!record.isHeld) return;
+
+        this.seconds += playthroughPace.settleSeconds;
+        this.simulate(0);
+    }
+
+    /** Whether the player's eyes are open on something a few metres off at least, and not on a wall. */
+    private hasView(): boolean {
+        const { x, z } = this.player.position;
+        const { yaw } = this.player;
+        const looksAlong = (turn: number): Vec2 => [x - Math.sin(yaw + turn) * 5, z - Math.cos(yaw + turn) * 5];
+        return !this.bedScene && [-0.35, 0, 0.35].every((turn) => this.inSight([x, z], looksAlong(turn)));
+    }
+
+    private steerItself(deltaSeconds: number): void {
+        const { selfWalk } = this;
+        if (!selfWalk) return;
+
+        const { forward, yaw } = selfWalk.pilot.update(deltaSeconds);
+        selfWalk.forward = forward;
+        this.player.yaw = yaw;
+    }
+
+    private walkPlace(): WalkPlace {
+        const { x, y, z } = this.player.position;
+        const chunk = chunkAt(x, z, worldConfig.chunkSize);
+        const record = this.layout.chunk(chunk);
+        return {
+            seconds: this.layout.save.playSeconds ?? 0,
+            feet: [x, y, z],
+            height: y - (this.streamer.chunk(chunk)?.ground([x, z]) ?? y),
+            yaw: this.player.yaw,
+            chunk,
+            zone: record.zone,
+            color: zones[record.zone].mapColor,
+            archetype: record.archetype,
+            mood: moodOf(record),
+            weather: this.weatherState,
+        };
+    }
+
+    /**
+     * Where a dream that walks itself goes from `chunk`: through the opening the way on leaves it by, into the exit,
+     * and out of the house in the morning. Home at night it stays up until it drops off.
+     */
+    private goalFrom(chunk: ChunkCoordinates): WalkGoal | undefined {
+        const height = this.player.position.y;
+        const to = ([x, z]: Vec2, within: number): WalkGoal => ({
+            aim: [x, height, z],
+            isThere: (at) => Math.hypot(at[0] - x, at[2] - z) < within,
+        });
+        if (this.homecoming === 'home') return undefined;
+        if (this.homecoming === 'awake' && chunkKey(chunk) === chunkKey(bedroomConfig.house))
+            return to(frontDoor, goesOutWithin * 0.8);
+        const exit = this.streamer.chunk(chunk)?.exit;
+        if (exit && !this.homecoming) return to(exit.position, exit.radius * 0.5);
+
+        const side = this.homecoming ? bedroomConfig.door.side : this.layout.wayOn(chunk);
+        return side && this.goalThrough(chunk, side);
+    }
+
+    /** A little way through the opening on `side` of `chunk`. */
+    private goalThrough(chunk: ChunkCoordinates, side: Side): WalkGoal {
+        const { chunkSize } = worldConfig;
+        const next = neighborOf(chunk, side);
+        const beyond = 1;
+        const [start, end] = openSpanOf(this.layout.edge(edgeKey(chunk, side))) ?? [0, chunkSize];
+        const along = (start + end) / 2;
+        const isAlongX = side === 'n' || side === 's';
+        const across = side === 'n' || side === 'w' ? chunkSize - beyond : beyond;
+        const [x, z] = inChunk(next, isAlongX ? [along, across] : [across, along]);
+        return {
+            aim: [x, this.player.position.y, z],
+            isThere: (at) =>
+                chunkKey(chunkAt(at[0], at[2], chunkSize)) === chunkKey(next) &&
+                Math.abs(isAlongX ? at[2] - z : at[0] - x) < beyond * 0.7,
+        };
+    }
 
     /**
      * Marks the chunk the player stands in as found and, stepping into another, lets the dreamer choose the
@@ -3372,7 +3552,7 @@ export class App {
 
     private save(): void {
         this.lastSaveSeconds = this.seconds;
-        if (this.options.debugView || this.previewing) return;
+        if (this.options.debugView || this.previewing || this.selfWalk) return;
 
         // Until it is walked, a world left on the title card is still new, and wakes in bed when opened again.
         if (this.layout.save.playSeconds) {

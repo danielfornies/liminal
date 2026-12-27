@@ -22,7 +22,11 @@ export class PlayerInput {
     /** Whether the player has asked to crouch, until they ask to stand. */
     private crouchWanted = false;
 
-    constructor(private readonly element: HTMLElement) {
+    /** @param driver Walks in the player's place, with no hand on the keys or the mouse and no pointer to lock. */
+    constructor(
+        private readonly element: HTMLElement,
+        private readonly driver?: () => MovementIntent,
+    ) {
         const { signal } = this.abort;
         window.addEventListener(
             'keydown',
@@ -38,14 +42,16 @@ export class PlayerInput {
     }
 
     get locked(): boolean {
-        return document.pointerLockElement === this.element;
+        return this.driver !== undefined || document.pointerLockElement === this.element;
     }
 
     requestLock(): void {
-        void this.element.requestPointerLock();
+        if (!this.driver) void this.element.requestPointerLock();
     }
 
     movement(): MovementIntent {
+        if (this.driver) return this.driver();
+
         const held = (codes: readonly string[]) => (codes.some((code) => this.pressed.has(code)) ? 1 : 0);
         return {
             forward: held(movementKeys.forward) - held(movementKeys.back),

@@ -66,7 +66,35 @@ A URL naming a world, or a way of looking at one, opens it at once, without the 
 - `?dreamer=fleeing|facing|wandering|lingering`: starts the walk as a dreamer who has already walked that way a while, in place of what the save remembers, to try how the dream answers them. With `?zone=sea&wave=1`, `facing` and `fleeing` show the two waves of a walk's last shore. It fades as you walk on, as any walk does.
 - `?unease=<kind>`: plays that uneasy moment a few seconds after entering and every half minute after, wherever you are, for trying one out: `follower`, `brownout`, `hush`, `breath`, `whisper`, `runner`, `knock`, `doorShut`, `swell`, `glimpse`, `dark`, `wolf`, `goat` or `wreck`. For `wolf`, walk past a stone wolf in the forest or the winter: every one of them wakes. For `goat`, be in hell: it sets out within seconds, from a few rooms away, and again soon after it has caught you. For `wreck`, walk past a machine lying on its face in the works or the burning yards: every one that is whole gets up.
 - `?statue=behind|ahead|beside|warning|taken|parting|looking|stood|door|hand|piece|<pose>`: has the statue that follows you come within seconds, whenever you are not looking, and again soon after each time you leave it. `behind` has it answer what you do, as in the game; `ahead` has it point the way on, in a whole world rather than a `?zone=` preview; `beside` has it sit at one end of a bench with the other end free, wherever there is a bench for two near: sit down there and stay a while; a pose, such as `beckoning`, `looming` or `sitting`, always brings that one. Add `:1`, `:2` or `:3` for how many steps it has come apart under someone who ran from it, as in `behind:2` or `looming:3`; `:0` keeps it as it is first met. Two more figures, `0` to `2`, say how far its head has opened, for being stared at, and how much of its waist is missing, for being passed by, as in `behind:312`; `:kind` shows it met kindly. `warning` has the dark come after you and the statue stand where you are going, its palm raised. `taken` has the dark take the statue before your eyes in the first long lit hall you look down, and come on after you: run, stand still or walk into it. `parting` has it meet you as it does near the end of the walk, on the way on and without its coat, in a whole world rather than a `?zone=` preview. `looking` has it stand before whatever is worth a look in a room on your way, seen so that you see what it looks at, as it does before a thing you stared at another of. `stood` has it stand, or sit, where you last lingered for a while, once you have walked on. `door` has every dead end's door knock, and the statue at one you walk away from, its hand on the handle, in a whole world rather than a `?zone=` preview. `hand` has it hold out its hand: look at it from close by and press E to take it. `piece` leaves a piece of the broken statue on a lit floor instead: stay by it a while, then look away. `piece:1` is a hand, `piece:010` a head and `piece:002` its waist. The save keeps none of it.
+- `?playthrough` or `?playthrough=3`: has the dream walk itself from the bed to the front door, stopping for a photograph of every room, or of one in so many. It is for `pnpm playthrough` (below), and waits at each stop until the script has taken its picture. It begins afresh and saves nothing, so a dream of the same seed stays as you left it.
 - `?home=night|trusted|estranged`: opens the world at its end: `night` as you come in through your own front door, or waking in your own bed the next morning, the house as someone finds it who went up to the statue, or who ran from it all the way. Nothing is saved.
+
+## Playthroughs
+
+`pnpm playthrough` plays a whole dream with nobody at the keys, and writes a report of it to `playthroughs/`: photographs
+of the rooms, every uneasy moment and meeting with the statue, a timeline and a map of the way it went, and notes on
+what looks wrong. It needs a dev server and Google Chrome.
+
+```sh
+pnpm playthrough --world "seed=7&preset=lastTrain" --every 2
+pnpm playthrough --report playthroughs/<name>   # again, with the notes written into its notes.json
+```
+
+- `--world` is the query of a URL that names a world, `--every` photographs one room in so many, `--minutes` stops after
+  that long in the dream, and `--quality`, `--size` (`960x540`) and `--server` set the picture and where the game is.
+- `--from playthroughs/<name>/dream.json` walks on from where another left off. `--leg 10` does so by itself in a new
+  browser every ten minutes, for a machine that runs out of memory on a long walk. Each start puts off uneasy moments and
+  the statue for some minutes, so judge how often they come from a walk without legs.
+- On Linux, set `CHROME_PATH`. `CHROME_FLAGS` adds flags for Chrome. Without a graphics card it needs
+  `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` and `--quality low`, and goes about as fast
+  as a player walks.
+- **Notes** go in `notes.json` beside the report: a list of `{ "moment": 12, "kind": "problem", "text": "…" }`, where
+  `moment` is an `index` in `playthrough.json`, left out for the whole walk, and `kind` is `problem`, `idea`, `good` or `about`,
+  for a word on the walk itself. What `scripts/playthrough/findings.ts` finds by rule is added by itself.
+- `--share` also writes `share.html`, the whole report in one file, to send to someone.
+- `dream.json` is the world as it was walked, for *Load a copy* on the title card.
+- The walker takes the shortest way on, runs from nothing, answers no knock and strays down no dead end. One that is
+  stuck may be at fault itself: open the spot from the report before calling it a bug.
 
 ## Your dreams
 

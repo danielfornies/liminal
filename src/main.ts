@@ -65,6 +65,10 @@ const overgrowthParameter = parameters.has('overgrowth')
 const waveParameter = parameters.has('wave')
     ? Math.min(1, Math.max(0, Number(parameters.get('wave')) || 0))
     : undefined;
+/** Has the dream walk itself, photographing one room in so many: every one unless the URL says how many. */
+const playthroughParameter = parameters.has('playthrough')
+    ? Math.max(1, Math.round(Number(parameters.get('playthrough'))) || 1)
+    : undefined;
 const lastWorld = seedParameter || curated ? undefined : lastPlayedWorld();
 /**
  * The dream the URL names, the curated world before a custom dream before a preset, or else the last
@@ -113,6 +117,7 @@ export const openGame = (): void => {
             abyss: parameters.has('abyss'),
             wonder: waveWonders.find((wonder) => wonder === parameters.get('wonder')),
             hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),
+            playthrough: playthroughParameter,
             dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
         },
         (error) => showFatal(root, error),
