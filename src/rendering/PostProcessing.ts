@@ -24,6 +24,7 @@ import {
     type WebGPURenderer,
 } from 'three/webgpu';
 import { nodeOf } from '../materials/nodes/nodeOf';
+import { watchWaterFrom } from '../materials/nodes/viewUnderWater';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
 import { ambientOcclusion, kept } from './AmbientOcclusion';
@@ -100,6 +101,7 @@ export class PostProcessing {
         noise: CloudNoise,
         private readonly haze: Haze,
     ) {
+        watchWaterFrom(camera);
         this.scenePass = pass(scene, camera, { samples: quality.msaaSamples, type: HalfFloatType });
         const depth = this.scenePass.getTextureNode('depth');
         // WebGL hands the depth over with one sample a pixel already.

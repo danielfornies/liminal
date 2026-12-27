@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, Vector2, Vector4 } from 'three';
+import { Color, Vector2, Vector4 } from 'three';
 import {
     abs,
     cameraPosition,
@@ -25,6 +25,7 @@ import {
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { WindowBeam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import { addedLight } from './addedLight';
 import { dust } from './beamMaterial';
 import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
@@ -124,11 +125,7 @@ export const createWindowBeamMaterial = (
 
     const material = new MeshBasicNodeMaterial({
         name: 'windowBeam',
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        side: DoubleSide,
-        fog: false,
+        ...addedLight,
     });
     material.colorNode = vec4(color, 1);
     // Out of reach, every corner lands on one point outside the view, so no pixel is marched.

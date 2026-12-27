@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, Vector2, Vector3 } from 'three';
+import { Color, Vector2, Vector3 } from 'three';
 import {
     abs,
     cameraPosition,
@@ -28,6 +28,7 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { SunBeam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import { addedLight } from './addedLight';
 import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
@@ -204,11 +205,7 @@ export const createBeamMaterial = (
 
     const material = new MeshBasicNodeMaterial({
         name: 'beam',
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        side: DoubleSide,
-        fog: false,
+        ...addedLight,
     });
     material.colorNode = vec4(color, 1);
     if (shadowed) material.vertexNode = withinShadowReach(box, out);
