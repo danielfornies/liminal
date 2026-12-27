@@ -13,12 +13,13 @@
  * after `notes.json` beside it was written. `--share` also writes it as one file, `share.html`, to send to someone.
  */
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Moment } from '../../src/world/Playthrough.ts';
 import { evaluate, inTab, listening, measure, screenshot, sleep, startBrowser, type Tab } from '../browser.ts';
 import type { WalkRecord } from './record.ts';
 import { writeReport, writeSharedReport } from './report.ts';
+import { summaryOf } from './summary.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 /**
@@ -108,7 +109,7 @@ const follow = async (tab: Tab, folder: string, record: WalkRecord, until: numbe
     while (Date.now() - heardAt < patience() && !tab.closed()) {
         const answer = await ask(tab, record.frames.length - first);
         record.complaints = [...new Set([...record.complaints, ...(answer?.complaints ?? [])])];
-        if (answer?.hasLostView) break;
+        if (answer?.hasLostView || answer?.complaints.some((complaint) => complaint.includes('Device Lost'))) break;
         if (answer?.moments.length || answer?.due) heardAt = Date.now();
         for (const moment of answer?.moments ?? [])
             record.frames[first + moment.index] = { ...moment, index: first + moment.index };
@@ -201,3 +202,7 @@ const record = JSON.parse(readFileSync(join(folder, 'playthrough.json'), 'utf8')
 writeReport(folder, record);
 if (words.includes('--share')) writeSharedReport(folder, record);
 console.log(`Report: ${join(folder, words.includes('--share') ? 'share.html' : 'index.html')}`);
+const summary = summaryOf(record);
+console.log(summary);
+// On GitHub the same shows on the page of the run, where a phone can read it.
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);

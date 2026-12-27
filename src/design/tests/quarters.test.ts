@@ -3,7 +3,7 @@ import { typedEntries } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
 import { type ArchetypeId, archetypes, archetypeWeights } from '../archetypes';
 import { wingCellOf } from '../moods';
-import { greatSights, quarterConfig, quarterOdds } from '../quarters';
+import { greatSights, quarterConfig, quarterOdds, variedOdds } from '../quarters';
 
 const span = Array.from({ length: 21 }, (_, index) => index - 10);
 const chunks = span.flatMap((x) => span.map((z) => ({ x, z })));
@@ -67,5 +67,14 @@ describe('quarters', () => {
             ])
                 expect(bySight.get(`${x + dx},${z + dz}`)).not.toBe(sight);
         }
+    });
+
+    it('make a room beside another of its kind less likely, but not where nothing else is at home', () => {
+        const { leaves } = quarterConfig.repeats;
+        const beside = new Set<ArchetypeId>(['gardens']);
+        const odds = { gardens: 2, washingLines: 1, backLane: 1 };
+        expect(variedOdds(odds, 'gardens', beside)).toEqual({ ...odds, gardens: 2 * leaves });
+        const rows = { cornRows: 2, cornMaze: 0.1 };
+        expect(variedOdds(rows, 'cornRows', new Set<ArchetypeId>(['cornRows']))).toEqual(rows);
     });
 });

@@ -1,5 +1,6 @@
 import { findingsOf } from '../findings.ts';
 import type { Frame, WalkRecord } from '../record.ts';
+import { summaryOf } from '../summary.ts';
 
 const frame = (index: number, changes: Partial<Frame> = {}): Frame =>
     ({
@@ -12,7 +13,7 @@ const frame = (index: number, changes: Partial<Frame> = {}): Frame =>
         chunk: { x: index, z: 0 },
         zone: 'spa',
         color: '#ffffff',
-        archetype: 'steamHall',
+        archetype: `hall${index}`,
         mood: 'serene',
         weather: 'clear',
         measure: { brightness: 0.4, contrast: 0.5 },
@@ -80,5 +81,18 @@ describe('findings', () => {
     test('passes on what the console said, and that the game hung', () => {
         const found = findingsOf(walk([frame(0)], { outcome: 'hung', complaints: ['Shader failed'] }));
         expect(found.map(({ kind }) => kind)).toEqual(['problem', 'problem']);
+    });
+
+    test('counts the same room several times running, once', () => {
+        const rooms = ['a', 'b', 'b', 'b', 'c', 'c'].map((archetype, index) => frame(index, { archetype } as never));
+        const found = findingsOf(walk(rooms)).filter(({ text }) => text.startsWith('The same room'));
+        expect(found).toEqual([{ moment: 1, kind: 'idea', text: 'The same room 3 times running.' }]);
+    });
+
+    test('are told in a summary with where they are, for a log', () => {
+        const uneasy = { kind: 'uneasy', what: 'wolf' } as Partial<Frame>;
+        const summary = summaryOf(walk([frame(0), frame(6, uneasy), frame(12, { kind: 'stuck' })]));
+        expect(summary).toContain('- 1.0 min: uneasy (wolf), spa hall6 (0.0, 0.0, 0.0, facing 0°)');
+        expect(summary).toContain('### What the rules found');
     });
 });

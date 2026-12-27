@@ -25,6 +25,11 @@ export const quarterConfig = {
      * and the fewest wings in a row that no sight comes up twice in.
      */
     sights: { atHeart: 0.85, elsewhere: 0.06, apart: 5 },
+    /**
+     * What is left of a room's odds beside another of its kind, and how likely some other room must be, against its own
+     * odds, for it to give way.
+     */
+    repeats: { leaves: 0.3, atHome: 0.2 },
     zones: {
         field: [
             ['demolishedHouse', 'panelRuins', 'busStop', 'sunkPlayground'],
@@ -188,6 +193,7 @@ export const quarterConfig = {
     borders: { walled: Partial<Record<ZoneId, EdgeOdds>>; indoors: EdgeOdds };
     beyond: number;
     sights: { atHeart: number; elsewhere: number; apart: number };
+    repeats: { leaves: number; atHome: number };
     zones: Partial<Record<ZoneId, readonly (readonly ArchetypeId[])[]>>;
 };
 
@@ -344,6 +350,21 @@ export const quarterOdds = (
             typedEntries(kept).map(([id]) => id),
         ) - (kept[sight] ?? 0);
     return { ...kept, [sight]: others > 0 ? (others * share.atHeart) / (1 - share.atHeart) : 1 };
+};
+
+/**
+ * `odds` for a new chunk that would hold `room` with these rooms already `beside` it: each of them less likely to stand there
+ * twice, so that a door leads into another room more often than into the same one. Nothing changes in a wing that is meant
+ * to be one room over and over, as rows of corn or bare hills are: where no other room is at home there.
+ */
+export const variedOdds = (odds: RoomOdds, room: ArchetypeId, beside: ReadonlySet<ArchetypeId>): RoomOdds => {
+    const { leaves, atHome } = quarterConfig.repeats;
+    const others = typedEntries(odds).map(([id, weight = 0]) => (beside.has(id) ? 0 : weight));
+    if (Math.max(0, ...others) < (odds[room] ?? 0) * atHome) return odds;
+
+    return Object.fromEntries(
+        typedEntries(odds).map(([id, weight = 0]) => [id, beside.has(id) ? weight * leaves : weight]),
+    );
 };
 
 /** The odds of an edge between two chunks of `zone`, by whether they lie in one wing: `odds`, its zone's own, elsewhere. */

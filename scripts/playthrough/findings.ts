@@ -14,6 +14,8 @@ const findingConfig = {
     memoryGrows: 1.5,
     /** Seconds in one kind of place, and with nothing happening, that make a long stretch. */
     samePlace: 360,
+    /** How many times running the same room is worth a word. */
+    sameRoom: 3,
     quiet: 480,
 } as const;
 
@@ -97,12 +99,31 @@ const pacing = (frames: Frame[]): Note[] => [
     ),
 ];
 
+/** Rooms that came up several times running. */
+const repeats = (frames: Frame[]): Note[] => {
+    const rooms = frames.filter(({ kind }) => kind === 'room');
+    return rooms.flatMap(({ index, archetype }, i): Note[] => {
+        if (rooms[i - 1]?.archetype === archetype) return [];
+
+        const next = rooms.findIndex((room, j) => j > i && room.archetype !== archetype);
+        const times = (next < 0 ? rooms.length : next) - i;
+        return times < findingConfig.sameRoom
+            ? []
+            : [{ moment: index, kind: 'idea', text: `The same room ${times} times running.` }];
+    });
+};
+
 /** What the rules make of a walk, in the order it was walked. */
 export const findingsOf = ({ frames, complaints, outcome, hangs }: WalkRecord): Note[] => [
     ...(outcome === 'hung' ? [{ kind: 'problem', text: 'The game stopped answering.' } satisfies Note] : []),
     ...hangs.map((moment): Note => ({ moment, kind: 'problem', text: 'The game stopped answering after this.' })),
     ...complaints.map((complaint): Note => ({ kind: 'problem', text: `The console says: ${complaint}` })),
-    ...[...troubles(frames), ...looks(frames), ...heavyViews(frames), ...memoryGrowth(frames), ...pacing(frames)].sort(
-        (a, b) => (a.moment ?? 0) - (b.moment ?? 0),
-    ),
+    ...[
+        ...troubles(frames),
+        ...looks(frames),
+        ...heavyViews(frames),
+        ...memoryGrowth(frames),
+        ...pacing(frames),
+        ...repeats(frames),
+    ].sort((a, b) => (a.moment ?? 0) - (b.moment ?? 0)),
 ];

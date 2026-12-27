@@ -1168,6 +1168,9 @@ side by side belongs together, and another part of the place begins round a corn
   room in the quarter it belongs to.
 - **An open yard of the works is one room all through** (`ashField`, by `liesOpen` in `openYards.ts`), and no other yard
   has any of it.
+- **A room gives way to another beside its like.** Where the room drawn already stands next door, it is drawn again with
+  its odds cut to `repeats.leaves` (`variedOdds`), among the rooms that climb and descend as it does. A wing that is one
+  room over and over by design keeps to it: there no other room is `atHome`.
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
   (`desertRoomAt` in `desertland.ts`).
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run

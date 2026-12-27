@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, a different room
+
+This applies to every dream, though the rooms you have already seen will stay as they are.
+
+- You sometimes opened a door and found the room you had just left. This will happen about half as often. When it does happen, it is on purpose.
+
 ## 27 December 2026, the other side of the hill
 
 This applies to every dream, including the one you are in.

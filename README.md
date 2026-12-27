@@ -92,7 +92,8 @@ pnpm playthrough --report playthroughs/<name>   # again, with the notes written 
   `moment` is an `index` in `playthrough.json`, left out for the whole walk, and `kind` is `problem`, `idea`, `good` or `about`,
   for a word on the walk itself. What `scripts/playthrough/findings.ts` finds by rule is added by itself.
 - **From a phone**, or without tying up a computer: *Actions → Playthrough → Run workflow* on GitHub walks a world on one of
-  its Macs (`.github/workflows/playthrough.yml`), and leaves the report on the run's page.
+  its Macs (`.github/workflows/playthrough.yml`), and leaves the report on the run's page, with what happened and what the
+  rules found written out under it.
 - `--share` also writes `share.html`, the whole report in one file, to send to someone.
 - `dream.json` is the world as it was walked, for *Load a copy* on the title card.
 - The walker takes the shortest way on, runs from nothing, answers no knock and strays down no dead end. One that is

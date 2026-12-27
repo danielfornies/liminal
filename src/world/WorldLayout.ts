@@ -105,7 +105,7 @@ import {
 import { zoneUnderSky } from '../design/openYards';
 import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
-import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
+import { quarterEdgeOdds, quarterOdds, variedOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
 import { type ShoreShares, sharesOf } from '../design/seaFloors';
 import { deepPlaces } from '../design/seaLock';
@@ -3165,7 +3165,15 @@ export class WorldLayout {
         const archetype =
             front ||
             (dreamt && this.firstRoom(coordinates, zone, elevation)) ||
-            (dreamt ? this.dreamtRoom(coordinates, zone, suitedOdds, met, wing) : ruled);
+            (dreamt
+                ? this.variedRoom(
+                      coordinates,
+                      zone,
+                      suitedOdds,
+                      this.dreamtRoom(coordinates, zone, suitedOdds, met, wing),
+                      wing,
+                  )
+                : ruled);
         const record: ChunkRecord = {
             zone,
             archetype,
@@ -3372,6 +3380,32 @@ export class WorldLayout {
         const alike = alikeOdds(zone, odds, ruled);
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'dreamt archetype'));
         return random.weighted(leanedRoomOdds(moodedOdds(alike, mood), leaning));
+    }
+
+    /**
+     * `room`, or where the same stands beside the chunk already, a room drawn again with that one less likely
+     * (`variedOdds`), among those that climb and descend as it does, so every way through stays as the journey planned it.
+     */
+    private variedRoom(
+        coordinates: ChunkCoordinates,
+        zone: ZoneId,
+        odds: Partial<Record<ArchetypeId, number>>,
+        room: ArchetypeId,
+        mood: Mood,
+    ): ArchetypeId {
+        const beside = new Set(
+            sides.flatMap((side) => {
+                const built = this.save.chunks[chunkKey(neighborOf(coordinates, side))];
+                return built?.zone === zone ? [built.archetype] : [];
+            }),
+        );
+        if (!beside.has(room)) return room;
+
+        const alike = moodedOdds(alikeOdds(zone, odds, room), mood);
+        if (!((alike[room] ?? 0) > 0)) return room;
+
+        const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'varied archetype'));
+        return random.weighted(variedOdds(alike, room, beside));
     }
 
     /**
