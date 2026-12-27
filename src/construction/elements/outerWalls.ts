@@ -63,13 +63,16 @@ export const drawOuterWalls = (owner: EdgeOwner, mesh: MeshBatcher): void => {
 
     const { least, parapet, window, proud } = outerConfig;
     for (const side of sides) {
-        const { neighbor, rise } = info.edges[side];
+        const { neighbor, rise, shape } = info.edges[side];
         const beyond = zones[neighbor.zone];
         // An open place walls off a room as high as its zone's are, and no more of a taller one.
         const beside =
             beyond.enclosure === 'indoor' ? rise + beyond.ceilingHeight : info.zone.ceilingHeight + facadeOver;
         // A way in from higher ground stays open.
-        const roofBeside = Math.max(beside, edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side));
+        const roofBeside =
+            shape.kind === 'wall'
+                ? beside
+                : Math.max(beside, edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side));
         if (beyond.aloft || ceilingHeight - roofBeside < least) continue;
 
         const face = faceOn(mesh, side);
