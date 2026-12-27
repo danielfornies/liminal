@@ -6,7 +6,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
-import { type EdgeOwner, facadeOver } from '../walls';
+import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, facadeOver } from '../walls';
 
 /** What a building of a zone is on its outside, and the glass of its windows, if its rooms have any there. */
 type Outside = { facing: MaterialKey; glass?: MaterialKey };
@@ -32,9 +32,9 @@ const outsides: Partial<Record<ZoneId, Outside>> = {
     cathedral: { facing: 'outerStone' },
 };
 
-/** What the building of `info` is on its outside, unless the land lies over it. */
+/** What the building of `info` is on its outside: rock, where the land lies over it. */
 const outsideOf = ({ record, landOver }: ChunkInfo): Outside | undefined =>
-    landOver ? undefined : outsides[record.zone];
+    landOver ? { facing: 'outerRock' } : outsides[record.zone];
 
 /** What the roof of the building of `info` is laid with, as seen from far off. */
 export const farRoofOf = (info: ChunkInfo): MaterialKey =>
@@ -56,7 +56,8 @@ const outerConfig = {
  * place gives it, which is seen from any open place over the walls round it. Without it the room's wall shows its back
  * there, papered as it is inside.
  */
-export const drawOuterWalls = ({ info, size, ceilingHeight }: EdgeOwner, mesh: MeshBatcher): void => {
+export const drawOuterWalls = (owner: EdgeOwner, mesh: MeshBatcher): void => {
+    const { info, size, ceilingHeight } = owner;
     const outside = outsideOf(info);
     if (!outside) return;
 
@@ -65,8 +66,10 @@ export const drawOuterWalls = ({ info, size, ceilingHeight }: EdgeOwner, mesh: M
         const { neighbor, rise } = info.edges[side];
         const beyond = zones[neighbor.zone];
         // An open place walls off a room as high as its zone's are, and no more of a taller one.
-        const roofBeside =
+        const beside =
             beyond.enclosure === 'indoor' ? rise + beyond.ceilingHeight : info.zone.ceilingHeight + facadeOver;
+        // A way in from higher ground stays open.
+        const roofBeside = Math.max(beside, edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side));
         if (beyond.aloft || ceilingHeight - roofBeside < least) continue;
 
         const face = faceOn(mesh, side);

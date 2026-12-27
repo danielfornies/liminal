@@ -170,6 +170,8 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **a wall that is the land itself**, of rock, of mud or a hedge, has a crest that rises and falls (`landCrest.ts`) and a
   face with hollows in it (`elements/landFace.ts`). The face starts over the head of whoever walks by and over any way
   through (`tests/landWalls.test.ts`). It hides what stands behind it, and dips only where the same land goes on there;
+- **a cave, a tomb or a hall of hell** opens out of an outcrop of rock where the country has no rock of its own (`outcrops` in
+  `design/fronts.ts`), in place of a house or a plastered wall with a door in it;
 - **where edges close on rock** (`form.crags`) their ridges stand before it, leaning back at the shoulder, where snow lies in
   the north, and running down to the ground on either side of a way through;
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
@@ -229,8 +231,9 @@ point and what lies beside it:
 
 - **Round a crater** (`ChunkInfo.crater`) it banks down from the ground to the floor, but for the sides a way leaves by.
 - **Under a long slide** it is cut away in a cleft (`slideCleft` in `design/skySlides.ts`), so no hill stands in its way.
-- **Over a deep place** seen from the sky (`ChunkInfo.landOver`) `buildLandOver` lays meadow in place of the roof. It is drawn
-  in `aloftLawn`, which takes the light of the open air rather than the room's.
+- **Over a deep place** (`ChunkInfo.landOver`) `buildLandOver` lays the land in place of the roof: knolls of bare rock, or meadow
+  where the sky is over it. Its sides are rock too (`outerWalls.ts`). Both are drawn in the light of the open air rather than the room's. Its edge hangs down to the land only over a
+  closed side with sky beside it, or it would hang in the ways in (`tests/landOver.test.ts`).
 
 A stand-in draws all three as its chunk does, so nothing changes as the real one comes in.
 

@@ -6,7 +6,7 @@ import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkRecord, Side } from '../types/world';
-import type { LandBorder } from '../types/zones';
+import type { LandBorder, LandWall } from '../types/zones';
 import { wallFacePoint } from './edgeFrame';
 import type { EdgeOwner } from './walls';
 
@@ -15,9 +15,6 @@ import type { EdgeOwner } from './walls';
  * and nowhere the same. The chunk that is built and the stand-in for it far off have the one crest, so that a place keeps
  * its outline as it comes nearer.
  */
-
-/** What such a wall is of. */
-export type LandWall = 'rock' | 'earth' | 'hedge';
 
 /**
  * How the crest of each runs, in metres:
@@ -41,12 +38,13 @@ const landOf = ({ zone, finish }: ChunkRecord): LandWall | undefined => {
     return crags ? 'rock' : border && landOfBorder[border];
 };
 
-/** What the wall on `side` is of, where it is the land's own and no building shows a front there. */
+/** What the wall on `side` is of, where it is the land's own, or an outcrop of it, and no building shows a front there. */
 export const landWallOn = ({ info, isOutdoor }: EdgeOwner, side: Side): LandWall | undefined => {
     const { shape, neighbor } = info.edges[side];
-    if (!isOutdoor || shape.kind === 'open' || frontOn(info.record.zone, neighbor.zone)) return undefined;
+    if (!isOutdoor || shape.kind === 'open') return undefined;
 
-    return landOf(info.record);
+    const front = frontOn(info.record.zone, neighbor.zone);
+    return front ? front.land : landOf(info.record);
 };
 
 /** Over how many metres a crest runs down to the end of its wall, and how low it lies there between two stretches of land. */

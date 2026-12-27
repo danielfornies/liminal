@@ -3,9 +3,11 @@ import { craterBank, landFall, standsOnLand } from '../design/skyLines';
 import { slideCleft } from '../design/skySlides';
 import { isLoose } from '../design/soils';
 import { worldConfig } from '../design/worldConfig';
+import { zones } from '../design/zones';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
 import { recordOf } from '../shared/objects';
+import { hash, valueNoise } from '../shared/random';
 import { rectContains, rectCorners, rectsOverlap, subtractRects } from '../shared/rect';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
@@ -271,40 +273,56 @@ export const buildLandBelow = (mesh: MeshBatcher, info: ChunkInfo, cellMeters: n
     if (standsOnLand(info.record)) buildLandBanks(mesh, aloft.land, at, step);
 };
 
-/** How fine the land over a deep place is drawn, and how far over a room taller than the ground is deep it lies. */
-const landOver = { cellMeters: 4, clearance: 0.5 } as const;
+/**
+ * How the land over a deep place is drawn, in metres: how fine, and how far over a room taller than the ground is deep it lies.
+ * There it rises in knolls up to `knolls` higher, each `across`.
+ */
+const landOver = { cellMeters: 4, clearance: 0.5, knolls: 2.8, across: 7 } as const;
 
 /**
- * The land over a deep place seen from the ways over the clouds, over its ceiling at `roof`. It takes the place of the
- * room's roof, and like one it never shows from inside. Over a hall taller than the ground is deep it stands up in a bluff.
+ * The land over a deep place, over its ceiling at `roof`. It takes the place of the
+ * room's roof, and like one it never shows from inside. Over a hall taller than the ground is deep it stands up in a bluff,
+ * down to the land where only sky lies beside a closed side of it. Anywhere else a wall hides the room up to its roof, and has the ways in.
  */
 export const buildLandOver = (mesh: MeshBatcher, info: ChunkInfo, roof: number): void => {
     const { worldSeed, coordinates, elevation } = info;
-    const { cellMeters, clearance } = landOver;
+    const { cellMeters, clearance, knolls, across } = landOver;
     const size = worldConfig.chunkSize;
     const natural = (x: number, z: number): number =>
         landHeight(worldSeed, [coordinates.x * size + x, coordinates.z * size + z]) - elevation;
-    const at = (x: number, z: number): Vec3 => [x, Math.max(natural(x, z), roof + clearance), z];
-    const foot = ([x, y, z]: Vec3): Vec3 => [x, Math.min(y, natural(x, z)), z];
+    const knollAt = (x: number, z: number): number => {
+        const [worldX, worldZ] = [coordinates.x * size + x, coordinates.z * size + z];
+        return knolls * clamp(0.4 + valueNoise(worldX / across, worldZ / across, hash(worldSeed, 'knolls')), 0, 1);
+    };
+    const at = (x: number, z: number): Vec3 => [x, Math.max(natural(x, z), roof + clearance + knollAt(x, z)), z];
+    const footOn =
+        (side: Side) =>
+        ([x, y, z]: Vec3): Vec3 => {
+            const { neighbor, shape } = info.edges[side];
+            const isBare = shape.kind === 'wall' && zones[neighbor.zone].aloft;
+            const lowest = isBare ? Number.NEGATIVE_INFINITY : roof;
+            return [x, Math.min(y, Math.max(natural(x, z), lowest)), z];
+        };
     const up: Vec3 = [0, 1, 0];
     for (let x = 0; x < size; x += cellMeters)
         for (let z = 0; z < size; z += cellMeters)
             mesh.smoothQuad(
-                'aloftLawn',
+                info.landOver === 'meadow' ? 'aloftLawn' : 'outerRock',
                 [at(x, z), at(x + cellMeters, z), at(x + cellMeters, z + cellMeters), at(x, z + cellMeters)],
                 [up, up, up, up],
             );
     for (let along = 0; along < size; along += cellMeters)
-        for (const [a, b, normal] of [
-            [at(along, 0), at(along + cellMeters, 0), [0, 0, -1]],
-            [at(along, size), at(along + cellMeters, size), [0, 0, 1]],
-            [at(0, along), at(0, along + cellMeters), [-1, 0, 0]],
-            [at(size, along), at(size, along + cellMeters), [1, 0, 0]],
-        ] as [Vec3, Vec3, Vec3][]) {
+        for (const [side, a, b, normal] of [
+            ['n', at(along, 0), at(along + cellMeters, 0), [0, 0, -1]],
+            ['s', at(along, size), at(along + cellMeters, size), [0, 0, 1]],
+            ['w', at(0, along), at(0, along + cellMeters), [-1, 0, 0]],
+            ['e', at(size, along), at(size, along + cellMeters), [1, 0, 0]],
+        ] as [Side, Vec3, Vec3, Vec3][]) {
+            const foot = footOn(side);
             const [footA, footB] = [foot(a), foot(b)];
             if (a[1] - footA[1] < 0.01 && b[1] - footB[1] < 0.01) continue;
 
-            mesh.quad('aloftLawn', [a, b, footB, footA], normal);
+            mesh.quad('outerRock', [a, b, footB, footA], normal);
         }
 };
 

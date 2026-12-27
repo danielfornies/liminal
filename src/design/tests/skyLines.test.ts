@@ -126,7 +126,7 @@ describe.each(comingDown)('the ways out of the sky in $dream', ({ dream, seed, i
 
     test('have the land lie over a deep place, and over no other', () => {
         for (const { room, foot } of ways) {
-            expect(layout.plannedInfo(room).landOver).toBe(isDeep ? true : undefined);
+            expect(layout.plannedInfo(room).landOver).toBe(isDeep ? 'meadow' : undefined);
             expect(layout.plannedInfo(foot).crater).toBe(isDeep ? skyLineConfig.crater : undefined);
         }
     });
@@ -134,7 +134,7 @@ describe.each(comingDown)('the ways out of the sky in $dream', ({ dream, seed, i
     test('leave no room of a deep place standing over the ground near the sky', () => {
         const sunk = places
             .map(([key]) => chunkOfKey(key))
-            .filter((chunk) => layout.zoneOf(chunk) === last && layout.plannedInfo(chunk).landOver);
+            .filter((chunk) => layout.zoneOf(chunk) === last && layout.plannedInfo(chunk).landOver === 'meadow');
         expect(sunk.length > 0).toBe(isDeep);
         for (const chunk of sunk) expect(layout.elevation(chunk), `${chunk.x},${chunk.z}`).toBeLessThan(ground(chunk));
     });

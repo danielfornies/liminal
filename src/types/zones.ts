@@ -285,6 +285,9 @@ export type ZoneForm = {
  */
 export type LandBorder = 'hedgebank' | 'corn' | 'flowerbank' | 'railings' | 'cliff' | 'mire' | 'slagbank';
 
+/** What land a wall is of, where it is the land itself (`construction/landCrest.ts`). */
+export type LandWall = 'rock' | 'earth' | 'hedge';
+
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */
 export type ZoneMaterials = {
     floor: MaterialKey;
