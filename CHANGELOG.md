@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, a look round the door
+
+Nothing in the dream has changed.
+
+- Eight of its places are now looked into, on another machine, each time something is altered. This is only to make sure that they are still there. So far they have been.
+
 ## 27 December 2026, the roof tiles
 
 This applies to every dream, including the one you are in.
