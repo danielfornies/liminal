@@ -55,8 +55,8 @@ export const eyeConfig = {
     dusk: 0.05,
     /** The share of the dark below dusk that the eye makes up, as a power: 0 none, 1 all of it. */
     adjust: 0.5,
-    /** The furthest the eye opens, as a factor on the light. */
-    widest: 1.8,
+    /** The furthest the eye opens, as a factor on the light: just enough for shapes to come out of what was pitch black. */
+    widest: 3,
     /** How fast the eye follows a brighter view, and a darker one, per second. */
     closing: 2.5,
     opening: 0.7,

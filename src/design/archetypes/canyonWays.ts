@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { openSpanOf } from '../../construction/edgeFrame';
 import { addCliffVillage, villageSize } from '../../construction/elements/cliffVillage';
 import {
     addRockMass,
@@ -11,6 +12,7 @@ import {
 import { addBoulder } from '../../construction/props/rockProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import type { Side } from '../../types/world';
 import { strataOf } from '../canyonBeds';
 import type { Archetype } from './archetype';
 import { courtPoints, cutSlot, frontCourt, openCourt, sunInto } from './canyon';
@@ -21,17 +23,42 @@ import { layTrails, pointsOf, type Trail } from './recipes';
  * parts round, and a village under an overhang.
  */
 
-/** The river's edge: a square of water a stride short of the chunk's edges, its banks wavering. */
-const riverOutline = ({ random, size }: ChunkContext): Vec2[] => {
-    const [bank, steps] = [0.6, 14];
-    const stride = (size - bank * 2) / steps;
-    const run = Array.from({ length: steps }, (_, step) => bank + step * stride);
+/**
+ * How far the river keeps off the chunk's edges, in metres: `least` where the way on is `level` to within so much, and from
+ * `sloping` on where it is not, further for each metre it climbs or falls.
+ */
+const riverBank = { least: 0.6, level: 0.3, sloping: 3.4, perMeter: 0.6, most: 6.5 } as const;
+
+/** How far the river keeps off its `side`: enough for the sand to slope to the way on, where that lies higher or lower. */
+const bankAt = (context: ChunkContext, side: Side): number => {
+    const span = openSpanOf(context.info.edges[side].shape);
+    if (!span) return riverBank.least;
+
+    const steps = [span[0], (span[0] + span[1]) / 2, span[1]].map((along) =>
+        Math.abs(context.groundHeight(edgePoint(side, along, context.size))),
+    );
+    const step = Math.max(...steps);
+    const { least, level, sloping, perMeter, most } = riverBank;
+    return step < level ? least : Math.min(sloping + step * perMeter, most);
+};
+
+/** A point on the chunk's own edge at `side`, `along` metres from its lower end. */
+const edgePoint = (side: Side, along: number, size: number): Vec2 =>
+    ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] })[side] as Vec2;
+
+/** The river's edge: a square of water a stride short of the chunk's edges where the way on is level, its banks wavering. */
+const riverOutline = (context: ChunkContext): Vec2[] => {
+    const { random, size } = context;
+    const steps = 14;
+    const [n, e, s, w] = (['n', 'e', 's', 'w'] as const).map((side) => bankAt(context, side));
+    const run = (from: number, to: number) =>
+        Array.from({ length: steps }, (_, step) => from + ((to - from) * step) / steps);
     const waver = () => random.range(0, 0.35);
     return [
-        ...run.map((along): Vec2 => [along, bank + waver()]),
-        ...run.map((along): Vec2 => [size - bank - waver(), along]),
-        ...run.map((along): Vec2 => [size - along, size - bank - waver()]),
-        ...run.map((along): Vec2 => [bank + waver(), size - along]),
+        ...run(w, size - e).map((along): Vec2 => [along, n + waver()]),
+        ...run(n, size - s).map((along): Vec2 => [size - e - waver(), along]),
+        ...run(size - e, w).map((along): Vec2 => [along, size - s - waver()]),
+        ...run(size - s, n).map((along): Vec2 => [w + waver(), along]),
     ];
 };
 

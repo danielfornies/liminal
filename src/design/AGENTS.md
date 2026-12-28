@@ -685,6 +685,10 @@ then looks for a way they could go, crouched, off any edge and with every door o
 - **Where there is a way**, nothing happens, and the next look waits longer.
 - **Where there is none**, their eyes fall shut, and open on the last place they came by that leads on.
 
+It leaves alone whoever stands in water, who climbs out by themselves over whatever edge they push at (`wayOut` in
+`player/PoolClimb.ts`), however deep it lies. So a crack in the ground counts as full to the brim
+(`player/tests/fissure.test.ts`).
+
 It is a net, and no excuse for a room with a hole in it: mend the room. How soon it looks is in `heldConfig`.
 
 ## Doors

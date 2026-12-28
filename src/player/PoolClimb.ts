@@ -9,8 +9,11 @@ const climb = {
     seconds: { any: 0.45, perMeter: 1.6, longest: 3.2 },
     /** Onto a ledge still under water, the water carries the body: the share of those seconds it takes. */
     afloat: 0.5,
-    /** How near the wall the body comes before it takes hold of the edge. */
-    reach: 0.28,
+    /**
+     * How near the wall the body comes before it takes hold of the edge: near enough where rock holds the body off it, as in a
+     * crack in the ground, whose sides stand a hand's breadth nearer than their edge.
+     */
+    reach: 0.4,
     /** How far past the edge the body may come to stand, the best first. */
     landings: [0.35, 0.2, 0.02],
     /** How squarely the body must push at the wall to climb it, as the cosine of the angle. */

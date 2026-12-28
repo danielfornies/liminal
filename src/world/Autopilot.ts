@@ -14,6 +14,8 @@ export type AutopilotHost = {
     feet: () => Vec3;
     yaw: () => number;
     chunk: () => ChunkCoordinates;
+    /** Whether they stand in water, whose edge a body climbs out over by pushing at it. */
+    isInWater: () => boolean;
     /** Where to go from a chunk, or undefined where there is nothing to do but stay. */
     goalFrom: (chunk: ChunkCoordinates) => WalkGoal | undefined;
     /** Looks for the way there, on foot or crouched all the way, or undefined until the rooms it leads through are built. */
@@ -46,6 +48,8 @@ const autopilotConfig = {
     looksFor: 1500,
     /** Metres from the next place on its way at which it is no longer on it. */
     astray: 4,
+    /** Metres towards the goal that one who must climb out of the water makes for at a time. */
+    pushesFor: 3,
     /** Seconds without getting anywhere, or on one way, before it is stuck. */
     standsStill: 4,
     walksFor: 90,
@@ -67,6 +71,8 @@ export class Autopilot {
     private next = 0;
     /** Whether it looks for a way crouched, having found none standing. */
     private crouches = false;
+    /** Whether no way leads out of the water it is in, so that it pushes straight on, to climb out over the edge. */
+    private climbsOut = false;
     private tries = 0;
     private walkedFor = 0;
     private stoodFor = 0;
@@ -84,7 +90,8 @@ export class Autopilot {
     update(deltaSeconds: number): WalkStep {
         const { host } = this;
         // A way is walked to its end, though it may step back over a border to get round a door.
-        if (this.goal?.isThere(host.feet()) || this.isAstray()) this.arrive();
+        const isOut = this.climbsOut && (!host.isInWater() || this.isAtItsPlace());
+        if (this.goal?.isThere(host.feet()) || isOut || this.isAstray()) this.arrive();
         if (!this.way && !this.lookForWay(host.chunk()))
             return { forward: 0, yaw: host.yaw(), crouching: this.crouches };
 
@@ -99,6 +106,12 @@ export class Autopilot {
         this.setOut();
     }
 
+    private isAtItsPlace(): boolean {
+        const [x, , z] = this.host.feet();
+        const place = this.way?.[this.next];
+        return place !== undefined && Math.hypot(place[0] - x, place[2] - z) < autopilotConfig.reaches;
+    }
+
     /** Whether something has taken the walker off its way: a beast, the sea or the way home. */
     private isAstray(): boolean {
         const [x, , z] = this.host.feet();
@@ -109,7 +122,7 @@ export class Autopilot {
     /** Forgets the way, to look for it again from here. */
     private setOut(): void {
         this.goal = this.finder = this.way = this.last = undefined;
-        this.crouches = false;
+        this.crouches = this.climbsOut = false;
         this.next = this.walkedFor = this.stoodFor = this.waitedFor = 0;
     }
 
@@ -129,8 +142,16 @@ export class Autopilot {
             return false;
         }
 
-        this.way = found.places;
+        this.climbsOut = !found.arrives && this.host.isInWater();
+        this.way = this.climbsOut ? [this.towards(this.goal.aim)] : found.places;
         return true;
+    }
+
+    /** A place a few metres straight on towards `aim`, whatever stands between. */
+    private towards([aimX, , aimZ]: Vec3): Vec3 {
+        const [x, y, z] = this.host.feet();
+        const share = Math.min(1, autopilotConfig.pushesFor / Math.max(Math.hypot(aimX - x, aimZ - z), 1e-6));
+        return [x + (aimX - x) * share, y, z + (aimZ - z) * share];
     }
 
     /** Lets a door swing open before walking on: it stops against whoever stands in its way, so they step back from it. */

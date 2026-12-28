@@ -26,8 +26,11 @@ const walk = (
         colliders = [] as Collider[],
         held = false,
         door,
-    }: { colliders?: Collider[]; held?: boolean; door?: { x: number } } = {},
+        pool,
+    }: { colliders?: Collider[]; held?: boolean; door?: { x: number }; pool?: { x: number } } = {},
 ) => {
+    /** The floor beyond the pool's edge, too high to step up onto. */
+    const rimAt = (x: number) => (pool && x > pool.x ? 3 : 0);
     const feet: Vec3 = [2, 0, 8];
     let yaw = 0;
     let openness = door ? 0 : 1;
@@ -37,11 +40,12 @@ const walk = (
         feet: () => [...feet],
         yaw: () => yaw,
         chunk: () => ({ x: 0, z: 0 }),
+        isInWater: () => pool !== undefined && feet[0] < pool.x,
         goalFrom: () => ({ aim: [14, 0, 8], isThere: ([x]) => x > 13.5 }),
         findWay: (from, goal, crouched) =>
             new WayFinder(
                 {
-                    floorAt: () => ({ height: 0, surface: 0, water: false }),
+                    floorAt: (point) => ({ height: rimAt(point[0]), surface: 0, water: false }),
                     obstacles: new Obstacles(() => colliders),
                     mayGo: ([x, , z]) => x > 0 && x < 16 && z > 0 && z < 16,
                 },
@@ -70,6 +74,7 @@ const walk = (
         if (door && openness < 1 && x > door.x - 0.4) continue;
 
         feet[0] = x;
+        feet[1] = rimAt(x);
         feet[2] -= Math.cos(yaw) * metres;
     }
     return { feet, troubles, crouched };
@@ -108,6 +113,7 @@ describe('Autopilot', () => {
             feet: () => [2, 0, 8],
             yaw: () => 0,
             chunk: () => ({ x: 0, z: 0 }),
+            isInWater: () => false,
             goalFrom: () => ({ aim: [14, 0, 8], isThere: () => false }),
             findWay: () => undefined,
             openDoors: () => false,
@@ -117,6 +123,12 @@ describe('Autopilot', () => {
         expect(pilot.awaitsRooms).toBe(false);
         expect(pilot.update(stepSeconds).forward).toBe(0);
         expect(pilot.awaitsRooms).toBe(true);
+    });
+
+    test('pushes straight on out of water no way leads out of, and walks on from its edge', () => {
+        const { feet, troubles } = walk(20, { pool: { x: 7 } });
+        expect(feet[0]).toBeGreaterThan(13);
+        expect(troubles).toEqual([]);
     });
 
     test('tries crouched where it could not get on upright', () => {

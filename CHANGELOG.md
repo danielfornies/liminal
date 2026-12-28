@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, ways out
+
+This applies to every dream, including the one you are in.
+
+- Whoever fell into a ravine, a crevasse or a chasm stayed there. The rock held them a hand's breadth too far from the edge to take hold of it, and they were wet, so nobody was sent. They may now climb out, wherever they push at the side.
+- In the narrows of the canyon the river ran straight on past places that lay lower, and its bank stood up as a cliff in the only way on. There is sand there now, and it slopes.
+- Where it was pitch black, it is now nearly pitch black. Your eyes open a little further, once they have given up on the light.
+
 ## 28 December 2026, a lighter sleeper
 
 This applies to every dream on a phone or a tablet, including the one you are in.

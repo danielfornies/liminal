@@ -1855,6 +1855,7 @@ export class App {
             feet,
             yaw: () => this.player.yaw,
             chunk: () => chunkAt(this.player.position.x, this.player.position.z, chunkSize),
+            isInWater: () => this.player.inWater,
             goalFrom: (chunk) => this.goalFrom(chunk),
             findWay: (from, goal, crouched) =>
                 this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], chunkSize))
