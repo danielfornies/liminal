@@ -155,6 +155,30 @@ describe('walking on', () => {
         expect(Math.abs(walk([lining], [1.5, 0, 0], [-1, 0], 80, [pit])[2])).toBeLessThan(0.05);
     });
 
+    test('held at the narrow end of a crack, is never led along it to where it is wide enough to fall into', () => {
+        // A crack that opens from a seam at z = 0 to 3 m across at z = 6.
+        const outline: Vec2[] = [
+            [0, 0],
+            [1.5, 6],
+            [-1.5, 6],
+        ];
+        const crack: FloorRegion = { x0: -1.5, z0: 0, x1: 1.5, z1: 6, height: -9, water: false, polygon: outline };
+        const lining = outline.map(
+            (from, index): Collider => ({
+                shape: 'segment',
+                from,
+                to: outline[(index + 1) % 3],
+                radius: 0.06,
+                bottom: -10,
+                top: -0.02,
+            }),
+        );
+        for (const lean of [0.2, 0.5, 0.8]) {
+            const at = walk(lining, [0.35, 0, 0.7], [-Math.sin(lean), Math.cos(lean)], 200, [crack]);
+            expect(at[1]).toBe(0);
+        }
+    });
+
     test('goes along a bank too high to step onto, as along a wall', () => {
         const chunk = {
             colliders: [],

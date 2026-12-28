@@ -242,13 +242,29 @@ export class WorldPhysics {
         const straight = this.stepTo(at, to, radius, height);
         if (straight) return straight;
 
-        // Along an edge, and never up to it or over it: the floor goes on as far as the body reaches.
+        // Along an edge, never up to it, over it or to where the next step would go over it: the floor goes on as far as the body reaches.
         const goesOn = (point: Vec2) => Math.abs(this.floorAt(point, at[1]).height - at[1]) <= worldConfig.maximumStep;
         for (const way of alongEdge(from, to, radius, goesOn)) {
             const next = this.stepTo(at, way, radius, height);
-            if (next && goesOn(next)) return next;
+            if (next && goesOn(next) && !this.goesOver(at, next, to, radius, height)) return next;
         }
         return from;
+    }
+
+    /**
+     * Whether a body that stands at `next`, having set out from `from` for `to`, would drop at its next step that way: held at
+     * the end of a crack too narrow to fall into, it must not be led along to where it is wide enough.
+     */
+    private goesOver([x, feet, z]: Vec3, next: Vec2, to: Vec2, radius: number, height?: number): boolean {
+        const [dx, dz] = [to[0] - x, to[1] - z];
+        const share = longestStep / Math.max(Math.hypot(dx, dz), 1e-6);
+        const beyond = this.stepTo(
+            [next[0], feet, next[1]],
+            [next[0] + dx * share, next[1] + dz * share],
+            radius,
+            height,
+        );
+        return !!beyond && this.floorAt(beyond, feet).height < feet - worldConfig.maximumStep;
     }
 
     /** Where one step to `to` ends, as `walkCircle` has it, or undefined where the floor there is one it cannot go onto. */

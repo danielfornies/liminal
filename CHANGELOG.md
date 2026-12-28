@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, back from the brink
+
+This applies to every dream, including the one you are in.
+
+- For about half an hour, going along the edge of a crack could lead you very smoothly to where it was wide enough to fall into. It now lets go of you before that.
+
 ## 28 December 2026, on the brink
 
 This applies to every dream, including the one you are in.
