@@ -3,7 +3,7 @@ import { MaterialLibrary, textureKeeping } from '../MaterialLibrary';
 import { createSharedUniforms } from '../sharedUniforms';
 import { TextureBaker } from '../textures/TextureBaker';
 
-const { keepsFor } = textureKeeping;
+const { keepsFor, keepsLeast } = textureKeeping;
 
 /** A library whose textures are all baked in place, and the texture it draws a material with. */
 const libraryWith = async (...keys: Parameters<MaterialLibrary['get']>[0][]) => {
@@ -17,15 +17,27 @@ const sideOf = (texture: Texture) => (texture.image as { width: number }).width;
 
 describe('the textures of places left behind', () => {
     test('are put away once nothing has drawn them for a while, and those still drawn are kept', async () => {
-        const { library, maps } = await libraryWith('bedroomWallpaper', 'bedroomRug');
-        const [paper, rug] = maps.map((map) => map());
+        const { library, maps } = await libraryWith('bedroomWallpaper', 'bedroomRug', 'slate', 'concrete', 'saltBrick');
+        const [paper, ...rest] = maps.map((map) => map());
         const full = sideOf(paper);
-        library.tidy(new Set([paper, rug]), 0);
-        library.tidy(new Set([rug]), keepsFor - 1);
+        library.tidy(new Set([paper, ...rest]), 0);
+        library.tidy(new Set(rest), keepsFor - 1);
         expect(sideOf(paper)).toBe(full);
-        library.tidy(new Set([rug]), keepsFor + 1);
+        library.tidy(new Set(rest), keepsFor + 1);
         expect(sideOf(paper)).toBe(1);
-        expect(sideOf(rug)).toBeGreaterThan(1);
+        for (const texture of rest) expect(sideOf(texture)).toBeGreaterThan(1);
+    });
+
+    test('are put away sooner where they take much beside what is drawn, the longest unused first', async () => {
+        const { library, maps } = await libraryWith('bedroomWallpaper', 'bedroomRug', 'slate', 'concrete', 'saltBrick');
+        const [paper, rug, ...rest] = maps.map((map) => map());
+        library.tidy(new Set([paper, rug, ...rest]), 0);
+        library.tidy(new Set([paper]), 10);
+        library.tidy(new Set([paper]), keepsLeast - 1);
+        for (const texture of [rug, ...rest]) expect(sideOf(texture)).toBeGreaterThan(1);
+        library.tidy(new Set([paper]), keepsLeast + 1);
+        for (const texture of [rug, ...rest]) expect(sideOf(texture)).toBe(1);
+        expect(sideOf(paper)).toBeGreaterThan(1);
     });
 
     test('are read again before a room that needs them is ready, in the same texture', async () => {

@@ -17,7 +17,9 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 
 **The textures of places left behind are put away.** Every few seconds the library is told which textures anything in the
 scene draws with (`tidy`). One that nothing has drawn or asked for in `textureKeeping.keepsFor` seconds lets go of its images,
-on the graphics card and off it, and keeps one texel of its mean colour (`shelve` in `textures/gpuTextures.ts`). A chunk that
+on the graphics card and off it, and keeps one texel of its mean colour (`shelve` in `textures/gpuTextures.ts`). It goes sooner
+where all those waiting so take more than `spare` of what is drawn, the longest unused first, so that a fast walk through many
+places does not fill the card with the ones behind. A chunk that
 needs it again waits for it as for a new one, and it comes back from the cache into the same `Texture`, so no material
 changes and no shader is compiled again. Anything that draws a texture without asking for it through the library first shows
 that mean colour until the next look.

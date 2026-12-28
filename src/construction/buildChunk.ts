@@ -9,6 +9,7 @@ import {
     Mesh,
     Vector3,
 } from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { archetypes } from '../design/archetypes';
 import { leaveHighWater } from '../design/highWater';
 import { mingle } from '../design/minglings';
@@ -36,6 +37,7 @@ import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
 import { BoxedMesh } from './BoxedMesh';
 import { ChunkContext } from './ChunkContext';
+import { type Casters, castersOf, castsTogether } from './casters';
 import { drawLeaf } from './elements/doors';
 import { putPaintedLeaf } from './elements/paintedDoors';
 import { type DrawnLeaf, hangLeaves, partsOf } from './hungLeaves';
@@ -63,6 +65,8 @@ export type DrawnChunk = {
     /** What it draws, and the same triangles by material, as views into it. */
     meshes: DrawnMesh[];
     batches: WeldedGeometry[];
+    /** What of that throws its shadows together, if anything does. */
+    casters?: Casters;
     /** Its faces summed for the light that bounces off them, worked out where it is drawn. */
     surfaces: SurfaceSums;
     leaves: DrawnLeaf[][];
@@ -222,6 +226,26 @@ export const mirrorLayer = 5;
 /** Mesh layer of who stands in a looking-glass and nowhere else: only the capture of the room it shows draws it. */
 export const inGlassLayer = 6;
 
+/** Mesh layer of what only the sun's shadows draw: a chunk's shape, in one piece (`casters.ts`). */
+export const casterLayer = 7;
+
+/** Never seen: the sun's shadows are drawn with a material of their own. */
+const casterMaterial = new MeshBasicNodeMaterial();
+
+/** The one mesh that throws the shadows of a chunk's walls, floors and furniture, drawn into the sun's shadows alone. */
+const casterMesh = ({ indices, positions }: Casters): Mesh => {
+    const geometry = new BufferGeometry();
+    geometry.setIndex(new BufferAttribute(indices, 1));
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.computeBoundingSphere();
+    geometry.computeBoundingBox();
+    const mesh = new BoxedMesh(geometry, casterMaterial);
+    mesh.layers.set(casterLayer);
+    mesh.castShadow = true;
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+};
+
 /** Metres a hanging lamp may swing from where it hangs at rest: more than any wind takes it. */
 const hangingReach = 2;
 
@@ -284,16 +308,23 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
 /** How many grounds may lie under what a mesh draws. Those of a chunk are drawn the uppermost first, so no light is worked out for what they hide. */
 const laidOver = ({ parts: [{ slot }] }: DrawnMesh): number => (slot.laid ? layingOrder(slot.material) + 2 : 0);
 
-/** Turns drawn triangles into meshes on `group`, and says which of them stand indoors and which show only from near by. */
+/**
+ * Turns drawn triangles into meshes on `group`, and says which of them stand indoors and which show only from near by.
+ * Where the chunk `castsAsOne`, those that throw their shadows together leave it to that one shape.
+ */
 const addMeshes = (
     group: Group,
     meshes: DrawnMesh[],
     making: MeshMaking,
+    castsAsOne: boolean,
 ): { animated: AnimatedGlow[] } & Pick<BuiltChunk, 'indoors' | 'nearby'> => {
     const built = [...meshes]
         .sort((a, b) => laidOver(b) - laidOver(a))
         .map((drawn) => ({ drawn, ...meshFrom(drawn, making) }));
-    for (const { mesh } of built) group.add(mesh);
+    for (const { drawn, mesh } of built) {
+        if (castsAsOne && castsTogether(drawn)) mesh.castShadow = false;
+        group.add(mesh);
+    }
     return {
         animated: built.flatMap(({ animated }) => animated),
         indoors: built.filter(({ drawn }) => drawn.parts[0].slot.indoors).map(({ mesh }) => mesh),
@@ -437,12 +468,16 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
     );
     const { ground, ...contents } = context.contents();
     const loose = context.mesh.entries();
+    const { meshes, batches } = merged(loose.map(welded));
+    const casters = castersOf(meshes);
     return {
         contents,
         terrain: context.terrain,
         hungDoors: context.hungDoors,
         beams: context.beams,
-        ...merged(loose.map(welded)),
+        meshes,
+        batches,
+        ...(casters ? { casters } : {}),
         surfaces: surfaceSums(loose),
         leaves,
         beasts: context.beasts.map(({ drawn: { parts, aboutFeet } }): DrawnLeaf => {
@@ -492,7 +527,11 @@ const leafMeshesOf = ({ leaves, beasts }: DrawnChunk): DrawnMesh[] =>
 
 /** The arrays of a drawn chunk's geometry. */
 export const transferablesOf = (drawn: DrawnChunk): ArrayBuffer[] =>
-    buffersOf([...drawn.meshes, ...leafMeshesOf(drawn)], drawn.surfaces.records);
+    buffersOf(
+        [...drawn.meshes, ...leafMeshesOf(drawn)],
+        drawn.surfaces.records,
+        ...(drawn.casters ? [drawn.casters.indices, drawn.casters.positions] : []),
+    );
 
 /** Every material a drawn chunk shows. */
 export const materialsOf = (drawn: DrawnChunk): Set<MaterialKey> =>
@@ -507,7 +546,8 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
     const making = { library, flickerSeed, bySea };
     const group = new Group();
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
-    const { animated: animatedGlows, indoors, nearby } = addMeshes(group, drawn.meshes, making);
+    const { animated: animatedGlows, indoors, nearby } = addMeshes(group, drawn.meshes, making, !!drawn.casters);
+    if (drawn.casters) group.add(casterMesh(drawn.casters));
     const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, making);
     const { statues: beastStatues, animated: beastGlows } = addBeasts(group, drawn, making);
     animatedGlows.push(...doors.animated, ...beastGlows);

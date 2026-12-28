@@ -43,17 +43,8 @@ const keeping = ({ values, stride }: Channel, kept: Uint32Array): Float32Array =
     return out;
 };
 
-/**
- * The same triangles with corners alike in every number told once, so the GPU places each once rather than once
- * for every triangle that meets there: about a third as many in most rooms. The triangles and their order stay.
- */
-export const welded = ({ slot, positions, normals, uvs, hangs, drives, covers }: BatchedGeometry): WeldedGeometry => {
-    const count = positions.length / 3;
-    const [position, normal, uv] = [channelOf(positions, 3), channelOf(normals, 3), channelOf(uvs, 2)];
-    const hang = hangs && channelOf(hangs, 4);
-    const drive = drives && channelOf(drives, driveStride);
-    const cover = covers && channelOf(covers, 1);
-    const channels = [position, normal, uv, ...[hang, drive, cover].filter((channel) => channel !== undefined)];
+/** Finds the corners alike in every number: the first of each kind, `kept`, and which of those each corner is. */
+const sameCorners = (channels: readonly Channel[], count: number): { indices: Uint32Array; kept: Uint32Array } => {
     const indices = new Uint32Array(count);
     const kept = new Uint32Array(count);
     let keptCount = 0;
@@ -69,7 +60,28 @@ export const welded = ({ slot, positions, normals, uvs, hangs, drives, covers }:
         }
         indices[corner] = table[place] - 1;
     }
-    const first = kept.subarray(0, keptCount);
+    return { indices, kept: kept.subarray(0, keptCount) };
+};
+
+/** Points in space told once each, given three numbers a point, and which of them each point given is. */
+export const weldedPoints = (positions: Float32Array): { indices: Uint32Array; positions: Float32Array } => {
+    const channel = channelOf(positions, 3);
+    const { indices, kept } = sameCorners([channel], positions.length / 3);
+    return { indices, positions: keeping(channel, kept) };
+};
+
+/**
+ * The same triangles with corners alike in every number told once, so the GPU places each once rather than once
+ * for every triangle that meets there: about a third as many in most rooms. The triangles and their order stay.
+ */
+export const welded = ({ slot, positions, normals, uvs, hangs, drives, covers }: BatchedGeometry): WeldedGeometry => {
+    const count = positions.length / 3;
+    const [position, normal, uv] = [channelOf(positions, 3), channelOf(normals, 3), channelOf(uvs, 2)];
+    const hang = hangs && channelOf(hangs, 4);
+    const drive = drives && channelOf(drives, driveStride);
+    const cover = covers && channelOf(covers, 1);
+    const channels = [position, normal, uv, ...[hang, drive, cover].filter((channel) => channel !== undefined)];
+    const { indices, kept: first } = sameCorners(channels, count);
     return {
         slot,
         indices,

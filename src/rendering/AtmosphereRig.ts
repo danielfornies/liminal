@@ -1,5 +1,6 @@
 import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
+import { casterLayer, mirrorLayer, reflectiveLayer } from '../construction/buildChunk';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -104,6 +105,8 @@ export class AtmosphereRig {
             near: 1,
             far: shadowBox.reach,
         });
+        // Its own layers, rather than those of whichever camera happens to draw next.
+        for (const layer of [reflectiveLayer, mirrorLayer, casterLayer]) shadow.camera.layers.enable(layer);
         shadow.camera.updateProjectionMatrix();
         // Depth bias is a share of the reach, about 6 cm; normal bias is in metres, a few of the finest texels.
         shadow.bias = -0.06 / shadowBox.reach;

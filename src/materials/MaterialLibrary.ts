@@ -19,7 +19,15 @@ import type { PaintKind } from './paints';
 import { createFireMaterial, createSmokeMaterial } from './plumeMaterial';
 import type { SharedUniforms } from './sharedUniforms';
 import { HazedMaterial, PaintedSurfaceMaterial, PhysicalSurfaceMaterial, SurfaceMaterial } from './surfaceMaterial';
-import { type GpuTextures, shelve, texturesOf, toGpuTextures, toTexture, unshelve } from './textures/gpuTextures';
+import {
+    bytesOf,
+    type GpuTextures,
+    shelve,
+    texturesOf,
+    toGpuTextures,
+    toTexture,
+    unshelve,
+} from './textures/gpuTextures';
 import type { PixelImage } from './textures/TexelCanvas';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
@@ -97,8 +105,12 @@ const layOver = (
 const grainBake = Symbol('grain');
 const wearBake = Symbol('wear');
 
-/** Seconds the images of a texture are kept after anything last drew it: long enough to turn back a few rooms. */
-export const textureKeeping = { keepsFor: 90, tidiesEvery: 5 } as const;
+/**
+ * Seconds the images of a texture are kept after anything last drew it: `keepsFor`, long enough to turn back a few rooms.
+ * All those kept so may take only `spare` of what is drawn, or walking on fast through one place after another would fill
+ * the graphics card with rooms left behind. Past that the longest unused go first, though none before `keepsLeast`.
+ */
+export const textureKeeping = { keepsFor: 90, keepsLeast: 20, spare: 0.25, tidiesEvery: 5 } as const;
 
 /** Every this many texels are read to find an image's mean colour. */
 const meanStride = 7;
@@ -188,21 +200,30 @@ export class MaterialLibrary {
 
     /**
      * Puts away the images of every texture nothing in the world has drawn for a while, given the textures `inScene` at
-     * `seconds`, and brings back any put away that something draws again.
+     * `seconds` (see {@link textureKeeping}), and brings back any put away that something draws again.
      */
     tidy(inScene: ReadonlySet<Texture>, seconds: number): void {
         this.seconds = seconds;
+        const { keepsFor, keepsLeast, spare } = textureKeeping;
+        const idle: { recipe: unknown; textures: GpuTextures; since: number }[] = [];
+        let drawnBytes = 0;
         for (const [recipe, textures] of this.textures) {
             const use = this.used.get(recipe);
             if (!textures || !use) continue;
 
             if (texturesOf(textures).some((texture) => inScene.has(texture))) {
                 use.at = seconds;
+                drawnBytes += bytesOf(textures);
                 if (this.shelved.has(recipe)) this.bake(use.key, recipe);
-            } else if (!this.shelved.has(recipe) && seconds - use.at > textureKeeping.keepsFor) {
-                shelve(textures);
-                this.shelved.add(recipe);
-            }
+            } else if (!this.shelved.has(recipe)) idle.push({ recipe, textures, since: use.at });
+        }
+        let room = drawnBytes * spare;
+        for (const { recipe, textures, since } of idle.sort((a, b) => b.since - a.since)) {
+            room -= bytesOf(textures);
+            if (seconds - since <= (room < 0 ? keepsLeast : keepsFor)) continue;
+
+            shelve(textures);
+            this.shelved.add(recipe);
         }
     }
 
