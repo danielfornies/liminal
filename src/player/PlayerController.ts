@@ -3,7 +3,7 @@ import { worldConfig } from '../design/worldConfig';
 import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
-import { longestStep, type WorldPhysics } from '../world/WorldPhysics';
+import { alongEdge, longestStep, type WorldPhysics } from '../world/WorldPhysics';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
 import { type Effort, Stamina } from './Stamina';
@@ -32,6 +32,8 @@ const movement = {
     strideMeters: 0.75,
     /** How much higher or lower the floor may be where the body steps back from a door, in metres: never up or down a stair. */
     givesWayLevel: 0.06,
+    /** How far ahead a wading body looks for the way along an edge it cannot step onto, in metres. */
+    keepsOff: 0.1,
     /** Coming to a stop, a foot lifted further than this share of a stride is set down beside the other, this quick. */
     footLifted: 0.12,
     settlingRadiansPerSecond: 7,
@@ -398,8 +400,8 @@ export class PlayerController {
         const next: Vec2 = [x + dx, z + dz];
         if (this.waterDepth <= 0) return next;
 
-        const ways: Vec2[] = [next, [x + dx, z], [x, z + dz]];
-        return ways.find((way) => !isLedge(this.physics, way, y)) ?? [x, z];
+        const isOpen = (way: Vec2) => !isLedge(this.physics, way, y);
+        return isOpen(next) ? next : (alongEdge([x, z], next, movement.keepsOff, isOpen).find(isOpen) ?? [x, z]);
     }
 
     /** Whether the floor a tread ahead of or behind a body going `wish` steps up or down, as a pool's steps do. */

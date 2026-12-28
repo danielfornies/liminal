@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, on the brink
+
+This applies to every dream, including the one you are in.
+
+- Pushing at the lip of a pit, or at a bank too high to step onto, used to stop you dead. You now go along it, as you always have along a wall. It still won't let you over.
+- Some streams had a bank a finger too high to step up and, by its own account, too low to climb. It has been overruled.
+
 ## 28 December 2026, right of way
 
 This applies to every dream, including the one you are in.

@@ -117,6 +117,45 @@ const nearTo = (rect: Rect, colliders: readonly Collider[]): Collider[] => {
     return colliders.filter((collider) => rectsOverlap(colliderBounds(collider), reach));
 };
 
+/** The turns tried to either hand to go along an edge, in radians, and how often the first that clears it is brought closer. */
+const edgeConfig = { turns: [0.35, 0.7, 1.05, 1.4], halvings: 5 } as const;
+
+/**
+ * Where else a step from `from` to `to` may go along an edge it may not cross, the way that turns it least first: turned
+ * aside to either hand until nothing is in its way `reach` metres on, as `isOpen` tells, and as much shorter as it leads away.
+ */
+export const alongEdge = (from: Vec2, to: Vec2, reach: number, isOpen: (point: Vec2) => boolean): Vec2[] => {
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) return [];
+
+    const at = (turn: number, metres: number): Vec2 => {
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        return [
+            from[0] + ((dx * cos - dz * sin) * metres) / length,
+            from[1] + ((dx * sin + dz * cos) * metres) / length,
+        ];
+    };
+    const { turns, halvings } = edgeConfig;
+    const clears = (turn: number) =>
+        [length * Math.cos(turn), length, reach / 2, reach].every((metres) => isOpen(at(turn, metres)));
+    return [1, -1]
+        .flatMap((hand) => {
+            const index = turns.findIndex((turn) => clears(hand * turn));
+            if (index < 0) return [];
+
+            let [shut, open]: [number, number] = [turns[index - 1] ?? 0, turns[index]];
+            for (let halving = 0; halving < halvings; halving++) {
+                const middle = (shut + open) / 2;
+                if (clears(hand * middle)) open = middle;
+                else shut = middle;
+            }
+            return [hand * open];
+        })
+        .sort((one, other) => Math.abs(one) - Math.abs(other))
+        .map((turn) => at(turn, length * Math.cos(turn)));
+};
+
 /** How far a circle at `position` stands in the deepest of `colliders`. */
 const depthIn = (position: Vec2, radius: number, colliders: readonly Collider[]): number =>
     colliders.reduce((deepest, collider) => {
@@ -195,9 +234,25 @@ export class WorldPhysics {
     /**
      * Where a body `height` tall comes to that steps from where it stands to `to`, out of whatever stops it. It never
      * squeezes in where it does not fit, neither here nor on the floor it would step up or drop to: pushed at from both
-     * sides there, it could never step back out. Nor does it step up onto a floor out of its reach. It stays where it is instead.
+     * sides there, it could never step back out. Nor does it step up onto a floor out of its reach. It goes along the edge
+     * of such a floor instead, as along a wall, or stays where it is.
      */
-    walkCircle([x, feet, z]: Vec3, to: Vec2, radius: number, height?: number): Vec2 {
+    walkCircle(at: Vec3, to: Vec2, radius: number, height?: number): Vec2 {
+        const from: Vec2 = [at[0], at[2]];
+        const straight = this.stepTo(at, to, radius, height);
+        if (straight) return straight;
+
+        // Along an edge, and never up to it or over it: the floor goes on as far as the body reaches.
+        const goesOn = (point: Vec2) => Math.abs(this.floorAt(point, at[1]).height - at[1]) <= worldConfig.maximumStep;
+        for (const way of alongEdge(from, to, radius, goesOn)) {
+            const next = this.stepTo(at, way, radius, height);
+            if (next && goesOn(next)) return next;
+        }
+        return from;
+    }
+
+    /** Where one step to `to` ends, as `walkCircle` has it, or undefined where the floor there is one it cannot go onto. */
+    private stepTo([x, feet, z]: Vec3, to: Vec2, radius: number, height?: number): Vec2 | undefined {
         const from: Vec2 = [x, z];
         const near = nearTo(boundsOf([from, to]), this.stopping(from, feet, height));
         const head = feet + (height ?? worldConfig.bodyHeight);
@@ -213,7 +268,7 @@ export class WorldPhysics {
 
         const reach = feet + worldConfig.maximumStep + 1e-6;
         const floor = this.floorAt(next, feet).height;
-        if (floor > reach) return this.floorAt(from, feet).height > reach ? next : from;
+        if (floor > reach) return this.floorAt(from, feet).height > reach ? next : undefined;
         // A step down can be taken back.
         if (floor <= feet && floor >= feet - worldConfig.maximumStep) return next;
 
@@ -227,7 +282,7 @@ export class WorldPhysics {
             isFloored && tight <= squeezeConfig.most && distanceBetween(next, eased) <= radius * squeezeConfig.aside;
         // Whoever is stuck low down may always climb out.
         const climbsOut = floor > feet && depthIn(from, radius, colliders) > squeezeConfig.most;
-        return fits || climbsOut ? next : from;
+        return fits || climbsOut ? next : undefined;
     }
 
     /** How far the floor a body stepping from `from` to `to` comes to next lies under its `feet`, where that is one step down. */

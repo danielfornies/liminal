@@ -129,6 +129,23 @@ describe('getting out of a pool', () => {
         expect(out([0, 1])).toBeUndefined();
     });
 
+    test('a bank a little too high to step onto is climbed, though the ground falls again behind it', () => {
+        const stream: FloorRegion = { x0: 0, x1: 2, z0: -2, z1: 2, height: -0.6, water: true };
+        const bank = new WorldPhysics({
+            around: () => [],
+            chunkAt: () =>
+                ({
+                    colliders: [],
+                    floorRegions: [stream],
+                    elevation: 0,
+                    ground: ([x]: Vec2) => -0.13 + Math.min(0, x) * 0.3,
+                }) as unknown as ChunkContents,
+        });
+        const landing = wayOut(bank, [0.03, -0.6, 0], [-1, 0], { surface: -0.12, radius: 0.3 });
+        expect(landing?.[0]).toBeLessThan(0);
+        expect(landing?.[1]).toBeGreaterThan(-0.4);
+    });
+
     test('a wall standing on the edge cannot be climbed', () => {
         const wall: Collider = { shape: 'box', x0: 0, x1: 8, z0: 0, z1: 0.24 };
         const { player, intent, play } = dive([wall]);

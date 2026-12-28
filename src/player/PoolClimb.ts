@@ -14,8 +14,12 @@ const climb = {
      * crack in the ground, whose sides stand a hand's breadth nearer than their edge.
      */
     reach: 0.4,
+    /** How finely the ground ahead is felt for an edge. */
+    feels: 0.04,
     /** How far past the edge the body may come to stand, the best first. */
     landings: [0.35, 0.2, 0.02],
+    /** The least it comes to stand above where it climbed from, as the ground may fall again behind the edge. */
+    lowest: 0.3,
     /** How squarely the body must push at the wall to climb it, as the cosine of the angle. */
     squareness: 0.5,
     /** How far to either side of the way it pushes, in radians, an edge must run on to be faced squarely whatever lies round it. */
@@ -71,6 +75,13 @@ export type ClimbPose = { position: Vec3; lower: number; nod: number; roll: numb
 export const isLedge = (physics: WorldPhysics, point: Vec2, feet: number): boolean =>
     physics.floorAt(point, feet).height > feet + worldConfig.maximumStep;
 
+/** Whether a body at `position` going `direction` comes to a ledge within reach, though the ground may fall again behind it. */
+const facesLedge = (physics: WorldPhysics, [x, y, z]: Vec3, [dx, dz]: Vec2): boolean => {
+    for (let ahead: number = climb.reach; ahead > 0; ahead -= climb.feels)
+        if (isLedge(physics, [x + dx * ahead, z + dz * ahead], y)) return true;
+    return false;
+};
+
 /** Where a body at `position` going `direction` would stand past the first ledge, if there is room for it. */
 const landingAlong = (
     physics: WorldPhysics,
@@ -81,14 +92,14 @@ const landingAlong = (
     const at = (distance: number): Vec2 => [x + dx * distance, z + dz * distance];
     let edge = 0;
     while (!isLedge(physics, at(edge), y)) {
-        edge += 0.04;
+        edge += climb.feels;
         if (edge > climb.reach * 2) return undefined;
     }
     for (const past of climb.landings) {
         const point = at(edge + past);
         // Reached for from the water's surface: the pool's edge, not a gallery over it.
         const { height } = physics.floorAt(point, surface);
-        if (height <= y + worldConfig.maximumStep) continue;
+        if (height <= y + climb.lowest) continue;
 
         if (!physics.isAnyBlocked([point], height, worldConfig.crouch.bodyHeight, radius - 0.02))
             return [point[0], height, point[1]];
@@ -106,15 +117,14 @@ export const wayOut = (
     wish: Vec2,
     body: { surface: number; radius: number },
 ): Vec3 | undefined => {
-    const [x, y, z] = position;
-    if (!isLedge(physics, [x + wish[0] * climb.reach, z + wish[1] * climb.reach], y)) return undefined;
+    if (!facesLedge(physics, position, wish)) return undefined;
 
     // The edge's own direction: the middle of all the ways out around the body.
     let [sumX, sumZ] = [0, 0];
     for (let i = 0; i < 16; i++) {
         const angle = (i / 16) * Math.PI * 2;
         const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
-        if (!isLedge(physics, [x + dx * climb.reach, z + dz * climb.reach], y)) continue;
+        if (!facesLedge(physics, position, [dx, dz])) continue;
         if (!landingAlong(physics, position, [dx, dz], body)) continue;
 
         sumX += dx;
@@ -128,8 +138,7 @@ export const wayOut = (
             const facesEdge = [-climb.facing, climb.facing].every((angle) => {
                 const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
                 const aside: Vec2 = [wish[0] * cos - wish[1] * sin, wish[0] * sin + wish[1] * cos];
-                const near: Vec2 = [x + aside[0] * climb.reach, z + aside[1] * climb.reach];
-                return isLedge(physics, near, y) && landingAlong(physics, position, aside, body);
+                return facesLedge(physics, position, aside) && landingAlong(physics, position, aside, body);
             });
             return facesEdge ? landingAlong(physics, position, wish, body) : undefined;
         }

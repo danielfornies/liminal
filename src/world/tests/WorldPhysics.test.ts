@@ -145,6 +145,31 @@ describe('walking on', () => {
         expect(walk([], [2, 0, 0], [-1, 0], 60, [pit])[1]).toBe(-5);
     });
 
+    test('goes along the lip of a pit it may not drop into, as along a wall, and never over it', () => {
+        const pit: FloorRegion = { x0: -9, z0: -9, x1: 1, z1: 9, height: -5, water: false };
+        const lining: Collider = { shape: 'box', x0: 0.9, z0: -9, x1: 1, z1: 9, bottom: -5, top: -0.1 };
+        const along = walk([lining], [1.5, 0, 0], [-0.7, 0.7], 80, [pit]);
+        expect(along[1]).toBe(0);
+        expect(along[2]).toBeGreaterThan(1.8);
+        // Pushing straight at it, it stands still.
+        expect(Math.abs(walk([lining], [1.5, 0, 0], [-1, 0], 80, [pit])[2])).toBeLessThan(0.05);
+    });
+
+    test('goes along a bank too high to step onto, as along a wall', () => {
+        const chunk = {
+            colliders: [],
+            floorRegions: [],
+            elevation: 0,
+            ground: ([x]: Vec2) => (x < 1 ? 0.6 : 0),
+        } as unknown as ChunkContents;
+        const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
+        let at: Vec2 = [1.5, 0];
+        for (let index = 0; index < 80; index++)
+            at = physics.walkCircle([at[0], 0, at[1]], [at[0] - 0.7 * step, at[1] + 0.7 * step], radius);
+        expect(at[0]).toBeGreaterThanOrEqual(1);
+        expect(at[1]).toBeGreaterThan(1.8);
+    });
+
     test('steps up under a ceiling it fits under, and never under one too low for it there', () => {
         const step: FloorRegion = { x0: 1, z0: -4, x1: 4, z1: 4, height: 0.3, water: false };
         const ceiling = (bottom: number): Collider => ({ shape: 'box', x0: -4, z0: -4, x1: 4, z1: 4, bottom, top: 4 });
