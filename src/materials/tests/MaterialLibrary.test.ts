@@ -7,7 +7,7 @@ const { keepsFor } = textureKeeping;
 
 /** A library whose textures are all baked in place, and the texture it draws a material with. */
 const libraryWith = async (...keys: Parameters<MaterialLibrary['get']>[0][]) => {
-    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25);
+    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
     library.prepare(keys);
     const maps = keys.map((key) => () => (library.get(key) as unknown as Mesh['material'] & { map: Texture }).map);
     await library.settle(() => undefined);

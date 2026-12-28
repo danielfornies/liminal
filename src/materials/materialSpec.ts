@@ -1,7 +1,7 @@
 import type { Vec2 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 import type { LavaFlow } from './nodes/lava';
-import { currentTextureScale, type TextureSet } from './textures/TexelCanvas';
+import { currentTextureScale, halvedSet, type TextureSet } from './textures/TexelCanvas';
 
 /** Creates a texture set on first use and shares it between every material that names it. */
 export type TextureRecipe = () => TextureSet;
@@ -212,7 +212,8 @@ const isGivenAway = ({ map }: TextureSet): boolean => map.pixels.length === 0;
 
 /**
  * Wraps a texture generator so it runs once, on first use, for each texture detail it is asked at, and again only
- * once what it made was given away.
+ * once what it made was given away. At a detail below 1 what it made is halved, and only the half is kept: the
+ * whole is never given away, and would stay as long as its worker.
  */
 export const recipe = (create: TextureRecipe): TextureRecipe => {
     const cached = new Map<number, TextureSet>();
@@ -220,7 +221,7 @@ export const recipe = (create: TextureRecipe): TextureRecipe => {
         const scale = currentTextureScale();
         let set = cached.get(scale);
         if (!set || isGivenAway(set)) {
-            set = create();
+            set = scale < 1 ? halvedSet(create()) : create();
             cached.set(scale, set);
         }
         return set;

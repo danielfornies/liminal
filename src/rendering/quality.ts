@@ -49,6 +49,11 @@ export type QualityPreset = {
      * three.js's studio. Applies after a reload.
      */
     sheenTexels: number;
+    /**
+     * The most workers that bake textures, and that draw chunks, at once. Each holds the code and what it works on, tens
+     * of megabytes and more, so fewer take longer to open a dream and leave it more room. Applies after a reload.
+     */
+    workers: { textures: number; chunks: number };
 };
 
 export const qualityPresets = {
@@ -71,6 +76,7 @@ export const qualityPresets = {
         shaftSteps: 20,
         mirrorTexels: 128,
         sheenTexels: 128,
+        workers: { textures: 6, chunks: 3 },
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -91,6 +97,7 @@ export const qualityPresets = {
         shaftSteps: 16,
         mirrorTexels: 96,
         sheenTexels: 64,
+        workers: { textures: 6, chunks: 3 },
     },
     low: {
         pixelRatioMax: 1,
@@ -111,6 +118,7 @@ export const qualityPresets = {
         shaftSteps: 10,
         mirrorTexels: 0,
         sheenTexels: 0,
+        workers: { textures: 6, chunks: 3 },
     },
 } as const satisfies Record<string, QualityPreset>;
 
@@ -153,6 +161,9 @@ const minimumPixelRatio = 0.5;
 /** The least pixel ratio a phone or a tablet is drawn at: its screen is dense, and a pixel for each CSS pixel is a blur. */
 const handheldPixelRatio = 1.5;
 
+/** A phone's browser closes a page whose workers hold too much together, which happens as a dream opens. */
+const handheldWorkers = { textures: 1, chunks: 1 } as const satisfies QualityPreset['workers'];
+
 /**
  * The preset of a level on a phone or a tablet. Its `maxPixels` still holds, so a large tablet draws no more than a desktop
  * does. At the lowest, textures are halved, since a phone's browser closes a page that holds as many as a desktop's may.
@@ -163,6 +174,7 @@ export const inHand = (level: QualityLevel): QualityPreset => {
         ...preset,
         pixelRatioMax: Math.max(preset.pixelRatioMax, handheldPixelRatio),
         textureDetail: level === 'low' ? 0.5 : preset.textureDetail,
+        workers: handheldWorkers,
     };
 };
 

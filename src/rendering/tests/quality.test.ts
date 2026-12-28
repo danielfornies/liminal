@@ -55,6 +55,11 @@ describe('inHand', () => {
         const tablet = drawn(renderPixelRatio(inHand('low'), '1080p', 2, 1366, 1024), 1366, 1024);
         expect(tablet).toBeLessThanOrEqual(qualityPresets.low.maxPixels * 1.0001);
     });
+
+    it('keeps to a worker of each kind at every level, since a phone closes a page that takes too much memory', () => {
+        for (const level of ['high', 'medium', 'low'] as const)
+            expect(inHand(level).workers).toEqual({ textures: 1, chunks: 1 });
+    });
 });
 
 describe('fieldOfViewAt', () => {

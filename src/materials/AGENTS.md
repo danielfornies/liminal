@@ -6,7 +6,8 @@ Textures are generated procedurally. Wood, grounds, bark, stone, concrete and as
 photographs of the real thing, laid by the generators at their real size (see Photographs).
 
 Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
-stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the world:
+stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the world. The preset's
+`workers` caps how many, one on a phone or a tablet, since each takes tens of megabytes while the dream opens:
 
 - the streamer holds a drawn chunk back, its stand-in showing, until its textures are baked; only the
   chunks round the player's own are built at once, drawn plain until their textures arrive;
@@ -36,7 +37,7 @@ paints in its own grid, so it comes out the same, only finer:
   `textures/paintingTexture.ts`), the rest at 384;
 - a detail below 1, as the lowest preset has on a phone or a tablet (`inHand` in `quality.ts`), bakes at the generator's own
   size and halves the images after: they take most of what a view holds, and a phone's browser closes a page that holds too
-  much;
+  much. `recipe` halves them, so that the whole images never stay behind in the worker;
 - the preset applies after a reload, and the cache keeps each detail apart (`material:key@detail`).
 
 The workers keep what they bake in the browser's IndexedDB (`textures/TextureCache.ts`), so the next visit,

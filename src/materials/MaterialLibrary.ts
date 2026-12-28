@@ -149,8 +149,9 @@ export class MaterialLibrary {
         private readonly shared: SharedUniforms,
         private readonly anisotropy: number,
         textureDetail: number,
+        mostWorkers: number,
     ) {
-        this.baker = new TextureBaker(textureDetail);
+        this.baker = new TextureBaker(textureDetail, mostWorkers);
         this.bakeGrain();
         this.bakeWear();
     }

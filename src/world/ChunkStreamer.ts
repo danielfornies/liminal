@@ -56,10 +56,7 @@ export class ChunkStreamer {
     private readonly warming = new Map<string, LoadedChunk>();
     /** Chunks a worker is drawing, by chunk key, with the request whose answer is still wanted. */
     private readonly drawing = new Map<string, number>();
-    private readonly drawers = new WorkerPool<DrawRequest, Drawing>(
-        () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
-        spareCores(3),
-    );
+    private readonly drawers: WorkerPool<DrawRequest, Drawing>;
     private requests = 0;
     private pending: ChunkCoordinates[] = [];
     /** Where the player was at the last update. */
@@ -72,7 +69,9 @@ export class ChunkStreamer {
         private readonly layout: WorldLayout,
         private readonly library: MaterialLibrary,
         /** Geometry detail for curved surfaces, from the quality preset. */
-        private readonly detail = 1,
+        private readonly detail: number,
+        /** The most workers that draw chunks at once, where there are cores to spare. */
+        mostWorkers: number,
         /** An oddity to let into every room, to look at it; otherwise they come by chance. */
         private readonly oddity?: OddityId,
         /**
@@ -80,7 +79,12 @@ export class ChunkStreamer {
          * turn comes, the one the fewest metres `away` first; without it, a chunk is shown at once.
          */
         private readonly warm?: (group: Object3D, wanted: () => boolean, away: () => number) => Promise<void>,
-    ) {}
+    ) {
+        this.drawers = new WorkerPool(
+            () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
+            spareCores(mostWorkers),
+        );
+    }
 
     /** Stops the workers drawing chunks, for a world left behind. */
     dispose(): void {

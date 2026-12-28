@@ -577,12 +577,18 @@ export class App {
         this.dreamer = this.layout.save.dreamer = this.startingDreamer(options.dreamer);
         this.doors = new DoorSystem(this.layout.save.doors, (this.layout.save.locked ??= []));
         this.doors.onEvent = (event) => this.hearDoor(event);
-        this.library = new MaterialLibrary(this.shared, this.renderer.getMaxAnisotropy(), preset.textureDetail);
+        this.library = new MaterialLibrary(
+            this.shared,
+            this.renderer.getMaxAnisotropy(),
+            preset.textureDetail,
+            preset.workers.textures,
+        );
         this.streamer = new ChunkStreamer(
             this.scene,
             this.layout,
             this.library,
             preset.geometryDetail,
+            preset.workers.chunks,
             options.oddity,
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
         );

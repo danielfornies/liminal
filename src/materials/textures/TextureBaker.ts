@@ -16,14 +16,17 @@ const recipeOf = (key: MaterialKey) => {
 export class TextureBaker {
     private readonly pool: WorkerPool<BakeJob, TextureSet | undefined>;
 
-    /** @param detail How many times finer than its recipe's own size each material is baked (`textureDetail`). */
+    /**
+     * @param detail How many times finer than its recipe's own size each material is baked (`textureDetail`).
+     * @param mostWorkers The most workers that bake at once, where there are cores to spare.
+     */
     constructor(
         private readonly detail: number,
-        workerCount = spareCores(6),
+        mostWorkers: number,
     ) {
         this.pool = new WorkerPool(
             () => new Worker(new URL('./textureWorker.ts', import.meta.url), { type: 'module' }),
-            workerCount,
+            spareCores(mostWorkers),
         );
     }
 
