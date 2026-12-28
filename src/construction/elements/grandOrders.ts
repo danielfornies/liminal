@@ -85,18 +85,22 @@ const drawSurround = (site: OrderSite, bay: Bay, materials: readonly [MaterialKe
     for (const x of [x0 - margin - width, x1 + margin])
         mesh.box(materials[0], [x, level, 0], [x + width, head, 0.06], ['n']);
     mesh.box(materials[0], [x0 - margin - width, head, 0], [x1 + margin + width, head + width, 0.06], ['n']);
-    if (isDoor) {
+    if (!isDoor) return;
+
+    // A cornice in two steps, which overhangs the surround but for where something hangs right beside it, such as glass.
+    const [from, to] = [x0 - margin - width, x1 + margin + width];
+    const overhang = 0.12;
+    const heights: Vec2 = [head + width, head + width + 0.22];
+    const isBeforeBare = site.isBare({ span: [from - overhang, from], heights });
+    const isAfterBare = site.isBare({ span: [to, to + overhang], heights });
+    const step = (material: MaterialKey, out: number, [low, high]: Vec2, depth: number) =>
         mesh.box(
-            materials[1],
-            [x0 - margin - width - 0.08, head + width, 0],
-            [x1 + margin + width + 0.08, head + width + 0.1, 0.16],
+            material,
+            [from - (isBeforeBare ? out : 0), head + width + low, 0],
+            [to + (isAfterBare ? out : 0), head + width + high, depth],
         );
-        mesh.box(
-            materials[0],
-            [x0 - margin - width - 0.12, head + width + 0.1, 0],
-            [x1 + margin + width + 0.12, head + width + 0.22, 0.22],
-        );
-    }
+    step(materials[1], 0.08, [0, 0.1], 0.16);
+    step(materials[0], overhang, [0.1, 0.22], 0.22);
 };
 
 const classicalSizes = {
