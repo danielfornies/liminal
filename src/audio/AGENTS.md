@@ -256,6 +256,10 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
+A recording is unpacked the first time it is wanted and let go two minutes after nothing wants it (`recordingKeeping` in
+`RecordedSounds.ts`), its file kept to unpack again: all of them unpacked would take 600 MB. What must sound the
+moment it is asked for, such as a knock or a beast, asks through `buffer`, which keeps it for good.
+
 The recordings are at the top of `public/sounds/`, committed with the game, 141 files and about 14 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:

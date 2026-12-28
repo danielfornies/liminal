@@ -6,13 +6,32 @@ import {
     RepeatWrapping,
     RGBAFormat,
     SRGBColorSpace,
+    type Texture,
 } from 'three';
 import type { PixelImage, TextureSet } from './TexelCanvas';
 
 /** A texture set uploaded for the GPU. */
 export type GpuTextures = { map: DataTexture; normalMap?: DataTexture; roughnessMap?: DataTexture };
 
-/** A tiling, mipmapped texture of an image. */
+/** The mean of an image as one texel, reading one in so many. */
+const meanTexel = (data: ArrayLike<number>): Uint8Array<ArrayBuffer> => {
+    const stride = 4 * 97;
+    const sum = [0, 0, 0, 0];
+    let count = 0;
+    for (let index = 0; index + 3 < data.length; index += stride, count++)
+        for (let channel = 0; channel < 4; channel++) sum[channel] += data[index + channel];
+    return new Uint8Array(sum.map((total) => Math.round(total / Math.max(1, count))));
+};
+
+/** What each texture is drawn as once it is put away, worked out while the page still has its image. */
+const means = new WeakMap<Texture, Uint8Array<ArrayBuffer>>();
+
+/** Lets go of the page's copy of an image as soon as the graphics card has its own, which is the only one drawn. */
+const letGo = (texture: Texture): void => {
+    if (texture instanceof DataTexture) texture.image.data = null;
+};
+
+/** A tiling, mipmapped texture of an image, which the page keeps only until it is first drawn. */
 export const toTexture = (image: PixelImage, anisotropy: number): DataTexture => {
     const texture = new DataTexture(image.pixels, image.columns, image.rows, RGBAFormat);
     texture.wrapS = RepeatWrapping;
@@ -23,6 +42,8 @@ export const toTexture = (image: PixelImage, anisotropy: number): DataTexture =>
     texture.anisotropy = anisotropy;
     texture.colorSpace = image.isColor ? SRGBColorSpace : NoColorSpace;
     texture.needsUpdate = true;
+    texture.onUpdate = letGo;
+    means.set(texture, meanTexel(image.pixels));
     return texture;
 };
 
@@ -50,20 +71,10 @@ const redraw = (texture: DataTexture, { pixels, columns, rows }: Omit<PixelImage
     texture.needsUpdate = true;
 };
 
-/** The mean of an image as one texel, reading one in so many. */
-const meanTexel = (data: ArrayLike<number>): Uint8Array<ArrayBuffer> => {
-    const stride = 4 * 97;
-    const sum = [0, 0, 0, 0];
-    let count = 0;
-    for (let index = 0; index + 3 < data.length; index += stride, count++)
-        for (let channel = 0; channel < 4; channel++) sum[channel] += data[index + channel];
-    return new Uint8Array(sum.map((total) => Math.round(total / Math.max(1, count))));
-};
-
 /** Puts a set's images away, on the graphics card and off it. Drawn all the same, each is its mean colour. */
 export const shelve = (textures: GpuTextures): void => {
     for (const texture of texturesOf(textures))
-        redraw(texture, { pixels: meanTexel(texture.image.data ?? []), columns: 1, rows: 1 });
+        redraw(texture, { pixels: means.get(texture) ?? new Uint8Array(4), columns: 1, rows: 1 });
 };
 
 /** Gives a set put away its images back, freshly read, in the same textures its materials draw with. */

@@ -82,6 +82,12 @@ const knockPatience = 1;
 /** How loud the knock is, before the door's distance. */
 const knockLevel = 0.7;
 
+/**
+ * Seconds of listening a recording is kept unpacked after anything last wanted it: long enough to come back to a room. A
+ * song takes 16 MB unpacked and less than half of one as its file, which is kept to unpack again, however bad the line.
+ */
+export const recordingKeeping = { keepsFor: 120, tidiesEvery: 5 } as const;
+
 const sourceOf = (id: SampleId): string => `${import.meta.env.BASE_URL}sounds/${id}.m4a`;
 
 /** A needle in a worn groove: sparse clicks and pops of every size, over a faint hiss. */
@@ -113,6 +119,11 @@ export class RecordedSounds {
     private readonly knocks: GainNode;
     private readonly buffers = new Map<SampleId, AudioBuffer>();
     private readonly asked = new Set<SampleId>();
+    /** The file of each recording, as it was fetched. */
+    private readonly files = new Map<SampleId, ArrayBuffer>();
+    /** When each recording that may be let go was last wanted, in the context's seconds. Any other is kept for good. */
+    private readonly wantedAt = new Map<SampleId, number>();
+    private nextTidy = 0;
     private readonly voices = new Map<string, EmitterVoice>();
     private crackle?: AudioBuffer;
     private readonly beds = new Map<DistantBedKind, DistantBed>();
@@ -178,7 +189,7 @@ export class RecordedSounds {
             this.nextWhisper = undefined;
         } else if (this.nextWhisper === undefined) {
             this.nextWhisper = now + nextInterval(perSecond);
-            for (const id of samplesFor('whispers', mood)) this.buffer(id);
+            for (const id of samplesFor('whispers', mood)) this.passingBuffer(id);
         } else if (now >= this.nextWhisper) {
             if (!underMusic) this.whisper(mood);
             this.nextWhisper = now + nextInterval(perSecond);
@@ -186,6 +197,34 @@ export class RecordedSounds {
         const distant: DistantSounds = sampleConfig.distant.zones[zone];
         this.hearBeds(distant, mood, birdsong);
         this.hearCalls(`${zone} ${mood}`, distant, mood);
+        if (now >= this.nextTidy) {
+            this.nextTidy = now + recordingKeeping.tidiesEvery;
+            this.tidy(now);
+        }
+    }
+
+    /** Lets go of the recordings nothing has wanted for a while, and could not want at any moment. */
+    private tidy(now: number): void {
+        for (const id of this.comingUp()) if (this.wantedAt.has(id)) this.wantedAt.set(id, now);
+        for (const [id, at] of this.wantedAt) {
+            if (!this.buffers.has(id) || now - at <= recordingKeeping.keepsFor) continue;
+
+            this.buffers.delete(id);
+            this.asked.delete(id);
+            this.wantedAt.delete(id);
+        }
+    }
+
+    /** What sounds here now or was loaded ahead to: the beds, the calls, the whispers and the tunes of a carousel. */
+    private comingUp(): SampleId[] {
+        const kinds = new Set(typedEntries(this.callOdds).map(([kind]): SampleKind => kind));
+        if (this.nextWhisper !== undefined) kinds.add('whispers');
+        for (const { repertoire } of this.voices.values()) if (repertoire) kinds.add(repertoire.kind);
+        return [
+            ...[...kinds].flatMap((kind) => samplesFor(kind, this.mood)),
+            ...[...this.beds.values()].map((bed) => bed.id),
+            ...this.bedsWanted.values(),
+        ];
     }
 
     /**
@@ -208,6 +247,7 @@ export class RecordedSounds {
             const voice = this.voices.get(each.key) ?? this.startEmitter(each);
             if (!voice) continue;
 
+            if (!voice.repertoire) this.passingBuffer(each.programme.sample);
             const held = this.underMusic && heldUnderMusic(each.programme.kind);
             const { repertoire, striker } = voice;
             if (striker) this.strike(striker, each, seconds);
@@ -253,19 +293,40 @@ export class RecordedSounds {
         sound();
     }
 
-    /** The sound of `id`, once it has loaded; the first asking starts the load. */
+    /** The sound of `id` as {@link buffer} has it, kept only while something here goes on wanting it. */
+    private passingBuffer(id: SampleId): AudioBuffer | undefined {
+        if (!this.asked.has(id) || this.wantedAt.has(id)) this.wantedAt.set(id, this.context.currentTime);
+        return this.load(id);
+    }
+
+    /** The sound of `id`, once it has loaded; the first asking starts the load. It is kept from then on, ready at once. */
     buffer(id: SampleId): AudioBuffer | undefined {
+        this.wantedAt.delete(id);
+        return this.load(id);
+    }
+
+    private load(id: SampleId): AudioBuffer | undefined {
         if (!this.asked.has(id)) {
             this.asked.add(id);
-            fetch(sourceOf(id))
-                .then((response) =>
-                    response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.statusText)),
-                )
-                .then((data) => this.context.decodeAudioData(data))
+            this.fileOf(id)
+                // Unpacking takes the bytes it is given, so it is given a copy.
+                .then((file) => this.context.decodeAudioData(file.slice(0)))
                 .then((decoded) => this.buffers.set(id, decoded))
                 .catch(() => console.info(`Cannot play ${sourceOf(id)}`));
         }
         return this.buffers.get(id);
+    }
+
+    private async fileOf(id: SampleId): Promise<ArrayBuffer> {
+        const kept = this.files.get(id);
+        if (kept) return kept;
+
+        const response = await fetch(sourceOf(id));
+        if (!response.ok) throw new Error(response.statusText);
+
+        const file = await response.arrayBuffer();
+        this.files.set(id, file);
+        return file;
     }
 
     /**
@@ -291,7 +352,7 @@ export class RecordedSounds {
     /** Starts something playing, silent at first; nothing yet if its recording has still to load. */
     private startEmitter({ key, kind, programme, at, blows }: HeardEmitter): EmitterVoice | undefined {
         const takesTurns = programme.kind === 'organ';
-        const buffer = takesTurns ? undefined : this.buffer(programme.sample);
+        const buffer = takesTurns ? undefined : this.passingBuffer(programme.sample);
         if (!takesTurns && !buffer) return undefined;
 
         const { context } = this;
@@ -315,7 +376,7 @@ export class RecordedSounds {
             const [soonest, latest] = sampleConfig.repertoire.first;
             const due = context.currentTime + anyBetween(soonest, latest);
             repertoire = { kind: programme.kind, bus, due, playing: false, faint: false };
-            for (const id of samplesFor(programme.kind, this.mood)) this.buffer(id);
+            for (const id of samplesFor(programme.kind, this.mood)) this.passingBuffer(id);
             stop = () => bus.disconnect();
         }
         level.connect(near).connect(dull).connect(panner).connect(this.room);
@@ -359,7 +420,7 @@ export class RecordedSounds {
         const blow = Math.floor(seconds * blows.rate + blows.phase);
         const isNew = blow === striker.struck + 1;
         striker.struck = blow;
-        const buffer = isNew ? this.buffer(programme.sample) : undefined;
+        const buffer = isNew ? this.passingBuffer(programme.sample) : undefined;
         if (!buffer) return;
 
         const { context } = this;
@@ -383,7 +444,7 @@ export class RecordedSounds {
 
         const tunes = samplesFor(repertoire.kind, this.mood);
         const id = anyOf(tunes.length > 1 ? tunes.filter((tune) => tune !== repertoire.last) : tunes);
-        const buffer = this.buffer(id);
+        const buffer = this.passingBuffer(id);
         if (!buffer) return;
 
         const source = this.context.createBufferSource();
@@ -423,7 +484,7 @@ export class RecordedSounds {
     /** A few seconds of whispering from somewhere close by, coming and going. */
     private whisper(mood: Mood): void {
         const choices = samplesFor('whispers', mood);
-        const buffer = this.buffer(choices[Math.floor(Math.random() * choices.length)]);
+        const buffer = this.passingBuffer(choices[Math.floor(Math.random() * choices.length)]);
         if (!buffer) return;
 
         const { context } = this;
@@ -471,7 +532,7 @@ export class RecordedSounds {
                     this.bedsWanted.set(kind, anyOf(suited));
             }
             const wantedId = this.bedsWanted.get(kind);
-            const wanted = wantedId && this.buffer(wantedId);
+            const wanted = wantedId && this.passingBuffer(wantedId);
             if (wantedId && wanted) {
                 if (playing) this.fadeBed(kind, playing);
                 this.beds.set(kind, this.startBed(kind, wantedId, wanted));
@@ -511,7 +572,7 @@ export class RecordedSounds {
                 if (suited.length === 0) continue;
 
                 this.callOdds[kind] = odds;
-                for (const id of suited) this.buffer(id);
+                for (const id of suited) this.passingBuffer(id);
             }
         }
         const now = this.context.currentTime;
@@ -537,7 +598,7 @@ export class RecordedSounds {
      * sounds, in seconds.
      */
     private call(id: SampleId): number {
-        const buffer = this.buffer(id);
+        const buffer = this.passingBuffer(id);
         if (!buffer) return 0;
 
         const { context } = this;

@@ -176,7 +176,7 @@ export const photo = (name: PhotoName, texelMeters: number): SurfacePhoto => {
 export const texelMetersOf = (canvas: TexelCanvas, meters: Vec2): number =>
     Math.max(meters[0] / canvas.columns, meters[1] / canvas.rows);
 
-/** Loads the photograph `name` for {@link photo} to find, once in each worker. */
+/** Loads the photograph `name` for {@link photo} to find, once until {@link forgetPhotos}. */
 export const loadPhoto = (name: PhotoName): Promise<void> => {
     let load = loading.get(name);
     if (!load) {
@@ -186,6 +186,12 @@ export const loadPhoto = (name: PhotoName): Promise<void> => {
         loading.set(name, load);
     }
     return load;
+};
+
+/** Lets go of every photograph, some ten megabytes each. The next bake that wants one loads it again. */
+export const forgetPhotos = (): void => {
+    loaded.clear();
+    loading.clear();
 };
 
 /** A blank {@link PhotoTexel} for a generator to sample into, texel after texel. */

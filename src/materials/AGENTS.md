@@ -40,6 +40,9 @@ paints in its own grid, so it comes out the same, only finer:
   much. `recipe` halves them, so that the whole images never stay behind in the worker;
 - the preset applies after a reload, and the cache keeps each detail apart (`material:key@detail`).
 
+The page lets go of its copy of an image as soon as the graphics card has its own (`textures/gpuTextures.ts`), so
+**nothing can read a texture's pixels after it is drawn**: work out what is needed of them first, as its mean is.
+
 The workers keep what they bake in the browser's IndexedDB (`textures/TextureCache.ts`), so the next visit,
 or the next world, reads those textures back instead of baking them again. The cache belongs to
 `virtual:texture-version`, a hash of every file the worker imports (`vite.config.ts`). Changing any recipe,
@@ -209,7 +212,8 @@ and pores come from CC0 photographs of real surfaces from Poly Haven, each liste
 A generator that lays a photograph draws for the metres its texture covers, so its material spreads
 `laidAt(repeatMeters, (meters) => …)` rather than naming a `recipe` and `repeatMeters` apart. The bake
 loads a photograph the first time a generator asks for it (`photo(name)` throws `MissingPhoto`, and
-`bakeJob` loads it and bakes again), so a player downloads only what the dream shows.
+`bakeJob` loads it and bakes again), so a player downloads only what the dream shows. A worker forgets its photographs
+once it has had nothing to bake for a while (`textureWorker.ts`), at some ten megabytes each.
 
 To add one, add its Poly Haven id and size to `photoCatalog.ts` and run `node scripts/photos/import.ts`. It
 fetches the 1K colour, normal and AO/roughness/metal maps into `public/textures/<name>/`, writes
