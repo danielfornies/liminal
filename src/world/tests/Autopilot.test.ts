@@ -3,7 +3,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Collider } from '../../types/world';
 import { Autopilot, type AutopilotHost, type WalkTrouble } from '../Autopilot';
 import { Obstacles } from '../Obstacles';
-import { WayFinder } from '../WayFinder';
+import { WayFinder, wayPitch } from '../WayFinder';
 import { WorldPhysics } from '../WorldPhysics';
 
 const wall = (x0: number, x1: number, z0: number, z1: number): Collider => ({
@@ -58,7 +58,7 @@ const walk = (
         chunk: () => ({ x: 0, z: 0 }),
         isInWater: () => pool !== undefined && feet[0] < pool.x,
         goalFrom: () => ({ aim: [goalX, 0, 8], isThere: ([x]) => x > goalX - 0.5 }),
-        findWay: (from, goal, crouched) =>
+        findWay: (from, goal, crouched, closely) =>
             new WayFinder(
                 {
                     floorAt: (point) => ({ height: rimAt(point[0]), surface: 0, water: false }),
@@ -67,6 +67,8 @@ const walk = (
                 },
                 { radius: 0.3, height: crouched ? 1.1 : 1.75, climbs: 0.45 },
                 { from, ...goal },
+                undefined,
+                closely ? wayPitch.close : wayPitch.usual,
             ),
         openDoors: () => {
             const isNear = door !== undefined && Math.abs(door.x - feet[0]) < 2.4;
@@ -142,6 +144,13 @@ describe('Autopilot', () => {
         expect(troubles).toEqual([]);
         expect(crouched).toBe(true);
         expect(walk(20).crouched).toBe(false);
+    });
+
+    test('finds a gap hardly wider than it is, upright', () => {
+        const { feet, troubles, crouched } = walk(20, { colliders: [wall(8, 8.2, 0, 5.35), wall(8, 8.2, 6.15, 16)] });
+        expect(feet[0]).toBeGreaterThan(13);
+        expect(troubles).toEqual([]);
+        expect(crouched).toBe(false);
     });
 
     test('says when all it waits for is the rooms ahead', () => {

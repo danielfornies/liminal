@@ -23,8 +23,11 @@ export type Way = { places: Vec3[]; arrives: boolean };
 /** A place reached, `length` metres from the start, the least the whole way by it can come to, and the place before it. */
 type Step = { at: Vec3; length: number; least: number; before?: Step };
 
-/** Metres between the places tried: narrow enough to pass wherever the player does. */
-const pitch = 0.3;
+/**
+ * Metres between the places tried: `usual` passes nearly everywhere the player does, `close` through a gap hardly wider than
+ * they are and up the steepest bank too, at four times the places.
+ */
+export const wayPitch = { usual: 0.3, close: 0.15 } as const;
 /** Two floors at least this far apart are different places, one over the other. */
 const storey = 1.2;
 /** How many places are tried before it settles for the nearest, unless told otherwise. */
@@ -84,6 +87,7 @@ export class WayFinder {
         private readonly body: WayBody,
         private readonly wish: WayWish,
         private readonly most = mostTried,
+        private readonly pitch: number = wayPitch.usual,
     ) {
         this.nearest = { at: wish.from, length: 0, least: this.leastFrom(wish.from) };
         this.frontier.push(this.nearest);
@@ -106,7 +110,7 @@ export class WayFinder {
     }
 
     private goOnFrom(step: Step): void {
-        const { world, body } = this;
+        const { world, body, pitch } = this;
         const [x, y, z] = step.at;
         for (const [i, j] of neighbours) {
             const point: Vec2 = [x + i * pitch, z + j * pitch];
@@ -133,7 +137,8 @@ export class WayFinder {
     }
 
     private keyOf([x, y, z]: Vec3): string {
-        const { from } = this.wish;
+        const { pitch, wish } = this;
+        const { from } = wish;
         return `${Math.round((x - from[0]) / pitch)},${Math.round((z - from[2]) / pitch)},${Math.round(y / storey)}`;
     }
 }

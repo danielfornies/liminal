@@ -227,7 +227,7 @@ import { TakenByDark } from './world/TakenByDark';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
 import { WayCome } from './world/WayCome';
-import { type WayBody, WayFinder, type WayWish } from './world/WayFinder';
+import { type WayBody, WayFinder, type WayWish, wayPitch } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type DreamDoor, type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -1027,6 +1027,7 @@ export class App {
         mayGo: (at: Vec3) => boolean,
         asPlayer = false,
         most?: number,
+        pitch?: number,
     ): WayFinder {
         const obstacles = new Obstacles((coordinates) => {
             const chunk = this.streamer.chunk(coordinates);
@@ -1037,7 +1038,7 @@ export class App {
             const floor = this.physics.floorAt(position, feet);
             return asPlayer ? { ...floor, water: false } : floor;
         };
-        return new WayFinder({ floorAt, obstacles, mayGo }, body, wish, most);
+        return new WayFinder({ floorAt, obstacles, mayGo }, body, wish, most, pitch);
     }
 
     private metresTo([x, z]: Vec2): number {
@@ -1904,7 +1905,7 @@ export class App {
             chunk: () => chunkAt(this.player.position.x, this.player.position.z, chunkSize),
             isInWater: () => this.player.inWater,
             goalFrom: (chunk) => this.goalFrom(chunk),
-            findWay: (from, goal, crouched) =>
+            findWay: (from, goal, crouched, closely) =>
                 this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], chunkSize))
                     ? this.wayFinder(
                           { radius, height: crouched ? crouch.bodyHeight : bodyHeight, climbs },
@@ -1912,6 +1913,7 @@ export class App {
                           () => true,
                           true,
                           playthroughPace.placesTried,
+                          closely ? wayPitch.close : wayPitch.usual,
                       )
                     : undefined,
             openDoors: (way) => {

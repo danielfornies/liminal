@@ -18,8 +18,11 @@ export type AutopilotHost = {
     isInWater: () => boolean;
     /** Where to go from a chunk, or undefined where there is nothing to do but stay. */
     goalFrom: (chunk: ChunkCoordinates) => WalkGoal | undefined;
-    /** Looks for the way there, on foot or crouched all the way, or undefined until the rooms it leads through are built. */
-    findWay: (from: Vec3, goal: WalkGoal, crouched: boolean) => WayFinder | undefined;
+    /**
+     * Looks for the way there, on foot or crouched all the way, or undefined until the rooms it leads through are built.
+     * `closely`, it also looks through gaps hardly wider than a body, and up the steepest banks.
+     */
+    findWay: (from: Vec3, goal: WalkGoal, crouched: boolean, closely: boolean) => WayFinder | undefined;
     /**
      * Opens the shut doors within reach that hang across `way`. Returns `opening` while one of them is still on its way
      * open, `open` once all are, and undefined where none is within reach.
@@ -36,7 +39,10 @@ export type WalkStep = { forward: -1 | 0 | 1; yaw: number; crouching: boolean };
 const autopilotConfig = {
     /** Metres from a place on the way at which the walker makes for the next. */
     reaches: 0.45,
-    /** The same where the way climbs or falls by this many metres: a step or bank may be too high a little to one side. */
+    /**
+     * The same through a narrow place, or where the way climbs or falls by this many metres: a step or bank may be too
+     * high a little to one side.
+     */
     reachesOnSteps: 0.2,
     steps: 0.05,
     /** Metres from the last place at which it stands there. */
@@ -84,6 +90,8 @@ export class Autopilot {
     private next = 0;
     /** Whether it looks for a way crouched, having found none standing. */
     private crouches = false;
+    /** Whether it looks for a way closely, having found none at first glance. */
+    private looksClosely = false;
     /** Whether no way leads out of the water it is in, so that it pushes straight on, to climb out over the edge. */
     private climbsOut = false;
     private tries = 0;
@@ -137,7 +145,7 @@ export class Autopilot {
     /** Forgets the way, to look for it again from here. */
     private setOut(): void {
         this.goal = this.finder = this.way = this.last = undefined;
-        this.crouches = this.climbsOut = this.arrives = this.waits = false;
+        this.crouches = this.looksClosely = this.climbsOut = this.arrives = this.waits = false;
         this.next = this.walkedFor = this.stoodFor = this.waitedFor = 0;
     }
 
@@ -146,13 +154,19 @@ export class Autopilot {
         this.goal ??= this.host.goalFrom(chunk);
         if (!this.goal) return false;
 
-        this.finder ??= this.host.findWay(this.host.feet(), this.goal, this.crouches);
+        this.finder ??= this.host.findWay(this.host.feet(), this.goal, this.crouches, this.looksClosely);
         const found = this.finder?.advance(autopilotConfig.looksFor);
         if (!found || found === 'looking') return false;
 
+        if (!found.arrives && !this.looksClosely) {
+            this.looksClosely = true;
+            this.finder = undefined;
+            return false;
+        }
         // Under a ceiling too low to stand, a player goes on crouched.
         if (!found.arrives && !this.crouches) {
             this.crouches = true;
+            this.looksClosely = false;
             this.finder = undefined;
             return false;
         }
@@ -202,7 +216,7 @@ export class Autopilot {
         const isReached = (index: number) => {
             const [[px, py, pz], [, onward]] = [way[index], way[index + 1]];
             const isLevel = Math.abs(py - y) < steps && Math.abs(onward - py) < steps;
-            return Math.hypot(px - x, pz - z) < (isLevel ? reaches : reachesOnSteps);
+            return Math.hypot(px - x, pz - z) < (isLevel && !this.looksClosely ? reaches : reachesOnSteps);
         };
         while (this.next < way.length - 1 && isReached(this.next)) this.next++;
         const place = way[this.next];

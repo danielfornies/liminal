@@ -3,7 +3,7 @@ import type { ChunkContents } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
 import { Obstacles } from '../Obstacles';
-import { type Way, WayFinder } from '../WayFinder';
+import { type Way, WayFinder, wayPitch } from '../WayFinder';
 import { WorldPhysics } from '../WorldPhysics';
 
 const body = { radius: 0.3, height: 1.1, climbs: 0.45 };
@@ -22,7 +22,7 @@ const wayTo = (
     from: Vec3,
     to: Vec3,
     colliders: Collider[] = [],
-    { floorRegions = [] as FloorRegion[], mayGo = (_: Vec3): boolean => true } = {},
+    { floorRegions = [] as FloorRegion[], mayGo = (_: Vec3): boolean => true, pitch = wayPitch.usual as number } = {},
 ): Way => {
     const chunk = { colliders, floorRegions, elevation: 0, ground: () => 0 } as unknown as ChunkContents;
     const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
@@ -34,6 +34,8 @@ const wayTo = (
         },
         body,
         { from, aim: to, isThere: ([x, , z]) => Math.hypot(x - to[0], z - to[2]) < 0.5 },
+        undefined,
+        pitch,
     );
     for (;;) {
         const found = finder.advance(5);
@@ -58,6 +60,15 @@ describe('WayFinder', () => {
         expect(Math.min(...xs)).toBeLessThan(-3.2);
         expect(Math.max(...xs)).toBeLessThan(1);
         for (const [x, , z] of way.places) expect(x > -3.29 && z > 1.71 && z < 3.29).toBe(false);
+    });
+
+    test('looking closely, goes up a bank as steep as a player can climb', () => {
+        const bank = { x0: -20, x1: 20, z0: 1, z1: 4, height: 0, water: false, plane: [-1.6, 0, 1.6] } as FloorRegion;
+        const top: FloorRegion = { x0: -20, x1: 20, z0: 4, z1: 20, height: 4.8, water: false };
+        const heightBy = (pitch: number) =>
+            wayTo([0, 0, 0], [0, 4.8, 6], [], { floorRegions: [bank, top], pitch }).places.at(-1)?.[1];
+        expect(heightBy(wayPitch.usual)).toBeLessThan(1);
+        expect(heightBy(wayPitch.close)).toBe(4.8);
     });
 
     test('comes as near as it can where no way leads all the way', () => {
