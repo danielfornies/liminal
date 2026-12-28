@@ -117,6 +117,8 @@ export class WayFinder {
             const length = step.length + pitch * Math.hypot(i, j);
             const floor = world.floorAt(point, y);
             if (floor.water || Math.abs(floor.height - y) > body.climbs) continue;
+            // Nobody walks up a slide.
+            if (floor.downhill && floor.height > y) continue;
 
             const at: Vec3 = [point[0], floor.height, point[1]];
             const key = this.keyOf(at);

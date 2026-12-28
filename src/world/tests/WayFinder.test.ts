@@ -71,6 +71,18 @@ describe('WayFinder', () => {
         expect(heightBy(wayPitch.close)).toBe(4.8);
     });
 
+    test('goes down a slide, but never up one', () => {
+        const slide = { x0: -20, x1: 20, z0: 1, z1: 4, height: 0, water: false, plane: [-0.5, 0, 0.5] } as FloorRegion;
+        const top: FloorRegion = { x0: -20, x1: 20, z0: 4, z1: 20, height: 1.5, water: false };
+        const between = (from: Vec3, to: Vec3, isSlide: boolean) => {
+            const ramp: FloorRegion = isSlide ? { ...slide, slide: true } : slide;
+            return wayTo(from, to, [], { floorRegions: [ramp, top] }).places.at(-1)?.[1];
+        };
+        expect(between([0, 0, 0], [0, 1.5, 6], false)).toBe(1.5);
+        expect(between([0, 0, 0], [0, 1.5, 6], true)).toBe(0);
+        expect(between([0, 1.5, 6], [0, 0, 0], true)).toBe(0);
+    });
+
     test('comes as near as it can where no way leads all the way', () => {
         const pen: Vec2[] = [
             [-2, 2],
