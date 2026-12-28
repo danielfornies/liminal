@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, mind the step
+
+This applies to every dream, including the one you are in.
+
+- Where two doors at different heights stood close together, the ground outside could not decide between them, and lay in front of both. About one garden door in ten was partly buried, and some gave straight onto earth. The ground now comes level with each. If a door once refused you, you might try it again.
+
 ## 28 December 2026, back from the brink
 
 This applies to every dream, including the one you are in.

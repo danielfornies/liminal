@@ -259,21 +259,30 @@ const woldAt = (origin: Vec2, { wold }: GroundInfo, point: Vec2): number => shar
 /** The world height of the land at a world point, bent towards the floors it meets, and how `free` of them it lies there. */
 const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): { height: number; free: number } => {
     const natural = landUnder(seed, origin, ground, point);
-    let weights = 0;
-    let pull = 0;
-    for (const anchor of ground.anchors) {
-        const nearest = closestOnSegment(point, anchor.from, anchor.to);
+    const near = ground.anchors.flatMap(({ from, to, height }) => {
+        const nearest = closestOnSegment(point, from, to);
         const distance = Math.hypot(point[0] - nearest[0], point[1] - nearest[1]);
-        if (distance >= 15) continue;
-        const gap = Math.abs(anchor.height - landUnder(seed, origin, ground, nearest));
-        const reach = clamp(5 + gap * 1.6, 5, 15);
-        if (distance >= reach) continue;
+        if (distance >= 15) return [];
 
-        const weight = 1 - smoothstep(apronMeters, reach, distance);
-        weights += weight;
-        pull += weight * (anchor.height - natural);
+        const gap = Math.abs(height - landUnder(seed, origin, ground, nearest));
+        const reach = clamp(5 + gap * 1.6, 5, 15);
+        return distance < reach ? [{ height, distance, weight: 1 - smoothstep(apronMeters, reach, distance) }] : [];
+    });
+    if (!near.length) return { height: natural, free: 1 };
+
+    let [held, weights, pull] = [0, 0, 0];
+    for (const floor of near) {
+        // Between two floors the nearer has more say, and on its own threshold all of it, so that no door opens on a bank.
+        const say = near.reduce((left, other) => {
+            const apart = floor.distance ** 2 + other.distance ** 2;
+            return other === floor || apart < 1e-6 ? left : left * (1 - (other.weight * floor.distance ** 2) / apart);
+        }, floor.weight);
+        held += floor.weight;
+        weights += say;
+        pull += say * (floor.height - natural);
     }
-    return { height: natural + (weights > 1 ? pull / weights : pull), free: 1 - Math.min(1, weights) };
+    const share = Math.min(1, held);
+    return { height: natural + (weights > 0 ? (pull / weights) * share : 0), free: 1 - share };
 };
 
 /**
