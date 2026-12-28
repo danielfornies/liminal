@@ -6,6 +6,14 @@ import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 
 /** What a guest's rooms hold besides beds and chairs: bathroom fittings, a minibar, furniture under dust sheets. */
 
+/**
+ * What a bathroom's fittings are made of: the `ware` of its bath, basin and toilet, the `metal` of its taps and frames, the
+ * cloth of a shower `curtain` where it is always the same, and whether the glass over its basin is still whole.
+ */
+export type BathFittings = { ware: MaterialKey; metal: MaterialKey; curtain?: MaterialKey; isGlassBroken?: true };
+
+const usualFittings: BathFittings = { ware: 'porcelain', metal: 'brass' };
+
 /** How a toilet bowl, round on the lathe, is drawn out into an oval towards +z. */
 const bowlStretch: Vec2 = [0.9, 1.25];
 
@@ -49,13 +57,13 @@ const lidProfile: Vec2[] = [
  * A toilet with its cistern against the wall behind it and the bowl towards +z: a pedestal swelling into an
  * oval bowl with water in it, a seat on the rim and the lid raised against the cistern.
  */
-export const addToilet = (context: ChunkContext, placement: PropPlacement): void =>
+export const addToilet = (context: ChunkContext, placement: PropPlacement, { ware } = usualFittings): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         const bowl: Vec3 = [0, 0, 0.37];
         context.withDetail('toilet bowl', () => {
-            mesh.lathe('porcelain', bowl, bowlProfile, 16, bowlStretch);
-            mesh.roundedBox('porcelain', [-0.085, 0, 0.06], [0.085, 0.3, 0.28], 0.04, 1);
+            mesh.lathe(ware, bowl, bowlProfile, 16, bowlStretch);
+            mesh.roundedBox(ware, [-0.085, 0, 0.06], [0.085, 0.3, 0.28], 0.04, 1);
             mesh.disc('darkWater', [0, bowl[2]], [0.07 * bowlStretch[0], 0.07 * bowlStretch[1]], 0.26);
             mesh.lathe('plasticWhite', [0, 0.4, bowl[2]], seatProfile, 16, bowlStretch);
             mesh.withFrame(
@@ -64,8 +72,8 @@ export const addToilet = (context: ChunkContext, placement: PropPlacement): void
                 0.42,
             );
         });
-        mesh.roundedBox('porcelain', [-0.19, 0.42, 0], [0.19, 0.78, 0.17], 0.025, 1);
-        mesh.roundedBox('porcelain', [-0.2, 0.78, -0.005], [0.2, 0.81, 0.185], 0.01, 1);
+        mesh.roundedBox(ware, [-0.19, 0.42, 0], [0.19, 0.78, 0.17], 0.025, 1);
+        mesh.roundedBox(ware, [-0.2, 0.78, -0.005], [0.2, 0.81, 0.185], 0.01, 1);
         mesh.cylinder('chrome', [0, 0.09], 0.022, [0.81, 0.818], { segments: 12 });
         context.addBoxCollider({ x0: -0.19, z0: 0, x1: 0.19, z1: 0.66 }, { top: 0.8 });
     });
@@ -94,26 +102,36 @@ const bathProfile: Vec2[] = [
  * A roll-top bath `length` long on four feet against the wall behind it, a brass tap at one end. With a
  * shower over it, a rose on the wall and a curtain hung half drawn along its front.
  */
-export const addBathtub = (context: ChunkContext, placement: PropPlacement, length = 1.6, shower = false): void =>
+export const addBathtub = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length = 1.6,
+    shower = false,
+    { ware, metal, curtain }: BathFittings = usualFittings,
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const [half, depth, top] = [length / 2, 0.72, 0.56];
         const stretch: Vec2 = [half / bathRadius, depth / 2 / bathRadius];
         context.withDetail('roll top', () => {
-            mesh.lathe('porcelain', [0, 0, depth / 2], bathProfile, 28, stretch);
+            mesh.lathe(ware, [0, 0, depth / 2], bathProfile, 28, stretch);
             for (const x of [-half * 0.7, half * 0.7])
                 for (const z of [depth * 0.25, depth * 0.75])
-                    mesh.ellipsoid('brass', [x, 0.07, z], [0.04, 0.08, 0.04], [Math.sign(x) * 0.4, 1, 0], 0, 8);
+                    mesh.ellipsoid(metal, [x, 0.07, z], [0.04, 0.08, 0.04], [Math.sign(x) * 0.4, 1, 0], 0, 8);
         });
         const tap = -half + 0.22;
-        mesh.tube('brass', [tap, top - 0.02, 0.03], [tap, top + 0.2, 0.03], 0.018, 8);
-        mesh.tube('brass', [tap, top + 0.2, 0.03], [tap, top + 0.2, 0.16], 0.016, 8, true);
+        mesh.tube(metal, [tap, top - 0.02, 0.03], [tap, top + 0.2, 0.03], 0.018, 8);
+        mesh.tube(metal, [tap, top + 0.2, 0.03], [tap, top + 0.2, 0.16], 0.016, 8, true);
         if (shower) {
             mesh.tube('chrome', [tap + 0.3, top, 0.03], [tap + 0.3, 2.0, 0.03], 0.014, 8);
             mesh.cylinder('chrome', [tap + 0.3, 0.14], 0.07, [1.98, 2.0], { segments: 10 });
             mesh.tube('chrome', [-half, 1.95, depth], [half, 1.95, depth], 0.01, 6);
-            const cloth = random.pick(['linen', 'plasticWhite', 'chintz'] as const);
-            mesh.box(cloth, [-half, 0.7, depth - 0.01], [-half + length * random.range(0.3, 0.6), 1.93, depth + 0.01]);
+            const usual = random.pick(['linen', 'plasticWhite', 'chintz'] as const);
+            mesh.box(
+                curtain ?? usual,
+                [-half, 0.7, depth - 0.01],
+                [-half + length * random.range(0.3, 0.6), 1.93, depth + 0.01],
+            );
         }
         context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: depth }, { top });
     });
@@ -144,20 +162,37 @@ const basinProfile: Vec2[] = [
 const basinGlass = { width: 0.66, from: 1.22, to: 1.9 };
 
 /** A pedestal basin on the wall behind it with brass taps, a mirror in a brass frame above it and a lamp either side. */
-export const addBasin = (context: ChunkContext, placement: PropPlacement, glass = basinGlass): void =>
+export const addBasin = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    glass = basinGlass,
+    { ware, metal, isGlassBroken }: BathFittings = usualFittings,
+): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         const side = glass.width / 2;
         context.withDetail('basin', () => {
-            mesh.lathe('porcelain', [0, 0, 0.17], pedestalProfile, 16);
-            mesh.lathe('porcelain', [0, 0, 0.23], basinProfile, 20, [1.3, 1]);
+            mesh.lathe(ware, [0, 0, 0.17], pedestalProfile, 16);
+            mesh.lathe(ware, [0, 0, 0.23], basinProfile, 20, [1.3, 1]);
         });
-        mesh.box('porcelain', [-0.24, 0.88, 0], [0.24, 0.92, 0.04]);
-        mesh.tube('brass', [0, 0.92, 0.06], [0, 1.04, 0.06], 0.012, 6);
-        mesh.tube('brass', [0, 1.04, 0.06], [0, 1.04, 0.2], 0.01, 6, true);
-        mesh.box('brass', [-side - 0.04, glass.from - 0.04, 0.005], [side + 0.04, glass.to + 0.04, 0.03]);
-        mesh.box('mirrorSilver', [-side, glass.from, 0.03], [side, glass.to, 0.035]);
-        mesh.tube('brass', [-0.45, 1.3, 0.06], [0.45, 1.3, 0.06], 0.01, 6);
+        mesh.box(ware, [-0.24, 0.88, 0], [0.24, 0.92, 0.04]);
+        mesh.tube(metal, [0, 0.92, 0.06], [0, 1.04, 0.06], 0.012, 6);
+        mesh.tube(metal, [0, 1.04, 0.06], [0, 1.04, 0.2], 0.01, 6, true);
+        mesh.box(metal, [-side - 0.04, glass.from - 0.04, 0.005], [side + 0.04, glass.to + 0.04, 0.03]);
+        if (isGlassBroken) {
+            // The board it hung on, and the corner of it that never fell.
+            mesh.box('hotelDarkPly', [-side, glass.from, 0.03], [side, glass.to, 0.032]);
+            mesh.triangle(
+                'mirrorSilver',
+                [
+                    [-side, glass.from, 0.036],
+                    [side * 0.35, glass.from, 0.036],
+                    [-side, glass.to - 0.12, 0.036],
+                ],
+                [0, 0, 1],
+            );
+        } else mesh.box('mirrorSilver', [-side, glass.from, 0.03], [side, glass.to, 0.035]);
+        mesh.tube(metal, [-0.45, 1.3, 0.06], [0.45, 1.3, 0.06], 0.01, 6);
         context.addBoxCollider({ x0: -0.27, z0: 0, x1: 0.27, z1: 0.46 }, { top: 0.92 });
     });
 
@@ -201,7 +236,7 @@ export const addMinibar = (context: ChunkContext, placement: PropPlacement): voi
     });
 
 /** A toilet in its own stall, steel partitions either side and a door left ajar or wide. */
-export const addToiletStall = (context: ChunkContext, placement: PropPlacement): void =>
+export const addToiletStall = (context: ChunkContext, placement: PropPlacement, fittings = usualFittings): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const panel = random.pick(['metalPaint', 'plasticBeige', 'serviceWall'] as const);
@@ -231,7 +266,7 @@ export const addToiletStall = (context: ChunkContext, placement: PropPlacement):
             mesh.tube('plasticWhite', [0.36, 0.69, 0.43], [0.36, 0.69, 0.53], 0.05, 10, true);
             for (const y of [0.4, 1.65]) mesh.box('chrome', [-0.44, y, 1.48], [-0.39, y + 0.08, 1.52]);
         });
-        addToilet(context, { position: [0, 0], turns: 0 });
+        addToilet(context, { position: [0, 0], turns: 0 }, fittings);
     });
 
 /**

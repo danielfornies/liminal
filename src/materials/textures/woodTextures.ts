@@ -1,3 +1,4 @@
+import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { Rgb } from './colors';
@@ -59,15 +60,25 @@ const sampleBoard = (
         Math.PI / 2,
     );
 
-/** Solid wood, a tabletop or a cabinet's side, its grain running along `u`. */
-export const woodTexture = ({ seed, color, meters, contrast = 0.18, wood = 'oak', size = 512 }: WoodOptions) => {
+/** Solid wood, a tabletop or a cabinet's side, its grain running along `u`, or up `v` where it stands `upright`, as a door's does. */
+export const woodTexture = ({
+    seed,
+    color,
+    meters,
+    contrast = 0.18,
+    wood = 'oak',
+    upright = false,
+    size = 512,
+}: WoodOptions & { upright?: boolean }) => {
     const canvas = new TexelCanvas(size);
     const grain = photo(wood, texelMetersOf(canvas, meters));
     const sample = photoTexel();
     const [fitU, fitV] = meters.map((length) => fittedTo(length, grain));
     return canvas
         .paint((texel, { u, v }) => {
-            sampleBoard(grain, sample, u * meters[0] * fitU, v * meters[1] * fitV, seed);
+            const [x, y] = [u * meters[0] * fitU, v * meters[1] * fitV];
+            sampleBoard(grain, sample, upright ? y : x, upright ? x : y, seed);
+            if (upright) turnTilt(sample, Math.PI / 2);
             paintPhoto(texel, grain, sample, { color, roughness: 0.55, contrast: grainOf(contrast) });
             texel.relief = 0.5;
         })
@@ -216,4 +227,50 @@ export const panellingTexture = ({
             texel.relief = groove ? 0 : rail ? 1 : 0.55;
         })
         .toTextureSet(2);
+};
+
+/** How wide the stiles and rails round a raised panel are, and its bevel, in metres. */
+const raisedPanel = { stile: 0.085, bead: 0.012, bevel: 0.055 } as const;
+
+/**
+ * Joinery: a panel to a repeat, held between stiles and rails, its grain upright, with a dark bead round it and a wide
+ * bevel up to its raised field. Every panel's rails meet the next one's, so a dado of them runs on along a wall.
+ */
+export const raisedPanelTexture = ({
+    seed,
+    color,
+    meters,
+    contrast = 0.22,
+    wood = 'oak',
+    size = 512,
+}: WoodOptions): TextureSet => {
+    const canvas = new TexelCanvas(size);
+    const grain = photo(wood, texelMetersOf(canvas, meters));
+    const sample = photoTexel();
+    const [wide, tall] = meters;
+    const { stile, bead, bevel } = raisedPanel;
+    return canvas
+        .paint((texel, { u, v }) => {
+            const [x, y] = [u * wide, v * tall];
+            const [fromSide, fromEnd] = [Math.min(x, wide - x), Math.min(y, tall - y)];
+            const into = Math.min(fromSide, fromEnd) - stile;
+            const isRail = into < 0 && fromSide > stile;
+            const [along, across] = isRail ? [x, y] : [y, x];
+            const board = into >= 0 ? 0 : isRail ? 1 : 2;
+            sampleBoard(grain, sample, along * fittedTo(isRail ? wide : tall, grain), across, seed, board);
+            if (!isRail) turnTilt(sample, Math.PI / 2);
+            const groove = into >= 0 && into < bead;
+            const rise = smoothstep(bead, bead + bevel, into);
+            // The bevel under the rail faces the floor and the one over the foot of the panel the lamps.
+            const isBevel = into >= bead && into < bead + bevel && fromEnd < fromSide;
+            const lit = isBevel ? (v > 0.5 ? 1.14 : 0.8) : 1;
+            paintPhoto(texel, grain, sample, {
+                color,
+                roughness: 0.42,
+                shade: groove ? 0.35 : lit * toneOf(contrast * 0.6, seed, board, 3),
+                contrast: grainOf(contrast),
+            });
+            texel.relief = into < 0 ? 1 : groove ? 0.2 : 0.3 + rise * 0.7;
+        })
+        .toTextureSet(2.6);
 };

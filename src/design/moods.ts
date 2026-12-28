@@ -11,6 +11,7 @@ import type { ArchetypeId } from './archetypes';
 import { dreamerConfig, favour, type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
 import { waveMannerOf } from './greatWave';
+import { starredMoods } from './hotelStars';
 import { strangenessAt } from './strangeness';
 import { worldConfig } from './worldConfig';
 import { homeZones } from './zones/home';
@@ -735,15 +736,21 @@ const moodOdds = (zone: ZoneId, strangeness: number, deadEnd: boolean): Partial<
     return odds;
 };
 
+/** The odds of each mood in the wing of `zone` a chunk lies in: a hotel's lean with its stars (`hotelStars.ts`). */
+const wingMoodOdds = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean) => {
+    const odds = moodOdds(zone, wingOf(seed, coordinates).strangeness, deadEnd);
+    return zone === 'hotel' ? starredMoods(seed, coordinates, odds) : odds;
+};
+
 /**
  * The mood of the wing a new chunk of `zone` lies in. The wings are the ones that share a level and a finish
  * (see `elevation.ts`), so a whole stretch of rooms feels one way. The last room of a dead end draws again,
  * leaning darker.
  */
 export const wingMood = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean): Mood => {
-    const { cell, strangeness } = wingOf(seed, coordinates);
+    const { cell } = wingCellOf(seed, coordinates);
     const random = new SeededRandom(hash(seed, 'mood', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : ''));
-    return random.weighted(moodOdds(zone, strangeness, deadEnd));
+    return random.weighted(wingMoodOdds(seed, coordinates, zone, deadEnd));
 };
 
 /** The wing a chunk lies in, by its cell, and the wing's heart, in chunks. */
@@ -792,10 +799,10 @@ export const dreamtWingMood = (
     const own = wingMood(seed, coordinates, zone, deadEnd);
     if (leaning.strength <= 0 || zone in homeZones) return own;
 
-    const { cell, strangeness } = wingOf(seed, coordinates);
+    const { cell } = wingCellOf(seed, coordinates);
     if (hashUnit(seed, 'dreamt', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : '') >= leaning.strength) return own;
 
-    const odds = leanedOdds(moodOdds(zone, strangeness, deadEnd), leaning);
+    const odds = leanedOdds(wingMoodOdds(seed, coordinates, zone, deadEnd), leaning);
     if (!Object.values(odds).some((weight) => (weight ?? 0) > 0)) return own;
 
     return new SeededRandom(hash(seed, 'dreamt mood', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : '')).weighted(odds);

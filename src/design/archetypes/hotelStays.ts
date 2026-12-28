@@ -33,6 +33,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { facingInto, pointOnSide } from './cityRecipes';
+import { addHotelLamp, bathLookOf, numberPlanDoors, numberRooms, starLookOf, starRandom } from './hotelStarKit';
 import {
     againstAnyWall,
     clearFloorOf,
@@ -45,9 +46,18 @@ import {
     siteOfPlanRoom,
     skinWalls,
     stayFrame,
+    tileBathroom,
 } from './hotelStayKit';
 import { alongRoomWall, freeInRoom, lightPlan, lowerCorridors, roomShape, roomSides } from './planRecipes';
-import { anyWay, cellularPlan, claimAgainstRoomWall, claimFreeSpot, gridCenters, nudged } from './recipes';
+import {
+    anyWay,
+    cellularPlan,
+    claimAgainstRoomWall,
+    claimFreeSpot,
+    fixtureState,
+    gridCenters,
+    nudged,
+} from './recipes';
 
 /** The most lights a floor of flats or staff rooms gives, corridor and rooms together. */
 const roomLights = 18;
@@ -69,8 +79,14 @@ const guestRooms: Archetype = {
             roomLength: [4.2, 4.9],
             doorBand: [0.4, 0.8],
         });
-        context.mesh.level('velvet', frame.rect([0, size], [size / 2 - 0.6, size / 2 + 0.6]), 0.004);
-        for (const along of gridCenters(size, 4)) addFlushLight(context, frame.point(along, size / 2), 6);
+        const { runner, stars, lamps } = starLookOf(context);
+        if (runner) context.mesh.level(runner, frame.rect([0, size], [size / 2 - 0.6, size / 2 + 0.6]), 0.004);
+        const states = starRandom(context, 'lamps');
+        for (const along of gridCenters(size, 4)) {
+            const at = frame.point(along, size / 2);
+            const state = stars <= 2 ? fixtureState(states, lamps, context.blackoutAt(at)) : 'lit';
+            addHotelLamp(context, at, frame.axis, state);
+        }
         const stays = rooms.map((room) => {
             const avoid = room.doorway ? [doorwayApproach(room.doorway)] : [];
             const site: StaySite = { clear: clearFloorOf(context, room.rect), doorSide: room.doorSide, avoid };
@@ -79,6 +95,7 @@ const guestRooms: Archetype = {
         // Hung last, once each room is furnished, so every leaf knows how far it can swing.
         for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, guestRoomLook(context));
         for (const stay of stays) stay?.hangDoors();
+        numberRooms(context, rooms);
     },
 };
 
@@ -113,15 +130,14 @@ const furnishFlatBathroom = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const site = siteOfPlanRoom(room);
     const frame = stayFrame(site.clear, site.doorSide, random.chance(0.5));
-    context.mesh.level('spaFloor', site.clear, 0.006);
-    skinWalls(context, site.clear, 'spaWall', 1.5, doorGaps(room));
+    const fittings = tileBathroom(context, site.clear, doorGaps(room));
     const walls = random.shuffle(['back', 'start', 'end'] as const);
     const bath = againstAnyWall(context, frame, walls, [1.6, 0.72], 0, site.avoid);
-    if (bath) addBathtub(context, bath, 1.6, random.chance(0.6));
+    if (bath) addBathtub(context, bath, 1.6, random.chance(0.6), fittings);
     const toilet = againstAnyWall(context, frame, walls, [0.45, 0.66], 0, site.avoid);
-    if (toilet) addToilet(context, toilet);
+    if (toilet) addToilet(context, toilet, fittings);
     const basin = againstAnyWall(context, frame, walls, [0.55, 0.46], 0, site.avoid);
-    if (basin) addBasin(context, basin);
+    if (basin) addBasin(context, basin, undefined, fittings);
     if (random.chance(0.5)) addFlushLight(context, roomCentre(room), 3);
 };
 
@@ -183,17 +199,22 @@ const apartmentFloor: Archetype = {
     build: (context) => {
         const { random } = context;
         const plan = layFloorPlan(context, flatPlan);
-        buildFloorPlan(context, plan, { leaf: 'panel', casing: 'doorFrame', leafOpen: 0, fireDoors: 10 });
+        const { door, runner, lamps, stars } = starLookOf(context);
+        buildFloorPlan(context, plan, {
+            leaf: door.style,
+            paint: door.paint,
+            casing: 'doorFrame',
+            leafOpen: 0,
+            fireDoors: 10,
+        });
         lowerCorridors(context, plan);
-        layRunners(context, plan);
+        if (runner) layRunners(context, plan, runner);
         const used = lightPlan(context, plan, {
             spacing: 4.5,
-            odds: { flickering: 0.04, dead: 0.08 },
+            odds: stars <= 2 ? lamps : { flickering: 0.04, dead: 0.08 },
             budget: 8,
             soffit: true,
-            corridor: (point, _axis, state) => {
-                if (state !== 'dead') addFlushLight(context, point, state === 'flickering' ? 4 : 6);
-            },
+            corridor: (point, axis, state) => addHotelLamp(context, point, axis, state),
             reach: 0,
         });
         // Rooms of one flat share its state: a bedroom takes the one drawn for the living room in front of it.
@@ -235,8 +256,12 @@ const apartmentFloor: Archetype = {
                 lights--;
             }
         }
-        hangPlanDoors(context, plan, () => ({ ...leftDoor(random, 'panel', { shut: 4, ajar: 2, open: 3 }) }));
+        hangPlanDoors(context, plan, () => ({
+            ...leftDoor(random, door.style, { shut: 4, ajar: 2, open: 3 }),
+            paint: door.paint,
+        }));
         for (const hang of stays) hang?.();
+        numberPlanDoors(context, plan);
     },
 };
 
@@ -308,11 +333,22 @@ const furnishCommon = (context: ChunkContext, room: PlanRoom): void => {
 /** Showers, a row of basins and toilet stalls down the long walls of a washroom, tiled to the shoulder. */
 const furnishWashroom = (context: ChunkContext, room: PlanRoom): void => {
     const { interior } = room;
-    context.mesh.level('serviceFloor', interior, 0.006);
-    skinWalls(context, interior, 'spaWall', 1.8, doorGaps(room));
+    // The staff's is plain tile in any good hotel, and in a bad one no worse than the guests'.
+    const { stars } = starLookOf(context);
+    const { floor, wall, fittings } = bathLookOf(context);
+    context.mesh.level(stars <= 2 ? floor : 'serviceFloor', interior, 0.006);
+    skinWalls(context, interior, stars <= 2 ? wall : 'spaWall', 1.8, doorGaps(room));
     const [first, second] = roomSides(room).long;
     alongRoomWall(context, room, first, 1.4, [1.2, 1.3], (placement) => addShowerStall(context, placement, 1.2), 0.1);
-    alongRoomWall(context, room, second, 1.0, [0.9, 1.5], (placement) => addToiletStall(context, placement), 0);
+    alongRoomWall(
+        context,
+        room,
+        second,
+        1.0,
+        [0.9, 1.5],
+        (placement) => addToiletStall(context, placement, fittings),
+        0,
+    );
     const length = Math.min(3, roomShape(room).long - 1.6);
     const basins = length >= 1.2 && claimAgainstRoomWall(context, room.rect, roomSides(room).ends[0], [length, 0.6], 0);
     if (basins) addWashstand(context, basins, length);

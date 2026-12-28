@@ -115,6 +115,8 @@ type JourneyShape = {
     yards?: true;
     /** Whether houses stand in the corn (`precincts.ts`), and some great buildings have courts of more than one kind (`courts.ts`). */
     farmhouses?: true;
+    /** Whether wings of the hotels are one corridor, or one lobby, from end to end (`hotelRuns.ts`). */
+    hotelRuns?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /**
@@ -871,6 +873,41 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the thirty-third, hotels with wings that are one corridor, or one lobby, from end to end. */
+    34: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1010,6 +1047,12 @@ export const laysFarmhouses = (edition: JourneyEdition): boolean => {
     return shape.farmhouses === true;
 };
 
+/** Whether wings of the hotels of worlds planned by `edition` are one corridor, or one lobby, from end to end. */
+export const laysHotelRuns = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.hotelRuns === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1020,7 +1063,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 33;
+export const latestJourney: JourneyEdition = 34;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

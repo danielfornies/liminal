@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
-import { addLockedDoor, hangRoomDoor, leftDoor } from '../../construction/elements/doors';
+import { addLockedDoor, hangRoomDoor } from '../../construction/elements/doors';
 import { addGallery as addGalleryRound } from '../../construction/elements/galleries';
 import { type RaisedOpening, raisedOpenings } from '../../construction/elements/levels';
 import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
+import { numberEdgeDoor } from '../../construction/elements/roomNumbers';
 import { endsOf } from '../../construction/elements/skyGallery';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
@@ -39,7 +40,6 @@ import { addBunkBed } from '../../construction/props/salonProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
-import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
@@ -51,6 +51,7 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { hotelHallArchetypes } from './hotelHalls';
 import { hotelRoomArchetypes } from './hotelRooms';
+import { addHotelLamp, numberPlanDoors, numberRooms, starDoor, starLookOf, starRandom } from './hotelStarKit';
 import {
     clearFloorOf,
     doorwayApproach,
@@ -87,6 +88,7 @@ import {
     askew,
     cellularPlan,
     claimAgainstRoomWall,
+    fixtureState,
     gridCenters,
     nudged,
     quarterTurns,
@@ -136,19 +138,19 @@ const seatingGroup = (context: ChunkContext, center: Vec2): boolean => {
  * How a guest room's door is found: mostly shut, some ajar, some left wide, and now and then a "do not
  * disturb" card on its knob, most often on a door that is shut.
  */
-const guestDoor = (random: SeededRandom) => {
-    const look = leftDoor(random, 'panel');
+const guestDoor = (context: ChunkContext) => {
+    const { random } = context;
+    const look = starDoor(context, random);
     const sign = random.chance(look.initial > 0.5 ? 0.04 : 0.24) ? ('doNotDisturb' as const) : undefined;
     return { ...look, sign };
 };
 
 /** Real doors in the doorways of a guest floor's open rooms, each swinging into the room it belongs to. */
 const hangGuestDoors = (context: ChunkContext, plan: FloorPlan): void => {
-    const { random } = context;
     hangPlanDoors(context, plan, (door) => {
         const room = door.spaces[door.into > 0 ? 1 : 0];
         const fromCorridor = door.spaces.includes(spaces.corridor) && room !== spaces.corridor;
-        const look = guestDoor(random);
+        const look = guestDoor(context);
         return { ...look, sign: fromCorridor ? look.sign : undefined };
     });
 };
@@ -166,8 +168,14 @@ const hotelCorridor: Archetype = {
             corridorAt: 5.7,
         });
         const middle = (corridor[0] + corridor[1]) / 2;
-        context.mesh.level('velvet', frame.rect([0, size], [middle - 0.6, middle + 0.6]), 0.004);
-        for (const along of gridCenters(size, 4)) addFlushLight(context, frame.point(along, middle), 6);
+        const { runner, stars, lamps } = starLookOf(context);
+        if (runner) context.mesh.level(runner, frame.rect([0, size], [middle - 0.6, middle + 0.6]), 0.004);
+        const states = starRandom(context, 'lamps');
+        for (const along of gridCenters(size, 4)) {
+            const at = frame.point(along, middle);
+            const state = stars <= 2 ? fixtureState(states, lamps, context.blackoutAt(at)) : 'lit';
+            addHotelLamp(context, at, frame.axis, state);
+        }
         const stays: Stay[] = [];
         for (const room of rooms) {
             const deep = (frame.axis === 'x' ? room.rect.z1 - room.rect.z0 : room.rect.x1 - room.rect.x0) > 6;
@@ -231,8 +239,9 @@ const hotelCorridor: Archetype = {
                 );
         }
         // Hung last, once each room is furnished, so every leaf knows how far it can swing.
-        for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, guestDoor(random));
+        for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, guestDoor(context));
         for (const stay of stays) stay.hangDoors();
+        numberRooms(context, rooms);
     },
 };
 
@@ -698,18 +707,24 @@ const hotelWing: Archetype = {
     build: (context) => {
         const plan = layFloorPlan(context, guestPlan);
         // The open rooms' doors are real ones, hung once the rooms are furnished.
-        buildFloorPlan(context, plan, { leaf: 'panel', casing: 'doorFrame', leafOpen: 0, fireDoors: 10, signs: 0.22 });
-        dressCore(context, plan, 'brass');
+        const { door, runner, lamps, stars } = starLookOf(context);
+        buildFloorPlan(context, plan, {
+            leaf: door.style,
+            paint: door.paint,
+            casing: 'doorFrame',
+            leafOpen: 0,
+            fireDoors: 10,
+            signs: 0.22,
+        });
+        dressCore(context, plan, stars === 1 ? 'metalPaint' : 'brass');
         lowerCorridors(context, plan);
-        layRunners(context, plan);
+        if (runner) layRunners(context, plan, runner);
         const used = lightPlan(context, plan, {
             spacing: 4,
-            odds: { flickering: 0.04, dead: 0.1 },
+            odds: lamps,
             budget: 14,
             soffit: true,
-            corridor: (point, _axis, state) => {
-                if (state !== 'dead') addFlushLight(context, point, state === 'flickering' ? 4 : 6);
-            },
+            corridor: (point, axis, state) => addHotelLamp(context, point, axis, state),
             reach: 0,
             room: (room, state) => {
                 if (state !== 'dead') addFlushLight(context, roomCentre(room), 5);
@@ -721,6 +736,7 @@ const hotelWing: Archetype = {
         for (const room of openRooms(plan)) lampsLeft -= furnishGuestRoom(context, room, lampsLeft, bathroomDoors);
         hangGuestDoors(context, plan);
         for (const hang of bathroomDoors) hang();
+        numberPlanDoors(context, plan);
     },
 };
 
@@ -729,7 +745,8 @@ const galleryDoors = (context: ChunkContext, side: Side, height: number): void =
     const span = openSpanOf(context.info.edges[side].shape);
     for (let along = 2.2; along < context.size - 2; along += context.random.range(3, 4.2)) {
         if (span && along + 0.5 > span[0] - 0.4 && along - 0.5 < span[1] + 0.4) continue;
-        addLockedDoor(context, side, along, { style: 'panel', elevation: height });
+        addLockedDoor(context, side, along, { ...starLookOf(context).door, elevation: height });
+        numberEdgeDoor(context, side, along, { elevation: height });
     }
 };
 

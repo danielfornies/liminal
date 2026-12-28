@@ -1089,7 +1089,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Home | `bedroom.ts`, `homeHallway.ts`, `house.ts`, `houseGarden.ts` | the bedroom, the hallway that leads out of it and home to the exit, and the house, by night and by day; the layout alone lays them (`design/AGENTS.md` § The hallway of home) |
 | Offices | `officeFloors.ts`, `officeHalls.ts`, with `officeKit.ts` for what the floors share | a dozen floors each of one thing (below); a boardroom and a reception, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); a call centre, cubicles (a column in the aisle every 7.2 m, in the open office every 14.4 m), a cubicle maze, a server room of glazed cold aisles |
 | Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
-| Hotel | `hotel.ts` (the lobby stands 5 to 7 m tall under a beamed ceiling, its side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby, a telephone room, a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
+| Hotel | `hotelWays.ts`, `hotelFloors.ts`, `hotel.ts` (the lobby stands 5 to 7 m tall under a beamed ceiling, its side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby, a telephone room, a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
@@ -1146,6 +1146,21 @@ chamber with day falling into it (`piledBlocks`).
 - **Penthouse** (`hotelStays.ts`): one lamp in a sunken pit, and a city by night the whole height of the glass
   (`addNightGlass`, painted in `backlitNightCity`).
 - **Conservatory** (`hotelRooms.ts`): one palm grown up to the glass, and wicker chairs in a ring, turned to it.
+- **Grand reception** (`hotelWays.ts`): a desk nine metres long before a wall of keys, five clocks at five hours over it, and
+  a carpet laid up to it between columns. With one star or two it is a counter under tubes, beside a drinks machine.
+- **Endless lobby** (`hotelWays.ts`): columns eight metres apart and four chairs round a lamp between them, the same in every
+  chunk, so that a run of them (`../AGENTS.md` § The stars of a hotel) goes on out of sight. Its ceiling stands at one height
+  everywhere, and must.
+- **Endless corridor** (`hotelWays.ts`): a door every few steps, nearly all of them locked, down the middle of the chunk and
+  through into the next.
+- **Floors round a stair** (`hotelFloors.ts`): two to four storeys of the same corridor over the ground floor, round the same locked rooms, and
+  a stair doubling back up the middle of them. It climbs as well: a door to a higher neighbour opens on the storey that
+  stands level with it. Where a way in stands off its storeys, it is a stair hall instead.
+
+What the hotel's rooms share by its stars is in `hotelStarKit.ts`: draw a hotel's lamps with `addHotelLamp`, its doors with
+`starDoor` or `starLookOf(context).door`, number them with `numberPlanDoors`, `numberRooms` or
+`numberEdgeDoor`, and tile a bathroom with `tileBathroom` (`hotelStayKit.ts`), which gives back what its fittings are of. The washroom of
+the curated world keeps its black marble whatever its stars, since whoever stands in its glass has to show against it.
 
 **And five decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
 
@@ -1553,7 +1568,7 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
     - these and the grand flight stand on one piece, `straightFlight.ts`, which finds the ground for a flight straight up to a doorway
       a storey above. Where two doorways are raised, or one is further up, each falls back on the hall or the terraces;
     - the brutalist **monolith stair** and **gallery atrium**;
-    - the hotel's **spiral** and **ballroom galleries**;
+    - the hotel's **spiral** and **ballroom galleries**, and its **floors round a stair**;
     - the megastructure's **stair canyon** and **street of steps** (`megastructureStreets.ts`, `layOnlyFlight`), and the spa's
       **balcony baths**;
     - the caves' **rockfall** and hell's **slag fall**;

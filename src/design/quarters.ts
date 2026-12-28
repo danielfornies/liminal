@@ -5,6 +5,9 @@ import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 import { desertlandConfig, desertRoomAt } from './desertland';
 import { estateOdds } from './hillEstate';
+import { hotelRunOdds } from './hotelRuns';
+import { starredRooms } from './hotelStars';
+
 import { moodedOdds, wingCellOf } from './moods';
 import { liesOpen, openYardRoom } from './openYards';
 import type { EdgeOdds } from './worldConfig';
@@ -117,8 +120,27 @@ export const quarterConfig = {
             ['mailroom', 'serverRoom', 'recordsHall', 'cageStore', 'archiveBasement', 'officeCableCrawl'],
         ],
         hotel: [
-            ['hotelWing', 'hotelCorridor', 'guestRooms', 'apartmentFloor', 'grandSuite', 'penthouse'],
-            ['lobby', 'diningRoom', 'barLounge', 'breakfastRoom', 'conservatory', 'cloakroomHall', 'hotelLiftLobby'],
+            [
+                'hotelWing',
+                'hotelCorridor',
+                'guestRooms',
+                'apartmentFloor',
+                'grandSuite',
+                'penthouse',
+                'longCorridor',
+                'hotelFloors',
+            ],
+            [
+                'lobby',
+                'diningRoom',
+                'barLounge',
+                'breakfastRoom',
+                'conservatory',
+                'cloakroomHall',
+                'hotelLiftLobby',
+                'grandReception',
+                'endlessLobby',
+            ],
             ['receptionEchoes', 'telephoneHall', 'hotelLiftLobby', 'barLounge'],
             ['linenStore', 'staffQuarters', 'dormitory', 'servantsPassages', 'trunkPassages'],
         ],
@@ -310,7 +332,8 @@ const total = (odds: RoomOdds, rooms: Iterable<ArchetypeId>): number =>
  * quarter share out what all the quarters had, so a room of none comes up as often as it would. The desert has no
  * quarters: it is bare dunes, with one landmark at a time a long way from the next (`desertland.ts`). A yard of the works
  * that lies open is bare from side to side, and the others never are (`openYards.ts`), and an estate among the back
- * gardens has each room where its plan of streets puts it (`hillEstate.ts`).
+ * gardens has each room where its plan of streets puts it (`hillEstate.ts`). Some wings of a hotel are one corridor or one
+ * lobby from end to end (`hotelRuns.ts`), and the rest have the rooms their stars run to (`hotelStars.ts`).
  */
 export const quarterOdds = (
     seed: number,
@@ -322,7 +345,8 @@ export const quarterOdds = (
     const { [openYardRoom]: bare = 0, ...crowded } = all;
     if (bare > 0 && liesOpen(seed, coordinates)) return { [openYardRoom]: 1 };
 
-    const { isEstate, odds } = estateOdds(seed, coordinates, zone, crowded);
+    const starred = zone === 'hotel' ? starredRooms(seed, coordinates, crowded) : crowded;
+    const { isEstate, odds } = estateOdds(seed, coordinates, zone, starred);
     if (isEstate) return odds;
 
     if (zone === desertlandConfig.zone) {
@@ -330,6 +354,9 @@ export const quarterOdds = (
         // One that is held back here, as a room built to be strange is where the world is plausible, leaves its cell bare.
         return { [(odds[id] ?? 0) > 0 ? id : desertlandConfig.ground]: 1 };
     }
+
+    const run = zone === 'hotel' ? hotelRunOdds(seed, coordinates, odds) : undefined;
+    if (run) return run;
 
     const { cell, point } = wingCellOf(seed, coordinates);
     const quarter = quarterOf(seed, zone, cell, moodedOdds(odds, mood));

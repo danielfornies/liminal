@@ -74,6 +74,7 @@ A URL naming a world, or a way of looking at one, opens it at once, without the 
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.
 - `?oddity=<id>`: puts that oddity in every chunk where it fits, for checking one in isolation.
+- `?stars=1` to `?stars=5`: every hotel done out as one of so many stars, from a motel gone to ruin to marble and gilt, such as `?zone=hotel&stars=5`.
 - `?turned=away|towards`: fills every sculpture hall and stone hall with statues that have their backs, or their faces, to the way in.
 - `?mood=<mood>`: gives every chunk that mood, which shapes its rooms, lamps, oddities, music and uneasy moments: `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`.
 - `?overgrowth=0..1`: turns nature that far in every chunk, as where the world frays most: trees and plants bloom, mottle, wring, swell, double, turn to crystal or grow round a body, and roots, mould, boughs and bodies grow into the walls and the floor.

@@ -315,6 +315,8 @@ export type CellularOptions = {
      * rooms one side, a deep one the other. Down the middle of the chunk, by default.
      */
     corridorAt?: number;
+    /** Which way the corridor runs: the way more openings lie, by default. */
+    axis?: Axis;
     /** How far from its room's start along the corridor a door may begin, from and to; anywhere, by default. */
     doorBand?: Vec2;
     /** Ceiling fixtures down the corridor and one per room; left out, the archetype lights its own. */
@@ -326,7 +328,7 @@ export type CellularPlan = { rooms: CellularRoom[]; frame: AxisFrame; corridor: 
 
 /** A corridor down the middle with a row of rooms either side, each with a door onto it. */
 export const cellularPlan = (context: ChunkContext, options: CellularOptions): CellularPlan => {
-    const frame = axisFrame(preferredAxis(context));
+    const frame = axisFrame(options.axis ?? preferredAxis(context));
     const { size, random } = context;
     const half = options.corridorWidth / 2;
     const middle =

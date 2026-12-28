@@ -836,11 +836,12 @@ const fields = (leaf: LeafFrame): [Vec2, Vec2][] => {
 const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void> = {
     /** Dark wood, raised and fielded panels, a brass knob. */
     panel: (mesh, leaf) => {
-        slab(mesh, 'woodPanel', [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
+        const wood = leaf.paint ?? 'woodPanel';
+        slab(mesh, wood, [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
         for (const face of facesOf(leaf)) {
             for (const [xs, ys] of fields(leaf)) {
-                proud(mesh, 'woodPanel', face, xs, ys, 0.009);
-                moulding(mesh, 'woodPanel', face, xs, ys, 0.011);
+                proud(mesh, wood, face, xs, ys, 0.009);
+                moulding(mesh, wood, face, xs, ys, 0.011);
             }
             handle(leaf, knob)(mesh, 'brass', face, leaf.width - 0.075, 1);
             keyLock(mesh, leaf, 'brass', face, leaf.width - 0.075, 1);
@@ -1194,7 +1195,7 @@ const doNotDisturb = (mesh: MeshBatcher, leaf: LeafFrame, face: Face, key: strin
 export type RoomDoorway = { axis: 'x' | 'z'; at: number; span: Vec2; height: number; half: number; into: 1 | -1 };
 
 /** How a room's door is hung and how it is found: its style, how open, which jamb its hinges are on. */
-export type RoomDoorLook = Pick<Door, 'style' | 'initial' | 'sign' | 'sealed'> & {
+export type RoomDoorLook = Pick<Door, 'style' | 'initial' | 'sign' | 'sealed' | 'paint'> & {
     hingeAtStart: boolean;
     /** What the stops it shuts against are cut from; painted wood unless said. */
     stops?: MaterialKey;
@@ -1224,7 +1225,7 @@ export const leftDoor = (
 export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, options: RoomDoorLook): boolean => {
     const { axis, at, height, half, into } = doorway;
     const [start, end] = doorway.span;
-    const { style, initial, hingeAtStart, sign, sealed, stops = 'doorFrame' } = options;
+    const { style, initial, hingeAtStart, sign, sealed, paint, stops = 'doorFrame' } = options;
     const thickness = thicknesses[style];
     const { recess, latchGap, underGap, overGap, stopWidth } = doorLayout;
     const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
@@ -1259,6 +1260,7 @@ export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, option
         initial,
         ...(sign ? { sign } : {}),
         ...(sealed ? { sealed } : {}),
+        ...(paint ? { paint } : {}),
     };
     if (!sealed) {
         leaf.maxAngle = freeSwing(context, door, leaf);

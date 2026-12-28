@@ -6,6 +6,7 @@ import { isArchetypeId } from './design/archetypes';
 import { curatedWorld } from './design/curated';
 import { dreamerPresets } from './design/dreamer';
 import { parseSteps } from './design/dreamSteps';
+import { hotelStars } from './design/hotelStars';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { uneaseKinds } from './design/unease';
@@ -125,6 +126,7 @@ export const openGame = (installOffer?: Event): void => {
                 overgrowth: overgrowthParameter,
                 turned: turnings.find((turning) => turning === parameters.get('turned')),
                 highWater: highWaters.find((mark) => mark === parameters.get('highWater')),
+                stars: hotelStars.find((stars) => String(stars) === parameters.get('stars')),
             },
             oddity: oddityIds.find((id) => id === oddityParameter),
             flatLight: parameters.get('light') === 'flat',

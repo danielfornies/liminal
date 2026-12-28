@@ -34,6 +34,7 @@ import { addCanopyFrame, addConsoleTable } from '../../construction/props/salonP
 import { addShowerStall } from '../../construction/props/serviceProps';
 import { addPlant } from '../../construction/props/spaProps';
 import type { Archetype } from './archetype';
+import { addHotelLamp, bathLookOf, starLookOf } from './hotelStarKit';
 import {
     againstAnyWall,
     claimStanding,
@@ -189,8 +190,16 @@ const furnishMarbleBath = (context: ChunkContext, room: PlanRoom): void => {
     const site = siteOfPlanRoom(room);
     const frame = stayFrame(site.clear, site.doorSide, random.chance(0.5));
     const { avoid } = site;
-    context.mesh.level(random.pick(['marbleChecker', 'marbleWhite'] as const), site.clear, 0.006);
-    skinWalls(context, site.clear, random.pick(['marbleWhite', 'marbleBlack'] as const), 2.3, doorGaps(room));
+    const marble = {
+        floor: random.pick(['marbleChecker', 'marbleWhite'] as const),
+        wall: random.pick(['marbleWhite', 'marbleBlack'] as const),
+    };
+    // Any suite has marble but one in a hotel fallen as low as that; the best have their storey's own.
+    const { stars } = starLookOf(context);
+    const { fittings, ...own } = bathLookOf(context);
+    const { floor, wall } = stars === 3 || stars === 4 ? marble : own;
+    context.mesh.level(floor, site.clear, 0.006);
+    skinWalls(context, site.clear, wall, 2.3, doorGaps(room));
     const lengthwise = frame.width > frame.depth;
     const centre: [number, number] = [frame.width / 2, frame.depth / 2];
     if (claimStanding(context, frame, centre, lengthwise ? [1, 0.5] : [0.5, 1], avoid))
@@ -201,12 +210,12 @@ const furnishMarbleBath = (context: ChunkContext, room: PlanRoom): void => {
     const walls = random.shuffle(['back', 'start', 'end'] as const);
     for (let basin = 0; basin < 2; basin++) {
         const placement = againstAnyWall(context, frame, walls, [0.6, 0.5], 0, avoid);
-        if (placement) addBasin(context, placement);
+        if (placement) addBasin(context, placement, undefined, fittings);
     }
     const shower = againstAnyWall(context, frame, walls, [1.3, 1.3], 0.1, avoid);
     if (shower) addShowerStall(context, shower, 1.2);
     const toilet = againstAnyWall(context, frame, walls, [0.45, 0.66], 0, avoid);
-    if (toilet) addToilet(context, toilet);
+    if (toilet) addToilet(context, toilet, fittings);
     addFlushLight(context, roomCentre(room), 4);
 };
 
@@ -242,20 +251,22 @@ const grandSuite: Archetype = {
         const { random } = context;
         const plan = layFloorPlan(context, suitePlan);
         buildFloorPlan(context, plan, { leaf: 'panel', casing: 'doorFrame', leafOpen: 0 });
-        layRunners(context, plan);
+        const { door, runner } = starLookOf(context);
+        if (runner) layRunners(context, plan, runner);
         lightPlan(context, plan, {
             spacing: 4,
             odds: { flickering: 0.03, dead: 0.06 },
             budget: 6,
-            corridor: (point, _axis, state) => {
-                if (state !== 'dead') addFlushLight(context, point, 6);
-            },
+            corridor: (point, axis, state) => addHotelLamp(context, point, axis, state),
             reach: 0,
         });
         const open = openRooms(plan);
         const roles = rolesOf(open);
         for (const room of open) furnishers[roles.get(room.id) ?? 'study'](context, room);
-        hangPlanDoors(context, plan, () => leftDoor(random, 'panel', { shut: 1, ajar: 3, open: 6 }));
+        hangPlanDoors(context, plan, () => ({
+            ...leftDoor(random, door.style, { shut: 1, ajar: 3, open: 6 }),
+            paint: door.paint,
+        }));
     },
 };
 

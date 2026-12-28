@@ -14,6 +14,7 @@ import { grandMaterials } from './catalog/grandMaterials';
 import { graveMaterials } from './catalog/graveMaterials';
 import { heavenMaterials } from './catalog/heavenMaterials';
 import { homeMaterials } from './catalog/homeMaterials';
+import { hotelMaterials } from './catalog/hotelMaterials';
 import { industryMaterials } from './catalog/industryMaterials';
 import { infernalMaterials } from './catalog/infernalMaterials';
 import { megastructureMaterials } from './catalog/megastructureMaterials';
@@ -38,6 +39,7 @@ export const materialCatalog = {
     ...officeMaterials,
     ...cityMaterials,
     ...grandMaterials,
+    ...hotelMaterials,
     ...outdoorMaterials,
     ...overgrowthMaterials,
     ...dreamMaterials,

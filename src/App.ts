@@ -1445,7 +1445,8 @@ export class App {
             overrides?.mood ||
             overrides?.turned ||
             overrides?.overgrowth !== undefined ||
-            overrides?.highWater
+            overrides?.highWater ||
+            overrides?.stars
         );
     }
 

@@ -330,7 +330,7 @@ A zone's `form.order` works its walls in an architectural order (`elements/wallO
 The orders:
 
 - `classical` (palace): pilasters on pedestals under gilded capitals, gilt-framed panels between them.
-- `panelled` (hotel): timber panelling to the dado, between stiles. Neither stands where something already hangs, such as
+- `panelled` (hotel, but `classical` at five stars and none at one or two): timber panelling to the dado, between stiles. Neither stands where something already hangs, such as
   a penthouse's glass.
 - `stepped` (amber halls): tall niches in stepped reveals between broad plain piers.
 - `fins` (brutalist): deep board-marked fins with tie holes between them, under a downstand beam.

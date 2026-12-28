@@ -12,6 +12,7 @@ import {
     tartanTexture,
     wovenTextileTexture,
 } from '../textures/grandTextures';
+import { ogeeDamaskTexture } from '../textures/hotelTextures';
 import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
 import { boardFormedConcreteTexture, marbleTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -31,12 +32,12 @@ const textures = {
         stripeWallTexture({ seed: 8041, ground: hex('#b9cfbf'), ink: hex('#8fb3a6'), bands: 5 }),
     ),
     hotelRedPile: recipe(() => damaskTexture({ seed: 8042, ground: hex('#6e0d14'), ink: hex('#8a141b') })),
-    hotelRedDamask: recipe(() => damaskTexture({ seed: 8043, ground: hex('#8c1219'), ink: hex('#b0242a') })),
+    hotelRedDamask: recipe(() => ogeeDamaskTexture({ seed: 8043, ground: hex('#8c1219'), ink: hex('#b0242a') })),
     hotelRedLacquer: laidAt([1.6, 1.2], (meters) =>
         plankTexture({ seed: 8044, color: hex('#5c0a10'), boards: 2, gap: 0.01, contrast: 0.06, meters }),
     ),
     hotelRedCeiling: recipe(() => plasterTexture({ seed: 8045, color: hex('#7c1016') })),
-    hotelSilverDamask: recipe(() => damaskTexture({ seed: 8046, ground: hex('#c9c8c4'), ink: hex('#efeeea') })),
+    hotelSilverDamask: recipe(() => ogeeDamaskTexture({ seed: 8046, ground: hex('#c9c8c4'), ink: hex('#efeeea') })),
     keyRack: recipe(() => keyRackTexture(8047)),
     damask: recipe(() => damaskTexture({ seed: 62, ground: hex('#6f6a4a'), ink: hex('#8f8556') })),
     woodPanel: laidAt([1.8, 1], (meters) =>
@@ -143,10 +144,10 @@ export const grandMaterials = {
         roughness: 0.95,
         footstep: 'carpet',
     },
-    hotelRedDamask: { kind: 'standard', textures: textures.hotelRedDamask, repeatMeters: [1.2, 1.6] },
+    hotelRedDamask: { kind: 'standard', textures: textures.hotelRedDamask, repeatMeters: [0.86, 1.18] },
     hotelRedLacquer: { kind: 'standard', ...textures.hotelRedLacquer },
     hotelRedCeiling: { kind: 'standard', textures: textures.hotelRedCeiling, repeatMeters: [3, 3] },
-    hotelSilverDamask: { kind: 'standard', textures: textures.hotelSilverDamask, repeatMeters: [1.2, 1.6] },
+    hotelSilverDamask: { kind: 'standard', textures: textures.hotelSilverDamask, repeatMeters: [0.86, 1.18] },
     /** Eight by eight pigeonholes to a repeat, with their keys, painted. */
     keyRack: { kind: 'standard', textures: textures.keyRack, repeatMeters: [1.76, 1.76] },
     /** Five shelves of old books to a repeat, painted. */

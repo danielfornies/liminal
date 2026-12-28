@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFacePoint } from '../../construction/edgeFrame';
+import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { polar } from '../../construction/elements/organic';
+import { addRoomNumber } from '../../construction/elements/roomNumbers';
 import { addArmchair, addChandelier, addLampTable, addUrn } from '../../construction/props/grandProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { edgeOpeningTop } from '../../construction/walls';
@@ -34,7 +35,16 @@ const upperDoor = (context: ChunkContext, side: Side, at: number, floor: number,
         box('doorFrame', [-0.58, -0.47], [0, 2.1], [0, 0.07]);
         box('doorFrame', [0.47, 0.58], [0, 2.1], [0, 0.07]);
         box('doorFrame', [-0.58, 0.58], [2.1, 2.26], [0, 0.09]);
-        box('brass', [-0.09, 0.09], [1.5, 1.6], [0.03, 0.045]);
+        addRoomNumber(
+            context,
+            { centre: wallFacePoint(side, at, floor + 1.6, 0.03), normal: wallFaceNormal(side) },
+            {
+                axis: side === 'n' || side === 's' ? 'x' : 'z',
+                along: at,
+                isOdd: side === 'n' || side === 'w',
+                elevation: floor,
+            },
+        );
         box('doorFrame', [-0.32, 0.32], [0.2, 0.85], [0.03, 0.045]);
         box('doorFrame', [-0.32, 0.32], [1.05, 1.42], [0.03, 0.045]);
         box('brass', [0.34, 0.42], [0.98, 1.06], [0.03, 0.1]);

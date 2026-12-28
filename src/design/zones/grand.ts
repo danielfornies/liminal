@@ -1,13 +1,101 @@
-import type { ZoneDefinition } from '../../types/zones';
+import type { Atmosphere, ZoneDefinition, ZoneForm } from '../../types/zones';
 
 const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
+
+/** The hotel's own air: brass lamps in a burgundy dusk. */
+const hotelAtmosphere = {
+    fog: { color: '#3b2a1c', densityPerMeter: 0.035 },
+    sky: enclosedSky('#2a1a10'),
+    hemisphere: { skyColor: '#ffd9a8', groundColor: '#4a2a18', intensity: 0.4 },
+    sun: { intensity: 0, color: '#fff1dc' },
+    environment: { intensity: 0.1 },
+    exposure: 1.15,
+    darkness: 0.8,
+    reflection: { intensity: 0 },
+    grade: {
+        tint: [1.06, 0.98, 0.88],
+        shade: [1, 0.84, 0.76],
+        saturation: 0.95,
+        contrast: 1.05,
+        vignette: 0.65,
+    },
+    particles: { dust: 0.1 },
+} as const satisfies Atmosphere;
+
+const hotelForm = {
+    cornerRadius: 0.5,
+    ceilingCove: 0.3,
+    arches: true,
+    order: 'panelled',
+    edgeRadius: 0.02,
+    propEdgeRadius: 0.015,
+} as const satisfies ZoneForm;
+
+/** At its best the hotel stands between pilasters under gilded capitals, as the palace does. */
+const luxuryForm = { ...hotelForm, order: 'classical', edgeRadius: 0.03 } as const satisfies ZoneForm;
+
+/** At its worst it is square rooms under a hung ceiling, with nothing run round them. */
+const motelForm = { edgeRadius: 0.008, propEdgeRadius: 0.01 } as const satisfies ZoneForm;
+
+type Grade = Atmosphere['grade'];
+
+/** The hotel's air changed by `change`, under a light of its own. */
+const hotelAir = (change: Partial<Atmosphere>, grade: Partial<Grade>): Atmosphere => ({
+    ...hotelAtmosphere,
+    ...change,
+    grade: { ...hotelAtmosphere.grade, ...grade },
+});
+
+/** Clear and bright, its floors polished to a mirror. */
+const luxuryAir = {
+    fog: { color: '#4a3a28', densityPerMeter: 0.009 },
+    hemisphere: { skyColor: '#ffeacb', groundColor: '#5e4a34', intensity: 0.34 },
+    environment: { intensity: 0.22 },
+    exposure: 0.84,
+    darkness: 0.6,
+    reflection: { intensity: 0.7 },
+    particles: { dust: 0.04 },
+} as const satisfies Partial<Atmosphere>;
+
+/** Thick with what has been smoked in it, and lit no better than it has to be. */
+const motelAir = {
+    fog: { color: '#26241a', densityPerMeter: 0.034 },
+    hemisphere: { skyColor: '#c9cba0', groundColor: '#26241a', intensity: 0.28 },
+    environment: { intensity: 0.06 },
+    darkness: 0.95,
+    particles: { dust: 0.35 },
+} as const satisfies Partial<Atmosphere>;
+
+const goldGrade: Partial<Grade> = {
+    tint: [1.04, 1, 0.93],
+    shade: [0.98, 0.9, 0.8],
+    saturation: 1.08,
+    contrast: 1.12,
+    vignette: 0.45,
+};
+const coolGrade: Partial<Grade> = { tint: [0.99, 1, 1.02], shade: [0.88, 0.9, 0.98], contrast: 1.12, vignette: 0.48 };
+const tobaccoGrade: Partial<Grade> = { tint: [1.06, 0.98, 0.82], shade: [0.98, 0.84, 0.62], saturation: 0.9 };
+const sourGrade: Partial<Grade> = {
+    tint: [1.02, 1, 0.8],
+    shade: [0.84, 0.88, 0.66],
+    saturation: 0.75,
+    contrast: 1.12,
+    vignette: 0.8,
+};
+const drownedGrade: Partial<Grade> = {
+    tint: [0.92, 1.02, 0.9],
+    shade: [0.68, 0.86, 0.78],
+    saturation: 0.7,
+    contrast: 1.12,
+    vignette: 0.8,
+};
 
 /**
  * Grand interiors: an empty luxury hotel, a gilded palace, raw concrete halls, and the amber halls of
  * someone who builds on the scale of a god: smooth stone, still water and light the colour of honey.
  * Each sinks into a colour of its own, and so does each wing done out in another finish: the hotel into
- * burgundy, its tartan wings bottle green, its blue damask midnight, its fans sea green, one storey red all over and
- * one black, white and silver; the palace into gilt, rose or plum;
+ * burgundy, its tartan wings bottle green, its blue silk midnight, its fans sea green, one storey red all over and one black,
+ * white and silver, its best ivory and gilt or emerald, and its worst whatever the damp has made of them; the palace into gilt, rose or plum;
  * the concrete into slate, warm sand or a cold green-grey; the amber halls into amber, pale gold or umber.
  */
 export const grandZones = {
@@ -17,34 +105,33 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 3.1,
         wainscotHeight: 1,
-        form: {
-            cornerRadius: 0.5,
-            ceilingCove: 0.3,
-            arches: true,
-            order: 'panelled',
-            edgeRadius: 0.02,
-            propEdgeRadius: 0.015,
+        form: hotelForm,
+        materials: {
+            floor: 'hotelCarpet',
+            ceiling: 'hotelCeiling',
+            wallLower: 'hotelMahogany',
+            wallUpper: 'hotelBurgundySilk',
         },
-        materials: { floor: 'hotelCarpet', ceiling: 'hotelCeiling', wallLower: 'woodPanel', wallUpper: 'damask' },
+        // Which of these a wing is done out in goes by its stars (`design/hotelStars.ts`), which names them by their place here.
         finishes: [
             {
                 floor: 'grandTartan',
                 ceiling: 'hotelCeiling',
-                wallLower: 'grandOak',
+                wallLower: 'hotelHoneyOak',
                 wallUpper: 'grandStripe',
                 grade: { tint: [1.02, 1, 0.92], shade: [0.86, 0.96, 0.8] },
             },
             {
                 floor: 'grandParquet',
                 ceiling: 'hotelCeiling',
-                wallLower: 'grandLacquer',
-                wallUpper: 'grandBlueDamask',
+                wallLower: 'hotelWalnut',
+                wallUpper: 'hotelMidnightSilk',
                 grade: { tint: [1, 0.99, 1.02], shade: [0.82, 0.88, 1.04] },
             },
             {
                 floor: 'hotelFans',
                 ceiling: 'hotelCeiling',
-                wallLower: 'grandEbony',
+                wallLower: 'hotelBlackwood',
                 wallUpper: 'hotelSeaStripe',
                 grade: { tint: [0.96, 1.02, 0.97], shade: [0.72, 0.98, 0.98] },
             },
@@ -58,32 +145,53 @@ export const grandZones = {
             {
                 floor: 'grandBlackMarbleFloor',
                 ceiling: 'hotelCeiling',
-                wallLower: 'grandEbony',
+                wallLower: 'hotelBlackwood',
                 wallUpper: 'hotelSilverDamask',
-                grade: { tint: [0.99, 1, 1.02], shade: [0.88, 0.9, 0.98] },
+                place: { form: luxuryForm, footsteps: 'tile', atmosphere: hotelAir(luxuryAir, coolGrade) },
+            },
+            // One star: a motel nobody has painted since the motorway moved.
+            {
+                floor: 'hotelMudPile',
+                ceiling: 'hotelStainedTile',
+                wallLower: 'hotelDarkPly',
+                wallUpper: 'hotelYellowedPaper',
+                place: { form: motelForm, atmosphere: hotelAir(motelAir, sourGrade) },
+            },
+            {
+                floor: 'hotelGreenPile',
+                ceiling: 'hotelStainedTile',
+                wallLower: 'hotelDadoGloss',
+                wallUpper: 'hotelAshenPaper',
+                place: { form: motelForm, atmosphere: hotelAir(motelAir, drownedGrade) },
+            },
+            // Two stars: clean enough, and last done up in 1974.
+            {
+                floor: 'hotelRustPile',
+                ceiling: 'ceilingTile',
+                wallLower: 'hotelBrownPly',
+                wallUpper: 'hotelLozenges',
+                place: { form: motelForm, atmosphere: hotelAir({}, tobaccoGrade) },
+            },
+            // Five stars: ivory and gilt over marble, and emerald silk over walnut.
+            {
+                floor: 'hotelCreamMarble',
+                ceiling: 'hotelCeiling',
+                wallLower: 'hotelIvoryDado',
+                wallUpper: 'hotelIvory',
+                place: { form: luxuryForm, footsteps: 'tile', atmosphere: hotelAir(luxuryAir, goldGrade) },
+            },
+            {
+                floor: 'hotelEmeraldPile',
+                ceiling: 'hotelCeiling',
+                wallLower: 'hotelWalnut',
+                wallUpper: 'hotelEmeraldSilk',
+                place: { form: luxuryForm, atmosphere: hotelAir(luxuryAir, goldGrade) },
             },
         ],
         edges: { door: 0.55, wide: 0.2, open: 0.1, wall: 0.15 },
         footsteps: 'carpet',
         soundscape: { beds: { hum: 0.25, drone: 0.35 }, reverb: 0.2, eventsPerMinute: 1.5 },
-        atmosphere: {
-            fog: { color: '#3b2a1c', densityPerMeter: 0.035 },
-            sky: enclosedSky('#2a1a10'),
-            hemisphere: { skyColor: '#ffd9a8', groundColor: '#4a2a18', intensity: 0.4 },
-            sun: { intensity: 0, color: '#fff1dc' },
-            environment: { intensity: 0.1 },
-            exposure: 1.15,
-            darkness: 0.8,
-            reflection: { intensity: 0 },
-            grade: {
-                tint: [1.06, 0.98, 0.88],
-                shade: [1, 0.84, 0.76],
-                saturation: 0.95,
-                contrast: 1.05,
-                vignette: 0.65,
-            },
-            particles: { dust: 0.1 },
-        },
+        atmosphere: hotelAtmosphere,
     },
     palace: {
         label: 'Mirror Palace',

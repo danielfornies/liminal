@@ -106,7 +106,9 @@ import { hillEstateArchetypes } from './hillEstate';
 import { hologramCarpArchetypes } from './hologramCarp';
 import { homeHallwayArchetypes } from './homeHallway';
 import { hotelArchetypes } from './hotel';
+import { hotelFloorArchetypes } from './hotelFloors';
 import { hotelWashroomArchetypes } from './hotelWashroom';
+import { hotelWayArchetypes } from './hotelWays';
 import { hotelWellArchetypes } from './hotelWell';
 import { houseArchetypes } from './house';
 import { japaneseGardenArchetypes } from './japaneseGarden';
@@ -448,6 +450,8 @@ export const archetypes = dressed({
     ...leftGroundArchetypes,
     ...openYardArchetypes,
     ...hillEstateArchetypes,
+    ...hotelFloorArchetypes,
+    ...hotelWayArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

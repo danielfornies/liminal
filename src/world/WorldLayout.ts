@@ -65,6 +65,9 @@ import {
 } from '../design/hallways';
 import { highWaterConfig, highWaterOf, keepsakeOf, sawTheWave, takesHighWater } from '../design/highWater';
 import { climbsAsStreet, estateEdgeOdds, hillEstateConfig } from '../design/hillEstate';
+import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
+import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
+
 import {
     bandHeading,
     comesToGround,
@@ -249,7 +252,7 @@ export type Crossing = { level: number; raised: boolean; sunk?: boolean };
 
 /**
  * Previews: every chunk built from rules that know only this zone, this archetype or this mood, or with
- * nature turned this far, from 0 to 1, or the sea's line left so on its walls.
+ * nature turned this far, from 0 to 1, or the sea's line left so on its walls, or its hotels of so many stars.
  */
 export type LayoutOverrides = {
     zone?: ZoneId;
@@ -258,6 +261,8 @@ export type LayoutOverrides = {
     overgrowth?: number;
     turned?: Turning;
     highWater?: HighWater;
+    /** Every hotel done out as one of so many stars. */
+    stars?: HotelStars;
 };
 
 /** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
@@ -3181,7 +3186,7 @@ export class WorldLayout {
             const elevation = this.proceduralElevation(coordinates, zone);
             if (zone === 'sea' && this.previewsSeafront) return this.seaChunk(coordinates, elevation);
             const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
-            const finish = zone === 'sea' ? this.shoreFinish(coordinates) : finishOf(this.seed, coordinates, zone);
+            const finish = zone === 'sea' ? this.shoreFinish(coordinates) : this.wingFinish(coordinates, zone);
             return this.turnedRoom(coordinates, false, {
                 zone,
                 archetype: overrides.archetype,
@@ -3282,7 +3287,15 @@ export class WorldLayout {
     /** The finish the rules give a chunk: its wing's, but the hallway home is always worn, and the house and the way out never. */
     private ruledFinish(coordinates: ChunkCoordinates, zone: ZoneId): number {
         if (this.isHome(coordinates)) return this.hallwayAt(coordinates)?.hallway.leads === 'home' ? 1 : 0;
-        return finishOf(this.seed, coordinates, zone);
+        return this.wingFinish(coordinates, zone);
+    }
+
+    /** The finish of the wing a chunk lies in, or, in a preview of a hotel's stars, one of theirs. */
+    private wingFinish(coordinates: ChunkCoordinates, zone: ZoneId): number {
+        const { stars } = this.overrides;
+        return stars && zone === 'hotel'
+            ? hotelFinishOf(this.seed, coordinates, stars)
+            : finishOf(this.seed, coordinates, zone);
     }
 
     /**
@@ -4517,6 +4530,9 @@ export class WorldLayout {
         // A room that climbs to its neighbour never turns its back on it, where the zones meet at all: its
         // stair leads somewhere. Nor does a dead end wall itself off halfway; and on the band, walls across
         // the way on are rarer, so there are many ways forward.
+        const run = this.hotelRunEdge([a, b], random);
+        if (run && !(run.kind === 'wall' && (crossing.raised || inDeadEnd))) return run;
+
         const rules =
             (crossing.raised || inDeadEnd) && this.mayOpen(a, b)
                 ? { ...odds, wall: 0 }
@@ -4530,6 +4546,18 @@ export class WorldLayout {
         if (kind === 'door' && centred !== undefined) return this.shapeEdge(kind, random, centred, true);
 
         return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
+    }
+
+    /** An edge within a run of a hotel's corridors or lobbies (`design/hotelRuns.ts`), or undefined for any other. */
+    private hotelRunEdge(chunks: [ChunkCoordinates, ChunkCoordinates], random: SeededRandom): EdgeShape | undefined {
+        if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel' || this.isExit(chunk))) return undefined;
+
+        const way = hotelRunWay(this.seed, chunks);
+        if (!way) return undefined;
+        if (way === 'open') return { kind: 'open' };
+        if (way === 'through') return this.shapeEdge('wide', random, hotelRunConfig.wayWidth, true);
+
+        return this.shapeEdge(random.weighted(hotelRunConfig.beside), random);
     }
 
     /**

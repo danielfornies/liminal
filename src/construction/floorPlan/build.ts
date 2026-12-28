@@ -23,6 +23,8 @@ export type PlanFinish = {
     caps?: boolean;
     /** The doors hung in its doorways; they stay empty without. */
     leaf?: PlanLeaf;
+    /** What its leaves are of, where that is not as their style is. */
+    paint?: MaterialKey;
     casing?: MaterialKey;
     /** Odds that a doorway to a room that is not locked keeps its door, where the room has floor for it to open onto. */
     leafOpen?: number;
@@ -261,7 +263,12 @@ const doorFittings = (
     const lockedAt = door.spaces.findIndex((space) => locked.has(space));
     if (lockedAt >= 0) {
         const sign = own.chance(options.signs ?? 0) ? ('doNotDisturb' as const) : undefined;
-        hangLockedDoor(context, door, { style: leaf, hingeAtStart: own.chance(0.5), sign }, lockedAt === 1 ? 1 : -1);
+        hangLockedDoor(
+            context,
+            door,
+            { style: leaf, hingeAtStart: own.chance(0.5), sign, paint: options.paint },
+            lockedAt === 1 ? 1 : -1,
+        );
         return;
     }
     if (!random.chance(options.leafOpen ?? 0.7)) return;
@@ -335,7 +342,7 @@ const addFireScreen = (context: ChunkContext, axis: Axis, along: number, across:
         [opening.start + 0.01, 1],
         [opening.end - 0.01, -1],
     ] as const) {
-        addLeaf(context, { ...door, into }, options.leaf ? planLeaves[options.leaf] : 'doorFrame', {
+        addLeaf(context, { ...door, into }, options.paint ?? (options.leaf ? planLeaves[options.leaf] : 'doorFrame'), {
             hinge,
             width,
             angle: Math.PI / 2,
