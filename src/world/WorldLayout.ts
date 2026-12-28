@@ -192,6 +192,7 @@ import {
     chunkAt,
     chunkKey,
     chunkOfKey,
+    chunksBetween,
     chunksOfEdge,
     edgeKey,
     neighborOf,
@@ -437,6 +438,17 @@ type LaidHallways = {
 /** The door between a hallway of home and the dream: the last room of the hallway, and the place `beyond` it. */
 export type DreamDoor = Pick<Hallway, 'beyond'> & { key: string; room: ChunkCoordinates };
 
+/** What the rules answered while the save stood still: rooms and floors by chunk key, and what lies between them by edge key. */
+type Memo = { chunks: Map<string, ChunkRecord>; elevations: Map<string, number>; edges: Map<string, EdgeShape> };
+
+/**
+ * Chunks round a room just built that the rules may answer otherwise for than before. A check of the answers kept, over
+ * worlds of every kind, found some changed where only those within two were forgotten, and none past three.
+ */
+const keptBeyond = 5;
+
+const blankMemo = (): Memo => ({ chunks: new Map(), elevations: new Map(), edges: new Map() });
+
 /**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
  * without building anything. Every answer comes from, in order: the save, the fixed chunks, the curated
@@ -454,7 +466,9 @@ export class WorldLayout {
     private readonly discovered: Set<string>;
     /** Set while the journey is planned: the exit is not chosen yet, and rules worked out once are kept. */
     private planning = false;
-    private memo?: { chunks: Map<string, ChunkRecord>; elevations: Map<string, number> };
+    private memo?: Memo;
+    /** The answers kept from one room built to the next, and what else was settled of the world when they were (see {@link keptRound}). */
+    private kept?: Memo & { settled: readonly unknown[] };
     /** How far along the band anything within `planReach` of each chunk lies, by key: the journey never moves. */
     private readonly furthestBy = new Map<string, number>();
     /**
@@ -549,7 +563,7 @@ export class WorldLayout {
         if (this.plan) return this.plan.exit;
         if (!this.save.exit) {
             this.planning = true;
-            this.memo = { chunks: new Map(), elevations: new Map() };
+            this.memo = blankMemo();
             // Before planning, which tries exits out in the save: an exit saved alone means a world without a journey.
             this.save.journey = this.journeyEdition;
             try {
@@ -1086,7 +1100,7 @@ export class WorldLayout {
         }
         this.forgetGround();
         this.planning = true;
-        this.memo = { chunks: new Map(), elevations: new Map() };
+        this.memo = blankMemo();
         try {
             const least = (placeOf(plan, here)?.along ?? 0) - journeyConfig.exit.tipDepth;
             const span = { from: here, least, most: border + dreamerConfig.choosing.reach };
@@ -1192,7 +1206,17 @@ export class WorldLayout {
      * meet, and never open across a change of level indoors.
      */
     edge(key: string): EdgeShape {
-        return this.memoised(() => this.settledEdge(key));
+        // Planning moves floors and tries exits out as it goes, so what lies between two rooms may still change.
+        if (this.planning) return this.settledEdge(key);
+
+        return this.memoised(() => {
+            const known = this.memo?.edges.get(key);
+            if (known) return known;
+
+            const edge = this.settledEdge(key);
+            this.memo?.edges.set(key, edge);
+            return edge;
+        });
     }
 
     private settledEdge(key: string): EdgeShape {
@@ -1236,9 +1260,40 @@ export class WorldLayout {
         if (isNew && this.save.chunks[chunkKey(coordinates)].archetype === 'seaHatch') this.settleLock(coordinates);
         if (isNew) this.settleDeepLocks(coordinates);
         this.keepWayIn(coordinates);
-        const onward = this.onwardFrom(coordinates);
+        const onward = this.memoised(() => this.onwardFrom(coordinates), this.keptRound(coordinates));
         if (isNew) this.settleDoors(coordinates, onward);
         return { ...this.plannedInfo(coordinates), ...(onward ? { onward } : {}) };
+    }
+
+    /**
+     * What was worked out of the world so far on, for the next search to go over: every room built looks for its way
+     * through a couple of hundred others, nearly all of which the last one went through too, and working those out again
+     * holds up a frame for as long as several take.
+     *
+     * It holds true while the save does. A room just built changes what the rules say of the few round it, so those are
+     * forgotten, and anything else settled since may bear on rooms anywhere, so then it all is.
+     */
+    private keptRound(built: ChunkCoordinates): Memo {
+        const { locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo } = this.save;
+        const settled = [locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo];
+        const { kept } = this;
+        if (!kept || settled.some((each, index) => each !== kept.settled[index])) {
+            this.kept = { ...blankMemo(), settled };
+            return this.kept;
+        }
+        const isNear = (chunk: ChunkCoordinates) => chunksBetween(built, chunk) <= keptBeyond;
+        const forget = (known: Map<string, unknown>, chunksOf: (key: string) => ChunkCoordinates[]) => {
+            for (const key of known.keys()) if (chunksOf(key).some(isNear)) known.delete(key);
+        };
+        // A floor's key has its zone after its chunk.
+        const chunkOf = (key: string): ChunkCoordinates[] => {
+            const [x, z] = key.split(',').map(Number);
+            return [{ x, z }];
+        };
+        forget(kept.chunks, chunkOf);
+        forget(kept.elevations, chunkOf);
+        forget(kept.edges, chunksOfEdge);
+        return kept;
     }
 
     /** How far along the walk a chunk lies, a dead end's rooms each further than the last from its door; undefined off it. */
@@ -1427,12 +1482,13 @@ export class WorldLayout {
 
     /**
      * Runs `read` with the rules' answers remembered, as reading one chunk's plan asks the same of its
-     * neighbours many times over. `read` must not change the save, or what is remembered would go stale.
+     * neighbours many times over. `read` must not change the save, or what is remembered would go stale. It goes on from
+     * `known`, what still holds of the answers of an earlier reading.
      */
-    private memoised<T>(read: () => T): T {
+    private memoised<T>(read: () => T, known = blankMemo()): T {
         if (this.memo) return read();
 
-        this.memo = { chunks: new Map(), elevations: new Map() };
+        this.memo = known;
         try {
             return read();
         } finally {
@@ -1793,6 +1849,7 @@ export class WorldLayout {
     cycleEdge(key: string, step: 1 | -1): void {
         const kind = cycle(edgeKinds, this.edge(key).kind, step);
         this.save.edges[key] = this.shapeEdge(kind, new SeededRandom(hash(this.seed, key, kind, 'edit')));
+        this.kept = undefined;
         this.edited('edges', key);
         this.dirty = true;
     }
@@ -2712,7 +2769,7 @@ export class WorldLayout {
         // Once a room is the exit, it must still open onto a room in reach.
         for (const candidate of candidates) {
             this.save.exit = candidate;
-            this.memo = { chunks: new Map(), elevations: new Map() };
+            this.memo = blankMemo();
             if (opensOnto(candidate)) return candidate;
         }
         delete this.save.exit;
@@ -3072,7 +3129,7 @@ export class WorldLayout {
             elevation: level,
             mood: roomMood(archetype, wing),
         };
-        this.memo = { chunks: new Map(), elevations: new Map() };
+        this.memo = blankMemo();
         return best;
     }
 
@@ -4302,6 +4359,7 @@ export class WorldLayout {
 
     /** Forgets what was worked out about the lie of the land, once zones or floors changed. */
     private forgetGround(): void {
+        this.kept = undefined;
         this.landOnBand.clear();
         this.feet.clear();
         this.slides.clear();
