@@ -75,7 +75,7 @@ const narrows: Archetype = {
         const { random, size } = context;
         const half = random.range(1.5, 2.1);
         const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
-        const trails = layTrails(context, hub, half);
+        const trails = layTrails(context, hub, half, 0.4, true);
         addRockPool(context, riverOutline(context), {
             depth: 0.34,
             rim: 'canyonSand',

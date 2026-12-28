@@ -390,7 +390,7 @@ const slot: Archetype = {
         const half = random.range(least, most);
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, half);
+        const trails = layTrails(context, hub, half, 0.4, true);
         const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
             gaps: gapsAlong(context, trails),
         });
@@ -471,7 +471,7 @@ const wash: Archetype = {
         const radius = random.range(3.5, 4.3);
         const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
         context.flatten(rectAround(hub, radius + 0.6));
-        const trails = layTrails(context, hub, half);
+        const trails = layTrails(context, hub, half, 0.4, true);
         const angle = clearestAngle(context, hub, trails);
         const poolCenter = polar(hub, angle, radius - 1.6);
         addRockPool(
@@ -508,7 +508,7 @@ const arch: Archetype = {
         const half = random.range(0.6, 0.95);
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-        const trails = layTrails(context, hub, half);
+        const trails = layTrails(context, hub, half, 0.4, true);
         const height = random.range(9.5, 14);
         const rise = random.range(1.6, 3);
         const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
@@ -545,7 +545,7 @@ export const openCourt = (context: ChunkContext, radius: number, stray = 1.5): {
     const { random, size } = context;
     const hub: Vec2 = [size / 2 + random.range(-stray, stray), size / 2 + random.range(-stray, stray)];
     context.flatten(rectAround(hub, radius + 0.6));
-    return { hub, trails: layTrails(context, hub, 0.65) };
+    return { hub, trails: layTrails(context, hub, 0.65, 0.4, true) };
 };
 
 /**
@@ -561,7 +561,7 @@ const ladderSlot: Archetype = {
         const half = random.range(0.55, 0.95);
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, half);
+        const trails = layTrails(context, hub, half, 0.4, true);
         const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
             gaps: gapsAlong(context, trails),
         });
@@ -660,7 +660,7 @@ const pictographWall: Archetype = {
         const half = random.range(0.6, 0.95);
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, half);
+        const trails = layTrails(context, hub, half, 0.4, true);
         const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
             undercut: 0,
             gaps: gapsAlong(context, trails),
@@ -743,7 +743,7 @@ export const frontCourt = (
     const { random, size, placement } = context;
     const radius = random.range(3, 3.4);
     const hub: Vec2 = [size / 2, size / 2];
-    const trails = layTrails(context, hub, 0.75);
+    const trails = layTrails(context, hub, 0.75, 0.4, true);
     const { frame, front, across } = blockPlace(context, trails, block);
     const half = block.width / 2;
     const taken = frame.rect([front, front + block.depth], [across - half, across + half]);
@@ -833,7 +833,7 @@ const ropeGorge: Archetype = {
         const { frame, across, short } = crackPlace(context, width);
         const bridgeAt = random.range(5, size - 5);
         const hub = frame.point(bridgeAt, across + width / 2);
-        const trails = layTrails(context, hub, 0.8);
+        const trails = layTrails(context, hub, 0.8, 0.4, true);
         const strata = strataOf(context);
         const outline = crackOutline(context, frame.point, across, width, crackInset(short));
         addFissure(context, outline, {
