@@ -2,6 +2,9 @@
   "globalHeaders": {
     "X-Robots-Tag": "noindex, nofollow, noarchive"
   },
+  "mimeTypes": {
+    ".webmanifest": "application/manifest+json"
+  },
   "routes": [
     {
       "route": "/assets/*",

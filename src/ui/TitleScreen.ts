@@ -12,6 +12,8 @@ import { clamp } from '../shared/math';
 import { randomSeed, seedFromText } from '../shared/random';
 import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
+import { canChangeFullScreen, isFullScreen, toggleFullScreen, watchFullScreen } from './fullScreen';
+import { askToInstall, installWay, onInstallChange } from './install';
 import { KeptDreams, type KeptDreamsActions } from './KeptDreams';
 import { neonTitle } from './neon';
 import { walkedFor } from './words';
@@ -157,10 +159,18 @@ export class TitleScreen {
         this.otherButton,
         this.leaveButton,
     ]);
-    private readonly musicButton = element('button');
-    private readonly graphicsButton = element('button');
-    /** For thumbs only, paused: a keyboard has keys for these (`styles.css`). */
-    private readonly settings = element('div', { className: 'settings' }, [this.musicButton, this.graphicsButton]);
+    /** Both for thumbs only, paused: a keyboard has keys for these (`styles.css`). */
+    private readonly musicButton = element('button', { className: 'by-touch' });
+    private readonly graphicsButton = element('button', { className: 'by-touch' });
+    private readonly fullScreenButton = element('button');
+    private readonly installButton = element('button');
+    /** How the game is shown, under whatever else the card offers. */
+    private readonly settings = element('div', { className: 'settings' }, [
+        this.musicButton,
+        this.graphicsButton,
+        this.fullScreenButton,
+        this.installButton,
+    ]);
     private readonly beginButton = element('button', { text: 'Begin' });
     private readonly backButton = element('button', { text: 'Back' });
     /** For someone with no dream kept in this browser, who may bring one from another. */
@@ -204,14 +214,7 @@ export class TitleScreen {
         for (const button of [this.keptButton, this.otherButton])
             button.addEventListener('click', () => void this.kept.open());
         this.loadButton.addEventListener('click', () => void this.kept.loadCopy());
-        this.musicButton.addEventListener('click', () => {
-            actions.settings.toggleMusic();
-            this.showSettings();
-        });
-        this.graphicsButton.addEventListener('click', () => {
-            actions.settings.cycleGraphics();
-            this.showSettings();
-        });
+        this.bindSettings(actions.settings);
         this.root = dreamOverlay('', this.stamp, [
             element('div', { className: 'card' }, [
                 neonTitle(
@@ -226,8 +229,8 @@ export class TitleScreen {
                 this.progress,
                 this.opening,
                 this.inWorld,
-                this.settings,
                 this.newWorld,
+                this.settings,
             ]),
             controlsList('by-key', controls),
             controlsList('by-touch', touchControls),
@@ -364,16 +367,40 @@ export class TitleScreen {
         this.inWorld.hidden = mode !== 'ready' && mode !== 'paused';
         this.otherButton.hidden = mode !== 'paused';
         this.leaveButton.hidden = mode !== 'paused';
-        this.settings.hidden = mode !== 'paused';
-        if (mode === 'paused') this.showSettings();
+        this.settings.hidden = mode === 'loading';
+        this.showSettings();
         if (mode === 'paused') this.enterButton.textContent = 'Continue';
         if (mode === 'choosing' || mode === 'newWorld') this.status.textContent = '';
     }
 
+    private bindSettings({ toggleMusic, cycleGraphics }: SettingsActions): void {
+        this.musicButton.addEventListener('click', () => {
+            toggleMusic();
+            this.showSettings();
+        });
+        this.graphicsButton.addEventListener('click', () => {
+            cycleGraphics();
+            this.showSettings();
+        });
+        this.fullScreenButton.addEventListener('click', () => void toggleFullScreen());
+        this.installButton.addEventListener('click', () => {
+            if (installWay() === 'asked') void askToInstall();
+            else murmur(this.installButton, 'Share, then Add to Home Screen');
+        });
+        watchFullScreen(() => this.showSettings());
+        onInstallChange(() => this.showSettings());
+    }
+
     private showSettings(): void {
         const { musicOn, graphics } = this.actions.settings;
+        this.musicButton.hidden = this.mode !== 'paused';
         this.musicButton.textContent = `music ${musicOn() ? 'on' : 'off'}`;
+        this.graphicsButton.hidden = this.mode !== 'paused';
         this.graphicsButton.textContent = `graphics ${graphics() ?? ''}`;
+        this.fullScreenButton.hidden = !canChangeFullScreen();
+        this.fullScreenButton.textContent = isFullScreen() ? 'leave full screen' : 'full screen';
+        this.installButton.hidden = !installWay();
+        this.installButton.textContent = 'install as an app';
     }
 
     private showStamp(seed: number): void {

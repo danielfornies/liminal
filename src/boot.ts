@@ -24,6 +24,13 @@ const touched = (): Promise<void> =>
 const typefaces = (): Promise<unknown> =>
     Promise.all(["1em 'Poiret One'", "1em 'Jura'"].map((font) => document.fonts.load(font))).catch(() => undefined);
 
+/** The browser's offer to install the game, which may come before the game that makes it has downloaded. */
+let installOffer: Event | undefined;
+addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installOffer = event;
+});
+
 const signature = document.getElementById('signature');
 const skipped = touched();
 
@@ -36,7 +43,7 @@ const boot = async (): Promise<void> => {
         await wait(darkeningSeconds);
     }
     signature?.remove();
-    openGame();
+    openGame(installOffer);
 };
 
 boot().catch((error: unknown) => {

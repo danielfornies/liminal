@@ -16,7 +16,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `../.github/workflows/deploy.yml` | Runs `ship.sh` when the tests pass on `main`, or by hand |
 | `../.github/workflows/playthrough.yml` | Has the game play itself on one of GitHub's Macs, by hand, and keeps the report |
 | `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
-| `../staticwebapp.config.json` | The `noindex` header on every file, and a year's caching for `/assets/` |
+| `../staticwebapp.config.json` | The `noindex` header on every file, a year's caching for `/assets/`, and the type `manifest.webmanifest` is served as |
 
 ## Rules
 
@@ -55,6 +55,9 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   into the page, and the build puts `src/ui/neon.css` and the pointer inside it, about 11 kB in all and 3 kB
   compressed. `src/boot.ts` holds it up while the game downloads. Keep both free of anything that has to be
   fetched first.
+- **The game installs as an app without a service worker.** `public/manifest.webmanifest` and its icons are all a browser
+  asks for. A service worker could go on serving an old build after a deploy, and the game is too large to keep whole
+  for playing offline.
 - **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the texture worker and the
   scans, one at a time and at low priority, while the player is still choosing.
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each

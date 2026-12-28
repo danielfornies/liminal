@@ -626,9 +626,9 @@ img {
     color: inherit;
 }
 
-/* What keys do on a keyboard; the list for thumbs, and the settings without keys, only where a finger points. */
+/* What keys do on a keyboard; the list for thumbs, and the settings a keyboard has keys for, only where a finger points. */
 :root.touched .controls.by-key,
-:root:not(.touched) :is(.controls.by-touch, .title-screen .settings) {
+:root:not(.touched) .title-screen .by-touch {
     display: none;
 }
 

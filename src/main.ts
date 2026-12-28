@@ -18,6 +18,7 @@ import { highWaters } from './types/highWater';
 import { moods } from './types/moods';
 import { weatherStates } from './types/weather';
 import { turnings, type ZoneId, zoneIds } from './types/world';
+import { watchInstall } from './ui/install';
 import { statueTrialOf } from './world/DreamerStatue';
 import { homeMoments, lastPlayedWorld } from './world/worldSave';
 
@@ -88,12 +89,17 @@ const statue = statueTrialOf(parameters.get('statue'));
 /** To try its warning, the dark it warns of must come too. */
 const tryingWarning = statue?.where === 'warning';
 
-/** Opens the game on the page: its title card, or at once the world the URL names. */
-export const openGame = (): void => {
+/**
+ * Opens the game on the page: its title card, or at once the world the URL names.
+ *
+ * @param installOffer The browser's offer to install the game, if it has made one.
+ */
+export const openGame = (installOffer?: Event): void => {
     const root = document.getElementById('app');
     if (!root) return;
 
     watchTouch();
+    watchInstall(installOffer);
     const game = new Game(
         root,
         {

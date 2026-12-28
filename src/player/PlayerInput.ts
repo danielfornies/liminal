@@ -44,7 +44,8 @@ export class PlayerInput {
             (event) => {
                 this.pressed.add(event.code);
                 if (event.code === crouchKey && !event.repeat && this.locked) this.toggleCrouch();
-                if (event.code === 'Escape' && this.inThumbs) this.releaseLock();
+                // The browser lets go of a locked pointer by itself, except in full screen (`ui/fullScreen.ts`).
+                if (event.code === 'Escape') this.releaseLock();
             },
             { signal },
         );

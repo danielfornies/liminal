@@ -68,7 +68,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `src/rendering/` | Atmosphere, light field, spots, reflection, weather, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `src/player/` | Input by keys and mouse or by thumbs (`touch.ts`), controller, stamina, wading, climbing out of pools, wet feet, sitting, waking up, the ground shaking underfoot | |
-| `src/ui/` | Title, the gallery of dreams kept, eyelids, HUD, minimap, prompts, touch controls, architect tools; the neon signs of the signature and the cards' titles (`neon.ts`, `neon.css`), the pointers bent from the same tubing (`pointers/`), and the typefaces, Poiret One for what the cards offer and Jura for small print and the walk | |
+| `src/ui/` | Title, the gallery of dreams kept, eyelids, HUD, minimap, prompts, touch controls, architect tools, full screen (`fullScreen.ts`) and installing the game as an app (`install.ts`); the neon signs of the signature and the cards' titles (`neon.ts`, `neon.css`), the pointers bent from the same tubing (`pointers/`), and the typefaces, Poiret One for what the cards offer and Jura for small print and the walk | |
 | `index.html`, `src/boot.ts` | The signature, DAFO, shown while the game downloads, and the way from it to the title card | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
@@ -80,6 +80,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `scripts/bedroom/` | Photographs the real bedroom for the exit's doorway, into `public/bedroom/` | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/playthrough/` | Follows a dream that walks itself (`world/Autopilot.ts`, `world/Playthrough.ts`), photographs it and writes the report, with what `findings.ts` makes of it | [`README.md`](README.md) § Playthroughs |
 | `scripts/looks/` | Opens a few places that use most of what the game draws with, and fails if one does not open, complains or stays blank | |
+| `scripts/icons/` | Draws the icons of the game as an app into `public/icons/`, which `public/manifest.webmanifest` names | |
 | `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `public/thumbnails/` | |
 
 ## Rules that hold everywhere

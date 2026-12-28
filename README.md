@@ -33,8 +33,14 @@ On a phone or a tablet, thumbs do it instead, whichever way round it is held:
 | The buttons | crouch and stand, the map, pause |
 
 Music and graphics are on the paused card. A phone or a tablet starts at low graphics. Leaving the game for another app
-pauses it and keeps the dream. Opened from the home screen (*Share → Add to Home Screen* on an iPhone), the game has the
-whole screen; there it keeps its own dreams, apart from the browser's.
+pauses it and keeps the dream.
+
+**Full screen** is on the card too, before you enter and whenever you pause, on a computer and on Android. In Chrome and
+Edge, Esc then still only pauses, and leaves full screen when held down; in other browsers it does both at once.
+
+**As an app**, installed on a phone or a tablet, the game opens from an icon of its own and always has the whole screen.
+On Android, press *install as an app* on the card. On an iPhone or an iPad it is *Share → Add to Home Screen*, and there
+the app keeps its own dreams, apart from the browser's: *Keep a copy* takes one across. It needs a connection, as the page does.
 
 **Architect mode** is switched on and off with the key left of 1 (`§` on a Mac ISO keyboard, `` ` `` elsewhere), in development and in the deployed game alike. On purpose, no list of controls in the game mentions it. Its edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place. Its HUD also shows what the dream makes of how you walk: the moods it leans to, how it colours the places ahead and the one you stand in, what it remembers, and which uneasy moments move you.
 
