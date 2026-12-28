@@ -201,6 +201,8 @@ export type FloorRegion = Rect & {
     polygon?: Vec2[];
     plane?: Vec3;
     slide?: true;
+    /** The height of the water over it, where that lies too far below its rim for anyone to climb out. */
+    surface?: number;
     /** What lifts it from place to place, besides. */
     swell?: Swell;
 };

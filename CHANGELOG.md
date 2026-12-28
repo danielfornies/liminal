@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, all the way down
+
+This applies to every dream, including the one you are in.
+
+- The deep cracks in the ice, the woods, the caves and the canyons were full of water nobody could see, right up to the brim. You sank through it at your leisure. They have been emptied, and you now fall as far as it looks.
+- There is still water at the bottom. It is dark, and over your head.
+- Nobody has climbed out of one since. You will find yourself back at the top all the same, a few steps from the edge, and need not go into how.
+
 ## 28 December 2026, the rock
 
 This applies to every dream, including the one you are in. The caves you know have grown since you left.

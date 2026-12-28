@@ -30,9 +30,10 @@ export type ChunkSource = {
 
 /**
  * A floor under a point: its height, whether it lies under water, and the height of that water's surface. On a
- * slide, `downhill` is how far it falls for each metre along `x` and `z`.
+ * slide, `downhill` is how far it falls for each metre along `x` and `z`. The bed of a crack is `sunk`: its water lies too
+ * far below the rim to climb out of.
  */
-export type FloorSample = { height: number; water: boolean; surface: number; downhill?: Vec2 };
+export type FloorSample = { height: number; water: boolean; surface: number; downhill?: Vec2; sunk?: true };
 
 const awayFrom = ([x, z]: Vec2, [cx, cz]: Vec2, overlap: number): Vec2 | null => {
     if (overlap <= 0) return null;
@@ -382,6 +383,8 @@ export class WorldPhysics {
         const region = chunk && chooseFloorRegion(chunk.floorRegions, position, feet, ground);
         if (region) {
             const height = regionHeight(region, position);
+            if (region.surface !== undefined) return { height, water: true, surface: region.surface, sunk: true };
+
             const sea = this.seaOver(chunk);
             const floor =
                 sea !== undefined && !region.water

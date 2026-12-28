@@ -72,7 +72,8 @@ export const buildWalkGraph = (context: ChunkContext, bodyHeight: number = world
             height: regionHeight(region, point),
             water: region.water,
             bare: false,
-            free: true,
+            // Nobody swims over a crack in the ground: they fall in, and are brought back.
+            free: region.surface === undefined,
         }));
         const height = grounds[index];
         const bare = onGround(point) && !regionSurfaces.some((surface) => Math.abs(surface.height - height) < 1e-6);

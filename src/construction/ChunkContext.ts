@@ -266,6 +266,7 @@ const liftCollider = (collider: Collider, elevation: number): Collider => {
 const liftRegion = (region: FloorRegion, elevation: number): FloorRegion => {
     if (elevation === 0) return region;
     const lifted: FloorRegion = { ...region, height: region.height + elevation };
+    if (region.surface !== undefined) lifted.surface = region.surface + elevation;
     if (region.plane) lifted.plane = [region.plane[0] + elevation, region.plane[1], region.plane[2]];
     return lifted;
 };
@@ -1100,6 +1101,12 @@ export class ChunkContext {
      */
     addFloorPolygon(corners: readonly Vec3[], water = false): void {
         this.floorRegions.push(this.floorOf(corners, water));
+    }
+
+    /** The bed of a crack in the ground, along `corners`, whose water stands at `surface`, too far down to climb out of. */
+    addSunkenBed(corners: readonly Vec3[], surface: number): void {
+        const [[x, , z]] = corners;
+        this.floorRegions.push({ ...this.floorOf(corners, true), surface: this.mesh.toChunk([x, surface, z])[1] });
     }
 
     /** A ramp too slick to stand on, whose corners carry their heights as {@link addFloorPolygon}'s do. */

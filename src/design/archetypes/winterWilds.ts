@@ -331,7 +331,7 @@ const crevasse: Archetype = {
         rollGround(context, 0.7);
         context.flatten(boundsOf([frame.point(1, across - 2.8), frame.point(size - 1, across + width + 2.8)]));
         addFissure(context, outline, {
-            depth: random.range(9, 15),
+            depth: random.range(10.6, 15),
             wall: 'crevasseIce',
             bed: 'fallIceDeep',
             water: 'streamWater',

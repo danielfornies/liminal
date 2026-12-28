@@ -486,18 +486,23 @@ const layTubes = (context: ChunkContext, outline: readonly Vec2[], depth: number
     });
 };
 
+/** How deep the water at the foot of a crack stands, over anyone's head, and how far under its rim one is still climbed out of. */
+const goesUnder = 2;
+const climbsFrom = 1.5;
+
 export type FissureOptions = {
     depth: number;
     wall: MaterialKey;
     bed: MaterialKey;
     water: MaterialKey;
-    /** How high the water stands, below the floor; left out, 0.6 m over the bed. */
+    /** How high the water stands, below the floor; left out, deep enough over the bed to go right under. */
     surface?: number;
 };
 
 /**
  * A crack in the floor along `outline`, falling `depth` metres to black water no light reaches. Its rim
- * stops only bodies already down in it; guard or bridge it yourself.
+ * stops only bodies already down in it; guard or bridge it yourself. Whoever falls in is brought back (`world/FallenIn.ts`),
+ * but for one whose water stands so near its rim that they climb out.
  */
 export const addFissure = (context: ChunkContext, outline: readonly Vec2[], options: FissureOptions): void => {
     const { depth } = options;
@@ -510,11 +515,11 @@ export const addFissure = (context: ChunkContext, outline: readonly Vec2[], opti
     const { mesh } = context;
     mesh.wall(options.wall, outline, [-depth, 0], inward, { closed: true, smooth: true });
     mesh.polygon(options.bed, outline, -depth, 'up');
-    mesh.polygon(options.water, outline, options.surface ?? -depth + 0.6, 'up');
-    context.addFloorPolygon(
-        outline.map(([x, z]): Vec3 => [x, -depth, z]),
-        true,
-    );
+    const surface = options.surface ?? -depth + goesUnder;
+    mesh.polygon(options.water, outline, surface, 'up');
+    const bed = outline.map(([x, z]): Vec3 => [x, -depth, z]);
+    if (surface < -climbsFrom) context.addSunkenBed(bed, surface);
+    else context.addFloorPolygon(bed, true);
     outline.forEach((point, index) =>
         context.addSegmentCollider(point, outline[(index + 1) % outline.length], 0.06, {
             bottom: -depth - 1,

@@ -181,6 +181,7 @@ import { chunkAt, chunkKey, chunksBetween, edgeKey, metersToChunk, neighborOf, o
 import { type DoorEvent, DoorSystem, doorMotion, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
+import { FallenIn } from './world/FallenIn';
 import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
 import { HandInHand } from './world/HandInHand';
@@ -411,6 +412,8 @@ export class App {
             chunkAt: (position) => this.streamer.chunkAt(position),
         }),
     );
+    /** Brings the player back from the foot of a crack in the ground. */
+    private readonly fallenIn = new FallenIn(this.physics);
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
     private readonly fireballs: Fireballs;
@@ -1188,15 +1191,26 @@ export class App {
 
         const { forward, strafe } = this.input.movement();
         const place = this.heldFast.update(deltaSeconds, this.feet, forward !== 0 || strafe !== 0);
-        if (!place) return;
+        if (place) this.bringAway(place, this.player.pitch);
+    }
 
+    /** Where the player has fallen into a crack in the ground, their eyes fall shut under the water and open back from its edge. */
+    private climbFromCrack(deltaSeconds: number): void {
+        if (!this.input.locked || this.architecting || this.bedScene || this.homecoming) return;
+
+        const place = this.fallenIn.update(deltaSeconds, this.feet);
+        if (place) this.bringAway(place, 0);
+    }
+
+    /** Has their eyes fall shut where they are and open at `place`, looking the same way but for the `looks` they open with. */
+    private bringAway(place: Vec3, looks: number): void {
         const { yaw, pitch } = this.player;
         const { x, y, z } = this.camera.position;
         this.playScene(lidsMoving({ position: [x, y, z], yaw, pitch }, false), () => {
             this.lastFooting = undefined;
-            this.player.teleport(place, yaw, pitch);
+            this.player.teleport(place, yaw, looks);
             const eye: Vec3 = [place[0], place[1] + worldConfig.eyeHeight, place[2]];
-            this.playScene(lidsMoving({ position: eye, yaw, pitch }, true), () => this.save());
+            this.playScene(lidsMoving({ position: eye, yaw, pitch: looks }, true), () => this.save());
         });
     }
 
@@ -1879,6 +1893,7 @@ export class App {
                 this.player.tremor.set(...this.groundShake());
                 this.player.update(deltaSeconds);
                 this.comeLoose(deltaSeconds);
+                this.climbFromCrack(deltaSeconds);
             }
             this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
         }

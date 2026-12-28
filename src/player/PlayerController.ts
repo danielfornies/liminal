@@ -123,6 +123,8 @@ export class PlayerController {
     readonly stamina = new Stamina();
     private readonly velocity = new Vector2();
     private fallSpeed = 0;
+    /** Whether they are over a crack in the ground, or down in it, whose sides nobody climbs. */
+    private inCrack = false;
     private stridePhase = 0;
     /** Whether the player asks the body to go somewhere, and it can. */
     private walking = false;
@@ -417,7 +419,7 @@ export class PlayerController {
 
     /** Starts climbing out when a body standing in water pushes towards `wish` (of length 1) at the pool's edge. */
     private takeHoldOfEdge(wish: Vector2): boolean {
-        if (this.waterDepth <= 0 || this.plunge) return false;
+        if (this.waterDepth <= 0 || this.plunge || this.inCrack) return false;
 
         const from: Vec3 = [this.position.x, this.position.y, this.position.z];
         const body = { surface: this.waterSurface, radius: movement.radius };
@@ -499,6 +501,7 @@ export class PlayerController {
         const floor = this.physics.floorAt([this.position.x, this.position.z], this.position.y);
         this.standingInWater = floor.water;
         this.waterSurface = floor.surface;
+        this.inCrack = !!floor.sunk;
         this.slope = floor.downhill;
         const drop = this.position.y - floor.height;
         if (floor.water && !this.slope && wasSupported && !this.plunge)
