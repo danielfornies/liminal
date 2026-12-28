@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, the rock
+
+This applies to every dream, including the one you are in. The caves you know have grown since you left.
+
+- The caves were tunnels with a picture of rock on them. They are now rock: split into blocks, cut by gullies, hung with stalactites in clusters, with stalagmites at the foot of the walls. None hangs low enough to touch. You will duck anyway.
+- Somebody has left the lights on under the water. In most cave lakes, and in more of the caverns, fluorescent tubes burn on the bed, and the ripples run all over the rock above, as at a spa. There is no attendant.
+- Hell's rock has plainly been hot. It has sagged, run, blistered and set, and tongues of it have crept out from the walls and stopped, for now.
+- Lava is now as thick as honey: black crust creeping along, with the fire showing between the plates. Where it wells up, the rock over it brightens, and the light goes where the lava goes. It is in no hurry.
+- About half of hell's lava lakes had forgotten the lake. It is in the middle of the room now, and you walk round it.
+
 ## 28 December 2026, mind the step
 
 This applies to every dream, including the one you are in.
