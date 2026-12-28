@@ -7,10 +7,20 @@ import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 /** What a guest's rooms hold besides beds and chairs: bathroom fittings, a minibar, furniture under dust sheets. */
 
 /**
- * What a bathroom's fittings are made of: the `ware` of its bath, basin and toilet, the `metal` of its taps and frames, the
- * cloth of a shower `curtain` where it is always the same, and whether the glass over its basin is still whole.
+ * What a bathroom's fittings are made of: the `ware` of its bath, basin and toilet, the `metal` of its taps and frames and the
+ * cloth of a shower `curtain` where it is always the same.
  */
-export type BathFittings = { ware: MaterialKey; metal: MaterialKey; curtain?: MaterialKey; isGlassBroken?: true };
+export type BathFittings = {
+    ware: MaterialKey;
+    metal: MaterialKey;
+    curtain?: MaterialKey;
+    /** What became of the glass over the basin, where it is not whole: broken, or hung with a cloth by somebody. */
+    glass?: 'broken' | 'covered';
+    /** A curtain drawn right along the bath, whatever is behind it. */
+    isCurtainDrawn?: boolean;
+    /** What stands in the bath, almost to its rim. */
+    bathWater?: MaterialKey;
+};
 
 const usualFittings: BathFittings = { ware: 'porcelain', metal: 'brass' };
 
@@ -81,6 +91,28 @@ export const addToilet = (context: ChunkContext, placement: PropPlacement, { war
 /** How far a bath's roll top reaches out from its middle on the lathe, before it is drawn out into an oval. */
 const bathRadius = 0.8;
 
+/** A shower curtain drawn from one end of a bath to the other, in folds that hang nearly to the floor in front of it. */
+const hangBathCurtain = (mesh: ChunkContext['mesh'], cloth: MaterialKey, half: number, front: number): void => {
+    const folds = 26;
+    const at = (fold: number): Vec2 => [
+        -half + (2 * half * fold) / folds,
+        front + 0.035 + (fold % 2 === 0 ? 0.022 : -0.022),
+    ];
+    for (let fold = 0; fold < folds; fold++) {
+        const [[x0, z0], [x1, z1]] = [at(fold), at(fold + 1)];
+        const length = Math.hypot(x1 - x0, z1 - z0);
+        const out: Vec3 = [-(z1 - z0) / length, 0, (x1 - x0) / length];
+        const corners: [Vec3, Vec3, Vec3, Vec3] = [
+            [x0, 0.16, z0],
+            [x1, 0.16, z1],
+            [x1, 1.94, z1],
+            [x0, 1.94, z0],
+        ];
+        mesh.quad(cloth, corners, out);
+        mesh.quad(cloth, [corners[1], corners[0], corners[3], corners[2]], [-out[0], 0, -out[2]]);
+    }
+};
+
 /** A roll-top bath from the middle of its underside out and up to its rolled rim and down inside it. */
 const bathProfile: Vec2[] = [
     [0, 0.12],
@@ -100,14 +132,14 @@ const bathProfile: Vec2[] = [
 
 /**
  * A roll-top bath `length` long on four feet against the wall behind it, a brass tap at one end. With a
- * shower over it, a rose on the wall and a curtain hung half drawn along its front.
+ * shower over it, a rose on the wall and a curtain hung along its front, half drawn or all the way.
  */
 export const addBathtub = (
     context: ChunkContext,
     placement: PropPlacement,
     length = 1.6,
     shower = false,
-    { ware, metal, curtain }: BathFittings = usualFittings,
+    { ware, metal, curtain, isCurtainDrawn = false, bathWater }: BathFittings = usualFittings,
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
@@ -122,16 +154,23 @@ export const addBathtub = (
         const tap = -half + 0.22;
         mesh.tube(metal, [tap, top - 0.02, 0.03], [tap, top + 0.2, 0.03], 0.018, 8);
         mesh.tube(metal, [tap, top + 0.2, 0.03], [tap, top + 0.2, 0.16], 0.016, 8, true);
-        if (shower) {
+        if (bathWater)
+            mesh.polygon(
+                bathWater,
+                Array.from({ length: 28 }, (_, index): Vec2 => {
+                    const angle = (index / 28) * Math.PI * 2;
+                    return [Math.cos(angle) * 0.752 * stretch[0], depth / 2 + Math.sin(angle) * 0.752 * stretch[1]];
+                }),
+                0.505,
+            );
+        if (shower || isCurtainDrawn) {
             mesh.tube('chrome', [tap + 0.3, top, 0.03], [tap + 0.3, 2.0, 0.03], 0.014, 8);
             mesh.cylinder('chrome', [tap + 0.3, 0.14], 0.07, [1.98, 2.0], { segments: 10 });
             mesh.tube('chrome', [-half, 1.95, depth], [half, 1.95, depth], 0.01, 6);
             const usual = random.pick(['linen', 'plasticWhite', 'chintz'] as const);
-            mesh.box(
-                curtain ?? usual,
-                [-half, 0.7, depth - 0.01],
-                [-half + length * random.range(0.3, 0.6), 1.93, depth + 0.01],
-            );
+            const drawn = random.range(0.3, 0.6);
+            if (isCurtainDrawn) hangBathCurtain(mesh, curtain ?? usual, half, depth);
+            else mesh.box(curtain ?? usual, [-half, 0.7, depth - 0.01], [-half + length * drawn, 1.93, depth + 0.01]);
         }
         context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: depth }, { top });
     });
@@ -166,7 +205,7 @@ export const addBasin = (
     context: ChunkContext,
     placement: PropPlacement,
     glass = basinGlass,
-    { ware, metal, isGlassBroken }: BathFittings = usualFittings,
+    { ware, metal, glass: state }: BathFittings = usualFittings,
 ): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
@@ -179,7 +218,7 @@ export const addBasin = (
         mesh.tube(metal, [0, 0.92, 0.06], [0, 1.04, 0.06], 0.012, 6);
         mesh.tube(metal, [0, 1.04, 0.06], [0, 1.04, 0.2], 0.01, 6, true);
         mesh.box(metal, [-side - 0.04, glass.from - 0.04, 0.005], [side + 0.04, glass.to + 0.04, 0.03]);
-        if (isGlassBroken) {
+        if (state === 'broken') {
             // The board it hung on, and the corner of it that never fell.
             mesh.box('hotelDarkPly', [-side, glass.from, 0.03], [side, glass.to, 0.032]);
             mesh.triangle(
@@ -192,6 +231,16 @@ export const addBasin = (
                 [0, 0, 1],
             );
         } else mesh.box('mirrorSilver', [-side, glass.from, 0.03], [side, glass.to, 0.035]);
+        if (state === 'covered') {
+            // A towel hung over it from the top, so that whoever washes here need not look up.
+            const [top, wide] = [glass.to + 0.06, side + 0.05];
+            mesh.box('fabricDark', [-wide, top - 0.02, 0.002], [wide, top, 0.075]);
+            for (const [fold, hem] of [0.02, 0.09, 0.05, 0.13].entries()) {
+                const [from, to] = [-wide + (wide * fold) / 2, -wide + (wide * (fold + 1)) / 2];
+                const front = 0.055 + (fold % 2) * 0.012;
+                mesh.box('fabricDark', [from, glass.from + hem, front - 0.01], [to, top, front]);
+            }
+        }
         mesh.tube(metal, [-0.45, 1.3, 0.06], [0.45, 1.3, 0.06], 0.01, 6);
         context.addBoxCollider({ x0: -0.27, z0: 0, x1: 0.27, z1: 0.46 }, { top: 0.92 });
     });

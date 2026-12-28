@@ -14,6 +14,7 @@ import { type Side, sides } from '../../types/world';
 import { elevationConfig } from '../elevation';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { drawBoards, stageLanding } from './hotelHorrorKit';
 import { addHotelLamp, leaveInCorridor, starLookOf, starRandom } from './hotelStarKit';
 import { buildStairHall } from './levels';
 import { type AxisFrame, alongHeading, axisFrame, fixtureState, preferredAxis } from './recipes';
@@ -153,6 +154,15 @@ const buildBlocks = (context: ChunkContext, frame: AxisFrame, level: number): vo
                 { ...look.door, initial: 0, sealed: true, hingeAtStart: random.chance(0.5) },
             );
             context.addBoxCollider(frame.rect(span, [at - 0.02, at + 0.02]));
+            if (look.horror === 'boardedUp' && random.chance(0.6))
+                context.withFrame(
+                    {
+                        position: frame.point((span[0] + span[1]) / 2, outer),
+                        turns: frame.facingAcross(facing),
+                        decay: 'whole',
+                    },
+                    () => drawBoards(context, random, span[1] - span[0], doors.high),
+                );
             const number = frame.point(span[1] + 0.27, outer);
             addRoomNumber(
                 context,
@@ -249,11 +259,21 @@ const buildStair = (context: ChunkContext, frame: AxisFrame, level: number, isTo
 
 /** What stands on the landing past the stair, `level` up: seats round a lamp where a hotel can afford them, or what was dumped there. */
 const furnishLanding = (context: ChunkContext, frame: AxisFrame, level: number): void => {
-    const { stars, covers } = starLookOf(context);
+    const { stars, covers, horror } = starLookOf(context);
     const random = starRandom(context, `landing ${level}`);
     const middle = context.size / 2;
     const at = floor.well.along[1] + 0.75;
     const turns = frame.facingAlong(1);
+    if (horror) {
+        stageLanding(context, random, horror, {
+            position: frame.point(at + 0.3, middle + random.range(-1, 1)),
+            // Turned to whoever comes up.
+            turns: frame.facingAlong(-1),
+            elevation: level,
+            decay: 'whole',
+        });
+        return;
+    }
     if (stars === 1) {
         if (random.chance(0.75))
             leaveInCorridor(context, random, {

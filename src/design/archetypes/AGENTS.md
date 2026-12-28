@@ -1164,6 +1164,10 @@ What the hotel's rooms share by its stars is in `hotelStarKit.ts`: draw a hotel'
 `numberEdgeDoor`, and tile a bathroom with `tileBathroom` (`hotelStayKit.ts`), which gives back what its fittings are of. The washroom of
 the curated world keeps its black marble whatever its stars, since whoever stands in its glass has to show against it.
 
+In a wing of one star `starLookOf(context).horror` names what is wrong with it, and `hotelHorrorKit.ts` stages that. A new room of the
+hotel with a corridor calls `stageCorridor`, or `stagePlan` for a floor plan, once its doors are hung, on a stream of
+its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each room that stages one, so add the room there.
+
 **And five decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
 
 - **Flooded deck**: the bottom one, three of the same car side by side under green water, their headlamps on, and no other light;

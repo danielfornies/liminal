@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { leftDoor, type RoomDoorLook } from '../../construction/elements/doors';
-import { addTubeLight, type FixtureState } from '../../construction/elements/lighting';
+import { addBulb, addTubeLight, type FixtureState } from '../../construction/elements/lighting';
 import { addRoomNumber, starsOf } from '../../construction/elements/roomNumbers';
 import { type FloorPlan, planWallHalf, spaces } from '../../construction/floorPlan';
 import { addTrashBags } from '../../construction/props/cityProps';
@@ -12,6 +12,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Door } from '../../types/doors';
 import type { Axis, PropPlacement, Vec2 } from '../../types/geometry';
+import { hotelHorrorConfig, hotelHorrorOf } from '../hotelHorrors';
 import type { HotelStars } from '../hotelStars';
 import { type CellularRoom, interiorWallHalfThickness } from './recipes';
 
@@ -84,16 +85,20 @@ const doorWoods: readonly MaterialKey[] = [
     'hotelDoorTeak',
     'hotelDoorWalnut',
     'hotelDoorWalnut',
+    'hotelDoorScabbed',
+    'hotelDoorScorched',
 ];
 
-/** What the hotel round a room can afford, and how its doors are made. */
+/** What the hotel round a room can afford, how its doors are made, and what is wrong with it (`design/hotelHorrors.ts`). */
 export const starLookOf = (context: ChunkContext) => {
     const stars = starsOf(context);
     const door = {
         style: 'panel',
         paint: context.info.record.zone === 'hotel' ? doorWoods[context.info.record.finish ?? 0] : 'woodPanel',
     } as const satisfies Pick<Door, 'style' | 'paint'>;
-    return { ...starLooks[stars], stars, door };
+    const horror = hotelHorrorOf(context.info);
+    const { lamps, doors } = horror ? hotelHorrorConfig.looks[horror] : starLooks[stars];
+    return { ...starLooks[stars], lamps, doors, stars, door, horror };
 };
 
 /** What a bathroom is done out in, its walls tiled as high as `top`, and what its fittings are. */
@@ -140,7 +145,7 @@ export const bathLookOf = (context: ChunkContext): BathLook => {
 export const starRandom = ({ info }: ChunkContext, salt: string): SeededRandom =>
     new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'hotel stars', salt));
 
-/** A ceiling lamp of a hotel: a bare tube along `axis` in the worst, a brass dish in the rest. */
+/** A ceiling lamp of a hotel: a bare tube along `axis` in the worst, or a bare red bulb, and a brass dish in the rest. */
 export const addHotelLamp = (
     context: ChunkContext,
     point: Vec2,
@@ -148,8 +153,11 @@ export const addHotelLamp = (
     state: FixtureState,
     candela = 6,
 ): void => {
-    const { stars, brightness } = starLookOf(context);
-    if (stars === 1) addTubeLight(context, point, axis, state);
+    const { stars, brightness, horror } = starLookOf(context);
+    if (horror === 'redLit') {
+        const top = context.ceilingHeight;
+        addBulb(context, [point[0], top - 0.62, point[1]], { material: 'signalRed', state, candela: 7, cableTop: top });
+    } else if (stars === 1) addTubeLight(context, point, axis, state);
     else if (state !== 'dead')
         addFlushLight(context, point, candela * brightness * (state === 'flickering' ? 0.65 : 1));
     else if (stars === 2) addFlushLight(context, point, 0);
@@ -157,8 +165,10 @@ export const addHotelLamp = (
 
 /** A guest room's door as it is found: in the best hotels nearly always shut, in the worst often not. */
 export const starDoor = (context: ChunkContext, random: SeededRandom): RoomDoorLook => {
-    const { door, doors } = starLookOf(context);
-    return { ...leftDoor(random, door.style, doors), paint: door.paint };
+    const { door, doors, horror } = starLookOf(context);
+    const look = { ...leftDoor(random, door.style, doors), paint: door.paint };
+    // All of them, by exactly as much.
+    return horror === 'audience' ? { ...look, initial: 0.16 } : look;
 };
 
 /** How far past a doorway's casing the middle of its number hangs. */

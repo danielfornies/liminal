@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitWindow } from '../../construction/elements/backlit';
 import { hangRoomDoor, leftDoor, type RoomDoorLook, type RoomDoorway } from '../../construction/elements/doors';
 import { addCurtains } from '../../construction/elements/fittings';
+import { addBulb } from '../../construction/elements/lighting';
 import { type FloorPlan, type PlanRoom, planWallHalf, roomCentre } from '../../construction/floorPlan';
 import { addBed, addChandelier, addFlushLight, addGiltChair, addLampTable } from '../../construction/props/grandProps';
 import { addBasin, addBathtub, addMinibar, addToilet, type BathFittings } from '../../construction/props/guestProps';
@@ -12,8 +13,10 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
+import { hotelHorrorConfig } from '../hotelHorrors';
 import { worldConfig } from '../worldConfig';
-import { bathLookOf, starLookOf, starRandom } from './hotelStarKit';
+import { stageRoom } from './hotelHorrorKit';
+import { bathLookOf, starDoor, starLookOf, starRandom } from './hotelStarKit';
 import { doorApproaches, doorSidesOf, roomShape } from './planRecipes';
 import { askew, nudged, turnsToward } from './recipes';
 
@@ -142,10 +145,12 @@ export const clearFloorOf = (context: ChunkContext, rect: Rect): Rect => {
 };
 
 /** A door left open, ajar or shut: mostly standing open, as a guest left it. */
-export const guestRoomLook = (context: ChunkContext): RoomDoorLook => ({
-    ...leftDoor(context.random, 'panel', { shut: 1, ajar: 3, open: 6 }),
-    paint: starLookOf(context).door.paint,
-});
+export const guestRoomLook = (context: ChunkContext): RoomDoorLook => {
+    const { door, horror } = starLookOf(context);
+    if (horror) return starDoor(context, context.random);
+
+    return { ...leftDoor(context.random, 'panel', { shut: 1, ajar: 3, open: 6 }), paint: door.paint };
+};
 
 /**
  * Skins the faces of `clear`'s walls up to `top` in `material`, leaving a gap where each of `gaps` is: a
@@ -206,7 +211,8 @@ export const skinWalls = (
 
 /**
  * Tiles a bathroom's floor and its walls, but for `gaps`, as the hotel's stars run to (`bathLookOf`). Returns its fittings:
- * in the worst, the glass is as often broken as not.
+ * in the worst the glass is as often broken as not, and in the wings where something is wrong it may be covered, the
+ * curtain drawn, and the bath full of black water.
  */
 export const tileBathroom = (
     context: ChunkContext,
@@ -216,14 +222,23 @@ export const tileBathroom = (
     const { floor, wall, top, fittings } = bathLookOf(context);
     context.mesh.level(floor, clear, 0.006);
     skinWalls(context, clear, wall, top, gaps);
-    const isBroken =
-        starLookOf(context).stars === 1 &&
-        starRandom(context, `glass ${clear.x0.toFixed(1)},${clear.z0.toFixed(1)}`).chance(0.5);
-    return isBroken ? { ...fittings, isGlassBroken: true } : fittings;
+    const { stars, horror } = starLookOf(context);
+    if (stars !== 1) return fittings;
+
+    const random = starRandom(context, `glass ${clear.x0.toFixed(1)},${clear.z0.toFixed(1)}`);
+    if (!horror) return random.chance(0.5) ? { ...fittings, glass: 'broken' } : fittings;
+
+    const glass = random.pick(['broken', 'broken', 'covered', 'covered', undefined] as const);
+    return {
+        ...fittings,
+        ...(glass ? { glass } : {}),
+        isCurtainDrawn: random.chance(hotelHorrorConfig.drawnCurtains),
+        ...(random.chance(hotelHorrorConfig.blackBaths) ? { bathWater: 'puddle' as const } : {}),
+    };
 };
 
 /** The bath of a room: a tiled bathroom walled off in a front corner, the door hung once the room is furnished. */
-type Ensuite = { frame: StayFrame; doorway: RoomDoorway; wall: number; middle: Vec2 };
+type Ensuite = { frame: StayFrame; doorway: RoomDoorway; wall: number; middle: Vec2; isStaged: boolean };
 
 /** Clear floor of the bathroom, across and in from the front corner, in metres. */
 const bathSize: Vec2 = [1.78, 2.28];
@@ -278,7 +293,13 @@ const addEnsuite = (context: ChunkContext, site: StaySite): Ensuite | null => {
         addBathtub(context, against, 1.6, random.chance(0.5), fittings);
         addToilet(context, { position: bath.point(0, 1.35), turns: bath.turns(1, 0) }, fittings);
         addBasin(context, { position: bath.point(1.2, into), turns: bath.turns(0, -1) }, undefined, fittings);
-        return { frame, doorway, wall: wall.into + half, middle: rectCenter(bathroom) };
+        return {
+            frame,
+            doorway,
+            wall: wall.into + half,
+            middle: rectCenter(bathroom),
+            isStaged: Boolean(fittings.isCurtainDrawn || fittings.bathWater),
+        };
     }
     return null;
 };
@@ -387,8 +408,20 @@ export const furnishStay = (context: ChunkContext, site: StaySite, options: Stay
         addFlushLight(context, ensuite.middle, 6);
         lights++;
     }
+    // Something has been left in the bath, and the light on over it.
+    if (ensuite?.isStaged && options.lights > 0) {
+        const [x, z] = ensuite.middle;
+        const top = context.ceilingHeight;
+        const material = starLookOf(context).horror === 'redLit' ? 'signalRed' : 'bulbWarm';
+        addBulb(context, [x, top - 0.55, z], { material, state: 'flickering', candela: 3, cableTop: top });
+        lights++;
+    }
     if (options.windows && addGuestWindow(context, frame, deskAt)) lights++;
     lights += makeBed(context, frame, bedWall, centre, avoid, options.lights - lights);
+    const { horror } = starLookOf(context);
+    const stage = starRandom(context, `room ${site.clear.x0.toFixed(1)},${site.clear.z0.toFixed(1)}`);
+    if (horror && stage.chance(hotelHorrorConfig.stagedRooms))
+        lights += stageRoom(context, stage, horror, { frame, avoid, lights: options.lights - lights });
     const wardrobe = ensuite
         ? frame.against(context, 'end', ensuite.wall - 0.85, [1.2, 0.62], 0.3, avoid)
         : frame.against(context, facingBed, 1.7, [1.2, 0.62], 0.3, avoid);

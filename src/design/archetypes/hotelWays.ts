@@ -26,6 +26,7 @@ import { paintingSubjects } from '../artworks';
 import { hotelRunAt } from '../hotelRuns';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
+import { corridorOfRooms, staffDesk, stageCorridor, stageRing } from './hotelHorrorKit';
 import { addHotelLamp, leaveInCorridor, numberRooms, starDoor, starLookOf, starRandom } from './hotelStarKit';
 import { clearFloorOf, doorwayApproach, furnishStay, type Stay } from './hotelStayKit';
 import { addFacePanel } from './planRecipes';
@@ -179,7 +180,15 @@ const longCorridor: Archetype = {
         }
         for (const stay of stays) stay.hangDoors();
         numberRooms(context, rooms);
-        lineCorridor(context, rooms, frame.axis, corridor);
+        const { horror } = starLookOf(context);
+        if (horror)
+            stageCorridor(
+                context,
+                starRandom(context, 'horror'),
+                horror,
+                corridorOfRooms(frame, corridor, size, rooms, open),
+            );
+        else lineCorridor(context, rooms, frame.axis, corridor);
     },
 };
 
@@ -220,7 +229,7 @@ const endlessLobby: Archetype = {
     build: (context) => {
         const { size, info } = context;
         context.raiseCeiling(lobbyHeight);
-        const { stars, covers, trim, lamps } = starLookOf(context);
+        const { stars, covers, trim, lamps, horror } = starLookOf(context);
         const wing = wingRandom(info, 'endless lobby');
         const cover = wing.pick(covers);
         const rug = wing.pick(['velvet', 'hotelCarpet', 'fabricDark'] as const);
@@ -237,7 +246,9 @@ const endlessLobby: Archetype = {
                 if (!context.placement.claim(rectAround([x, z], 0.55))) continue;
                 addColumn(context, [x, z], { style: stars >= 4 ? 'round' : 'square', radius: 0.36, material: trim });
             }
-        conversation(context, [size / 2, size / 2], cover, rug, true);
+        const heart: Vec2 = [size / 2, size / 2];
+        if (!horror || !stageRing(context, starRandom(context, 'horror'), horror, heart))
+            conversation(context, heart, cover, rug, true);
         for (const at of [
             [size / 2, 1.9],
             [size / 2, size - 1.9],
@@ -251,10 +262,9 @@ const endlessLobby: Archetype = {
                 const state = fixtureState(states, lamps, context.blackoutAt([x, z]));
                 addHotelLamp(context, [x, z], 'x', state, 6);
             }
-        const middle: Vec2 = [size / 2, size / 2];
-        if (stars >= 3) addChandelier(context, middle, context.ceilingHeight - 1.6, stars >= 4 ? 0.7 : 0.5);
-        else addHotelLamp(context, middle, 'z', fixtureState(states, lamps), 9);
-        context.addSight(middle, 2, 'nostalgic');
+        if (stars >= 3) addChandelier(context, heart, context.ceilingHeight - 1.6, stars >= 4 ? 0.7 : 0.5);
+        else addHotelLamp(context, heart, 'z', fixtureState(states, lamps), 9);
+        context.addSight(heart, 2, 'nostalgic');
     },
 };
 
@@ -315,7 +325,7 @@ const grandReception: Archetype = {
     build: (context) => {
         context.standAlone();
         const { size } = context;
-        const { stars, trim, covers, lamps } = starLookOf(context);
+        const { stars, trim, covers, lamps, horror } = starLookOf(context);
         context.raiseCeiling(stars >= 3 ? 7.4 : 3.6);
         const side = deskSide(context);
         // The frame runs from the desk's wall into the room.
@@ -335,6 +345,8 @@ const grandReception: Archetype = {
                 { position: frame.point(3.7, middle), turns: frame.facingAlong(1), decay: 'whole' },
                 long,
             );
+            if (horror)
+                staffDesk(context, starRandom(context, 'horror'), frame.point(2.6, middle), frame.facingAlong(1));
         }
         const carpet = frame.rect([4.4, size - 0.4], [middle - 1.1, middle + 1.1]);
         if (stars >= 3) {
