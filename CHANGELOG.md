@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, taking its pulse
+
+This applies to every dream, including the one you are in.
+
+- The dream used to do the same amount of work behind each picture whatever it was dreamt on. It now watches how long your machine takes, and does only what there is time for. On a slow one the far rooms arrive a little later. You will not have been looking.
+- Where the pictures themselves come late, they are drawn a little smaller. On a phone that keeps up for a while without effort, the next dream is a little sharper. Nobody tells it what phone it is.
+- The air and the lamplight ahead of you were worked out in one go, and the dream held its breath while it did so. It now takes smaller breaths.
+
 ## 28 December 2026, knowing the way
 
 This applies to every dream, including the one you are in. The rooms are the ones you know.
