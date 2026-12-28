@@ -150,6 +150,8 @@ const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
                 water: spot.water + elevation,
                 lamps: spot.lamps + elevation,
             };
+        case 'lava':
+            return { ...spot, rect: offsetRect(spot.rect, origin), surface: spot.surface + elevation };
         case 'window':
             return { ...spot, window: { ...spot.window, base: liftPoint(spot.window.base, origin, elevation) } };
     }
@@ -160,6 +162,7 @@ const middleOfSpot = (spot: Spot): Vec2 => {
     switch (spot.kind) {
         case 'shaft':
         case 'pool':
+        case 'lava':
             return rectCenter(spot.rect);
         case 'fan':
             return [spot.center[0], spot.center[2]];
@@ -1646,6 +1649,17 @@ export class ChunkContext {
             water: worldConfig.waterLevel + lift,
             lamps: lamps + lift,
             ...light,
+            candela: this.moodLit(light.candela),
+        });
+    }
+
+    /** The light a pool of lava filling `rect` up to `surface` throws on the rock round it; see {@link Spot}. */
+    addLavaLight(rect: Rect, surface: number, light: { color: number; candela: number }): void {
+        this.spots.push({
+            kind: 'lava',
+            rect: this.mesh.toChunkRect(rect),
+            surface: surface + this.lift,
+            color: light.color,
             candela: this.moodLit(light.candela),
         });
     }

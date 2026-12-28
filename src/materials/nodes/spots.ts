@@ -39,6 +39,7 @@ import { type SharedUniforms, spotCount, spotGround } from '../sharedUniforms';
 import { lightFieldLevel, sampleLightField } from './air';
 import { causticPattern } from './caustics';
 import { fanOpening } from './fan';
+import { lavaSwell } from './lava';
 import { namedLoop } from './namedLoop';
 import { nodeOf } from './nodeOf';
 import { glassPanes, throughWindow, windowOpen } from './stainedLight';
@@ -480,6 +481,51 @@ const spotPool = (
         return result;
     })();
 
+/**
+ * The light of a pool of lava `rect` standing at `surface`, on whatever hangs over it or stands round it. Each point is
+ * lit most by the lava nearest below it, hotter and yellower where that wells up and a dull red where it has crusted
+ * over, so slow patches of light drag themselves over the rock. High above the pool they run together.
+ */
+const spotLava = (
+    shared: SharedUniforms,
+    rect: Node<'vec4'>,
+    surface: Node<'float'>,
+    light: Node<'vec3'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'vec3'> =>
+    Fn(() => {
+        const result = vec3(0).toVar();
+        const lift = position.y.sub(surface).toVar();
+        const nearest = clamp(position.xz, rect.xy, rect.zw).toVar();
+        const from = vec3(nearest.x, surface, nearest.y).toVar();
+        const toLava = from.sub(position).toVar();
+        const range = length(toLava).add(1e-3).toVar();
+        If(lift.greaterThan(0).and(range.lessThanEqual(poolThrow)), () => {
+            const facing = dot(normal, toLava.div(range))
+                .mul(0.85)
+                .add(0.15)
+                .max(0)
+                .mul(smoothstep(0, 0.5, lift.div(range)));
+            const size = rect.zw.sub(rect.xy);
+            const area = size.x.mul(size.y).toVar();
+            const view = area.div(area.add(range.mul(range).mul(3.1416)));
+            const fade = smoothstep(8, poolThrow, range).oneMinus();
+            const level = facing.mul(view).mul(fade).toVar();
+            If(max(light.r, max(light.g, light.b)).mul(level).greaterThan(leastThrown), () => {
+                level.mulAssign(spotReach(shared, from, position, normal, 0.2, 40));
+                // The higher up a wall, the further out over the lava the light on it comes from.
+                const away = nearest.sub(position.xz);
+                const out = away.div(max(length(away), 0.3)).mul(lift.mul(0.55));
+                const swell = lavaSwell(clamp(nearest.add(out), rect.xy, rect.zw), shared.u_time);
+                const heat = mix(0.5, swell, smoothstep(4, 12, range).oneMinus()).toVar();
+                const tint = mix(vec3(0.8, 0.45, 0.3), vec3(1.15, 1.5, 1.7), heat);
+                result.assign(light.mul(tint).mul(level).mul(heat.mul(heat).mul(2.7).add(0.1)));
+            });
+        });
+        return result;
+    })();
+
 /** What the spots near the player give a surface (see `SpotLights`), gathered by {@link gatherSpots}. */
 export type SpotLight = {
     /** Light every kind but the fans gives, to be added to the irradiance before the fans' shade. */
@@ -516,7 +562,7 @@ const spotsOver = (shared: SharedUniforms, position: Node<'vec2'>): Node<'uint'>
 /**
  * The light of the spots near the player on a surface at world `position` facing world `normal`
  * (`surfaceNormal` without its bumps), four vectors a spot as `SpotLights` packs them: the third holds its
- * colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, 5 window, below 0 off).
+ * colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, 5 window, 6 lava, below 0 off).
  * `rainGloss` is how much rain has left the surface a mirror: the hooded lamps glint in it.
  */
 export const gatherSpots = (
@@ -569,6 +615,9 @@ export const gatherSpots = (
             })
             .ElseIf(light.w.lessThan(4.5), () => {
                 irradiance.addAssign(light.rgb.mul(spotFlood(shared, first, second, third, position, normal)));
+            })
+            .ElseIf(light.w.greaterThan(5.5), () => {
+                irradiance.addAssign(spotLava(shared, first, second.x, light.rgb, position, normal));
             })
             .Else(() => {
                 irradiance.addAssign(light.rgb.mul(spotWindow(shared, first, second, third, position, normal)));

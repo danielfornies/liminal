@@ -22,12 +22,11 @@ import {
     addWallFire,
     damnedPoses,
 } from '../../construction/props/hellProps';
-import { addBoulder, addPlankBridge, addRockBlob, addStalactite } from '../../construction/props/rockProps';
+import { addBoulder, addLavaToe, addPlankBridge, addRockBlob, addStalactite } from '../../construction/props/rockProps';
 import { boundsOf } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import { expandRect, rectAround, rectCorners } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
-import type { LightBehavior } from '../../types/lights';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import {
@@ -40,6 +39,7 @@ import {
     crackInset,
     crackPlace,
     edgeFacing,
+    floorOf,
     headingAt,
     hollow,
     hubOf,
@@ -48,6 +48,7 @@ import {
     scree,
     waysToBridge,
 } from './cave';
+import { layRound } from './openCabins';
 import { type AxisFrame, layTrails, randomTurns, type Trail } from './recipes';
 
 /**
@@ -55,8 +56,6 @@ import { type AxisFrame, layTrails, randomTurns, type Trail } from './recipes';
  * and close, now and then opening into a hall where lava glows on every side. It is lit by lava and by fires
  * no one tends; chains hang from the roof, the damned writhe in black stone, and the way goes down.
  */
-
-const fire = { kind: 'fire' } as const satisfies LightBehavior;
 
 /** The colour of lava's light. */
 const lavaLight = 0xff5a14;
@@ -66,7 +65,10 @@ const rugged = { close: 1.35, open: 2 } as const;
 
 /** Hollows a hot room out of the rock round `spaces`, folded `fold` hard. */
 export const carve = (context: ChunkContext, spaces: readonly CaveSpace[], fold: keyof typeof rugged = 'open'): Cave =>
-    hollow(context, spaces, rugged[fold]);
+    hollow(context, spaces, { rugged: rugged[fold], grain: 'molten' });
+
+/** How strongly a pool of lava lights the rock right over it. */
+const lavaThrow = 4.5;
 
 /** How far below the floor lava stands in a pool: brim-full, a hand under its rim of basalt. */
 const brimMeters = 0.2;
@@ -152,7 +154,7 @@ const hangSpikes = (context: ChunkContext, cave: Cave, count: number): void => {
         const top = cave.roofAt(at);
         const length = Math.min(random.range(0.8, 4), (top ?? 0) - 2.3);
         if (top !== undefined && length > 0.2)
-            addStalactite(context, at, top + 0.2, length, random.range(0.12, 0.4), 'hellBasalt');
+            addStalactite(context, at, top, length, random.range(0.12, 0.4), 'hellBasalt', cave.roofAt);
     }
 };
 
@@ -191,7 +193,22 @@ const ordeals: Record<Ordeal, (context: ChunkContext, cave: Cave, trails: readon
     bare: () => undefined,
 };
 
-/** A fire bolted to the rock at each mouth, a little scree, and the one {@link Ordeal} of the stretch or of the room. */
+/** Tongues of lava that crept out from the foot of the rock and set, up to `count` where nothing stands on the floor. */
+const creptLava = (context: ChunkContext, cave: Cave, count: number): void => {
+    const { random } = context;
+    for (const { position, normal } of cave.wallSpots(count, [0.2, 0.4])) {
+        const level = Math.hypot(normal[0], normal[2]) || 1;
+        const out: Vec2 = [normal[0] / level, normal[2] / level];
+        const from: Vec2 = [position[0], position[2]];
+        const reach = random.range(0.8, 1.9);
+        const middle: Vec2 = [from[0] + out[0] * reach * 0.5, from[1] + out[1] * reach * 0.5];
+        const room = rectAround(middle, reach * 0.42);
+        if (context.isUnoccupied(room) && context.clearOfStairs(room))
+            addLavaToe(context, from, out, reach, floorOf(context) === 'hellAsh' ? 'hellBasaltRed' : 'hellBasalt');
+    }
+};
+
+/** A fire bolted to the rock at each mouth, lava that crept from its foot and set, a little scree, and the one {@link Ordeal} of the stretch or of the room. */
 export const dressRock = (
     context: ChunkContext,
     cave: Cave,
@@ -199,6 +216,7 @@ export const dressRock = (
     dressing: Dressing = {},
 ): void => {
     mouthLamps(context, cave, trails, (spot) => addWallFire(context, spot, !dressing.dimMouths));
+    creptLava(context, cave, 7);
     scree(context, cave, 5);
     const ordeal = dressing.ordeal ?? wingRandom(context.info, 'ordeal').weighted(ordealOdds);
     ordeals[ordeal](context, cave, trails);
@@ -252,6 +270,27 @@ const lavaPoolIn = (context: ChunkContext, radii: Vec2, inset: number): Vec2[] |
     return undefined;
 };
 
+/**
+ * A lake of lava `radii` across in the middle of the chunk, the ways running round it to meet on its bank at `hub`,
+ * where nothing is built in the middle.
+ */
+const lavaLakeAmid = (
+    context: ChunkContext,
+    radii: Vec2,
+): { outline: Vec2[]; hub: Vec2; trails: Trail[] } | undefined => {
+    const { random, size, placement } = context;
+    const center: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+    const outline = ragged(context, center, radii, { turn: random.pick([0, Math.PI / 2]) + random.range(-0.3, 0.3) });
+    const bounds = boundsOf(outline);
+    if (!context.isClear(expandRect(bounds, 2.4))) return undefined;
+
+    placement.reserve(expandRect(bounds, 0.45));
+    const hub: Vec2 = [center[0], random.chance(0.5) ? bounds.z1 + 1.5 : bounds.z0 - 1.5];
+    const trails = layRound(context, hub, expandRect(bounds, 1.1));
+    sinkLava(context, outline, 1.6);
+    return { outline, hub, trails };
+};
+
 /** The lip of rock left standing round lava, knee-high so that no one steps in. */
 const rim = { style: 'rock', material: 'hellBasalt', height: 0.8 } as const satisfies GuardOptions;
 
@@ -264,6 +303,7 @@ const sinkLava = (context: ChunkContext, outline: readonly Vec2[], depth: number
         water: 'lava',
         surface: -brimMeters,
     });
+    context.addLavaLight(boundsOf(outline), -brimMeters, { color: lavaLight, candela: lavaThrow });
     addPathGuard(context, outline, 0, { closed: true, ...rim });
 };
 
@@ -284,9 +324,17 @@ const hangChains = (context: ChunkContext, cave: Cave, count: number): void => {
     }
 };
 
-/** A flickering red light at each of `at`: the glow of lava on the roof, the lips and the way across. */
+/**
+ * A red light at each of `at`, the glow of lava on the lips and the way across. Each swells and sinks slowly, in a time of
+ * its own: lava is too thick to flicker.
+ */
 export const glowOver = (context: ChunkContext, at: readonly Vec3[], candela: number): void => {
-    for (const [x, y, z] of at) context.addLight([x, y, z], { color: lavaLight, candela, behavior: fire });
+    for (const [index, [x, y, z]] of at.entries())
+        context.addLight([x, y, z], {
+            color: lavaLight,
+            candela,
+            behavior: { kind: 'pulse', periodSeconds: 11 + index * 3.7, minimum: 0.65 },
+        });
 };
 
 /** A point in the chunk at least `inset` from its edges. */
@@ -409,6 +457,7 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, 
             water: 'lava',
             ...(deep ? {} : { surface: -brimMeters }),
         });
+        if (!deep) context.addLavaLight(boundsOf(outline), -brimMeters, { color: lavaLight, candela: lavaThrow });
         addPathGuard(context, outline, 0, { closed: true, ...rim, gaps });
         const [from, to] = [frame.point(bridgeAt, across - 1), frame.point(bridgeAt, across + width + 1)];
         if (bridge === 'iron') {
@@ -429,7 +478,7 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, 
                 const [x, z] = frame.point(span[0] + share * (span[1] - span[0]), across + width / 2);
                 return [x, 0.8, z];
             }),
-            deep ? 30 : 34,
+            deep ? 30 : 2.5,
         );
         if (deep)
             glowOver(
@@ -493,23 +542,25 @@ const lavaLake: Archetype = {
         const { random } = context;
         const roof = random.range(4, 5.6);
         context.raiseCeiling(roof + 1.2);
-        const hub = hubOf(context, 2);
-        const trails = layTrails(context, hub, 0.9);
+        const radii: Vec2 = [random.range(3.4, 4.1), random.range(2.4, 3)];
+        const lake = lavaLakeAmid(context, radii);
+        const hub = lake?.hub ?? hubOf(context, 2);
+        const trails = lake?.trails ?? layTrails(context, hub, 0.9);
         const kept: Keepout[] = [];
-        const outline = lavaPoolIn(context, [random.range(3.6, 4.6), random.range(2.6, 3.4)], 2.2);
+        const outline = lake?.outline ?? lavaPoolIn(context, radii, 2.2);
         if (outline) {
             const bounds = boundsOf(outline);
             const center: Vec2 = [(bounds.x0 + bounds.x1) / 2, (bounds.z0 + bounds.z1) / 2];
-            const radii: Vec2 = [(bounds.x1 - bounds.x0) / 2, (bounds.z1 - bounds.z0) / 2];
-            kept.push(rectKeepout(bounds, 0.8));
+            const half: Vec2 = [(bounds.x1 - bounds.x0) / 2, (bounds.z1 - bounds.z0) / 2];
+            kept.push(rectKeepout(bounds, lake ? 1.7 : 0.8));
             for (let islet = random.integer(2, 4); islet > 0; islet--) {
                 const reach = random.range(0.4, 0.8);
                 addRockBlob(
                     context,
                     [
-                        center[0] + random.range(-radii[0], radii[0]) * 0.45,
+                        center[0] + random.range(-half[0], half[0]) * 0.45,
                         -0.5,
-                        center[1] + random.range(-radii[1], radii[1]) * 0.45,
+                        center[1] + random.range(-half[1], half[1]) * 0.45,
                     ],
                     [reach, 0.55, reach * 0.8],
                     'hellBasalt',
@@ -517,8 +568,8 @@ const lavaLake: Archetype = {
             }
             glowOver(
                 context,
-                [-0.45, 0, 0.45].map((share): Vec3 => [center[0] + share * radii[0], 1, center[1]]),
-                34,
+                [-0.45, 0, 0.45].map((share): Vec3 => [center[0] + share * half[0], 1, center[1]]),
+                2.5,
             );
         }
         const cave = carve(context, [
@@ -551,21 +602,46 @@ const alongRock = (
 const longestLeap = 0.7;
 const leapOf = (from: Vec3, to: Vec3): number => Math.hypot(to[0] - from[0], to[2] - from[2]);
 
+/** Where across a sheet of falling lava its corners lie, from edge to edge. */
+const sheetParts = [-1, -0.7, -0.35, 0, 0.35, 0.7, 1] as const;
+
+/** How far below its spring a sheet of lava has spread to its full width, in metres. */
+const springMeters = 1.5;
+
 /**
- * Lava falling down the rock of `cave` behind `spot` from `to` above the floor to `from`, a sheet `half` as wide at its
- * foot and wider the higher it is, wrapped round every bulge.
+ * Lava falling down the rock of `cave` behind `spot` from `to` above the floor to `from`, `half` as wide at its foot and
+ * wider the higher it is. It wells out of a crack at its top, hangs thick in the middle, its edges wandering, and wraps
+ * round every bulge.
  */
 const fallLava = (context: ChunkContext, cave: Cave, spot: RockSpot, [from, to]: Vec2, half: number): void => {
     const { out, at } = alongRock(cave, spot);
-    const rowAt = (height: number) =>
-        [-1, -0.5, 0, 0.5, 1].map((part) => at(height, part * (half + Math.max(height, 0) * 0.045)));
+    const heights = [from];
+    for (let height = 0.2; height < to; height += 0.3) heights.push(height);
+    // Where the rock juts out over it, the lava springs from beneath.
+    const middles = heights.map((height) => at(height, 0));
+    const broken = middles.findIndex((middle, index) => {
+        const below = middles[index - 1];
+        return !middle || (!!below && leapOf(below, middle) > longestLeap);
+    });
+    const rows = broken < 0 ? heights : heights.slice(0, broken);
+    const spring = rows[rows.length - 1] ?? from;
+    const phase = spot.position[0] * 5 + spot.position[2] * 3;
+    const rowAt = (height: number) => {
+        const spread = 0.12 + 0.88 * Math.sqrt(clamp((spring - height) / springMeters, 0, 1));
+        const wide = (half + Math.max(height, 0) * 0.045) * spread;
+        return sheetParts.map((part) => {
+            const edge = 1 + 0.22 * Math.sin(height * 2.7 + part * 2 + phase) * Math.abs(part);
+            const point = at(height, part * wide * edge);
+            const thick = 0.16 * (1 - part * part) * spread;
+            return point && ([point[0] + out[0] * thick, point[1], point[2] + out[1] * thick] satisfies Vec3);
+        });
+    };
     let below = rowAt(from);
-    for (let height = 0.2; height < to; height += 0.4) {
+    for (const height of rows.slice(1)) {
         const above = rowAt(height);
         for (let column = 0; column + 1 < above.length; column++) {
             const [a, b, c, d] = [below[column], below[column + 1], above[column + 1], above[column]];
-            // Where the rock juts out over it, the lava springs from beneath.
-            if (!a || !b || !c || !d || leapOf(a, d) > longestLeap || leapOf(b, c) > longestLeap) return;
+            if (!a || !b || !c || !d || leapOf(a, d) > longestLeap || leapOf(b, c) > longestLeap) continue;
 
             context.mesh.quad('lavaFall', [a, b, c, d], [out[0], 0, out[1]]);
         }
@@ -630,8 +706,8 @@ const pourLava = (context: ChunkContext, cave: Cave, roof: number, scale = 1): b
             outline.map(([x, z]): Vec2 => [inside(x), inside(z)]),
             1.8,
         );
-        glowOver(context, [[center[0] + ux * 0.8, 2.2, center[1] + uz * 0.8]], 45);
-        glowOver(context, [[center[0], 0.8, center[1]]], 28);
+        glowOver(context, [[center[0] + ux * 0.8, 2.2, center[1] + uz * 0.8]], 11);
+        glowOver(context, [[center[0], 0.8, center[1]]], 4);
         fallLava(context, cave, spot, [-brimMeters, roof - 1], 0.7 * scale);
         return true;
     }

@@ -9,16 +9,48 @@ const ashSurface = () => photoGroundTexture({ seed: 9705, color: hex('#2e2a29'),
 
 const textures = {
     basalt: laidAt([3.2, 3.2], (meters) =>
-        caveRockTexture({ seed: 9701, color: hex('#2b2a2d'), stain: hex('#4a2418'), wetness: 0.15, pits: 0.9, meters }),
+        caveRockTexture({
+            seed: 9701,
+            color: hex('#2b2a2d'),
+            stain: hex('#4a2418'),
+            wetness: 0.15,
+            pits: 0.9,
+            ropes: 1,
+            meters,
+        }),
     ),
     basaltRed: laidAt([3.2, 3.2], (meters) =>
-        caveRockTexture({ seed: 9702, color: hex('#4a2a22'), stain: hex('#1e1210'), wetness: 0.1, pits: 0.7, meters }),
+        caveRockTexture({
+            seed: 9702,
+            color: hex('#38211c'),
+            stain: hex('#1e1210'),
+            wetness: 0.1,
+            pits: 0.7,
+            ropes: 1,
+            meters,
+        }),
     ),
     sulphur: laidAt([3.2, 3.2], (meters) =>
-        caveRockTexture({ seed: 9703, color: hex('#7a6a2a'), stain: hex('#3a2a14'), wetness: 0.05, pits: 0.5, meters }),
+        caveRockTexture({
+            seed: 9703,
+            color: hex('#5c5126'),
+            stain: hex('#3a2a14'),
+            wetness: 0.05,
+            pits: 0.5,
+            ropes: 0.7,
+            meters,
+        }),
     ),
     floor: laidAt([2.6, 2.6], (meters) =>
-        caveRockTexture({ seed: 9704, color: hex('#1a1514'), stain: hex('#3a1408'), wetness: 0.04, pits: 1, meters }),
+        caveRockTexture({
+            seed: 9704,
+            color: hex('#1a1514'),
+            stain: hex('#3a1408'),
+            wetness: 0.04,
+            pits: 1,
+            ropes: 0.8,
+            meters,
+        }),
     ),
 };
 
@@ -108,9 +140,9 @@ export const infernalMaterials = {
         },
     },
     /** Lava creeping along a channel: molten veins in a dark crust, drifting. */
-    lava: { kind: 'emissive', color: '#ff5a14', luminance: 4.4, lava: 'pool' },
+    lava: { kind: 'emissive', color: '#ff5a14', luminance: 1.7, lava: 'pool' },
     /** Lava pouring down a wall. */
-    lavaFall: { kind: 'emissive', color: '#ff6a1a', luminance: 5, lava: 'fall' },
+    lavaFall: { kind: 'emissive', color: '#ff6a1a', luminance: 1.8, lava: 'fall' },
     /** Lava lying in the dark beside a way, crusted over and burning low, and the rills that feed it. */
     lavaBank: { kind: 'emissive', color: '#e8400c', luminance: 1.5, lava: 'pool' },
     lavaRill: { kind: 'emissive', color: '#f04c10', luminance: 2.2, lava: 'fall' },

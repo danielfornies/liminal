@@ -783,8 +783,11 @@ waterfall to a crag and opens a window of ice in the floor. Snow lying on everyt
 Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 
 - The air of a cave is one distance field of chambers, passages, clearings over stairs and chimneys,
-  roughened by noise laid out in world space. Up the walls the rock steps back bed by bed in low ledges
-  (`bedMeters`), level across chunk borders, so a lamp's light picks out its layers.
+  roughened by noise laid out in world space (`elements/rockRelief.ts`). A cave's rock is `broken`: split along its joints
+  into blocks, cut by gullies, stepped bed by bed in low ledges, teats hanging from its roof. Hell's is `molten`: sagged in
+  folds, run in runnels, blown with blisters and split where it shrank.
+- **The relief only cuts rock back below head height**, but for slow swells, so the ways stay as wide as they were laid.
+  Along the seams it is the same whatever the grain, since a cave and a hall of hell may share a mouth.
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
 - However narrow a cave's door, a body fits through it: the grid that stops bodies at the rock leaves the
@@ -801,6 +804,11 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   is carved, each piece is built as it would be.
 - A carved cave hands back `roofAt`, `wallSpots` and `wallAt`, the rock's surface straight behind a spot at
   another height, which a sheet of lava pouring down a wall follows.
+- Growths hang from every roof in clusters (`hangGrowths` in `cave.ts`) and stand at the foot of the walls (`growAtFoot`), cut
+  from the room's own wet rock. `drawGrowth` in `props/rockProps.ts` seats a root on the uneven roof through `roofAt`. In hell
+  they are blunt, bent and ringed, and tongues of set lava creep from the walls (`addLavaToe`).
+- A pool with `tubes` (`addRockPool`) burns from under its water, its ripples running over the rock overhead. A stretch of
+  caves keeps to one colour of tube (`litPool` in `cave.ts`).
 - Hell's rock is carved the same way, and its lava lies brim-full in a fissure (`addFissure` with the `lava`
   material and a `surface` just below the floor) whose lip is a rim of rock that no one steps over, broken
   only where a bridge meets it. Its fires little and great, chains, cages, bones, thorns, cracks and rills of

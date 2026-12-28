@@ -265,6 +265,7 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     sewerWater: 'water',
     amberWater: 'water',
     caveWater: 'water',
+    caveWaterLit: 'water',
     canyonWater: 'water',
     puddle: 'water',
 };

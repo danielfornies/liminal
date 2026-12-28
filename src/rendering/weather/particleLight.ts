@@ -53,7 +53,7 @@ const workLampOnMote = (shared: SharedUniforms, position: Node<'vec3'>, spot: Pa
     return received;
 };
 
-/** A lit pool `first` with water at `second.x`: its lamps glow up through the steam over it. */
+/** A lit pool `first` with water at `second.x`, or lava: it glows up through the steam or the ash over it. */
 const poolGlowOnMote = (position: Node<'vec3'>, spot: PackedSpot): Node<'vec3'> => {
     const { first, second, light } = spot;
     const above = position.y.sub(second.x);
@@ -141,9 +141,12 @@ const particleSpots = (shared: SharedUniforms, position: Node<'vec3'>): Node<'ve
                 light,
                 shape: shared.u_spots.element(base.add(3)),
             };
-            If(light.w.greaterThan(4.5), () => {
-                sum.addAssign(windowOnMote(shared, position, spot));
+            If(light.w.greaterThan(5.5), () => {
+                sum.addAssign(poolGlowOnMote(position, spot).mul(0.25));
             })
+                .ElseIf(light.w.greaterThan(4.5), () => {
+                    sum.addAssign(windowOnMote(shared, position, spot));
+                })
                 .ElseIf(light.w.greaterThan(3.5), () => {
                     sum.addAssign(workLampOnMote(shared, position, spot));
                 })

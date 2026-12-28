@@ -1,3 +1,4 @@
+import { worldConfig } from '../../design/worldConfig';
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { photoGroundTexture } from '../textures/groundTextures';
@@ -244,8 +245,19 @@ export const rockMaterials = {
     glowMoss: glow('#6fffd0', 0.9),
     /** A glow-worm on a cave's roof, blue as a star. */
     glowWorm: glow('#8fe6ff', 5),
-    /** A pool lit from under its water, where nothing should be alight. */
-    poolGlow: glow('#1f86c8', 0.9),
+    /** Tubes burning under the water of a cave's pool, where nothing should be alight: blue, aqua and green. */
+    poolGlow: glow('#2f8dff', 5),
+    poolGlowAqua: glow('#38dcec', 5),
+    poolGlowJade: glow('#3df0a4', 5),
+    /** A pool with light in it: clear to its bed. */
+    caveWaterLit: { kind: 'water', color: '#2fb3bd', clarity: 0.72, sky: '#1d2b30' },
+    /** The bed and rim of a pool with light in it, the ripples of the light playing on them. */
+    caveBedLit: {
+        kind: 'standard',
+        ...textures.caveRock,
+        normalScale: 1.4,
+        caustics: { waterLevel: worldConfig.waterLevel, intensity: 1.3 },
+    },
     /** The coloured glass of the floodlights in a cave once shown to visitors. */
     showRose: glow('#ff4f86', 5),
     showJade: glow('#3dffa6', 4),

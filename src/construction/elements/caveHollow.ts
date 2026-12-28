@@ -22,6 +22,7 @@ import {
 import { meshField } from '../sculpt/surfaceNets';
 import { edgeOpeningHeight } from '../walls';
 import type { Keepout } from './rock';
+import { type RockGrain, roughen } from './rockRelief';
 
 /**
  * Caves hollowed out of solid rock rather than walled with it. The air of a cave is a distance field:
@@ -57,8 +58,10 @@ export type CaveOptions = {
     materials: readonly MaterialKey[];
     /** Whether the room beyond an edge is hollowed out alike, so that a passage runs on into it. */
     joins: (neighbor: ChunkRecord) => boolean;
-    /** How hard the rock bulges and creases in from the seams: 1 as caves are, more for crags and folds. */
+    /** How hard the rock overhead bulges and creases in from the seams: 1 as caves are, more for crags and folds. */
     rugged?: number;
+    /** What shaped the rock; broken, if not said. */
+    grain?: RockGrain;
 };
 
 /** A spot on the rock: a point on its surface and the unit normal pointing out into the cave. */
@@ -88,6 +91,10 @@ type Mouth = {
     /** How far in from the edge, from beyond it. */
     depth: Vec2;
     radius: number;
+    /** The height of the floor it opens onto. */
+    floor: number;
+    /** Whether it is a gap in the rock rather than a doorway cut in it. */
+    wild: boolean;
 };
 
 const sides: readonly Side[] = ['n', 's', 'w', 'e'];
@@ -123,17 +130,35 @@ const edgePoint = (side: Side, along: number, depth: number, size: number): Vec2
     }
 };
 
-/** A box of air with rounded edges, as a mouth is: negative inside. */
-const mouthField = (mouth: Mouth, size: number): Field => {
-    const centre = [mouth.along, mouth.heights, mouth.depth].map(([low, high]) => (low + high) / 2);
-    const half = [mouth.along, mouth.heights, mouth.depth].map(([low, high]) => (high - low) / 2 - mouth.radius);
+/** How far above the floor of a mouth its roof begins to hang down ragged, and does so in full: over anyone's head. */
+const ragged: Vec2 = [2.3, 3.1];
+
+/** A box of air with rounded edges, as a mouth is, its roof ragged: negative inside. */
+const mouthField = (mouth: Mouth, size: number, [shiftX, shiftY, shiftZ]: Vec3): Field => {
+    const { side, radius, floor } = mouth;
+    const [alongAt, heightAt, depthAt] = [mouth.along, mouth.heights, mouth.depth].map(
+        ([low, high]) => (low + high) / 2,
+    );
+    const [alongHalf, heightHalf, depthHalf] = [mouth.along, mouth.heights, mouth.depth].map(
+        ([low, high]) => (high - low) / 2 - radius,
+    );
+    const alongX = side === 'n' || side === 's';
+    const hang = mouth.wild ? 1 : 0.4;
+    // Every point of a cave asks this of every mouth, so it builds no arrays.
     return (x, y, z) => {
-        const [along, depth] = edgeTerms(mouth.side, x, z, size);
-        const q = [along - centre[0], y - centre[1], depth - centre[2]].map(
-            (value, axis) => Math.abs(value) - half[axis],
-        );
-        const outside = Math.hypot(Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0));
-        return outside + Math.min(Math.max(q[0], q[1], q[2]), 0) - mouth.radius;
+        const along = alongX ? x : z;
+        const depth = side === 'n' ? z : side === 's' ? size - z : side === 'w' ? x : size - x;
+        const qx = Math.abs(along - alongAt) - alongHalf;
+        const qy = Math.abs(y - heightAt) - heightHalf;
+        const qz = Math.abs(depth - depthAt) - depthHalf;
+        const [ox, oy, oz] = [Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)];
+        const box = Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - radius;
+        const over = smoothstep(ragged[0], ragged[1], y - floor);
+        if (over <= 0) return box;
+
+        // In world space from the edge's own floor, so the rock on either side of a border hangs down alike.
+        const swell = valueNoise((x + shiftX) * 1.3, (y + shiftY) * 0.6, (z + shiftZ) * 1.3);
+        return box + over * (0.3 + 0.3 * swell) * hang;
     };
 };
 
@@ -173,6 +198,8 @@ const mouthsOf = (context: ChunkContext, joins: CaveOptions['joins']) => {
                 heights: [floor - 0.6, floor + 3 + roll(2) * 1.2],
                 depth: [-1.5, 3.4],
                 radius: 1.2,
+                floor,
+                wild: true,
             });
             seams[side] = beyond ? 'joined' : 'capped';
             continue;
@@ -188,6 +215,8 @@ const mouthsOf = (context: ChunkContext, joins: CaveOptions['joins']) => {
                 heights: [floor - 0.6, floor + openingConfig[kind].height - 0.12],
                 depth: [-1.5, 3.4],
                 radius: kind === 'door' ? 0.45 : 1.1,
+                floor,
+                wild: false,
             });
             seams[side] = 'joined';
             continue;
@@ -204,6 +233,8 @@ const mouthsOf = (context: ChunkContext, joins: CaveOptions['joins']) => {
                 heights: [floor - 0.6, top + 0.9],
                 depth: [0.25, Math.max(3, width + 0.7)],
                 radius: 0.9,
+                floor,
+                wild: false,
             },
             {
                 side,
@@ -211,6 +242,8 @@ const mouthsOf = (context: ChunkContext, joins: CaveOptions['joins']) => {
                 heights: [floor - 0.6, top + 0.15],
                 depth: [-1.5, 0.8],
                 radius: 0.05,
+                floor,
+                wild: false,
             },
         );
     }
@@ -242,14 +275,17 @@ const doorwaysOf = ({ info, size }: ChunkContext, seams: Record<Side, Seam>): Re
 export const distanceToPath = (points: readonly Vec2[], x: number, z: number): number => {
     let best = Number.POSITIVE_INFINITY;
     for (let i = 0; i < points.length; i++) {
-        const [ax, az] = points[i];
-        const [bx, bz] = points[Math.min(i + 1, points.length - 1)];
-        const [dx, dz] = [bx - ax, bz - az];
+        const a = points[i];
+        const b = points[Math.min(i + 1, points.length - 1)];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
         const length = dx * dx + dz * dz;
-        const t = length > 1e-9 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length)) : 0;
-        best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+        const t = length > 1e-9 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length)) : 0;
+        const offX = x - a[0] - dx * t;
+        const offZ = z - a[1] - dz * t;
+        best = Math.min(best, offX * offX + offZ * offZ);
     }
-    return best;
+    return Math.sqrt(best);
 };
 
 /** A passage, round in section, its floor `half` either side of the path and its crown at `roof`. */
@@ -287,7 +323,18 @@ const clearingSolid = (keepout: Keepout, roof: number): Solid => {
     if (keepout.kind === 'disc') {
         const radius = Math.min(keepout.radius, roof);
         const [x, z] = keepout.center;
-        return capsule([x, -0.6, z], [x, Math.max(-0.6, roof - radius), z], radius);
+        const top = Math.max(-0.6, roof - radius);
+        // An upright capsule, plainly: a room lays dozens of these along the lips of a chasm.
+        return {
+            field: (px, py, pz) => {
+                const [dx, dy, dz] = [px - x, py - Math.max(-0.6, Math.min(top, py)), pz - z];
+                return Math.sqrt(dx * dx + dy * dy + dz * dz) - radius;
+            },
+            bounds: [
+                [x - radius, -0.6 - radius, z - radius],
+                [x + radius, top + radius, z + radius],
+            ],
+        };
     }
     const { x0, z0, x1, z1 } = keepout.rect;
     const half: Vec3 = [(x1 - x0) / 2 + keepout.margin, (roof + 0.6) / 2, (z1 - z0) / 2 + keepout.margin];
@@ -326,6 +373,27 @@ const stairRoof = (context: ChunkContext): number =>
             .map((edge) => edge.level + 3.6),
     );
 
+/** The nearest of `solids` to a point, skipping those whose bounds lie well away from it. */
+const nearestOf =
+    (solids: readonly Solid[]): Field =>
+    (x, y, z) => {
+        let nearest = 4;
+        for (const { field, bounds } of solids) {
+            const [low, high] = bounds;
+            if (
+                x < low[0] - 1 ||
+                y < low[1] - 1 ||
+                z < low[2] - 1 ||
+                x > high[0] + 1 ||
+                y > high[1] + 1 ||
+                z > high[2] + 1
+            )
+                continue;
+            nearest = Math.min(nearest, field(x, y, z));
+        }
+        return nearest;
+    };
+
 /** The spaces of a cave gathered into fields: what its chambers and passages open, what is kept clear. */
 type CaveShape = { local: Field; kept: Field; pillars: Field[]; chimneys: Solid[]; cores: Solid[] };
 
@@ -351,58 +419,12 @@ const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: re
         clearings.push(clearingSolid({ kind: 'rect', rect: stairwell, margin: 0.6, soft: false }, stairs));
     return {
         local: solids.length ? smoothUnion(1.4, ...solids).field : () => 4,
-        kept: clearings.length ? smoothUnion(0, ...clearings).field : () => 4,
+        kept: nearestOf(clearings),
         pillars,
         chimneys,
         cores,
     };
 };
-
-/** How thick the beds the rock was laid down in are, in metres, before they warp. */
-const bedMeters = 1.1;
-
-/**
- * Roughens the air at a point in world space. In from the seams the rock bulges and dents, more so up the
- * walls than at the foot, and steps back bed by bed in ledges that catch the light. Along the seams it only
- * ever closes in, so a mouth stays inside the opening it fills.
- */
-const roughen = (open: number, [wx, wy, wz]: Vec3, y: number, blend: number, rugged: number): number => {
-    const middle = valueNoise(wx * 0.95 + 31.7, wy * 1.1, wz * 0.95);
-    const fine = valueNoise(wx * 2.3, wy * 2.3 + 11.1, wz * 2.3);
-    const shrink = 0.035 * (2 + middle + fine);
-    if (blend <= 0) return open + shrink;
-
-    const coarse = valueNoise(wx * 0.42, wy * 0.5, wz * 0.42);
-    const bed = (wy + coarse * 0.8) / bedMeters;
-    const ledge = (0.09 + 0.07 * middle) * smoothstep(0.5, 0.95, bed - Math.floor(bed)) * smoothstep(0.7, 1.6, y);
-    const rough = (0.2 + 0.5 * smoothstep(1.8, 4.5, y)) * coarse + 0.16 * middle + 0.06 * fine + ledge;
-    // Rock more rugged than a cave's folds into crags overhead, above the heads of those walking under it:
-    // bulges hanging out over the floor and creases cut back between them.
-    const crease = 0.5 - Math.abs(valueNoise(wx * 0.8, wy * 0.6, wz * 0.8));
-    const crags = (rugged - 1) * smoothstep(2.2, 4, y) * (0.35 * coarse + 0.5 * crease);
-    return open + (rough + crags) * blend + shrink * (1 - blend);
-};
-
-/** The nearest of `solids` to a point, skipping those whose bounds lie well away from it. */
-const nearestOf =
-    (solids: readonly Solid[]): Field =>
-    (x, y, z) => {
-        let nearest = 4;
-        for (const { field, bounds } of solids) {
-            const [low, high] = bounds;
-            if (
-                x < low[0] - 1 ||
-                y < low[1] - 1 ||
-                z < low[2] - 1 ||
-                x > high[0] + 1 ||
-                y > high[1] + 1 ||
-                z > high[2] + 1
-            )
-                continue;
-            nearest = Math.min(nearest, field(x, y, z));
-        }
-        return nearest;
-    };
 
 /** How far the rock stands back from where bodies walk on hewn stairs before it is roughened, in metres. */
 const hewnSlack = 0.45;
@@ -446,13 +468,13 @@ const airOf = (
     shape: CaveShape,
     mouths: readonly Mouth[],
     seams: Record<Side, Seam>,
-    { rugged, melded }: { rugged: number; melded: boolean },
+    { rugged, grain, melded }: { rugged: number; grain: RockGrain; melded: boolean },
 ): Field => {
     const { size, info } = context;
     const [ox, oz] = context.origin;
     const shift = (info.worldSeed % 997) * 3.17;
     const ceiling = context.ceilingHeight;
-    const mouthFields = mouths.map((mouth) => mouthField(mouth, size));
+    const mouthFields = mouths.map((mouth) => mouthField(mouth, size, [ox + shift, info.elevation, oz]));
     const cores = nearestOf(shape.cores);
     // The rock stops a hand under the floor, except down the pits, shafts and fissures already cut in it.
     const holes = [...context.floorHoles];
@@ -485,7 +507,7 @@ const airOf = (
         for (const chimney of shape.chimneys) open = Math.min(open, chimney.field(x, y, z));
         open = overHole(x, z) ? Math.min(open, y * 3 - 0.8) : Math.max(open, -0.45 - y);
         const world: Vec3 = [x + ox + shift, y + info.elevation, z + oz];
-        open = roughen(open, world, y, blend, rugged);
+        open = roughen(open, world, y, blend, { rugged, grain });
         open += (Math.min(open, Math.max(cores(x, y, z), -0.45 - y)) - open) * blend;
         if (!hewn.any) return open;
 
@@ -518,12 +540,12 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
     const { mouths, seams } = mouthsOf(context, options.joins);
     context.hewn.melded = true;
     const shape = shapeOf(context, options.spaces, mouths);
-    const rugged = options.rugged ?? 1;
-    const air = airOf(context, shape, mouths, seams, { rugged, melded: true });
+    const { rugged = 1, grain = 'broken' } = options;
+    const air = airOf(context, shape, mouths, seams, { rugged, grain, melded: true });
     meshRock(context, air, seams, options.materials);
     const blocked = stopAtRock(
         context,
-        context.hewn.rock.length ? airOf(context, shape, mouths, seams, { rugged, melded: false }) : air,
+        context.hewn.rock.length ? airOf(context, shape, mouths, seams, { rugged, grain, melded: false }) : air,
         doorwaysOf(context, seams),
     );
     for (const { rect, top } of context.hewn.stops) {
@@ -551,6 +573,9 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
     };
 };
 
+/** The most cells the rock is meshed in across a chunk: fine enough for the joints of broken rock to show. */
+const finestAcross = 64;
+
 /**
  * Meshes the rock round `air` on a lattice set in world space, so that neighbouring caves sample their
  * seams alike, and keeps the faces this chunk owns: its own half of a joined seam, the whole of a capped
@@ -559,7 +584,7 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
 const meshRock = (context: ChunkContext, air: Field, seams: Record<Side, Seam>, materials: readonly MaterialKey[]) => {
     const { size, mesh, info } = context;
     const [ox, oz] = context.origin;
-    const across = Math.max(16, Math.round(40 * Math.min(1, mesh.detail)));
+    const across = Math.max(24, Math.round(finestAcross * Math.min(1, mesh.detail)));
     const cell = size / across;
     const lowest = Math.floor((-0.9 + info.elevation) / cell) * cell - info.elevation;
     const layers = Math.ceil((context.ceilingHeight + 0.6 - lowest) / cell) + 1;

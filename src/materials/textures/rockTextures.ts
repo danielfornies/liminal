@@ -13,16 +13,31 @@ type CaveRockOptions = TextureOptions & {
     wetness: number;
     /** How deeply it is pocked with small holes, as a gas-blown basalt is, from 0 to 1. */
     pits: number;
+    /** How strongly its skin is rucked into ropes, as lava's is where it set flowing, in place of the stains water leaves. */
+    ropes?: number;
     /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
     meters: Vec2;
 };
+
+/** How far apart the ropes of a lava's skin lie, in metres. */
+const ropeMeters = 0.2;
 
 /**
  * The rock of a cave wall as water leaves it: knobbly and dished at every scale, mottled rather than
  * bedded, with streaks of wet and mineral stain running straight down it and a glisten where they run, its
  * fissures and grit from a photograph of real rock.
  */
-export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits, meters }: CaveRockOptions) => {
+export const caveRockTexture = ({
+    seed,
+    color,
+    size = 512,
+    stain,
+    wetness,
+    pits,
+    ropes = 0,
+    meters,
+}: CaveRockOptions) => {
+    const ropesDown = Math.round(meters[1] / ropeMeters);
     const noise = new PeriodicNoise(seed);
     const canvas = new TexelCanvas(size);
     const rock = scatteredPhoto({ seed, meters, photo: 'rock', patch: 1.2, canvas });
@@ -31,17 +46,26 @@ export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits,
             const knobs = noise.fractal(u, v, 3, 4);
             const dish = smoothstep(0.35, 0.7, noise.fractal(u + 0.31, v + 0.17, 6, 3));
             const run = noise.fractal(u, v, 22, 2, 2);
-            const streak = smoothstep(0.58, 0.78, run) * (0.4 + 0.6 * noise.sample(u, v, 4, 1));
+            const streak = ropes ? 0 : smoothstep(0.58, 0.78, run) * (0.4 + 0.6 * noise.sample(u, v, 4, 1));
+            const bow = noise.fractal(u + 0.13, v, 4, 4) * 9;
+            const rucked = smoothstep(0.44, 0.66, noise.fractal(u, v + 0.41, 4, 3)) * ropes;
+            const furrow = (0.5 + 0.5 * Math.cos((v * ropesDown + bow) * Math.PI * 2)) ** 2 * rucked;
             const pit = smoothstep(0.72, 0.84, noise.sample(u, v, 70)) * pits;
             const wet = Math.min(1, streak * wetness * 1.4 + wetness * 0.2);
-            const tint = mixRgb(color, stain, streak * 0.7);
+            const tint = mixRgb(color, stain, Math.max(streak * 0.7, furrow * 0.2));
             writeRgb(
                 texel.color,
                 tint,
-                0.72 + knobs * 0.42 - dish * 0.12 - wet * 0.22 - pit * 0.35 + (hashUnit(seed, x, y) - 0.5) * 0.05,
+                0.72 +
+                    knobs * 0.42 -
+                    dish * 0.12 -
+                    wet * 0.22 -
+                    pit * 0.35 -
+                    furrow * 0.1 +
+                    (hashUnit(seed, x, y) - 0.5) * 0.05,
             );
-            texel.relief = knobs * 0.7 + (1 - dish) * 0.2 - pit * 0.4 + noise.sample(u, v, 96) * 0.12;
-            texel.roughness = 0.86 - wet * 0.5;
+            texel.relief = knobs * 0.7 + (1 - dish) * 0.2 - pit * 0.4 - furrow * 0.4 + noise.sample(u, v, 96) * 0.12;
+            texel.roughness = 0.86 - wet * 0.5 - rucked * 0.18;
             overlayPhoto(texel, rock, u, v);
         })
         .toTextureSet(2.6);

@@ -21,8 +21,8 @@ const mapStep = 8;
 /** How much of its heart's light a bare floodlight spills to every side of its beam. */
 const floodlightSpill = 0.05;
 
-/** The kinds the day lights, which burn on when the power fails. */
-const daylit: ReadonlySet<Spot['kind']> = new Set(['shaft', 'window']);
+/** The kinds no lamp lights, which burn on when the power fails. */
+const unpowered: ReadonlySet<Spot['kind']> = new Set(['shaft', 'window', 'lava']);
 
 /** The point of a spot that counts for its distance from the eye. */
 const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
@@ -46,9 +46,10 @@ const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
             return [base[0] + facing[0] * 6, base[1] + height * 0.3, base[2] + facing[1] * 6];
         }
         case 'pool':
+        case 'lava':
             return [
                 Math.min(Math.max(eye.x, spot.rect.x0), spot.rect.x1),
-                spot.water,
+                spot.kind === 'pool' ? spot.water : spot.surface,
                 Math.min(Math.max(eye.z, spot.rect.z0), spot.rect.z1),
             ];
     }
@@ -111,7 +112,7 @@ export class SpotLights {
                 this.pack(
                     index,
                     candidate.entry,
-                    candidate.weight * (daylit.has(candidate.entry.spot.kind) ? 1 : power(candidate.anchor)),
+                    candidate.weight * (unpowered.has(candidate.entry.spot.kind) ? 1 : power(candidate.anchor)),
                     seconds,
                     swing,
                 );
@@ -209,6 +210,13 @@ export class SpotLights {
                 second.set(facing[0], facing[1], slant.along, slant.down);
                 fourth.set(...packWindow(spot.window));
                 color.setScalar(spot.level * this.shared.u_daylight.value * weight);
+                break;
+            }
+            case 'lava': {
+                const { rect } = spot;
+                first.set(rect.x0, rect.z0, rect.x1, rect.z1);
+                second.set(spot.surface, 0, 0, 0);
+                color.setHex(spot.color).multiplyScalar(spot.candela * weight);
                 break;
             }
             case 'pool': {

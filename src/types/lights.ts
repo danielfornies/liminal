@@ -46,6 +46,8 @@ export type Hang = { pivot: Vec3; length: number };
  *   `hooded` lights nothing outside its beam, which costs a frame far less.
  * - `pool`: lamps every 3 m round the walls of the pool `rect`, at height `lamps`, under water standing
  *   at `water`: they light the basin, and the water throws their shimmer up onto the ceiling and walls.
+ * - `lava`: a pool of lava filling `rect`, brim-full at `surface`: the patches where it wells up hot wander over the walls
+ *   and the roof as they creep across it.
  * - `window`: day falling through a great window of coloured glass, throwing the shape of its lancets and the
  *   colours of its panes across the room. `level` is its irradiance where it lands.
  * - `fan`: a lamp `depth` behind a ventilation fan of `radius` at `center`, shining along `axis` through
@@ -105,4 +107,5 @@ export type Spot =
           candela: number;
           behavior: LightBehavior;
       }
+    | { kind: 'lava'; rect: Rect; surface: number; color: number; candela: number }
     | { kind: 'window'; window: WindowLight; level: number };

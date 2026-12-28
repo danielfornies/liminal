@@ -302,8 +302,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   wing whose power is failing takes fewer of them; where that would spoil the dark, moss or worms mark the mouths instead.
   What a cave is lit by claims its floor before the rock is carved (`nookBy`), and the rock opens round it.
   Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
-  - a cavern of stalagmites and stalactites, lit over a whole stretch by a fire before painted walls, by moss, or by a pool with a
-    light under its water;
+  - a cavern of stalagmites and stalactites, lit over a whole stretch by a pool with tubes burning under its water, by a fire
+    before painted walls, or by moss;
   - a glow-worm grotto (`glowWorms.ts`): nothing in it but a night sky of small blue lights on the roof, running out along
     every passage;
   - a crystal grotto, its crystals all of one kind in a stretch, one great cluster and small ones along the walls;
@@ -315,7 +315,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a fallen roof letting a column of day down a chimney onto a heap of stone and ferns;
   - a roof pierced by chimneys, each letting down a shaft of day;
   - a mine gallery shored with timber, its carts left in bays cut into the rock;
-  - a lake under a low roof, one lantern out on it, in the bow of an empty boat or on a stepping stone;
+  - a lake under a low roof, lit in most stretches by tubes under its water, their ripples on the rock; in others black, one
+    lantern out on it, in the bow of an empty boat or on a stepping stone;
   - a river fall (`caveFalls.ts`), a river coming down a shaft from the open sky into a black lake, the day that falls with
     it the only light;
   - an ice cave, blue as the inside of a glacier, a frozen lake for its floor;
@@ -766,12 +767,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A parish church gone to ruin, its roof all rafters over a nave of pews, a chancel arch and a narrower
     chancel with a triple lancet and an altar slab; and a family vault whose stair winds down into the dark.
 - **Hell** (`hell.ts`, family `underworld`, a pocket of the `depths`): below the deepest caves, where the rock
-  burns. It is hollowed out as the caves are, its rock folded into crags overhead, and goes down three storeys
+  burns. It is hollowed out as the caves are, its rock run and set in folds and crags, and goes down three storeys
   for every room in. Most rooms are low and close; now and then one opens into a vast hall of lava.
   - Lava runs brim-full in a channel just below the floor, lipped with a rim of rock and crossed by a bridge
     of rock or of iron hung on chains. The foot of every wall smoulders, its cracks burning orange and cooling as they
-    climb (`hellBasaltHot`). It lies in a lake round black islets and pours down a wall into a pool. An abyss with a red glow far down it is crossed on chains. The lava creeps and
-    glows bright (`materials/nodes/lava.ts`), always behind a lip or a parapet, never where you can walk into it.
+    climb (`hellBasaltHot`). It lies in a lake in the middle of a chamber, black islets in it and the ways running round, and pours down a wall into a
+    pool. An abyss with a red glow far down it is crossed on chains. The lava creeps
+    under a black crust (`materials/nodes/lava.ts`), its light dragging over the rock with it, always behind a lip or a parapet, never where you can walk into it.
   - Its stairs are hewn, never built: every flight, landing, tower and balcony is left standing in the rock as
     the cave is carved, the flights climbing in tunnels and ledges cut into it, lipped with rock rather than
     railed (`hews` in `carvings`, `levels.ts`; `construction/elements/hewn.ts`).

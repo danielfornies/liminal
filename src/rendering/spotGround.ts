@@ -3,7 +3,7 @@ import { poolThrow, windowReach } from '../materials/nodes/spots';
 import { spotGround } from '../materials/sharedUniforms';
 
 /** What each kind of spot is to the shader, in the last place of its light's vector (`nodes/spots.ts`). */
-export const spotKinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4, window: 5 } as const;
+export const spotKinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4, window: 5, lava: 6 } as const;
 
 /** A spot as the shader reads it: see `SpotLights`. */
 export type PackedSpot = { first: Vector4; second: Vector4; light: Vector4; fourth: Vector4 };
@@ -100,6 +100,7 @@ const footprintOf = ({ first, second, light, fourth }: PackedSpot): Footprint =>
             return nearRect([first.x, first.z, first.x, first.z], Math.min(second.z, second.x * drop));
         }
         case spotKinds.pool:
+        case spotKinds.lava:
             return nearRect([first.x, first.y, first.z, first.w], poolThrow);
         case spotKinds.fan:
             return withinBeam(

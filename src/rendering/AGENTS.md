@@ -418,6 +418,9 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
   light falling on it. Finding whether a wall stands between is the dear part, so **a surface asks only once it knows
   there is light worth throwing** (`leastThrown` in `materials/nodes/spots.ts`). Ponds in the open would otherwise cost
   half a frame, for light nobody sees.
+- **Lava**: a pool of lava lights the rock over it and round it in patches that drag along with the lava, hot where it wells
+  up and a dull red where it has crusted over (`ChunkContext.addLavaLight`). The higher up a wall, the further out over
+  the lava its light comes from. High over the pool the patches run together. No power failure puts it out.
 - **Fans**: a ventilation fan with a lamp behind it glows between its turning blades
   (`construction/elements/fans.ts`, placed by `design/dressing.ts`). Their shadows sweep slowly round the
   floor, walls and ceiling in front, dimming the room's own light too, so they read even in a lit room. They

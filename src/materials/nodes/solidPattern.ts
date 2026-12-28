@@ -29,7 +29,8 @@ export const solidHash = Fn(
     { point: 'vec3', return: 'float' },
 );
 
-const solidNoise = Fn(
+/** Smooth noise from 0 to 1 at every point of space, a value to a metre. */
+export const solidNoise = Fn(
     ([x]: [Node<'vec3'>]) => {
         const i = floor(x).toVar();
         const f = fract(x).toVar();

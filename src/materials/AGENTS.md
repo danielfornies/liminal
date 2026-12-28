@@ -94,9 +94,15 @@ Falling water (`fallsMaterial.ts`) is a `falls`, drawn on the sheets of `constru
 of its own: the light field and the sky of its place light it, so a fall in the dark needs a lamp near it.
 `whiteness` is for water broken white by a long drop (`riverFall`). A fall is drawn after the pools, or they would hide its foot.
 
-Lava (`catalog/infernalMaterials.ts`) is emissive with a `lava` flow, `pool` or `fall`: `nodes/lava.ts` draws
-veins of fire wandering through a dark crust, from the surface's position in the world, so the pattern runs on
-across chunks, creeping along the ground or pouring down a wall. Lights of the `fire` behaviour sit over it.
+Lava (`catalog/infernalMaterials.ts`) is emissive with a `lava` flow, `pool` or `fall`. `nodes/lava.ts` draws it from the
+surface's position in the world, so the pattern runs on across chunks, and slowly, for lava is as thick as honey:
+
+- a `pool` is plates of black crust that jostle as they creep, rucked into ropes, the fire showing between them;
+- a `fall` is a thick sheet hanging in folds, rafts of crust riding down on it;
+- where the lava wells up hot (`lavaSwell`) the plates part. **The light a pool throws reads the same swell** (`spotLava` in
+  `nodes/spots.ts`), so the rock brightens over the lava that brightens. Change them together;
+- keep its `luminance` low. Lava that covers much of a view burns out to flat yellow above about 2.
+
 Where it covers much of the view, use `lavaBank` and `lavaRill`, which burn low enough to see people against.
 
 Glass lit from behind by the day (`catalog/backlitMaterials.ts`, `textures/backlitTextures.ts`) is emissive

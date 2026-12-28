@@ -40,7 +40,8 @@ const reaches = ({ first, second, light, fourth }: PackedSpot, [x, y, z]: Vec3):
             const [out, range] = [Math.hypot(x - first.x, z - first.z), Math.hypot(x - first.x, down, z - first.z)];
             return down >= 0.05 && y >= first.w - 0.3 && range <= second.z && out / down < second.x;
         }
-        case spotKinds.pool: {
+        case spotKinds.pool:
+        case spotKinds.lava: {
             const [outX, outZ] = [Math.max(first.x - x, x - first.z, 0), Math.max(first.y - z, z - first.w, 0)];
             return Math.hypot(outX, outZ, second.x - y) <= 14;
         }
@@ -76,6 +77,7 @@ const spotOf = (kind: keyof typeof spotKinds, random: SeededRandom): PackedSpot 
         case 'cone':
             return packed(kind, [x, y, z, 0], [random.range(0.2, 1.4), 0.2, random.range(4, 16)]);
         case 'pool':
+        case 'lava':
             return packed(kind, rect, [-0.1, -0.6, 1]);
         case 'fan':
             return packed(kind, [x, y, z, random.range(0.4, 1.4)], [...direction(random), random.range(0.5, 2)], [9]);

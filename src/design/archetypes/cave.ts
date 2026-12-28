@@ -1,6 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
-import { type Cave, type CaveSpace, carveCave, type RockSpot } from '../../construction/elements/caveHollow';
+import {
+    type Cave,
+    type CaveOptions,
+    type CaveSpace,
+    carveCave,
+    type RockSpot,
+} from '../../construction/elements/caveHollow';
 import { addFall } from '../../construction/elements/fallingWater';
 import { addIcicles } from '../../construction/elements/ice';
 import { addBulb, addGlow, glowColorOf } from '../../construction/elements/lighting';
@@ -11,6 +17,7 @@ import {
     addRockPool,
     discKeepout,
     type Keepout,
+    type RockPoolOptions,
     ragged,
     rectKeepout,
 } from '../../construction/elements/rock';
@@ -60,7 +67,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rockPictureCells } from '../../materials/wallSheets';
 import { boundsOf, distanceBetween } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCorners, rectsOverlap } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectCorners, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkRecord, Side } from '../../types/world';
@@ -151,17 +158,18 @@ const paintedByHand = (context: ChunkContext, cave: Cave, overlooked = false): v
 };
 
 /**
- * Hollows the chunk out of the zone's rock round `spaces`, as `rugged` as `CaveOptions` says, now and then
+ * Hollows the chunk out of the zone's rock round `spaces`, shaped as `rock` says (see `CaveOptions`), now and then
  * with pictures painted on its walls.
  */
 export const hollow = (
     context: ChunkContext,
     spaces: readonly CaveSpace[],
-    rugged = 1,
-    materials: readonly MaterialKey[] = stoneOf(context),
+    rock: Pick<CaveOptions, 'rugged' | 'grain'> & { materials?: readonly MaterialKey[] } = {},
 ): Cave => {
-    const cave = carveCave(context, { spaces, materials, joins: hollowedAlike, rugged });
+    const cave = carveCave(context, { materials: stoneOf(context), ...rock, spaces, joins: hollowedAlike });
     paintedByHand(context, cave);
+    // Rock of its own, such as ice, grows what its room hangs on it.
+    if (!rock.materials) hangGrowths(context, cave);
     return cave;
 };
 
@@ -239,7 +247,67 @@ const stalactiteAt = (context: ChunkContext, cave: Cave, at: Vec2, length: numbe
     if (roof === undefined) return;
 
     const longest = Math.min(length, roof - 2.3);
-    if (longest > 0.15) addStalactite(context, at, roof + 0.2, longest, radius);
+    if (longest > 0.15) addStalactite(context, at, roof, longest, radius, growthOf(context), cave.roofAt);
+};
+
+/** What grows from the rock here: in a cave the wet rock water goes on laying down, in hell the basalt, run and set. */
+const growthOf = (context: ChunkContext): MaterialKey =>
+    dryOf(context).startsWith('hell') ? 'hellBasalt' : wetOf(context);
+
+/** How thickly the rock of a room grows overhead: clusters of growths, and how long and thick their longest are. */
+const growthConfig = { clusters: [9, 13], length: [0.7, 3.4], radius: [0.12, 0.34], companions: [3, 6] } as const;
+
+/**
+ * Growths hung from the whole roof in clusters, each a long one with shorter ones crowding round it along a crack in the
+ * rock, none low enough to touch. They draw from a stream of their own, so that the room stands as it would without them.
+ */
+const hangGrowths = (context: ChunkContext, cave: Cave): void => {
+    const { coordinates, worldSeed, record } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'growths'));
+    const { size } = context;
+    const hang = (at: Vec2, length: number, radius: number): void => {
+        const roof = cave.roofAt(at);
+        // Up a shaft there is no roof to hang from, and over stairs no knowing how high a head goes by.
+        if (roof === undefined || roof > context.ceilingHeight - 0.2) return;
+        if (!context.clearOfStairs(rectAround(at, 0.5))) return;
+
+        stalactiteAt(context, cave, at, length, radius);
+    };
+    for (let cluster = random.integer(...growthConfig.clusters); cluster > 0; cluster--) {
+        const at: Vec2 = [random.range(0.9, size - 0.9), random.range(0.9, size - 0.9)];
+        const [length, radius] = [random.range(...growthConfig.length), random.range(...growthConfig.radius)];
+        const crack = random.range(0, Math.PI);
+        hang(at, length, radius);
+        for (let each = random.integer(...growthConfig.companions); each > 0; each--) {
+            const [along, aside] = [random.range(-1.1, 1.1), random.range(-0.3, 0.3)];
+            const share = random.range(0.2, 0.75) * (1 - Math.abs(along) * 0.4);
+            hang(
+                [
+                    at[0] + Math.cos(crack) * along - Math.sin(crack) * aside,
+                    at[1] + Math.sin(crack) * along + Math.cos(crack) * aside,
+                ],
+                length * share,
+                Math.max(0.045, radius * share),
+            );
+        }
+    }
+};
+
+/** Growths standing at the foot of the walls, in twos and threes, up to `count` groups where the floor is free. */
+const growAtFoot = (context: ChunkContext, cave: Cave, count: number): void => {
+    const { random, placement } = context;
+    for (const { position, normal } of cave.wallSpots(count, [0.2, 0.5])) {
+        const out = Math.hypot(normal[0], normal[2]) || 1;
+        const [ux, uz] = [normal[0] / out, normal[2] / out];
+        for (let each = random.integer(1, 3); each > 0; each--) {
+            const radius = random.range(0.07, 0.17);
+            const [reach, aside] = [radius * 1.1 + random.range(0, 0.2), random.range(-0.45, 0.45)];
+            const at: Vec2 = [position[0] + ux * reach - uz * aside, position[2] + uz * reach + ux * aside];
+            if (cave.roofAt(at) === undefined || !placement.claim(rectAround(at, radius + 0.06))) continue;
+
+            addStalagmite(context, at, radius * random.range(3, 8), radius, growthOf(context));
+        }
+    }
 };
 
 /** Dripstone on a cave floor and roof: stalagmites in the free floor, stalactites overhead, columns where they met. */
@@ -288,25 +356,38 @@ const nookBy = (context: ChunkContext, hub: Vec2, half: number): Vec2 | undefine
     return tried.find((at) => placement.claim(rectAround(at, half)));
 };
 
-/** A black pool in the nook by `hub`, if there is room for one, `lit` from under its water: its rect as a keepout. */
-const blackPool = (context: ChunkContext, hub: Vec2, radii: Vec2, lit = false): Keepout[] => {
-    const center = nookBy(context, hub, Math.max(...radii) + 0.35);
-    if (!center) return [];
+/** The finishes of a pool with tubes burning under its water, all of one colour through a stretch of caves. */
+const litPool = (context: ChunkContext): RockPoolOptions => ({
+    depth: 0.4,
+    rim: 'caveBedLit',
+    bed: 'caveBedLit',
+    water: 'caveWaterLit',
+    tubes: wingRandom(context.info, 'pool light').pick(['poolGlow', 'poolGlowAqua', 'poolGlowAqua', 'poolGlowJade']),
+});
 
-    const outline = ragged(context, center, radii, { turn: context.random.range(0, Math.PI) });
-    addRockPool(context, outline, {
-        depth: 0.4,
-        rim: wetOf(context),
-        water: 'caveWater',
-        bed: lit ? 'poolGlow' : floorOf(context),
-    });
-    if (lit)
-        context.addLight([center[0], 0.7, center[1]], {
-            color: glowColorOf('poolGlow'),
-            candela: 22,
-            behavior: { kind: 'pulse', periodSeconds: 14, minimum: 0.7 },
-        });
-    return [rectKeepout(boundsOf(outline), 0.7)];
+/** The glow of a {@link litPool} standing over its water, `candela` strong, for the floor and whoever wades in it. */
+const glowOverPool = (context: ChunkContext, outline: readonly Vec2[], candela: number): void => {
+    const { tubes } = litPool(context);
+    const [x, z] = rectCenter(boundsOf(outline));
+    if (tubes) context.addLight([x, 0.7, z], { color: glowColorOf(tubes), candela, behavior: steadyLight });
+};
+
+/**
+ * A pool lit from under its water, in the nook nearest `hub` with room for one, smaller where there is less: its rect as
+ * a keepout.
+ */
+const glowingPool = (context: ChunkContext, hub: Vec2, radii: Vec2): Keepout[] => {
+    for (const shrink of [1, 0.85, 0.72]) {
+        const sized: Vec2 = [radii[0] * shrink, radii[1] * shrink];
+        const center = nookBy(context, hub, Math.max(...sized) + 0.35);
+        if (!center) continue;
+
+        const outline = ragged(context, center, sized, { turn: context.random.range(0, Math.PI) });
+        addRockPool(context, outline, litPool(context));
+        glowOverPool(context, outline, 7);
+        return [rectKeepout(boundsOf(outline), 0.7)];
+    }
+    return [];
 };
 
 /**
@@ -430,9 +511,13 @@ const floodsAcross = (context: ChunkContext, cave: Cave, hub: Vec2, count: numbe
     }
 };
 
-/** Stones broken from the walls and the roof, lying where they fell at the foot of the rock, up to `count`. */
-export const scree = (context: ChunkContext, cave: Cave, count: number): void => {
+/**
+ * What gathers at the foot of the rock: up to `count` stones broken from the walls and the roof, lying where they fell,
+ * and growths standing among them where the rock `grows` any.
+ */
+export const scree = (context: ChunkContext, cave: Cave, count: number, grows = true): void => {
     const { random, placement } = context;
+    if (grows) growAtFoot(context, cave, count);
     for (const { position, normal } of cave.wallSpots(count, [0.15, 0.35])) {
         const radius = random.range(0.12, 0.38);
         const out = Math.hypot(normal[0], normal[2]) || 1;
@@ -453,16 +538,22 @@ export const scree = (context: ChunkContext, cave: Cave, count: number): void =>
 
 /**
  * What every cave is left with once its rock is hung: a lamp at each of its mouths, `floods` floodlights
- * round `hub` aimed at the rock, and `stones` of scree at the foot of the walls.
+ * round `hub` aimed at the rock, and `stones` of scree at the foot of the walls, bare of growths where the rock is `barren`.
  */
 export const lightTheWay = (
     context: ChunkContext,
     cave: Cave,
-    { trails, hub, floods, stones }: { trails: readonly Trail[]; hub: Vec2; floods: number; stones: number },
+    {
+        trails,
+        hub,
+        floods,
+        stones,
+        barren = false,
+    }: { trails: readonly Trail[]; hub: Vec2; floods: number; stones: number; barren?: boolean },
 ): void => {
     mouthLamps(context, cave, trails);
     floodsAcross(context, cave, hub, floods);
-    scree(context, cave, stones);
+    scree(context, cave, stones, !barren);
 };
 
 /** A hub for a chamber's trails, off the middle of the chunk by up to `shift`. */
@@ -500,13 +591,13 @@ const cavern: Archetype = {
     weight: 4,
     build: (context) => {
         const { random } = context;
-        const wanted = wingRandom(context.info, 'cavern light').weighted({ fire: 2, moss: 2, pool: 2 });
+        const wanted = wingRandom(context.info, 'cavern light').weighted({ fire: 2, moss: 1.5, pool: 4 });
         const roof = random.range(8, 11);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
         const trails = layTrails(context, hub, 0.9);
         const pool =
-            wanted === 'pool' ? blackPool(context, hub, [random.range(1.4, 1.9), random.range(1.1, 1.5)], true) : [];
+            wanted === 'pool' ? glowingPool(context, hub, [random.range(2.2, 2.7), random.range(1.8, 2.2)]) : [];
         const fire = wanted === 'fire' ? nookBy(context, hub, 1.1) : undefined;
         // Moss grows where the ways leave no floor for the rest.
         const light = pool.length || fire ? wanted : 'moss';
@@ -1273,8 +1364,9 @@ const mineGallery: Archetype = {
 };
 
 /**
- * A lake shore: a still black lake under a low roof with pale sand along its edge, and one light out on the water. It is a lantern
- * in the bow of a rowing boat with nobody in it, or on the middle one of a line of stepping stones.
+ * A lake shore: a still lake under a low roof with pale sand along its edge, and one light. In most stretches it is tubes
+ * burning under the water, their ripples running over the rock; in others the lake is black, and a lantern stands out on
+ * it, in the bow of a rowing boat with nobody in it or on the middle one of a line of stepping stones.
  */
 const lakeShore: Archetype = {
     zone: 'cave',
@@ -1300,9 +1392,17 @@ const lakeShore: Archetype = {
                 : [side > 0 ? water.x1 + 1.1 : water.x0 - 1.1, center[1]];
         const trails = layRound(context, hub, expandRect(water, 0.8));
         const shore = ragged(context, center, [radii[0] * 1.4, radii[1] * 1.5], { turn, rough: 0.08 });
-        addRockPool(context, outline, { depth: 0.4, rim: wetOf(context), water: 'caveWater', bed: 'caveSand' });
+        const light = wingRandom(context.info, 'lake').weighted({ water: 3, boat: 1.6, stone: 1 });
+        addRockPool(
+            context,
+            outline,
+            light === 'water'
+                ? litPool(context)
+                : { depth: 0.4, rim: wetOf(context), water: 'caveWater', bed: 'caveSand' },
+        );
         context.mesh.polygon('caveSand', shore, 0.014, 'up', [outline]);
-        if (wingRandom(context.info, 'lake').chance(0.6))
+        if (light === 'water') glowOverPool(context, outline, 9);
+        else if (light === 'boat')
             addRowBoat(
                 context,
                 {
@@ -1529,8 +1629,7 @@ const iceCave: Archetype = {
                 ...chamberWithPassages(context, { hub, trails, roof, half: 1.5, passageRoof: random.range(2.9, 3.8) }),
                 ...pillars(context, random.integer(0, 2)),
             ],
-            0.6,
-            ['crevasseIce', 'crevasseIce', 'fallIceDeep'],
+            { rugged: 0.6, materials: ['crevasseIce', 'crevasseIce', 'fallIceDeep'] },
         );
         const lake = ragged(context, hub, [random.range(3, 4.4), random.range(2.4, 3.6)], {
             turn: random.range(0, Math.PI),
@@ -1574,7 +1673,7 @@ const iceCave: Archetype = {
                 addFrozenBlock(context, { position: at, turns: randomTurns(random) }, random.pick(frozenThings));
                 break;
             }
-        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(2, 5) });
+        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(2, 5), barren: true });
         if (random.chance(0.4)) lampAlong(context, trails);
     },
 };

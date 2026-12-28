@@ -53,6 +53,8 @@ const sourceOf = (spot: Spot): Vec3 | undefined => {
             return spot.apex;
         case 'fan':
             return spot.center;
+        case 'lava':
+            return [(spot.rect.x0 + spot.rect.x1) / 2, spot.surface, (spot.rect.z0 + spot.rect.z1) / 2];
         case 'pool':
             return [(spot.rect.x0 + spot.rect.x1) / 2, spot.water, (spot.rect.z0 + spot.rect.z1) / 2];
     }

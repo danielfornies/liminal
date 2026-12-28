@@ -148,7 +148,83 @@ const drawLeaningStone = (context: ChunkContext, [x, z]: Vec2, radius: number, m
     );
 };
 
-/** A cone of dripstone standing on the floor, thick at the foot and drawn to a point. */
+/** The height of the rock at a point of the floor plane, where there is any. */
+type RockHeight = (point: Vec2) => number | undefined;
+
+/** How a growth of rock runs from its root to its tip. */
+type GrowthShape = {
+    /** Where its root sits, and how far from it the tip is: up where positive, down where negative. */
+    root: Vec3;
+    rise: number;
+    radius: number;
+    material: MaterialKey;
+    /** Any number from 0 to 1, for how it leans, swells and flutes. */
+    seed: number;
+    /** Lava that ran and set: bent, ringed and blunt, where dripstone is straight and drawn to a point. */
+    slumped: boolean;
+    /** The rock it springs from, which its root spreads over; level, if not said. */
+    rock?: RockHeight;
+};
+
+/** How thick a growth is `along` it, from 1 at its root to 0 at its tip, flaring where it springs from the rock. */
+const growthAt = (along: number, seed: number, slumped: boolean): number => {
+    const body = slumped ? Math.sqrt(1 - along ** 3) * (1 - 0.55 * along) : (1 - along) ** 0.85 * 0.92 + 0.05;
+    const rings = Math.sin(along * (slumped ? 17 : 23) + seed * 40) * (slumped ? 0.13 : 0.07) * (1 - along);
+    return (body + rings) * 0.85 + 0.95 * Math.exp(-along * 11);
+};
+
+/**
+ * One growth of rock from a roof or a floor: fluted down its sides, ringed where it grew in spurts, off true by a little,
+ * its root spread over the rock it springs from.
+ */
+const drawGrowth = (context: ChunkContext, shape: GrowthShape): void => {
+    const { root, rise, radius, seed, slumped, rock } = shape;
+    const { mesh } = context;
+    const around = mesh.segments(radius < 0.09 ? 5 : 8, 5);
+    const rows = [0, 0.05, 0.13, 0.27, 0.45, 0.64, 0.82, 0.94, 1];
+    const lean = seed * Math.PI * 14;
+    const bend = Math.abs(rise) * (slumped ? 0.12 : 0.035);
+    const positions: number[] = [];
+    for (const along of rows) {
+        const off = bend * along * along;
+        const across = radius * growthAt(along, seed, slumped);
+        for (let side = 0; side <= around; side++) {
+            const angle = ((side % around) / around) * Math.PI * 2;
+            const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
+            const flute = 1 + 0.2 * valueNoise(dx * 1.8 + seed * 90, along * 2.6, dz * 1.8) * (1 - along);
+            const x = root[0] + Math.cos(lean) * off + dx * across * flute;
+            const z = root[2] + Math.sin(lean) * off + dz * across * flute;
+            const seat = along === 0 ? rock?.([x, z]) : undefined;
+            const near = seat === undefined ? 0 : Math.max(-0.4, Math.min(0.4, seat - root[1]));
+            const sunk = along === 0 ? -Math.sign(rise) * 0.16 : 0;
+            positions.push(x, root[1] + rise * along + near + sunk, z);
+        }
+    }
+    const index: number[] = [];
+    for (let row = 0; row + 1 < rows.length; row++)
+        for (let side = 0; side < around; side++) {
+            const [a, b] = [row * (around + 1) + side, (row + 1) * (around + 1) + side];
+            index.push(...(rise > 0 ? [a, b, a + 1, b, b + 1, a + 1] : [a, a + 1, b, b, a + 1, b + 1]));
+        }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    // The seam's two columns of corners lie on one another and must shade as one.
+    const normal = geometry.attributes.normal;
+    for (let row = 0; row < rows.length; row++) {
+        const [first, last] = [row * (around + 1), row * (around + 1) + around];
+        const sum = [0, 1, 2].map((axis) => normal.getComponent(first, axis) + normal.getComponent(last, axis));
+        const length = Math.hypot(...sum) || 1;
+        for (const corner of [first, last]) normal.setXYZ(corner, sum[0] / length, sum[1] / length, sum[2] / length);
+    }
+    mesh.geometry(shape.material, geometry, new Matrix4(), 'planar');
+};
+
+/** Whether a growth of `material` is rock that ran molten and set, rather than stone that water laid down. */
+const isSlumped = (material: MaterialKey): boolean => material.startsWith('hell');
+
+/** A growth of rock standing on the floor, thick at the foot: a stalagmite, or in hell a spire of spatter. */
 export const addStalagmite = (
     context: ChunkContext,
     [x, z]: Vec2,
@@ -156,16 +232,9 @@ export const addStalagmite = (
     radius: number,
     material: MaterialKey = 'dripstone',
 ): void => {
-    const [r, h] = [Math.round(radius * 20) / 20, Math.round(height * 10) / 10];
-    context.mesh.lathe(
-        material,
-        [x, -0.05, z],
-        context.random
-            .pick(dripstoneProfiles)
-            .map(([across, up]): Vec2 => [Math.max(0.015, r * across * 1.25), h * up + 0.05 * up]),
-        9,
-    );
-    drawDripstoneFoot(context, [x, z], radius);
+    const slumped = isSlumped(material);
+    drawGrowth(context, { root: [x, 0, z], rise: height, radius, material, seed: context.random.next(), slumped });
+    if (!slumped) drawDripstoneFoot(context, [x, z], radius);
     if (radius > 0.18) context.addCircleCollider([x, z], radius * 0.85);
 };
 
@@ -192,44 +261,7 @@ const drawDripstoneFoot = (context: ChunkContext, [x, z]: Vec2, radius: number):
         }
     });
 
-/**
- * The shapes dripstone grows in, from its root (radius 1) to its point, as radius and height fractions: a
- * smooth carrot, one ringed where it grew in spurts, and a stubby one that bulges before it narrows.
- */
-const dripstoneProfiles: readonly (readonly Vec2[])[] = [
-    [
-        [1, 0],
-        [0.8, 0.12],
-        [0.62, 0.4],
-        [0.4, 0.68],
-        [0.18, 0.9],
-        [0, 1],
-    ],
-    [
-        [1, 0],
-        [0.86, 0.1],
-        [0.9, 0.18],
-        [0.66, 0.3],
-        [0.7, 0.4],
-        [0.48, 0.55],
-        [0.5, 0.64],
-        [0.3, 0.78],
-        [0.14, 0.92],
-        [0, 1],
-    ],
-    [
-        [1, 0],
-        [1.08, 0.14],
-        [0.9, 0.3],
-        [0.56, 0.5],
-        [0.34, 0.66],
-        [0.2, 0.86],
-        [0.08, 0.94],
-        [0, 1],
-    ],
-];
-
-/** A stalactite hanging from the roof at `top`, `length` long. */
+/** A stalactite hanging from the roof at `top`, `length` long, its root spread over the `rock` it hangs from. */
 export const addStalactite = (
     context: ChunkContext,
     [x, z]: Vec2,
@@ -237,18 +269,12 @@ export const addStalactite = (
     length: number,
     radius: number,
     material: MaterialKey = 'dripstone',
+    rock?: RockHeight,
 ): void => {
-    const [r, h] = [Math.round(radius * 20) / 20, Math.round(length * 10) / 10];
-    const profile = context.random.pick(dripstoneProfiles);
-    context.mesh.lathe(
-        material,
-        [x, top - h, z],
-        profile
-            .map(([across, up]): Vec2 => [Math.max(0.015, r * across * 1.2), h * (1 - up) + 0.1 * (1 - up)])
-            .reverse(),
-        9,
-    );
-    drawStalactiteDetail(context, [x, z], top, h, r);
+    const slumped = isSlumped(material);
+    const seed = context.random.next();
+    drawGrowth(context, { root: [x, top, z], rise: -length, radius, material, seed, slumped, rock });
+    if (!slumped) drawStalactiteDetail(context, [x, z], top, length, radius);
 };
 
 /** A bead of water hanging from the tip of a stalactite, and a few thin straws growing beside it. */
@@ -275,21 +301,12 @@ const drawStalactiteDetail = (context: ChunkContext, [x, z]: Vec2, top: number, 
 
 /** A stalagmite and a stalactite that have met: one pillar of dripstone, pinched at its waist, floor to roof. */
 export const addDripstoneColumn = (context: ChunkContext, [x, z]: Vec2, top: number, radius: number): void => {
-    const [r, h] = [Math.round(radius * 20) / 20, Math.round(top * 10) / 10 + 0.1];
-    context.mesh.lathe(
-        'dripstone',
-        [x, -0.05, z],
-        [
-            [r * 1.6, 0],
-            [r, h * 0.15],
-            [r * 0.7, h * 0.4],
-            [r * 0.6, h * 0.52],
-            [r * 0.72, h * 0.64],
-            [r, h * 0.85],
-            [r * 1.7, h],
-        ],
-        10,
-    );
+    const [r, h] = [radius, top];
+    const seed = context.random.next();
+    const growth = { radius: r * 1.1, material: 'dripstone', slumped: false } as const;
+    // Each grows on past where they met, so the pillar is never a thread at its waist.
+    drawGrowth(context, { ...growth, root: [x, 0, z], rise: h * 0.95, seed });
+    drawGrowth(context, { ...growth, root: [x, h, z], rise: -h * 0.95, seed: 1 - seed });
     context.withDetail(`column:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
         // Flowstone sheeting down its flank from the roof to the floor, in two ribs.
         for (const side of [-1, 1])
@@ -303,6 +320,53 @@ export const addDripstoneColumn = (context: ChunkContext, [x, z]: Vec2, top: num
         context.mesh.ellipsoid('flowstone', [x, 0, z], [r * 2.3, 0.04, r * 2], [0, 1, 0], 0, 9);
     });
     context.addCircleCollider([x, z], r * 1.2);
+};
+
+/**
+ * A tongue of lava that crept out from the foot of the rock at `from` along the unit `out`, `reach` long, and set: low
+ * and blunt, its skin rucked into ropes bowed the way it went. Low enough to step over.
+ */
+export const addLavaToe = (
+    context: ChunkContext,
+    from: Vec2,
+    out: Vec2,
+    reach: number,
+    material: MaterialKey,
+): void => {
+    const { mesh, random } = context;
+    const [rows, columns] = [mesh.segments(11, 6), mesh.segments(8, 5)];
+    const half = reach * random.range(0.3, 0.42);
+    const height = Math.min(0.17, reach * 0.12);
+    const [seed, sway] = [random.range(0, 90), random.range(-0.25, 0.25)];
+    const positions: number[] = [];
+    for (let row = 0; row <= rows; row++)
+        for (let column = 0; column <= columns; column++) {
+            const [along, across] = [row / rows, (column / columns) * 2 - 1];
+            const width =
+                half * Math.sqrt(Math.max(0, 1 - along ** 3.2)) * (0.85 + 0.2 * valueNoise(seed, along * 4, 0.5));
+            const side = across * width + sway * reach * along * along;
+            const ahead = reach * (along - 0.12 * across * across) - 0.25;
+            const crown = Math.sqrt(Math.max(0, (1 - across * across) * (1 - along ** 4)));
+            // The ropes bow forward in the middle, where it ran fastest.
+            const rope = 0.5 + 0.5 * Math.sin((along - 0.2 * across * across) * reach * 21 + seed);
+            const lump = valueNoise(side * 3 + seed, along * 5, 2.2);
+            positions.push(
+                from[0] + out[0] * ahead - out[1] * side,
+                height * crown * (0.78 + 0.22 * rope + 0.2 * lump) - 0.015,
+                from[1] + out[1] * ahead + out[0] * side,
+            );
+        }
+    const index: number[] = [];
+    for (let row = 0; row < rows; row++)
+        for (let column = 0; column < columns; column++) {
+            const [a, b] = [row * (columns + 1) + column, (row + 1) * (columns + 1) + column];
+            index.push(a, a + 1, b, b, a + 1, b + 1);
+        }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    mesh.geometry(material, geometry, new Matrix4(), 'planar');
 };
 
 /** Two unit vectors lying in the surface whose normal is `normal`, at right angles to each other. */

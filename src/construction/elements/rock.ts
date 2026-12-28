@@ -2,12 +2,13 @@ import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { valueNoise } from '../../shared/random';
-import { expandRect, rectCorners } from '../../shared/rect';
+import { expandRect, rectCenter, rectCorners } from '../../shared/rect';
 import { cross } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
+import { glowColorOf } from './lighting';
 
 /**
  * Rock as the ground leaves it: tall masses of jittered outline, stacked in tiers that step and lean, with
@@ -430,13 +431,15 @@ export type RockPoolOptions = {
     rim: MaterialKey;
     water: MaterialKey;
     bed?: MaterialKey;
+    /** The tubes left burning under its water, if any: the material of their glass. */
+    tubes?: MaterialKey;
     /** The floor it keeps to itself, where that is less than the whole rectangle round it: a stream's, say, slantwise. */
     keeps?: readonly Rect[];
 };
 
 /**
- * A pool of rainwater or seep sunk in the floor along a ragged outline, shallow enough to climb out of,
- * its water still and dark.
+ * A pool of rainwater or seep sunk in the floor along a ragged outline, shallow enough to climb out of, its water
+ * still and dark, or lit from beneath by `tubes` along its foot, the ripples of their light on the rock overhead.
  */
 export const addRockPool = (context: ChunkContext, outline: readonly Vec2[], options: RockPoolOptions): void => {
     const hole = expandRect(boundsOf(outline), 0.05);
@@ -453,8 +456,34 @@ export const addRockPool = (context: ChunkContext, outline: readonly Vec2[], opt
         outline.map(([x, z]): Vec3 => [x, -options.depth, z]),
         true,
     );
+    const { tubes } = options;
+    if (tubes) layTubes(context, outline, options.depth, tubes);
     // Dark under water, it still throws the room's light up off its surface.
-    context.addPoolLamps(hole, -0.5, { color: 0, candela: 0, behavior: steadyLight });
+    context.addPoolLamps(hole, tubes ? -options.depth * 0.6 : -0.5, {
+        color: tubes ? glowColorOf(tubes) : 0,
+        candela: tubes ? tubeCandela : 0,
+        behavior: steadyLight,
+    });
+};
+
+/** How strongly the tubes under a pool light its bed, and its ripples the rock. */
+const tubeCandela = 12;
+
+/** Fluorescent tubes on the bed of a pool, end to end along the foot of its rim, with gaps where some are missing. */
+const layTubes = (context: ChunkContext, outline: readonly Vec2[], depth: number, glass: MaterialKey): void => {
+    const middle = rectCenter(boundsOf(outline));
+    const inset = ([x, z]: Vec2): Vec3 => [
+        middle[0] + (x - middle[0]) * 0.86,
+        0.05 - depth,
+        middle[1] + (z - middle[1]) * 0.86,
+    ];
+    outline.forEach((point, index) => {
+        if (index % 4 === 3) return;
+
+        const [a, b] = [inset(point), inset(outline[(index + 1) % outline.length])];
+        const end = (share: number): Vec3 => [a[0] + (b[0] - a[0]) * share, a[1], a[2] + (b[2] - a[2]) * share];
+        context.mesh.tube(glass, end(0.06), end(0.94), 0.022, 6);
+    });
 };
 
 export type FissureOptions = {

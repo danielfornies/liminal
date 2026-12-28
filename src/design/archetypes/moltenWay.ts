@@ -119,11 +119,12 @@ const moltenWay: Archetype = {
         );
         for (const bank of banks) {
             layBank(context, bank);
-            crowdBank(context, bank);
+            // A crowd this size is seen against its own light, in outline.
+            context.mesh.withoutRefinement(() => crowdBank(context, bank), 0.65);
         }
         for (const spot of cave.wallSpots(random.integer(24, 34), [1.2, 3]))
             runRill(context, cave, spot, [banked - 0.2, random.range(2.4, roof - 0.2)], random.range(0.05, 0.2));
-        peopleTheWalls(context, cave, random.integer(9, 13));
+        context.mesh.withoutRefinement(() => peopleTheWalls(context, cave, random.integer(9, 13)), 0.6);
         const lit = banks.flatMap(({ shore, back }) =>
             shore.flatMap((point, index): Vec3[] =>
                 index % 9 === 4 ? [[(point[0] + back[index][0]) / 2, 1, (point[1] + back[index][1]) / 2]] : [],
