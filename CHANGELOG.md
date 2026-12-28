@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, travelling light
+
+This applies to every dream on a phone or a tablet, including the one you are in.
+
+- Some phones closed the dream while it was still being made. It had been carrying every wall and floor twice, once to use and once out of habit. It now carries one of each, and takes up about half the room as it opens.
+- Fewer hands build it there, so the first time may take a little longer. After that it remembers.
+
 ## 28 December 2026, no hurry
 
 This applies to every dream, including the one you are in.
