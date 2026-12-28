@@ -65,6 +65,7 @@ export const swampMaterials = {
         repeatMeters: [1, 1],
         cutout: true,
         sway: 0.1,
+        givesWay: 1.6,
         castShadow: false,
     },
 } as const satisfies Record<string, MaterialSpec>;

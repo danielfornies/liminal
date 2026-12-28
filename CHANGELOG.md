@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, after you
+
+This applies to every dream, including the one you are in.
+
+- The reeds in the swamp now lean aside when you walk into them, and stand up again once you have gone. They used to look you straight in the eye.
+
 ## 28 December 2026, one shadow each
 
 This applies to every dream, including the one you are in.

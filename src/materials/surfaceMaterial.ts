@@ -446,6 +446,7 @@ const programKeyOf = (spec: StandardSpec, motion: Motion, bySea: boolean): strin
         !!spec.caustics,
         !!spec.sway,
         !!spec.wave,
+        spec.givesWay ?? 0,
         !!spec.litFromAbove,
         !!spec.outside,
         !!spec.afloat,
@@ -558,10 +559,15 @@ class Surface {
             const carried = carriedPosition(this.shared);
             return sway ? swaying(this.shared, sway, this.bySea, carried) : carried;
         }
-        if (sway) return swaying(this.shared, sway, this.bySea);
+        if (sway) return this.waded(swaying(this.shared, sway, this.bySea));
         if (this.spec.wave) return waving(this.shared, setting('wave', 'float', material));
         if (this.spec.afloat) return afloat(this.shared);
         return null;
+    }
+
+    /** `position` as it is while someone wades through, for what gives way to them. */
+    private waded(position: Node<'vec3'>): Node<'vec3'> {
+        return this.spec.givesWay ? givingWay(position, this.spec.givesWay) : position;
     }
 
     /** The pattern's colour over the surface's own. */
@@ -771,6 +777,26 @@ const waving = (shared: SharedUniforms, reach: Node<'float'>): Node<'vec3'> => {
         .mul(clamp(u_weather.w, 0.4, 1.8))
         .toVar();
     return positionLocal.add(vec3(u_weather.x.mul(bend), bend.mul(bend).mul(-0.5), u_weather.y.mul(bend)));
+};
+
+/** How far below the eye what gives way to a body folds, and how far away from it, in metres. */
+const waded = { below: 0.75, away: 0.45 } as const;
+
+/**
+ * `position` where a card gives way to whoever wades through: within `reach` metres of the eye its top (`v` = 1) goes down and
+ * away from it, so that nobody has the blades across their eyes. The foot stays put.
+ */
+const givingWay = (position: Node<'vec3'>, reach: number): Node<'vec3'> => {
+    const at = modelWorldMatrix.mul(vec4(position, 1)).xyz.toVar();
+    const off = at.xz.sub(cameraPosition.xz).toVar();
+    const away = length(off).max(0.001).toVar();
+    const share = smoothstep(reach / 2, reach, away)
+        .oneMinus()
+        .mul(uv().y)
+        .toVar();
+    const pushed = off.div(away).mul(share.mul(waded.away));
+    const down = max(at.y.sub(cameraPosition.y.sub(waded.below)), 0).mul(share);
+    return position.add(vec3(pushed.x, down.negate(), pushed.y));
 };
 
 /**

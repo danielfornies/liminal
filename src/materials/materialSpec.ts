@@ -94,6 +94,11 @@ export type StandardSpec = Common & {
      * waves of wind run over it, its foot staying put however the land lies.
      */
     wave?: number;
+    /**
+     * Cards of tall reeds a body wades through: from how many metres off they give way to it, folding down below the eye and away
+     * from it, the whole card from half as far (see `givingWay` in `surfaceMaterial.ts`).
+     */
+    givesWay?: number;
     /** Cards lit as their normals say from either face, so that grass seen from behind does not turn dark. */
     litFromAbove?: boolean;
     /**

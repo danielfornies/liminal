@@ -126,6 +126,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Three rooms where it is not all mud (`swampWilds.ts`): a bed of dead reeds taller than anyone with lanes of black water
     through it, the one dry place in the swamp with nothing on it, and a farmhouse gone down to its eaves with a light still in
     its gable. Reeds are drawn on two cards beside the water and on one behind that, since cards over cards are what they cost.
+    They fold away from whoever leaves the lanes and wades in (`givesWay`), and close again behind them.
   - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
     `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
