@@ -944,16 +944,18 @@ const waysUp = (
     const { side, level, span } = opening;
     const margin = (atStart: boolean) => (raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.3 : 0.12);
     const whole: Vec2 = [margin(true), size - margin(false)];
-    const fronts: Vec2[] =
-        context.info.edges[side].shape.kind === 'open'
-            ? [whole]
-            : [[Math.max(whole[0], span[0] - 1.6), Math.min(whole[1], span[1] + 1.6)], whole];
+    const isOpen = context.info.edges[side].shape.kind === 'open';
+    // In the open no wall stands between it and the ground beyond, whose sill would floor the way across.
+    const back = isOpen ? -worldConfig.wallHalfThickness : 0;
+    const fronts: Vec2[] = isOpen
+        ? [whole]
+        : [[Math.max(whole[0], span[0] - 1.6), Math.min(whole[1], span[1] + 1.6)], whole];
     const terraces = fronts.map(
         (along): Terrace => ({
             side,
             level,
             along,
-            rect: wallFrame(side).rect(along, [0, style.depth]),
+            rect: wallFrame(side).rect(along, [back, style.depth]),
         }),
     );
     const ways = [

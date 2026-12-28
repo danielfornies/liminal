@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, minding the gap
+
+This applies to every dream, including the one you are in.
+
+- Where one field looked down on another, a crack as wide as a hand ran along the top of the terraces, and everyone who reached it stopped and could not say why. It has been closed. You may go down now.
+
 ## 28 December 2026, travelling light
 
 This applies to every dream on a phone or a tablet, including the one you are in.
