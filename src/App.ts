@@ -99,6 +99,7 @@ import { Glimpse } from './rendering/Glimpse';
 import { hazeGridLimits, hazeOf } from './rendering/HazeGrid';
 import { LightField } from './rendering/lightField/LightField';
 import { MirrorProbe } from './rendering/MirrorProbe';
+import type { Drawing } from './rendering/OpeningWatch';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PointReach } from './rendering/PointReach';
 import { PostProcessing } from './rendering/PostProcessing';
@@ -261,6 +262,7 @@ export type AppOptions = {
     quality: QualityLevel;
     /** The most pixels drawn a frame, apart from quality. */
     resolution: ResolutionLevel;
+    drawing: Drawing;
     debugView?: DebugView;
     overrides?: LayoutOverrides;
     oddity?: OddityId;
@@ -299,6 +301,10 @@ export type AppHost = {
     openWorld: (seed: number, dream: Dream) => void;
     /** Opens a world read from a file, in place of any kept of the same seed and dream. */
     openCopy: (world: WorldExport) => void;
+    /** Hears how far the dream has come, for the next to know where it was lost if it is. */
+    reached: (stage: string) => void;
+    /** Hears that the graphics card, or the browser's hold on it, is gone for good, and why. */
+    lostPicture: (reason: string) => void;
 };
 
 const qualityStorageKey = 'liminal.quality';
@@ -512,6 +518,7 @@ export class App {
     /** What holds the player's eye, and for how long. */
     private readonly gaze = new Gaze((from, to) => this.inSight(from, to));
     private quality: QualityLevel;
+    private framesDrawn = 0;
     private resolution: ResolutionLevel;
     private seconds = 0;
     private readonly wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1497,11 +1504,13 @@ export class App {
     static async create(root: HTMLElement, options: AppOptions, host: AppHost): Promise<App> {
         // WebGPU where the browser has it, WebGL 2 where it does not; either way the same node materials.
         const powerPreference = 'high-performance';
-        const requiredLimits = await hazeGridLimits(powerPreference);
-        const renderer = new WebGPURenderer({ antialias: false, powerPreference, requiredLimits });
+        const forceWebGL = options.drawing !== 'webgpu';
+        const requiredLimits = forceWebGL ? {} : await hazeGridLimits(powerPreference);
+        const renderer = new WebGPURenderer({ antialias: false, powerPreference, requiredLimits, forceWebGL });
         // The scanned sculptures load meanwhile: no chunk is built without them.
         await Promise.all([renderer.init(), fetchScans()]);
         const app = new App(root, options, renderer, host);
+        app.watchPicture();
         await app.load();
         return app;
     }
@@ -1521,6 +1530,30 @@ export class App {
         this.root.remove();
     }
 
+    /**
+     * Tells the page once the graphics card is gone. three.js takes one Safari closed for want of memory for one it closed
+     * itself, and says nothing, so that is listened for apart.
+     */
+    private watchPicture(): void {
+        const { renderer, host } = this;
+        const note = (reason: string) => {
+            if (!this.disposed) host.lostPicture(reason);
+        };
+        const { onDeviceLost } = renderer;
+        renderer.onDeviceLost = (info) => {
+            onDeviceLost.call(renderer, info);
+            note(info.message);
+        };
+        const { backend } = renderer;
+        const device = 'device' in backend ? (backend.device as GPUDevice | null) : null;
+        void device?.lost.then(({ reason, message }) => note(message || reason));
+    }
+
+    /** Notes how far the dream has come, and how many megabytes the graphics card holds for it. */
+    private reached(stage: string): void {
+        this.host.reached(`${stage}, ${Math.round(this.renderer.info.memory.total / 1e6)} MB`);
+    }
+
     private configureRenderer(): void {
         const { renderer } = this;
         renderer.toneMapping = AgXToneMapping;
@@ -1536,6 +1569,7 @@ export class App {
     private async load(): Promise<void> {
         if (this.host.titleMusic) this.audio.playTitleMusic(this.host.titleMusic);
         this.resize();
+        this.reached('laying out');
         this.title.showProgress(0.05, 'Laying out the halls…');
         void this.layout.exit;
         this.settleHome();
@@ -1549,13 +1583,16 @@ export class App {
             this.raiseCathedrals(0, true);
         };
         surround();
+        this.reached('surfaces');
         await this.library.settle((fraction) => this.title.showProgress(0.1 + fraction * 0.8, 'Generating surfaces…'));
         surround();
+        this.reached('light');
         this.title.showProgress(0.95, 'Spreading the light…');
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
         this.rollSea(0, 1, true);
+        this.reached('shaders');
         this.title.showProgress(0.97, 'Bringing the rooms into focus…');
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
         // A walk that starts far from any sea has its shaders ready by the time it comes to one, after every room on the way.
@@ -1565,9 +1602,11 @@ export class App {
         // Nor does the first rain, or the first of anything else in the air, freeze the frame it comes in.
         for (const mesh of this.weather.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
         // One frame behind the title compiles what draws the picture besides the scene: shadows, the mirror, the grade.
+        this.reached('first picture');
         this.simulate(0);
         this.draw();
         await this.shaders.caughtUp();
+        this.reached('ready');
         this.title.showReady(this.homecoming);
         if (this.options.debugView || this.selfWalk) this.title.visible = false;
         if (this.layout.save.wentOut) this.showLastCard();
@@ -1702,7 +1741,7 @@ export class App {
 
     /** What the picture is drawn with, at the quality chosen, on this kind of screen. */
     private get preset(): QualityPreset {
-        return isHandheld ? inHand(this.quality) : qualityPresets[this.quality];
+        return isHandheld ? inHand(this.quality, this.options.drawing === 'plain') : qualityPresets[this.quality];
     }
 
     private resize(): void {
@@ -1768,8 +1807,16 @@ export class App {
                 memory: memory.total,
             });
         }
+        this.noteFrame();
         requestAnimationFrame(this.frame);
     };
+
+    /** Notes each of the first frames, where most is asked of the machine at once, and one every few seconds after. */
+    private noteFrame(): void {
+        this.framesDrawn++;
+        if (this.framesDrawn <= 10 || this.framesDrawn % 300 === 0)
+            this.reached(`${this.title.isShown ? 'card' : 'walking'}, frame ${this.framesDrawn}`);
+    }
 
     /** Takes the world and the player `deltaSeconds` on. */
     private advance(deltaSeconds: number): void {

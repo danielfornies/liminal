@@ -171,6 +171,7 @@ export class TitleScreen {
         this.fullScreenButton,
         this.installButton,
     ]);
+    private readonly noteText = element('p', { className: 'note' });
     private readonly beginButton = element('button', { text: 'Begin' });
     private readonly backButton = element('button', { text: 'Back' });
     /** For someone with no dream kept in this browser, who may bring one from another. */
@@ -225,6 +226,7 @@ export class TitleScreen {
                     'broken',
                 ),
                 this.worldText,
+                this.noteText,
                 this.status,
                 this.progress,
                 this.opening,
@@ -285,6 +287,15 @@ export class TitleScreen {
             ending === 'home' ? 'You are home. Get some sleep.' : ending === 'awake' ? 'You are awake, at home.' : '';
         this.showProgress(1, message);
         this.show('ready');
+    }
+
+    /** Says under the world's name what became of the last dream, until the page is left. */
+    note(text: string): void {
+        this.noteText.textContent = text;
+    }
+
+    get isShown(): boolean {
+        return !this.root.classList.contains('hidden');
     }
 
     /** Shown while the player is out of the world loaded behind it, paused once they have stepped in. */

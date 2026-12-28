@@ -1,6 +1,8 @@
 import { App, type AppOptions, storedMusicOn } from './App';
 import { TitleMusic } from './audio/TitleMusic';
 import { type Dream, defaultDream } from './design/presets';
+import { isHandheld } from './player/touch';
+import type { OpeningWatch } from './rendering/OpeningWatch';
 import { element } from './ui/dom';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
 import { shelfDatabase } from './world/shelfDatabase';
@@ -9,7 +11,7 @@ import { fetchWorldFiles } from './world/worldFiles';
 import { lastPlayedWorld, loadSave, savedDream, type WorldExport, worldKey } from './world/worldSave';
 
 /** How every world of this visit is opened, apart from its seed and dream. */
-export type GameSettings = Omit<AppOptions, 'seed' | 'dream'>;
+export type GameSettings = Omit<AppOptions, 'seed' | 'dream' | 'drawing'>;
 
 /** The URL parameters that name a world, left behind with it. */
 const worldParameters = ['seed', 'preset', 'dream', 'world'] as const;
@@ -37,10 +39,14 @@ export class Game {
     /** How many worlds were asked for, so that of two asked for at once only the later opens. */
     private asked = 0;
 
-    /** @param fatal Hears a world that could not be built, as where the browser cannot draw it. */
+    /**
+     * @param opening Remembers the dream in front of the player, for the next page to know if this one was closed on it.
+     * @param fatal Hears a world that could not be built, as where the browser cannot draw it.
+     */
     constructor(
         private readonly root: HTMLElement,
         private readonly settings: GameSettings,
+        private readonly opening: OpeningWatch,
         private readonly fatal: (error: unknown) => void,
     ) {
         this.title = new TitleScreen(root, {
@@ -70,6 +76,16 @@ export class Game {
                     if (!this.walking) void this.choose();
                 },
             },
+        });
+        const { lost, drawing } = opening;
+        if (lost) {
+            const now = lost.drawing === drawing ? '' : ` This one is ${drawing}.`;
+            this.title.note(`This machine let go of the last dream (${lost.drawing}: ${lost.stage}).${now}`);
+        }
+        window.addEventListener('pagehide', () => opening.left());
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) opening.left();
+            else if (this.walking) opening.returned();
         });
     }
 
@@ -112,12 +128,16 @@ export class Game {
         try {
             this.app = await App.create(
                 world,
-                { ...this.settings, seed, dream },
+                { ...this.settings, seed, dream, drawing: this.opening.drawing },
                 {
                     title: this.title,
                     titleMusic: this.titleMusic,
                     openWorld: (next, nextDream) => this.switchTo({ seed: next, dream: nextDream }),
                     openCopy: (copy) => void this.openCopy(copy),
+                    reached: (stage) => {
+                        if (!document.hidden) this.opening.reached(stage);
+                    },
+                    lostPicture: (reason) => this.lostPicture(reason),
                 },
             );
         } catch (error) {
@@ -125,8 +145,27 @@ export class Game {
         }
     }
 
+    /**
+     * Begins the page again once its picture is gone, drawn a lighter way if there is one and it went before the player's
+     * eyes. Out of sight a phone takes it from any page, and the page waits to be looked at.
+     */
+    private lostPicture(reason: string): void {
+        if (!isHandheld) return;
+
+        if (document.hidden) {
+            document.addEventListener('visibilitychange', () => location.reload(), { once: true });
+            return;
+        }
+
+        this.opening.lose(reason);
+        if (this.opening.hasLighter) location.reload();
+        // Back to the card, which waits to be asked, or a world the URL names would be lost over and over.
+        else location.replace(location.pathname);
+    }
+
     /** Saves the world being walked and takes it off the page. */
     private leave(): void {
+        this.opening.left();
         this.app?.dispose();
         this.app = undefined;
         this.walking = undefined;

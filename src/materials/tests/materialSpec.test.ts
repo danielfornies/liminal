@@ -12,6 +12,11 @@ describe('a texture recipe', () => {
         expect(create).toHaveBeenCalledTimes(2);
     });
 
+    test('is halved again for each halving of the detail', () => {
+        const create = () => ({ map: { pixels: new Uint8Array(64), columns: 4, rows: 4, isColor: true } });
+        expect(withTextureScale(0.25, recipe(create)).map).toMatchObject({ columns: 1, rows: 1 });
+    });
+
     test('keeps no whole image behind the half it hands over at a detail below 1', () => {
         const create = vi.fn(() => ({ map: { pixels: new Uint8Array(16), columns: 2, rows: 2, isColor: true } }));
         const textures = recipe(create);

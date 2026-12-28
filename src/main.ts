@@ -10,7 +10,8 @@ import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { uneaseKinds } from './design/unease';
 import { Game } from './Game';
-import { isHandheld, watchTouch } from './player/touch';
+import { isAppleHandheld, isHandheld, watchTouch } from './player/touch';
+import { isDrawing, OpeningWatch } from './rendering/OpeningWatch';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
@@ -45,6 +46,9 @@ const showFatal = (root: HTMLElement, error: unknown) => {
     root.textContent = 'Wake Up needs WebGL 2. Try a recent browser.';
     root.classList.add('fatal');
 };
+
+/** For a desktop, which has the memory for a dream and is always drawn to the same way. */
+const unremembered = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
 const isZoneId = (value: string | null): value is ZoneId => zoneIds.some((zone) => zone === value);
 
@@ -84,7 +88,10 @@ const dream: Dream = curated
         ? presetDream(presetParameter)
         : (lastWorld?.dream ?? defaultDream);
 /** Whether the game opens on the title card: the URL names no world or way of looking at one, only the picture's quality and size. */
-export const opensOnCard = [...parameters.keys()].every((name) => name === 'quality' || name === 'resolution');
+export const opensOnCard = [...parameters.keys()].every((name) => ['quality', 'resolution', 'drawing'].includes(name));
+const drawingParameter = parameters.get('drawing');
+/** An iPhone closes a page or stops its picture at a few hundred megabytes, so it starts where the least is asked of it. */
+const firstDrawing = isAppleHandheld ? 'plain' : 'webgpu';
 const statue = statueTrialOf(parameters.get('statue'));
 /** To try its warning, the dark it warns of must come too. */
 const tryingWarning = statue?.where === 'warning';
@@ -128,6 +135,11 @@ export const openGame = (installOffer?: Event): void => {
             playthrough: playthroughParameter,
             dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
         },
+        new OpeningWatch(
+            isHandheld ? localStorage : unremembered,
+            firstDrawing,
+            isDrawing(drawingParameter) ? drawingParameter : undefined,
+        ),
         (error) => showFatal(root, error),
     );
     if (!opensOnCard) {

@@ -164,11 +164,25 @@ const handheldPixelRatio = 1.5;
 /** A phone's browser closes a page whose workers hold too much together, which happens as a dream opens. */
 const handheldWorkers = { textures: 1, chunks: 1 } as const satisfies QualityPreset['workers'];
 
+/** For a phone that cannot hold even the lowest level: a quarter of the texels along each side, and as little else as goes. */
+const plain: QualityPreset = {
+    ...qualityPresets.low,
+    maxPixels: 640 * 1000,
+    shadowMapSize: 512,
+    textureDetail: 0.25,
+    particles: 0.25,
+    standInRadius: 4,
+    workers: handheldWorkers,
+};
+
 /**
  * The preset of a level on a phone or a tablet. Its `maxPixels` still holds, so a large tablet draws no more than a desktop
  * does. At the lowest, textures are halved, since a phone's browser closes a page that holds as many as a desktop's may.
+ * One that lost its dreams all the same is drawn to `isPlain`, whatever the level (`OpeningWatch.ts`).
  */
-export const inHand = (level: QualityLevel): QualityPreset => {
+export const inHand = (level: QualityLevel, isPlain = false): QualityPreset => {
+    if (isPlain) return plain;
+
     const preset = qualityPresets[level];
     return {
         ...preset,

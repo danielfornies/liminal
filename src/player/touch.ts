@@ -5,6 +5,10 @@ import type { MovementIntent } from './PlayerInput';
 /** Whether the game is played on a phone or a tablet: what mainly points at its screen is a finger. */
 export const isHandheld: boolean = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 
+/** Whether it is an iPhone or an iPad, whose browsers are all Safari underneath. An iPad says it is a Mac. */
+export const isAppleHandheld: boolean =
+    isHandheld && /iPhone|iPad|iPod|Macintosh/.test(globalThis.navigator?.userAgent ?? '');
+
 let touched = isHandheld;
 
 /**

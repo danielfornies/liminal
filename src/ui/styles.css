@@ -207,6 +207,19 @@ img {
     text-shadow: 0 0 10px rgba(255, 230, 200, 0.18);
 }
 
+/* What became of the last dream, for whoever is asked to read it out. */
+.title-screen .note {
+    max-width: 34em;
+    margin: 14px 0 0;
+    font: 16px / 1.5 var(--sign);
+    color: rgba(232, 225, 211, 0.8);
+    overflow-wrap: anywhere;
+}
+
+.title-screen .note:empty {
+    display: none;
+}
+
 /* Loading progress: a hairline of light drawn slowly across, its end glowing. */
 .title-screen .progress {
     position: relative;

@@ -221,7 +221,8 @@ export const recipe = (create: TextureRecipe): TextureRecipe => {
         const scale = currentTextureScale();
         let set = cached.get(scale);
         if (!set || isGivenAway(set)) {
-            set = scale < 1 ? halvedSet(create()) : create();
+            set = create();
+            for (let size = scale; size < 1; size *= 2) set = halvedSet(set);
             cached.set(scale, set);
         }
         return set;

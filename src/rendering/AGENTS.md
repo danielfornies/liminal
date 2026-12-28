@@ -44,6 +44,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `TiredLamp.ts` | The one lamp turned down near the bench where the statue keeps a place, and how it comes on again |
 | `drawOrder.ts` | The order solid things are drawn in: leaves last, near bands first, one material after another |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest; how a phone or a tablet draws them, and how wide the view is on a narrow screen |
+| `OpeningWatch.ts` | Remembers the dream open on a phone, so one the browser closed is noticed and the next is drawn a lighter way |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
 ## Rules for rendering
