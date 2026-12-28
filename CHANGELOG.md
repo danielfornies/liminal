@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, one star
+
+This applies to every dream, including the one you are in. If you have already stayed somewhere with one star, it has let itself go since.
+
+- Something is wrong with nearly every hotel of one star, and it is a different thing in each. In some the doors are nailed shut, from the outside. In some the lights are red. In one kind there are no lights, and somebody has just lit the candles.
+- Where a ceiling has come down there is water under it. It is black. A bucket has been provided.
+- Some of the rooms have been arranged. A chair faces the corner. A television is playing to another chair. Housekeeping did not do this.
+- The reception desk is sometimes staffed. You will not get your key.
+- The dummies are old, cracked and not all there. What is missing is usually on the floor beside them. They face the wall, except the one that doesn't.
+- In the bathrooms, the curtain may be drawn. There is nothing behind it but the bath. There may be something in the bath.
+- Two new decors, for the worst of them: red wallpaper on its way off the wall, and a floor that had a fire and was let again.
+
 ## 29 December 2026, more neighbours
 
 This applies to every dream. The streets you know on the estate on the hill have been done up while you were out; its new houses stand where you have not been yet.
