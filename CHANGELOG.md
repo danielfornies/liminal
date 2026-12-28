@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, the whole of it
+
+This applies to every dream, including the one you are in.
+
+- The dream can now have the whole screen. *Full screen* is on the card, before you go in and whenever you pause. In Chrome and Edge, Esc still only pauses. Hold it down if you want the edges back.
+- On a phone or a tablet it can be installed, like something you meant to do. The card says how. It gets an icon, and opens with nothing around it.
+- On an iPhone or an iPad, the installed one does not know what you dreamt in the browser. *Keep a copy* in the browser, *load a copy* in the app, and it will remember.
+
 ## 28 December 2026, minding the gap
 
 This applies to every dream, including the one you are in.
