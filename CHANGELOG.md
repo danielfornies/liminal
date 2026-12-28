@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, one shadow each
+
+This applies to every dream, including the one you are in.
+
+- The sun's shadows are drawn again every few steps you take and every time a room arrives, and each chair, wall and skirting board used to hand in its own. A room now hands in one, for all of it. The shadows are the same. The small hitch that came with them is smaller.
+- The dream kept the wallpaper of rooms you had left for a minute and a half, in case you turned back. It still does, but if you hurry through one place after another it lets go of the oldest first.
+
 ## 28 December 2026, taking its pulse
 
 This applies to every dream, including the one you are in.
