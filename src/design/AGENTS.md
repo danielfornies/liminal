@@ -42,6 +42,7 @@ the save, physics, doors and unease.
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
 | `openYards.ts`, `roofChimneys.ts` | The yards of the works that lie open under a sky, and the organs of chimneys on the roofs round them |
 | `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
+| `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
@@ -1175,6 +1176,11 @@ side by side belongs together, and another part of the place begins round a corn
 - **A room gives way to another beside its like.** Where the room drawn already stands next door, it is drawn again with
   its odds cut to `repeats.leaves` (`variedOdds`), among the rooms that climb and descend as it does. A wing that is one
   room over and over by design keeps to it: there no other room is `atHome`.
+- **The estate on the hill has a plan instead** (`hillEstate.ts`). Under half of the ground of the back gardens is an estate, in
+  cells of its own rather than in wings. A room there is a street, a side street, a crossing or a plot by where it lies
+  (`estatePlaceAt`), one plan to a world, and none of its rooms comes up in the other gardens but at a dead end. Every edge
+  inside it is open, so its streets run on. Where only the next stretch of a street lies higher, the street climbs to it
+  (`climbsAsStreet`). It lies under a summer sky of its own (`inSummer`), and no car ever strays onto it.
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
   (`desertRoomAt` in `desertland.ts`).
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run

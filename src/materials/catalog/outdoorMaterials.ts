@@ -2,6 +2,7 @@ import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { cornLeafTexture, cornStandSize, cornStandTexture } from '../textures/cornTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
+import { dryStoneTexture } from '../textures/rockTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import {
@@ -102,6 +103,23 @@ const textures = {
         roughnessRange: [0.8, 0.96],
         brightnessJitter: 0.18,
         grime: 0.6,
+    }),
+    estateAsphalt: laidAt([3.1, 3.1], (meters) =>
+        photoGroundTexture({ seed: 8241, color: hex('#64635f'), meters, ground: 'asphalt', contrast: 1.1 }),
+    ),
+    estateStone: laidAt([2.2, 2.2], (meters) => dryStoneTexture({ seed: 8242, color: hex('#a8987c'), meters })),
+    pantile: tiles({
+        seed: 8243,
+        size: 512,
+        columns: 8,
+        rows: 5,
+        swatches: swatches(['#a8543a', 4], ['#964630', 3], ['#b9674a', 2], ['#7f3d2c', 1]),
+        groutWidth: 0.05,
+        bevelWidth: 0.42,
+        grout: grout('#4d2a20', 0.95),
+        roughnessRange: [0.75, 0.95],
+        brightnessJitter: 0.16,
+        grime: 0.5,
     }),
     adobe: recipe(() => adobeTexture({ seed: 8203, color: hex('#b98d62') })),
     adobeWhite: recipe(() => adobeTexture({ seed: 8204, color: hex('#d9cdb4') })),
@@ -259,6 +277,10 @@ export const outdoorMaterials = {
     forestFloor,
     bark: { kind: 'standard', ...textures.bark },
     ...housePaints,
+    /** An estate's streets, bleached by years of sun, the stone its walls are faced with, and the red tiles of its roofs. */
+    estateAsphalt: { kind: 'standard', ...textures.estateAsphalt, footstep: 'concrete' },
+    estateStone: { kind: 'standard', ...textures.estateStone, normalScale: 1.2 },
+    pantile: { kind: 'standard', textures: textures.pantile, repeatMeters: [1.8, 1.7], normalScale: 1.5 },
     /** An old dry-stone wall gone green, where the woods are walled in. */
     mossStone: { kind: 'standard', textures: textures.mossStone, repeatMeters: [2.4, 1.6] },
     /** Undergrowth too dense to see into, where a wall of the woods rises. */

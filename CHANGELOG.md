@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, siesta
+
+This applies to every dream, in the back gardens you have not walked yet. The ones you know stay as they are.
+
+- Some of the back gardens now have streets in front of them: an estate on a hill, in full sun, with every blind down. The gates are open. Nobody has said you may come in, and nobody has said you may not.
+- No two neighbours could agree on a wall. One of them settled on small pyramids.
+- Where the hill goes up, so does the street, all at once. There is a sign at the bottom that forbids it.
+- There are kerbs, crossings and a round mirror to look out for cars by. There are no cars.
+
 ## 28 December 2026, mind your head
 
 This applies to every dream, including the one you are in.

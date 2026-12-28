@@ -4,6 +4,7 @@ import type { Mood } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 import { desertlandConfig, desertRoomAt } from './desertland';
+import { estateOdds } from './hillEstate';
 import { moodedOdds, wingCellOf } from './moods';
 import { liesOpen, openYardRoom } from './openYards';
 import type { EdgeOdds } from './worldConfig';
@@ -308,7 +309,8 @@ const total = (odds: RoomOdds, rooms: Iterable<ArchetypeId>): number =>
  * `odds` for a new chunk, kept to the quarter of its wing, with a great sight at the wing's heart. The rooms of a
  * quarter share out what all the quarters had, so a room of none comes up as often as it would. The desert has no
  * quarters: it is bare dunes, with one landmark at a time a long way from the next (`desertland.ts`). A yard of the works
- * that lies open is bare from side to side, and the others never are (`openYards.ts`).
+ * that lies open is bare from side to side, and the others never are (`openYards.ts`), and an estate among the back
+ * gardens has each room where its plan of streets puts it (`hillEstate.ts`).
  */
 export const quarterOdds = (
     seed: number,
@@ -318,8 +320,10 @@ export const quarterOdds = (
     mood: Mood,
 ): RoomOdds => {
     const { [openYardRoom]: bare = 0, ...crowded } = all;
-    const odds: RoomOdds = crowded;
     if (bare > 0 && liesOpen(seed, coordinates)) return { [openYardRoom]: 1 };
+
+    const { isEstate, odds } = estateOdds(seed, coordinates, zone, crowded);
+    if (isEstate) return odds;
 
     if (zone === desertlandConfig.zone) {
         const id = desertRoomAt(seed, coordinates, Object.keys(odds) as ArchetypeId[]);

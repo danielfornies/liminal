@@ -468,7 +468,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
-
+  The villas of the estate among them are whole houses of their own, not fronts on a wall (`villas.ts`).
 - `garden` (the Japanese gardens): a white plaster wall between dark posts under a little roof of tiles
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's

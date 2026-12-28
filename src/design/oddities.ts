@@ -110,6 +110,7 @@ import {
 import { indoorStyle } from './doors';
 import { dreamerConfig } from './dreamer';
 import { fullnessTraitsOf } from './fullness';
+import { isEstateRoom } from './hillEstate';
 import { moodConfig } from './moods';
 import { stairLookFor } from './stairLooks';
 import { chunkStrangeness } from './strangeness';
@@ -228,6 +229,8 @@ type Stray = {
     home: Home;
     size: Vec2;
     height: number;
+    /** Whether it is a car, which never strays onto the estate on the hill: its streets have none. */
+    isCar?: true;
     draw: (context: ChunkContext, placement: PropPlacement) => void;
 };
 
@@ -272,12 +275,14 @@ const strays: Stray[] = [
         home: 'street',
         size: [1.9, 4.6],
         height: 1.5,
+        isCar: true,
         draw: (context, placement) => addStrayCar(context, placement, context.random),
     },
     {
         home: 'street',
         size: [1.9, stretchedCarLength],
         height: 1.5,
+        isCar: true,
         draw: (context, placement) => addStretchedCar(context, placement, context.random),
     },
     { home: 'land', size: [3.5, 1.8], height: 2.4, draw: addSwingSet },
@@ -404,7 +409,10 @@ const grounded = (context: ChunkContext, position: Vec2, elevation?: number): nu
 const strayObject = (context: ChunkContext, random: SeededRandom): boolean => {
     const home = homeOf(context);
     const room = headroom(context);
-    const candidates = strays.filter((stray) => stray.home !== home && stray.height < room);
+    const isCarless = isEstateRoom(context.info.record.archetype);
+    const candidates = strays.filter(
+        (stray) => stray.home !== home && stray.height < room && !(isCarless && stray.isCar),
+    );
     if (!candidates.length) return false;
 
     const stray = random.pick(candidates);

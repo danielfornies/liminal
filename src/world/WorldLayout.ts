@@ -64,6 +64,7 @@ import {
     plannedHallways,
 } from '../design/hallways';
 import { highWaterConfig, highWaterOf, keepsakeOf, sawTheWave, takesHighWater } from '../design/highWater';
+import { climbsAsStreet, estateEdgeOdds, hillEstateConfig } from '../design/hillEstate';
 import {
     bandHeading,
     comesToGround,
@@ -3538,6 +3539,8 @@ export class WorldLayout {
                 { strangeness, mood },
             );
         }
+        if (climbsAsStreet(this.seed, coordinates, zone, this.higherNeighbors(coordinates, elevation)))
+            return { [hillEstateConfig.climb.room]: 1 };
         if (lanes || hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
             return connectorWeights(zone);
 
@@ -3545,6 +3548,14 @@ export class WorldLayout {
         const inPlace = Object.fromEntries(climbing);
         // Where only one room has space for a stair, those built to climb join it, or it would be nearly every climb.
         return climbing.length < elevationConfig.fewClimbingRooms ? { ...connectorWeights(zone), ...inPlace } : inPlace;
+    }
+
+    /** The sides of a chunk whose neighbours lie higher, where a way may lead up, and by how much. */
+    private higherNeighbors(coordinates: ChunkCoordinates, elevation: number): { side: Side; rise: number }[] {
+        return sides.flatMap((side) => {
+            const rise = this.elevation(neighborOf(coordinates, side)) - elevation;
+            return rise > 0.05 && !this.sealed(edgeKey(coordinates, side)) ? [{ side, rise }] : [];
+        });
     }
 
     /** A chunk's level by the rules; previews of one archetype stay on one floor, or on the lie of the land. */
@@ -4589,6 +4600,7 @@ export class WorldLayout {
             return (
                 streetEdgeOdds(this.seed, a, chunks) ??
                 blockEdgeOdds(this.seed, a, chunks) ??
+                estateEdgeOdds(this.seed, a, chunks) ??
                 quarterEdgeOdds(a, zones[a].edges, sameWing(this.seed, ...chunks))
             );
 

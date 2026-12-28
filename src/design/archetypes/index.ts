@@ -102,6 +102,7 @@ import { heavenLandformArchetypes } from './heavenLandforms';
 import { hellArchetypes } from './hell';
 import { hellCirclesArchetypes } from './hellCircles';
 import { hellMouthArchetypes } from './hellMouth';
+import { hillEstateArchetypes } from './hillEstate';
 import { hologramCarpArchetypes } from './hologramCarp';
 import { homeHallwayArchetypes } from './homeHallway';
 import { hotelArchetypes } from './hotel';
@@ -446,6 +447,7 @@ export const archetypes = dressed({
     ...lightSeamArchetypes,
     ...leftGroundArchetypes,
     ...openYardArchetypes,
+    ...hillEstateArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
@@ -554,6 +556,8 @@ const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, numbe
     nightPools: grandFlight,
     sewer: { stairHall: 0.8, spiralHall: 0.8 },
     alley: { terraces: 1 },
+    // A street of the estate that climbs is laid by name (`hillEstate.ts`).
+    backyards: { terraces: 1 },
     street: { stepLane: 1.6 },
     megablock: { stepLane: 1.8 },
     sauna: { stairHall: 1, spiralHall: 0.8 },
