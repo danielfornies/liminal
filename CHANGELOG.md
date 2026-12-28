@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, letting go
+
+This applies to every dream, including the one you are in.
+
+- The dream used to keep every song it had ever overheard, in case you asked. It now lets go of those you have walked well away from, and hums them again if you come back. Long walks should sit more lightly on your machine.
+- It has also stopped keeping a second copy of all the walls. Nobody could say who it was for.
+
 ## 28 December 2026, the whole of it
 
 This applies to every dream, including the one you are in.
