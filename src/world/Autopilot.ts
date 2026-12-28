@@ -82,6 +82,8 @@ const lengthOf = (way: readonly Vec3[]): number =>
  */
 export class Autopilot {
     private goal?: WalkGoal;
+    /** The last place it made for and has not come to, for where a room off the journey says nothing of where to go. */
+    private headed?: WalkGoal;
     private finder?: WayFinder;
     private way?: readonly Vec3[];
     /** Whether the way leads all the way there, and how long it may have walked by its end. */
@@ -114,7 +116,9 @@ export class Autopilot {
         const { host } = this;
         // A way is walked to its end, though it may step back over a border to get round a door.
         const isOut = this.climbsOut && (!host.isInWater() || this.isAtItsPlace());
-        if (this.goal?.isThere(host.feet()) || isOut || this.isAstray()) this.arrive();
+        const isThere = this.goal?.isThere(host.feet());
+        if (isThere) this.headed = undefined;
+        if (isThere || isOut || this.isAstray()) this.arrive();
         if (!this.way && !this.lookForWay(host.chunk()))
             return { forward: 0, yaw: host.yaw(), crouching: this.crouches };
 
@@ -151,8 +155,10 @@ export class Autopilot {
 
     /** Looks on for the way out of `chunk`. Returns whether there is one to follow, if only to as near as one can come. */
     private lookForWay(chunk: ChunkCoordinates): boolean {
-        this.goal ??= this.host.goalFrom(chunk);
+        this.goal ??= this.host.goalFrom(chunk) ?? this.headed;
         if (!this.goal) return false;
+
+        this.headed = this.goal;
 
         this.finder ??= this.host.findWay(this.host.feet(), this.goal, this.crouches, this.looksClosely);
         const found = this.finder?.advance(autopilotConfig.looksFor);

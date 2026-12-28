@@ -36,12 +36,15 @@ const walk = (
         door,
         pool,
         goal: goalX = 14,
+        sweptAt = Number.POSITIVE_INFINITY,
     }: {
         colliders?: Collider[];
         held?: boolean;
         door?: { x: number; leaf?: Collider };
         pool?: { x: number };
         goal?: number;
+        /** How far along something sweeps them aside, to where nothing says any more where to go. */
+        sweptAt?: number;
     } = {},
 ) => {
     /** The floor beyond the pool's edge, too high to step up onto. */
@@ -50,6 +53,7 @@ const walk = (
     let yaw = 0;
     let openness = door ? 0 : 1;
     let forward = 0;
+    let swept = false;
     const troubles: WalkTrouble[] = [];
     const standing = () => (door?.leaf && openness === 1 ? [...colliders, door.leaf] : colliders);
     const host: AutopilotHost = {
@@ -57,7 +61,7 @@ const walk = (
         yaw: () => yaw,
         chunk: () => ({ x: 0, z: 0 }),
         isInWater: () => pool !== undefined && feet[0] < pool.x,
-        goalFrom: () => ({ aim: [goalX, 0, 8], isThere: ([x]) => x > goalX - 0.5 }),
+        goalFrom: () => (swept ? undefined : { aim: [goalX, 0, 8], isThere: ([x]) => x > goalX - 0.5 }),
         findWay: (from, goal, crouched, closely) =>
             new WayFinder(
                 {
@@ -97,6 +101,10 @@ const walk = (
         feet[0] = x;
         feet[1] = rimAt(x);
         feet[2] = z;
+        if (!swept && x > sweptAt) {
+            swept = true;
+            feet[2] += 6;
+        }
     }
     return { feet, troubles, crouched };
 };
@@ -128,6 +136,12 @@ describe('Autopilot', () => {
     test('takes as long as a long way needs', () => {
         const { feet, troubles } = walk(140, { goal: 170 });
         expect(feet[0]).toBeGreaterThan(169);
+        expect(troubles).toEqual([]);
+    });
+
+    test('makes for where it was headed when swept off its way to where nothing says where to go', () => {
+        const { feet, troubles } = walk(25, { sweptAt: 6 });
+        expect(feet[0]).toBeGreaterThan(13);
         expect(troubles).toEqual([]);
     });
 
