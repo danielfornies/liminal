@@ -21,6 +21,7 @@ pnpm build                                     # type-check, then vite build
 pnpm playthrough                               # the game plays itself, photographed into a report
 pnpm looks                                     # open a few places in Chrome; fail if one is broken or blank
 pnpm ship                                      # once GitHub's tests pass, build and publish origin/main
+pnpm surfaces:means                            # bake every texture and write down its mean colour
 pnpm curated:map                               # the curated world as a map, and what is left to the rules
 pnpm curated:freeze                            # pin all the curated world leaves to the rules
 pnpm curated:patch <file>                      # lay a plan patch from architect mode into the curated world
@@ -77,6 +78,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `scripts/photos/` | The import of the photographs of real surfaces some textures lay | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `scripts/scans/` | The import of sculptures scanned in museums into `public/scans/` | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
+| `scripts/surfaces/` | Bakes every texture and writes its mean colour into `src/materials/meanColors.ts` | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/bedroom/` | Photographs the real bedroom for the exit's doorway, into `public/bedroom/` | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/playthrough/` | Follows a dream that walks itself (`world/Autopilot.ts`, `world/Playthrough.ts`), photographs it and writes the report, with what `findings.ts` makes of it | [`README.md`](README.md) § Playthroughs |
 | `scripts/looks/` | Opens a few places that use most of what the game draws with, and fails if one does not open, complains or stays blank | |

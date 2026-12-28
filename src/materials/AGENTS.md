@@ -11,9 +11,15 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 
 - the streamer holds a drawn chunk back, its stand-in showing, until its textures are baked; only the
   chunks round the player's own are built at once, drawn plain until their textures arrive;
-- a stand-in waits too, since its colours are its textures' means;
-- loading waits for the textures of the first chunks in reach (`settle`), then for their shaders to
-  compile (`rendering/ShaderWarmer.ts`), and for nothing else.
+- a stand-in waits for nothing. It is drawn in its textures' mean colours, which `meanColors.ts` tells before any is baked;
+- loading waits for the textures of the first chunks that may be seen or walked into at once (`ChunkStreamer.surround`,
+  `settle`), then for their shaders to compile (`rendering/ShaderWarmer.ts`), and for nothing else;
+- the textures of everything further off bake after all that something waits on (`prepareAfar`), and move up as soon as
+  something does.
+
+**Run `pnpm surfaces:means` after adding a texture recipe or changing the colours of one.** It bakes them all in Chrome and
+writes `meanColors.ts`. `tests/meanColors.test.ts` fails where a recipe has no colour there, but bakes only one recipe in
+twelve again to see that its colour still holds. One left out costs only time: its stand-ins wait for the texture.
 
 **The textures of places left behind are put away.** Every few seconds the library is told which textures anything in the
 scene draws with (`tidy`). One that nothing has drawn or asked for in `textureKeeping.keepsFor` seconds lets go of its images,
@@ -55,6 +61,7 @@ generator or helper they use empties it on the next load, in development too.
 | `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex`, `laidAt` |
 | `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water`, `falls`, `volume`, `flame` and `plume`, with their options |
 | `wallSheets.ts` | Where each band, poster, picture and flat colour lies on the sheets that walls are worked from |
+| `meanColors.ts` | The mean colour of every texture, written by `pnpm surfaces:means` |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
 | `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |

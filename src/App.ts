@@ -1598,18 +1598,21 @@ export class App {
         void this.layout.exit;
         this.settleHome();
         this.placePlayer();
+        const here: Vec2 = [this.player.position.x, this.player.position.z];
+        // Asleep, the eye lies on the pillow, but it wakes, and stands up, before anything more is built.
+        const eyes: Vec3[] = [
+            this.camera.position.toArray(),
+            [here[0], this.player.position.y + worldConfig.eyeHeight, here[1]],
+        ];
         // The first pass draws the chunks in reach and asks for their textures; the second builds them, baked.
-        const surround = () => {
-            this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
-            for (const ring of [this.standIns, this.farWays])
-                ring.surround([this.player.position.x, this.player.position.z]);
-            this.skyline.update([this.player.position.x, this.player.position.z], 0, 0, Number.POSITIVE_INFINITY);
-            this.raiseCathedrals(0, true);
-        };
-        surround();
+        this.streamer.surround(here, eyes);
         this.reached('surfaces');
         await this.library.settle((fraction) => this.title.showProgress(0.1 + fraction * 0.8, 'Generating surfaces…'));
-        surround();
+        this.streamer.surround(here, eyes);
+        // What lies past them is drawn in its colours alone. Its textures bake on from here, behind the title and after it.
+        for (const ring of [this.standIns, this.farWays]) ring.surround(here);
+        this.skyline.update(here, 0, 0, Number.POSITIVE_INFINITY);
+        this.raiseCathedrals(0, true);
         this.reached('light');
         this.title.showProgress(0.95, 'Spreading the light…');
         if (!this.options.flatLight)

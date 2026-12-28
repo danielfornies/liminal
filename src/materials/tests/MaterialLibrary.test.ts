@@ -63,7 +63,7 @@ describe('the textures of places left behind', () => {
         library.prepare(['slate']);
         await library.settle(() => undefined);
         expect(sideOf(slate)).toBeGreaterThan(1);
-        expect(baked.mock.calls).toEqual([['outerSlate']]);
+        expect(baked.mock.calls.map(([key]) => key)).toEqual(['outerSlate']);
         baked.mockRestore();
     });
 
@@ -91,5 +91,33 @@ describe('the textures of places left behind', () => {
         library.tidy(new Set([paper]), keepsFor + 2);
         await library.settle(() => undefined);
         expect(sideOf(paper)).toBeGreaterThan(1);
+    });
+});
+
+describe('what is only seen from far off', () => {
+    test('is ready in its colours before its textures are, and loading does not wait on them', async () => {
+        const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
+        await library.settle(() => undefined);
+        const never = vi.spyOn(TextureBaker.prototype, 'bake').mockReturnValue(new Promise(() => undefined));
+        expect(library.prepareAfar(['bedroomWallpaper'])).toBe(true);
+        expect(never).toHaveBeenCalledTimes(1);
+        await library.settle(() => undefined);
+
+        const [, isAwaited] = never.mock.calls[0];
+        expect(isAwaited()).toBe(false);
+        expect(library.prepare(['bedroomWallpaper'])).toBe(false);
+        expect(isAwaited()).toBe(true);
+        expect(never).toHaveBeenCalledTimes(1);
+        never.mockRestore();
+    });
+
+    test('has the colour it has once its textures are baked', async () => {
+        const [before, after] = [0, 1].map(() => new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1));
+        after.prepare(['bedroomWallpaper']);
+        await after.settle(() => undefined);
+        const [foretold, baked] = [before, after].map((library) => library.distantColor('bedroomWallpaper'));
+        expect(foretold.r).toBeCloseTo(baked.r, 2);
+        expect(foretold.g).toBeCloseTo(baked.g, 2);
+        expect(foretold.b).toBeCloseTo(baked.b, 2);
     });
 });

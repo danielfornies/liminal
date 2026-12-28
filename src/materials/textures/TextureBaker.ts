@@ -35,8 +35,9 @@ export class TextureBaker {
         return recipeOf(key);
     }
 
-    bake(key: MaterialKey): Promise<TextureSet | undefined> {
-        return this.run({ kind: 'material', key, detail: this.detail });
+    /** Bakes a material's textures, after all others while nobody waits on them by `isAwaited`. */
+    bake(key: MaterialKey, isAwaited: () => boolean): Promise<TextureSet | undefined> {
+        return this.run({ kind: 'material', key, detail: this.detail }, isAwaited);
     }
 
     /** The grain every lit surface shares (see `grainTexture.ts`). */
@@ -60,9 +61,9 @@ export class TextureBaker {
         this.pool.terminate();
     }
 
-    private run(job: BakeJob): Promise<TextureSet | undefined> {
+    private run(job: BakeJob, isAwaited?: () => boolean): Promise<TextureSet | undefined> {
         if (!this.pool.size) return bakeJob(job);
 
-        return this.pool.run(job);
+        return this.pool.run(job, [], isAwaited);
     }
 }

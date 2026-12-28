@@ -21,7 +21,7 @@ const ringOver = () => {
     let builds = 0;
     let looks = 0;
     const scene = new Scene();
-    const library = { prepare: () => true, distantColor: () => new Color(1, 1, 1) } as unknown as MaterialLibrary;
+    const library = { prepareAfar: () => true, distantColor: () => new Color(1, 1, 1) } as unknown as MaterialLibrary;
     const ring = new StandInRing(
         scene,
         {

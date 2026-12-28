@@ -90,7 +90,7 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
   first draws (`tryOut`). Drawn all at once they made one job of 8 to 14 seconds on GitHub's Macs, against
   under 4 now, and the card was sometimes lost.
   Loading gives up on a stalled compile after `stallSeconds`, but never while the card is at these;
-- loading compiles the whole scene that way, then draws one frame behind the title, which compiles the
+- loading compiles all that is built by then that way, then draws one frame behind the title, which compiles the
   shadows, the mirror and the passes after the scene, and keeps the title up until the GPU is through with them
   (`caughtUp`), or a busy machine freezes for seconds as the player sets off;
 - a chunk is shown before its shaders are ready only once the player is about to step into it (`urgentMeters` in

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { halvedSet, maximumTextureSide, TexelCanvas, withTextureScale } from '../TexelCanvas';
+import { channelsOf, halvedSet, maximumTextureSide, TexelCanvas, withTextureScale } from '../TexelCanvas';
 
 test('a canvas has the scaled number of texels and tells the generator its own grid', () => {
     withTextureScale(1.5, () => {
@@ -30,4 +30,18 @@ test('a halved image has the mean of every four texels, channel by channel', () 
     const { map } = halvedSet({ map: { columns: 4, rows: 2, pixels, isColor: true } });
     expect([map.columns, map.rows]).toEqual([2, 1]);
     expect([...map.pixels]).toEqual([15, 40, 0, 255, 255, 255, 255, 255]);
+});
+
+test('roughness takes two channels, with its values in the green one, and is halved as such', () => {
+    const set = new TexelCanvas(4, 2)
+        .paint((texel, { x }) => {
+            texel.roughness = x < 2 ? 0.2 : 1;
+        })
+        .toTextureSet(1);
+    const [whole, half] = [set, halvedSet(set)].map(({ roughnessMap }) => roughnessMap);
+    if (!whole || !half) throw new Error('No roughness was made');
+
+    expect([channelsOf(whole), channelsOf(half)]).toEqual([2, 2]);
+    expect([...whole.pixels.slice(0, 8)]).toEqual([0, 51, 0, 51, 0, 255, 0, 255]);
+    expect([...half.pixels]).toEqual([0, 51, 0, 255]);
 });

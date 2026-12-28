@@ -309,7 +309,7 @@ export const placeRank = (matrix: Matrix4, { at, wide, tall, facing }: PipeRank,
 
 const rankStretch = new Vector3();
 
-/** What `draw` draws as one geometry for `most` instances, or undefined while the textures its colours come from are baked. */
+/** What `draw` draws as one geometry for `most` instances, or undefined while the colours it is drawn in are not known. */
 export const instancedGeometry = (
     library: MaterialLibrary,
     draw: (mesh: MeshBatcher) => void,
@@ -318,7 +318,7 @@ export const instancedGeometry = (
     const batcher = new MeshBatcher([0, 0]);
     draw(batcher);
     const batches = batcher.entries();
-    if (!library.prepare(batches.map(({ slot }) => slot.material))) return undefined;
+    if (!library.prepareAfar(batches.map(({ slot }) => slot.material))) return undefined;
 
     const fill = ambientFactor(true, 0, plantConfig.lamplight, 1, defaultDarkness(true));
     // Nothing of the plant is laid with a texture, so no corner is kept apart from another over where it lies on one.

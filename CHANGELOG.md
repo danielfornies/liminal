@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, first things first
+
+This applies to every dream, including the one you are in.
+
+- The dream used to paint every room in the neighbourhood before it let you open your eyes. It now paints the ones you could see, and gets on with the others while you are looking for the door. You will be let in sooner, on a phone above all.
+- It holds rather less while it does so.
+- If a helper drops what it was painting, another is now sent for. The dream used to wait for the first one to come back.
+
 ## 28 December 2026, after you
 
 This applies to every dream, including the one you are in.

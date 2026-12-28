@@ -1,8 +1,15 @@
 import type { Vec3 } from '../../types/geometry';
 import { type Rgb } from './colors';
 
-/** RGBA8 pixels of one tiling image; `isColor` marks sRGB colour data as opposed to linear data. */
+/**
+ * The pixels of one tiling image, a byte for each channel: four of them, or red and green alone (see {@link channelsOf}).
+ * `isColor` marks sRGB colour data as opposed to linear data.
+ */
 export type PixelImage = { columns: number; rows: number; pixels: Uint8Array; isColor: boolean };
+
+/** How many channels each texel of an image has: 4, or 2 where red and green say it all. */
+export const channelsOf = ({ columns, rows, pixels }: Omit<PixelImage, 'isColor'>): number =>
+    pixels.length / (columns * rows);
 
 /**
  * The images one procedural surface contributes to a material. Plain data, so it can be generated in a
@@ -51,20 +58,23 @@ export const withTextureScale = <Result>(scale: number, bake: () => Result): Res
 };
 
 /** An image with half the texels along each side, each the mean of the four it stands for. */
-const halved = ({ columns, rows, pixels, isColor }: PixelImage): PixelImage => {
+const halved = (image: PixelImage): PixelImage => {
+    const { columns, rows, pixels, isColor } = image;
+    const channels = channelsOf(image);
     const half: PixelImage = {
         columns: columns / 2,
         rows: rows / 2,
         pixels: new Uint8Array(pixels.length / 4),
         isColor,
     };
-    const rowBytes = columns * 4;
+    const rowBytes = columns * channels;
     for (let y = 0; y < half.rows; y++)
         for (let x = 0; x < half.columns; x++)
-            for (let channel = 0; channel < 4; channel++) {
-                const from = y * 2 * rowBytes + x * 8 + channel;
-                const sum = pixels[from] + pixels[from + 4] + pixels[from + rowBytes] + pixels[from + rowBytes + 4];
-                half.pixels[(y * half.columns + x) * 4 + channel] = Math.round(sum / 4);
+            for (let channel = 0; channel < channels; channel++) {
+                const from = y * 2 * rowBytes + x * 2 * channels + channel;
+                const below = from + rowBytes;
+                const sum = pixels[from] + pixels[from + channels] + pixels[below] + pixels[below + channels];
+                half.pixels[(y * half.columns + x) * channels + channel] = Math.round(sum / 4);
             }
     return half;
 };
@@ -155,7 +165,7 @@ export class TexelCanvas {
     }
 
     colorImage(): PixelImage {
-        return this.image(true, (pixels, i) => {
+        return this.image(true, 4, (pixels, i) => {
             pixels[i * 4] = toByte(this.color[i * 3]);
             pixels[i * 4 + 1] = toByte(this.color[i * 3 + 1]);
             pixels[i * 4 + 2] = toByte(this.color[i * 3 + 2]);
@@ -163,18 +173,17 @@ export class TexelCanvas {
         });
     }
 
-    /** Roughness in the green channel, where three.js reads it. */
+    /** Roughness in the green channel, where three.js reads it, with no more channels than that takes. */
     private roughnessImage(): PixelImage {
-        return this.image(false, (pixels, i) => {
-            pixels[i * 4 + 1] = toByte(this.roughness[i]);
-            pixels[i * 4 + 3] = 255;
+        return this.image(false, 2, (pixels, i) => {
+            pixels[i * 2 + 1] = toByte(this.roughness[i]);
         });
     }
 
     private normalImage(strength: number): PixelImage {
         const { columns, rows, relief } = this;
         const at = (x: number, y: number) => relief[((y + rows) % rows) * columns + ((x + columns) % columns)];
-        return this.image(false, (pixels, i) => {
+        return this.image(false, 4, (pixels, i) => {
             const x = i % columns;
             const y = Math.floor(i / columns);
             const nx = (at(x - 1, y) - at(x + 1, y)) * strength + this.tilt[i * 2];
@@ -187,8 +196,8 @@ export class TexelCanvas {
         });
     }
 
-    private image(isColor: boolean, write: (pixels: Uint8Array, index: number) => void): PixelImage {
-        const pixels = new Uint8Array(this.columns * this.rows * 4);
+    private image(isColor: boolean, channels: 2 | 4, write: (pixels: Uint8Array, index: number) => void): PixelImage {
+        const pixels = new Uint8Array(this.columns * this.rows * channels);
         for (let i = 0; i < this.columns * this.rows; i++) write(pixels, i);
         return { columns: this.columns, rows: this.rows, pixels, isColor };
     }

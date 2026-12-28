@@ -5,21 +5,24 @@ import {
     NoColorSpace,
     RepeatWrapping,
     RGBAFormat,
+    RGFormat,
     SRGBColorSpace,
     type Texture,
 } from 'three';
-import type { PixelImage, TextureSet } from './TexelCanvas';
+import { channelsOf, type PixelImage, type TextureSet } from './TexelCanvas';
 
 /** A texture set uploaded for the GPU. */
 export type GpuTextures = { map: DataTexture; normalMap?: DataTexture; roughnessMap?: DataTexture };
 
 /** The mean of an image as one texel, reading one in so many. */
-const meanTexel = (data: ArrayLike<number>): Uint8Array<ArrayBuffer> => {
-    const stride = 4 * 97;
-    const sum = [0, 0, 0, 0];
+const meanTexel = (image: PixelImage): Uint8Array<ArrayBuffer> => {
+    const data = image.pixels;
+    const channels = channelsOf(image);
+    const stride = channels * 97;
+    const sum = new Array<number>(channels).fill(0);
     let count = 0;
-    for (let index = 0; index + 3 < data.length; index += stride, count++)
-        for (let channel = 0; channel < 4; channel++) sum[channel] += data[index + channel];
+    for (let index = 0; index < data.length; index += stride, count++)
+        for (let channel = 0; channel < channels; channel++) sum[channel] += data[index + channel];
     return new Uint8Array(sum.map((total) => Math.round(total / Math.max(1, count))));
 };
 
@@ -33,7 +36,8 @@ const letGo = (texture: Texture): void => {
 
 /** A tiling, mipmapped texture of an image, which the page keeps only until it is first drawn. */
 export const toTexture = (image: PixelImage, anisotropy: number): DataTexture => {
-    const texture = new DataTexture(image.pixels, image.columns, image.rows, RGBAFormat);
+    const format = channelsOf(image) === 2 ? RGFormat : RGBAFormat;
+    const texture = new DataTexture(image.pixels, image.columns, image.rows, format);
     texture.wrapS = RepeatWrapping;
     texture.wrapT = RepeatWrapping;
     texture.magFilter = LinearFilter;
@@ -43,7 +47,7 @@ export const toTexture = (image: PixelImage, anisotropy: number): DataTexture =>
     texture.colorSpace = image.isColor ? SRGBColorSpace : NoColorSpace;
     texture.needsUpdate = true;
     texture.onUpdate = letGo;
-    means.set(texture, meanTexel(image.pixels));
+    means.set(texture, meanTexel(image));
     return texture;
 };
 

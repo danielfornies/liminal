@@ -108,14 +108,14 @@ export type StandInKind = {
 /** A stand-in the ring lacks, or has only coarsely. */
 type WantedStandIn = { coordinates: ChunkCoordinates; away: number; grain: StandInGrain };
 
-/** A stand-in on its way in: planned, and then drawn too, waiting on the textures it takes its colours from. */
+/** A stand-in on its way in: planned, and then drawn too, waiting on the colours it is drawn in. */
 type HeldStandIn = { info: ChunkInfo; grain: StandInGrain; batches?: BatchedGeometry[] };
 
 /**
  * Keeps a stand-in for every chunk of its kind within `radius` chunks of the player that is
  * not built, so the world goes on past the built chunks into the haze. It reads the plan without
- * committing anything, so a place seen from afar is still decided only when it is built. A stand-in whose
- * materials' textures are still baking is held back until they are, since its colours come from them.
+ * committing anything, so a place seen from afar is still decided only when it is built. A stand-in is drawn in its
+ * materials' colours alone, so it is not held back while their textures are baking.
  * The stand-ins of each square of `sectorChunks` chunks are merged into one mesh, so the whole ring costs a
  * handful of draws rather than one for each.
  */
@@ -321,7 +321,7 @@ export class StandInRing {
             this.held.set(key, { info, grain, batches });
             return;
         }
-        if (!this.library.prepare(batches.map((batch) => batch.slot.material))) {
+        if (!this.library.prepareAfar(batches.map((batch) => batch.slot.material))) {
             this.held.set(key, { info, grain, batches });
             return;
         }

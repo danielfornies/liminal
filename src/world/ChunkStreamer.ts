@@ -181,6 +181,31 @@ export class ChunkStreamer {
         for (const key of this.warming.keys()) if (!wanted.has(key)) this.dropWarming(key);
     }
 
+    /**
+     * Before the world is shown: draws every chunk in range, and builds those that may be seen from any of `eyes` or walked
+     * into at once, asking for their textures first and building them where they are baked. Those further off, out of
+     * sight, come as they do on any walk. Called again once the textures are there.
+     */
+    surround(position: Vec2, eyes: readonly Vec3[]): void {
+        this.position = position;
+        const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
+        this.pending = this.missingRound(center);
+        for (const coordinates of this.pending) {
+            const key = chunkKey(coordinates);
+            if (!this.held.has(key)) this.held.set(key, this.drawNow(coordinates));
+        }
+        const wallsOf = (key: string) => (this.loaded.get(key) ?? this.held.get(key)?.contents)?.walls;
+        const seen = new Set(eyes.flatMap((eye) => [...chunksInSight({ eye, wallsOf })]));
+        const isNeeded = (coordinates: ChunkCoordinates) =>
+            chunksBetween(coordinates, center) <= settledRadius || seen.has(chunkKey(coordinates));
+        for (const coordinates of this.pending) {
+            const drawn = this.held.get(chunkKey(coordinates));
+            if (isNeeded(coordinates)) this.advance(coordinates, true);
+            else if (drawn) this.library.prepareAfar(materialsOf(drawn));
+        }
+        this.pending = this.pending.filter((coordinates) => !this.loaded.has(chunkKey(coordinates)));
+    }
+
     /** The chunks in range of `center` that are not loaded, nearest first. */
     private missingRound(center: ChunkCoordinates): ChunkCoordinates[] {
         const radius = worldConfig.loadRadius;

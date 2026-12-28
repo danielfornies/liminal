@@ -1,4 +1,4 @@
-import { Color, DoubleSide, LinearSRGBColorSpace, type Material, SRGBColorSpace, type Texture } from 'three';
+import { Color, DoubleSide, type Material, type Texture } from 'three';
 import { abs, clamp, dot, float, mix, normalize, normalView, positionView, pow, vec4 } from 'three/tsl';
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { layingOrder } from '../design/soils';
@@ -11,8 +11,9 @@ import { createBeamMaterial } from './beamMaterial';
 import { showBedroom } from './bedroomPhotograph';
 import { createFallsMaterial } from './fallsMaterial';
 import { createFlameMaterial } from './flameMaterial';
-import { type MaterialKey, materialCatalog } from './materialCatalog';
+import { isMaterialKey, type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
+import { meanColors } from './meanColors';
 import { laidCover } from './nodes/laidCover';
 import { type Paint, PaintTable } from './PaintTable';
 import type { PaintKind } from './paints';
@@ -28,7 +29,7 @@ import {
     toTexture,
     unshelve,
 } from './textures/gpuTextures';
-import type { PixelImage } from './textures/TexelCanvas';
+import { meanColor } from './textures/meanColor';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
 import { createWaterMaterial } from './waterMaterial';
@@ -112,24 +113,13 @@ const wearBake = Symbol('wear');
  */
 export const textureKeeping = { keepsFor: 90, keepsLeast: 20, spare: 0.25, tidiesEvery: 5 } as const;
 
-/** Every this many texels are read to find an image's mean colour. */
-const meanStride = 7;
-
-/** An image's mean colour, linear. */
-const meanColor = ({ pixels, isColor }: PixelImage): Color => {
-    const sum = [0, 0, 0];
-    let count = 0;
-    const linear = new Color();
-    const space = isColor ? SRGBColorSpace : LinearSRGBColorSpace;
-    for (let index = 0; index < pixels.length; index += 4 * meanStride) {
-        linear.setRGB(pixels[index] / 255, pixels[index + 1] / 255, pixels[index + 2] / 255, space);
-        sum[0] += linear.r;
-        sum[1] += linear.g;
-        sum[2] += linear.b;
-        count++;
-    }
-    return new Color(sum[0] / count, sum[1] / count, sum[2] / count);
-};
+/** The mean colour of each texture recipe, linear, as `meanColors` tells it before the recipe is ever baked. */
+const foretoldMeans = new Map<unknown, Color>(
+    Object.entries(meanColors).flatMap(([key, hex]): [unknown, Color][] => {
+        const recipe = isMaterialKey(key) && TextureBaker.recipeOf(key);
+        return recipe ? [[recipe, new Color(`#${hex}`)]] : [];
+    }),
+);
 
 /**
  * Makes each catalogue material on first use and hands it out by key. A material's textures are baked on
@@ -144,6 +134,8 @@ export class MaterialLibrary {
     private readonly textureMeans = new Map<unknown, Color>();
     /** The bakes under way, by recipe, and what waits on each: materials made before it was done. */
     private readonly baking = new Map<unknown, { done: Promise<void>; waiting: ((textures: GpuTextures) => void)[] }>();
+    /** The recipes among those being baked that nobody waits on yet (see {@link prepareAfar}). */
+    private readonly foreseen = new Set<unknown>();
     /** When each recipe's textures were last drawn or asked for, in the world's seconds, and the material they were first baked for. */
     private readonly used = new Map<unknown, { at: number; key: MaterialKey }>();
     /** The recipes whose images are put away until something draws them again. */
@@ -191,6 +183,26 @@ export class MaterialLibrary {
     }
 
     /**
+     * Whether what is only seen from far off can be drawn, for which it takes no more than its materials' colours. Their
+     * textures are baked too, for whoever walks there, but after all that is waited on.
+     */
+    prepareAfar(keys: Iterable<MaterialKey>): boolean {
+        let ready = true;
+        for (const key of keys) {
+            const recipe = TextureBaker.recipeOf(key);
+            if (!recipe) continue;
+
+            if (!this.meanOf(recipe)) {
+                ready = this.prepare([key]) && ready;
+                continue;
+            }
+            this.use(key, recipe);
+            if (!this.textures.has(recipe) || this.shelved.has(recipe)) this.bake(key, recipe, false);
+        }
+        return ready;
+    }
+
+    /**
      * Notes that something draws a recipe's textures, or soon will. They keep the material they were first baked for,
      * under which the browser holds them, whichever material asks for them again.
      */
@@ -227,10 +239,10 @@ export class MaterialLibrary {
         }
     }
 
-    /** Waits for every bake under way, and any begun meanwhile, reporting the share done from 0 to 1. */
+    /** Waits for every bake something waits on, and any begun meanwhile, reporting the share done from 0 to 1. */
     async settle(onProgress: (fraction: number) => void): Promise<void> {
-        while (this.baking.size) {
-            const bakes = [...this.baking.values()];
+        const awaited = () => [...this.baking].flatMap(([recipe, bake]) => (this.foreseen.has(recipe) ? [] : [bake]));
+        for (let bakes = awaited(); bakes.length; bakes = awaited()) {
             let done = 0;
             await Promise.all(bakes.map((bake) => bake.done.then(() => onProgress(++done / bakes.length))));
         }
@@ -260,7 +272,7 @@ export class MaterialLibrary {
 
         const color = this.distantColorOf(materialCatalog[key]);
         const recipe = TextureBaker.recipeOf(key);
-        if (!recipe || this.textures.has(recipe)) this.distantColors.set(key, color);
+        if (!recipe || this.textures.has(recipe) || this.meanOf(recipe)) this.distantColors.set(key, color);
         return color;
     }
 
@@ -427,19 +439,29 @@ export class MaterialLibrary {
         }
     }
 
-    /** `color` over the mean of a texture, once that is baked. */
+    /** The mean colour of a texture, once that is baked, or as it was foretold. */
+    private meanOf(recipe: unknown): Color | undefined {
+        return this.textureMeans.get(recipe) ?? foretoldMeans.get(recipe);
+    }
+
+    /** `color` over the mean of a texture, where that is known. */
     private overMeanOf(recipe: unknown, color: Color): Color {
-        const mean = this.textureMeans.get(recipe);
+        const mean = this.meanOf(recipe);
         return mean ? color.multiply(mean) : color;
     }
 
-    /** Bakes a texture recipe on the worker pool, then hands its textures to whatever waits on them. */
-    private bake(key: MaterialKey, recipe: unknown): void {
+    /**
+     * Bakes a texture recipe on the worker pool, then hands its textures to whatever waits on them. One not `isAwaited`
+     * comes after all that are, until it is asked for again by something that waits on it.
+     */
+    private bake(key: MaterialKey, recipe: unknown, isAwaited = true): void {
+        if (isAwaited) this.foreseen.delete(recipe);
         if (this.baking.has(recipe)) return;
 
+        if (!isAwaited) this.foreseen.add(recipe);
         const waiting: ((textures: GpuTextures) => void)[] = [];
         const done = this.baker
-            .bake(this.used.get(recipe)?.key ?? key)
+            .bake(this.used.get(recipe)?.key ?? key, () => !this.foreseen.has(recipe))
             .then(
                 (set) => {
                     const kept = this.textures.get(recipe);
@@ -461,7 +483,10 @@ export class MaterialLibrary {
                     this.shelved.delete(recipe);
                 },
             )
-            .finally(() => this.baking.delete(recipe));
+            .finally(() => {
+                this.baking.delete(recipe);
+                this.foreseen.delete(recipe);
+            });
         this.baking.set(recipe, { done, waiting });
     }
 
