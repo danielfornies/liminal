@@ -10,8 +10,10 @@ import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { uneaseKinds } from './design/unease';
 import { Game } from './Game';
-import { isAppleHandheld, isHandheld, watchTouch } from './player/touch';
-import { isDrawing, OpeningWatch } from './rendering/OpeningWatch';
+import { isHandheld, watchTouch } from './player/touch';
+import { paceConfig } from './rendering/FramePace';
+import { KeptSharpness } from './rendering/KeptSharpness';
+import { firstDrawingFor, isDrawing, OpeningWatch } from './rendering/OpeningWatch';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
@@ -90,8 +92,11 @@ const dream: Dream = curated
 /** Whether the game opens on the title card: the URL names no world or way of looking at one, only the picture's quality and size. */
 export const opensOnCard = [...parameters.keys()].every((name) => ['quality', 'resolution', 'drawing'].includes(name));
 const drawingParameter = parameters.get('drawing');
-/** An iPhone closes a page or stops its picture at a few hundred megabytes, so it starts where the least is asked of it. */
-const firstDrawing = isAppleHandheld ? 'plain' : 'webgpu';
+/** Gigabytes, up to 8, where the browser says. */
+const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
+const firstDrawing = isHandheld ? firstDrawingFor(deviceMemory) : 'webgpu';
+/** A desktop's picture is as large as the player chose, never more: a phone's starts small, and has room to grow. */
+const sharpest = isHandheld ? Math.max(...paceConfig.sharpness) : 1;
 const statue = statueTrialOf(parameters.get('statue'));
 /** To try its warning, the dark it warns of must come too. */
 const tryingWarning = statue?.where === 'warning';
@@ -140,6 +145,7 @@ export const openGame = (installOffer?: Event): void => {
             firstDrawing,
             isDrawing(drawingParameter) ? drawingParameter : undefined,
         ),
+        new KeptSharpness(localStorage, sharpest),
         (error) => showFatal(root, error),
     );
     if (!opensOnCard) {

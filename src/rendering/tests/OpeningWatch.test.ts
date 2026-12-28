@@ -1,4 +1,4 @@
-import { type Drawing, OpeningWatch } from '../OpeningWatch';
+import { type Drawing, firstDrawingFor, OpeningWatch } from '../OpeningWatch';
 
 /** What a browser keeps from one page to the next. */
 const browser = () => {
@@ -62,4 +62,8 @@ describe('a dream open on a phone', () => {
         storage.setItem('liminal.drawing', '{"drawing":"oils","until":9e99}');
         expect(new OpeningWatch(storage, 'webgl')).toMatchObject({ drawing: 'webgl', lost: undefined });
     });
+});
+
+it('first draws the lightest way where a browser says it has little memory, or will not say', () => {
+    expect([undefined, 2, 4, 8].map(firstDrawingFor)).toEqual(['plain', 'plain', 'webgl', 'webgpu']);
 });

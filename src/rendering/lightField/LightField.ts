@@ -22,12 +22,10 @@ import type { LoadedChunk } from '../../world/ChunkStreamer';
 import { AtmosphereGrid, type AtmosphereWorld, channels, vectorLength } from '../atmosphere/atmosphereBlend';
 import {
     type BakeSource,
-    type BounceColumn,
-    bakeRow,
+    bakeSteps,
     blockIndex,
     blockLength,
     fillNeutral,
-    gatherBounce,
     lightFieldConfig,
     lowestLayer,
     patchesNear,
@@ -52,19 +50,8 @@ export type LightFieldWorld = {
 
 type Neighborhood = (LoadedChunk | undefined)[];
 
-/**
- * A chunk's bake, a step at a time: the surfaces of each neighbour not yet known, then what the bake reads
- * of them (`source`). On the GPU the rest is one step. On the CPU it is the light bouncing off the surfaces
- * (`bounce`), then the chunk's own rows of cells.
- */
-type Job = {
-    chunk: LoadedChunk;
-    neighbors: Neighborhood;
-    source?: BakeSource;
-    bounce?: BounceColumn[];
-    row: number;
-    data?: Uint8Array;
-};
+/** A chunk's bake, a step at a time (see {@link LightField.bake}). */
+type Job = { chunk: LoadedChunk; neighbors: Neighborhood; steps: Generator<undefined, void> };
 
 /**
  * The walls spots are shaded by (see `materials/nodes/walls.ts`): a top-down map of what stops light, finer than
@@ -92,7 +79,11 @@ const slotCorner = (slot: number): Vec2 => {
 };
 
 /** The blended darkness at the centre of each column of a chunk's cells, read from the air of the chunk and its neighbours. */
-const darknessAround = (plan: AtmosphereWorld, coordinates: ChunkCoordinates, origin: Vec2): Float32Array => {
+function* darknessAround(
+    plan: AtmosphereWorld,
+    coordinates: ChunkCoordinates,
+    origin: Vec2,
+): Generator<undefined, Float32Array> {
     const grid = new AtmosphereGrid(plan, coordinates, 0);
     const air = new Float32Array(vectorLength);
     const side = lightFieldConfig.cellsPerChunk;
@@ -102,9 +93,10 @@ const darknessAround = (plan: AtmosphereWorld, coordinates: ChunkCoordinates, or
             grid.blendAt(origin[0] + column + 0.5, origin[1] + row + 0.5, air);
             darkness[row * side + column] = air[channels.darkness];
         }
+        yield;
     }
     return darkness;
-};
+}
 
 /** A chunk's block of cells with its layers moved round to where the texture holds them, the lowest at `first`. */
 const turnedLayers = (block: Uint8Array, first: number): Uint8Array => {
@@ -247,41 +239,43 @@ export class LightField {
             const job = this.job;
             if (!job) return;
 
-            const unknown = job.neighbors.find((neighbor) => neighbor && !this.surfaces.has(neighbor));
-            if (unknown) {
-                this.surfaces.set(unknown, this.surfacesOf(unknown));
-                continue;
-            }
-            if (!job.source) {
-                job.source = this.sourceOf(job.chunk, job.neighbors);
-                continue;
-            }
-            if (this.bakeStep(job, job.source)) this.finish(job);
+            if (job.steps.next().done) this.job = undefined;
         }
     }
 
-    /** Takes the next step of `job`'s own bake, answering whether its cells are in the field. */
-    private bakeStep(job: Job, source: BakeSource): boolean {
-        const corner = slotCorner(slotOf(job.chunk.coordinates));
+    /**
+     * Bakes `chunk` a step at a time, none of them long enough to hold up a frame: the surfaces of each neighbour not yet
+     * known, then what the bake reads of them. On the GPU the rest is one step. On the CPU it is the light bouncing off
+     * the surfaces, then the chunk's own cells.
+     */
+    private *bake(chunk: LoadedChunk, neighbors: Neighborhood): Generator<undefined, void> {
+        for (const neighbor of neighbors) {
+            if (!neighbor || this.surfaces.has(neighbor)) continue;
+
+            this.surfaces.set(neighbor, this.surfacesOf(neighbor));
+            yield;
+        }
+        const source = yield* this.sourceOf(chunk, neighbors);
+        yield;
+        if (!this.bakeOnCard(chunk, source)) {
+            const data = yield* bakeSteps(source);
+            this.upload(chunk.coordinates, turnedLayers(data, lowestLayer(source.floor)));
+            this.eased.delete(chunk);
+            yield;
+        }
+        this.uploadOcclusion(chunk, neighbors);
+        this.baked.set(chunk, neighbors);
+    }
+
+    /** Has the GPU bake `chunk`, answering whether it can. */
+    private bakeOnCard(chunk: LoadedChunk, source: BakeSource): boolean {
+        const corner = slotCorner(slotOf(chunk.coordinates));
         // Light worked out on the GPU eases on from there; the first of a chunk is there in full at once.
-        const before = this.eased.get(job.chunk);
-        if (!job.bounce && this.compute?.bake(source, corner, smoothstep(0, 1, before ?? 1))) {
-            this.eased.set(job.chunk, before === undefined ? 1 : 0);
-            if (before === undefined) this.compute.ease(corner, lowestLayer(source.floor), 1);
-            return true;
-        }
+        const before = this.eased.get(chunk);
+        if (!this.compute?.bake(source, corner, smoothstep(0, 1, before ?? 1))) return false;
 
-        if (!job.bounce) {
-            job.bounce = gatherBounce(source);
-            return false;
-        }
-        job.data ??= new Uint8Array(blockLength());
-        bakeRow(source, job.bounce, job.row, job.data);
-        job.row++;
-        if (job.row < lightFieldConfig.cellsPerChunk) return false;
-
-        this.upload(job.chunk.coordinates, turnedLayers(job.data, lowestLayer(source.floor)));
-        this.eased.delete(job.chunk);
+        this.eased.set(chunk, before === undefined ? 1 : 0);
+        if (before === undefined) this.compute.ease(corner, lowestLayer(source.floor), 1);
         return true;
     }
 
@@ -301,12 +295,6 @@ export class LightField {
                 smoothstep(0, 1, eased),
             );
         }
-    }
-
-    private finish(job: Job): void {
-        this.uploadOcclusion(job.chunk, job.neighbors);
-        this.baked.set(job.chunk, job.neighbors);
-        this.job = undefined;
     }
 
     private claimSlots(): void {
@@ -356,7 +344,7 @@ export class LightField {
         if (!best) return undefined;
 
         const { chunk, neighbors } = best;
-        return { chunk, neighbors, row: 0 };
+        return { chunk, neighbors, steps: this.bake(chunk, neighbors) };
     }
 
     /**
@@ -374,28 +362,32 @@ export class LightField {
         return patchesOf(chunk.surfaces, this.world.albedo, origin, chunk.elevation);
     }
 
-    private sourceOf(chunk: LoadedChunk, neighbors: Neighborhood): BakeSource {
+    private *sourceOf(chunk: LoadedChunk, neighbors: Neighborhood): Generator<undefined, BakeSource> {
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [chunk.coordinates.x * size, chunk.coordinates.z * size];
         const present = neighbors.filter((neighbor): neighbor is LoadedChunk => !!neighbor);
         const outdoor = this.world.isOutdoor(chunk.coordinates);
+        const surfaces: Float32Array[] = [];
+        for (const neighbor of present) {
+            surfaces.push(patchesNear(this.surfaces.get(neighbor) ?? new Float32Array(0), origin, chunk.elevation));
+            yield;
+        }
+        const occupancy = buildOccupancy(
+            present.flatMap((neighbor) => this.lightStoppersOf(neighbor)),
+            [origin[0] - size, origin[1] - size],
+            [size * 3, size * 3],
+            0.5,
+        );
+        yield;
+        const darkness = yield* darknessAround(this.world.plan, chunk.coordinates, origin);
         return {
             origin,
             floor: chunk.elevation,
             fixtures: present.flatMap((neighbor) => neighbor.fixtures.map(toFieldFixture)),
-            surfaces: patchesNear(
-                concatenate(present.map((neighbor) => this.surfaces.get(neighbor) ?? new Float32Array(0))),
-                origin,
-                chunk.elevation,
-            ),
-            occupancy: buildOccupancy(
-                present.flatMap((neighbor) => this.lightStoppersOf(neighbor)),
-                [origin[0] - size, origin[1] - size],
-                [size * 3, size * 3],
-                0.5,
-            ),
+            surfaces: concatenate(surfaces),
+            occupancy,
             outdoor,
-            darkness: darknessAround(this.world.plan, chunk.coordinates, origin),
+            darkness,
             seed: this.seed,
             skyRim: chunk.skyRim,
         };

@@ -9,6 +9,16 @@ export type Drawing = (typeof drawings)[number];
 
 export const isDrawing = (value: unknown): value is Drawing => drawings.some((drawing) => drawing === value);
 
+/**
+ * How a phone or a tablet is first drawn to, by the gigabytes of memory its browser says it has. A picture on WebGPU takes
+ * the most, and one that will not say may close the page at a few hundred megabytes: it starts where the least is asked.
+ */
+export const firstDrawingFor = (memory: number | undefined): Drawing => {
+    if (memory === undefined || memory < 4) return 'plain';
+
+    return memory < 8 ? 'webgl' : 'webgpu';
+};
+
 /** A dream open in front of the player: how it is drawn, and how far it has come. */
 type Opening = { drawing: Drawing; stage: string };
 

@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
+import { finished } from '../../shared/steps';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { LightFixture } from '../../types/world';
@@ -338,14 +339,15 @@ const bySquare = (patches: Float32Array): Map<number, number[]> => {
 
 /**
  * Lights every patch of `source.surfaces` by the fixtures it faces and, where it is lit, has it send its
- * albedo's share of that light on, grouped by the square of the world it stands in.
+ * albedo's share of that light on, grouped by the square of the world it stands in: a square a step.
  */
-export const gatherBounce = (source: BakeSource): BounceColumn[] => {
+export function* gatherBounce(source: BakeSource): Generator<undefined, BounceColumn[]> {
     const { cell } = surfaceConfig;
     const patches = source.surfaces;
     const columns: BounceColumn[] = [];
     const visible: FieldFixture[] = [];
     for (const square of bySquare(patches).values()) {
+        yield;
         const x = (Math.floor(patches[square[0]] / cell) + 0.5) * cell;
         const z = (Math.floor(patches[square[0] + 2] / cell) + 0.5) * cell;
         visible.length = 0;
@@ -356,7 +358,7 @@ export const gatherBounce = (source: BakeSource): BounceColumn[] => {
         if (lights.length) columns.push({ x, z, lights });
     }
     return columns;
-};
+}
 
 /** Picks the patches of `patches` that can light a chunk at `origin` whose field starts at `floor`. */
 export const patchesNear = (patches: Float32Array, origin: Vec2, floor: number): Float32Array => {
@@ -446,19 +448,20 @@ const bakeColumn = (
     }
 };
 
-/** Bakes row `row` of a chunk (sixteen columns along x) into its block `out`, with the bounce gathered for it. */
-export const bakeRow = (source: BakeSource, bounce: readonly BounceColumn[], row: number, out: Uint8Array): void => {
-    for (let column = 0; column < lightFieldConfig.cellsPerChunk; column++)
-        bakeColumn(source, bounce, column, row, out);
-};
-
 /**
- * Bakes a chunk's block of cells: the light bouncing off the surfaces around first, then every row.
+ * Bakes a chunk's block of cells: the light bouncing off the surfaces around first, then every column, a step each.
  * `ComputeBake.ts` bakes the same on the GPU, byte for byte, so a change here is made there too.
  */
-export const bakeChunk = (source: BakeSource): Uint8Array => {
-    const bounce = gatherBounce(source);
+export function* bakeSteps(source: BakeSource): Generator<undefined, Uint8Array> {
+    const bounce = yield* gatherBounce(source);
     const out = new Uint8Array(blockLength());
-    for (let row = 0; row < lightFieldConfig.cellsPerChunk; row++) bakeRow(source, bounce, row, out);
+    for (let row = 0; row < lightFieldConfig.cellsPerChunk; row++)
+        for (let column = 0; column < lightFieldConfig.cellsPerChunk; column++) {
+            yield;
+            bakeColumn(source, bounce, column, row, out);
+        }
     return out;
-};
+}
+
+/** Bakes a chunk's block of cells at once (see {@link bakeSteps}). */
+export const bakeChunk = (source: BakeSource): Uint8Array => finished(bakeSteps(source));

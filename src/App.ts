@@ -93,6 +93,7 @@ import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/D
 import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
+import { FramePace, screenPeriod } from './rendering/FramePace';
 import { farPlane } from './rendering/farPlane';
 import { farWayLook } from './rendering/farWayLook';
 import { Glimpse } from './rendering/Glimpse';
@@ -134,6 +135,7 @@ import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
 import { distanceBetween } from './shared/geometry';
 import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
+import { recordOf, typedKeys } from './shared/objects';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
@@ -263,6 +265,8 @@ export type AppOptions = {
     /** The most pixels drawn a frame, apart from quality. */
     resolution: ResolutionLevel;
     drawing: Drawing;
+    /** The share of the preset's resolution the picture is first drawn at (see `FramePace`). */
+    sharpness: number;
     debugView?: DebugView;
     overrides?: LayoutOverrides;
     oddity?: OddityId;
@@ -305,7 +309,12 @@ export type AppHost = {
     reached: (stage: string) => void;
     /** Hears that the graphics card, or the browser's hold on it, is gone for good, and why. */
     lostPicture: (reason: string) => void;
+    /** Hears how sharp a picture this machine keeps up with: only just, or with time to spare. */
+    keepsUp: (sharpness: number, hasTimeToSpare: boolean) => void;
 };
+
+/** Milliseconds of a frame laid out for each kind of work that can wait, on a machine that has them to spare. */
+const waitingWork = { rooms: 6, standIns: 1.5, farWays: 1, skyline: 1, light: 2.5, air: 3 } as const;
 
 const qualityStorageKey = 'liminal.quality';
 /** The bedroom's door, onto the rest of the house. */
@@ -519,6 +528,11 @@ export class App {
     private readonly gaze = new Gaze((from, to) => this.inSight(from, to));
     private quality: QualityLevel;
     private framesDrawn = 0;
+    /** How much of what can wait each frame has time for, unless nobody is walking it. */
+    private readonly pace: FramePace;
+    /** Milliseconds this frame has spent on what can wait. */
+    private waitingWork = 0;
+    private sharpness: number;
     private resolution: ResolutionLevel;
     private seconds = 0;
     private readonly wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
@@ -561,8 +575,18 @@ export class App {
         private readonly options: AppOptions,
         private readonly renderer: WebGPURenderer,
         private readonly host: AppHost,
+        period: number,
     ) {
         this.quality = options.quality;
+        this.sharpness = options.sharpness;
+        this.pace = new FramePace(period, options.sharpness, {
+            resharpen: (sharpness) => {
+                this.sharpness = sharpness;
+                this.resize();
+                host.keepsUp(sharpness, false);
+            },
+            trusted: (sharpness) => host.keepsUp(sharpness, true),
+        });
         this.resolution = options.resolution;
         this.audio.musicEnabled = storedMusicOn();
         const { preset } = this;
@@ -1508,8 +1532,8 @@ export class App {
         const requiredLimits = forceWebGL ? {} : await hazeGridLimits(powerPreference);
         const renderer = new WebGPURenderer({ antialias: false, powerPreference, requiredLimits, forceWebGL });
         // The scanned sculptures load meanwhile: no chunk is built without them.
-        await Promise.all([renderer.init(), fetchScans()]);
-        const app = new App(root, options, renderer, host);
+        const [period] = await Promise.all([screenPeriod(), renderer.init(), fetchScans()]);
+        const app = new App(root, options, renderer, host, period);
         app.watchPicture();
         await app.load();
         return app;
@@ -1747,7 +1771,7 @@ export class App {
     private resize(): void {
         const [width, height] = [window.innerWidth, window.innerHeight];
         const { preset } = this;
-        const pixelRatio = renderPixelRatio(preset, this.resolution, devicePixelRatio, width, height);
+        const pixelRatio = renderPixelRatio(preset, this.resolution, devicePixelRatio, width, height, this.sharpness);
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;
@@ -1792,7 +1816,10 @@ export class App {
     private readonly frame = (milliseconds: number): void => {
         if (this.disposed) return;
 
-        const deltaSeconds = Math.min(0.05, (milliseconds - this.lastFrameMilliseconds) / 1000);
+        const began = performance.now();
+        const gap = milliseconds - this.lastFrameMilliseconds;
+        const deltaSeconds = Math.min(0.05, gap / 1000);
+        this.waitingWork = 0;
         this.lastFrameMilliseconds = milliseconds;
         if (!this.selfWalk) this.advance(deltaSeconds);
         else this.walkItself(this.selfWalk.record);
@@ -1808,6 +1835,7 @@ export class App {
             });
         }
         this.noteFrame();
+        if (this.input.locked && !this.selfWalk) this.pace.note(gap, performance.now() - began, this.waitingWork);
         requestAnimationFrame(this.frame);
     };
 
@@ -2039,18 +2067,31 @@ export class App {
         }
     }
 
+    /** Milliseconds each kind of work that can wait may take of this frame: all it takes, where nobody waits for the next. */
+    private timeForWaiting(): Record<keyof typeof waitingWork, number> {
+        const planned = Object.values(waitingWork).reduce((sum, each) => sum + each, 0);
+        const share = this.options.debugView
+            ? Number.POSITIVE_INFINITY
+            : this.input.locked && !this.selfWalk
+              ? this.pace.share(planned)
+              : 1;
+        return recordOf(typedKeys(waitingWork), (kind) => waitingWork[kind] * share);
+    }
+
     private simulate(deltaSeconds: number): void {
         const focus: Vec2 = [this.player.position.x, this.player.position.z];
         const here = chunkAt(focus[0], focus[1], worldConfig.chunkSize);
         this.enterChunk(here);
-        this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
-        this.standIns.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1.5);
-        this.farWays.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1);
-        this.skyline.update(focus, this.seconds, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1);
+        const waits = performance.now();
+        const { rooms, standIns, farWays, skyline, light, air } = this.timeForWaiting();
+        this.streamer.update(focus, rooms);
+        this.standIns.update(focus, deltaSeconds, standIns);
+        this.farWays.update(focus, deltaSeconds, farWays);
+        this.skyline.update(focus, this.seconds, deltaSeconds, skyline);
         this.raiseCathedrals(deltaSeconds, !!this.options.debugView);
         this.streamer.animate(this.seconds);
-        if (!this.options.flatLight)
-            this.lightField.update(focus, this.seconds, this.options.debugView ? Number.POSITIVE_INFINITY : 2.5);
+        if (!this.options.flatLight) this.lightField.update(focus, this.seconds, light);
+        this.waitingWork += performance.now() - waits;
         const zone = this.zoneAt(focus);
         if (zone !== this.zone) {
             this.zone = zone;
@@ -2099,8 +2140,9 @@ export class App {
             yields: (step) => this.input.locked && !this.bedScene && !this.repose && this.player.giveWay(step),
         });
         const castersMoved = this.haveCastersChanged() || doorsTurned;
-        const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
-        this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
+        const airs = performance.now();
+        this.atmosphere.update(deltaSeconds, this.camera, air, castersMoved, sky.traits);
+        this.waitingWork += performance.now() - airs;
         this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);
         this.rollSea(deltaSeconds, sky.traits.wind);
         this.lightDoorways(focus, sky);

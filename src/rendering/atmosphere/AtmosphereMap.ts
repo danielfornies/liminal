@@ -35,7 +35,14 @@ const mapLayers = textureLayers + 1;
 /** Where in the sky's map the world height of the land lies, read from the land under each cell. */
 const landComponent = { layer: 3, component: 2 } as const;
 
-type Job = { grid: AtmosphereGrid; data: Uint16Array; sky: Float32Array; shares: Float32Array; row: number };
+type Job = {
+    grid: AtmosphereGrid;
+    data: Uint16Array;
+    sky: Float32Array;
+    shares: Float32Array;
+    row: number;
+    chunk: number;
+};
 
 /** Plan reads kept before the memo starts over, after a long walk. */
 const memoLimit = 20_000;
@@ -125,6 +132,7 @@ export class AtmosphereMap {
                 sky: new Float32Array(this.skyTexels * this.skyTexels * skyLayers * 4),
                 shares: new Float32Array(this.skyTexels * this.skyTexels),
                 row: 0,
+                chunk: 0,
             };
         }
         const job = this.job;
@@ -132,7 +140,11 @@ export class AtmosphereMap {
 
         const deadline = performance.now() + budgetMilliseconds;
         while (job.row < this.texels && performance.now() < deadline) {
-            this.bakeRow(job, job.row);
+            // A chunk's stretch at a time: the first row over new chunks reads the plan of each, and all at once is long.
+            this.bakeStretch(job, job.row, job.chunk++);
+            if (job.chunk * worldConfig.chunkSize < this.texels * atmosphereMapConfig.texelMeters) continue;
+
+            job.chunk = 0;
             job.row++;
         }
         if (job.row === this.texels) this.show(job);
@@ -157,7 +169,8 @@ export class AtmosphereMap {
         return [(grid.center.x - radiusChunks) * size, (grid.center.z - radiusChunks) * size];
     }
 
-    private bakeRow(job: Job, row: number): void {
+    /** Bakes the texels of `row` that lie over the chunk `chunk` along from the map's first. */
+    private bakeStretch(job: Job, row: number, chunk: number): void {
         const { texelMeters } = atmosphereMapConfig;
         const [x0, z0] = this.originOf(job.grid);
         const z = z0 + (row + 0.5) * texelMeters;
@@ -166,7 +179,8 @@ export class AtmosphereMap {
         const { skyTexelsPerCell } = atmosphereMapConfig;
         const skyRow = Math.floor(row / skyTexelsPerCell);
         const skyLayerStride = skyTexels * skyTexels * 4;
-        for (let column = 0; column < this.texels; column++) {
+        const stretch = worldConfig.chunkSize / texelMeters;
+        for (let column = chunk * stretch; column < (chunk + 1) * stretch; column++) {
             job.grid.blendAt(x0 + (column + 0.5) * texelMeters, z, scratch);
             const base = (row * this.texels + column) * 4;
             for (let layer = 0; layer < textureLayers; layer++) {

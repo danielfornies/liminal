@@ -45,6 +45,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `drawOrder.ts` | The order solid things are drawn in: leaves last, near bands first, one material after another |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest; how a phone or a tablet draws them, and how wide the view is on a narrow screen |
 | `OpeningWatch.ts` | Remembers the dream open on a phone, so one the browser closed is noticed and the next is drawn a lighter way |
+| `FramePace.ts` | Fits each frame to the machine by how long its frames take: how much of the work that can wait it has time for, and how sharp a picture it keeps up with |
+| `KeptSharpness.ts` | Remembers that sharpness from one dream to the next |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
 ## Rules for rendering

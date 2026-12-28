@@ -216,8 +216,13 @@ export const renderPixelRatio = (
     devicePixelRatio: number,
     width: number,
     height: number,
+    sharpness = 1,
 ): number => {
-    const budget = Math.min(preset.maxPixels, resolutionBudgets[resolution]);
+    const finer = Math.max(1, sharpness);
+    const budget = Math.min(preset.maxPixels * finer ** 2, resolutionBudgets[resolution]);
     const withinBudget = Math.sqrt(budget / Math.max(1, width * height));
-    return Math.max(minimumPixelRatio, Math.min(devicePixelRatio, preset.pixelRatioMax, withinBudget));
+    return Math.max(
+        minimumPixelRatio,
+        Math.min(devicePixelRatio, preset.pixelRatioMax * finer, withinBudget) * Math.min(1, sharpness),
+    );
 };

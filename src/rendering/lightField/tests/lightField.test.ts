@@ -1,4 +1,5 @@
 import type { BatchedGeometry } from '../../../construction/MeshBatcher';
+import { finished } from '../../../shared/steps';
 import type { Vec3 } from '../../../types/geometry';
 import { steadyLight } from '../../../types/lights';
 import type { Collider } from '../../../types/world';
@@ -242,7 +243,7 @@ describe('light field bake', () => {
             seed: 1,
         });
         const sent = (surfaces: BatchedGeometry[]) =>
-            gatherBounce(source(surfaces)).reduce((sum, square) => sum + square.lights.length, 0);
+            finished(gatherBounce(source(surfaces))).reduce((sum, square) => sum + square.lights.length, 0);
         expect(sent([ceiling([0, -1, 0], 3)])).toBeGreaterThan(0);
         expect(sent([ceiling([0, 1, 0], 3.3)])).toBe(0);
     });

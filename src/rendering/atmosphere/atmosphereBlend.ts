@@ -268,7 +268,8 @@ const neighbourOffsets = [-1, 0, 1]
  * chunk's own, so the light never jumps at a threshold.
  */
 export class AtmosphereGrid {
-    private readonly cells: Cell[];
+    /** Each chunk's place, read of the plan only once the blend comes to it: all of them at once would hold up a frame. */
+    private readonly cells: (Cell | undefined)[];
     private readonly width: number;
     private readonly first: ChunkCoordinates;
 
@@ -280,13 +281,7 @@ export class AtmosphereGrid {
     ) {
         this.width = radius * 2 + 3;
         this.first = { x: center.x - radius - 1, z: center.z - radius - 1 };
-        this.cells = Array.from({ length: this.width * this.width }, (_, index) => {
-            const place = world.placeOf({
-                x: this.first.x + (index % this.width),
-                z: this.first.z + Math.floor(index / this.width),
-            });
-            return { vector: vectorOf(place), outdoor: zones[place.zone].enclosure === 'outdoor' };
-        });
+        this.cells = new Array(this.width * this.width);
     }
 
     /** Whether any chunk within `radius` of the centre has a sun (or moon) worth casting shadows. */
@@ -373,7 +368,14 @@ export class AtmosphereGrid {
     private cell(x: number, z: number): Cell {
         const column = Math.min(this.width - 1, Math.max(0, x - this.first.x));
         const row = Math.min(this.width - 1, Math.max(0, z - this.first.z));
-        return this.cells[column + row * this.width];
+        const index = column + row * this.width;
+        const known = this.cells[index];
+        if (known) return known;
+
+        const place = this.world.placeOf({ x: this.first.x + column, z: this.first.z + row });
+        const cell: Cell = { vector: vectorOf(place), outdoor: zones[place.zone].enclosure === 'outdoor' };
+        this.cells[index] = cell;
+        return cell;
     }
 
     private edgesOf(x: number, z: number): Record<Side, EdgeShape> {

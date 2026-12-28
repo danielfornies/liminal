@@ -2,6 +2,7 @@ import { App, type AppOptions, storedMusicOn } from './App';
 import { TitleMusic } from './audio/TitleMusic';
 import { type Dream, defaultDream } from './design/presets';
 import { isHandheld } from './player/touch';
+import type { KeptSharpness } from './rendering/KeptSharpness';
 import type { OpeningWatch } from './rendering/OpeningWatch';
 import { element } from './ui/dom';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
@@ -11,7 +12,7 @@ import { fetchWorldFiles } from './world/worldFiles';
 import { lastPlayedWorld, loadSave, savedDream, type WorldExport, worldKey } from './world/worldSave';
 
 /** How every world of this visit is opened, apart from its seed and dream. */
-export type GameSettings = Omit<AppOptions, 'seed' | 'dream' | 'drawing'>;
+export type GameSettings = Omit<AppOptions, 'seed' | 'dream' | 'drawing' | 'sharpness'>;
 
 /** The URL parameters that name a world, left behind with it. */
 const worldParameters = ['seed', 'preset', 'dream', 'world'] as const;
@@ -41,12 +42,14 @@ export class Game {
 
     /**
      * @param opening Remembers the dream in front of the player, for the next page to know if this one was closed on it.
+     * @param sharpness Remembers how sharp a picture this machine keeps up with.
      * @param fatal Hears a world that could not be built, as where the browser cannot draw it.
      */
     constructor(
         private readonly root: HTMLElement,
         private readonly settings: GameSettings,
         private readonly opening: OpeningWatch,
+        private readonly sharpness: KeptSharpness,
         private readonly fatal: (error: unknown) => void,
     ) {
         this.title = new TitleScreen(root, {
@@ -79,6 +82,7 @@ export class Game {
         });
         const { lost, drawing } = opening;
         if (lost) {
+            sharpness.fallBack();
             const now = lost.drawing === drawing ? '' : ` This one is ${drawing}.`;
             this.title.note(`This machine let go of the last dream (${lost.drawing}: ${lost.stage}).${now}`);
         }
@@ -128,7 +132,7 @@ export class Game {
         try {
             this.app = await App.create(
                 world,
-                { ...this.settings, seed, dream, drawing: this.opening.drawing },
+                { ...this.settings, seed, dream, drawing: this.opening.drawing, sharpness: this.sharpness.value },
                 {
                     title: this.title,
                     titleMusic: this.titleMusic,
@@ -138,6 +142,7 @@ export class Game {
                         if (!document.hidden) this.opening.reached(stage);
                     },
                     lostPicture: (reason) => this.lostPicture(reason),
+                    keepsUp: (sharpness, hasTimeToSpare) => this.sharpness.keepsUp(sharpness, hasTimeToSpare),
                 },
             );
         } catch (error) {
