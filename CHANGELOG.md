@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, any bank will do
+
+This applies to every dream, including the one you are in.
+
+- At the narrow end of a stream, or of a crack in the ground, you could push at the bank beside you all you liked. Only the one at the very end would have you. Now any of them will, on slow phones above all.
+- The lamp that flickers to show you the way no longer proposes a slide, from the bottom.
+
 ## 28 December 2026, siesta
 
 This applies to every dream, in the back gardens you have not walked yet. The ones you know stay as they are.

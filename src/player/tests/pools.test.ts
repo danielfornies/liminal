@@ -1,10 +1,12 @@
 import { PerspectiveCamera } from 'three';
 import { worldConfig } from '../../design/worldConfig';
 import type { ChunkContents } from '../../types/chunk';
+import type { Vec2 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
 import { WorldPhysics } from '../../world/WorldPhysics';
 import { type FootstepEvent, PlayerController, type WaterCrossing } from '../PlayerController';
 import type { MovementIntent, PlayerInput } from '../PlayerInput';
+import { wayOut } from '../PoolClimb';
 import { abyssPace, sinkingSpeed, wadingPace } from '../wading';
 
 const frame = 1 / 60;
@@ -114,6 +116,17 @@ describe('getting out of a pool', () => {
         expect(player.position.x).toBeGreaterThan(3);
         expect(player.position.y).toBeCloseTo(-depth);
         expect(player.position.z).toBeLessThanOrEqual(0);
+    });
+
+    test('at the narrow end of a stream the bank is climbed whichever side of it they push at', () => {
+        const stream: FloorRegion = { x0: 0, x1: 0.42, z0: -6, z1: 0, height: -0.6, water: true };
+        const { physics } = dive([], [stream]);
+        // Slow frames leave a body a stride of theirs short of the bank.
+        const out = (wish: Vec2) => wayOut(physics, [0.12, -0.6, -5.78], wish, { surface: -0.12, radius: 0.3 });
+        expect(out([-1, 0])?.[0]).toBeLessThan(0);
+        expect(out([1, 0])?.[0]).toBeGreaterThan(0.42);
+        expect(out([0, -1])?.[2]).toBeLessThan(-6);
+        expect(out([0, 1])).toBeUndefined();
     });
 
     test('a wall standing on the edge cannot be climbed', () => {

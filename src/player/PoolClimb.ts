@@ -18,6 +18,8 @@ const climb = {
     landings: [0.35, 0.2, 0.02],
     /** How squarely the body must push at the wall to climb it, as the cosine of the angle. */
     squareness: 0.5,
+    /** How far to either side of the way it pushes, in radians, an edge must run on to be faced squarely whatever lies round it. */
+    facing: Math.PI / 6,
     /** Shares of the climb at which a knee, then a foot, comes down on the edge. */
     footfalls: [0.64, 0.92],
 } as const;
@@ -121,7 +123,16 @@ export const wayOut = (
     const length = Math.hypot(sumX, sumZ);
     if (length > 1e-3) {
         const outward: Vec2 = [sumX / length, sumZ / length];
-        if (outward[0] * wish[0] + outward[1] * wish[1] < climb.squareness) return undefined;
+        if (outward[0] * wish[0] + outward[1] * wish[1] < climb.squareness) {
+            // Where the edge comes round a narrow end, its middle is no guide to the side of it they push at.
+            const facesEdge = [-climb.facing, climb.facing].every((angle) => {
+                const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+                const aside: Vec2 = [wish[0] * cos - wish[1] * sin, wish[0] * sin + wish[1] * cos];
+                const near: Vec2 = [x + aside[0] * climb.reach, z + aside[1] * climb.reach];
+                return isLedge(physics, near, y) && landingAlong(physics, position, aside, body);
+            });
+            return facesEdge ? landingAlong(physics, position, wish, body) : undefined;
+        }
 
         const landing = landingAlong(physics, position, outward, body);
         if (landing) return landing;
