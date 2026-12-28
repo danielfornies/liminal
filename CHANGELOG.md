@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, knowing the way
+
+This applies to every dream, including the one you are in. The rooms are the ones you know.
+
+- Each time a room was made, the dream asked every one of its neighbours for the way out, and then forgot what they said. You may have felt it as a small hesitation. It now writes the answers down, and hesitates about a tenth as long.
+
 ## 28 December 2026, ways out
 
 This applies to every dream, including the one you are in.
