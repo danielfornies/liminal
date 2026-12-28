@@ -26,24 +26,38 @@ import {
     type PerspectiveCamera,
     type Texture,
     type TextureNode,
+    Vector2,
     Vector3,
+    WebGLCoordinateSystem,
     type WebGPURenderer,
 } from 'three/webgpu';
 import { nodeOf } from '../materials/nodes/nodeOf';
+import { clamp as clampNumber } from '../shared/math';
 import { viewDistanceOf } from './LensBlur';
 import { type Aside, asideOf, type SmallPasses, type Texel } from './SmallPasses';
 
-/** How what is built or taken down far off comes into the view. */
+/** How what is built or taken down comes into the view. */
 export const arrivalConfig = {
     /** How long the view as it was takes to give way to the view as it is, in seconds. */
     seconds: 1.5,
-    /** Between how many metres from the eye things begin to come in slowly. Nearer, hardly anything is built in sight. */
-    far: [18, 30],
+    /**
+     * From how many metres off things come in slowly in full, and from what share of that they begin to. Nearer, hardly
+     * anything is built in sight, so there the view stays as it is. Where something is all the same, as on a slow machine,
+     * it reaches as near as that, though never nearer than `nearest`.
+     */
+    reach: { usual: 30, nearest: 2, begins: 0.6 },
     /** An eye that has moved further than this many metres since the last frame is somewhere else. */
     leap: 3,
     /** How far an eye has moved, in metres, or turned, in radians, once it counts as stirred. */
     stirs: { metres: 0.3, turn: 0.02 },
 } as const;
+
+/** Between how many metres from the eye something that changed `metres` off comes in slowly. */
+const reachFor = (metres: number): Vector2 => {
+    const { usual, nearest, begins } = arrivalConfig.reach;
+    const full = clampNumber(metres, nearest, usual);
+    return new Vector2(full * begins, full);
+};
 
 /** How far off the sky counts, in metres. */
 const skyMetres = 10_000;
@@ -69,6 +83,10 @@ const roundTexel = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => [x, y] as con
 export class Arrivals {
     /** How far the old view has given way, from 0 to 1. */
     private readonly passed = uniform(1);
+    /** Between how many metres from the eye the old view begins to show, and shows in full. */
+    private readonly reach = uniform(reachFor(arrivalConfig.reach.usual));
+    /** From the depth of the view, from 0 to 1, to that of the space its corners are set in, which WebGL has from -1. */
+    private readonly clipFromDepth = new Matrix4();
     /** From a point of the view now, as the screen has it, to where it lay in the view kept. */
     private readonly toKept = uniform(new Matrix4());
     /** From the world to the screen, in the frame last drawn and in the one kept. */
@@ -87,15 +105,14 @@ export class Arrivals {
     private keeps: readonly Aside[] = [];
     private turn = 0;
     private changes = 0;
+    private isWarm = false;
 
     constructor(
         private readonly renderer: WebGPURenderer,
         private readonly camera: PerspectiveCamera,
-    ) {}
-
-    /** Whether what comes and goes at a stroke is seen to do so slowly, which takes the compute passes of WebGPU. */
-    get isEasing(): boolean {
-        return !!this.far;
+    ) {
+        if (renderer.coordinateSystem === WebGLCoordinateSystem)
+            this.clipFromDepth.makeScale(1, 1, 2).setPosition(0, 0, -1);
     }
 
     /**
@@ -109,22 +126,20 @@ export class Arrivals {
         pictureAt: (texel: Texel) => Node<'vec4'>,
     ): TextureNode {
         const { renderer } = this;
-        const second = (): Texture => two?.texture ?? depth.value;
-        const one = asideOf(renderer, scale, (texel) => this.viewToKeep(picture.value, depth.value, second(), texel));
-        if (!one) return passes.end(scale, pictureAt);
-
-        const two = asideOf(renderer, scale, (texel) =>
-            this.viewToKeep(picture.value, depth.value, one.texture, texel),
-        );
-        if (!two) return passes.end(scale, pictureAt);
-
         const picture = passes.add(scale, pictureAt);
+        const keepAfter = (before: () => Aside): Aside =>
+            asideOf(renderer, scale, (texel) => this.viewToKeep(picture.value, depth.value, before().texture, texel));
+        const one: Aside = keepAfter(() => two);
+        const two: Aside = keepAfter(() => one);
         this.keeps = [one, two];
+        this.isWarm = false;
+        // Read as a plain texture, since WebGL would draw the whole chain again for a second reader of the pass.
+        const drawn = texture(picture.value);
         const now = passes.end(scale, (texel) =>
             Fn(() => {
                 const far = vec4(0).toVar();
                 If(this.passed.lessThan(1), () => {
-                    far.assign(this.farOffIn((at) => picture.sample(at).level(float(0)).rgb, depth, texel));
+                    far.assign(this.farOffIn((at) => drawn.sample(at).level(float(0)).rgb, depth, texel));
                 });
                 return far;
             })(),
@@ -134,11 +149,13 @@ export class Arrivals {
     }
 
     /**
-     * Before a frame is drawn: keeps the last one should `changes`, which counts every room built and taken down, have moved
-     * on, and lets the one kept give way a little more.
+     * Before a frame is drawn: keeps the last one should `changes`, which counts all that comes and goes at a stroke, have
+     * moved on, and lets the one kept give way a little more. The `nearest` of what changed was so many metres off.
      */
-    update(changes: number, deltaSeconds: number): void {
+    update(changes: number, nearest: number, deltaSeconds: number): void {
         const { camera, passed, far } = this;
+        this.warm();
+        const step = deltaSeconds / arrivalConfig.seconds;
         camera.updateMatrixWorld();
         camera.getWorldPosition(this.eye);
         const isElsewhere = this.eye.distanceTo(this.lastEye) > arrivalConfig.leap;
@@ -151,8 +168,12 @@ export class Arrivals {
             this.keptView.copy(this.lastView);
             this.keptEye.copy(this.lastEye);
             this.keptWay.copy(this.way);
-            passed.value = 0;
-        } else passed.value = isElsewhere ? 1 : Math.min(1, passed.value + deltaSeconds / arrivalConfig.seconds);
+            // One still coming in near by goes on doing so.
+            const { usual } = arrivalConfig.reach;
+            this.reach.value.copy(reachFor(Math.min(nearest, passed.value < 1 ? this.reach.value.y : usual)));
+            // A step on already, or rooms that came frame after frame would hold the view still.
+            passed.value = Math.min(1, step);
+        } else passed.value = isElsewhere ? 1 : Math.min(1, passed.value + step);
         camera.getWorldDirection(this.way);
         const { metres, turn } = arrivalConfig.stirs;
         this.stirred.value = Math.min(
@@ -162,7 +183,20 @@ export class Arrivals {
         this.changes = changes;
         this.lastEye.copy(this.eye);
         this.lastView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-        this.toKept.value.copy(this.lastView).invert().premultiply(this.keptView);
+        this.toKept.value.copy(this.lastView).invert().premultiply(this.keptView).multiply(this.clipFromDepth);
+    }
+
+    /** Works out both views to keep once, behind the title, or the first room to arrive would hold up the walk. */
+    private warm(): void {
+        if (this.isWarm) return;
+
+        this.isWarm = true;
+        for (const keep of this.keeps) keep.work();
+    }
+
+    /** How much something is far enough off to come in slowly, from 0 to 1, by one over the metres to it. */
+    private farness(nearness: Node<'float'>): Node<'float'> {
+        return smoothstep(this.reach.x, this.reach.y, float(1).div(nearness));
     }
 
     /**
@@ -212,10 +246,10 @@ export class Arrivals {
         const isIn = (each: Node<'vec3'>) =>
             each.xy.greaterThan(0).all().and(each.xy.lessThan(1).all()).and(each.z.greaterThan(0));
         const old = kept.sample(place.xy).level(float(0)).toVar();
-        const left = smoothstep(0, 1, this.passed)
+        const left = this.passed
             .oneMinus()
-            .mul(farness(nearnessAt(depth, this.camera)))
-            .mul(farness(old.a))
+            .mul(this.farness(nearnessAt(depth, this.camera)))
+            .mul(this.farness(old.a))
             .mul(select(isIn(first).and(isIn(place)), float(1), float(0)));
         return vec4(old.rgb, left);
     }
@@ -252,7 +286,7 @@ export class Arrivals {
             const own = depth.sample(beside).level(float(0)).r.toVar();
             const nearness = nearnessAt(own, this.camera).toVar();
             // The texel's own colour, where it is far off itself, and hardly any of those round it.
-            const weight = farness(nearness)
+            const weight = this.farness(nearness)
                 .mul(x || y ? 0.01 : 1)
                 .toVar();
             sum.addAssign(vec4(colourAt(beside, own), nearness).mul(weight));
@@ -275,6 +309,3 @@ const depthAt = (metres: Node<'float'>, camera: PerspectiveCamera): Node<'float'
         viewZToPerspectiveDepth(metres.negate(), reference('near', 'float', camera), reference('far', 'float', camera)),
         'the depth',
     );
-
-/** How much something is far enough off to come in slowly, from 0 to 1, by one over the metres to it. */
-const farness = (nearness: Node<'float'>): Node<'float'> => smoothstep(...arrivalConfig.far, float(1).div(nearness));

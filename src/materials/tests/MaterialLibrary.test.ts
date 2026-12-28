@@ -121,3 +121,16 @@ describe('what is only seen from far off', () => {
         expect(foretold.b).toBeCloseTo(baked.b, 2);
     });
 });
+
+test('tells when a material that is already shown gets its textures', async () => {
+    const heard = vi.fn();
+    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1, heard);
+    library.prepare(['bedroomWallpaper']);
+    await library.settle(() => undefined);
+    library.get('bedroomWallpaper');
+    expect(heard).not.toHaveBeenCalled();
+
+    library.get('outerSlate');
+    await library.settle(() => undefined);
+    expect(heard).toHaveBeenCalledTimes(1);
+});

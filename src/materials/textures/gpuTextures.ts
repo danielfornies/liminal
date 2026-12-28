@@ -70,7 +70,10 @@ export const texturesOf = ({ map, normalMap, roughnessMap }: GpuTextures): DataT
 
 /** The bytes a set's images take on the graphics card, their smaller copies for far off with them. */
 export const bytesOf = (textures: GpuTextures): number =>
-    texturesOf(textures).reduce((sum, { image: { width, height } }) => sum + (width * height * 4 * 4) / 3, 0);
+    texturesOf(textures).reduce(
+        (sum, { format, image: { width, height } }) => sum + (width * height * (format === RGFormat ? 2 : 4) * 4) / 3,
+        0,
+    );
 
 /** Draws `texture` from another image from now on, letting go of the one the graphics card holds. */
 const redraw = (texture: DataTexture, { pixels, columns, rows }: Omit<PixelImage, 'isColor'>): void => {

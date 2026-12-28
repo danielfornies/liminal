@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, type InterleavedBufferAttribute, Mesh, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, type Scene } from 'three';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { standInLayer } from '../construction/buildChunk';
 import type { BatchedGeometry } from '../construction/MeshBatcher';
@@ -10,19 +10,17 @@ import { materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
 import { farSnowColor, farSnowOn } from '../materials/nodes/snowCover';
 import { burning } from '../materials/standInMaterial';
-import { arrivalConfig } from '../rendering/Arrivals';
 import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
 import { clamp, lerp } from '../shared/math';
 import type { ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
-import { chunkAt, chunkKey, chunkOfKey, chunksBetween, metersToChunk, offsetsAround } from './chunkKeys';
+import { chunkAt, chunkKey, chunkOfKey, chunksBetween, offsetsAround } from './chunkKeys';
 
 /**
- * How the ring of stand-ins behaves. A stand-in dissolves away over `dissolveSeconds` once its chunk is
- * built, and in over as long when it comes into the ring's far rim; nearer in, where a built chunk has just
- * been taken down, it is there at once. Far off, where the eye eases the change itself, it comes and goes at once. Further than
+ * How the ring of stand-ins behaves. A stand-in comes and goes at a stroke, as its chunk does, and the view shows it
+ * slowly (see `rendering/Arrivals.ts`). Further than
  * `coarseFrom` chunks off its ground is drawn coarsely, until it comes nearer. Before the world is shown the ring is
  * drawn within `atOnceWithin` chunks. A ring at rest looks
  * for places gone every `looksAgainSeconds`. `lamplight` is how brightly a stand-in's rooms seem lit by their
@@ -30,7 +28,6 @@ import { chunkAt, chunkKey, chunkOfKey, chunksBetween, metersToChunk, offsetsAro
  * matched by eye against the chunks they stand in for.
  */
 export const standInRingConfig = {
-    dissolveSeconds: 1.2,
     coarseFrom: 5.5,
     atOnceWithin: 7.5,
     looksAgainSeconds: 0.5,
@@ -55,8 +52,6 @@ type StandIn = {
     sector: Sector;
     surfaces: StandInSurfaces;
     grain: StandInGrain;
-    presence: number;
-    leaving: boolean;
 };
 
 /** The stand-ins in one square of the world, drawn as one mesh. */
@@ -69,19 +64,15 @@ type Sector = {
     changed: boolean;
     /** Whether the change is near enough to be missed, and cannot wait for the rest of the square. */
     isUrgent: boolean;
-    /** Whether a stand-in dissolved a little, so the presence of its vertices is written again. */
-    dissolving: boolean;
 };
 
 /**
- * What the ring needs of the world: each chunk's plan, whether it is built for real, whether nothing is left there, and
- * whether the eye sees what comes or goes at a stroke far off do so slowly (see `rendering/Arrivals.ts`).
+ * What the ring needs of the world: each chunk's plan, whether it is built for real, and whether nothing is left there.
  */
 export type StandInWorld = {
     plannedInfo: (coordinates: ChunkCoordinates) => ChunkInfo;
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
     isGone: (coordinates: ChunkCoordinates) => boolean;
-    isEased: () => boolean;
     /** Counts the chunks built and taken down, so that a ring with nothing on its way rests until one is. */
     builds: () => number;
 };
@@ -159,39 +150,31 @@ export class StandInRing {
     }
 
     /**
-     * Gives way to built chunks, drops what fell out of reach, dissolves what is coming or going, and draws
-     * new stand-ins `within` so many chunks, nearest first, until the budget runs out.
+     * Gives way to built chunks, drops what fell out of reach, and draws new stand-ins `within` so many chunks, nearest first, until the budget runs out.
      */
     update(position: Vec2, deltaSeconds: number, budgetMilliseconds: number, within = Number.POSITIVE_INFINITY): void {
         const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
         if (this.isAtRest(center, deltaSeconds)) return;
 
         const wanted = this.wantedAround(center, within);
-        const isEased = this.world.isEased();
-        const atStroke = (coordinates: ChunkCoordinates) =>
-            isEased && metersToChunk(position, coordinates) >= arrivalConfig.far[1];
-        const isDissolving = this.dissolve(
-            deltaSeconds,
-            atStroke,
-            (coordinates) => chunksBetween(coordinates, center) > this.kind.radius + 1.5,
-        );
+        for (const standIn of this.standIns.values())
+            if (chunksBetween(standIn.coordinates, center) > this.kind.radius + 1.5) this.remove(standIn);
         const instant = !Number.isFinite(budgetMilliseconds);
         if (instant) this.isWarm = 'ready';
         const deadline = performance.now() + budgetMilliseconds;
         for (const one of wanted) {
             if (performance.now() > deadline) break;
 
-            const isAtOnce = instant || one.away <= worldConfig.loadRadius + 2;
-            this.add(one, isAtOnce || atStroke(one.coordinates) ? 1 : 0, !isAtOnce);
+            this.add(one, !instant && one.away > worldConfig.loadRadius + 2);
         }
         this.release(wanted);
         const isDrawn = this.redrawSquares(wanted, instant);
-        const isDone = isDrawn && !wanted.length && !isDissolving && within >= this.kind.radius;
+        const isDone = isDrawn && !wanted.length && within >= this.kind.radius;
         this.rest = isDone ? { round: chunkKey(center), builds: this.world.builds(), seconds: 0 } : undefined;
     }
 
     /**
-     * Draws the squares anew in which something came, went or dissolved. One far off is merged once for all that is on its
+     * Draws the squares anew in which something came or went. One far off is merged once for all that is on its
      * way there, and only one a frame unless all are wanted at once. Returns whether none is left to draw.
      */
     private redrawSquares(wanted: readonly WantedStandIn[], isAllAtOnce: boolean): boolean {
@@ -201,7 +184,7 @@ export class StandInRing {
         let isDrawn = true;
         let mayMerge = true;
         for (const sector of this.sectors.values()) {
-            const isNow = isAllAtOnce || sector.isUrgent || sector.dissolving;
+            const isNow = isAllAtOnce || sector.isUrgent;
             if (isNow || !sector.changed || (mayMerge && !awaited.has(sector.key))) {
                 mayMerge &&= isAllAtOnce || !sector.changed;
                 this.redraw(sector);
@@ -223,7 +206,7 @@ export class StandInRing {
         );
     }
 
-    /** Has every stand-in in reach whose chunk is built leave, and lists those that are missing or too coarse, nearest first. */
+    /** Takes away every stand-in in reach whose chunk is built, and lists those that are missing or too coarse, nearest first. */
     private wantedAround(center: ChunkCoordinates, within: number): WantedStandIn[] {
         const { coarseFrom = Number.POSITIVE_INFINITY } = this.kind;
         const wanted: WantedStandIn[] = [];
@@ -234,7 +217,10 @@ export class StandInRing {
             const standIn = this.standIns.get(chunkKey(coordinates));
             const isUnwanted = this.world.isBuilt(coordinates) || this.world.isGone(coordinates);
             const one: WantedStandIn = { coordinates, away, grain: away > coarseFrom ? 'far' : 'near' };
-            if (standIn) standIn.leaving = isUnwanted;
+            if (standIn && isUnwanted) {
+                this.remove(standIn);
+                standIn.sector.isUrgent = true;
+            }
             if (!isUnwanted && !this.stands(one)) wanted.push(one);
         }
         return wanted;
@@ -268,30 +254,6 @@ export class StandInRing {
         return chunks;
     }
 
-    /**
-     * Dissolves each stand-in a step in or out, or all of it `atStroke`, and drops those gone or `beyondReach`. Returns whether
-     * any is still on its way.
-     */
-    private dissolve(
-        deltaSeconds: number,
-        atStroke: (coordinates: ChunkCoordinates) => boolean,
-        beyondReach: (coordinates: ChunkCoordinates) => boolean,
-    ): boolean {
-        let isDissolving = false;
-        for (const standIn of this.standIns.values()) {
-            const step = atStroke(standIn.coordinates) ? 1 : deltaSeconds / standInRingConfig.dissolveSeconds;
-            const presence = Math.min(1, Math.max(0, standIn.presence + (standIn.leaving ? -step : step)));
-            if (presence !== standIn.presence) standIn.sector.dissolving = true;
-            standIn.presence = presence;
-            const gone = standIn.leaving && standIn.presence <= 0;
-            if (gone || beyondReach(standIn.coordinates)) {
-                this.remove(standIn);
-                standIn.sector.isUrgent ||= gone;
-            } else isDissolving ||= standIn.leaving || presence < 1;
-        }
-        return isDissolving;
-    }
-
     /** Lets go of held stand-ins that are no longer wanted. */
     private release(wanted: readonly WantedStandIn[]): void {
         if (!this.held.size) return;
@@ -305,7 +267,7 @@ export class StandInRing {
      * coarser one there if there is one. Where it `isSpread` it goes only a step further, since far off nothing is missed for
      * a few frames.
      */
-    private add({ coordinates, grain }: WantedStandIn, presence: number, isSpread: boolean): void {
+    private add({ coordinates, grain }: WantedStandIn, isSpread: boolean): void {
         const key = chunkKey(coordinates);
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [coordinates.x * size, coordinates.z * size];
@@ -335,14 +297,7 @@ export class StandInRing {
             origin[1] - sector.origin[1],
         ];
         const surfaces = standInSurfaces(info, batches, this.library, offset);
-        const standIn: StandIn = {
-            coordinates,
-            sector,
-            surfaces,
-            grain,
-            presence: coarser?.presence ?? presence,
-            leaving: false,
-        };
+        const standIn: StandIn = { coordinates, sector, surfaces, grain };
         sector.members.add(standIn);
         sector.changed = true;
         sector.isUrgent ||= !isSpread;
@@ -374,22 +329,16 @@ export class StandInRing {
             members: new Set(),
             changed: false,
             isUrgent: false,
-            dissolving: false,
         };
         this.sectors.set(key, sector);
         return sector;
     }
 
-    /** Merges a sector's stand-ins again if one came or went, or writes their presence if one dissolved. */
+    /** Merges a sector's stand-ins again if one came or went. */
     private redraw(sector: Sector): void {
-        if (sector.changed) {
-            this.merge(sector);
-        } else if (sector.dissolving && sector.mesh) {
-            writePresence(sector, sector.mesh.geometry.getAttribute('a_presence'));
-        }
+        if (sector.changed) this.merge(sector);
         sector.changed = false;
         sector.isUrgent = false;
-        sector.dissolving = false;
     }
 
     private merge(sector: Sector): void {
@@ -508,7 +457,7 @@ const standInSurfaces = (
     return surfaces;
 };
 
-/** Every stand-in of a sector as one geometry, each vertex carrying its stand-in's presence. */
+/** Every stand-in of a sector as one geometry, each vertex carrying how much of it is there. */
 const mergedGeometry = (sector: Sector): BufferGeometry => {
     const members = [...sector.members];
     const count = members.reduce((sum, { surfaces }) => sum + surfaces.positions.length / 3, 0);
@@ -517,6 +466,7 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
     const albedos = new Float32Array(count * 3);
     const lights = new Float32Array(count * 3);
     const beds = new Float32Array(count);
+    const presence = new Float32Array(count);
     let vertex = 0;
     for (const { surfaces } of members) {
         positions.set(surfaces.positions, vertex * 3);
@@ -524,6 +474,7 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
         albedos.set(surfaces.albedos, vertex * 3);
         lights.set(surfaces.lights, vertex * 3);
         beds.set(surfaces.beds, vertex);
+        presence.set(surfaces.covers, vertex);
         vertex += surfaces.positions.length / 3;
     }
     const geometry = new BufferGeometry();
@@ -532,21 +483,7 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
     geometry.setAttribute('a_albedo', new BufferAttribute(albedos, 3));
     geometry.setAttribute('a_light', new BufferAttribute(lights, 3));
     geometry.setAttribute('a_beds', new BufferAttribute(beds, 1));
-    const presence = new BufferAttribute(new Float32Array(count), 1);
-    geometry.setAttribute('a_presence', presence);
-    writePresence(sector, presence);
+    geometry.setAttribute('a_presence', new BufferAttribute(presence, 1));
     geometry.computeBoundingSphere();
     return geometry;
-};
-
-/** Writes each stand-in's presence, as far as each vertex covers, into its vertices, in the order the sector merged them. */
-const writePresence = (sector: Sector, attribute: BufferAttribute | InterleavedBufferAttribute): void => {
-    if (!(attribute instanceof BufferAttribute)) return;
-
-    const values = attribute.array;
-    let vertex = 0;
-    for (const { surfaces, presence } of sector.members) {
-        for (const cover of surfaces.covers) values[vertex++] = presence * cover;
-    }
-    attribute.needsUpdate = true;
 };

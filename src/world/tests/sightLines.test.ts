@@ -74,4 +74,11 @@ describe('chunksInSight', () => {
         };
         expect(seenFrom([15.8, 1.7, 8], chunks)).toEqual(['0,0', '1,0', '1,1']);
     });
+
+    test('sees past a chunk that is not built yet to what is built behind it', () => {
+        const chunks = { '0,0': street(), '2,0': street(), '3,0': street() };
+        expect(seenFrom([8, 1.7, 8], chunks)).toEqual(['0,0', '2,0', '3,0']);
+        const rooms = { '0,0': room({ e: door }), '2,0': room({ w: door }), '0,2': room() };
+        expect(seenFrom([8, 1.7, 8], rooms)).toEqual(['0,0', '2,0']);
+    });
 });

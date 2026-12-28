@@ -31,7 +31,6 @@ const ringOver = () => {
                 return built.has(chunkKey(coordinates));
             },
             isGone: () => false,
-            isEased: () => true,
             builds: () => builds,
         },
         library,

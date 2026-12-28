@@ -79,6 +79,8 @@ export class ChunkStreamer {
          * turn comes, the one the fewest metres `away` first; without it, a chunk is shown at once.
          */
         private readonly warm?: (group: Object3D, wanted: () => boolean, away: () => number) => Promise<void>,
+        /** Hears of every chunk shown and taken down, and how many metres from the player. */
+        private readonly onStroke?: (metres: number) => void,
     ) {
         this.drawers = new WorkerPool(
             () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
@@ -372,6 +374,7 @@ export class ChunkStreamer {
         this.loaded.set(key, chunk);
         this.scene.add(chunk.group);
         this.builds++;
+        this.onStroke?.(metersToChunk(this.position, chunk.coordinates));
         return chunk;
     }
 
@@ -391,5 +394,6 @@ export class ChunkStreamer {
         disposeChunk(chunk);
         this.loaded.delete(key);
         this.builds++;
+        this.onStroke?.(metersToChunk(this.position, chunk.coordinates));
     }
 }

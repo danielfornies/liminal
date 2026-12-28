@@ -2,7 +2,7 @@ import { worldConfig } from '../design/worldConfig';
 import type { ChunkWalls } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, oppositeSide, type Side, sides } from '../types/world';
-import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
+import { chunkAt, chunkKey, chunksBetween, neighborOf } from './chunkKeys';
 
 const { chunkSize: size } = worldConfig;
 
@@ -84,9 +84,28 @@ const waysPast = (look: Look, side: Side, walls: ChunkWalls, isRoomBeyond: boole
 };
 
 /**
+ * Every way the sight of `look` runs on past `side` of a chunk that is not built. Nothing is known of its walls, and the
+ * stand-in there may hide less than they will, so nothing in it stops the sight. A room `beyond` is seen into through its own
+ * way in.
+ */
+const waysPastUnbuilt = (look: Look, side: Side, beyond: ChunkWalls | undefined, eye: Vec3) => {
+    const past = narrowed(look, side, [0, size], eye);
+    if (!past) return [];
+
+    const ways: Pick<Look, 'cone' | 'through'>[] = [
+        { ...past, through: look.through.kind === 'air' ? look.through : openAir },
+    ];
+    const gap = beyond?.roof && beyond[oppositeSide[side]].gap;
+    const entered = gap && narrowed(look, side, gap, eye);
+    if (entered) ways.push({ ...entered, through: { kind: 'room' } });
+    return ways;
+};
+
+/**
  * The keys of the chunks some part of which might be seen from `eye`. The sight is followed from chunk to chunk, through
  * the openings between rooms and over whatever stands in the open. A wall out of doors rises past the roof behind it, so
- * a building there is seen into through its ways in alone, unless the eye stands higher than its walls.
+ * a building there is seen into through its ways in alone, unless the eye stands higher than its walls. What is built behind
+ * a chunk that is not is seen past it, or it would vanish until that one comes.
  */
 export const chunksInSight = ({ eye, wallsOf }: Scenery): Set<string> => {
     const chunk = chunkAt(eye[0], eye[2], size);
@@ -96,17 +115,21 @@ export const chunksInSight = ({ eye, wallsOf }: Scenery): Set<string> => {
     const looks: Look[] = [{ chunk, depth: 0, through: isInRoom ? { kind: 'room' } : openAir }];
     for (let look = looks.pop(); look; look = looks.pop()) {
         const walls = wallsOf(chunkKey(look.chunk));
-        if (!walls) continue;
+        // Nothing is built behind one so far off.
+        if (!walls && chunksBetween(look.chunk, chunk) > worldConfig.loadRadius + 0.5) continue;
 
-        if (shows(look, walls, eye)) seen.add(chunkKey(look.chunk));
+        if (walls && shows(look, walls, eye)) seen.add(chunkKey(look.chunk));
         if (look.depth >= farthest) continue;
 
         for (const side of sides) {
             if (side === look.from) continue;
 
             const beyond = neighborOf(look.chunk, side);
-            const isRoomBeyond = wallsOf(chunkKey(beyond))?.roof !== undefined;
-            for (const way of waysPast(look, side, walls, isRoomBeyond, eye))
+            const wallsBeyond = wallsOf(chunkKey(beyond));
+            const ways = walls
+                ? waysPast(look, side, walls, wallsBeyond?.roof !== undefined, eye)
+                : waysPastUnbuilt(look, side, wallsBeyond, eye);
+            for (const way of ways)
                 looks.push({ ...way, chunk: beyond, from: oppositeSide[side], depth: look.depth + 1 });
         }
     }

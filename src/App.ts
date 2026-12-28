@@ -121,6 +121,7 @@ import { Skyline } from './rendering/Skyline';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
+import { Strokes } from './rendering/Strokes';
 import { LockSigns } from './rendering/sea/LockSigns';
 import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
@@ -176,7 +177,7 @@ import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
-import { chunkAt, chunkKey, chunksBetween, edgeKey, neighborOf, offsetsWithin } from './world/chunkKeys';
+import { chunkAt, chunkKey, chunksBetween, edgeKey, metersToChunk, neighborOf, offsetsWithin } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorMotion, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
@@ -383,6 +384,7 @@ export class App {
     private readonly layout: WorldLayout;
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
+    private readonly strokes = new Strokes();
     private readonly standIns: StandInRing;
     /** The ways over the clouds, running on past the last of the other stand-ins. */
     private readonly farWays: StandInRing;
@@ -616,6 +618,8 @@ export class App {
             this.renderer.getMaxAnisotropy(),
             preset.textureDetail,
             preset.workers.textures,
+            // Only a room about to be stepped into is shown before its textures are there.
+            () => this.strokes.note(0),
         );
         this.streamer = new ChunkStreamer(
             this.scene,
@@ -625,6 +629,7 @@ export class App {
             preset.workers.chunks,
             options.oddity,
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
+            (metres) => this.strokes.note(metres),
         );
         this.standIns = this.createStandIns(preset.standInRadius);
         this.farWays = this.createFarWays(preset.farWayRadius);
@@ -684,6 +689,8 @@ export class App {
             isOutdoor: (coordinates) => zones[this.layout.chunk(coordinates).zone].enclosure === 'outdoor',
             plan: this.plan(),
             albedo: (key) => this.library.albedo(key),
+            onStroke: ({ coordinates }) =>
+                this.strokes.note(metersToChunk([this.player.position.x, this.player.position.z], coordinates)),
         });
         this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lamps);
         this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lamps);
@@ -818,7 +825,6 @@ export class App {
             plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
             isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
             isGone: (coordinates) => this.layout.isGone(coordinates),
-            isEased: () => this.post.isEasing,
             builds: () => this.streamer.version,
         };
     }
@@ -2470,6 +2476,7 @@ export class App {
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
         const warmed = this.company.warmth;
         const [r, g, b] = this.atmosphere.tint.map((level, channel) => level * lerp(1, companyTint[channel], warmed));
+        const nearestChange = this.strokes.takeNearest();
         const drawView = () =>
             this.post.render({
                 seconds: this.seconds,
@@ -2479,7 +2486,8 @@ export class App {
                 heat: this.atmosphere.heat,
                 dread: this.uneaseEffects.dread,
                 blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
-                changes: this.streamer.version + this.standIns.version + this.farWays.version,
+                changes: this.strokes.count + this.standIns.version + this.farWays.version,
+                nearestChange,
             });
         // The sun's shadows are drawn along with the view when they are due, and need every wall there is.
         if (this.atmosphere.areShadowsDue) drawView();

@@ -215,7 +215,7 @@ for a yard heaped with plant on every side (`tests/standIn.test.ts`). Its one ma
 and dims it by the zone's `darkness`, as the light field would (`materials/standInMaterial.ts`), but whatever glows burns as
 brightly as it does near to (`burning`). It is seen through the same haze as what is built, the outsides of buildings too: a
 roof with a haze of its own turns from grey to brown as it is built. When the real chunk is built, the stand-in goes at once,
-and the eye sees it do so slowly (`rendering/Arrivals.ts`). Nearer than that reaches, it dissolves away.
+and the eye sees it do so slowly (`rendering/Arrivals.ts`).
 
 **The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
 (`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. Only the ground is lost: whatever stands upright

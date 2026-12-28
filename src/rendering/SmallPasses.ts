@@ -18,8 +18,11 @@ import {
     type MinificationTextureFilter,
     type Node,
     type NodeFrame,
+    NodeMaterial,
     NodeUpdateType,
     type PixelFormat,
+    QuadMesh,
+    RenderTarget,
     RGBAFormat,
     StorageTexture,
     type Texture,
@@ -80,13 +83,29 @@ class Worked {
 /** A pass worked out only when it is asked for, and the texture that holds it until then. */
 export type Aside = { texture: Texture; work: () => void };
 
-/** What `valueAt` gives for each texel of a texture `scale` times the view's size. WebGL has none. */
-export const asideOf = (
-    renderer: WebGPURenderer,
-    scale: number,
-    valueAt: (texel: Texel) => Node<'vec4'>,
-): Aside | undefined => {
-    if (!('isWebGPUBackend' in renderer.backend)) return undefined;
+/** An {@link Aside} drawn rather than worked out in compute, for WebGL. */
+const drawnAside = (renderer: WebGPURenderer, scale: number, valueAt: (texel: Texel) => Node<'vec4'>): Aside => {
+    const target = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+    const material = new NodeMaterial();
+    material.fragmentNode = Fn(() => valueAt({ at: uv(), place: screenCoordinate.xy, size: screenSize }))();
+    const quad = new QuadMesh(material);
+    const view = new Vector2();
+    return {
+        texture: target.texture,
+        work: () => {
+            renderer.getDrawingBufferSize(view).multiplyScalar(scale).floor();
+            target.setSize(Math.max(1, view.x), Math.max(1, view.y));
+            const previous = renderer.getRenderTarget();
+            renderer.setRenderTarget(target);
+            quad.render(renderer);
+            renderer.setRenderTarget(previous);
+        },
+    };
+};
+
+/** What `valueAt` gives for each texel of a texture `scale` times the view's size. */
+export const asideOf = (renderer: WebGPURenderer, scale: number, valueAt: (texel: Texel) => Node<'vec4'>): Aside => {
+    if (!('isWebGPUBackend' in renderer.backend)) return drawnAside(renderer, scale, valueAt);
 
     const worked = new Worked(scale, valueAt, {});
     const view = new Vector2();

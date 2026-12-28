@@ -53,8 +53,9 @@ export type GradeSettings = {
     heat: number;
     dread?: number;
     blackout?: number;
-    /** Counts every room built or taken down since the walk began (see `Arrivals`). */
+    /** Counts all that came or went at a stroke since the walk began, and how many metres off the nearest of the last was. */
     changes: number;
+    nearestChange: number;
 };
 
 /**
@@ -148,11 +149,6 @@ export class PostProcessing {
         return { target: this.scenePass.renderTarget, camera: this.camera };
     }
 
-    /** Whether what comes and goes at a stroke far off is seen to do so slowly (see `Arrivals`). */
-    get isEasing(): boolean {
-        return this.arrivals.isEasing;
-    }
-
     /** The depth of the frame last drawn, for whatever reads it after the frame (see `ContactShadows`). */
     get depth(): Texture {
         return this.seenDepth.value;
@@ -169,7 +165,7 @@ export class PostProcessing {
     render(settings: GradeSettings): void {
         const deltaTime = this.lastSeconds === null ? 0 : settings.seconds - this.lastSeconds;
         this.lastSeconds = settings.seconds;
-        this.arrivals.update(settings.changes, deltaTime);
+        this.arrivals.update(settings.changes, settings.nearestChange, deltaTime);
         this.eye.update(this.renderer, this.scenePass.getTexture('output'), this.depth, this.camera, deltaTime);
         this.clouds.update();
         this.shafts.update();

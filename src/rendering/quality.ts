@@ -111,7 +111,7 @@ export const qualityPresets = {
         geometryDetail: 0.5,
         textureDetail: 1,
         particles: 0.5,
-        standInRadius: 5,
+        standInRadius: 8,
         farWayRadius: 11,
         waterTexels: 192,
         cloudSteps: 28,

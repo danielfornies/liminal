@@ -46,6 +46,8 @@ export type LightFieldWorld = {
     isOutdoor: (coordinates: ChunkCoordinates) => boolean;
     plan: AtmosphereWorld;
     albedo: (key: MaterialKey) => Color | undefined;
+    /** Hears of a chunk whose light changed at a stroke. */
+    onStroke: (chunk: LoadedChunk) => void;
 };
 
 type Neighborhood = (LoadedChunk | undefined)[];
@@ -132,7 +134,8 @@ const computeBakeFor = (renderer: WebGPURenderer): ComputeBake | undefined =>
  * bright, rooms without them dark, and lets light spill through doorways. A chunk is baked as soon as it is
  * loaded, by what is loaded around it, and again once all its neighbours are, or at each change of one when
  * the player is near. The later bake eases in, so a room far off never changes its light at a stroke. Bakes run
- * on the GPU where they can (see `ComputeBake.ts`), otherwise on the CPU a few rows a frame, uneased.
+ * on the GPU where they can (see `ComputeBake.ts`), otherwise on the CPU a few rows a frame. Whatever light comes at a stroke all
+ * the same, the view shows slowly (see `Arrivals`).
  */
 export class LightField {
     private readonly texture: Data3DTexture | Storage3DTexture;
@@ -261,6 +264,7 @@ export class LightField {
             const data = yield* bakeSteps(source);
             this.upload(chunk.coordinates, turnedLayers(data, lowestLayer(source.floor)));
             this.eased.delete(chunk);
+            this.world.onStroke(chunk);
             yield;
         }
         this.uploadOcclusion(chunk, neighbors);
@@ -275,7 +279,10 @@ export class LightField {
         if (!this.compute?.bake(source, corner, smoothstep(0, 1, before ?? 1))) return false;
 
         this.eased.set(chunk, before === undefined ? 1 : 0);
-        if (before === undefined) this.compute.ease(corner, lowestLayer(source.floor), 1);
+        if (before === undefined) {
+            this.compute.ease(corner, lowestLayer(source.floor), 1);
+            this.world.onStroke(chunk);
+        }
         return true;
     }
 

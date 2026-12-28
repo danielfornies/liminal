@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, no sudden moves
+
+This applies to every dream, including the one you are in.
+
+- On many phones, and in some browsers, a room far off arrived all at once, trees, lamps and all. It now comes out of the distance slowly there too, as it did everywhere else.
+- A room that is late, and nearer than it should be when it comes, no longer jumps out at you. Nor does its light, nor its wallpaper.
+- Where a room was missing, whatever stood behind it used to vanish as well, and leave a hole with the sky in it. It stays where it is now.
+- With the graphics on low, the hills and the trees go on much further than they did.
+
 ## 28 December 2026, keeping time
 
 This applies to every dream, including the one you are in.

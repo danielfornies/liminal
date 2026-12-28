@@ -154,6 +154,8 @@ export class MaterialLibrary {
         private readonly anisotropy: number,
         textureDetail: number,
         mostWorkers: number,
+        /** Hears when a material already handed out gets its textures late, and so all it is on changes at a stroke. */
+        private readonly onStroke?: () => void,
     ) {
         this.baker = new TextureBaker(textureDetail, mostWorkers);
         this.bakeGrain();
@@ -475,6 +477,7 @@ export class MaterialLibrary {
                     if (set) this.textureMeans.set(recipe, meanColor(set.map));
                     this.textures.set(recipe, textures);
                     if (textures) for (const give of waiting) give(textures);
+                    if (textures && waiting.length) this.onStroke?.();
                 },
                 (error: unknown) => {
                     console.error(`The textures of ${key} failed to bake`, error);
