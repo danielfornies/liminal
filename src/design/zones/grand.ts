@@ -66,6 +66,12 @@ const motelAir = {
     particles: { dust: 0.35 },
 } as const satisfies Partial<Atmosphere>;
 
+/** Nothing but what the lamps give. */
+const lowLight = {
+    fog: { color: '#161310', densityPerMeter: 0.04 },
+    hemisphere: { skyColor: '#b9ad98', groundColor: '#1c1712', intensity: 0.2 },
+} as const satisfies Partial<Atmosphere>;
+
 const goldGrade: Partial<Grade> = {
     tint: [1.04, 1, 0.93],
     shade: [0.98, 0.9, 0.8],
@@ -88,6 +94,20 @@ const drownedGrade: Partial<Grade> = {
     saturation: 0.7,
     contrast: 1.12,
     vignette: 0.8,
+};
+const rawGrade: Partial<Grade> = {
+    tint: [1.06, 0.96, 0.86],
+    shade: [0.98, 0.7, 0.64],
+    saturation: 0.82,
+    contrast: 1.18,
+    vignette: 0.85,
+};
+const ashGrade: Partial<Grade> = {
+    tint: [1, 0.98, 0.95],
+    shade: [0.78, 0.8, 0.86],
+    saturation: 0.5,
+    contrast: 1.2,
+    vignette: 0.85,
 };
 
 /**
@@ -186,6 +206,21 @@ export const grandZones = {
                 wallLower: 'hotelWalnut',
                 wallUpper: 'hotelEmeraldSilk',
                 place: { form: luxuryForm, atmosphere: hotelAir(luxuryAir, goldGrade) },
+            },
+            // One star, and worse: flock that has come away from the wall like skin, and a storey that burned and was let again.
+            {
+                floor: 'hotelRawPile',
+                ceiling: 'hotelStainedTile',
+                wallLower: 'hotelDarkPly',
+                wallUpper: 'hotelFlayedFlock',
+                place: { form: motelForm, atmosphere: hotelAir({ ...motelAir, ...lowLight }, rawGrade) },
+            },
+            {
+                floor: 'hotelCharredPile',
+                ceiling: 'hotelScorchedTile',
+                wallLower: 'hotelScorchedPly',
+                wallUpper: 'hotelScorchedPaper',
+                place: { form: motelForm, atmosphere: hotelAir({ ...motelAir, ...lowLight }, ashGrade) },
             },
         ],
         edges: { door: 0.55, wide: 0.2, open: 0.1, wall: 0.15 },

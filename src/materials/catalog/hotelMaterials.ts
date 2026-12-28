@@ -66,6 +66,14 @@ const textures = {
     ),
     dadoGloss: recipe(() => plasterTexture({ seed: 8320, color: hex('#56614f') })),
     ceilingTiles: recipe(() => ceilingTileTexture(8321)),
+    rawPile: recipe(() => mattedCarpetTexture({ seed: 8322, color: hex('#46251d') })),
+    charredPile: recipe(() => mattedCarpetTexture({ seed: 8323, color: hex('#26211d') })),
+    flayedFlock: recipe(() => ogeeDamaskTexture({ seed: 8324, ground: hex('#58221f'), ink: hex('#3a1414') })),
+    scorchedPaper: laidAt([2.12, 2.1], (meters) =>
+        fadedPaperTexture({ seed: 8325, ground: hex('#857a66'), sprig: hex('#4a3a2c'), meters }),
+    ),
+    scorchedPly: recipe(() => groovedPlyTexture({ seed: 8326, color: hex('#2b2019') })),
+    scabbedPaint: recipe(() => plasterTexture({ seed: 8336, color: hex('#5a2f28') })),
     grimyTile: tiles({
         seed: 8340,
         columns: 8,
@@ -187,6 +195,71 @@ export const hotelMaterials = {
         kind: 'standard',
         ...textures.ashenPaper,
         patches: { cover: 0.34, meters: 1.2, amount: 0.62, color: '#1f2417' },
+    },
+    /** Flock hanging off its plaster, the pile it stood on, and a door in the same paint. */
+    hotelFlayedFlock: {
+        kind: 'standard',
+        textures: textures.flayedFlock,
+        patches: { cover: 0.17, meters: 0.42, amount: 0.72, color: '#6f6252', roughness: 0.3 },
+        repeatMeters: [0.86, 1.18],
+    },
+    hotelRawPile: {
+        kind: 'standard',
+        textures: textures.rawPile,
+        patches: { cover: 0.4, meters: 1.4, amount: 0.75, color: '#100907' },
+        repeatMeters: [2.2, 2.2],
+        footstep: 'carpet',
+    },
+    hotelDoorScabbed: {
+        kind: 'standard',
+        textures: textures.scabbedPaint,
+        patches: { cover: 0.16, meters: 0.12, amount: 0.7, color: '#1c120e' },
+        repeatMeters: [2, 2],
+        roughness: 0.55,
+    },
+    /** What a fire left of a storey: soot up the paper, the ply charred, the pile melted flat. */
+    hotelScorchedPaper: {
+        kind: 'standard',
+        ...textures.scorchedPaper,
+        patches: { cover: 0.52, meters: 1.7, amount: 0.92, color: '#0e0b09' },
+    },
+    hotelScorchedPly: {
+        kind: 'standard',
+        textures: textures.scorchedPly,
+        patches: { cover: 0.55, meters: 0.8, amount: 0.85, color: '#090706' },
+        repeatMeters: [1.2, 1],
+    },
+    hotelScorchedTile: {
+        kind: 'standard',
+        textures: textures.ceilingTiles,
+        color: '#8a8072',
+        patches: { cover: 0.55, meters: 1.6, amount: 0.92, color: '#0c0a09' },
+        repeatMeters: [1.2, 1.2],
+    },
+    hotelCharredPile: {
+        kind: 'standard',
+        textures: textures.charredPile,
+        patches: { cover: 0.4, meters: 1.2, amount: 0.8, color: '#080706', roughness: -0.25 },
+        repeatMeters: [2.2, 2.2],
+        footstep: 'carpet',
+    },
+    hotelDoorScorched: {
+        kind: 'standard',
+        textures: textures.doorPaint,
+        patches: { cover: 0.7, meters: 1.1, amount: 0.88, color: '#14100d' },
+        repeatMeters: [2, 2],
+        roughness: 0.75,
+    },
+    /** Shop dummies out of a store room: the paint crazed all over, bare plaster or what was once the colour of skin. */
+    dummyPlaster: {
+        ...plain('#94866a', 0.86),
+        solid: { pattern: 'crackle', color: '#2a1f14', scale: 17, amount: 0.5 },
+        grime: 0.3,
+    },
+    dummyFlesh: {
+        ...plain('#7d6250', 0.74),
+        solid: { pattern: 'crackle', color: '#24170f', scale: 19, amount: 0.5 },
+        grime: 0.27,
     },
     /** Institution green to elbow height, chipped. */
     hotelDadoGloss: {

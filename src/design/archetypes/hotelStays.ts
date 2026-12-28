@@ -33,6 +33,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { facingInto, pointOnSide } from './cityRecipes';
+import { corridorOfRooms, stageCorridor, stagePlan } from './hotelHorrorKit';
 import { addHotelLamp, bathLookOf, numberPlanDoors, numberRooms, starLookOf, starRandom } from './hotelStarKit';
 import {
     againstAnyWall,
@@ -74,12 +75,12 @@ const guestRooms: Archetype = {
     weight: 2,
     build: (context) => {
         const { size } = context;
-        const { rooms, frame } = cellularPlan(context, {
+        const { rooms, frame, corridor } = cellularPlan(context, {
             corridorWidth: 2,
             roomLength: [4.2, 4.9],
             doorBand: [0.4, 0.8],
         });
-        const { runner, stars, lamps } = starLookOf(context);
+        const { runner, stars, lamps, horror } = starLookOf(context);
         if (runner) context.mesh.level(runner, frame.rect([0, size], [size / 2 - 0.6, size / 2 + 0.6]), 0.004);
         const states = starRandom(context, 'lamps');
         for (const along of gridCenters(size, 4)) {
@@ -96,6 +97,13 @@ const guestRooms: Archetype = {
         for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, guestRoomLook(context));
         for (const stay of stays) stay?.hangDoors();
         numberRooms(context, rooms);
+        if (horror)
+            stageCorridor(
+                context,
+                starRandom(context, 'horror'),
+                horror,
+                corridorOfRooms(frame, corridor, size, rooms),
+            );
     },
 };
 
@@ -199,7 +207,7 @@ const apartmentFloor: Archetype = {
     build: (context) => {
         const { random } = context;
         const plan = layFloorPlan(context, flatPlan);
-        const { door, runner, lamps, stars } = starLookOf(context);
+        const { door, runner, lamps, stars, horror } = starLookOf(context);
         buildFloorPlan(context, plan, {
             leaf: door.style,
             paint: door.paint,
@@ -262,6 +270,7 @@ const apartmentFloor: Archetype = {
         }));
         for (const hang of stays) hang?.();
         numberPlanDoors(context, plan);
+        if (horror) stagePlan(context, starRandom(context, 'horror'), horror, plan);
     },
 };
 

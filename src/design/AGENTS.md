@@ -1158,7 +1158,7 @@ colour of the shadows changes from building to building:
   flats go a cold blue in the desert's ochre.
 - The hotel's go by its stars (§ The stars of a hotel): burgundy silk, bottle-green tartan, blue silk sunk into midnight, fans
   on sea green, one storey red from carpet to ceiling, one in black, white and silver, ivory and gilt, emerald, the
-  orange lozenges of 1974, and two that the damp has got at. A finish added to it needs a place in `hotelStarConfig.finishes`.
+  orange lozenges of 1974, two that the damp has got at, red flock coming away from its plaster, and a storey that burned. A finish added to it needs a place in `hotelStarConfig.finishes`.
 - The palace's ebony sinks into plum under its gilt, and the megastructure's riveted works into rust under its cold steel.
 - The hammam sinks into terracotta among the spa's sea-green, the saunas' salt brick into rose under their
   ember, and the tiled dream's butter and mint wings into butter and mint.
@@ -1175,8 +1175,16 @@ doors are and how it feels follow from them.
   never creepy. Lamps, music, oddities and uneasy moments follow from the mood as anywhere.
 - **They lean the rooms** (`hotelStarConfig.rooms`): no penthouse in a motel, no dormitory in a palace of a hotel.
 - **What a hotel can afford** is in `archetypes/hotelStarKit.ts`: its lamps, runners, doors and armchairs, and what lies about.
-  Its bathrooms (`bathLookOf`) go from mould, rust and broken glass, through avocado on tan and plain white tile, to marble
+  Its bathrooms (`bathLookOf`) go from mould, rust and broken glass, and in the worst wings a covered mirror, a drawn curtain or a bath full of black
+  water under a failing bulb, through avocado on tan and plain white tile, to marble
   or emerald to over head height with gold taps and a lamp left on.
+- **Something is wrong with nearly every wing of one star** (`hotelHorrors.ts`), one thing from end to end: doors nailed up with a red
+  light under one of them, a ceiling down in black water, bare red bulbs, a ward's beds and wheelchairs, candles for lamps,
+  sheets hung across the way with somebody among them, chairs in a row before a television, or shop dummies with their
+  faces to the wall, crazed and filthy, a head or an arm lying by them (`construction/props/brokenDummies.ts`). It is drawn from the wing's own stream and changes the wing's lamps and doors
+  (`hotelHorrorConfig.looks`). `archetypes/hotelHorrorKit.ts` stages it: down a corridor, on a landing, in the middle of a
+  lobby, behind the desk, and in about two guest rooms of three. A new one needs a look, a corridor scene and its odds of each room scene, and `tsc`
+  lists them. It frightens by what has been left there: nothing moves, nobody is hurt, and there is always a way past.
 - `?stars=1` to `?stars=5` does every hotel out as one of so many, for a look: `?zone=hotel&stars=1`.
 
 **Some wings are one thing from end to end** (`hotelRuns.ts`, from edition 34). In a run of corridors each one lies along the same

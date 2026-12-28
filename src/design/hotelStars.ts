@@ -20,7 +20,7 @@ export type HotelStars = (typeof hotelStars)[number];
 
 export const hotelStarConfig = {
     /** The finishes of the hotel (`zones/grand.ts`) at each number of stars: 0 for its own materials, else one more than their index. */
-    finishes: { 1: [6, 7], 2: [8], 3: [1, 3], 4: [0, 2, 4], 5: [5, 9, 10] },
+    finishes: { 1: [6, 7, 11, 12], 2: [8], 3: [1, 3], 4: [0, 2, 4], 5: [5, 9, 10] },
     /** The least a wing's standing, from -1 to 1, may be for each number of stars after the first. */
     from: { 2: -0.36, 3: -0.13, 4: 0.13, 5: 0.36 },
     /** Over how many chunks a hotel goes from good to bad and back by itself, and how much of its standing that makes. */

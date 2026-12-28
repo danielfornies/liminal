@@ -50,6 +50,7 @@ import { spiralOf, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { hotelHallArchetypes } from './hotelHalls';
+import { corridorOfRooms, stageCorridor, stagePlan } from './hotelHorrorKit';
 import { hotelRoomArchetypes } from './hotelRooms';
 import { addHotelLamp, numberPlanDoors, numberRooms, starDoor, starLookOf, starRandom } from './hotelStarKit';
 import {
@@ -168,7 +169,7 @@ const hotelCorridor: Archetype = {
             corridorAt: 5.7,
         });
         const middle = (corridor[0] + corridor[1]) / 2;
-        const { runner, stars, lamps } = starLookOf(context);
+        const { runner, stars, lamps, horror } = starLookOf(context);
         if (runner) context.mesh.level(runner, frame.rect([0, size], [middle - 0.6, middle + 0.6]), 0.004);
         const states = starRandom(context, 'lamps');
         for (const along of gridCenters(size, 4)) {
@@ -242,6 +243,13 @@ const hotelCorridor: Archetype = {
         for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, guestDoor(context));
         for (const stay of stays) stay.hangDoors();
         numberRooms(context, rooms);
+        if (horror)
+            stageCorridor(
+                context,
+                starRandom(context, 'horror'),
+                horror,
+                corridorOfRooms(frame, corridor, size, rooms),
+            );
     },
 };
 
@@ -707,7 +715,7 @@ const hotelWing: Archetype = {
     build: (context) => {
         const plan = layFloorPlan(context, guestPlan);
         // The open rooms' doors are real ones, hung once the rooms are furnished.
-        const { door, runner, lamps, stars } = starLookOf(context);
+        const { door, runner, lamps, stars, horror } = starLookOf(context);
         buildFloorPlan(context, plan, {
             leaf: door.style,
             paint: door.paint,
@@ -737,6 +745,7 @@ const hotelWing: Archetype = {
         hangGuestDoors(context, plan);
         for (const hang of bathroomDoors) hang();
         numberPlanDoors(context, plan);
+        if (horror) stagePlan(context, starRandom(context, 'horror'), horror, plan);
     },
 };
 
