@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, five stars
+
+This applies to every dream, in the hotels you have not walked yet, except where it says otherwise. The rooms you know keep their wallpaper, though it may have been cleaned.
+
+- The hotels are now rated, from one star to five. The rating changes as you walk, slowly, and goes by the neighbours: nobody gives five stars to anything next to a sewer.
+- At the top there is ivory, gilt, emerald silk and marble, and nothing creeps. At the bottom there is damp. The staff at both are equally hard to find.
+- The bathrooms have been rated too. One star means that some of the mirror is still there. Two stars means avocado.
+- Every guest's door has a number: the floor, and then the room. They go up as you go along. There is no room 13. In some wings the numbering has been left to someone who was dreaming.
+- There is a grand reception now, with a very long desk, all the keys, and the time in five cities. It does not say which.
+- Some hotels go up. The floors stand one over another round a stair, as they do, and every floor is the same floor.
+- In new dreams, some wings are one corridor from end to end, and some are one lobby. Bring something to read.
+
 ## 28 December 2026, any bank will do
 
 This applies to every dream, including the one you are in.
