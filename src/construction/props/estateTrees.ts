@@ -1,0 +1,114 @@
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+import { addLeafClump, addLimb, type Foliage } from '../elements/nature';
+
+/** What has outgrown the gardens of the estate on the hill: pines as wide as a house, yuccas, and whatever hangs over a wall. */
+
+/** An Aleppo pine left to itself: a leaning trunk, and from head height up one ragged yellow-green mass of needles. */
+export const addAleppoPine = (context: ChunkContext, placement: PropPlacement, height: number): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { random } = context;
+        const lean: Vec2 = [random.range(-0.7, 0.7), random.range(-0.7, 0.7)];
+        const top: Vec3 = [lean[0], height * 0.86, lean[1]];
+        addLimb(context, 'bark', [[0, -0.2, 0], [lean[0] * 0.5, height * 0.4, lean[1] * 0.3], top], {
+            radii: [0.32, 0.07],
+            flare: 0.4,
+            gnarl: 0.14,
+            sides: 9,
+        });
+        const heart: Vec3 = [lean[0] * 0.6, height * 0.55, lean[1] * 0.6];
+        const tiers = 5;
+        for (let tier = 0; tier < tiers; tier++) {
+            const t = tier / (tiers - 1);
+            // Widest a third of the way up the crown, and never the same on two sides.
+            const reach = height * 0.3 * Math.sin(Math.PI * (0.28 + t * 0.62));
+            const boughs = tier === tiers - 1 ? 2 : 6;
+            for (let bough = 0; bough < boughs; bough++) {
+                const angle = tier * 1.3 + ((bough + random.range(-0.3, 0.3)) / boughs) * Math.PI * 2;
+                const out = reach * random.range(0.75, 1.15);
+                const y = height * (0.32 + t * 0.6) + random.range(-0.4, 0.4);
+                const stem = lean[0] * t;
+                const tip: Vec3 = [stem + Math.cos(angle) * out, y, lean[1] * t + Math.sin(angle) * out];
+                if (tier < 3)
+                    addLimb(context, 'bark', [[stem * 0.8, y - 0.7, lean[1] * t * 0.8], tip], {
+                        radii: [0.08, 0.02],
+                        sides: 5,
+                    });
+                const wide = height * random.range(0.11, 0.14);
+                addLeafClump(context, 'leafPine', tip, { radii: [wide, wide * 0.8, wide], cover: 1.5 }, heart);
+            }
+        }
+        context.addCircleCollider([0, 0], 0.36);
+    });
+
+/** A yucca: two or three stout stems, each under a burst of stiff blades. */
+export const addYucca = (context: ChunkContext, placement: PropPlacement, height: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const stems = random.integer(2, 3);
+        for (let stem = 0; stem < stems; stem++) {
+            const angle = (stem / stems) * Math.PI * 2 + random.range(-0.4, 0.4);
+            const tall = height * (stem ? random.range(0.4, 0.65) : 0.72);
+            const head: Vec3 = [Math.cos(angle) * 0.3, tall, Math.sin(angle) * 0.3];
+            mesh.taperedTube('bark', [Math.cos(angle) * 0.1, -0.05, Math.sin(angle) * 0.1], head, [0.1, 0.08], 7);
+            const blades = 30;
+            for (let blade = 0; blade < blades; blade++) {
+                const heading = blade * 2.4;
+                const rise = 1.35 - (blade / blades) * 1.75;
+                const long = height * random.range(0.26, 0.32);
+                const along: Vec3 = [
+                    Math.cos(heading) * Math.cos(rise),
+                    Math.sin(rise),
+                    Math.sin(heading) * Math.cos(rise),
+                ];
+                const [sx, sz] = [-Math.sin(heading) * 0.032, Math.cos(heading) * 0.032];
+                const tip: Vec3 = [
+                    head[0] + along[0] * long,
+                    head[1] + along[1] * long - 0.06,
+                    head[2] + along[2] * long,
+                ];
+                const up: Vec3 = [
+                    -Math.cos(heading) * Math.sin(rise),
+                    Math.cos(rise),
+                    -Math.sin(heading) * Math.sin(rise),
+                ];
+                for (const face of [1, -1])
+                    mesh.triangle(
+                        'leafPale',
+                        [[head[0] + sx, head[1], head[2] + sz], [head[0] - sx, head[1], head[2] - sz], tip],
+                        [up[0] * face, up[1] * face, up[2] * face],
+                    );
+            }
+        }
+        context.addCircleCollider([0, 0], 0.4, { top: height });
+    });
+
+/** What spills over a garden wall along x from `from` to `to`, heaped on its top at `top` and hanging down its street side. */
+export const drapeOver = (
+    context: ChunkContext,
+    [from, to]: Vec2,
+    { top, leaves }: { top: number; leaves: Extract<Foliage, 'leaf' | 'bougainvillea' | 'foliageDark'> },
+): void => {
+    const { random } = context;
+    const heart: Vec3 = [(from + to) / 2, top - 0.6, -0.7];
+    for (let x = from; x < to; x += 0.55) {
+        // Thickest in the middle, trailing off to either end.
+        const share = Math.sin(Math.PI * Math.min(1, Math.max(0, (x - from) / (to - from))));
+        const wide = 0.3 + 0.25 * share;
+        addLeafClump(
+            context,
+            leaves,
+            [x, top + 0.12 * share, random.range(-0.15, 0.05)],
+            { radii: [wide, wide * 0.7, wide], cover: 0.8 },
+            heart,
+        );
+        if (random.chance(0.35 + 0.45 * share))
+            addLeafClump(
+                context,
+                leaves,
+                [x + random.range(-0.2, 0.2), top - random.range(0.25, 0.3 + 0.4 * share), 0.16],
+                { radii: [wide * 0.75, wide * 0.85, 0.16], cover: 0.6 },
+                heart,
+            );
+    }
+};

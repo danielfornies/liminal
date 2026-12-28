@@ -284,14 +284,21 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   it, and a garden fenced round inside another, inside another, with a chair in the last.
 - **The estate on the hill** (`hillEstate.ts`, among the back gardens; its plan in `design/hillEstate.ts`), after the
   hillside estates of a Mediterranean town: straight streets of villas on a summer afternoon, every blind down, and **not one car**.
-  - Each length of garden wall is one of five kinds (`GardenWallKind` in `props/estateProps.ts`): lattice blocks on
-    brick, clay ones on stone, boards on grey blocks, white plaster rising in curves between posts with a pyramid on each, or
-    slats. In each wall one gate stands open, clear of the pole and the lamp, and all of the gardens can be walked.
+  - Each length of garden wall is one of eight kinds (`GardenWallKind` in `props/estateProps.ts`): lattice blocks on
+    brick, clay ones on stone, boards on grey blocks, white plaster rising in curves between posts with a pyramid on each,
+    slats, a clipped hedge on brick, green netting over a low white wall, or panels of concrete. In each wall one gate stands
+    open, a letterbox on its post, clear of the pole and the lamp, and all of the gardens can be walked. Bougainvillea or ivy
+    hangs over the walls low enough for it (`drapeOver` in `props/estateTrees.ts`).
   - A **street** (`villaStreet`) has timber poles in step from room to room, so its wires run on, and lamps that are out by
-    day. A **crossing** (`villaCrossing`) has signs with a bar in place of a word, and a round mirror.
+    day. The road has been dug up and mended, and the town's own things stand along the kerb
+    (`props/estateStreetProps.ts`): a litter bin on a lamp, a sign by a drive that nobody may stop here, a cabinet of wires.
+    A **crossing** (`villaCrossing`) has signs with a bar in place of a word, and a round mirror.
   - Between the streets stand **villas** (`villaPlot`, `elements/villas.ts`), the **ochre house** that was there first
     (`ochreVilla`), the **white wall** with planes cut to their knuckles (`whiteWallGarden`), and a **lot of umbrella pines**
     nobody built on (`pineLot`).
+  - Four more houses stand on plots of their own (`elements/estateHouses.ts`): a **pink cottage** under a wind pump
+    (`pinkCottage`), one behind a **round terrace** of brick (`terraceHouse`), one of three floors with a **terrace for a roof**
+    (`roofTerraceHouse`), and a **row of three** (`rowOfHouses`). One corner is a **park of Aleppo pines** (`pinePark`).
   - Where the hill rises a level, the **climbing street** goes up it in one steep ramp, the walls stepping up beside it. It is
     laid by name, and falls back on the terraces wherever more than its own next stretch lies higher.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock

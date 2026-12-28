@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, more neighbours
+
+This applies to every dream. The streets you know on the estate on the hill have been done up while you were out; its new houses stand where you have not been yet.
+
+- Four more families have a house there: a pink cottage under a wind pump, a cream one behind a round terrace of brick, one with its terrace on the roof, and a row of three that share everything but a door. All of them are away.
+- The bougainvillea has come over the walls. So has the ivy. Nobody has asked them to stop.
+- There are new ways of not being looked at: a clipped hedge, green netting, and concrete. Each garden gate now has a letterbox beside it. There is no post.
+- The town has laid small square tiles, mended the road in several shades, put up slimmer lamps with a bin on some, and signed the drives so that nobody parks across them. Nobody has.
+- One corner is a park, with Aleppo pines, a tiled path and a bench.
+
 ## 29 December 2026, all the way down
 
 This applies to every dream, including the one you are in.

@@ -319,17 +319,26 @@ export const grassBladeTexture = ({
 
 /**
  * A spray of leaves seen from outside a crown: pointed leaves radiating from the middle of the card, each
- * with a darker midrib, lit from above so the spray reads as rounded. Clear everywhere else.
+ * with a darker midrib, lit from above so the spray reads as rounded. Clear everywhere else. A pine's are `needles`: far
+ * more of them, longer, and next to nothing across.
  */
-export const leafClusterTexture = ({ seed, color, tip, size = 256 }: TextureOptions & { tip: Rgb }) => {
-    const leaves = Array.from({ length: 140 }, (_, index) => {
+export const leafClusterTexture = ({
+    seed,
+    color,
+    tip,
+    size = 256,
+    leaf: shape = 'broad',
+}: TextureOptions & { tip: Rgb; leaf?: 'broad' | 'needles' }) => {
+    const { count, long, wide } =
+        shape === 'broad' ? { count: 140, long: 1, wide: 0.42 } : { count: 520, long: 1.35, wide: 0.075 };
+    const leaves = Array.from({ length: count }, (_, index) => {
         const reach = 0.42 * Math.sqrt(hashUnit(seed, index, 1));
         const around = hashUnit(seed, index, 2) * Math.PI * 2;
         const [u, v] = [0.5 + Math.cos(around) * reach, 0.5 + Math.sin(around) * reach];
         // Radiating from the middle of the spray, as leaves do along their twigs.
         const angle = around + (hashUnit(seed, index, 3) - 0.5) * 1.4;
-        const length = 0.045 + 0.04 * hashUnit(seed, index, 4);
-        return { u, v, cos: Math.cos(angle), sin: Math.sin(angle), length, width: length * 0.42 };
+        const length = (0.045 + 0.04 * hashUnit(seed, index, 4)) * long;
+        return { u, v, cos: Math.cos(angle), sin: Math.sin(angle), length, width: length * wide };
     });
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {

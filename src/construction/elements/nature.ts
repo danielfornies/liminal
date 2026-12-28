@@ -219,6 +219,8 @@ const foliages = {
     leaf: { core: 'leaf', spray: 'leafGreen' },
     clippedHedge: { core: 'clippedHedge', spray: 'leafGreen' },
     foliageOlive: { core: 'foliageOlive', spray: 'leafOlive' },
+    leafPine: { core: 'foliageOlive', spray: 'leafPine' },
+    bougainvillea: { core: 'azaleaShade', spray: 'bougainvillea' },
     autumnLeaf: { core: 'autumnShade', spray: 'leafAutumn' },
     birchLeaf: { core: 'birchShade', spray: 'leafBirch' },
     cropGreen: { core: 'foliageOlive', spray: 'leafGreen' },

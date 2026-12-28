@@ -107,6 +107,23 @@ const textures = {
     estateAsphalt: laidAt([3.1, 3.1], (meters) =>
         photoGroundTexture({ seed: 8241, color: hex('#64635f'), meters, ground: 'asphalt', contrast: 1.1 }),
     ),
+    estatePatch: laidAt([3.1, 3.1], (meters) =>
+        photoGroundTexture({ seed: 8244, color: hex('#4b4a47'), meters, ground: 'asphalt', contrast: 1 }),
+    ),
+    estateCream: recipe(() => plasterTexture({ seed: 8249, color: hex('#e6dcc2') })),
+    estateRose: recipe(() => plasterTexture({ seed: 8248, color: hex('#d9a090') })),
+    estatePaving: tiles({
+        seed: 8245,
+        size: 512,
+        columns: 4,
+        swatches: swatches(['#a8a294', 5], ['#b2ac9e', 3], ['#9b9587', 2]),
+        groutWidth: 0.05,
+        bevelWidth: 0.1,
+        grout: grout('#7d786c', 0.95),
+        roughnessRange: [0.8, 0.95],
+        brightnessJitter: 0.08,
+        grime: 0.5,
+    }),
     estateStone: laidAt([2.2, 2.2], (meters) => dryStoneTexture({ seed: 8242, color: hex('#a8987c'), meters })),
     pantile: tiles({
         seed: 8243,
@@ -143,6 +160,10 @@ const textures = {
     clippedHedge: recipe(() => clippedHedgeTexture({ seed: 8221, ...hedgeLeaf })),
     hedgeFringe: recipe(() => hedgeFringeTexture({ seed: 8222, ...hedgeLeaf })),
     leafDark: recipe(() => leafClusterTexture({ seed: 8215, color: hex('#1a2614'), tip: hex('#4c6a2c') })),
+    leafPine: recipe(() =>
+        leafClusterTexture({ seed: 8246, color: hex('#34441c'), tip: hex('#8f9c4c'), size: 512, leaf: 'needles' }),
+    ),
+    bougainvillea: recipe(() => leafClusterTexture({ seed: 8247, color: hex('#6a1558'), tip: hex('#bd4aa0') })),
     leafOlive: recipe(() => leafClusterTexture({ seed: 8216, color: hex('#28321a'), tip: hex('#6c7a3a') })),
     leafAutumn: recipe(() => leafClusterTexture({ seed: 8217, color: hex('#5a2a12'), tip: hex('#c8762c') })),
     leafBirch: recipe(() => leafClusterTexture({ seed: 8218, color: hex('#6a5c1c'), tip: hex('#d8c45a') })),
@@ -279,7 +300,30 @@ export const outdoorMaterials = {
     ...housePaints,
     /** An estate's streets, bleached by years of sun, the stone its walls are faced with, and the red tiles of its roofs. */
     estateAsphalt: { kind: 'standard', ...textures.estateAsphalt, footstep: 'concrete' },
+    estatePatch: { kind: 'standard', ...textures.estatePatch, footstep: 'concrete' },
+    estatePaving: {
+        kind: 'standard',
+        textures: textures.estatePaving,
+        repeatMeters: [0.8, 0.8],
+        normalScale: 0.8,
+        footstep: 'concrete',
+    },
     estateStone: { kind: 'standard', ...textures.estateStone, normalScale: 1.2 },
+    /** The cream and the pink the houses of the estate are washed with, bleached on their sunny side. */
+    estateCream: {
+        kind: 'standard',
+        textures: textures.estateCream,
+        patches: { cover: 0.05, meters: 1.2, amount: 0.14 },
+        repeatMeters: [2.5, 2.5],
+    },
+    estateRose: {
+        kind: 'standard',
+        textures: textures.estateRose,
+        patches: { cover: 0.05, meters: 1.2, amount: 0.16 },
+        repeatMeters: [2.5, 2.5],
+    },
+    /** The green cloth strung up over a low garden wall, so nobody sees in. */
+    gardenNetting: plain('#1f4a38', 0.95),
     pantile: { kind: 'standard', textures: textures.pantile, repeatMeters: [1.8, 1.7], normalScale: 1.5 },
     /** An old dry-stone wall gone green, where the woods are walled in. */
     mossStone: { kind: 'standard', textures: textures.mossStone, repeatMeters: [2.4, 1.6] },
@@ -389,6 +433,8 @@ export const outdoorMaterials = {
      * fresh green: cards with air between the leaves, the light soaking through them.
      */
     leafDark: { ...leafCard, textures: textures.leafDark, translucency: { color: '#3c5a1c', wrap: 0.6 } },
+    leafPine: { ...leafCard, textures: textures.leafPine, translucency: { color: '#8a9a30', wrap: 0.6 } },
+    bougainvillea: { ...leafCard, textures: textures.bougainvillea, translucency: { color: '#b03490', wrap: 0.6 } },
     leafOlive: { ...leafCard, textures: textures.leafOlive, translucency: { color: '#5a6224', wrap: 0.6 } },
     leafAutumn: { ...leafCard, textures: textures.leafAutumn, translucency: { color: '#a44a14', wrap: 0.6 } },
     leafBirch: { ...leafCard, textures: textures.leafBirch, translucency: { color: '#a89a2a', wrap: 0.6 } },

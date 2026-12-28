@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
 /** What is found out in open country: a combine, a house, a windpump. */
@@ -99,6 +99,25 @@ export const addFarmHouse = (context: ChunkContext, placement: PropPlacement): v
         for (const x of [-2.7, -1, 1, 2.7]) context.addCircleCollider([x, 1.91], 0.1);
     });
 
+/** The wheel of a windpump facing +z about `hub`, its steel blades pitched like a fan's, `turn` round from where it began. */
+export const drawWindWheel = (
+    { mesh }: ChunkContext,
+    [x, y, z]: Vec3,
+    { radius, blades }: { radius: number; blades: number },
+    turn: number,
+): void => {
+    const [reach, long, wide] = [radius * 0.658, radius * 0.684, radius * 0.147];
+    for (let blade = 0; blade < blades; blade++) {
+        const angle = turn + (blade / blades) * Math.PI * 2;
+        mesh.orientedBox(
+            'corrugatedGrey',
+            [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, z],
+            [long, wide, 0.02],
+            [0.3, 0, angle],
+        );
+    }
+};
+
 /** A steel windpump on four splayed legs, its wheel of blades standing still high over the corn. */
 export const addWindPump = (context: ChunkContext, placement: PropPlacement, height = 11): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
@@ -126,17 +145,7 @@ export const addWindPump = (context: ChunkContext, placement: PropPlacement, hei
             }
             context.addCircleCollider([sx * spread, sz * spread], 0.15);
         }
-        const turn = random.range(0, Math.PI);
-        for (let blade = 0; blade < 18; blade++) {
-            const angle = turn + (blade / 18) * Math.PI * 2;
-            const reach = 1.25;
-            mesh.orientedBox(
-                'corrugatedGrey',
-                [Math.cos(angle) * reach, height + 0.5 + Math.sin(angle) * reach, 0.55],
-                [1.3, 0.28, 0.02],
-                [0.3, 0, angle],
-            );
-        }
+        drawWindWheel(context, [0, height + 0.5, 0.55], { radius: 1.9, blades: 18 }, random.range(0, Math.PI));
         mesh.tube('metalDark', [0, height + 0.5, -1.9], [0, height + 0.5, 0.6], 0.07, 6, true);
         mesh.box('corrugatedRust', [-0.03, height + 0.1, -2.8], [0.03, height + 1.1, -1.8]);
         // Its tank, on the ground beside it.

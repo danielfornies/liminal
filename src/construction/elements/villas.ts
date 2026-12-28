@@ -1,11 +1,12 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import type { MeshBatcher } from '../MeshBatcher';
 
 /** The villas of the estate on the hill: houses of two floors under red tiles, shut up for the summer. */
 
 /** Floor to ceiling of the ground floor and of the one over it. */
-const [groundFloor, upperFloor] = [2.8, 2.7];
+export const [groundFloor, upperFloor] = [2.8, 2.7];
 const eaves = groundFloor + upperFloor;
 
 /** How far a roof reaches out past its walls. */
@@ -21,17 +22,22 @@ export type VillaLook = {
     pitch: number;
     /** Whether a balcony runs along its front, over a garage. */
     balcony: boolean;
+    /** What the shutters beside its windows are painted, on the houses that have them as well as blinds. */
+    shutters?: MaterialKey;
 };
 
-/** One slope of a roof, from its eaves `a` to `b` up to its ridge `d` to `c`, the tiles laid up it, and its underside. */
-const drawSlope = ({ mesh }: ChunkContext, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3]): void => {
+/**
+ * One slope of a roof, from its eaves `a` to `b` up to its ridge `d` to `c`, the tiles laid up it. Where it is only the upper
+ * part of a slope, `below` is how many metres of tiles lie under it.
+ */
+export const drawSlope = ({ mesh }: ChunkContext, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], below = 0): void => {
     const [ux, uz] = [b[0] - a[0], b[2] - a[2]];
     const along = Math.hypot(ux, uz);
     const [ex, ez] = [ux / along, uz / along];
     const uvOf = ([x, y, z]: Vec3): Vec2 => {
         const run = (x - a[0]) * ex + (z - a[2]) * ez;
         const up = Math.hypot(x - a[0] - ex * run, y - a[1], z - a[2] - ez * run);
-        return [run / 1.8, up / 1.7];
+        return [run / 1.8, (below + up) / 1.7];
     };
     const [px, py, pz] = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     const cross: Vec3 = [-ez * py, ez * px - ex * pz, ex * py];
@@ -65,8 +71,28 @@ const drawHippedRoof = (context: ChunkContext, [width, depth]: Vec2, pitch: numb
     return lip + rise;
 };
 
-/** A window on the face a frame's +z looks out of, `z` out: glass and its frame, and a roller blind let down over part of it. */
-const drawWindow = ({ mesh, random }: ChunkContext, z: number, [x0, x1]: Vec2, [sill, head]: Vec2): void => {
+/** Two louvred shutters folded back against the wall either side of a window. */
+const drawShutters = (mesh: MeshBatcher, paint: MaterialKey, z: number, [x0, x1]: Vec2, [sill, head]: Vec2): void => {
+    const wide = (x1 - x0) / 2;
+    for (const [from, to] of [
+        [x0 - 0.06 - wide, x0 - 0.06],
+        [x1 + 0.06, x1 + 0.06 + wide],
+    ]) {
+        mesh.box(paint, [from, sill, z], [to, head, z + 0.025], ['n']);
+        for (const x of [from, to - 0.06]) mesh.box(paint, [x, sill, z + 0.025], [x + 0.06, head, z + 0.05], ['n']);
+        for (let y = sill + 0.05; y < head - 0.08; y += 0.1)
+            mesh.box(paint, [from + 0.06, y, z + 0.025], [to - 0.06, y + 0.055, z + 0.04], ['n', 'e', 'w']);
+    }
+};
+
+/** A window on the face a frame's +z looks out of, `z` out: glass and its frame, and a roller blind let down over part of it, with `shutters` beside it on some houses. */
+export const drawWindow = (
+    { mesh, random }: ChunkContext,
+    z: number,
+    [x0, x1]: Vec2,
+    [sill, head]: Vec2,
+    shutters?: MaterialKey,
+): void => {
     const blind = head - (head - sill) * random.pick([0.25, 0.6, 1, 1]);
     mesh.box('darkWindow', [x0, sill, z - 0.02], [x1, head, z + 0.01], ['n']);
     for (const x of [x0, (x0 + x1) / 2 - 0.025, x1 - 0.05])
@@ -74,11 +100,12 @@ const drawWindow = ({ mesh, random }: ChunkContext, z: number, [x0, x1]: Vec2, [
     mesh.box('plasticWhite', [x0, head - 0.05, z], [x1, head, z + 0.03], ['n']);
     for (let y = head - 0.09; y >= blind - 0.01; y -= 0.09)
         mesh.box('plasticBeige', [x0 + 0.02, y, z], [x1 - 0.02, y + 0.08, z + 0.045], ['n']);
+    if (shutters) drawShutters(mesh, shutters, z, [x0, x1], [sill, head]);
     mesh.box('terracotta', [x0 - 0.1, sill - 0.07, z - 0.02], [x1 + 0.1, sill, z + 0.12], ['n']);
 };
 
 /** A row of turned balusters between two rails along x, `from` one end `to` the other. */
-const drawBalustrade = ({ mesh }: ChunkContext, from: Vec2, to: Vec2, floor: number): void => {
+export const drawBalustrade = ({ mesh }: ChunkContext, from: Vec2, to: Vec2, floor: number): void => {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const count = Math.max(2, Math.round(length / 0.24));
     for (const [y, half] of [
@@ -107,24 +134,29 @@ const drawBalustrade = ({ mesh }: ChunkContext, from: Vec2, to: Vec2, floor: num
     }
 };
 
+/** A television aerial on a mast from `foot` up to `top`, its ribs along z. */
+export const drawAerial = (mesh: MeshBatcher, [x, y, z]: Vec3, top: number): void => {
+    mesh.tube('metalPaint', [x, y, z], [x, top, z], 0.016, 5);
+    mesh.tube('metalPaint', [x - 0.64, top - 0.1, z], [x + 0.64, top - 0.1, z], 0.01, 4);
+    for (let rib = 0; rib < 6; rib++) {
+        const at = x - 0.59 + rib * 0.23;
+        mesh.tube('metalPaint', [at, top - 0.1, z - 0.24], [at, top - 0.1, z + 0.24], 0.007, 4);
+    }
+};
+
 /** A stack of stone with its cap standing on four feet, and an aerial strapped to it. */
-const drawChimney = ({ mesh, random }: ChunkContext, [x, z]: Vec2, [from, to]: Vec2): void => {
+export const drawChimney = ({ mesh, random }: ChunkContext, [x, z]: Vec2, [from, to]: Vec2): void => {
     mesh.box('estateStone', [x - 0.3, from, z - 0.3], [x + 0.3, to, z + 0.3], ['bottom']);
     for (const dx of [-0.24, 0.16])
         for (const dz of [-0.24, 0.16])
             mesh.box('brickRed', [x + dx, to, z + dz], [x + dx + 0.08, to + 0.2, z + dz + 0.08]);
     mesh.box('pantile', [x - 0.38, to + 0.2, z - 0.38], [x + 0.38, to + 0.28, z + 0.38]);
     const mast = to + random.range(1.4, 2.2);
-    mesh.tube('metalPaint', [x + 0.34, to - 0.5, z], [x + 0.34, mast, z], 0.016, 5);
-    mesh.tube('metalPaint', [x - 0.3, mast - 0.1, z], [x + 0.98, mast - 0.1, z], 0.01, 4);
-    for (let rib = 0; rib < 6; rib++) {
-        const at = x - 0.25 + rib * 0.23;
-        mesh.tube('metalPaint', [at, mast - 0.1, z - 0.24], [at, mast - 0.1, z + 0.24], 0.007, 4);
-    }
+    drawAerial(mesh, [x + 0.34, to - 0.5, z], mast);
 };
 
 /** The front door under its little roof of tiles, or, on a front with a balcony, in its shadow. */
-const drawFrontDoor = ({ mesh }: ChunkContext, x: number, z: number, hasRoof: boolean): void => {
+export const drawFrontDoor = ({ mesh }: ChunkContext, x: number, z: number, hasRoof: boolean): void => {
     mesh.box('walnut', [x - 0.5, 0.16, z - 0.02], [x + 0.5, 2.28, z + 0.03], ['n']);
     for (const y of [0.35, 1.05, 1.62])
         mesh.box('walnut', [x - 0.36, y, z + 0.03], [x + 0.36, y + 0.48, z + 0.05], ['n']);
@@ -142,8 +174,8 @@ const drawFront = (context: ChunkContext, [width, depth]: Vec2, look: VillaLook)
     drawFrontDoor(context, width / 2 - 1.6, z, !look.balcony);
     if (!look.balcony) {
         for (const x of [left + width * 0.22, left + width * 0.5]) {
-            drawWindow(context, z, [x - 0.6, x + 0.6], [0.95, 2.2]);
-            drawWindow(context, z, [x - 0.6, x + 0.6], upstairs);
+            drawWindow(context, z, [x - 0.45, x + 0.45], [0.95, 2.2], look.shutters);
+            drawWindow(context, z, [x - 0.45, x + 0.45], upstairs, look.shutters);
         }
         drawWindow(context, z, [width / 2 - 2.1, width / 2 - 1.1], upstairs);
         return;
@@ -165,14 +197,14 @@ const drawFront = (context: ChunkContext, [width, depth]: Vec2, look: VillaLook)
 };
 
 /** The other three faces, by the quarter turns from the front: windows over windows. */
-const drawOtherFaces = (context: ChunkContext, [width, depth]: Vec2): void => {
+const drawOtherFaces = (context: ChunkContext, [width, depth]: Vec2, shutters?: MaterialKey): void => {
     for (const turns of [1, 2, 3] as const satisfies readonly QuarterTurns[])
         context.mesh.withFrame({ position: [0, 0], turns }, () => {
             const [wide, out] = turns === 2 ? [width, depth / 2] : [depth, width / 2];
             for (const share of wide > 7 ? [-0.3, 0.05, 0.32] : [-0.24, 0.24]) {
                 const x = share * wide;
-                drawWindow(context, out, [x - 0.5, x + 0.5], [1, 2.15]);
-                drawWindow(context, out, [x - 0.5, x + 0.5], [groundFloor + 0.95, groundFloor + 2.15]);
+                drawWindow(context, out, [x - 0.45, x + 0.45], [1, 2.15], shutters);
+                drawWindow(context, out, [x - 0.45, x + 0.45], [groundFloor + 0.95, groundFloor + 2.15], shutters);
             }
         });
 };
@@ -195,7 +227,7 @@ export const addVilla = (
             [x + 0.03, groundFloor + 0.12, z + 0.03],
         );
         drawFront(context, [width, depth], look);
-        drawOtherFaces(context, [width, depth]);
+        drawOtherFaces(context, [width, depth], look.shutters);
         const top = drawHippedRoof(context, [width, depth], look.pitch);
         drawChimney(context, [x - 1.3, -0.6], [eaves, top + 0.45]);
         context.addBoxCollider({ x0: -x, z0: -z, x1: x, z1: z });

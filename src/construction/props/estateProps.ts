@@ -4,14 +4,16 @@ import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from '../elements/facadeSite';
 import { addLeafClump, addLimb, type Foliage } from '../elements/nature';
 import type { MeshBatcher } from '../MeshBatcher';
+import { drapeOver } from './estateTrees';
 
 /** What stands along the streets of the estate on the hill: garden walls, umbrella pines, timber poles, signs and bins. */
 
-export const gardenWallKinds = ['lattice', 'clay', 'boards', 'scallop', 'slats'] as const;
+export const gardenWallKinds = ['lattice', 'clay', 'boards', 'scallop', 'slats', 'hedge', 'netting', 'panels'] as const;
 /**
  * How a garden is walled off from its street: brick with pale lattice blocks along the top, stone under a band of clay
- * ones, grey blocks with weathered boards over them, white plaster rising in a curve between posts with a pyramid on each, or
- * stone under grey slats.
+ * ones, grey blocks with weathered boards over them, white plaster rising in a curve between posts with a pyramid on each,
+ * stone under grey slats, brick on a stone foot under a clipped hedge of ivy, a low white wall with green netting strung over
+ * it, or panels of bare concrete with a narrow band of lattice along their top.
  */
 export type GardenWallKind = (typeof gardenWallKinds)[number];
 
@@ -91,6 +93,8 @@ const wallLooks: Record<
         post: MaterialKey;
         postTop: number;
         cap: MaterialKey;
+        /** What the lowest courses are faced with, where that is not its base. */
+        foot?: MaterialKey;
         panel: (context: ChunkContext, span: Vec2) => void;
     }
 > = {
@@ -171,6 +175,53 @@ const wallLooks: Record<
                 mesh.box('metalPaint', [x0, y, -0.02], [x1, y + 0.11, 0.02], ['e', 'w']);
         },
     },
+    hedge: {
+        base: 'brickRed',
+        foot: 'estateStone',
+        post: 'brickRed',
+        postTop: solidTop + 0.02,
+        cap: 'brickRed',
+        panel: (context, [x0, x1]) => {
+            const { mesh, random } = context;
+            const [from, to] = [x0 - postHalf, x1 + postHalf];
+            const top = 1.78 + random.range(-0.03, 0.03);
+            mesh.box('clippedHedge', [from, solidTop + 0.02, -0.34], [to, top, 0.2], ['e', 'w']);
+            // The shoots nobody has clipped since the family left for the summer.
+            for (let x = from + 0.3; x < to; x += 0.62)
+                addLeafClump(
+                    context,
+                    'clippedHedge',
+                    [x, top - random.range(0, 0.7), random.pick([0.12, -0.02])],
+                    { radii: [0.34, 0.24, 0.16], cover: 0.7 },
+                    [x, 1.2, -0.3],
+                );
+        },
+    },
+    netting: {
+        base: 'schoolPlasterWhite',
+        post: 'schoolPlasterWhite',
+        postTop: solidTop + 0.12,
+        cap: 'limestone',
+        panel: ({ mesh }, [x0, x1]) => {
+            const [from, to] = [x0 - postHalf, x1 + postHalf];
+            mesh.box('gardenNetting', [from, solidTop, -0.06], [to, 1.78, -0.045], ['e', 'w', 'bottom']);
+            for (const x of [from, (from + to) / 2])
+                mesh.tube('metalPaint', [x, solidTop, -0.08], [x, 1.84, -0.08], 0.02, 6);
+            for (const y of [solidTop + 0.04, 1.74])
+                mesh.tube('metalPaint', [from, y, -0.08], [to, y, -0.08], 0.008, 4);
+        },
+    },
+    panels: {
+        base: 'concrete',
+        post: 'concrete',
+        postTop: wallTop + 0.16,
+        cap: 'concrete',
+        panel: ({ mesh }, span) => {
+            mesh.box('concrete', [span[0], solidTop, -0.06], [span[1], wallTop - 0.26, 0.06], ['e', 'w', 'bottom']);
+            drawLattice(mesh, 'limestone', span, [wallTop - 0.26, wallTop]);
+            mesh.box('terracotta', [span[0], wallTop, -wallHalf], [span[1], wallTop + 0.06, wallHalf], ['e', 'w']);
+        },
+    },
 };
 
 /** A post at `x`, `lift` up a climbing wall, reaching down to the ground. */
@@ -186,32 +237,69 @@ const drawPost = ({ mesh }: ChunkContext, x: number, kind: GardenWallKind, lift:
     drawPyramid(mesh, 'limestone', x, top + 0.17, postHalf, 0.42);
 };
 
-/** A gate of iron bars, hung on the post at `span[0]` and pushed open into the garden, or two sheets of steel that stay shut. */
-const drawGate = (context: ChunkContext, { span: [x0, x1], isOpen }: GardenGate): void => {
-    const { mesh } = context;
-    if (!isOpen) {
-        const middle = (x0 + x1) / 2;
-        for (const [from, to] of [
-            [x0, middle - 0.01],
-            [middle + 0.01, x1],
-        ]) {
-            mesh.box('metalPaint', [from, 0.06, -0.025], [to, wallTop, 0.025]);
-            for (const y of [0.12, 0.8, wallTop - 0.08])
-                mesh.box('metalPaint', [from, y, 0.025], [to, y + 0.05, 0.045], ['n']);
-        }
-        context.addBoxCollider({ x0, z0: -0.05, x1, z1: 0.05 });
-        return;
+/** Two leaves of steel sheet across a drive, shut for good: painted grey, or gone to rust under what is left of their paint. */
+const drawShutGate = (context: ChunkContext, [x0, x1]: Vec2): void => {
+    const { mesh, random } = context;
+    const sheet = random.pick(['metalPaint', 'wreckBone'] as const);
+    const middle = (x0 + x1) / 2;
+    for (const [from, to] of [
+        [x0, middle - 0.01],
+        [middle + 0.01, x1],
+    ]) {
+        mesh.box(sheet, [from, 0.06, -0.025], [to, wallTop, 0.025]);
+        for (const y of [0.12, 0.8, wallTop - 0.08]) mesh.box(sheet, [from, y, 0.025], [to, y + 0.05, 0.045], ['n']);
+        for (let x = from + 0.12; x < to - 0.05; x += 0.16)
+            mesh.tube('railIron', [x, wallTop, 0], [x, wallTop + 0.13, 0], 0.008, 4);
     }
+    context.addBoxCollider({ x0, z0: -0.05, x1, z1: 0.05 });
+};
+
+/** A gate of iron bars under an arched rail, scrolls between them, hung on the post at `x0` and pushed open into the garden. */
+const drawOpenGate = (context: ChunkContext, [x0, x1]: Vec2): void => {
+    const { mesh, random } = context;
+    const iron = random.pick(['railIron', 'plasticWhite', 'metalPaint'] as const);
     const wide = x1 - x0 - 0.06;
+    const crestAt = (x: number) => 1.32 + 0.24 * Math.sin((Math.PI * x) / wide);
     context.withFrame({ position: [x0 + 0.03, -0.05], turns: 0, pose: { yaw: 1.42 } }, () => {
-        for (const y of [0.12, 0.75, 1.35]) mesh.box('railIron', [0, y, -0.015], [wide, y + 0.04, 0.015]);
-        for (let bar = 0; bar <= 7; bar++) {
-            const x = 0.02 + ((wide - 0.04) * bar) / 7;
-            mesh.tube('railIron', [x, 0.1, 0], [x, 1.5, 0], 0.011, 5);
+        for (const y of [0.12, 0.75]) mesh.box(iron, [0, y, -0.015], [wide, y + 0.04, 0.015]);
+        mesh.box(iron, [0.02, 0.16, -0.006], [wide - 0.02, 0.42, 0.006]);
+        const bars = 8;
+        for (let bar = 0; bar <= bars; bar++) {
+            const x = 0.015 + ((wide - 0.03) * bar) / bars;
+            mesh.tube(iron, [x, 0.1, 0], [x, crestAt(x) + 0.09, 0], 0.011, 5);
+            if (bar === bars) continue;
+
+            const next = 0.015 + ((wide - 0.03) * (bar + 1)) / bars;
+            mesh.tube(iron, [x, crestAt(x), 0], [next, crestAt(next), 0], 0.015, 5);
         }
+        for (const [x, y] of [
+            [wide * 0.3, 0.98],
+            [wide * 0.7, 0.98],
+        ])
+            for (const side of [-1, 1]) mesh.torus(iron, [x, y + side * 0.075, 0], 0.075, 0.008, { axis: 'z' });
         context.addBoxCollider({ x0: 0, z0: -0.03, x1: wide, z1: 0.03 });
     });
 };
+
+/** The letterbox on the post beside a gate, its flap down. */
+const drawLetterbox = ({ mesh, random }: ChunkContext, x: number): void => {
+    const paint = random.pick(['paintGreen', 'paintGreen', 'metalDark', 'plasticRed'] as const);
+    mesh.box(paint, [x - 0.11, 0.98, postHalf], [x + 0.11, 1.24, postHalf + 0.09], ['n']);
+    mesh.box(paint, [x - 0.125, 1.24, postHalf], [x + 0.125, 1.265, postHalf + 0.115]);
+    mesh.box('chrome', [x - 0.08, 1.16, postHalf + 0.09], [x + 0.08, 1.18, postHalf + 0.094], ['n']);
+};
+
+const drawGate = (context: ChunkContext, { span, isOpen }: GardenGate): void => {
+    if (!isOpen) {
+        drawShutGate(context, span);
+        return;
+    }
+    drawOpenGate(context, span);
+    drawLetterbox(context, span[0] - postHalf);
+};
+
+/** What spills over a garden wall, along so much of it, in metres from its start. */
+export type Drape = { span: Vec2; leaves: Parameters<typeof drapeOver>[2]['leaves'] };
 
 /**
  * A garden wall `length` long, along x from the origin, its street towards +z, with a gate in it for each of `gates`. Beside a
@@ -225,7 +313,8 @@ export const addGardenWall = (
         kind,
         gates,
         lift = () => 0,
-    }: { kind: GardenWallKind; gates: readonly GardenGate[]; lift?: (x: number) => number },
+        drape,
+    }: { kind: GardenWallKind; gates: readonly GardenGate[]; lift?: (x: number) => number; drape?: Drape },
 ): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh } = context;
@@ -252,6 +341,14 @@ export const addGardenWall = (
                     [to, up + solidTop, wallHalf],
                     ['bottom', 'e', 'w'],
                 );
+                const { foot } = wallLooks[kind];
+                if (foot)
+                    mesh.box(
+                        foot,
+                        [from, -0.1, -wallHalf - 0.03],
+                        [to, up + 0.36, wallHalf + 0.03],
+                        ['bottom', 'e', 'w'],
+                    );
                 mesh.withFrame(
                     { position: [0, 0], turns: 0 },
                     () => wallLooks[kind].panel(context, [from + postHalf, to - postHalf]),
@@ -261,6 +358,7 @@ export const addGardenWall = (
             context.addBoxCollider({ x0: stops[index], z0: -postHalf, x1: stops[index + 1], z1: postHalf });
         }
         for (const gate of gates) drawGate(context, gate);
+        if (drape) drapeOver(context, drape.span, { top: wallTop + 0.05, leaves: drape.leaves });
     });
 
 /** An umbrella pine: a bare leaning trunk, a few limbs reaching out near its top, and a broad flat crown on them. */
@@ -330,12 +428,12 @@ export const addCypress = (context: ChunkContext, placement: PropPlacement, heig
         mesh.cylinder('bark', [0, 0], 0.12, [0, 0.7], { segments: 7 });
         const girth = height * 0.105;
         mesh.lathe(
-            'yewHedge',
+            'foliageDark',
             [0, 0.45, 0],
-            cypressOutline.map(([out, up]): Vec2 => [girth * out, (height - 0.45) * up]),
+            cypressOutline.map(([out, up]): Vec2 => [girth * 0.86 * out, (height - 0.45) * up]),
             11,
         );
-        const tiers = Math.round(height / 0.42);
+        const tiers = Math.round(height / 0.38);
         for (let tier = 0; tier < tiers; tier++) {
             const t = tier / (tiers - 1);
             const out = girth * (t < 0.3 ? 0.55 + t : 1.05 * (1 - t) + 0.12);
@@ -343,9 +441,9 @@ export const addCypress = (context: ChunkContext, placement: PropPlacement, heig
             const y = 0.7 + (height - 1) * t;
             addLeafClump(
                 context,
-                'yewHedge',
+                'foliageDark',
                 [Math.cos(angle) * out * 0.35, y, Math.sin(angle) * out * 0.35],
-                { radii: [out * 0.8, 0.5, out * 0.8], cover: 0.9 },
+                { radii: [out * 0.8, 0.5, out * 0.8], cover: 1.15 },
                 [0, y - 0.4, 0],
             );
         }

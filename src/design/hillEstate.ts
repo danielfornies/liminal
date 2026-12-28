@@ -27,7 +27,17 @@ export const hillEstateConfig = {
         street: ['villaStreet'],
         side: ['villaStreet'],
         crossing: ['villaCrossing'],
-        plot: ['villaPlot', 'ochreVilla', 'whiteWallGarden', 'pineLot'],
+        plot: [
+            'villaPlot',
+            'ochreVilla',
+            'whiteWallGarden',
+            'pineLot',
+            'pinkCottage',
+            'terraceHouse',
+            'roofTerraceHouse',
+            'rowOfHouses',
+            'pinePark',
+        ],
     },
     /** The street that climbs to a higher part of the estate, in place of a flat one, and the most it climbs, in metres. */
     climb: { room: 'climbingStreet', most: 4.6 },

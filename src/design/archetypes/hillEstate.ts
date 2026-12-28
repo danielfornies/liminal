@@ -1,9 +1,19 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import {
+    addCottage,
+    addFlatHouse,
+    addRowHouses,
+    addTerraceHouse,
+    cottageSize,
+    flatHouseSize,
+    rowHousesSize,
+    terraceHouseSize,
+} from '../../construction/elements/estateHouses';
 import { addRailing } from '../../construction/elements/fittings';
 import { raisedOpenings } from '../../construction/elements/levels';
 import { addPlatform } from '../../construction/elements/platforms';
 import { addOchreVilla, addRoundCorner, addVilla, type VillaLook } from '../../construction/elements/villas';
-import { addStreetLamp } from '../../construction/props/cityProps';
+import { drawWindWheel } from '../../construction/props/countryProps';
 import {
     addCornerMirror,
     addCypress,
@@ -14,17 +24,26 @@ import {
     addRoadSign,
     addTimberPole,
     addUmbrellaPine,
+    type Drape,
     type GardenGate,
     type GardenWallKind,
     gardenWallKinds,
     poleWires,
     recyclingRowLength,
 } from '../../construction/props/estateProps';
-import { addLotChair } from '../../construction/props/outdoorProps';
+import {
+    addEstateLamp,
+    addNoParkingSign,
+    addWireCabinet,
+    layManhole,
+} from '../../construction/props/estateStreetProps';
+import { addAleppoPine, addYucca } from '../../construction/props/estateTrees';
+import { addCloudPine } from '../../construction/props/japaneseProps';
+import { addLotChair, addParkBench } from '../../construction/props/outdoorProps';
 import { addPedestrianBarrier } from '../../construction/props/streetProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect, rectAround } from '../../shared/rect';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { estateAxis, hillEstateConfig, isEstateRoom, streetAxisAt } from '../hillEstate';
 import type { Archetype } from './archetype';
@@ -51,7 +70,7 @@ const paint = 0.022;
 const pave = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2): void => {
     const rect = frame.rect(along, across);
     context.keptClear.push(rect);
-    addPlatform(context, rect, { height: kerb, material: 'concrete', sideMaterial: 'curb', railing: false });
+    addPlatform(context, rect, { height: kerb, material: 'estatePaving', sideMaterial: 'curb', railing: false });
 };
 
 const layRoad = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2 = road): void => {
@@ -61,12 +80,32 @@ const layRoad = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: V
     context.mesh.level('estateAsphalt', rect, 0.014);
 };
 
+/** What the road of a street has been through: a trench dug and filled in again, a darker square or two, and the lid of a drain. */
+const mendRoad = (context: ChunkContext, frame: AxisFrame): void => {
+    const { mesh, random, size } = context;
+    const patch = (along: Vec2, across: Vec2) => mesh.level('estatePatch', frame.rect(along, across), 0.018);
+    if (random.chance(0.45)) {
+        const across = random.range(road[0] + 0.9, road[1] - 1.5);
+        patch([0, size], [across, across + 0.55]);
+    }
+    for (let square = random.integer(0, 2); square > 0; square--) {
+        const [along, across] = [random.range(1, size - 3.4), random.range(road[0] + 0.3, road[1] - 2)];
+        patch([along, along + random.range(0.9, 2.4)], [across, across + random.range(0.8, 1.6)]);
+    }
+    layManhole(context, frame.point(random.range(2, size - 2), random.range(6.6, 9.4)), 0.02);
+};
+
 /** A garden wall down `frame` at `across`, its street on the side `towards` points to. Gates are given along the frame. */
 const wallAlong = (
     context: ChunkContext,
     frame: AxisFrame,
     { across, along, towards }: { across: number; along: Vec2; towards: 1 | -1 },
-    { kind, gates, lift }: { kind: GardenWallKind; gates: readonly GardenGate[]; lift?: (along: number) => number },
+    {
+        kind,
+        gates,
+        lift,
+        drape,
+    }: { kind: GardenWallKind; gates: readonly GardenGate[]; lift?: (along: number) => number; drape?: Drape },
 ): void => {
     // Seen from its street a wall runs from left to right, which along the frame may be backwards.
     const turned = frame.facingAcross(towards);
@@ -74,16 +113,18 @@ const wallAlong = (
     const isBackwards =
         [1, 0, -1, 0][turned] * (onward[0] - origin[0]) - [0, 1, 0, -1][turned] * (onward[1] - origin[1]) < 0;
     const length = along[1] - along[0];
+    const seen = ([from, to]: Vec2): Vec2 => {
+        const [a, b] = [from - along[0], to - along[0]];
+        return isBackwards ? [length - b, length - a] : [a, b];
+    };
     const local = gates
-        .map(({ span: [from, to], isOpen }): GardenGate => {
-            const [a, b] = [from - along[0], to - along[0]];
-            return { span: isBackwards ? [length - b, length - a] : [a, b], isOpen };
-        })
+        .map(({ span, isOpen }): GardenGate => ({ span: seen(span), isOpen }))
         .sort((a, b) => a.span[0] - b.span[0]);
     const start = frame.point(isBackwards ? along[1] : along[0], across);
     addGardenWall(context, { position: start, turns: turned }, length, {
         kind,
         gates: local,
+        ...(drape ? { drape: { ...drape, span: seen(drape.span) } } : {}),
         ...(lift ? { lift: (x: number) => lift(isBackwards ? along[1] - x : along[0] + x) } : {}),
     });
     context.placement.reserve(frame.rect(along, [across - 0.3, across + 0.3]));
@@ -180,6 +221,59 @@ const drawGates = ({ random, size }: ChunkContext, post: number): [GardenGate, .
     return isApart(drive, open, 1) ? [gate, { span: drive, isOpen: false }] : [gate];
 };
 
+/** The walls low enough for a garden to hang over. */
+const drapedKinds: ReadonlySet<GardenWallKind> = new Set(['lattice', 'clay', 'boards', 'panels']);
+
+/** What hangs over a wall into the street, on the longest of its stretches between `gates`: vines, ivy or bougainvillea. */
+const drawDrape = ({ random, size }: ChunkContext, kind: GardenWallKind, gates: readonly GardenGate[]) => {
+    if (!drapedKinds.has(kind) || !random.chance(0.6)) return {};
+
+    const stops = [0, ...gates.flatMap(({ span }) => span).sort((a, b) => a - b), size];
+    let longest: Vec2 = [0, 0];
+    for (let index = 0; index + 1 < stops.length; index += 2)
+        if (stops[index + 1] - stops[index] > longest[1] - longest[0]) longest = [stops[index], stops[index + 1]];
+    const room = longest[1] - longest[0] - 1;
+    const long = Math.min(room, random.range(3, 6.5));
+    const start = longest[0] + 0.5 + random.range(0, room - long);
+    const leaves = random.pick(['bougainvillea', 'bougainvillea', 'leaf', 'foliageDark'] as const);
+    return { drape: { span: [start, start + long], leaves } satisfies Drape };
+};
+
+/** What the town has put on one pavement of a stretch, clear of its `gates` and of `post`: a sign by a drive, a cabinet of wires. */
+const furnishPavement = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { towards, gates, post }: { towards: 1 | -1; gates: readonly GardenGate[]; post: number },
+): void => {
+    const { random, size } = context;
+    const drive = gates.find(({ isOpen }) => !isOpen);
+    const open = gates[0].span;
+    if (drive && random.chance(0.55)) {
+        const along = drive.span[0] - 0.35;
+        if (isApart([along, along], open, 0.4) && isApart([along, along], [post, post], 0.7))
+            addNoParkingSign(context, {
+                position: frame.point(along, towards === 1 ? pole[1] : lamp[1]),
+                turns: frame.facingAcross(towards),
+                elevation: kerb,
+            });
+    }
+    if (!random.chance(0.3)) return;
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+        const along = random.range(0.8, size - 0.8);
+        const span: Vec2 = [along - 0.35, along + 0.35];
+        if (!gates.every((gate) => isApart(span, gate.span, 0.5)) || !isApart(span, [post, post], 0.9)) continue;
+
+        const across = towards === 1 ? pavementEdges[0] + 0.17 : pavementEdges[1] - 0.17;
+        addWireCabinet(context, {
+            position: frame.point(along, across),
+            turns: frame.facingAcross(towards),
+            elevation: kerb,
+        });
+        return;
+    }
+};
+
 /** The bins of the street, at its kerb where they leave the lamp and the `gate` behind them clear. */
 const putOutBins = (context: ChunkContext, frame: AxisFrame, gate: GardenGate): void => {
     const { random, size } = context;
@@ -209,26 +303,30 @@ const villaStreet: Archetype = {
         const whole: Vec2 = [0, size];
         for (const towards of [1, -1] as const) {
             const across = towards === 1 ? pavementEdges[0] - wallInset : pavementEdges[1] + wallInset;
-            const gates = drawGates(context, towards === 1 ? pole[0] : lamp[0]);
+            const post = towards === 1 ? pole[0] : lamp[0];
+            const gates = drawGates(context, post);
+            const kind = drawKind(context);
             wallAlong(
                 context,
                 frame,
                 { across, along: whole, towards },
-                { kind: drawKind(context), gates: [...gates].sort((a, b) => a.span[0] - b.span[0]) },
+                { kind, gates, ...drawDrape(context, kind, gates) },
             );
+            furnishPavement(context, frame, { towards, gates, post });
             plantGarden(context, frame, whole, towards === 1 ? [0.9, 2] : [size - 2, size - 0.9]);
             if (towards === -1 && random.chance(0.3)) putOutBins(context, frame, gates[0]);
         }
         addTimberPole(context, { position: frame.point(...pole), turns: frame.facingAcross(1), elevation: kerb });
-        addStreetLamp(
+        addEstateLamp(
             context,
-            { position: frame.point(...lamp), turns: frame.facingAcross(-1), elevation: kerb, decay: 'whole' },
-            { height: 5.3, state: 'dead', head: 'arm' },
+            { position: frame.point(...lamp), turns: frame.facingAcross(-1), elevation: kerb },
+            { height: 5.6, extras: (['bin', 'signBack'] as const).filter(() => random.chance(0.45)) },
         );
         hangWires(context, frame);
         pave(context, frame, whole, [pavementEdges[0], road[0]]);
         pave(context, frame, whole, [road[1], pavementEdges[1]]);
         layRoad(context, frame, whole);
+        mendRoad(context, frame);
     },
 };
 
@@ -304,9 +402,9 @@ const layClimbingRoad = (context: ChunkContext, frame: AxisFrame, level: number)
         [road[1], pavementEdges[1]],
     ] as Vec2[]) {
         const flat = frame.rect([0, foot], across);
-        mesh.level('concrete', flat, kerb);
+        mesh.level('estatePaving', flat, kerb);
         context.addFloorRegion(flat, kerb);
-        layClimb(context, frame, { across, level, above: kerb, material: 'concrete' });
+        layClimb(context, frame, { across, level, above: kerb, material: 'estatePaving' });
         take(across);
     }
     layKerb(context, frame, { across: road[0], facing: 1, level });
@@ -468,9 +566,10 @@ const villaCrossing: Archetype = {
         layRoad(context, main, [0, size]);
         layRoad(context, main, road, [0, road[0]]);
         layRoad(context, main, road, [road[1], size]);
+        layManhole(context, main.point(6.7, 7.2), 0.02);
         paintArm(context, main, 0);
         paintArm(context, main, 1);
-        paintArm(context, other, random.chance(0.5) ? 0 : 1);
+        for (const end of [0, 1] as const) if (random.chance(0.7)) paintArm(context, other, end);
         context.addSight([size / 2, size / 2], 3, 'sombre');
     },
 };
@@ -511,10 +610,10 @@ const spotFree = (context: ChunkContext, half: number): Vec2 | undefined => {
 
 const villaLooks = [
     { base: 'estateStone', walls: 'brickRed', pitch: 0.42, balcony: true },
-    { base: 'schoolPlasterWhite', walls: 'schoolPlasterWhite', pitch: 0.5, balcony: false },
-    { base: 'estateStone', walls: 'creamPaint', pitch: 0.42, balcony: true },
+    { base: 'schoolPlasterWhite', walls: 'schoolPlasterWhite', pitch: 0.5, balcony: false, shutters: 'paintGreen' },
+    { base: 'estateStone', walls: 'estateCream', pitch: 0.42, balcony: true },
     { base: 'brickRed', walls: 'fieldRender', pitch: 0.4, balcony: true },
-    { base: 'renderRose', walls: 'renderRose', pitch: 0.45, balcony: false },
+    { base: 'estateRose', walls: 'estateRose', pitch: 0.45, balcony: false, shutters: 'walnut' },
 ] as const satisfies readonly VillaLook[];
 
 /** A villa in the middle of its garden, every blind of it let down, and a pine far taller than the house. */
@@ -598,8 +697,8 @@ const whiteWallGarden: Archetype = {
         claimHouse(context, frame, at, [house[0] + 2.6, house[1] + 2]);
         const turns = frame.facingAcross(front);
         addVilla(context, { position: frame.point(...at), turns }, house, {
-            base: 'creamPaint',
-            walls: 'creamPaint',
+            base: 'estateCream',
+            walls: 'estateCream',
             pitch: 0.42,
             balcony: false,
         });
@@ -618,6 +717,177 @@ const whiteWallGarden: Archetype = {
             if (spot) addPollardedPlane(context, { position: spot, turns: 0 }, random.range(4.6, 5.8));
         }
         context.addSight([size / 2, size / 2], 4, 'tender');
+    },
+};
+
+/** Puts a house of the ground plan `size` down on its plot and claims its floor, and says which way it looks. */
+const settleHouse = (
+    context: ChunkContext,
+    [width, depth]: Vec2,
+    at: Vec2,
+): { frame: AxisFrame; front: 1 | -1; placement: PropPlacement; right: 1 | -1 } => {
+    const { frame, front } = houseFrame(context);
+    claimHouse(context, frame, at, [width, depth]);
+    return {
+        frame,
+        front,
+        placement: { position: frame.point(...at), turns: frame.facingAcross(front) },
+        right: (frame.axis === 'x') === (front === 1) ? 1 : -1,
+    };
+};
+
+/** What one plot grows, tried `count` times over, each kind as `plant` puts it on its spot. */
+const plantPlot = (context: ChunkContext, count: number, half: number, plant: (at: Vec2) => void): void => {
+    for (let each = 0; each < count; each++) {
+        const spot = spotFree(context, half);
+        if (spot) plant(spot);
+    }
+};
+
+/** A wind pump gone still over a garden, a small wheel of steel blades on one tall pole. */
+const addGardenWindPump = (context: ChunkContext, position: Vec2): void => {
+    const { random } = context;
+    context.withFrame({ position, turns: randomTurns(random), decay: 'whole' }, () => {
+        const { mesh } = context;
+        const hub = 7.2;
+        mesh.tube('metalPaint', [0, -0.1, 0], [0, hub, 0], 0.07, 8);
+        for (const [x, z] of [
+            [0.9, 0.5],
+            [-0.9, 0.5],
+            [0, -1],
+        ])
+            mesh.tube('metalPaint', [x, 0, z], [0, 2.6, 0], 0.03, 5);
+        drawWindWheel(context, [0, hub, 0.4], { radius: 1.15, blades: 16 }, random.range(0, Math.PI));
+        mesh.tube('metalDark', [0, hub, -1.1], [0, hub, 0.45], 0.045, 6, true);
+        mesh.box('corrugatedGrey', [-0.015, hub - 0.3, -1.75], [0.015, hub + 0.35, -1.05]);
+        context.addCircleCollider([0, 0], 0.5);
+    });
+};
+
+/** The pink cottage with the clipped gable: a wind pump standing still over it, a yucca, and flowers under its windows. */
+const pinkCottage: Archetype = {
+    zone: 'backyards',
+    label: 'Pink cottage',
+    weight: 1.5,
+    build: (context) => {
+        const { size, random } = context;
+        const at: Vec2 = [size / 2 + random.range(-1, 1), size / 2];
+        const { frame, front, placement, right } = settleHouse(context, [cottageSize[0], cottageSize[1] + 1.6], at);
+        addCottage(context, placement);
+        layPath(context, frame, { along: at[0] + right * 1.7, from: at[1] + (front * cottageSize[1]) / 2, front });
+        const pump = spotFree(context, 0.9);
+        if (pump) addGardenWindPump(context, pump);
+        plantPlot(context, 2, 0.7, (spot) => addYucca(context, { position: spot, turns: 0 }, random.range(2.2, 3.2)));
+        plantPlot(context, 3, 0.7, (spot) =>
+            addGardenTree(
+                context,
+                { position: spot, turns: 0 },
+                random.range(1.8, 3.2),
+                random.pick(['azalea', 'bougainvillea', 'foliageOlive'] as const),
+            ),
+        );
+        context.addSight([size / 2, size / 2], 5, 'tender');
+    },
+};
+
+/** The house behind its round terrace of brick, where the garden is clipped: pines trained into clouds, and a plane cut back. */
+const terraceHouse: Archetype = {
+    zone: 'backyards',
+    label: 'House with a round terrace',
+    weight: 1.5,
+    build: (context) => {
+        const { size, random } = context;
+        const at: Vec2 = [size / 2, size / 2];
+        const { placement } = settleHouse(context, terraceHouseSize, at);
+        addTerraceHouse(context, placement);
+        plantPlot(context, 2, 1, (spot) => addCloudPine(context, spot, random.range(3, 3.8)));
+        plantPlot(context, 1, 0.7, (spot) =>
+            addPollardedPlane(context, { position: spot, turns: 0 }, random.range(4.2, 5)),
+        );
+        plantPlot(context, 2, 0.6, (spot) => addCypress(context, { position: spot, turns: 0 }, random.range(2, 3.4)));
+    },
+};
+
+/** A house of three floors that has its garden on its roof, and looks over every other house of the estate. */
+const roofTerraceHouse: Archetype = {
+    zone: 'backyards',
+    label: 'House with a roof terrace',
+    weight: 1.1,
+    build: (context) => {
+        const { size, random } = context;
+        const at: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2];
+        const { frame, front, placement, right } = settleHouse(context, flatHouseSize, at);
+        addFlatHouse(context, placement, random.pick(['schoolPlasterWhite', 'estateCream'] as const));
+        const door = at[0] + right * (flatHouseSize[0] / 2 - 1.5);
+        layPath(context, frame, { along: door, from: at[1] + front * 3.4, front });
+        plantPlot(context, 1, 1.4, (spot) =>
+            addAleppoPine(context, { position: spot, turns: 0 }, random.range(7.5, 9.5)),
+        );
+        plantPlot(context, 3, 0.7, (spot) =>
+            addGardenTree(
+                context,
+                { position: spot, turns: 0 },
+                random.range(2.4, 3.8),
+                random.pick(['leaf', 'foliageOlive', 'bougainvillea'] as const),
+            ),
+        );
+    },
+};
+
+/** Three narrow houses in a row under one roof, three doors and three paths side by side. */
+const rowOfHouses: Archetype = {
+    zone: 'backyards',
+    label: 'Row of houses',
+    weight: 1.1,
+    build: (context) => {
+        const { size, random } = context;
+        const middle: Vec2 = [size / 2, size / 2];
+        const { frame, front, placement } = settleHouse(context, [rowHousesSize[0], rowHousesSize[1]], middle);
+        addRowHouses(context, placement);
+        const right = (frame.axis === 'x') === (front === 1) ? 1 : -1;
+        for (const house of [-1, 0, 1])
+            layPath(context, frame, {
+                along: size / 2 + right * ((house * rowHousesSize[0]) / 3 + 1.1),
+                from: size / 2 + front * 4.1,
+                front,
+            });
+        plantPlot(context, 5, 0.6, (spot) =>
+            addGardenTree(
+                context,
+                { position: spot, turns: 0 },
+                random.range(1.9, 3),
+                random.pick(['leaf', 'bougainvillea', 'foliageOlive'] as const),
+            ),
+        );
+    },
+};
+
+/** The corner the town kept for a park: a way of small square tiles across the grass, a bench on it, and Aleppo pines over both. */
+const pinePark: Archetype = {
+    zone: 'backyards',
+    label: 'Park of pines',
+    weight: 1.2,
+    build: (context) => {
+        const { size, random } = context;
+        const { frame, front } = houseFrame(context);
+        const across: Vec2 = [size / 2 - 1.4, size / 2 + 1.4];
+        const way = frame.rect([0, size], across);
+        context.mesh.level('estatePaving', way, 0.016);
+        context.keptClear.push(way);
+        context.placement.reserve(way);
+        const edge = front === 1 ? across[0] : across[1];
+        const seat = frame.point(random.range(4, 8), edge + front * 0.35);
+        addParkBench(context, { position: seat, turns: frame.facingAcross(front) });
+        addEstateLamp(
+            context,
+            { position: frame.point(random.range(10.5, 12.5), edge + front * 0.2), turns: frame.facingAcross(front) },
+            { height: 4.6, extras: ['bin'] },
+        );
+        plantPlot(context, 4, 1.7, (spot) =>
+            addAleppoPine(context, { position: spot, turns: randomTurns(random) }, random.range(7, 10.5)),
+        );
+        plantPlot(context, 2, 0.6, (spot) => addYucca(context, { position: spot, turns: 0 }, random.range(1.6, 2.4)));
+        context.addSight(seat, 3, 'tender');
     },
 };
 
@@ -652,5 +922,10 @@ export const hillEstateArchetypes = {
     ochreVilla,
     whiteWallGarden,
     pineLot,
+    pinkCottage,
+    terraceHouse,
+    roofTerraceHouse,
+    rowOfHouses,
+    pinePark,
     climbingStreet,
 } satisfies Record<string, Archetype>;
