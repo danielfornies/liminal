@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, a lighter sleeper
+
+This applies to every dream on a phone or a tablet, including the one you are in.
+
+- Some phones let go of the dream just as the way in appeared. On an iPhone or an iPad it is now drawn more lightly, with less than half as much to hold. You may not see the difference. The phone will.
+- If a phone still lets go, the next dream comes back plainer where it can, and the card tells you where the last one was dropped. If you tell us what it says, we can go and look for it.
+
 ## 28 December 2026, letting go
 
 This applies to every dream, including the one you are in.
