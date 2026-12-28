@@ -749,6 +749,9 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     const height = arch?.springing ?? level + edgeOpeningHeight(context, side);
     const foot = edgeWallBottom(context, side);
     const jambRadius = edgeJambRadius(context, side);
+    // Between two stretches of open ground the opening sits below the ground, which runs on through it.
+    const groundThrough = !!context.info.ground && isLand(context.info.edges[side].neighbor.zone);
+    const isOpenLand = groundThrough && context.info.edges[side].shape.kind === 'open';
     buildWallRun(context, {
         ...edgeRunGeometry[side],
         along: [0, worldConfig.chunkSize],
@@ -758,7 +761,8 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
                       start: span[0],
                       end: span[1],
                       height,
-                      bottom: level,
+                      // Where the ground dips lower still, no sill stands up out of it.
+                      bottom: isOpenLand ? Math.min(level, foot) : level,
                       ...(arch ? { arch: { crown: arch.crown } } : {}),
                   },
               ]
@@ -769,8 +773,6 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
         ...(jambRadius > 0 ? { jambs: { radius: jambRadius, faces: [edgeRoomFace[side]] } } : {}),
     });
     buildWallBelowFloor(context, side, foot);
-    // Between two stretches of open ground the opening sits below the ground, which runs on through it.
-    const groundThrough = !!context.info.ground && isLand(context.info.edges[side].neighbor.zone);
     if (span && Math.abs(level) > 0.05 && !groundThrough) {
         // The floor through the depth of a raised or sunk opening, between the neighbour's floor and the stair.
         const [a, b] = [

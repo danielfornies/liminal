@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, right of way
+
+This applies to every dream, including the one you are in.
+
+- Where the ground dipped between one stretch of open country and the next, a slab of wall sometimes stood across the hollow, taller than you and joined to nothing. Nobody can say what it was keeping in. It has been taken down, and the hollow goes on.
+
 ## 28 December 2026, five stars
 
 This applies to every dream, in the hotels you have not walked yet, except where it says otherwise. The rooms you know keep their wallpaper, though it may have been cleaned.
