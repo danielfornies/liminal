@@ -17,6 +17,18 @@ export type WayBody = { radius: number; height: number; climbs: number };
 /** From where, and roughly to where: anywhere that is `isThere` will do. */
 export type WayWish = { from: Vec3; aim: Vec3; isThere: (at: Vec3) => boolean };
 
+/** How far from a drop someone careful keeps, and how deep one is that they keep from, in metres. */
+const careful = { keepsOff: 0.3, drop: 1 } as const;
+
+/** Whether nobody careful minds standing at a place: the floor falls away nowhere within a step of it. */
+export const isWellClear = (floorAt: WayWorld['floorAt'], [x, y, z]: Vec3): boolean =>
+    [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+    ].every(([dx, dz]) => floorAt([x + dx * careful.keepsOff, z + dz * careful.keepsOff], y).height > y - careful.drop);
+
 /** A way over the floor, place by place. Where it does not `arrive`, it leads as near as one can come. */
 export type Way = { places: Vec3[]; arrives: boolean };
 

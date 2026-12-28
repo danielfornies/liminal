@@ -20,7 +20,7 @@ export type AutopilotHost = {
     goalFrom: (chunk: ChunkCoordinates) => WalkGoal | undefined;
     /**
      * Looks for the way there, on foot or crouched all the way, or undefined until the rooms it leads through are built.
-     * `closely`, it also looks through gaps hardly wider than a body, and up the steepest banks.
+     * `closely`, it also looks along the very edge of a drop, through gaps hardly wider than a body, and up the steepest banks.
      */
     findWay: (from: Vec3, goal: WalkGoal, crouched: boolean, closely: boolean) => WayFinder | undefined;
     /**

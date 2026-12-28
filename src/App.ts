@@ -227,7 +227,7 @@ import { TakenByDark } from './world/TakenByDark';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
 import { WayCome } from './world/WayCome';
-import { type WayBody, WayFinder, type WayWish, wayPitch } from './world/WayFinder';
+import { isWellClear, type WayBody, WayFinder, type WayWish, wayPitch } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type DreamDoor, type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -1911,7 +1911,7 @@ export class App {
                     ? this.wayFinder(
                           { radius, height: crouched ? crouch.bodyHeight : bodyHeight, climbs },
                           { from, ...goal },
-                          () => true,
+                          (at) => closely || isWellClear((point, height) => this.physics.floorAt(point, height), at),
                           true,
                           playthroughPace.placesTried,
                           closely ? wayPitch.close : wayPitch.usual,

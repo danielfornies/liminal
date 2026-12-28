@@ -3,7 +3,7 @@ import type { ChunkContents } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
 import { Obstacles } from '../Obstacles';
-import { type Way, WayFinder, wayPitch } from '../WayFinder';
+import { isWellClear, type Way, WayFinder, wayPitch } from '../WayFinder';
 import { WorldPhysics } from '../WorldPhysics';
 
 const body = { radius: 0.3, height: 1.1, climbs: 0.45 };
@@ -81,6 +81,15 @@ describe('WayFinder', () => {
         expect(between([0, 0, 0], [0, 1.5, 6], false)).toBe(1.5);
         expect(between([0, 0, 0], [0, 1.5, 6], true)).toBe(0);
         expect(between([0, 1.5, 6], [0, 0, 0], true)).toBe(0);
+    });
+
+    test('someone careful keeps a step from a drop, but not from a kerb', () => {
+        const floorAt =
+            (height: number) =>
+            ([x]: Vec2) => ({ height: x < 0 ? height : 0, surface: 0, water: false });
+        expect(isWellClear(floorAt(-5), [0.2, 0, 0])).toBe(false);
+        expect(isWellClear(floorAt(-5), [0.4, 0, 0])).toBe(true);
+        expect(isWellClear(floorAt(-0.3), [0.2, 0, 0])).toBe(true);
     });
 
     test('comes as near as it can where no way leads all the way', () => {
