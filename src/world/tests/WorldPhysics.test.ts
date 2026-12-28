@@ -157,6 +157,20 @@ describe('walking on', () => {
         expect(walk([ceiling(worldConfig.bodyHeight + 0.2)], stopped, [-1, 0], 10, [step])[0]).toBeLessThan(0.5);
     });
 
+    test('steps down under a lintel it fits under there, and never under one too low for it', () => {
+        const step: FloorRegion = { x0: -4, z0: -4, x1: 1, z1: 4, height: 0.35, water: false };
+        const lintel = (bottom: number): Collider => ({ shape: 'box', x0: 1.1, z0: -4, x1: 4, z1: 4, bottom, top: 4 });
+        const down = (bottom: number) => walk([lintel(bottom)], [0, 0.35, 0], [1, 0], 60, [step]);
+        const under = down(worldConfig.bodyHeight + 0.1);
+        expect(under[0]).toBeGreaterThan(2);
+        expect(under[1]).toBe(0);
+        expect(down(worldConfig.bodyHeight - 0.1)[0]).toBeLessThan(0.9);
+
+        const back = walk([lintel(worldConfig.bodyHeight + 0.1)], under, [-1, 0], 80, [step]);
+        expect(back[0]).toBeLessThan(0.5);
+        expect(back[1]).toBe(0.35);
+    });
+
     test('slides along a wall, and into a corner and out again', () => {
         const corner: Collider[] = [
             { shape: 'box', x0: 1, x1: 2, z0: -4, z1: 2 },

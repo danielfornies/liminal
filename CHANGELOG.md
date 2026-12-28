@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, mind your head
+
+This applies to every dream, including the one you are in.
+
+- On the last step down to a low doorway you used to stop dead: your head was still up where you had been standing. It now comes down with the rest of you.
+- That goes for an arch at the foot of a steep bank, and for the drowned passage, where stopping on the threshold was, admittedly, a fair response.
+
 ## 28 December 2026, no sudden moves
 
 This applies to every dream, including the one you are in.

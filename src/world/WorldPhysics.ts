@@ -199,7 +199,12 @@ export class WorldPhysics {
      */
     walkCircle([x, feet, z]: Vec3, to: Vec2, radius: number, height?: number): Vec2 {
         const from: Vec2 = [x, z];
-        const colliders = nearTo(boundsOf([from, to]), this.stopping(from, feet, height));
+        const near = nearTo(boundsOf([from, to]), this.stopping(from, feet, height));
+        const head = feet + (height ?? worldConfig.bodyHeight);
+        const isOverhead = ({ bottom = Number.NEGATIVE_INFINITY }: Collider) => bottom > head - worldConfig.maximumStep;
+        // Stepping down, the head goes under a lintel with the feet.
+        const dip = near.some(isOverhead) ? this.dropAhead(from, to, radius, feet) : 0;
+        const colliders = dip ? near.filter(({ bottom = Number.NEGATIVE_INFINITY }) => bottom < head - dip) : near;
         const next = movedOut(to, radius, colliders);
         const squeeze = depthIn(next, radius, colliders);
         // Whoever stands in a tight place already may still go on through it, or out.
@@ -223,6 +228,14 @@ export class WorldPhysics {
         // Whoever is stuck low down may always climb out.
         const climbsOut = floor > feet && depthIn(from, radius, colliders) > squeezeConfig.most;
         return fits || climbsOut ? next : from;
+    }
+
+    /** How far the floor a body stepping from `from` to `to` comes to next lies under its `feet`, where that is one step down. */
+    private dropAhead(from: Vec2, to: Vec2, radius: number, feet: number): number {
+        const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+        const reach = radius / Math.max(Math.hypot(dx, dz), 1e-6);
+        const drop = feet - this.floorAt([to[0] + dx * reach, to[1] + dz * reach], feet).height;
+        return drop > 0 && drop <= worldConfig.maximumStep + 1e-6 ? drop : 0;
     }
 
     /**
