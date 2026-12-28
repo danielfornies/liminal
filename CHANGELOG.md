@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 28 December 2026, keeping time
+
+This applies to every dream, including the one you are in.
+
+- Where the pictures came slowly, so did everything else: you waded through air, and the doors thought about it. The dream now keeps its own time, however few pictures of it you are shown.
+- That goes for whatever was behind you, too. It had been held back as much as you were.
+
 ## 28 December 2026, first things first
 
 This applies to every dream, including the one you are in.

@@ -139,6 +139,7 @@ import { recordOf, typedKeys } from './shared/objects';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
+import { WorldClock } from './shared/WorldClock';
 import type { Beast } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
@@ -537,6 +538,8 @@ export class App {
     private seconds = 0;
     private readonly wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
     private lastFrameMilliseconds = performance.now();
+    private readonly clock = new WorldClock();
+    private stepsInFrame = 1;
     private lastSaveSeconds = 0;
     private lastOverlaySeconds = 0;
     private lastTidySeconds = 0;
@@ -1821,11 +1824,10 @@ export class App {
 
         const began = performance.now();
         const gap = milliseconds - this.lastFrameMilliseconds;
-        const deltaSeconds = Math.min(0.05, gap / 1000);
         this.waitingWork = 0;
         this.lastFrameMilliseconds = milliseconds;
-        if (!this.selfWalk) this.advance(deltaSeconds);
-        else this.walkItself(this.selfWalk.record);
+        if (this.selfWalk) this.walkItself(this.selfWalk.record);
+        else this.keepTime(gap / 1000);
         if (!this.selfWalk || this.selfWalk.record.drawsNext()) {
             this.updatePrompt();
             this.draw();
@@ -1847,6 +1849,14 @@ export class App {
         this.framesDrawn++;
         if (this.framesDrawn <= 10 || this.framesDrawn % 300 === 0)
             this.reached(`${this.title.isShown ? 'card' : 'walking'}, frame ${this.framesDrawn}`);
+    }
+
+    /** Takes a frame that comes `gap` seconds after the last in as many steps as keep the world to its time. */
+    private keepTime(gap: number): void {
+        const steps = this.clock.stepsOver(gap);
+        // Behind the title card nobody can tell how fast the world goes by.
+        this.stepsInFrame = this.input.locked ? steps.length : 1;
+        for (const step of steps.slice(0, this.stepsInFrame)) this.advance(step);
     }
 
     /** Takes the world and the player `deltaSeconds` on. */
@@ -2070,13 +2080,16 @@ export class App {
         }
     }
 
-    /** Milliseconds each kind of work that can wait may take of this frame: all it takes, where nobody waits for the next. */
+    /**
+     * Milliseconds each kind of work that can wait may take of this step, an even share of what the frame has time for: all
+     * it takes, where nobody waits for the next.
+     */
     private timeForWaiting(): Record<keyof typeof waitingWork, number> {
         const planned = Object.values(waitingWork).reduce((sum, each) => sum + each, 0);
         const share = this.options.debugView
             ? Number.POSITIVE_INFINITY
             : this.input.locked && !this.selfWalk
-              ? this.pace.share(planned)
+              ? this.pace.share(planned) / this.stepsInFrame
               : 1;
         return recordOf(typedKeys(waitingWork), (kind) => waitingWork[kind] * share);
     }
