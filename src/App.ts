@@ -1926,7 +1926,9 @@ export class App {
                         return !sealed && isAcross && metres > halfWidth && metres < doorMotion.reach;
                     });
                 for (const door of near) if (!this.doors.isOpening(door)) this.doors.toggle(door);
-                return near.some((door) => this.doors.openness(door) < 0.9);
+                if (!near.length) return undefined;
+
+                return near.every((door) => this.doors.openness(door) >= 0.9) ? 'open' : 'opening';
             },
             carryTo: ({ aim: [x, , z] }) => {
                 const ground = this.streamer.ensure(chunkAt(x, z, chunkSize)).ground([x, z]);

@@ -20,8 +20,11 @@ export type AutopilotHost = {
     goalFrom: (chunk: ChunkCoordinates) => WalkGoal | undefined;
     /** Looks for the way there, on foot or crouched all the way, or undefined until the rooms it leads through are built. */
     findWay: (from: Vec3, goal: WalkGoal, crouched: boolean) => WayFinder | undefined;
-    /** Opens the shut doors within reach that hang across `way`. Returns whether one of them is still on its way open. */
-    openDoors: (way: readonly Vec3[]) => boolean;
+    /**
+     * Opens the shut doors within reach that hang across `way`. Returns `opening` while one of them is still on its way
+     * open, `open` once all are, and undefined where none is within reach.
+     */
+    openDoors: (way: readonly Vec3[]) => 'opening' | 'open' | undefined;
     /** Sets the player down at the goal, where they cannot get there on foot. */
     carryTo: (goal: WalkGoal) => void;
     onTrouble: (trouble: WalkTrouble) => void;
@@ -33,6 +36,9 @@ export type WalkStep = { forward: -1 | 0 | 1; yaw: number; crouching: boolean };
 const autopilotConfig = {
     /** Metres from a place on the way at which the walker makes for the next. */
     reaches: 0.45,
+    /** The same where the way climbs or falls by this many metres: a step or bank may be too high a little to one side. */
+    reachesOnSteps: 0.2,
+    steps: 0.05,
     /** Metres from the last place at which it stands there. */
     stands: 0.1,
     /** Radians a second the walker turns, and how far off its way it still walks on while turning. */
@@ -50,14 +56,18 @@ const autopilotConfig = {
     astray: 4,
     /** Metres towards the goal that one who must climb out of the water makes for at a time. */
     pushesFor: 3,
-    /** Seconds without getting anywhere, or on one way, before it is stuck. */
+    /** Seconds without getting anywhere before it is stuck, or on one way: at least so long, and so many for each metre of it. */
     standsStill: 4,
     walksFor: 90,
+    walksForMetre: 2,
     /** Metres a second below which it gets nowhere. */
     crawls: 0.2,
     /** How many times it looks for its way again before it is carried on. */
     tries: 2,
 } as const;
+
+const lengthOf = (way: readonly Vec3[]): number =>
+    way.slice(1).reduce((sum, [x, , z], index) => sum + Math.hypot(x - way[index][0], z - way[index][2]), 0);
 
 /**
  * Walks a dream from the bed to the exit by itself, for a playthrough nobody has to sit through: from room to room by
@@ -68,6 +78,9 @@ export class Autopilot {
     private goal?: WalkGoal;
     private finder?: WayFinder;
     private way?: readonly Vec3[];
+    /** Whether the way leads all the way there, and how long it may have walked by its end. */
+    private arrives = false;
+    private walksUntil = 0;
     private next = 0;
     /** Whether it looks for a way crouched, having found none standing. */
     private crouches = false;
@@ -77,6 +90,8 @@ export class Autopilot {
     private walkedFor = 0;
     private stoodFor = 0;
     private waitedFor = 0;
+    /** Whether it has waited for a door that it has not seen open since. */
+    private waits = false;
     private last?: Vec2;
 
     constructor(private readonly host: AutopilotHost) {}
@@ -122,7 +137,7 @@ export class Autopilot {
     /** Forgets the way, to look for it again from here. */
     private setOut(): void {
         this.goal = this.finder = this.way = this.last = undefined;
-        this.crouches = this.climbsOut = false;
+        this.crouches = this.climbsOut = this.arrives = this.waits = false;
         this.next = this.walkedFor = this.stoodFor = this.waitedFor = 0;
     }
 
@@ -144,6 +159,12 @@ export class Autopilot {
 
         this.climbsOut = !found.arrives && this.host.isInWater();
         this.way = this.climbsOut ? [this.towards(this.goal.aim)] : found.places;
+        this.arrives = found.arrives;
+        this.walksUntil = Math.max(
+            autopilotConfig.walksFor,
+            this.walkedFor + lengthOf(this.way) * autopilotConfig.walksForMetre,
+        );
+        this.next = 0;
         return true;
     }
 
@@ -158,23 +179,35 @@ export class Autopilot {
     private waitForDoors(step: WalkStep, deltaSeconds: number): WalkStep {
         const { looksAhead, waitsForDoor, stepsBackUntil, gaveUpOnDoor } = autopilotConfig;
         const ahead = this.way?.slice(this.next, this.next + looksAhead) ?? [];
-        if (!this.host.openDoors(ahead) || this.waitedFor > gaveUpOnDoor) return step;
+        const doors = this.host.openDoors(ahead);
+        if (doors === 'open' && this.waits) {
+            // The open leaf may stand across the way found while the door was shut.
+            this.waits = false;
+            this.finder = this.way = undefined;
+            return { ...step, forward: 0 };
+        }
+        if (doors !== 'opening' || this.waitedFor > gaveUpOnDoor) return step;
 
+        this.waits = true;
         this.waitedFor += deltaSeconds;
         const isInTheWay = this.waitedFor > waitsForDoor && this.waitedFor < stepsBackUntil;
         return { ...step, forward: isInTheWay ? -1 : 0 };
     }
 
     private follow(deltaSeconds: number): WalkStep {
-        const { reaches, turns, walksWithin } = autopilotConfig;
-        const [x, , z] = this.host.feet();
+        const { reaches, reachesOnSteps, steps, stands, turns, walksWithin } = autopilotConfig;
+        const [x, y, z] = this.host.feet();
         const yaw = this.host.yaw();
         const way = this.way ?? [];
-        const isReached = ([px, , pz]: Vec3) => Math.hypot(px - x, pz - z) < reaches;
-        while (this.next < way.length - 1 && isReached(way[this.next])) this.next++;
+        const isReached = (index: number) => {
+            const [[px, py, pz], [, onward]] = [way[index], way[index + 1]];
+            const isLevel = Math.abs(py - y) < steps && Math.abs(onward - py) < steps;
+            return Math.hypot(px - x, pz - z) < (isLevel ? reaches : reachesOnSteps);
+        };
+        while (this.next < way.length - 1 && isReached(this.next)) this.next++;
         const place = way[this.next];
-        // The way ends short of the goal where nothing leads there.
-        if (!place || Math.hypot(place[0] - x, place[2] - z) < autopilotConfig.stands)
+        // The way ends short of the goal where nothing leads there; one that arrives is walked on over the end of.
+        if (!place || (!this.arrives && Math.hypot(place[0] - x, place[2] - z) < stands))
             return { forward: 0, yaw, crouching: this.crouches };
 
         const wanted = Math.atan2(x - place[0], z - place[2]) - yaw;
@@ -189,14 +222,14 @@ export class Autopilot {
 
     /** Notices a walker who gets nowhere: it looks for its way again, and at last is carried on. */
     private watch(deltaSeconds: number, goesOn: boolean): void {
-        const { standsStill, walksFor, crawls, tries } = autopilotConfig;
+        const { standsStill, crawls, tries } = autopilotConfig;
         const [x, , z] = this.host.feet();
         const moved = this.last ? Math.hypot(x - this.last[0], z - this.last[1]) : Number.POSITIVE_INFINITY;
         this.last = [x, z];
         this.walkedFor += deltaSeconds;
         const isHeld = goesOn && moved < crawls * deltaSeconds;
         this.stoodFor = isHeld ? this.stoodFor + deltaSeconds : Math.max(0, this.stoodFor - 2 * deltaSeconds);
-        if (this.stoodFor < standsStill && this.walkedFor < walksFor) return;
+        if (this.stoodFor < standsStill && this.walkedFor < this.walksUntil) return;
 
         const { goal } = this;
         this.tries++;
