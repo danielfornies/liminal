@@ -985,7 +985,7 @@ export class App {
 
     /** The wolf in the tunnel out of the swamp, that comes for whoever looks in. */
     private createLurkingWolf(figure: BeastFigure, memory: { wolfSlain?: true }): LurkingWolf {
-        const { stone } = lurkingConfig;
+        const { stone, eyes: burnIn } = lurkingConfig;
         return new LurkingWolf(
             {
                 physics: this.physics,
@@ -994,7 +994,12 @@ export class App {
                     show: () => figure.show(stone),
                     hide: () => figure.hide(),
                     pose: ({ standing, pose, ...eyes }) =>
-                        figure.pose(standing, pose, { ...eyes, isSeen: true, eye: this.camera.position }),
+                        figure.pose(standing, pose, {
+                            ...eyes,
+                            colors: burnIn.colors,
+                            isSeen: true,
+                            eye: this.camera.position,
+                        }),
                 },
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
                 readyVoice: () => this.audio.readyBeast('wolf'),

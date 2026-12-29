@@ -1,4 +1,5 @@
 import { build } from '../../construction/tests/archetypeChecks';
+import { buildWalkGraph, flood, isEntered, openingCells } from '../../construction/walkGraph';
 import { fromMouth, looksIn, lurkingConfig, lurkingEyes, lyingAt } from '../../design/lurkingWolf';
 import { worldConfig } from '../../design/worldConfig';
 import type { Lair } from '../../types/chunk';
@@ -32,7 +33,7 @@ const someone = (out: number, { aside = 0, eyeHeight = 1.62, looks = true } = {}
     return { feet: [aside, 0, out] as Vec3, eyeHeight, look: { eye, along } };
 };
 
-const setUp = (memory: { wolfSlain?: true } = {}) => {
+const setUp = (memory: { wolfSlain?: true } = {}, within = lair) => {
     const log = {
         shown: 0,
         readied: 0,
@@ -64,7 +65,7 @@ const setUp = (memory: { wolfSlain?: true } = {}) => {
     );
     const play = (seconds: number, player: ReturnType<typeof someone>) => {
         for (let step = 0; step < seconds / frame; step++)
-            wolf.update({ key: 'a', lair }, { deltaSeconds: frame, ...player });
+            wolf.update({ key: 'a', lair: within }, { deltaSeconds: frame, ...player });
         return log.looks[log.looks.length - 1];
     };
     return { wolf, log, memory, play, unseen: () => (isSeen = false) };
@@ -118,8 +119,36 @@ describe('walking up to the tunnel', () => {
     });
 });
 
+describe('the way past the dead wolf', () => {
+    it('is as open as it was, from every way in to the way out', () => {
+        for (const seed of [7, 3, 12, 5, 1, 2]) {
+            const layout = new WorldLayout(seed, emptySave(), { zone: 'swamp', archetype: 'wolfTunnel' });
+            const context = build(layout.commitInfo({ x: 0, z: 0 }));
+            const { lair } = context.contents();
+            if (!lair) throw new Error(`seed ${seed} has no tunnel`);
+
+            const { wolf, play } = setUp({ wolfSlain: true }, lair);
+            play(1, someone(3));
+            const [body] = wolf.colliders();
+            if (body?.shape !== 'segment') throw new Error("it lies in nobody's way");
+
+            // Nobody going straight in comes within a step of it.
+            const { mouth, outward } = lair;
+            const asideOf = ([x, z]: Vec2) =>
+                Math.abs(fromMouth({ mouth, outward }, [x, 0, z]).aside) - body.radius - lair.half;
+            expect(Math.min(asideOf(body.from), asideOf(body.to)), `seed ${seed}`).toBeGreaterThan(0.4);
+            context.addSegmentCollider(body.from, body.to, body.radius);
+            const graph = buildWalkGraph(context);
+            const [first, ...others] = openingCells(context, graph);
+            const reached = flood(graph, first.cells);
+            for (const { side, cells } of others)
+                expect(isEntered(graph, reached, cells), `seed ${seed}, ${side}`).toBe(true);
+        }
+    });
+});
+
 describe('the wolf in the tunnel', () => {
-    const { opens, looks, flares, burns, growls } = lurkingConfig.wakes;
+    const { opens, stares, stalks, flares, burns, growls } = lurkingConfig.wakes;
 
     it('lies in the dark, its eyes shut and its voice ready, until someone comes close and looks in', () => {
         const { wolf, log, play } = setUp();
@@ -131,7 +160,7 @@ describe('the wolf in the tunnel', () => {
         expect(wolf.now).toBeUndefined();
     });
 
-    it('kindles its eyes and growls louder and louder, creeping on, before it comes', () => {
+    it('kindles its eyes, growls louder and louder, and stares a good while before it creeps on and comes', () => {
         const { wolf, log, play } = setUp();
         const kindled = play(opens + 0.1, someone(1.8));
         expect(kindled.lids).toBeCloseTo(1);
@@ -139,8 +168,10 @@ describe('the wolf in the tunnel', () => {
         expect(kindled.looming).toBe(1);
         expect(wolf.isAwake).toBe(true);
         expect(log.growls.length).toBeGreaterThan(opens / frame - 2);
-        const looking = play(looks - 0.3, someone(1.8));
-        expect(looking.burning).toBeLessThan(burns * 1.1);
+        const staring = play(stares - 0.2, someone(1.8));
+        expect(staring.burning).toBeLessThan(burns * 1.1);
+        expect(staring.standing.feet).toEqual(lyingAt(lair));
+        const looking = play(stalks - 0.1, someone(1.8));
         expect(looking.standing.feet[2]).toBeGreaterThan(lyingAt(lair)[2] + 0.5);
         expect(looking.standing.feet[2]).toBeLessThan(-2);
         expect(wolf.now).toBeUndefined();
@@ -152,9 +183,11 @@ describe('the wolf in the tunnel', () => {
         expect(wolf.now?.hunt.state).toBe('hunting');
     });
 
-    it('comes at once for whoever backs away from its eyes', () => {
+    it('lets whoever is startled step back, and comes at once for whoever makes off', () => {
         const { wolf, play } = setUp();
         play(opens + 0.1, someone(1.8));
+        play(1, someone(4));
+        expect(wolf.now).toBeUndefined();
         play(0.1, someone(lurkingConfig.wakes.flees + 0.2));
         expect(wolf.now?.hunt.state).toBe('hunting');
     });
@@ -170,7 +203,7 @@ describe('the wolf in the tunnel', () => {
         const { log, play } = setUp();
         play(12, someone(9.5, { looks: false }));
         play(0.1, someone(1.8));
-        play(7.5, someone(14));
+        play(9, someone(14));
         const under = log.looks.filter(({ standing, lids }) => lids === 1 && standing.feet[2] < 0);
         expect(under.every(({ pose }) => pose.low === 1)).toBe(true);
         expect(log.looks.some(({ standing, pose }) => standing.feet[2] > 1 && pose.low === 0)).toBe(true);
@@ -198,7 +231,7 @@ describe('the wolf in the tunnel', () => {
 
     it('goes back into its hole where it cannot get at them, once nobody sees', () => {
         const { wolf, play, unseen } = setUp();
-        play(opens + looks + 1, someone(2));
+        play(opens + stares + stalks + 1, someone(2));
         unseen();
         // Set down out of its reach.
         expect(play(frame, someone(60, { looks: false })).standing.feet).toEqual(lyingAt(lair));
