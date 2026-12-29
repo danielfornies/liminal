@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, lighter
+
+This applies to every dream, including the rooms you have already been through.
+
+- Most places are lighter on your machine, the hotel, the cathedral and the flats most of all. You should not be able to tell by looking. We looked.
+- The doorknobs were a good deal rounder than a doorknob needs to be. They have been spoken to.
+- Statues a long way off are carved more roughly. They finish themselves as you come nearer, and would rather you did not mention it.
+- The rooms behind the walls are no longer drawn each time the sun moves. They are still there.
+
 ## 29 December 2026, room for a lion
 
 This applies to dreams with a palace in them, where you have not met its lion yet. If you have, its hall stays the size you found it, and the lion is changed all the same.
