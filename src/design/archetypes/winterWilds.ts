@@ -421,7 +421,7 @@ const wolfRidge: Archetype = {
             addCutWolf(
                 context,
                 { position: summit, turns: 0, pose: { yaw: facing(summit), scale: 1.9 } },
-                { pose: random.pick(['howling', 'snarling'] as const), slip: 1, eyes: 'red' },
+                { pose: random.pick(['howling', 'snarling'] as const), slip: 1, spendsDraw: false },
             );
             context.callCrows([summit[0], context.groundHeight(summit), summit[1]]);
         }

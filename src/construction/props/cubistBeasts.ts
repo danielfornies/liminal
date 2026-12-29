@@ -2,12 +2,12 @@ import { Euler, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { bar } from './dreamer/frames';
 import { meshStones, type Part, type Plane, type Stone, slipped, stoneOf } from './dreamer/stone';
-import { drawWolfEye, type WolfEye } from './wolfEyes';
+import type { WolfEye } from './wolfEyes';
 
 /**
  * Beasts cut from the same hard stones as the statue of the dreamer (`dreamer/stone.ts`): wolves all blades and
@@ -245,9 +245,7 @@ export const wolfHead = (head: HeadTurn, gape: number): WolfHead => {
               ]);
     const eye = (side: -1 | 1): WolfEye => {
         const [middle, facing] = [scaled(eyeSet.at, side), unit(scaled(eyeSet.facing, side))];
-        const toTemple = unit(cross(times([0, 1, 0], side), facing));
-        const turned = (way: Vec3): Vec3 => minus(at(...plus(middle, way)), at(...middle));
-        return { at: at(...middle), facing: turned(facing), toTemple: turned(toTemple) };
+        return { at: at(...middle), facing: minus(at(...plus(middle, facing)), at(...middle)) };
     };
     return { stones, teeth, jaw: inJaw, eyes: [eye(-1), eye(1)] };
 };
@@ -433,18 +431,18 @@ export const cutApart = (stones: readonly Stone[], { hips, withers, head }: Fram
     ].reduce(slipped, [...stones]);
 };
 
-/** What a wolf is cut from, and whether its eyes burn. */
-export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; eyes?: 'red'; material?: MaterialKey };
+/** How a wolf is cut, and from what. */
+export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey };
 
-/** Both eyes of a cut wolf in `frame`, come `slip` apart: the half of the face that has slid takes its eye with it. */
+/** Where both eyes of a cut wolf in `frame` are once it is alive, come `slip` apart: the half of the face that has slid takes its eye with it. */
 export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [WolfEye, WolfEye] => {
     const [still, slid] = wolfHead(head, gape).eyes;
     const far = slipReach[slip];
     return [still, { ...slid, at: plus(slid.at, [0, far * 0.42, far * -0.5]) }];
 };
 
-/** A cut wolf at life size, its feet at the origin, facing +z. */
-export const drawCutWolf = (mesh: MeshBatcher, { pose, slip = 0, eyes, material = 'honedSlate' }: CutWolf): void => {
+/** A cut wolf at life size, its feet at the origin, facing +z. Its eyes are dark: only one that is alive has them lit (`wolfEyes.ts`). */
+export const drawCutWolf = (mesh: MeshBatcher, { pose, slip = 0, material = 'honedSlate' }: CutWolf): void => {
     const frame = wolfFrames[pose];
     const name = `cutWolf:${pose}:${slip}`;
     mesh.faceted(material, name, () => {
@@ -455,9 +453,6 @@ export const drawCutWolf = (mesh: MeshBatcher, { pose, slip = 0, eyes, material 
         mesh.faceted('bone', `${name}:teeth`, () =>
             meshStones(cutApart(wolfHead(frame.head, frame.gape).teeth, frame, slip)),
         );
-    if (!eyes) return;
-
-    for (const eye of cutWolfEyes(frame, slip)) drawWolfEye(mesh, eye);
 };
 
 /** How a cut stag lies or stands: brought down on its side, or stopped with its head up, having heard something. */

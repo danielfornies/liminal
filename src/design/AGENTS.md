@@ -1068,7 +1068,7 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   a plinth or a dais. Each is sunk a little into the ground and leans, as if it had stopped there long ago, and
   what comes up is a creature, a body half buried or a head in the earth, seldom an abstract form.
 - **Cut beasts** (`props/cubistBeasts.ts`, `props/frozenBeasts.ts`). In the forest and the winter wolves are cut with a
-  saw, all planes and teeth, and nearly half of them have small red eyes that glow. They stand watching a
+  saw, all planes and teeth, and their eyes are dark: lit eyes mean a wolf that is alive. They stand watching a
   way, in mid leap, or round a stag they brought down, with stone crows on it.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
@@ -1399,7 +1399,7 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts
   off dead;
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
-  more often a wolf with red eyes;
+  more often a wolf, its eyes as dark as the rest of it;
 - the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows);
 - in the forest and the snow a stone wolf you walked past comes growling after you, in the works a wrecked machine gets
   up off the ground and lurches after you, and in hell a goat comes from rooms away and never stops (§ The beasts that hunt).
@@ -1511,8 +1511,9 @@ move. One that is whole wakes as a wolf does, behind someone who has walked righ
 
 **A wolf's eyes are eyes**, never two dots (`construction/props/wolfEyes.ts`): long and slanted under the brow, and blank. They have
 no pupil and no iris, only the burning, molten down the middle and
-dark red at the lids. The same shape is on the stone wolves, on those that walk and on the one
-at the edge of sight. From afar they are drawn a little longer than they are, so that they still read as eyes.
+dark red at the lids. **Only a wolf that is alive has them**: the one that hunts, until it is stone again, and the one in the
+tunnel. The stone wolves and the one at the edge of sight have none, so lit eyes always mean it is coming. From afar they are
+drawn a little longer than they are, so that they still read as eyes.
 
 **Caught by any of them**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
 They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for
