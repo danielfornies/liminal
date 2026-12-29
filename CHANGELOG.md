@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, underneath
+
+This applies to every dream, including the locks you have already been through.
+
+- The iron locks at the bottom of the sea have been buried. Only the way in is left showing. The other door is under the seabed, where it must have been all along.
+- When the water has gone and that door opens, there are stairs, and they go down. The rock you come out of is the rock you went into.
+- From below, the lock is a door high up in a wall of rock. It would be reasonable not to climb up to it.
+
 ## 29 December 2026, gilt
 
 This applies to every dream, including the parts of the cathedral you know, which have been gilded or have got worse while you were out. The golden altar stands where you have not been yet.

@@ -1,10 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulb } from '../../construction/elements/lighting';
-import { type Landform, shapeGround } from '../../construction/elements/relief';
+import { type Landform, levelUnder, shapeGround } from '../../construction/elements/relief';
 import { buildInteriorWall, type WallFinish, type WallOpening } from '../../construction/walls';
 import { smoothstep } from '../../shared/math';
 import { expandRect } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { type AxisFrame, axisFrame, preferredAxis } from './recipes';
 
@@ -51,18 +51,6 @@ const duneOver = (context: ChunkContext, frame: AxisFrame): Landform => {
         const falls = 1 - smoothstep(house.across[1] + 0.4, dune.foot, across);
         const ends = smoothstep(0.6, 3.4, along) * smoothstep(0.6, 3.4, context.size - along);
         return dune.height * rises * falls * ends;
-    };
-};
-
-/** The desert's own rolling ground brought level under `footprint`, so that the only sand in the house is what came in. */
-const levelUnder = (context: ChunkContext, footprint: Rect): Landform => {
-    const land = context.groundHeight.bind(context);
-    return ([x, z]) => {
-        const off = Math.hypot(
-            Math.max(footprint.x0 - x, 0, x - footprint.x1),
-            Math.max(footprint.z0 - z, 0, z - footprint.z1),
-        );
-        return -land([x, z]) * (1 - smoothstep(0.8, 3.6, off));
     };
 };
 

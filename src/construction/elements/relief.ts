@@ -1,7 +1,8 @@
 import { worldConfig } from '../../design/worldConfig';
 import { clamp, smoothstep } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import type { Vec2 } from '../../types/geometry';
+import { distanceToRect } from '../../shared/rect';
+import type { Rect, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { reliefSteps } from '../terrain';
 import { distanceToPath } from './caveHollow';
@@ -47,6 +48,12 @@ export const sunkAlong =
     ([x, z]) =>
         -depth *
         (1 - smoothstep(half, radius, Math.min(radius, ...paths.map((points) => distanceToPath(points, x, z)))));
+
+/** The land's own roll brought level with the floor plane under `footprint`, and let go again round it. */
+export const levelUnder = (context: ChunkContext, footprint: Rect): Landform => {
+    const land = context.groundHeight.bind(context);
+    return (point) => -land(point) * (1 - smoothstep(0.8, 3.6, distanceToRect(point, footprint)));
+};
 
 /** Shapes the chunk's ground by `forms` on top of one another, settling at its border over `settle` metres. */
 export const shapeGround = (context: ChunkContext, forms: readonly Landform[], settle: Vec2 = settleMeters): void => {
