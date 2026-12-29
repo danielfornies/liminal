@@ -50,6 +50,7 @@ the save, physics, doors and unease.
 | `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
+| `greatHall.ts` | How each room of the hall of the lion is told its place in it |
 | `darkHalls.ts` | The halls kept in the dark, and the air in them |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
@@ -1314,9 +1315,13 @@ wolf's tunnel at the end of the swamp (§ The wolf in the tunnel). The rules nev
 - **Every walk with its place in it has one.** As the walk first nears that place, before its first room is saved,
   `settleOnceOnly` in `world/WorldLayout.ts` lays it on the way on, a room in from the first where it can. Where nothing on
   the way will do, it goes to the nearest room on foot that will. The save keeps where (`once`).
-- **The lion's hall takes several rooms** (`hallOnTheWay`): four in a square on one floor on the way on, or else two in a row. All
-  are saved at once, with nothing between them, and the door on the way in is set by the middle of its wall, so the lion is
-  as good as straight ahead (`wideHallConfig`). It has one room only where not even two will do.
+- **The lion's hall takes several rooms** (`hallOnTheWay`), all saved at once with nothing between them. The door on the way in
+  stands as near the middle of its wall as it can, so the lion is as good as straight ahead (`wideHallConfig`).
+  - **Nine in a square** where they will go (`greatHall`). Nine rooms of a palace hardly ever share a floor, so the hall is laid on
+    one that many of them and their neighbours share. Before it is kept, the world is asked, with the hall in it, whether the
+    way on still comes into it on the level and every room round about is still come to on foot. Each such try holds up a frame,
+    so there are only a few (`tries`).
+  - Else **four in a square or two in a row** that share a floor as they are (`levelHall`), and one room only where not even two will do.
 - **It goes only where it fits** (`mayHoldOnceOnly`): a room nobody has been near, with no stair to climb, and for the lion
   no side thrown open already. Where a place has none yet, it is looked for again as each new room is built.
 - **The curated world pins its own.** Previews have none, but for `?archetype=`.

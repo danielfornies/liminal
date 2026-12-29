@@ -31,6 +31,16 @@ export const pairsRound = (room: ChunkCoordinates): RoomBlock[] => [
     blockFrom(neighborOf(room, 'n'), 1, 2),
 ];
 
-/** The square of four rooms a room is a quarter of where the whole world is cut into them on one grid. */
-export const squareOnGrid = ({ x, z }: ChunkCoordinates): RoomBlock =>
-    blockFrom({ x: 2 * Math.floor(x / 2), z: 2 * Math.floor(z / 2) }, 2, 2);
+/** The blocks of `across` rooms each way that a room could be part of, those it stands nearest the middle of first. */
+export const blocksRound = (room: ChunkCoordinates, across: number): RoomBlock[] => {
+    const half = (across - 1) / 2;
+    const fromMiddle = ({ rooms: [first] }: RoomBlock) =>
+        Math.abs(first.x + half - room.x) + Math.abs(first.z + half - room.z);
+    return Array.from({ length: across * across }, (_, index) =>
+        blockFrom({ x: room.x - (index % across), z: room.z - Math.floor(index / across) }, across, across),
+    ).sort((a, b) => fromMiddle(a) - fromMiddle(b));
+};
+
+/** The block of `across` rooms each way a room is part of where the whole world is cut into them on one grid. */
+export const blockOnGrid = ({ x, z }: ChunkCoordinates, across: number): RoomBlock =>
+    blockFrom({ x: across * Math.floor(x / across), z: across * Math.floor(z / across) }, across, across);

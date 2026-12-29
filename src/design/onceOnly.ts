@@ -22,8 +22,10 @@ export const onceOnlyAhead = 24;
 export const onlyWayConfig = { past: 9, wide: 8, opening: 3.6, ways: [6.3, 9.7] } as const;
 
 /**
- * The door on the way into the hall of the lion, which lies over four rooms in a square or two in a row
- * (`WorldLayout.hallOnTheWay`): how wide it is, and how far from the middle of its wall where two rooms share that wall, in
- * metres, so that whoever comes in has the lion as good as straight ahead.
+ * How the hall of the lion is laid over several rooms (`WorldLayout.hallOnTheWay`), in metres and rooms:
+ * - the `door` on the way in, how wide it is and how near a corner of its room it may stand, so that whoever comes in has the lion as
+ *   good as straight ahead;
+ * - how far round the hall, its `reach`, rooms are looked through to see that all of them are still come to;
+ * - how many `floors` each place for it is tried on, and how many `tries` there are in all, since each holds up a frame.
  */
-export const wideHallConfig = { doorFromMiddle: 1.4, doorWidth: 1.7 } as const;
+export const wideHallConfig = { door: { width: 1.7, sideMargin: 1.4 }, reach: 4, floors: 4, tries: 8 } as const;

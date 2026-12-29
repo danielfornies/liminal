@@ -1,11 +1,13 @@
 import { build, walkGraph } from '../../construction/tests/archetypeChecks';
 import { buildWalkGraph, flood, isEntered, openingCells } from '../../construction/walkGraph';
+import { greatHallRooms, hallPlaceOf, hallVariantOf } from '../../design/greatHall';
 import { onceOnlyRooms } from '../../design/onceOnly';
 import type { DreamStep } from '../../design/presets';
 import { worldConfig } from '../../design/worldConfig';
+import type { Vec2 } from '../../types/geometry';
 import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkKey, chunkOfKey, edgeKey, neighborOf, sideToward } from '../chunkKeys';
-import { pairsRound, squaresRound } from '../roomBlocks';
+import { blocksRound, pairsRound, squaresRound } from '../roomBlocks';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
@@ -33,10 +35,10 @@ const swamps: DreamStep[] = [{ zone: 'forest' }, { zone: 'swamp' }, { zone: 'fie
 const lionHallsOf = ({ save }: WorldLayout) =>
     Object.entries(save.chunks).flatMap(([key, { archetype }]) => (archetype === 'lionHall' ? [chunkOfKey(key)] : []));
 
-/** The hall of the lion: four rooms in a square or two in a row, the first of them where the save says it stands. */
+/** The hall of the lion: nine rooms or four in a square, or two in a row, the first of them where the save says it stands. */
 const hallOf = (layout: WorldLayout) => {
     const first = layout.save.once?.lionHall as ChunkCoordinates;
-    const hall = [...squaresRound(first), ...pairsRound(first)].find(
+    const hall = [...blocksRound(first, greatHallRooms), ...squaresRound(first), ...pairsRound(first)].find(
         ({ rooms }) =>
             chunkKey(rooms[0]) === chunkKey(first) &&
             rooms.every((room) => layout.chunk(room).archetype === 'lionHall'),
@@ -64,8 +66,8 @@ describe('rooms a world holds once', () => {
             }
             for (const edge of within) expect(layout.edge(edge)).toEqual({ kind: 'open' });
         }
-        const inSquares = palaces.filter(({ layout }) => hallOf(layout).rooms.length === 4);
-        expect(inSquares.length).toBeGreaterThanOrEqual(palaces.length / 2);
+        const great = palaces.filter(({ layout }) => hallOf(layout).rooms.length === greatHallRooms ** 2);
+        expect(great.length).toBeGreaterThanOrEqual(palaces.length / 2);
     });
 
     it('are walked through by nearly everyone who keeps to the way on', () => {
@@ -97,20 +99,58 @@ describe('rooms a world holds once', () => {
     it('hold one lion, which looks towards a side with a door in it', () => {
         for (const { layout } of palaces) {
             const { rooms } = hallOf(layout);
-            const looks = new Set(rooms.map((room) => layout.chunk(room).variant));
+            const looks = new Set(rooms.map((room) => hallPlaceOf(layout.chunk(room).variant).looks));
             expect(looks.size).toBe(1);
-            const [towards] = [...looks].map((variant) => sides[variant]);
+            const [towards] = looks;
             const isDoor = rooms.some((room) => layout.edge(edgeKey(room, towards)).kind === 'door');
             expect(isDoor, `seed ${layout.seed}`).toBe(true);
             expect(rooms.flatMap((room) => lionsIn(build(layout.commitInfo(room)))).length).toBe(1);
         }
     });
 
+    it('are come to on foot from every room beside them, up or down to their floor', () => {
+        for (const { layout } of palaces) {
+            const { rooms } = hallOf(layout);
+            const own = new Set(rooms.map(chunkKey));
+            const beside = rooms.flatMap((room) =>
+                sides
+                    .filter((side) => layout.edge(edgeKey(room, side)).kind !== 'wall')
+                    .map((side) => neighborOf(room, side))
+                    .filter((room) => !own.has(chunkKey(room))),
+            );
+            expect(beside.length).toBeGreaterThan(0);
+            for (const room of beside) {
+                const context = build(layout.commitInfo(room));
+                const graph = walkGraph(context);
+                const [first, ...others] = openingCells(context, graph);
+                const reached = flood(graph, first.cells);
+                for (const { side, cells } of others)
+                    expect(isEntered(graph, reached, cells), `seed ${layout.seed}, ${chunkKey(room)} ${side}`).toBe(
+                        true,
+                    );
+            }
+        }
+    });
+
+    it('lose nobody their way: whoever sets out still comes to the exit', () => {
+        for (const { layout, way } of palaces)
+            expect(layout.isExit(way[way.length - 1]), `seed ${layout.seed}`).toBe(true);
+    });
+
+    it('tell each of nine rooms its place, and read it back', () => {
+        for (const looks of sides)
+            for (const cell of [undefined, [0, 0], [2, 0], [1, 1], [0, 2], [2, 2]] as const) {
+                const place = cell ? { looks, cell: [...cell] as Vec2 } : { looks };
+                expect(hallPlaceOf(hallVariantOf(place))).toEqual(place);
+            }
+    });
+
     it('keep every light in the room it burns in, whichever way the lion looks', () => {
         const { rooms, layout } = palaces.map((palace) => ({ ...hallOf(palace.layout), ...palace }))[1];
         for (const room of rooms)
-            for (const variant of sides.keys()) {
+            for (const looks of sides) {
                 const info = layout.commitInfo(room);
+                const variant = hallVariantOf({ ...hallPlaceOf(info.record.variant), looks });
                 const { fixtures } = build({ ...info, record: { ...info.record, variant } }).contents();
                 for (const { position } of fixtures) {
                     const at = [position[0], position[2]].map((value) => Math.floor(value / worldConfig.chunkSize));
@@ -127,7 +167,7 @@ describe('rooms a world holds once', () => {
         const shut = Object.fromEntries(
             sides.map((side) => [side, { ...alone.edges[side], ...doorway }]),
         ) as typeof alone.edges;
-        const context = build({ ...alone, edges: shut });
+        const context = build({ ...alone, record: { ...alone.record, variant: 0 }, edges: shut });
         const graph = walkGraph(context);
         const [first, ...others] = openingCells(context, graph);
         const reached = flood(graph, first.cells);

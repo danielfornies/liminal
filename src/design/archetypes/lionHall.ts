@@ -6,6 +6,7 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { oppositeSide, type Side, sides } from '../../types/world';
+import { greatHallRooms, hallPlaceOf } from '../greatHall';
 import type { ScanId } from '../scans';
 import type { Archetype } from './archetype';
 import { courtRunsOn } from './courtKit';
@@ -15,10 +16,11 @@ import { axisFrameTowards } from './recipes';
 const lion = 'recumbentLion' satisfies ScanId;
 
 /**
- * How high a hall over several chunks is, up into the dark, how many steps go up to its lion, and how many times as strong its
- * lamps are, for the lion to be made out from the door; and a hall of one.
+ * How high a hall is, up into the dark, how many steps go up to its lion, and how many times as strong its lamps are, for the lion
+ * to be made out from the door: the greatest, over nine chunks, one over four or two, and one of a single chunk.
  */
-const hall = {
+const halls = {
+    great: { height: 14, steps: 6, brighter: 5 },
     wide: { height: 11, steps: 4, brighter: 3 },
     narrow: { height: 8, steps: 2, brighter: 1 },
 } as const;
@@ -32,7 +34,7 @@ const block = { height: 0.95, past: 0.14 } as const;
  */
 const lamps = [
     // Ahead of it and a little to one side, for its face and its forepaws.
-    { from: [1.9, 3.4, 5.2], at: [0.78, 1.65, 1.96], light: { spread: 0.2, color: 0xfff0d8, candela: 45 } },
+    { from: [1.9, 3.4, 5.2], at: [1.03, 2.05, 2.68], light: { spread: 0.2, color: 0xfff0d8, candela: 45 } },
     // Behind it and fainter, for the line of its back.
     { from: [-2.4, 6.1, -4], at: [-0.96, 2.8, -1.78], light: { spread: 0.25, color: 0xd6e2f2, candela: 40 } },
 ] as const satisfies readonly {
@@ -41,12 +43,16 @@ const lamps = [
     light: { spread: number; color: number; candela: number };
 }[];
 
-/** The bare light over its forepaws that glints along the locks of its mane, which the lamps' soft light would leave flat. */
-const glint = { at: [0.4, 2.2, 2.4], color: 0xfff0d8, candela: 7 } as const satisfies {
-    at: Vec3;
-    color: number;
-    candela: number;
-};
+/**
+ * The bare lights that lie on its polish: before it, for its face and the locks of its mane, and behind it, for its back. The
+ * first is as strong as the floor bears without a glare. A lamp only shines as far off from the player as it is strong (`reachOf` in
+ * `rendering/FixtureLights.ts`), so from the door of the greatest hall the steps go up into the dark, and the lion comes out of it
+ * as one walks up to it.
+ */
+const glints = [
+    { at: [-1.1, 3.7, 4.4], color: 0xfff0d8, candela: 36 },
+    { at: [2.6, 4.2, -4], color: 0xd6e2f2, candela: 15 },
+] as const satisfies readonly { at: Vec3; color: number; candela: number }[];
 
 /** What comes in over each door from the room beyond it, barely enough to find the door by: how high and how far in it hangs, in metres. */
 const overDoors = { height: 2.6, out: 0.7, color: 0xffd9a8, candela: 0.4 } as const;
@@ -66,17 +72,27 @@ const lightDoors = (context: ChunkContext): void => {
 const middleBetween = (size: number, runsBack: boolean, runsOn: boolean): number =>
     runsBack === runsOn ? size / 2 : runsOn ? size : 0;
 
-/**
- * The side the lion looks towards: the way in. The chunks of a wide hall are told it by the room's `variant`, which counts
- * along `sides`. In a hall of one chunk it is across from the way on, or else any way in there is.
- */
-const lookedTowards = ({ info, random }: ChunkContext, isWide: boolean): Side => {
-    if (isWide) return sides[info.record.variant % sides.length];
-
+/** The side the lion of a hall of one chunk looks towards: across from the way on, or else any way in there is. */
+const lookedTowards = ({ info, random }: ChunkContext): Side => {
     const ways = random.shuffle(sides.filter((side) => info.edges[side].shape.kind !== 'wall'));
     const { onward } = info;
     const across = onward && oppositeSide[onward];
     return ways.find((side) => side === across) ?? ways.find((side) => side !== onward) ?? onward ?? 's';
+};
+
+/** The hall as one chunk of it sees it: its middle, in chunk coordinates, the side its lion looks towards, and how large it is. */
+const hallFrom = (context: ChunkContext): { middle: Vec2; looks: Side; hall: (typeof halls)[keyof typeof halls] } => {
+    const { size, info } = context;
+    const { looks, cell } = hallPlaceOf(info.record.variant);
+    const runs = sides.filter((side) => courtRunsOn(context, side));
+    if (cell) {
+        const [x, z] = cell.map((at) => (greatHallRooms / 2 - at) * size);
+        return { middle: [x, z], looks, hall: halls.great };
+    }
+    if (!runs.length) return { middle: [size / 2, size / 2], looks: lookedTowards(context), hall: halls.narrow };
+
+    const across = middleBetween(size, runs.includes('w'), runs.includes('e'));
+    return { middle: [across, middleBetween(size, runs.includes('n'), runs.includes('s'))], looks, hall: halls.wide };
 };
 
 /**
@@ -84,8 +100,8 @@ const lookedTowards = ({ info, random }: ChunkContext, isWide: boolean): Side =>
  * your head on a block of black stone, a lion of black marble as large as life, lying with its forepaws over the edge of its
  * slab and looking straight at whoever comes in. The only light is on it, and is faint.
  *
- * It lies over four chunks in a square or two in a row, the lion where they meet, or in one chunk where not even two will do. A
- * world holds this hall once (`design/onceOnly.ts`).
+ * It lies over nine chunks in a square, the lion in the middle of the middle one. Where so many will not go, it lies over four or
+ * two, the lion where they meet, or in one. A world holds this hall once (`design/onceOnly.ts`).
  */
 const lionHall: Archetype = {
     zone: 'palace',
@@ -102,27 +118,21 @@ const lionHall: Archetype = {
             wallLower: 'clubBlack',
             wallUpper: 'clubBlack',
         });
-        const { size, mesh } = context;
         lightDoors(context);
+        const { size, mesh } = context;
         const stone = 'marbleNoir';
-        const runs = sides.filter((side) => courtRunsOn(context, side));
-        const [runsBack, runsUp] = [runs.includes('w'), runs.includes('n')];
-        const isWide = runs.length > 0;
-        const { height, steps: stepCount, brighter } = isWide ? hall.wide : hall.narrow;
-        context.raiseCeiling(height);
-        const middle: Vec2 = [
-            middleBetween(size, runsBack, runs.includes('e')),
-            middleBetween(size, runsUp, runs.includes('s')),
-        ];
-        const ahead = lookedTowards(context, isWide);
-        const frame = axisFrameTowards(ahead);
+        const { middle, looks, hall } = hallFrom(context);
+        context.raiseCeiling(hall.height);
+        if (middle.some((at) => at < 0 || at > size)) return;
+
+        const frame = axisFrameTowards(looks);
         const [, [halfAcross, , halfAlong]] = scanBounds(lion);
         const [along, across] = [halfAlong + block.past, halfAcross + block.past];
         const foot = rectAround(
             middle,
             ...(frame.axis === 'x' ? ([along, across] as const) : ([across, along] as const)),
         );
-        // Each chunk lays its own part of the steps, and the block over them stands in one piece in the first.
+        // Where the lion lies between chunks, each lays its own part of the steps, and the first the block over them in one piece.
         const isOurs = ([x, , z]: Vec3) => x >= 0 && x < size && z >= 0 && z < size;
         const ownPart = ({ x0, z0, x1, z1 }: Rect): Rect => ({
             x0: Math.max(x0, 0),
@@ -130,14 +140,17 @@ const lionHall: Archetype = {
             x1: Math.min(x1, size),
             z1: Math.min(z1, size),
         });
+        const whole = expandRect(foot, 0.42);
+        const isCut: Record<Side, boolean> = {
+            n: whole.z0 < 0,
+            s: whole.z1 > size,
+            w: whole.x0 < 0,
+            e: whole.x1 > size,
+        };
         const steps = addPodium(
             context,
-            {
-                kind: 'square',
-                rect: ownPart(expandRect(foot, 0.42)),
-                open: sides.filter((side) => !runs.includes(side)),
-            },
-            { steps: stepCount, rise: 0.15, tread: 0.4, material: stone },
+            { kind: 'square', rect: ownPart(whole), open: sides.filter((side) => !isCut[side]) },
+            { steps: hall.steps, rise: 0.15, tread: 0.4, material: stone },
         );
         const top = steps + block.height;
         context.addBoxCollider(ownPart(expandRect(foot, 0.09)));
@@ -162,18 +175,18 @@ const lionHall: Archetype = {
             if (isOurs(inHall(at)))
                 context.addFloodlight(inHall(from), inHall(at), {
                     ...light,
-                    candela: light.candela * brighter,
+                    candela: light.candela * hall.brighter,
                     behavior: steadyLight,
                     hooded: true,
                 });
-        const { at: overPaws, ...glow } = glint;
-        if (isOurs(inHall(overPaws))) context.addLight(inHall(overPaws), { ...glow, behavior: steadyLight });
-        if (runsBack || runsUp) return;
+        for (const { at, ...glint } of glints)
+            if (isOurs(inHall(at))) context.addLight(inHall(at), { ...glint, behavior: steadyLight });
+        if (isCut.w || isCut.n) return;
 
         course(0.09, steps, steps + 0.16);
         course(0, steps + 0.16, top - 0.12);
         course(0.07, top - 0.12, top);
-        context.withFrame(placement, () => mesh.scan(stone, lion));
+        context.withFrame(placement, () => mesh.scan('marbleJet', lion));
         context.addSight(middle, along, 'wondrous', { kind: 'animal', species: 'lion' });
     },
 };
