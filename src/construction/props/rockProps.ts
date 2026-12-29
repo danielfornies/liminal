@@ -233,7 +233,14 @@ export const addStalagmite = (
     material: MaterialKey = 'dripstone',
 ): void => {
     const slumped = isSlumped(material);
-    drawGrowth(context, { root: [x, 0, z], rise: height, radius, material, seed: context.random.next(), slumped });
+    drawGrowth(context, {
+        root: [x, context.groundHeight([x, z]), z],
+        rise: height,
+        radius,
+        material,
+        seed: context.random.next(),
+        slumped,
+    });
     if (!slumped) drawDripstoneFoot(context, [x, z], radius);
     if (radius > 0.18) context.addCircleCollider([x, z], radius * 0.85);
 };
@@ -242,14 +249,22 @@ export const addStalagmite = (
 const drawDripstoneFoot = (context: ChunkContext, [x, z]: Vec2, radius: number): void =>
     context.withDetail(`foot:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
         const { mesh, random } = context;
-        mesh.ellipsoid('flowstone', [x, 0, z], [radius * 1.7, 0.035, radius * 1.5], [0, 1, 0], random.range(0, 3), 9);
+        const ground = context.groundHeight([x, z]);
+        mesh.ellipsoid(
+            'flowstone',
+            [x, ground, z],
+            [radius * 1.7, 0.035, radius * 1.5],
+            [0, 1, 0],
+            random.range(0, 3),
+            9,
+        );
         for (let baby = random.integer(1, 3); baby > 0; baby--) {
             const angle = random.range(0, Math.PI * 2);
             const reach = radius * random.range(1.6, 2.4);
             const small = radius * random.range(0.2, 0.35);
             mesh.lathe(
                 'dripstone',
-                [x + Math.cos(angle) * reach, -0.02, z + Math.sin(angle) * reach],
+                [x + Math.cos(angle) * reach, ground - 0.02, z + Math.sin(angle) * reach],
                 [
                     [small, 0],
                     [small * 0.7, small * 1.2],
@@ -302,10 +317,11 @@ const drawStalactiteDetail = (context: ChunkContext, [x, z]: Vec2, top: number, 
 /** A stalagmite and a stalactite that have met: one pillar of dripstone, pinched at its waist, floor to roof. */
 export const addDripstoneColumn = (context: ChunkContext, [x, z]: Vec2, top: number, radius: number): void => {
     const [r, h] = [radius, top];
+    const ground = context.groundHeight([x, z]);
     const seed = context.random.next();
     const growth = { radius: r * 1.1, material: 'dripstone', slumped: false } as const;
     // Each grows on past where they met, so the pillar is never a thread at its waist.
-    drawGrowth(context, { ...growth, root: [x, 0, z], rise: h * 0.95, seed });
+    drawGrowth(context, { ...growth, root: [x, ground, z], rise: (h - ground) * 0.95, seed });
     drawGrowth(context, { ...growth, root: [x, h, z], rise: -h * 0.95, seed: 1 - seed });
     context.withDetail(`column:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
         // Flowstone sheeting down its flank from the roof to the floor, in two ribs.
@@ -317,7 +333,7 @@ export const addDripstoneColumn = (context: ChunkContext, [x, z]: Vec2, top: num
                 [r * 0.1, r * 0.16],
                 5,
             );
-        context.mesh.ellipsoid('flowstone', [x, 0, z], [r * 2.3, 0.04, r * 2], [0, 1, 0], 0, 9);
+        context.mesh.ellipsoid('flowstone', [x, ground, z], [r * 2.3, 0.04, r * 2], [0, 1, 0], 0, 9);
     });
     context.addCircleCollider([x, z], r * 1.2);
 };
@@ -879,7 +895,7 @@ export const addCrystalCluster = (
         context.addCircleCollider([0, 0], size * 0.35);
     });
 
-/** Rails and sleepers laid along the polyline `points` at `gauge` apart, worn brown and half out of the floor. */
+/** Rails and sleepers laid along the polyline `points` at `gauge` apart, worn brown and half out of the floor, down under the water where the floor goes. */
 export const addMineRails = (context: ChunkContext, points: readonly Vec2[], gauge = 0.62): void => {
     const { mesh, random } = context;
     const spacing = 0.62;
@@ -891,11 +907,13 @@ export const addMineRails = (context: ChunkContext, points: readonly Vec2[], gau
 
         const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
         const [nx, nz] = [-uz, ux];
+        const [from, to] = [context.groundHeight(a), context.groundHeight(b)];
+        const groundAt = (along: number) => lerp(from, to, along / length);
         for (const side of [-1, 1])
             mesh.tube(
                 'railIron',
-                [a[0] + nx * side * gauge * 0.5, 0.09, a[1] + nz * side * gauge * 0.5],
-                [b[0] + nx * side * gauge * 0.5, 0.09, b[1] + nz * side * gauge * 0.5],
+                [a[0] + nx * side * gauge * 0.5, from + 0.09, a[1] + nz * side * gauge * 0.5],
+                [b[0] + nx * side * gauge * 0.5, to + 0.09, b[1] + nz * side * gauge * 0.5],
                 0.022,
                 5,
             );
@@ -906,15 +924,16 @@ export const addMineRails = (context: ChunkContext, points: readonly Vec2[], gau
                     a[0] + ux * joint + nx * side * gauge * 0.5,
                     a[1] + uz * joint + nz * side * gauge * 0.5,
                 ];
-                mesh.orientedBox('metalRust', [px, 0.09, pz], [0.02, 0.07, 0.3], [0, yaw, 0]);
+                mesh.orientedBox('metalRust', [px, groundAt(joint) + 0.09, pz], [0.02, 0.07, 0.3], [0, yaw, 0]);
             }
         let at = next;
         for (; at < length; at += spacing) {
             if (random.chance(0.12)) continue;
 
             const [x, z] = [a[0] + ux * at, a[1] + uz * at];
+            const ground = groundAt(at);
             const sleeperYaw = yaw + random.range(-0.05, 0.05);
-            mesh.orientedBox('minePlank', [x, 0.04, z], [0.12, 0.08, gauge + 0.4], [0, sleeperYaw, 0]);
+            mesh.orientedBox('minePlank', [x, ground + 0.04, z], [0.12, 0.08, gauge + 0.4], [0, sleeperYaw, 0]);
             context.withDetail(
                 `spikes:${x.toFixed(2)}:${z.toFixed(2)}`,
                 () => {
@@ -923,7 +942,7 @@ export const addMineRails = (context: ChunkContext, points: readonly Vec2[], gau
                             'railIron',
                             [x + nx * side * gauge * 0.5, z + nz * side * gauge * 0.5],
                             0.012,
-                            [0.08, 0.1],
+                            [ground + 0.08, ground + 0.1],
                             { segments: 4 },
                         );
                 },

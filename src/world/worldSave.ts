@@ -3,6 +3,7 @@ import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
 import { homecomings } from '../design/dreamerStatue';
 import { parseSteps, readStep } from '../design/dreamSteps';
+import { floodConfig } from '../design/floods';
 import { hallwayConfig } from '../design/hallways';
 import { type DreamtStretch, hallwaysFrom, isJourneyEdition, type JourneyEdition } from '../design/journey';
 import { type OnceOnlyRoom, onceOnlyRooms } from '../design/onceOnly';
@@ -266,6 +267,7 @@ const knownRecord = ({
     wayIn,
     mingles,
     highWater,
+    flood,
     ...record
 }: ChunkRecord): ChunkRecord => ({
     ...record,
@@ -280,6 +282,7 @@ const knownRecord = ({
     ...(sides.some((side) => side === wayIn) ? { wayIn } : {}),
     ...(mingles === true ? { mingles } : {}),
     ...(highWaters.some((known) => known === highWater) ? { highWater } : {}),
+    ...(typeof flood === 'number' && flood > 0 && flood <= floodConfig.depth[1] ? { flood } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

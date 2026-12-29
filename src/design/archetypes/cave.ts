@@ -591,7 +591,9 @@ const cavern: Archetype = {
     weight: 4,
     build: (context) => {
         const { random } = context;
-        const wanted = wingRandom(context.info, 'cavern light').weighted({ fire: 2, moss: 1.5, pool: 4 });
+        const drawn = wingRandom(context.info, 'cavern light').weighted({ fire: 2, moss: 1.5, pool: 4 });
+        // Under water there is no floor for a fire or a pool of its own, and moss lights the water instead.
+        const wanted = context.info.record.flood ? 'moss' : drawn;
         const roof = random.range(8, 11);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
@@ -1319,9 +1321,10 @@ const mineGallery: Archetype = {
             );
             if (!station(index) || posts.some((post) => context.isSolidNear(post, 0.1))) continue;
 
+            // Set from the roof it holds up, however deep the floor lies under water.
             addMineTimber(
                 context,
-                { position: points[index], turns: 0, pose: { yaw: Math.atan2(-ux, -uz) } },
+                { position: points[index], turns: 0, elevation: 0, pose: { yaw: Math.atan2(-ux, -uz) } },
                 span * 2,
                 2.2,
                 random.weighted<TimberState>({ sound: 3, leaning: 1, broken: 1 }),

@@ -268,6 +268,8 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     darkWater: 'water',
     dreamWater: 'water',
     sewerWater: 'water',
+    floodedSewage: 'water',
+    blackFlood: 'water',
     amberWater: 'water',
     caveWater: 'water',
     caveWaterLit: 'water',

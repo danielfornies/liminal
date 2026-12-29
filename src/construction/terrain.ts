@@ -48,6 +48,8 @@ export type TerrainShape = {
     pond?: Pond;
     /** Ground of the chunk's own with the turf off it. */
     bared?: BaredGround;
+    /** Water standing in a room with a built floor, and the bed that floor goes down to under it. */
+    flood?: Flood;
 };
 
 /** Ground of another kind within `outline`, in chunk metres: a face of chalk on a hill. */
@@ -55,6 +57,9 @@ export type BaredGround = { soil: MaterialKey; outline: readonly Vec2[] };
 
 /** Still water within `radius` of `center`, in chunk metres, its surface `surface` metres above the floor plane. */
 export type Pond = { center: Vec2; radius: number; surface: number };
+
+/** A flooded floor: how far its `bed` lies under the floor plane, and where its water stands, over or under the plane, in metres. */
+export type Flood = { bed: Relief; surface: number; water: MaterialKey };
 
 /**
  * How far the ground rises or sinks at each point of a square grid over the chunk, `reliefSteps` cells each way
@@ -111,7 +116,7 @@ export const levelledAmong = (rect: Rect, stood: readonly Vec2[]): FlatArea => (
 const distanceOutside = (rect: Rect, [x, z]: Vec2): number =>
     Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
 
-export const isFlat = (shape: TerrainShape): boolean => !shape.ground;
+export const isFlat = ({ ground, flood }: TerrainShape): boolean => !ground && !flood;
 
 /**
  * Where a chunk-local point falls once nudged by a slow noise, in the same chunk-local metres: the line
@@ -314,10 +319,10 @@ export const isMire = ({ ground }: TerrainShape): boolean => !!ground?.mire.some
  * swamp's or a brook's. None away from all of them; where the ground stands higher, it is dry.
  */
 export const landWater = (
-    { seed, ground, origin, elevation, pond }: TerrainShape,
+    { seed, ground, origin, elevation, pond, flood }: TerrainShape,
     [x, z]: Vec2,
 ): number | undefined => {
-    if (!ground) return undefined;
+    if (!ground) return flood?.surface;
     if (pond && Math.hypot(x - pond.center[0], z - pond.center[1]) < pond.radius) return pond.surface;
 
     const point: Vec2 = [x + origin[0], z + origin[1]];
@@ -347,11 +352,11 @@ const reliefAt = (relief: Relief, [x, z]: Vec2): number => {
 
 /**
  * Ground height at a chunk-local point, from the chunk's floor plane: above or below it as the land
- * rolls, and level with it over the chunk's pads. 0 everywhere on a built floor.
+ * rolls, and level with it over the chunk's pads. 0 everywhere on a built floor, but for one that is flooded.
  */
 export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
-    const { ground, origin } = shape;
-    if (!ground) return 0;
+    const { ground, origin, flood } = shape;
+    if (!ground) return flood ? reliefAt(flood.bed, point) : 0;
 
     const [x, z] = point;
     const land = worldGround(shape.seed, origin, ground, [x + origin[0], z + origin[1]]) - shape.elevation;

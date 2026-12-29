@@ -182,6 +182,8 @@ export type WaterSpec = {
      * pale light of a hall where no mirror reaches.
      */
     sky?: string;
+    /** Set where water with a `sky` mirrors the room all the same, as a flood in the dark does, and shows its sky only where no mirror reaches. */
+    mirrorsRoom?: true;
 };
 
 /**

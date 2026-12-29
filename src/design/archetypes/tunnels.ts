@@ -122,7 +122,8 @@ const boreRoom =
             face: context.info.zone.materials.wallUpper,
         });
         keepWayClear(context, plan);
-        if (style.strip) tunnel.layStrip(style.strip.material, Math.max(0.3, half - style.strip.half), 0.008);
+        if (style.strip && !context.info.record.flood)
+            tunnel.layStrip(style.strip.material, Math.max(0.3, half - style.strip.half), 0.008);
 
         const { light, hoops } = style;
         if (light.wall === undefined) lightWay(context, light, plan, tunnel, tunnel.roofOver);

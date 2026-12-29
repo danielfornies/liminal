@@ -59,6 +59,7 @@ import { chunkWallsOf } from './chunkWalls';
 import { wallFacePoint } from './edgeFrame';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import type { PaintedLeaf } from './elements/paintedDoors';
+import { floodOf } from './flooding';
 import { type DrawnPart, MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
 import type { WallBand } from './perimeter';
@@ -69,6 +70,7 @@ import {
     type BaredGround,
     type FlatArea,
     groundHeight,
+    isFlat,
     levelledAmong,
     type Pond,
     type Relief,
@@ -467,6 +469,7 @@ export class ChunkContext {
         this.drawingRandom = new SeededRandom(this.drawingSeed);
         this.placement = new Placement(info.edges);
         for (const corner of cornerReservations(info)) this.placement.reserveCorner(corner);
+        const flood = floodOf(info, this.size);
         this.terrain = {
             ...(info.ground ? { ground: info.ground } : {}),
             ...(info.soils ? { soils: info.soils } : {}),
@@ -475,6 +478,7 @@ export class ChunkContext {
             elevation: info.elevation,
             ...(info.swell ? { swell: info.swell } : {}),
             flatAreas: this.flatAreas,
+            ...(flood ? { flood } : {}),
         };
     }
 
@@ -885,7 +889,7 @@ export class ChunkContext {
      * built floor, and in a frame that does not stand on the ground.
      */
     groundInFrame([x, z]: Vec2): number {
-        if (!this.terrain.ground) return 0;
+        if (isFlat(this.terrain)) return 0;
 
         const [ox, oy, oz] = this.mesh.toChunk([0, 0, 0]);
         if (Math.abs(oy - this.standingHeight([ox, oz])) > 0.5) return 0;
@@ -896,7 +900,7 @@ export class ChunkContext {
 
     /** The lowest the ground lies within `radius` of a point of the current frame, and never above its floor. */
     lowestGround(radius: number, [x, z]: Vec2 = [0, 0]): number {
-        if (!this.terrain.ground) return 0;
+        if (isFlat(this.terrain)) return 0;
 
         const around = Array.from({ length: 8 }, (_, index) => {
             const angle = (index / 8) * Math.PI * 2;
@@ -907,7 +911,7 @@ export class ChunkContext {
 
     /** `placement` for a thing `length` long lying along its own x, tipped to lie along the slope of the ground. */
     lyingOnGround(placement: PropPlacement, length: number): PropPlacement {
-        if (!this.terrain.ground || this.mesh.isInFrame || placement.elevation !== undefined) return placement;
+        if (isFlat(this.terrain) || this.mesh.isInFrame || placement.elevation !== undefined) return placement;
 
         const [x, z] = placement.position;
         const yaw = (placement.turns * Math.PI) / 2 + (placement.pose?.yaw ?? 0);
@@ -969,7 +973,7 @@ export class ChunkContext {
      */
     withFrame(placement: PropPlacement, draw: () => void): void {
         const elevation = placement.elevation ?? (this.mesh.isInFrame ? 0 : this.standingHeight(placement.position));
-        if (this.terrain.ground && !this.mesh.isInFrame) this.stoodAt.push(placement.position);
+        if (!isFlat(this.terrain) && !this.mesh.isInFrame) this.stoodAt.push(placement.position);
         const decay = this.mesh.isInFrame ? undefined : this.decayOf(placement, elevation);
         if (!decay) {
             this.mesh.withFrame(placement, draw, elevation);
