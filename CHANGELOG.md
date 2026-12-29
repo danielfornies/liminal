@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, spray
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- The breakers now throw some of themselves into the air. Most of it comes back. The rest is mist, and goes wherever the wind is going. On a quiet day they mostly keep it to themselves.
+- The foam was a honeycomb. It has been stirred.
+- When it blows, the sea turns white a long way out, and the far water goes soft with what the wind has torn off it.
+- The great wave has always had spray along its crest. It was standing behind the wave, where you could not see it. It has been asked to come forward. If the sun is behind it, look up.
+- At its foot, the mist now climbs. One of the waves still has no spray, no foam and no sound. It was asked as well.
+
 ## 29 December 2026, it gets into the air
 
 This applies to every dream, in the places where you have not been yet.
