@@ -124,13 +124,10 @@ export const qualityPresets = {
 
 export type QualityLevel = keyof typeof qualityPresets;
 
-const qualityLevels = ['high', 'medium', 'low'] as const satisfies readonly QualityLevel[];
+export const qualityLevels = ['high', 'medium', 'low'] as const satisfies readonly QualityLevel[];
 
 export const isQualityLevel = (value: string | null): value is QualityLevel =>
     qualityLevels.some((level) => level === value);
-
-export const nextQualityLevel = (level: QualityLevel): QualityLevel =>
-    qualityLevels[(qualityLevels.indexOf(level) + 1) % qualityLevels.length];
 
 /**
  * The most pixels drawn a frame at each resolution, whatever the window's size. A frame's cost follows the
@@ -147,13 +144,10 @@ export type ResolutionLevel = keyof typeof resolutionBudgets;
 
 export const defaultResolution: ResolutionLevel = '1080p';
 
-const resolutionLevels = ['1080p', '1440p', 'full'] as const satisfies readonly ResolutionLevel[];
+export const resolutionLevels = ['1080p', '1440p', 'full'] as const satisfies readonly ResolutionLevel[];
 
 export const isResolutionLevel = (value: string | null): value is ResolutionLevel =>
     resolutionLevels.some((level) => level === value);
-
-export const nextResolutionLevel = (level: ResolutionLevel): ResolutionLevel =>
-    resolutionLevels[(resolutionLevels.indexOf(level) + 1) % resolutionLevels.length];
 
 /** No coarser than this, however big the window: below it the picture breaks into blocks. */
 const minimumPixelRatio = 0.5;
@@ -192,18 +186,27 @@ export const inHand = (level: QualityLevel, isPlain = false): QualityPreset => {
     };
 };
 
-/** The vertical field of view, in degrees, of a window at least about as wide as it is tall. */
-const fieldOfView = 72;
+/** The vertical fields of view to choose from, in degrees. On a wide screen 72 takes in about 104 from side to side. */
+export const fieldsOfView = [60, 66, 72, 78, 84, 90] as const;
+
+export type FieldOfView = (typeof fieldsOfView)[number];
+
+export const defaultFieldOfView = 72 satisfies FieldOfView;
+
 /** The least the view takes in from side to side, in degrees. */
 const narrowestView = 60;
 
+/** The tangent of half an angle of so many degrees. */
+const halfTangent = (degrees: number): number => Math.tan((degrees * Math.PI) / 360);
+
 /**
  * The vertical field of view, in degrees, of a phone or a tablet at an `aspect` of width to height: taller held upright, or it
- * looks down a tube.
+ * looks down a tube. The one `chosen` widens or narrows it as much as it does a wide window's.
  */
-export const fieldOfViewAt = (aspect: number): number => {
-    const across = Math.tan((narrowestView * Math.PI) / 360);
-    return Math.max(fieldOfView, (Math.atan(across / aspect) * 360) / Math.PI);
+export const fieldOfViewAt = (aspect: number, chosen: FieldOfView = defaultFieldOfView): number => {
+    const usual = Math.max(halfTangent(defaultFieldOfView), halfTangent(narrowestView) / aspect);
+    const wider = halfTangent(chosen) / halfTangent(defaultFieldOfView);
+    return (Math.atan(usual * wider) * 360) / Math.PI;
 };
 
 /**

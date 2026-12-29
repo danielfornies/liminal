@@ -525,7 +525,7 @@ img {
     text-shadow: var(--lit);
 }
 
-.title-screen .gallery :is(.back, .load, .close) {
+.title-screen .gallery :is(.back, .load, .apply, .close) {
     font: 21px / 1.5 var(--sign);
     letter-spacing: 0.04em;
     color: var(--paper-dim);
@@ -587,6 +587,70 @@ img {
     color: var(--paper-faint);
 }
 
+/* The graphics menu, over the dream as it is drawn: nothing else of the card shows, nor is the dream behind it softened. */
+.title-screen:has(> .graphics:not([hidden])) {
+    background: none;
+    backdrop-filter: none;
+    transition-duration: 0.4s;
+}
+
+.title-screen:has(> .graphics:not([hidden])) > :is(.card, .controls, .date-stamp) {
+    opacity: 0;
+}
+
+.title-screen .graphics {
+    background: linear-gradient(to right, rgba(11, 10, 9, 0.92) 45%, rgba(11, 10, 9, 0.2) 85%);
+}
+
+.title-screen .graphics header {
+    max-width: 760px;
+}
+
+.title-screen .graphics .grid {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+.title-screen .graphics .line {
+    display: grid;
+    grid-template-columns: 8.5em 1fr;
+    align-items: baseline;
+    font: 21px / 1.5 var(--sign);
+    letter-spacing: 0.04em;
+}
+
+.title-screen .graphics .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+}
+
+.title-screen .graphics .line button {
+    font: inherit;
+    color: var(--paper-faint);
+}
+
+.title-screen .graphics .line button:is([aria-pressed='true'], :hover, :focus-visible) {
+    color: var(--paper);
+}
+
+.title-screen .graphics .line button[aria-pressed='true'] {
+    text-shadow: var(--lit);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.35em;
+}
+
+.title-screen .graphics .line p {
+    grid-column: 2;
+    max-width: 34em;
+    margin: 2px 0 0;
+    font: 14px / 1.5 var(--text);
+    letter-spacing: 0.02em;
+    color: var(--paper-faint);
+}
+
 /* A question before a dream is lost for good. */
 .title-screen .gallery .question {
     display: flex;
@@ -639,7 +703,7 @@ img {
     color: inherit;
 }
 
-/* What keys do on a keyboard; the list for thumbs, and the settings a keyboard has keys for, only where a finger points. */
+/* What keys do on a keyboard; the list for thumbs, and the music a keyboard has a key for, only where a finger points. */
 :root.touched .controls.by-key,
 :root:not(.touched) .title-screen .by-touch {
     display: none;
@@ -682,7 +746,8 @@ img {
     font-size: 15px;
 }
 
-:root.touched .title-screen .gallery :is(.back, .load, .close) {
+:root.touched .title-screen .gallery :is(.back, .load, .apply, .close),
+:root.touched .title-screen .graphics .line button {
     padding: 10px 0;
 }
 
@@ -832,6 +897,14 @@ img {
     .title-screen .gallery .grid {
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
         gap: 22px 16px;
+    }
+
+    .title-screen .graphics .grid {
+        gap: 14px;
+    }
+
+    .title-screen .graphics .line {
+        display: block;
     }
 }
 

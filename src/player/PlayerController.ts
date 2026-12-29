@@ -22,14 +22,18 @@ import {
 
 const movement = {
     walkSpeed: 1.45,
-    runSpeed: 2.05,
+    runSpeed: 2.6,
     /** The run of a body with hardly any strength left (see `Stamina`). */
-    tiredRunSpeed: 1.65,
+    tiredRunSpeed: 1.9,
     radius: 0.3,
     lookRadiansPerPixel: 0.0022,
     pitchLimit: 1.45,
     gravity: 9.8,
     strideMeters: 0.75,
+    /** How much longer the stride is at a full run, so that the feet do not patter. */
+    runningStride: 1.27,
+    /** Metres a second from which a foot lands as hard as it ever does. */
+    hardestLandingSpeed: 2.05,
     /** How much higher or lower the floor may be where the body steps back from a door, in metres: never up or down a stair. */
     givesWayLevel: 0.06,
     /** How far ahead a wading body looks for the way along an edge it cannot step onto, in metres. */
@@ -85,6 +89,12 @@ const movement = {
 } as const;
 
 const { crouch } = worldConfig;
+
+/** How long a stride on dry ground is, in metres, at `speed`. */
+const strideAt = (speed: number): number => {
+    const { walkSpeed, runSpeed, strideMeters, runningStride } = movement;
+    return strideMeters * lerp(1, runningStride, clamp((speed - walkSpeed) / (runSpeed - walkSpeed), 0, 1));
+};
 
 /** Radians the view turns for each pixel the mouse moves. */
 export const lookRadiansPerPixel = movement.lookRadiansPerPixel;
@@ -559,7 +569,7 @@ export class PlayerController {
         const afoot = !this.slope && !this.plunge && !this.climb && !this.drawnOut;
         const speed = afoot ? this.pace : 0;
         const wading = holdOfWater(this.waterDepth);
-        const strideMeters = movement.strideMeters * (1 + (movement.wadingStride - 1) * wading);
+        const strideMeters = strideAt(speed) * lerp(1, movement.wadingStride, wading);
         const previousStep = Math.floor(this.stridePhase / Math.PI);
         // Come to a stop, or up against something, with a foot in the air: it is set down beside the other.
         const halted = afoot && speed < 0.3 && (!this.walking || this.isHeld);
@@ -634,7 +644,7 @@ export class PlayerController {
         this.onFootstep?.({
             surface,
             intensity:
-                clamp((effort / movement.runSpeed) * landing, 0.3, 1) *
+                clamp((effort / movement.hardestLandingSpeed) * landing, 0.3, 1) *
                 (1 - movement.crouchSoftening * this.duck) *
                 (1 - (side > 0 ? movement.limpSoftening * this.stamina.hurting : 0)),
             position,

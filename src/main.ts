@@ -1,7 +1,7 @@
 import { waveWonders } from './design/greatWave';
 import { hourNames } from './design/hours';
 import './ui/styles.css';
-import { type DebugView, storedQuality } from './App';
+import type { DebugView } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { curatedWorld } from './design/curated';
 import { dreamerPresets } from './design/dreamer';
@@ -15,7 +15,8 @@ import { isHandheld, watchTouch } from './player/touch';
 import { paceConfig } from './rendering/FramePace';
 import { KeptSharpness } from './rendering/KeptSharpness';
 import { firstDrawingFor, isDrawing, OpeningWatch } from './rendering/OpeningWatch';
-import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
+import { storedPicture } from './rendering/picture';
+import { isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
 import { highWaters } from './types/highWater';
@@ -62,8 +63,8 @@ const seedParameter = parameters.get('seed');
 const oddityParameter = parameters.get('oddity');
 const presetParameter = parameters.get('preset');
 const customSteps = parseSteps(parameters.get('dream') ?? '').steps;
-const qualityParameter = parameters.get('quality') ?? storedQuality();
-/** Every visit starts at the default resolution; R changes it only until the page is left. */
+const picture = storedPicture(isHandheld ? 'low' : 'high');
+const qualityParameter = parameters.get('quality');
 const resolutionParameter = parameters.get('resolution');
 const curated = parameters.get('world') === 'curated';
 /** How far nature has turned everywhere, from 0 to 1, to look at it. */
@@ -90,8 +91,10 @@ const dream: Dream = curated
       : isPresetId(presetParameter)
         ? presetDream(presetParameter)
         : (lastWorld?.dream ?? defaultDream);
-/** Whether the game opens on the title card: the URL names no world or way of looking at one, only the picture's quality and size. */
-export const opensOnCard = [...parameters.keys()].every((name) => ['quality', 'resolution', 'drawing'].includes(name));
+/** Whether the game opens on the title card: the URL names no world or way of looking at one, only how the picture is drawn. */
+export const opensOnCard = [...parameters.keys()].every((name) =>
+    ['quality', 'resolution', 'blur', 'drawing'].includes(name),
+);
 const drawingParameter = parameters.get('drawing');
 /** Gigabytes, up to 8, where the browser says. */
 const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
@@ -116,8 +119,12 @@ export const openGame = (installOffer?: Event): void => {
     const game = new Game(
         root,
         {
-            quality: isQualityLevel(qualityParameter) ? qualityParameter : isHandheld ? 'low' : 'high',
-            resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : defaultResolution,
+            picture: {
+                ...picture,
+                quality: isQualityLevel(qualityParameter) ? qualityParameter : picture.quality,
+                resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : picture.resolution,
+                blur: parameters.has('blur') ? parameters.get('blur') !== 'off' : picture.blur,
+            },
             debugView: parseView(parameters.get('view')),
             overrides: {
                 zone: isZoneId(zoneParameter) ? zoneParameter : undefined,

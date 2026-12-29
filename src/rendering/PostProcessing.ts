@@ -35,11 +35,15 @@ import { CloudSea } from './CloudSea';
 import { EyeAdaptation } from './EyeAdaptation';
 import { createGradeUniforms, filmGrade } from './filmGrade';
 import type { Haze } from './HazeGrid';
-import { lensBlur } from './LensBlur';
+import { lensBlur, sharpLens } from './LensBlur';
+import type { PictureSettings } from './picture';
 import type { QualityPreset } from './quality';
 import type { ScenePass } from './ShaderWarmer';
 import { SunShafts } from './SunShafts';
 import { openWaterIn } from './sea/openWater';
+
+/** The passes that can be left out while the game goes on. */
+type ChosenPasses = Pick<QualityPreset, 'ambientOcclusion'> & Pick<PictureSettings, 'blur'>;
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 /** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
@@ -92,7 +96,7 @@ export class PostProcessing {
     private readonly arrivals: Arrivals;
     private readonly scenePass: ReturnType<typeof pass>;
     private readonly seenDepth: TextureNode;
-    private occlusion: boolean;
+    private passes: ChosenPasses;
     private readonly clouds: CloudSea;
     private readonly shafts: SunShafts;
     private lastSeconds: number | null = null;
@@ -102,6 +106,7 @@ export class PostProcessing {
         scene: Scene,
         private readonly camera: PerspectiveCamera,
         quality: QualityPreset,
+        { blur }: Pick<PictureSettings, 'blur'>,
         private readonly shared: SharedUniforms,
         noise: CloudNoise,
         private readonly haze: Haze,
@@ -112,7 +117,7 @@ export class PostProcessing {
         // WebGL hands the depth over with one sample a pixel already.
         const isSampledOften = quality.msaaSamples > 1 && 'isWebGPUBackend' in renderer.backend;
         this.seenDepth = isSampledOften ? firstSampleOf(depth) : depth;
-        this.occlusion = quality.ambientOcclusion;
+        this.passes = { ambientOcclusion: quality.ambientOcclusion, blur };
         this.arrivals = new Arrivals(renderer, camera);
         this.clouds = new CloudSea(shared, quality.cloudSteps, noise);
         this.shafts = new SunShafts(shared, quality.shaftSteps);
@@ -125,7 +130,7 @@ export class PostProcessing {
         const drawn = this.scenePass.getTextureNode('output');
         const colour = finite(drawn);
         const depth = this.seenDepth;
-        const shaded = this.occlusion
+        const shaded = this.passes.ambientOcclusion
             ? vec4(colour.rgb.mul(ambientOcclusion(depth, this.camera, this.shared)), colour.a)
             : colour;
         const clouded = this.clouds.over(drawn, shaded, depth, this.camera);
@@ -140,8 +145,11 @@ export class PostProcessing {
         );
         const { arrivals, grade } = this;
         const waterIn = openWaterIn(this.shared, this.camera);
-        const blurred = lensBlur(this.renderer, display, depth, this.camera, this.eye.nearness, waterIn, arrivals);
-        return filmGrade(display, depth, blurred, this.eye.nearness, this.camera, waterIn, arrivals, grade);
+        const focus = this.passes.blur ? this.eye.nearness : undefined;
+        const blurred = focus
+            ? lensBlur(this.renderer, display, depth, this.camera, focus, waterIn, arrivals)
+            : sharpLens(this.renderer, display, depth, arrivals);
+        return filmGrade(display, depth, blurred, focus, this.camera, waterIn, arrivals, grade);
     }
 
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
@@ -154,10 +162,12 @@ export class PostProcessing {
         return this.seenDepth.value;
     }
 
-    set ambientOcclusionVisible(visible: boolean) {
-        if (visible === this.occlusion) return;
+    /** Draws with these passes from the next frame on. */
+    choose(passes: ChosenPasses): void {
+        const { ambientOcclusion, blur } = this.passes;
+        if (passes.ambientOcclusion === ambientOcclusion && passes.blur === blur) return;
 
-        this.occlusion = visible;
+        this.passes = passes;
         this.pipeline.outputNode = this.chain();
         this.pipeline.needsUpdate = true;
     }

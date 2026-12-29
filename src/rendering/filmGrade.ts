@@ -166,16 +166,24 @@ const printed = (colour: Node<'vec3'>, seconds: Node<'float'>, texel: Node<'floa
     return floor(colour.mul(dream.levels).add(threshold.add(0.5))).div(dream.levels);
 };
 
+/** `seen` with its colour carried a little softer than its brightness, as on tape: the chroma of `soft` under its own luma. */
+const bled = (seen: Node<'vec3'>, soft: Node<'vec3'>): Node<'vec3'> => {
+    const softChroma = soft.sub(dot(soft, lumaWeights));
+    const sharpChroma = seen.sub(dot(seen, lumaWeights));
+    return seen.add(softChroma.sub(sharpChroma).mul(dream.chromaBleed));
+};
+
 /**
  * The film grade over the tone-mapped `view`: soft focus, fringes, heat shimmer, what is out of
  * focus as `blurred` shows it (see `lensBlur`), what is new far off coming in slowly, glow, the place's tint and shade, dread, a faded print, grain and a
- * dithered posterise.
+ * dithered posterise. Without a `focus` nothing is blurred or fringed, neither what is out of focus nor the edges of the
+ * view, and `blurred` is only a small copy of it (see `sharpLens`).
  */
 export const filmGrade = (
     view: TextureNode,
     depth: TextureNode,
     blurred: TextureNode,
-    focus: Node<'float'>,
+    focus: Node<'float'> | undefined,
     camera: PerspectiveCamera,
     waterIn: ReturnType<typeof openWaterIn>,
     arrivals: Arrivals,
@@ -189,31 +197,29 @@ export const filmGrade = (
         const at = swayedUv(settings, distanceAt);
         const fromCentre = at.sub(0.5);
         const radiusSquared = dot(fromCentre, fromCentre);
-        // Colour fringes, faint near the middle and growing towards the edges, as from a cheap lens.
-        const aberration = fromCentre.mul(radiusSquared.add(0.3)).mul(aberrationIntensity);
         const sample = (point: Node<'vec2'>) => view.sample(point).level(float(0));
 
         // What is out of focus gives way to the lens's own picture of it, wholly but for the thinnest rim, so no
         // sharp ghost shows through. Near things out of focus spread over sharp ones as well.
         const lens = blurred.sample(at).level(float(0)).toVar();
         const own = depth.sample(at).level(float(0)).r.toVar();
-        const spread = spreadOf(own, focus, camera, (metres) => waterIn(at, metres));
-        const share = blurredShare(abs(spread).mul(lensConfig.widest).mul(screenSize.y));
-        const unfocused = mix(share, 1, lens.a).toVar();
         const colour = lens.rgb.toVar();
         const blur = lens.rgb.toVar();
-        If(unfocused.lessThan(0.995), () => {
-            const sharp = vec3(sample(at.sub(aberration)).r, sample(at).g, sample(at.add(aberration)).b);
-            const soft = softFocus(sample, at, radiusSquared, texel).toVar();
-            const edge = smoothstep(0.03, 0.3, radiusSquared);
-            const seen = mix(sharp, soft, edge.mul(0.88).add(0.12).mul(dream.softness)).toVar();
-            // Colour carried a little softer than brightness, as on tape: the blur's chroma under the sharp luma.
-            const softChroma = soft.sub(dot(soft, lumaWeights));
-            const sharpChroma = seen.sub(dot(seen, lumaWeights));
-            seen.addAssign(softChroma.sub(sharpChroma).mul(dream.chromaBleed));
-            colour.assign(mix(seen, lens.rgb, unfocused));
-            blur.assign(mix(soft, lens.rgb, unfocused));
-        });
+        if (focus) {
+            const spread = spreadOf(own, focus, camera, (metres) => waterIn(at, metres));
+            const share = blurredShare(abs(spread).mul(lensConfig.widest).mul(screenSize.y));
+            const unfocused = mix(share, 1, lens.a).toVar();
+            If(unfocused.lessThan(0.995), () => {
+                // Colour fringes, faint near the middle and growing towards the edges, as from a cheap lens.
+                const aberration = fromCentre.mul(radiusSquared.add(0.3)).mul(aberrationIntensity);
+                const sharp = vec3(sample(at.sub(aberration)).r, sample(at).g, sample(at.add(aberration)).b);
+                const soft = softFocus(sample, at, radiusSquared, texel).toVar();
+                const edge = smoothstep(0.03, 0.3, radiusSquared);
+                const seen = mix(sharp, soft, edge.mul(0.88).add(0.12).mul(dream.softness)).toVar();
+                colour.assign(mix(bled(seen, soft), lens.rgb, unfocused));
+                blur.assign(mix(soft, lens.rgb, unfocused));
+            });
+        } else colour.assign(bled(sample(at).rgb.toVar(), blur));
         arrivals.over([colour, blur], own, at);
 
         // Glow: the light parts of the blur screened over the picture, so bright things bleed into the air

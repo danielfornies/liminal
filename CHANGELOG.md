@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, on request
+
+This applies to every dream, including the one you are in. Somebody wrote in.
+
+- G no longer changes the picture under you. It opens a menu, with quality, resolution, blur and field of view, and nothing in it happens until you press apply. If you pressed it by accident, press it again and nobody will know.
+- The menu is on the card as well, in front of every dream and whenever you pause. R does nothing now, and is glad of the rest.
+- Blur can be turned off. What you are not looking at then stays as sharp as what you are, and so do the edges of your sight. You may see more than you wanted.
+- You can see further to either side, or less far, if you would rather not know.
+- Running is faster. Before this it was walking with intent. You tire as soon as you did, and what follows you has been told.
+
 ## 29 December 2026, underneath
 
 This applies to every dream, including the locks you have already been through.
