@@ -1,6 +1,7 @@
-import { cameraPosition, clamp, exp, float, int, max, min, mix, select, smoothstep, vec4 } from 'three/tsl';
+import { cameraPosition, clamp, exp, float, int, max, min, mix, select, smoothstep, vec3, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { afterglow, glowInHaze } from './eveningSky';
 import { weatheredSky } from './weather/weatherAir';
 
 /**
@@ -50,7 +51,8 @@ export const horizonAir = (shared: SharedUniforms, way: Node<'vec2'>): Node<'vec
     }
     const beyond = far.rgb.add(skyAir(shared, eye, 1).rgb.mul(0.175));
     const mist = clamp(far.a.mul(22), 0.25, 1).mul(0.6);
-    return vec4(mix(beyond.mul(left).add(gathered), far.rgb, mist), depth.div(horizonReach));
+    const evening = afterglow(shared, vec3(way.x, 0, way.y)).mul(mix(glowInHaze, 1, left.mul(mist.oneMinus())));
+    return vec4(mix(beyond.mul(left).add(gathered), far.rgb, mist).add(evening), depth.div(horizonReach));
 };
 
 /**

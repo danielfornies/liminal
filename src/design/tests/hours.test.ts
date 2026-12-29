@@ -8,7 +8,7 @@ describe('the hours of the dream', () => {
     test('go round without a jump, noon to noon', () => {
         for (const second of seconds) {
             const [now, next] = [hourAt(second).light, hourAt(second + 1).light];
-            for (const part of ['sun', 'fill', 'haze', 'zenith', 'glow'] as const)
+            for (const part of ['sun', 'fill', 'haze', 'zenith', 'glow', 'blush', 'rays'] as const)
                 now[part].forEach((value, index) => expect(Math.abs(next[part][index] - value)).toBeLessThan(0.05));
         }
     });
@@ -43,6 +43,22 @@ describe('the hours of the dream', () => {
 
     test('the moon and the sun change places while neither shines', () => {
         for (const second of [moonWay.rises, moonWay.sets]) expect(hourAt(second).light.sun).toEqual([0, 0, 0]);
+    });
+
+    test('no rays fan out while the moon and the sun change places, or they would leap across the sky', () => {
+        for (const second of [moonWay.rises, moonWay.sets]) expect(hourAt(second).light.rays).toEqual([0, 0, 0]);
+    });
+
+    test('the evening burns red, and neither the day nor the night does', () => {
+        for (const hour of ['gold', 'sunset', 'dusk', 'twilight', 'dawn', 'morning'] as const) {
+            const [red, green, blue] = hourAt(hourNames[hour]).light.glow;
+            expect(red).toBeGreaterThan(green * 2);
+            expect(green).toBeGreaterThan(blue);
+        }
+        for (const hour of ['day', 'night'] as const) {
+            const { glow, blush, rays, wisps, vivid } = hourAt(hourNames[hour]).light;
+            expect([...glow, ...blush, ...rays, wisps, vivid].every((amount) => amount === 0)).toBe(true);
+        }
     });
 
     test('the heat of the day is gone by night', () => {

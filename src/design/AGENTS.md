@@ -624,8 +624,9 @@ its front on the sea lays a row of them along such a coast, their glass to the s
 
 ## The hours
 
-Open places with `hours` in their atmosphere share one slow clock (`hours.ts`), about 23 minutes round: a long day, a
-gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morning on the other side of the sky.
+Open places with `hours` in their atmosphere share one slow clock (`hours.ts`), about 24 minutes round: a long day, a
+gold evening, a red sun on the horizon, a dusk of red and pink, a violet twilight, a night of stars, and a rosy morning on
+the other side of the sky.
 
 - A walk begins by day, so its first evening comes within minutes. The sun sets over the sea where there is one.
 - **The sun never stops on its way** (`sunHeights`): the light of an hour holds while the sun goes on through it, and
@@ -634,7 +635,11 @@ gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morni
   where there is one. The two change places while neither shines. A place whose own time is night, such as the night
   streets, shows the moon at all hours.
 - The heat that shakes the air over the desert goes with the light, and by night it is still.
-- An hour is a set of factors on a place's own light, so a grey field has a grey evening and a desert a burning one.
+- An hour is a set of factors on a place's own light, so the woods in the snow have another evening than the desert. **What
+  makes an evening is added to every place alike** (`glow`, `blush`, `rays`, `wisps`), so even a grey shore has a red one, and
+  drawn as `rendering/AGENTS.md` § The evening sky says. A lid of cloud or a mist dulls it.
+- `vivid` makes the colours of the whole picture richer for the hour. Without it the film turns red to peach.
+- **`rays` are nothing while the sun and the moon change places**, since they fan out from wherever the light comes from.
 - **A lamp may wait for the evening** (`dusk` in `types/lights.ts`): it comes on once the light has gone far enough, and out again in
   the morning (`shared/lightBehavior.ts`).
 - Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon

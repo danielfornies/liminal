@@ -2565,6 +2565,7 @@ export class App {
                 seconds: this.seconds,
                 tint: [r * dimmed, g * dimmed, b * dimmed],
                 shade: this.atmosphere.shade,
+                vivid: this.atmosphere.vivid,
                 underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
                 heat: this.atmosphere.heat,
                 dread: this.uneaseEffects.dread,

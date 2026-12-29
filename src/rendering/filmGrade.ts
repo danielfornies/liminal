@@ -12,6 +12,7 @@ import {
     max,
     min,
     mix,
+    pow,
     screenCoordinate,
     screenSize,
     sin,
@@ -52,6 +53,8 @@ export const createGradeUniforms = () => ({
     tint: uniform(new Vector3(1, 1, 1)),
     /** The place's colour for its shadows and middle tones, fading out towards white. */
     shade: uniform(new Vector3(1, 1, 1)),
+    /** How much richer the colours are, from 0. */
+    vivid: uniform(0),
     underwater: uniform(0),
     heat: uniform(0),
     /** From 0 to 1: the dark closing in from the edges and the colour draining, in an uneasy moment. */
@@ -125,11 +128,15 @@ const softFocus = (
     return blur.div(8);
 };
 
-/** The place's tint and shade, the green of being underwater, and the vignette and greying of dread. */
+/** The richness of the hour, the place's tint and shade, the green of being underwater, and the vignette and greying of dread. */
 const placeLook = (colour: Node<'vec3'>, settings: GradeUniforms, fromCentre: Node<'vec2'>): void => {
-    const { tint, shade, underwater, dread } = settings;
+    const { tint, shade, vivid, underwater, dread } = settings;
+    // Deeper as well as stronger, or an evening's reds only come out paler. Its shadows are its own, not the place's.
+    const rich = mix(vec3(dot(colour, lumaWeights)), colour, vivid.add(1));
+    colour.assign(pow(max(rich, 0), vec3(vivid.mul(0.35).add(1))));
     colour.mulAssign(tint);
-    colour.mulAssign(mix(shade, vec3(1), smoothstep(0.1, 0.9, dot(colour, lumaWeights))));
+    const keepsShade = mix(shade, vec3(1), clamp(vivid.mul(1.4), 0, 0.85));
+    colour.mulAssign(mix(keepsShade, vec3(1), smoothstep(0.1, 0.9, dot(colour, lumaWeights))));
     colour.assign(mix(colour, colour.mul(vec3(0.35, 0.75, 0.85)).add(vec3(0, 0.05, 0.07)), underwater));
     const vignette = smoothstep(
         float(0.9).sub(dread.mul(0.3)),
