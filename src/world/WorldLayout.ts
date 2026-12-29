@@ -3865,7 +3865,8 @@ export class WorldLayout {
      * The levels a built `room` lying `rooms` rooms from `chunk` may have to meet the shore there, where every bay has the one sea:
      * beside it at the back of the beach or a storey over it, never under the water, and a climb off that for each room
      * further in. A deep place comes up to a beach too, the one mouth it has at the foot of the land, but to no cliff,
-     * nor where the ways over the clouds look down on it.
+     * nor where the ways over the clouds look down on it. Only the metro does there as well: a district of it may be all that a
+     * bay has behind it, and would leave nobody a way down to the sand.
      * Undefined where no shore is to be met.
      */
     private shorePull(
@@ -3877,7 +3878,8 @@ export class WorldLayout {
         if (!this.landForm || !this.isSea(chunk)) return undefined;
 
         const end = this.landsEndBy(chunk);
-        if (deepPlaces.includes(zone) && (end !== 'beach' || this.isUnderSky(room))) return undefined;
+        if (deepPlaces.includes(zone) && (end !== 'beach' || (zone !== 'metro' && this.isUnderSky(room))))
+            return undefined;
 
         const { maximumRise, storey } = elevationConfig;
         const shore = Math.round((this.seaLevelBy(chunk) + backshoreOf(end)) / storey) * storey;

@@ -323,7 +323,7 @@ export const tunnelArchetypes = {
         },
         1,
     ),
-    metroPassage: tunnel(
+    metroPassage: tightTunnel(
         'metro',
         'Tiled passage',
         {
