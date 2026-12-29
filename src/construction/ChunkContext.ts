@@ -1862,6 +1862,7 @@ export class ChunkContext {
             elevation,
             ...(this.info.seaLevel === undefined ? {} : { seaLevel: this.info.seaLevel }),
             ground: (position) => worldGroundHeight(terrain, position),
+            ...(terrain.flood ? { mirrorLevel: elevation + terrain.flood.surface } : {}),
             ...(standingWater ? { standingWater } : {}),
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],

@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, downhill
+
+This applies to dreams with a metro in them, where you have not been yet.
+
+- Some of the abandoned tunnels go down now. It is so gradual that you may not notice until the rails are under water. Then they go up again, on the far side, if you keep walking.
+- There are no doors along the way. Nobody wanted to be the one to open them.
+- The water in the sewers and caves gets deep a little more slowly than it did. You will have longer to think about it.
+
 ## 29 December 2026, the water table
 
 This applies to dreams with a metro, sewers or caves in them, where you have not been yet.

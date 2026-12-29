@@ -16,7 +16,7 @@ import { type Flood, reliefSteps } from './terrain';
 const flooding = {
     /** How far in from a doorway the bed stays as it is there, and how far in it has come down all the way, in metres. */
     sill: 1.5,
-    slope: 5,
+    slope: 6,
     /** How far the shore wanders in from there, in metres, and how long each of its bays is. */
     shore: 1.8,
     bay: 1.7,
@@ -44,8 +44,13 @@ const openingsOf = (info: ChunkInfo, flood: number): { from: Vec2; to: Vec2; dep
 /** The water of each place that floods: near black in tunnels and caves, and worse in the sewers. */
 const waterOf = ({ record }: ChunkInfo): MaterialKey => (record.zone === 'sewer' ? 'floodedSewage' : 'blackFlood');
 
-/** The flood in a room whose record has one, or undefined for a dry room. */
+/** Whether a room stands in dark water, over a bed of its own or in a tunnel that dips. */
+export const isFlooded = ({ record, waterline }: ChunkInfo): boolean => !!record.flood || waterline !== undefined;
+
+/** The flood in a room whose record has one, or that dips under one, or undefined for a dry room. */
 export const floodOf = (info: ChunkInfo, size: number): Flood | undefined => {
+    if (info.waterline !== undefined) return { surface: info.waterline, water: waterOf(info) };
+
     const { flood } = info.record;
     if (!flood) return undefined;
 

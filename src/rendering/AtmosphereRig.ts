@@ -1,4 +1,4 @@
-import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
+import { type Camera, DirectionalLight, type Object3D, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { casterLayer, mirrorLayer, reflectiveLayer } from '../construction/buildChunk';
 import type { SharedUniforms } from '../materials/sharedUniforms';
@@ -77,6 +77,9 @@ export class AtmosphereRig {
     /** Whether the shadow box or what casts into it has moved since the sun's shadows were last drawn. */
     private shadowStale = true;
 
+    /** The sky as it is drawn, round the whole scene. */
+    readonly sky: Object3D;
+
     constructor(
         scene: Scene,
         private readonly renderer: WebGPURenderer,
@@ -89,7 +92,7 @@ export class AtmosphereRig {
         private readonly clock: DayClock,
     ) {
         this.map = new AtmosphereMap(shared, world, landAt);
-        new SkyDome(scene, shared, skyLayer);
+        this.sky = new SkyDome(scene, shared, skyLayer).mesh;
         scene.background = null;
         scene.environmentIntensity = 1;
         this.sun.castShadow = true;

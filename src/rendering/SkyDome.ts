@@ -507,7 +507,7 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
  * it. It is drawn after every solid surface, just inside the far plane, so only the pixels it shows in pay for it.
  */
 export class SkyDome {
-    private readonly mesh: Mesh<SphereGeometry, MeshBasicNodeMaterial>;
+    readonly mesh: Mesh<SphereGeometry, MeshBasicNodeMaterial>;
 
     /** `layer` keeps the dome out of passes that take it for a solid surface, such as ambient occlusion. */
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {

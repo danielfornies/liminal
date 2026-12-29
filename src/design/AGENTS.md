@@ -41,6 +41,7 @@ the save, physics, doors and unease.
 | `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
+| `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -262,6 +263,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **Dark water has come up in the lowest places** (`floods.ts`): a stretch of a line given up, a few rooms of sewer or a few
     caves lie under black water to wade through, waist deep at the most. How deep a room is flooded stays in its record
     (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
+  - **Most of the water in the metro lies in a dip** (`dips.ts`): on a stretch of a given-up line, up to five tunnels between two
+    stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
+    stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
+    so no room of it ever meets the next at another height.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.

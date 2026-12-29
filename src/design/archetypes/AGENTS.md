@@ -436,7 +436,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     tunnel nor the platform climbs, but for a few (`keepsToLine`).
   - **A floor given up is lived in, not wrecked** (`isGivenUp`): rusted rings, a barricade, a camp round a fire, roots through
     the lining, and light from what glows on its own. A whole floor is so, or none of it.
-  - **A tunnel given up may stand in black water** (`design/floods.ts`), its track running on down under it. No camp or barricade is
+  - **A tunnel given up may stand in black water**, its track running on down under it: whole, down a long slope and up again
+    (`design/dips.ts`), or with only its floor lowered (`design/floods.ts`). `isFlooded` tells either. No camp or barricade is
     left there, only roots.
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
     walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways, parted where a way out opens behind

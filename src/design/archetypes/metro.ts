@@ -6,6 +6,7 @@ import { rememberedField } from '../../construction/elements/sweep';
 import { buildTunnel, type Tunnel } from '../../construction/elements/tunnel';
 import { runAlong, spotsOnLining } from '../../construction/elements/tunnelFittings';
 import { type SectionShape, tunnelSection } from '../../construction/elements/tunnelSections';
+import { isFlooded } from '../../construction/flooding';
 import { addFirePit } from '../../construction/props/hellProps';
 import {
     addEscapeLamp,
@@ -226,7 +227,7 @@ const metroTunnel: Archetype = {
             // Nobody kept a fire in under the water, and what grows by its own light has the place to itself.
             leavings[
                 random.weighted(
-                    context.info.record.flood
+                    isFlooded(context.info)
                         ? { nothing: 1, roots: 3 }
                         : { nothing: 3.4, barricade: 1.6, camp: 1.4, roots: 2 },
                 )

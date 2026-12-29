@@ -388,7 +388,9 @@ the room next door. The walls on the chunk's edges always stop it, and a line of
 where it closes at least half of the beam's width (`construction/beamWalls.ts`).
 
 The floor's mirror lies in one plane at a time: the floor of the chunk the player is in, even from a stair high
-over it (`App.followLevel`). It fades out of one plane before it fades into the next. **Whatever reads the mirror
+over it (`App.followLevel`). It fades out of one plane before it fades into the next. **In a room with dark water
+standing in it, the plane is the water's** (`mirrorLevel`), and the mirror reaches the length of a tunnel and leaves out the sky, which would
+show through every floor it cannot draw. **Whatever reads the mirror
 must be `reflective` in `MaterialLibrary.roleOf`**, glass floors too: the mirror's own camera leaves those out, as
 WebGPU refuses to draw a picture that reads itself.
 

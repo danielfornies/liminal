@@ -35,6 +35,7 @@ import { curatedWorld } from '../design/curated';
 import { isDarkHall } from '../design/darkHalls';
 import { hasLiftHeads, liftHeads } from '../design/deepLift';
 import { desertlandConfig } from '../design/desertland';
+import { dipConfig, layoutDips, metroDips, swellOfDip } from '../design/dips';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
@@ -198,6 +199,7 @@ import type { StatueMemory } from '../types/statue';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
+    type Dip,
     type EdgeKind,
     type EdgeShape,
     edgeKinds,
@@ -225,6 +227,7 @@ import {
 import { onlyWayBetween } from './onlyWay';
 import { pocketsOf } from './pockets';
 import { layoutSkyWalk, type SkyWalk } from './skyWalk';
+import { tunnelRunAt } from './tunnelRuns';
 import { type LockRoom, planVersion, type Rise, savedDream, type WayOut, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
 
@@ -1592,6 +1595,7 @@ export class WorldLayout {
         this.commit(coordinates);
         if (isNew && this.save.chunks[chunkKey(coordinates)].archetype === 'seaHatch') this.settleLock(coordinates);
         if (isNew) {
+            this.settleDips(coordinates);
             this.settleDeepLocks(coordinates);
             this.settleLifts(coordinates);
         }
@@ -1866,6 +1870,7 @@ export class WorldLayout {
             ...this.lockInfo(coordinates),
             ...this.slideInfo(coordinates),
             ...this.swellInfo(coordinates),
+            ...this.dipInfo(coordinates),
             ...this.landOver(coordinates, record.zone),
             ...(this.isBySea(coordinates) ? { bySea: true as const } : {}),
             worldSeed: this.seed,
@@ -4670,6 +4675,81 @@ export class WorldLayout {
             .filter((room) => this.isFoot(room) || byHallway.has(chunkKey(room)));
     }
 
+    /** The slope a tunnel goes down under dark water by, and how high that stands (`design/dips.ts`), where one does. */
+    private dipInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'swell' | 'waterline'> {
+        const dip = this.dipAt(coordinates);
+        if (!dip) return {};
+
+        const shapes = recordOf(sides, (side) => this.edge(edgeKey(coordinates, side)));
+        return { swell: swellOfDip(dip, shapes), waterline: dip.waterline };
+    }
+
+    /** Whether dark water stands in a room, over a bed of its own (`design/floods.ts`) or in a tunnel that dips. */
+    isFlooded(coordinates: ChunkCoordinates): boolean {
+        return this.chunk(coordinates).flood !== undefined || this.dipAt(coordinates) !== undefined;
+    }
+
+    /** How a room lies in a tunnel that dips: as its run was settled, or for one nobody has been near, as it would be. */
+    dipAt(coordinates: ChunkCoordinates): Dip | undefined {
+        const key = chunkKey(coordinates);
+        const settled = this.save.dips?.[key];
+        if (settled || this.isBuilt(coordinates)) return settled;
+
+        return this.memoised(() => this.ruledDips(coordinates)?.get(key));
+    }
+
+    /** Settles the whole run of tunnels a room just built is the first of, its ways too, so that every room of it meets the next. */
+    private settleDips(coordinates: ChunkCoordinates): void {
+        const key = chunkKey(coordinates);
+        if (this.save.dips?.[key]) return;
+
+        const dips = this.memoised(() => this.ruledDips(coordinates, coordinates));
+        if (!dips) return;
+
+        const edges = [...dips.keys()].flatMap((room) => sides.map((side) => edgeKey(chunkOfKey(room), side)));
+        for (const edge of edges) this.save.edges[edge] ??= this.edge(edge);
+        this.save.dips = { ...this.save.dips, ...Object.fromEntries(dips) };
+        this.dirty = true;
+    }
+
+    /** The dips of the run of tunnels a room is part of, by room, where it goes down under water; none of it built but `first`. */
+    private ruledDips(coordinates: ChunkCoordinates, first?: ChunkCoordinates): ReadonlyMap<string, Dip> | undefined {
+        if (this.plan || this.overrides.zone || this.chunk(coordinates).archetype !== dipConfig.room) return undefined;
+
+        const isFirst = (room: ChunkCoordinates) => first !== undefined && chunkKey(room) === chunkKey(first);
+        const run = tunnelRunAt(
+            {
+                throughOf: (room) => (this.isBuilt(room) && !isFirst(room) ? undefined : this.throughOf(room)),
+                runsOn: (room, side) => this.edge(edgeKey(room, side)).kind !== 'door',
+            },
+            coordinates,
+        );
+        if (!run) return undefined;
+
+        const [{ room }] = run;
+        if (!run.every(({ room: each }) => metroDips(this.seed, each))) return undefined;
+
+        const dips = layoutDips(
+            run.map(({ ways }) => ways),
+            hashUnit(this.seed, 'dip depth', room.x, room.z),
+        );
+        return new Map(run.map(({ room: each }, index) => [chunkKey(each), dips[index]]));
+    }
+
+    /** The two sides a level tunnel opens by, if it has one way through it and may go down under water. */
+    private throughOf(coordinates: ChunkCoordinates): [Side, Side] | undefined {
+        const { archetype, deadEnd, flood } = this.chunk(coordinates);
+        if (archetype !== dipConfig.room || deadEnd || flood || this.save.dips?.[chunkKey(coordinates)])
+            return undefined;
+
+        const ways = sides.filter((side) => this.edge(edgeKey(coordinates, side)).kind !== 'wall');
+        const [into, out] = ways;
+        const isLevel = ways.every(
+            (side) => this.elevation(neighborOf(coordinates, side)) === this.elevation(coordinates),
+        );
+        return ways.length === 2 && isLevel ? [into, out] : undefined;
+    }
+
     /** Whether whatever is open to the sky lies on the ground, and the deep places under it. */
     private get keepsLevels(): boolean {
         return this.journey !== undefined && keepsLevels(this.journeyEdition);
@@ -4983,6 +5063,8 @@ export class WorldLayout {
         const way = this.elevation(a) === this.elevation(b) ? metroWay(this.seed, [a, b]) : undefined;
         if (!way) return undefined;
         if (way === 'through') return { kind: 'open' };
+        // Nobody cut a door into a tunnel under water.
+        if (way === 'tunnel' && metroDips(this.seed, a)) return { kind: 'wall' };
 
         return this.shapeEdge(random.weighted(metroLineConfig.beside[way]), random);
     }
