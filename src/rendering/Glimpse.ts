@@ -1,8 +1,5 @@
 import {
-    BufferGeometry,
     CapsuleGeometry,
-    DoubleSide,
-    Float32BufferAttribute,
     Group,
     Mesh,
     MeshBasicMaterial,
@@ -11,7 +8,6 @@ import {
     SphereGeometry,
     Vector3,
 } from 'three';
-import { type WolfEyePart, wolfEyeParts, wolfEyeTriangles } from '../construction/props/wolfEyes';
 import type { Vec3 } from '../types/geometry';
 
 /** How the figure comes and goes: looked at within `seen` radians, come within `near` metres, or after `seconds`. */
@@ -21,8 +17,6 @@ const glimpseConfig = { seen: 0.26, near: 4, seconds: 3.5 } as const;
 export type GlimpsedShape = 'person' | 'wolf';
 
 /** A wolf side on or facing, in as few shapes as its outline needs, looking to +z. */
-const burns = { heart: 0xff8a3c, embers: 0xe02412, rim: 0x6e0f0a } as const satisfies Record<WolfEyePart, number>;
-
 const wolfShape = (dark: MeshBasicMaterial): Group => {
     const wolf = new Group();
     const limb = (from: Vec3, to: Vec3, radius: number) => {
@@ -40,21 +34,6 @@ const wolfShape = (dark: MeshBasicMaterial): Group => {
         limb([x, 0.56, 0.24], [x, 0.04, 0.27], 0.035);
         limb([x, 0.56, -0.36], [x, 0.04, -0.42], 0.038);
         limb([x * 0.7, 0.9, 0.5], [x * 0.85, 1.01, 0.49], 0.018);
-    }
-    const triangles = wolfEyeTriangles();
-    for (const part of wolfEyeParts) {
-        const lit = new MeshBasicMaterial({ color: burns[part], side: DoubleSide });
-        const shape = new BufferGeometry().setAttribute(
-            'position',
-            new Float32BufferAttribute(triangles[part].flat(2), 3),
-        );
-        for (const side of [-1, 1]) {
-            const eye = new Mesh(shape, lit);
-            eye.position.set(side * 0.036, 0.885, 0.626);
-            eye.rotation.y = side * 0.4;
-            eye.scale.set(side, 1, 1);
-            wolf.add(eye);
-        }
     }
     return wolf;
 };
