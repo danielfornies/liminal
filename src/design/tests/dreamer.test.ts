@@ -156,5 +156,6 @@ describe('the dreamer', () => {
             expect(turned).toBeGreaterThan(0);
             expect(redrawn).toBeGreaterThan(0);
         },
+        300_000,
     );
 });

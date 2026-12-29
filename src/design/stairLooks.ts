@@ -181,6 +181,12 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('open', 'grating', bars('metalRust'), { side: 'metalRust', trim: 'metalRust' }),
         made('gullied', 'sewerConcrete', parapet('sewerBrick', 0.9), { side: 'sewerBrick', trim: 'metalRust', raked }),
     ],
+    metro: [
+        made('combed', 'metroPaving', railing('metalPaint'), { side: 'grimeConcrete', trim: 'metalPaint' }),
+        made('open', 'grating', bars('metalDark'), { side: 'metalDark', trim: 'metalDark' }),
+        made('block', 'grimeConcrete', parapet('metroTile', 0.95), { side: 'metroTile', trim: 'metalDark', raked }),
+        made('open', 'grating', railing('metalRust'), { side: 'metalRust', trim: 'metalRust' }),
+    ],
     cave: [
         made('dripped', 'caveRock', parapet('caveRock', 0.85), { trim: 'dripstone' }),
         made('hewn', 'caveRock', parapet('caveRock', 0.85)),

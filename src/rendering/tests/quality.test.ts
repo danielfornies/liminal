@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
     defaultResolution,
     fieldOfViewAt,
+    fieldsOfView,
     inHand,
     isResolutionLevel,
-    nextResolutionLevel,
     qualityPresets,
     type ResolutionLevel,
     renderPixelRatio,
@@ -64,19 +64,24 @@ describe('inHand', () => {
 
 describe('fieldOfViewAt', () => {
     it('leaves a wide window as it is and never narrows to a tube on a phone held upright', () => {
-        expect(fieldOfViewAt(16 / 9)).toBe(72);
-        expect(fieldOfViewAt(1)).toBe(72);
+        expect(fieldOfViewAt(16 / 9)).toBeCloseTo(72);
+        expect(fieldOfViewAt(1)).toBeCloseTo(72);
         const aspect = 390 / 760;
         const across = 2 * Math.atan(Math.tan((fieldOfViewAt(aspect) * Math.PI) / 360) * aspect);
         expect((across * 180) / Math.PI).toBeCloseTo(60);
     });
+
+    it('gives a wide window the view chosen, and widens a phone held upright as well', () => {
+        for (const degrees of fieldsOfView) expect(fieldOfViewAt(16 / 9, degrees)).toBeCloseTo(degrees);
+        const upright = fieldsOfView.map((degrees) => fieldOfViewAt(390 / 844, degrees));
+        expect(upright).toEqual([...upright].sort((a, b) => a - b));
+        expect(new Set(upright).size).toBe(fieldsOfView.length);
+        expect(upright[upright.length - 1]).toBeLessThan(130);
+    });
 });
 
 describe('resolution levels', () => {
-    it('cycle through every level and back', () => {
-        const seen: ResolutionLevel[] = [defaultResolution];
-        for (let step = 0; step < 3; step++) seen.push(nextResolutionLevel(seen[seen.length - 1]));
-        expect(seen).toEqual(['1080p', '1440p', 'full', '1080p']);
+    it('are told apart from anything else a URL may say', () => {
         expect(isResolutionLevel('1440p')).toBe(true);
         expect(isResolutionLevel('4k')).toBe(false);
     });

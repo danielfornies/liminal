@@ -743,4 +743,11 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     framePanelPale: 'bfc5c6',
     frameEnamel: 'a8a08a',
     screenPictures: '4c5256',
+    metroIron: '4d463c',
+    metroIronRust: '4e3728',
+    metroTile: 'cec4a4',
+    metroTileRed: '581e1b',
+    metroTileGreen: '203f34',
+    metroTileBlack: '5d594d',
+    metroPaving: '64615b',
 };

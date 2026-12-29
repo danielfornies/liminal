@@ -51,7 +51,8 @@ export type AnimatedGlow = {
 
 /** How a material's meshes take part in rendering. `air` is glowing air or fire, not a surface. */
 export type MaterialRole = {
-    castShadow: boolean;
+    castShadow: boolean | 'near';
+    /** Left out of the floor's mirror: what mirrors in it itself, or is too small to show there. */
     reflective: boolean;
     air: boolean;
     mirror: boolean;
@@ -289,7 +290,7 @@ export class MaterialLibrary {
             case 'standard':
                 return {
                     castShadow: spec.castShadow ?? true,
-                    reflective: !!spec.reflection,
+                    reflective: !!spec.reflection || !!spec.unmirrored,
                     air: false,
                     mirror: !!spec.mirror,
                 };

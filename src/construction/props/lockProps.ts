@@ -1,8 +1,9 @@
 import { Color, Vector3 } from 'three';
-import { lockHull, seaLockConfig, seaLockGauge, seaLockWarning } from '../../design/seaLock';
+import { lockCutaway, lockHull, lockRoof, seaLockConfig, seaLockGauge, seaLockWarning } from '../../design/seaLock';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { hash, SeededRandom } from '../../shared/random';
+import { smoothstep } from '../../shared/math';
+import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -415,9 +416,9 @@ const addGrowthWithin = ({ mesh }: ChunkContext): void => {
     }
 };
 
-/** The same thing on the outside of the drum, thicker, up out of the bed and over the top of it. */
+/** The same thing on the outside of the drum, thicker, up out of the bed where the bank leaves it bare and over the top of it. */
 const addGrowthOver = ({ mesh, random }: ChunkContext): void => {
-    const thickest = random.range(-outer + 0.4, outer - 1);
+    const thickest = random.range(0.2, outer - 1);
     for (let swelling = 0; swelling < 12; swelling++) {
         const up = random.range(0, 1) ** 1.5 * 2.6;
         const size = (1 - up / 3.6) * random.range(0.16, 0.34);
@@ -549,14 +550,13 @@ export const addGuideLights = (context: ChunkContext, stakes: readonly Vec2[], i
     }
 };
 
-/** Bullseye lamps let into the drum's sides, one at each end of either, small and yellow in the murk. */
+/** A bullseye lamp let into each of the drum's sides, by the end that stands clear of the bed, small and yellow in the murk. */
 const addBullseyes = ({ mesh }: ChunkContext): void => {
-    for (const side of [-1, 1])
-        for (const z of [-1.7, 1.7]) {
-            const out = (reach: number): Vec3 => [side * reach, drum.middle, z];
-            mesh.tube('seaRust', out(drum.radius - 0.05), out(drum.radius + 0.09), 0.17, 16, true);
-            mesh.tube('lanternGlow', out(drum.radius + 0.08), out(drum.radius + 0.1), 0.115, 14, true);
-        }
+    for (const side of [-1, 1]) {
+        const out = (reach: number): Vec3 => [side * reach, drum.middle, 1.7];
+        mesh.tube('seaRust', out(drum.radius - 0.05), out(drum.radius + 0.09), 0.17, 16, true);
+        mesh.tube('lanternGlow', out(drum.radius + 0.08), out(drum.radius + 0.1), 0.115, 14, true);
+    }
 };
 
 /** What stops a body: the walls of the drum, and its ends either side of their doorways. */
@@ -564,7 +564,7 @@ const addColliders = (context: ChunkContext, end: LockEnd): void => {
     // Lamps are shut in by walls in plan alone, whatever roof is over them, and out in the open water their glow would
     // stand over the drum in columns. There its walls stop a body and no light.
     const stop = (rect: Rect) =>
-        end === 'sea' ? context.addBoxCollider(rect, { bottom: -1, top: 1.9 }) : context.addWallCollider(rect);
+        end === 'sea' ? context.addBoxCollider(rect, { bottom: -1, top: 2.6 }) : context.addWallCollider(rect);
     const between = (one: number, other: number): Vec2 => [Math.min(one, other), Math.max(one, other)];
     for (const side of [-1, 1]) {
         const [x0, x1] = between(side * wide, side * drum.radius);
@@ -582,13 +582,99 @@ const addColliders = (context: ChunkContext, end: LockEnd): void => {
     }
 };
 
+/**
+ * The bank over the lock at the bottom of the sea, for whoever walks over it, and the ground cut away where it would lie in the
+ * chamber. What stops a body under the top of each part is as wide and as high as the floor on it, so nobody ever sinks through
+ * into the lock.
+ */
+const addRoof = (context: ChunkContext): void => {
+    const { half: across, bottom, parts } = lockRoof;
+    for (const { from, to, top } of parts) {
+        const rect = { x0: -across, x1: across, z0: from, z1: to };
+        context.addBoxCollider(rect, { bottom, top });
+        context.addFloorRegion(rect, top);
+    }
+    const { half: cut, from, to } = lockCutaway;
+    context.floorHoles.push(context.mesh.toChunkRect({ x0: -cut, x1: cut, z0: from, z1: to }));
+};
+
+/** How the rock round the dry end of a lock is cut, in metres: how far it stands proud and hollow, and how near the drum it comes. */
+const rockRound = { along: -1.95, proud: 0.38, rough: 0.12, rim: drum.radius - 0.06, rings: 8, spokes: 56 } as const;
+
+/**
+ * The rock the dry end of a lock is let into, with nothing of it showing but its door: a rough face over `x` and `y`, both from
+ * the middle of the lock's floor, and the iron collar where the drum comes out of it.
+ */
+export const addRockRound = (
+    context: ChunkContext,
+    { position, turns, elevation }: { position: Vec2; turns: QuarterTurns; elevation: number },
+    { x: [x0, x1], y: [y0, y1] }: { x: Vec2; y: Vec2 },
+): void =>
+    context.withFrame({ position, turns, elevation, decay: 'whole' }, () => {
+        const { mesh } = context;
+        const { along, proud, rough, rim, rings, spokes } = rockRound;
+        const { middle } = drum;
+        const seed = hash('lock rock', context.info.worldSeed);
+        const faceAt = ([x, y]: Vec2): number => {
+            const eased = smoothstep(rim, rim + 0.7, Math.hypot(x, y - middle));
+            return (
+                along -
+                eased * (valueNoise(x * 0.8, y * 0.8, seed) * proud + valueNoise(x * 2.6, y * 2.6, seed + 1) * rough)
+            );
+        };
+        const normalAt = ([x, y]: Vec2): Vec3 => {
+            const step = 0.06;
+            const [dx, dy] = [
+                (faceAt([x + step, y]) - faceAt([x - step, y])) / (step * 2),
+                (faceAt([x, y + step]) - faceAt([x, y - step])) / (step * 2),
+            ];
+            const long = Math.hypot(dx, dy, 1);
+            return [dx / long, dy / long, -1 / long];
+        };
+        const cornerAngles = [x0, x1].flatMap((x) => [y0, y1].map((y) => Math.atan2(y - middle, x)));
+        const angles = [
+            ...Array.from({ length: spokes }, (_, spoke) => (spoke / spokes) * Math.PI * 2 - Math.PI + 0.01),
+            ...cornerAngles,
+        ].sort((a, b) => a - b);
+        const spokeAt = (angle: number): Vec2[] => {
+            const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+            const reach = Math.min(
+                Math.abs(dx) < 1e-6 ? Number.POSITIVE_INFINITY : (dx > 0 ? x1 : x0) / dx,
+                Math.abs(dy) < 1e-6 ? Number.POSITIVE_INFINITY : ((dy > 0 ? y1 : y0) - middle) / dy,
+            );
+            return Array.from({ length: rings + 1 }, (_, ring): Vec2 => {
+                const out = rim + (reach - rim) * (ring / rings) ** 1.3;
+                return [dx * out, middle + dy * out];
+            });
+        };
+        const lines = angles.map(spokeAt);
+        const point = (at: Vec2): Vec3 => [at[0], at[1], faceAt(at)];
+        for (const [index, line] of lines.entries()) {
+            const next = lines[(index + 1) % lines.length];
+            for (let ring = 0; ring < rings; ring++) {
+                const [a, b, c, d] = [line[ring], line[ring + 1], next[ring + 1], next[ring]];
+                for (const corners of [
+                    [a, b, c],
+                    [a, c, d],
+                ] as const)
+                    mesh.smoothTriangle(
+                        'abyssRock',
+                        [point(corners[0]), point(corners[1]), point(corners[2])],
+                        [normalAt(corners[0]), normalAt(corners[1]), normalAt(corners[2])],
+                        [0, 0, -1],
+                    );
+            }
+        }
+        mesh.torus(frame, [0, middle, along - 0.03], drum.radius + 0.05, 0.1, { axis: 'z' });
+    });
+
 /** How much room the lock takes up, along x and z, its doors standing open. */
 export const lockSize: Vec2 = [drum.radius * 2, outer * 2];
 
 /**
  * Sets a lock down with its middle at `position`, its way out to sea `turns` quarter turns from +z. Inside, both ends are
- * alike to the last bolt. At the sea's its door out stands open and the other never opens; at the dry one it is the other
- * way about. `into` is the kind of place it lets out into.
+ * alike to the last bolt. At the sea's its door out stands open, and the other never opens and lies buried under the bed; at the
+ * dry one it is the other way about. `into` is the kind of place it lets out into.
  */
 export const addSeaLock = (
     context: ChunkContext,
@@ -614,6 +700,7 @@ export const addSeaLock = (
         context.addRefuge({ x0: -wide, x1: wide, z0: -outer, z1: outer }, height, doors[end]);
         context.setLock({ end, middle: [0, 0, 0], turns, doors });
         if (end === 'sea') {
+            addRoof(context);
             addBeacon(context, into);
             addBullseyes(context);
             addGrowthOver(context);

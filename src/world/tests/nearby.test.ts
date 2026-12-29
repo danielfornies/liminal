@@ -1,5 +1,5 @@
 import { Group, Mesh } from 'three';
-import { showNearby } from '../nearby';
+import { leafShadowReach, shadeNearby, showNearby } from '../nearby';
 
 describe('what shows only from near by', () => {
     const group = new Group();
@@ -16,5 +16,25 @@ describe('what shows only from near by', () => {
         expect(shownFrom(0)).toEqual([false, true]);
         expect(shownFrom(-10)).toEqual([false, false]);
         expect(shownFrom(39)).toEqual([true, true]);
+    });
+});
+
+describe('the shadows of leaves', () => {
+    const { from, until } = leafShadowReach;
+
+    test('come with a chunk drawing near and go with it, and stay as they are between the two', () => {
+        const leaves = new Mesh();
+        const chunk = { group: new Group(), nearCasters: [leaves] };
+        const steps = [until + 1, from + 1, from - 1, from + 1, until + 1].map((metres) => {
+            const hasChanged = shadeNearby([chunk], [-metres, 8]);
+            return [leaves.castShadow, hasChanged];
+        });
+        expect(steps).toEqual([
+            [false, false],
+            [false, false],
+            [true, true],
+            [true, false],
+            [false, true],
+        ]);
     });
 });

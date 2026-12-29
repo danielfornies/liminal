@@ -110,6 +110,7 @@ import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { type LandForm, seaLevelOf } from '../design/landForm';
 import { isOneHall } from '../design/longAisles';
 import { metOdds } from '../design/meetings';
+import { keepsToLine, metroLineConfig, metroWay } from '../design/metroLines';
 import {
     bayMood,
     dreamtWingMood,
@@ -3957,7 +3958,8 @@ export class WorldLayout {
      * The levels a built `room` lying `rooms` rooms from `chunk` may have to meet the shore there, where every bay has the one sea:
      * beside it at the back of the beach or a storey over it, never under the water, and a climb off that for each room
      * further in. A deep place comes up to a beach too, the one mouth it has at the foot of the land, but to no cliff,
-     * nor where the ways over the clouds look down on it.
+     * nor where the ways over the clouds look down on it. Only the metro does there as well: a district of it may be all that a
+     * bay has behind it, and would leave nobody a way down to the sand.
      * Undefined where no shore is to be met.
      */
     private shorePull(
@@ -3969,7 +3971,8 @@ export class WorldLayout {
         if (!this.landForm || !this.isSea(chunk)) return undefined;
 
         const end = this.landsEndBy(chunk);
-        if (deepPlaces.includes(zone) && (end !== 'beach' || this.isUnderSky(room))) return undefined;
+        if (deepPlaces.includes(zone) && (end !== 'beach' || (zone !== 'metro' && this.isUnderSky(room))))
+            return undefined;
 
         const { maximumRise, storey } = elevationConfig;
         const shore = Math.round((this.seaLevelBy(chunk) + backshoreOf(end)) / storey) * storey;
@@ -4731,6 +4734,7 @@ export class WorldLayout {
             if (this.sealed(edgeKey(coordinates, side))) return false;
             if (this.laned && isSkyway(zone) && !this.laneCrossing(coordinates, neighbor)) return false;
             if (backOntoBlock(this.seed, [zone, this.zoneOf(neighbor)], [coordinates, neighbor])) return false;
+            if (zone === 'metro' && this.zoneOf(neighbor) === zone && keepsToLine(this.seed, coordinates)) return false;
             if (isLand(this.zoneOf(neighbor))) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
                 const rise = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]) - elevation;
@@ -4803,12 +4807,13 @@ export class WorldLayout {
 
     /**
      * An edge within a run of a hotel's corridors or lobbies (`design/hotelRuns.ts`), or within a hall of the mainframe
-     * (`design/longAisles.ts`), or undefined for any other.
+     * (`design/longAisles.ts`), or along a line of the metro, or undefined for any other.
      */
     private runEdge(chunks: [ChunkCoordinates, ChunkCoordinates], random: SeededRandom): EdgeShape | undefined {
         if (chunks.some((chunk) => this.isExit(chunk))) return undefined;
         if (chunks.every((chunk) => this.chunk(chunk).zone === 'mainframe'))
             return isOneHall(this.seed, chunks) ? { kind: 'open' } : undefined;
+        if (chunks.every((chunk) => this.chunk(chunk).zone === 'metro')) return this.metroEdge(chunks, random);
         if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel')) return undefined;
 
         const way = hotelRunWay(this.seed, chunks);
@@ -4817,6 +4822,18 @@ export class WorldLayout {
         if (way === 'through') return this.shapeEdge('wide', random, hotelRunConfig.wayWidth, true);
 
         return this.shapeEdge(random.weighted(hotelRunConfig.beside), random);
+    }
+
+    /**
+     * An edge between two rooms of one floor of the metro (`design/metroLines.ts`): nothing where a line runs on through it, a door
+     * out of the side of a tunnel or a wall. Undefined where the floors differ, or the two lie apart.
+     */
+    private metroEdge([a, b]: [ChunkCoordinates, ChunkCoordinates], random: SeededRandom): EdgeShape | undefined {
+        const way = this.elevation(a) === this.elevation(b) ? metroWay(this.seed, [a, b]) : undefined;
+        if (!way) return undefined;
+        if (way === 'through') return { kind: 'open' };
+
+        return this.shapeEdge(random.weighted(metroLineConfig.beside[way]), random);
     }
 
     /**

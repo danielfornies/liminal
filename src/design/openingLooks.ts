@@ -42,6 +42,7 @@ const openings = {
     parking: { style: 'steel', casing: 'paintYellow', frames: ['metalPaint', 'paintYellow'] },
     megablock: { style: 'steel', casing: 'metalDark', frames: ['metalDark'] },
     sewer: { style: 'reveal', casing: 'sewerBrick', frames: ['sewerBrick'] },
+    metro: { style: 'steel', casing: 'metroIron', frames: ['metalDark', 'paintCream'] },
     hotel: { style: 'architrave', casing: 'woodPanel', frames: ['woodPanel', 'doorFrame'] },
     palace: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame', 'gold'] },
     cathedral: { style: 'stone', casing: 'gothicStone', frames: ['gothicStone'] },

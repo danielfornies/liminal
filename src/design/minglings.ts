@@ -278,6 +278,16 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         dado,
         left('oilDrum', 'rubble'),
     ],
+    // Soot off the rails, tickets, and tiles off the walls.
+    metro: [
+        { by: 'tracks', print: 'inkBlack', odds: 1.2 },
+        tiles,
+        dado,
+        { by: 'papers', papers: townPapers, odds: 0.8 },
+        { by: 'puddles', odds: 0.6 },
+        left('crates', 'serviceDrum'),
+        dropped('papers', 'takeawayCup', 'can'),
+    ],
     field: [
         drifted('grass'),
         { by: 'tufts', tuft: 'grassTuft', odds: 1.4 },

@@ -1,0 +1,108 @@
+import { type MaterialSpec, recipe } from '../materialSpec';
+import { ironRingTexture } from '../textures/metroTextures';
+import { grout, hex, plain, swatches, tiles } from './helpers';
+
+const textures = {
+    metroIron: recipe(() => ironRingTexture({ seed: 12301, color: hex('#5a554b'), rust: hex('#5c3f2a'), rusted: 0.3 })),
+    metroIronRust: recipe(() =>
+        ironRingTexture({ seed: 12302, color: hex('#3d3a34'), rust: hex('#6a3d22'), rusted: 0.85 }),
+    ),
+    metroTile: tiles({
+        seed: 12303,
+        size: 512,
+        columns: 5,
+        rows: 10,
+        staggered: true,
+        swatches: swatches(['#d9cfae', 6], ['#d2c6a2', 4], ['#e0d7ba', 2], ['#c4b68f', 1]),
+        groutWidth: 0.05,
+        bevelWidth: 0.06,
+        grout: grout('#6b6350', 0.85),
+        roughnessRange: [0.08, 0.3],
+        grime: 0.45,
+    }),
+    metroTileRed: tiles({
+        seed: 12304,
+        size: 512,
+        columns: 5,
+        rows: 10,
+        staggered: true,
+        swatches: swatches(['#5e1f1c', 5], ['#521a19', 4], ['#6b2621', 2], ['#431615', 1]),
+        groutWidth: 0.05,
+        bevelWidth: 0.06,
+        grout: grout('#2b1c18', 0.85),
+        roughnessRange: [0.06, 0.25],
+        grime: 0.4,
+    }),
+    metroTileGreen: tiles({
+        seed: 12305,
+        size: 512,
+        columns: 5,
+        rows: 10,
+        staggered: true,
+        swatches: swatches(['#23463a', 5], ['#1d3c32', 4], ['#2c5345', 2], ['#183229', 1]),
+        groutWidth: 0.05,
+        bevelWidth: 0.06,
+        grout: grout('#1a2420', 0.85),
+        roughnessRange: [0.06, 0.25],
+        grime: 0.4,
+    }),
+    metroTileBlack: tiles({
+        seed: 12306,
+        size: 512,
+        columns: 5,
+        rows: 10,
+        staggered: true,
+        swatches: swatches(['#6e6a5c', 5], ['#5d594c', 4], ['#7c7767', 2], ['#3f3b32', 2]),
+        groutWidth: 0.06,
+        bevelWidth: 0.07,
+        grout: grout('#1b1914', 0.9),
+        roughnessRange: [0.2, 0.6],
+        grime: 1,
+    }),
+    metroPaving: tiles({
+        seed: 12307,
+        size: 512,
+        columns: 4,
+        rows: 4,
+        swatches: swatches(['#6c6962', 5], ['#64615b', 4], ['#74716a', 2]),
+        groutWidth: 0.018,
+        bevelWidth: 0.012,
+        grout: grout('#34322e', 0.9),
+        roughnessRange: [0.45, 0.75],
+        grime: 0.75,
+    }),
+};
+
+/** The metro: cast iron rings, glazed tile that was meant to be cheerful, and paving worn by everyone who is not there. */
+export const metroMaterials = {
+    /** The lining of a running tunnel, its rings going round it. One repeat is two rings along and a panel round. */
+    metroIron: { kind: 'standard', textures: textures.metroIron, repeatMeters: [1.1, 1.1], normalScale: 1.3 },
+    metroIronRust: { kind: 'standard', textures: textures.metroIronRust, repeatMeters: [1.1, 1.1], normalScale: 1.3 },
+    metroTile: { kind: 'standard', textures: textures.metroTile, repeatMeters: [0.76, 0.76], normalScale: 0.7 },
+    metroTileRed: { kind: 'standard', textures: textures.metroTileRed, repeatMeters: [0.76, 0.76], normalScale: 0.7 },
+    metroTileGreen: {
+        kind: 'standard',
+        textures: textures.metroTileGreen,
+        repeatMeters: [0.76, 0.76],
+        normalScale: 0.7,
+    },
+    /** The cream tile of a station nobody has washed since it was shut. */
+    metroTileBlack: {
+        kind: 'standard',
+        textures: textures.metroTileBlack,
+        repeatMeters: [0.76, 0.76],
+        normalScale: 0.9,
+    },
+    metroPaving: {
+        kind: 'standard',
+        textures: textures.metroPaving,
+        repeatMeters: [2.4, 2.4],
+        patches: { cover: 0.08, meters: 1.1, amount: 0.3 },
+        reflection: { intensity: 0.35 },
+        footstep: 'concrete',
+    },
+    /** The head of a rail, kept bright by trains that must still come. */
+    railBright: plain('#9a958b', 0.28, 0.9),
+    /** The white line along the edge of a platform. */
+    platformEdge: { ...plain('#cfcabb', 0.6), footstep: 'concrete' },
+} as const satisfies Record<string, MaterialSpec>;

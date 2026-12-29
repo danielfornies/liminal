@@ -42,6 +42,7 @@ const ceilingPlants: Partial<Record<ZoneId, CeilingPlantStyle>> = {
     furnitureStore: { chance: 0.35, most: 2, kinds: { roundDuct: 2, cableTray: 2, sprinklers: 2 } },
     club: { chance: 0.35, most: 2, kinds: { roundDuct: 2, cableTray: 1, wiring: 2 } },
     sewer: { chance: 0.4, most: 2, kinds: { roundDuct: 0.5, cableTray: 1, pipes: 3, wiring: 2 } },
+    metro: { chance: 0.45, most: 2, kinds: { roundDuct: 1.5, cableTray: 2, pipes: 1, conduits: 2, wiring: 1 } },
     fairHall: { chance: 0.25, most: 1, kinds: { duct: 2, cableTray: 1 } },
 };
 

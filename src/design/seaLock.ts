@@ -1,3 +1,4 @@
+import { smoothstep } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { ZoneId } from '../types/world';
 
@@ -42,8 +43,44 @@ export const lockHull = (steps = 6): Vec2[] => {
     return [[half[0], 0], ...bent];
 };
 
+/**
+ * The bed heaped over the lock at the bottom of the sea, from its middle back, so that the door it lets out by is under the
+ * ground and only its way in stands clear. In metres, in the chamber's own frame.
+ */
+const lockBank = {
+    /** How high it lies over the back of the drum. */
+    crest: 3.55,
+    /** Along the lock: where it has all come down before the way in, where it lies whole, and where it falls away behind and is gone. */
+    front: [2.15, -1.1],
+    behind: [-2.9, -7.3],
+    /** To either side: how far out it lies whole, and where it is gone. */
+    aside: [1.1, 5.4],
+} as const;
+
+/** How high the bed is heaped at a point round the lock. */
+export const bankOverLock = ([x, z]: Vec2): number => {
+    const { crest, front, behind, aside } = lockBank;
+    return crest * smoothstep(...front, z) * (1 - smoothstep(...behind, z)) * (1 - smoothstep(...aside, Math.abs(x)));
+};
+
+/**
+ * What a body walks on over the lock, `half` as wide: the top of the bank, and before it the bare top of the drum. Each reaches
+ * from one end to the other along the lock, at `top`, and is solid down to `bottom`.
+ */
+export const lockRoof = {
+    half: 1.6,
+    bottom: 2.5,
+    parts: [
+        { from: -2.6, to: -0.6, top: 3.52 },
+        { from: -0.6, to: 2.55, top: 3.34 },
+    ],
+} as const;
+
+/** Along the lock, where the bank has sunk under the drum's skin and its ground is cut away, or it would lie in the chamber. */
+export const lockCutaway = { half: 1.6, from: 0, to: 2.2 } as const;
+
 /** The places so far down that a door in them may let out onto the bed of the sea, off the shore of somewhere else. */
-export const deepPlaces: readonly ZoneId[] = ['hell', 'cave', 'catacombs', 'sewer'];
+export const deepPlaces: readonly ZoneId[] = ['hell', 'cave', 'catacombs', 'sewer', 'metro'];
 
 /** How long each part of the way through takes, in seconds. */
 export const seaLockTiming = {

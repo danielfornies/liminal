@@ -91,6 +91,20 @@ describe('walking', () => {
     });
 });
 
+describe('running', () => {
+    test('gets a fresh body well ahead of a walk, in longer strides rather than hurried ones', () => {
+        const { intent, footsteps, play, pace } = walker();
+        intent.forward = 1;
+        play(1);
+        const walking = pace();
+        intent.running = true;
+        play(1);
+        const before = footsteps.length;
+        expect(pace()).toBeGreaterThan(walking * 1.7);
+        expect(footsteps.length - before).toBeLessThanOrEqual(3);
+    });
+});
+
 describe('running on and on', () => {
     test('slows the body, then stops it where it is for a few seconds, however hard it is asked to go on', () => {
         const { player, intent, footsteps, play, pace } = walker();

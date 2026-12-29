@@ -26,6 +26,7 @@ export const zoneIds = [
     'alley',
     'megablock',
     'sewer',
+    'metro',
     'amberHalls',
     'field',
     'downs',

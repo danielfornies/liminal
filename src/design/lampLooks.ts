@@ -42,6 +42,7 @@ const lamps = {
         bulb: { fitting: 'enamel', frame: 'metalPaint' },
     },
     sewer: { pendant: { fitting: 'cage', frame: 'metalRust' }, bulb: { fitting: 'cage', frame: 'metalRust' } },
+    metro: { pendant: { fitting: 'enamel', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     hotel: { pendant: { fitting: 'lantern', frame: 'brass' }, bulb: { fitting: 'lantern', frame: 'brass' } },
     palace: { pendant: { fitting: 'lantern', frame: 'gold' }, bulb: { fitting: 'lantern', frame: 'gold' } },
     cathedral: {

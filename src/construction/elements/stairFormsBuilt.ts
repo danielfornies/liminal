@@ -295,6 +295,22 @@ const workingForms = {
             onRiser(context, 'seepMoss', place, [x[0] - 0.03, x[1] + 0.03], [0, Math.abs(rise) - 0.02], 0.006);
         },
     },
+    /** An escalator's steps, cleats running up every tread and a yellow line along its edge, whether or not they ever moved. */
+    combed: {
+        body: 'solid',
+        step: (context, { half, trim, tread, rise }, place) => {
+            if (!place.marked) return;
+
+            onRiser(context, 'metalDark', place, [-half + 0.01, half - 0.01], [0.002, Math.abs(rise)], 0.008);
+            const wide = half * 2 - 0.12;
+            const cleats = Math.min(12, Math.round(wide / 0.13));
+            for (let cleat = 0; cleat < cleats; cleat++) {
+                const x = -half + 0.06 + ((cleat + 0.5) / cleats) * wide;
+                onTread(context, trim, place, [x - 0.028, x + 0.028], [0.06, tread - 0.01], 0.009);
+            }
+            onTread(context, 'paintYellow', place, [-half + 0.05, half - 0.05], [0.005, 0.045], 0.01);
+        },
+    },
     /** A chest of drawers under every step, each front with a finger's slot to pull it by. */
     drawers: {
         body: 'solid',

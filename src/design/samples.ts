@@ -318,6 +318,11 @@ export const sampleConfig = {
                 callsPerMinute: 1.4,
             },
             sewer: { beds: { torrent: 0.6 }, calls: { splash: 1, rats: 2 }, callsPerMinute: 0.8 },
+            metro: {
+                beds: { industry: 0.12 },
+                calls: { screech: 1.4, train: 0.6, rats: 1, slam: 1 },
+                callsPerMinute: 0.9,
+            },
             field: {
                 beds: { birds: 1, insects: 0.6 },
                 calls: { cow: 2, dog: 1, bell: 1, train: 1, crow: 1 },

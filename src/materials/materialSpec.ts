@@ -119,7 +119,10 @@ export type StandardSpec = Common & {
     cutout?: boolean;
     /** A sheet with no back of its own, as a frond is: drawn from both sides. */
     thin?: boolean;
-    castShadow?: boolean;
+    /** Whether it throws the sun's shadow: always, unless it says not, or only `near` the eye (`world/nearby.ts`). */
+    castShadow?: boolean | 'near';
+    /** Too small and low for the floor's blurred mirror to show, which leaves it out. */
+    unmirrored?: boolean;
     /**
      * How a step on it sounds, for floors not listed in `footstepSurfaces.ts`; left out, and not listed
      * there, it is never taken for the ground.

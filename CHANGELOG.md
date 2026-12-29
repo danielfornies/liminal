@@ -2,6 +2,41 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, mind the gap
+
+There is a new place, the metro. This applies to dreams begun from now on. It was not there when the dream you are in was dug.
+
+- There are tunnels under the city now, long round ones of iron rings, with a track down the middle. They bend slowly, so that you never see from one station to the next. You are not supposed to walk in them. Nobody will stop you.
+- The stations are lit and swept, and the adverts have faded to nothing in particular. The next train is not shown.
+- There are doors in the sides of the tunnels, each with a lamp over it. Behind them are ticket halls, rooms of relays still clicking over some decision, and shelters full of bunks. Somebody has kept a fire in.
+- The way up is by escalators that have stopped, or by a stair wound round inside an iron shaft. In the street, look for two white globes. In a few places the way out is under the sea.
+- Some of the lines were given up, and then lived in. It is dark there, and what light there is grows on things. The people have gone. The barricades face the way you are going.
+
+## 29 December 2026, let go
+
+This applies to every dream, including the gardens you have already been through.
+
+- The Japanese gardens and the glasshouses are lighter on your machine. The leaves further off no longer throw shadows, and the bamboo has been thinned where nobody looks. Nobody has told the leaves near you.
+- If a computer loses hold of the picture, the dream no longer stands still for ever. You are put back at the card, which says what happened, in case somebody asks. The dream is where you left it.
+
+## 29 December 2026, on request
+
+This applies to every dream, including the one you are in. Somebody wrote in.
+
+- G no longer changes the picture under you. It opens a menu, with quality, resolution, blur and field of view, and nothing in it happens until you press apply. If you pressed it by accident, press it again and nobody will know.
+- The menu is on the card as well, in front of every dream and whenever you pause. R does nothing now, and is glad of the rest.
+- Blur can be turned off. What you are not looking at then stays as sharp as what you are, and so do the edges of your sight. You may see more than you wanted.
+- You can see further to either side, or less far, if you would rather not know.
+- Running is faster. Before this it was walking with intent. You tire as soon as you did, and what follows you has been told.
+
+## 29 December 2026, underneath
+
+This applies to every dream, including the locks you have already been through.
+
+- The iron locks at the bottom of the sea have been buried. Only the way in is left showing. The other door is under the seabed, where it must have been all along.
+- When the water has gone and that door opens, there are stairs, and they go down. The rock you come out of is the rock you went into.
+- From below, the lock is a door high up in a wall of rock. It would be reasonable not to climb up to it.
+
 ## 29 December 2026, gilt
 
 This applies to every dream, including the parts of the cathedral you know, which have been gilded or have got worse while you were out. The golden altar stands where you have not been yet.
