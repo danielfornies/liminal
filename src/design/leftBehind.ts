@@ -459,6 +459,7 @@ const leavings: Record<ZoneId, Leavings> = {
         seats: { rag: 2, boots: 1, gloves: 0.8, mask: 0.4, doll: 0.3 },
     },
     megastructure: { tops: machine, seats: machine },
+    mainframe: { tops: office, desks: office, seats: officeSeat },
     works: { tops: { ...service, ...machine }, seats: { ...service, jacket: 1.5, mask: 1 } },
     gasworks: {
         tops: { ...machine, can: 2, mask: 2 },
@@ -938,6 +939,7 @@ const widenings: Partial<Record<ZoneId, [Things[], Things[]]>> = {
     catacombs: [[wildCuriosTop, sewerCuriosTop], [wildSeatExtra]],
     hell: [[wildCuriosTop, sewerCuriosTop], [wildSeatExtra]],
     megastructure: [[workCuriosTop], [workSeatExtra]],
+    mainframe: [[officeCuriosTop], [officeSeatExtra]],
     works: [[workCuriosTop], [workSeatExtra]],
     gasworks: [[workCuriosTop, sewerCuriosTop], [workSeatExtra]],
     furnitureStore: [

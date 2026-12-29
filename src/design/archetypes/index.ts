@@ -118,6 +118,7 @@ import { leftGroundArchetypes } from './leftGrounds';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
 import { lightSeamArchetypes } from './lightSeam';
+import { mainframeArchetypes } from './mainframe';
 import { megablockArchetypes } from './megablock';
 import { megablockCourt } from './megablockCourt';
 import { megablockHeights } from './megablockHeights';
@@ -335,6 +336,7 @@ export const archetypes = dressed({
     ...chessHallArchetypes,
     ...brutalistArchetypes,
     ...megastructureArchetypes,
+    ...mainframeArchetypes,
     ...parkingArchetypes,
     ...carTowerArchetypes,
     ...parkingLevelArchetypes,

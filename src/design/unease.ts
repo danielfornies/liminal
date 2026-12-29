@@ -89,6 +89,7 @@ export const uneaseConfig = {
         catacombs: 1.5,
         hell: 1.8,
         megastructure: 0.85,
+        mainframe: 0.8,
         furnitureStore: 0.75,
         fair: 0.95,
         ghostPark: 0.7,

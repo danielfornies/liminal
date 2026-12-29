@@ -38,6 +38,7 @@ export const zoneIds = [
     'canyon',
     'cave',
     'megastructure',
+    'mainframe',
     'furnitureStore',
     'fair',
     'ghostPark',

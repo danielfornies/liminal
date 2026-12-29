@@ -61,6 +61,11 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     tiledCorridors: ['service', 'office', 'school', 'parking', 'sewer'],
     competitionHall: ['spa', 'school'],
     terracedBasins: ['spa', 'nightPools', 'cave', 'sea'],
+    // The machines, and what runs up to them
+    rackMaze: ['megastructure', 'megablock', 'service', 'works'],
+    monitorWall: ['megastructure', 'megablock', 'arcade', 'alley'],
+    tapeHall: ['office', 'brutalist', 'service', 'parking'],
+    serverRoom: ['mainframe'],
     // The back-of-house
     lockerRoom: ['spa', 'sauna', 'school', 'nightPools', 'club'],
     showers: ['spa', 'sauna', 'poolrooms', 'nightPools'],
@@ -168,8 +173,8 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     conveyorHall: ['furnitureStore', 'parking', 'service', 'works'],
     colonnade: ['brutalist', 'cathedral'],
     slabGallery: ['brutalist', 'gallery', 'sea'],
-    coolingTower: ['service', 'fairHall', 'works', 'gasworks'],
-    cableForest: ['fairHall', 'office', 'works'],
+    coolingTower: ['service', 'fairHall', 'works', 'gasworks', 'mainframe'],
+    cableForest: ['fairHall', 'office', 'works', 'mainframe'],
     // The city, its nights and what runs under it
     neonPassage: ['club', 'alley', 'nightFair', 'megablock', 'service'],
     karaokeRow: ['club', 'hotel'],
@@ -231,7 +236,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     endlessWarehouse: ['furnitureStore', 'parking', 'service', 'megastructure'],
     smelter: ['hell', 'gasworks', 'cave'],
     collapsedFloor: ['hell', 'sewer', 'brutalist'],
-    controlRoom: ['office', 'service', 'megastructure'],
+    controlRoom: ['office', 'service', 'megastructure', 'mainframe'],
     switchHall: ['service', 'megablock', 'club'],
     stackField: ['works', 'alley'],
     flareYard: ['desert', 'street', 'sea'],

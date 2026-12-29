@@ -143,6 +143,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     catacombs: { brightness: 0.05, depth: 0.95, motion: 0.1, intensity: 0.7, texture: 0.55 },
     hell: { brightness: 0, depth: 1, motion: 0.4, intensity: 1, texture: 0.9 },
     megastructure: { brightness: 0.05, depth: 1, motion: 0.35, intensity: 0.9, texture: 0.55 },
+    mainframe: { brightness: 0.2, depth: 0.8, motion: 0.75, intensity: 0.6, texture: 0.3 },
     furnitureStore: { brightness: 0.75, depth: 0.3, motion: 0.6, intensity: 0.2, texture: 0.15 },
     fair: { brightness: 0.45, depth: 0.55, motion: 0.4, intensity: 0.55, texture: 0.8 },
     ghostPark: { brightness: 0.6, depth: 0.45, motion: 0.25, intensity: 0.3, texture: 0.6 },
@@ -198,7 +199,17 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['menacing', 'creepy', 'eerie'],
     },
     'a-new-day-turning': {
-        zones: ['megastructure', 'megablock', 'brutalist', 'cathedral', 'canyon', 'cemetery', 'club', 'gasworks'],
+        zones: [
+            'megastructure',
+            'megablock',
+            'brutalist',
+            'cathedral',
+            'canyon',
+            'cemetery',
+            'club',
+            'gasworks',
+            'mainframe',
+        ],
         moods: ['solitary', 'eerie', 'menacing'],
     },
     alienscape: {
@@ -213,6 +224,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'club',
             'works',
             'gasworks',
+            'mainframe',
         ],
         moods: ['dreamy', 'eerie', 'menacing'],
     },
@@ -287,11 +299,22 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
     atbassphere2: {
-        zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell', 'fallenSky', 'works', 'gasworks'],
+        zones: [
+            'parking',
+            'service',
+            'brutalist',
+            'megastructure',
+            'club',
+            'hell',
+            'fallenSky',
+            'works',
+            'gasworks',
+            'mainframe',
+        ],
         moods: ['menacing', 'eerie'],
     },
     atbassphere3: {
-        zones: ['parking', 'service', 'office', 'club', 'alley', 'flats', 'school'],
+        zones: ['parking', 'service', 'office', 'club', 'alley', 'flats', 'school', 'mainframe'],
         moods: ['lonely', 'eerie'],
     },
     atbassphere4: {
@@ -340,7 +363,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     h: { zones: ['poolrooms', 'spa'], moods: ['dreamy', 'serene'] },
     'red-sun': { zones: ['desert', 'field', 'cornfield', 'canyon'], moods: ['solitary', 'melancholy'] },
     'terra-synthwave': {
-        zones: ['arcade', 'street', 'alley', 'fair', 'nightFair', 'fairHall', 'megablock'],
+        zones: ['arcade', 'street', 'alley', 'fair', 'nightFair', 'fairHall', 'megablock', 'mainframe'],
         moods: ['curious', 'lonely', 'melancholy'],
     },
     'she-saw-crest': {
@@ -422,11 +445,12 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'cathedral',
             'catacombs',
             'winter',
+            'mainframe',
         ],
         moods: ['eerie', 'dreamy', 'menacing'],
     },
     'third-encounter': {
-        zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls', 'nightFair'],
+        zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls', 'nightFair', 'mainframe'],
         moods: ['curious', 'eerie', 'dreamy'],
     },
     us: { zones: ['hotel', 'palace', 'poolrooms', 'winterGarden'], moods: ['melancholy', 'lonely'] },

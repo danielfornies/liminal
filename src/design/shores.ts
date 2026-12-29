@@ -61,6 +61,7 @@ export const shoreOf = {
     parking: 'city',
     furnitureStore: 'city',
     megastructure: 'seawall',
+    mainframe: 'seawall',
     brutalist: 'seawall',
     service: 'seawall',
     works: 'seawall',

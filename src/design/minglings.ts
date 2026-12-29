@@ -171,6 +171,12 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     brutalist: [tiles, dado, { by: 'puddles' }, dusty('hellAsh'), left('rubble', 'stackedChairs')],
     megastructure: [tiles, dado, { by: 'puddles' }, left('serviceDrum', 'crates', 'trafficCones'), dusty('hellAsh')],
+    mainframe: [
+        { by: 'papers', papers: townPapers, odds: 0.3 },
+        dado,
+        left('officeChair', 'crates', 'paperSpill'),
+        { by: 'bits', bits: ['punchCard', 'plasticWhite'], odds: 1.5 },
+    ],
     // Oil trodden out of the shops, soot, and whatever fell off the machines.
     works: [
         { by: 'tracks', print: 'inkBlack', odds: 2 },

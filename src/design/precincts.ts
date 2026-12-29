@@ -10,6 +10,7 @@ import {
     laysFarmhouses,
     laysHomes,
     laysLoneHalls,
+    laysMachineHalls,
     laysMixedDistricts,
     laysOpenWorks,
     laysOutposts,
@@ -54,6 +55,8 @@ export type Precincts = {
     stream: string;
     /** The ways between a block and what stands round it, where they are not those the two places have anywhere. */
     ways?: EdgeOdds;
+    /** The ways into a block of one place alone, where they are not the `ways` of the rest. */
+    waysInto?: Partial<Record<ZoneId, EdgeOdds>>;
     /** Whether a block stands at the level of whatever is round it, rather than on the land. */
     onItsHost?: true;
     /** How many chunks from the bedroom the first may stand, where they may come closer to it than a pocket does. */
@@ -143,6 +146,25 @@ const earlier = {
     },
 } as const satisfies Record<string, Precincts>;
 
+/** Courts of the megastructure open to the rain, with streets of their own at the bottom. */
+const rainCourts = {
+    blocks: { megastructure: { megablock: 1 } },
+    plan: {
+        kind: 'scattered',
+        precinct: 3,
+        share: 0.5,
+        shapes: { square: 2, wide: 1, deep: 1 },
+        streams: { row: 'courtRow', block: 'courtBlock', shape: 'courtShape' },
+    },
+    stream: 'courtKind',
+    ways: { door: 0.2, wide: 0.65, wall: 0.15 },
+    onItsHost: true,
+    laidBy: laysMixedDistricts,
+} as const satisfies Precincts;
+
+/** The way out of the dark, or the rain, in among the machines: a door, more often than not. */
+const intoTheMachines = { mainframe: { door: 0.64, wide: 0.2, wall: 0.16 } } as const satisfies Precincts['waysInto'];
+
 /** The share of the precincts of the works whose yard lies open (`openYards.ts`). */
 export const openShare = 0.4;
 
@@ -228,6 +250,13 @@ export const precincts = {
         blocks: { megablock: { ...nightCity.rain.blocks.megablock, flats: 1 } },
         laidBy: laysTenementsInTheRain,
     },
+    /** As `rain`, with the machines that run the city behind some of its fronts. */
+    rainMachines: {
+        ...nightCity.rain,
+        blocks: { megablock: { ...nightCity.rain.blocks.megablock, mainframe: 1.3 } },
+        waysInto: intoTheMachines,
+        laidBy: laysMachineHalls,
+    },
     ...nightCity,
     /** Blocks of flats standing by themselves in the waste ground, the rest of their estate never built. */
     panelBlocks: {
@@ -257,21 +286,14 @@ export const precincts = {
         ways: { door: 0.68, wide: 0.12, wall: 0.2 },
         laidBy: laysHomes,
     },
-    /** Courts of the megastructure open to the rain, with streets of their own at the bottom. */
-    courts: {
-        blocks: { megastructure: { megablock: 1 } },
-        plan: {
-            kind: 'scattered',
-            precinct: 3,
-            share: 0.5,
-            shapes: { square: 2, wide: 1, deep: 1 },
-            streams: { row: 'courtRow', block: 'courtBlock', shape: 'courtShape' },
-        },
-        stream: 'courtKind',
-        ways: { door: 0.2, wide: 0.65, wall: 0.15 },
-        onItsHost: true,
-        laidBy: laysMixedDistricts,
+    /** As `courts`, and blocks of the mainframe shut in the dark halls: low, bright and humming. */
+    machineCourts: {
+        ...rainCourts,
+        blocks: { megastructure: { megablock: 1, mainframe: 1.3 } },
+        waysInto: intoTheMachines,
+        laidBy: laysMachineHalls,
     },
+    courts: rainCourts,
     /** A cloister, or a graveyard, in the middle of the great church; before there were cloisters, see `churchyards`. */
     cloisters: {
         blocks: { cathedral: { courtyard: 1.4, cemetery: 1 } },
@@ -448,8 +470,10 @@ export const precinctsHolding = (zone: ZoneId, edition: JourneyEdition): Precinc
     everyPrecinct.filter(({ blocks, laidBy }) => laidBy(edition) && Object.values(blocks).some((odds) => odds[zone]));
 
 /** The ways between a place and the blocks standing in it, where the two of them have ways of their own. */
-export const waysBetween = (a: ZoneId, b: ZoneId, edition: JourneyEdition): EdgeOdds | undefined =>
-    everyPrecinct.find(({ blocks, laidBy }) => laidBy(edition) && (blocks[a]?.[b] || blocks[b]?.[a]))?.ways;
+export const waysBetween = (a: ZoneId, b: ZoneId, edition: JourneyEdition): EdgeOdds | undefined => {
+    const set = everyPrecinct.find(({ blocks, laidBy }) => laidBy(edition) && (blocks[a]?.[b] || blocks[b]?.[a]));
+    return set?.waysInto?.[set.blocks[a]?.[b] ? b : a] ?? set?.ways;
+};
 
 /** The precinct of a scattered `plan` a chunk lies in: its column and row, and where in it the chunk lies. */
 const precinctAt = (

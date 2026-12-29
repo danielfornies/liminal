@@ -35,6 +35,11 @@ export const journeyConfig = {
     borderWander: { amount: 3, wavelength: 7 },
     /** Zones that leak in anywhere: they say nothing about which families belong together. */
     leaksAnywhere: ['poolrooms'] as readonly ZoneId[],
+    /**
+     * Zones that came to families which had their order already: they say nothing about it either, so that worlds
+     * being walked keep the course they set out on.
+     */
+    latecomers: ['mainframe'] as readonly ZoneId[],
     /** Walls across the band's run, between rooms one after the other on the way, are this much rarer. */
     forwardWalls: 0.5,
     /**
@@ -117,6 +122,8 @@ type JourneyShape = {
     farmhouses?: true;
     /** Whether wings of the hotels are one corridor, or one lobby, from end to end (`hotelRuns.ts`). */
     hotelRuns?: true;
+    /** Whether blocks of the mainframe stand in the megastructure and among the blocks of the neon rain (`precincts.ts`). */
+    machineHalls?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /**
@@ -908,6 +915,42 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the thirty-fourth, blocks of machines standing in the megastructure and behind the fronts of the neon rain. */
+    35: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1053,6 +1096,12 @@ export const laysHotelRuns = (edition: JourneyEdition): boolean => {
     return shape.hotelRuns === true;
 };
 
+/** Whether blocks of machines stand in the megastructure and the neon rain of worlds planned by `edition`. */
+export const laysMachineHalls = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.machineHalls === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1063,7 +1112,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 34;
+export const latestJourney: JourneyEdition = 35;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1155,7 +1204,11 @@ const affinity = (a: FamilyId, b: FamilyId): number => {
         const { zones: districts, pockets } = regionConfig.families[id];
         return new Set([...Object.keys(districts), ...Object.keys(pockets)]);
     };
-    const ignored = new Set<string>([...transitionConfig.connective, ...journeyConfig.leaksAnywhere]);
+    const ignored = new Set<string>([
+        ...transitionConfig.connective,
+        ...journeyConfig.leaksAnywhere,
+        ...journeyConfig.latecomers,
+    ]);
     const theirs = own(b);
     return [...own(a)].filter((zone) => !ignored.has(zone) && theirs.has(zone)).length;
 };

@@ -504,3 +504,40 @@ export const leftInOffice = (context: ChunkContext): void => {
 
 /** An inner wall of a grid, by its ends and the pair of cells it stands between. */
 export type MazeEdge = { from: Vec2; to: Vec2; cells: [number, number] };
+
+/** Every inner wall of `count` by `count` cells, each `cell` metres across. */
+export const cellWalls = (count: number, cell: number): MazeEdge[] => {
+    const walls: MazeEdge[] = [];
+    for (let i = 0; i < count; i++)
+        for (let j = 0; j < count; j++) {
+            const index = i * count + j;
+            if (i < count - 1)
+                walls.push({
+                    from: [(i + 1) * cell, j * cell],
+                    to: [(i + 1) * cell, (j + 1) * cell],
+                    cells: [index, index + count],
+                });
+            if (j < count - 1)
+                walls.push({
+                    from: [i * cell, (j + 1) * cell],
+                    to: [(i + 1) * cell, (j + 1) * cell],
+                    cells: [index, index + 1],
+                });
+        }
+    return walls;
+};
+
+/** Which of the cell walls a random tree of paths leaves standing between rooms: every cell stays reachable. */
+export const treeOf = (random: SeededRandom, count: number, walls: MazeEdge[]): Set<MazeEdge> => {
+    const parent = Array.from({ length: count * count }, (_, index) => index);
+    const root = (cell: number): number => (parent[cell] === cell ? cell : (parent[cell] = root(parent[cell])));
+    const tree = new Set<MazeEdge>();
+    for (const wall of random.shuffle([...walls])) {
+        const [a, b] = wall.cells.map(root);
+        if (a === b) continue;
+
+        parent[a] = b;
+        tree.add(wall);
+    }
+    return tree;
+};

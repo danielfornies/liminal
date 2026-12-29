@@ -137,6 +137,8 @@ export const elevationConfig = {
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
         /** The megastructure has no top: it climbs storey over storey, and its wings stagger wildly. */
         megastructure: { perChunk: 4.5, limit: 36, jitter: 0.6 },
+        /** The machines stand floor on floor, a stair up from one to the next now and then. */
+        mainframe: { perChunk: 1.5, limit: 13.5, jitter: 0.3 },
         furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
         forest: { perChunk: 0, limit: 0, jitter: 0 },
         sea: { perChunk: 0, limit: 0, jitter: 0 },

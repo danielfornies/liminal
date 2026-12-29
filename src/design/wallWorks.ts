@@ -427,6 +427,17 @@ const works: Partial<Record<ZoneId, readonly WallWork[]>> = {
         ...sprayed(0, 0.1),
     ],
     gasworks: sprayed(0.1, 0.25, [0.3, 0.7]),
+    mainframe: [
+        { kind: 'bands', chance: 0.3, looks: [[painted('measure')], [painted('glyphs')]], bottom: [1.4, 2.2] },
+        {
+            kind: 'stripes',
+            chance: 0.25,
+            paints: [['sky'], ['white', 'orange'], ['green']],
+            bottom: [1.2, 1.8],
+            width: [0.06, 0.14],
+        },
+        notices(0.2),
+    ],
     megastructure: [
         {
             kind: 'bands',
@@ -589,6 +600,7 @@ const arrows: Partial<Record<ZoneId, ArrowLook>> = {
     cornfield: { paint: 'white', size: 0.5 },
     backyards: { paint: 'white', size: 0.5 },
     megastructure: { paint: 'orange', size: 1.6 },
+    mainframe: { paint: 'white', plate: 'serverBlack', size: 0.5 },
     works: { paint: 'ochre', size: 1.3 },
     furnitureStore: { paint: 'white', plate: 'paintBlue', size: 0.6 },
     fairHall: { paint: 'red', plate: 'fairCream', size: 0.6 },

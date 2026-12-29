@@ -99,6 +99,16 @@ export const moodConfig = {
         catacombs: { creepy: 3, eerie: 2.5, menacing: 2, solitary: 1.5, curious: 1 },
         hell: { menacing: 4, creepy: 2.5, eerie: 2, solitary: 0.6 },
         megastructure: { menacing: 2.5, eerie: 2.5, solitary: 2, curious: 1.5, lonely: 1, dreamy: 0.8 },
+        mainframe: {
+            eerie: 3,
+            curious: 2.5,
+            lonely: 2,
+            solitary: 1.5,
+            menacing: 1.5,
+            dreamy: 1,
+            melancholy: 0.8,
+            creepy: 0.6,
+        },
         furnitureStore: { curious: 2, melancholy: 2, lonely: 1.5, eerie: 1.5, dreamy: 1, hopeful: 0.8 },
         fair: { melancholy: 2.5, curious: 2, eerie: 2, creepy: 1.5, dreamy: 1, hopeful: 0.8 },
         ghostPark: { melancholy: 3, solitary: 2.5, lonely: 2, eerie: 1.5, serene: 1, hopeful: 0.6 },
@@ -315,6 +325,8 @@ export const moodConfig = {
             'lightWell',
             'brutalistLightWell',
             'exhibitRoom',
+            'tapeHall',
+            'monitorWall',
         ],
         hopeful: [
             'skyAnchor',
@@ -414,6 +426,7 @@ export const moodConfig = {
             'parkMidway',
             'parkDodgems',
             'hallDodgems',
+            'tapeHall',
         ],
         melancholy: [
             'fallowHouse',
@@ -459,6 +472,7 @@ export const moodConfig = {
             'returnsHall',
             'checkouts',
             'sacristy',
+            'tapeHall',
         ],
         eerie: [
             'gardenInGarden',
@@ -518,6 +532,8 @@ export const moodConfig = {
             'lastCabinets',
             'tilesInLeaves',
             'scorchedHillside',
+            'monitorWall',
+            'rackMaze',
         ],
         creepy: [
             'cellarSteps',
@@ -595,6 +611,7 @@ export const moodConfig = {
             'escapeWell',
             'hallWheel',
             'hallHelterSkelter',
+            'rackMaze',
         ],
     } satisfies Record<Mood, readonly ArchetypeId[]> as Record<Mood, readonly ArchetypeId[]>,
     traits: {

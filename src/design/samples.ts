@@ -359,6 +359,8 @@ export const sampleConfig = {
                 calls: { foghorn: 1, train: 1, groan: 1 },
                 callsPerMinute: 0.6,
             },
+            // A telephone nobody is left to answer, and an alarm in some other hall.
+            mainframe: { beds: { industry: 0.2 }, calls: { ringing: 1, alarm: 0.5, slam: 0.6 }, callsPerMinute: 0.4 },
             // Shutters, hammers and a shift bell for a shift that never comes.
             works: {
                 beds: { factory: 1, industry: 0.5, pounding: 0.7 },

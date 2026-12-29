@@ -113,6 +113,31 @@ const megastructureForms = {
     },
 } satisfies Record<string, StairFormSpec>;
 
+/** Of the mainframe. */
+const mainframeForms = {
+    /** Every riser the face of a machine: a dark panel with a row of small lamps along it, no two rows alike. */
+    ported: {
+        body: 'solid',
+        nosed: true,
+        step: (context, { half, side, trim, rise }, place) => {
+            if (!place.marked) return;
+
+            const high = Math.abs(rise);
+            onRiser(context, 'serverBlack', place, [-half + 0.05, half - 0.05], [0.025, high - 0.03], 0.006);
+            const lamps = Math.floor((half * 2 - 0.3) / 0.12);
+            for (let lamp = 0; lamp < lamps; lamp++) {
+                if (place.roll(`lamp${lamp}`) < 0.45) continue;
+
+                const x = -half + 0.17 + lamp * 0.12;
+                const color = place.roll(`color${lamp}`) < 0.8 ? 'rackGreen' : 'rackAmber';
+                onRiser(context, color, place, [x, x + 0.03], [high / 2 - 0.008, high / 2 + 0.008], 0.012);
+            }
+            onRiser(context, trim, place, [half - 0.13, half - 0.07], [high / 2 - 0.012, high / 2 + 0.012], 0.012);
+            lipOf(context, side, place, half, { reach: 0.03, deep: 0.025 });
+        },
+    },
+} satisfies Record<string, StairFormSpec>;
+
 /** Of baths and pools. */
 const bathForms = {
     /** A course of mosaic along each edge and another across the riser, as pool steps are marked for swimmers. */
@@ -655,6 +680,7 @@ const nightForms = {
 
 export const builtForms = {
     ...megastructureForms,
+    ...mainframeForms,
     ...bathForms,
     ...workingForms,
     ...grandForms,

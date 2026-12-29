@@ -52,6 +52,8 @@ const inTheWild: Partial<Record<ZoneId, Front>> = {
     arcade: townBlock,
     club: townBlock,
     parking: townBlock,
+    // A block with no windows: nobody was ever meant to look into it, or out.
+    mainframe: { height: 9, facing: 'boardConcrete', wall: 'facing' },
     // No sheet of concrete stands over the works: they come out in a face of their own plant.
     works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
 };

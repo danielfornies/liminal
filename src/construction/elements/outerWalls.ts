@@ -28,6 +28,7 @@ const outsides: Partial<Record<ZoneId, Outside>> = {
     gallery: { facing: 'outerStone', glass: 'outerWindow', windows: 'lantern' },
     brutalist: { facing: 'outerConcrete', glass: 'outerWindow', windows: 'lantern' },
     megastructure: { facing: 'outerConcrete', glass: 'outerWindow' },
+    mainframe: { facing: 'outerConcrete' },
     parking: { facing: 'outerConcrete' },
     furnitureStore: { facing: 'outerConcrete' },
     spa: { facing: 'outerStone', glass: 'outerWindow', windows: 'lantern' },

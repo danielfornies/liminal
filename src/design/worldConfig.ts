@@ -39,7 +39,7 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * service corridors; in any other, the dream's own places reach the bedroom door. Beyond them, the
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
- * megastructure, a retail park, fairgrounds by day, at dusk and at night, botanical gardens, a cathedral and its graves, golden
+ * megastructure and the machines in it, a retail park, fairgrounds by day, at dusk and at night, botanical gardens, a cathedral and its graves, golden
  * spires, hell, the clubs, a school, the galleries, the far north, the swamps, the works) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
@@ -63,7 +63,7 @@ export const regionConfig = {
         work: {
             weight: 3,
             zones: { office: 4, parking: 2, service: 1 },
-            pockets: { service: 2, office: 1, school: 0.4, poolrooms: 0.5 },
+            pockets: { service: 2, office: 1, school: 0.4, poolrooms: 0.5, mainframe: 0.4 },
         },
         grand: {
             weight: 2.5,
@@ -85,7 +85,16 @@ export const regionConfig = {
         sprawl: {
             weight: 1.8,
             zones: { megablock: 4, sewer: 1.8, alley: 1 },
-            pockets: { arcade: 1.2, club: 1, sewer: 1, parking: 0.5, fairHall: 0.4, poolrooms: 0.3, gasworks: 0.7 },
+            pockets: {
+                arcade: 1.2,
+                club: 1,
+                sewer: 1,
+                parking: 0.5,
+                fairHall: 0.4,
+                poolrooms: 0.3,
+                gasworks: 0.7,
+                mainframe: 0.8,
+            },
         },
         land: {
             weight: 1.9,
@@ -94,8 +103,8 @@ export const regionConfig = {
         },
         megastructure: {
             weight: 1.6,
-            zones: { megastructure: 4, brutalist: 1 },
-            pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4, works: 0.8 },
+            zones: { megastructure: 4, brutalist: 1, mainframe: 1.8 },
+            pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4, works: 0.8, mainframe: 1 },
         },
         retail: {
             weight: 1.5,
@@ -275,6 +284,10 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'arcade|fairHall': { wide: 0.35, door: 0.45, wall: 0.2 },
     'fairHall|megastructure': { wide: 0.5, open: 0.15, door: 0.3, wall: 0.05 },
     'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },
+    // The machines are kept cold behind their doors, whatever stands round them.
+    'mainframe|megastructure': { door: 0.6, wide: 0.25, wall: 0.15 },
+    'mainframe|megablock': { door: 0.62, wide: 0.2, wall: 0.18 },
+    'mainframe|office': { door: 0.82, wall: 0.18 },
     'furnitureStore|parking': { door: 0.5, wide: 0.3, wall: 0.2 },
     'megablock|street': { open: 0.45, wide: 0.35, wall: 0.2 },
     'alley|megablock': { open: 0.3, wide: 0.45, door: 0.1, wall: 0.15 },

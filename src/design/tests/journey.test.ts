@@ -50,7 +50,11 @@ describe('the journey', () => {
     });
 
     test('lays families of themes one after the other from the baths, each related to the one before', () => {
-        const ignored = new Set<string>([...transitionConfig.connective, ...journeyConfig.leaksAnywhere]);
+        const ignored = new Set<string>([
+            ...transitionConfig.connective,
+            ...journeyConfig.leaksAnywhere,
+            ...journeyConfig.latecomers,
+        ]);
         const themesOf = (id: keyof typeof regionConfig.families) => {
             const { zones, pockets } = regionConfig.families[id];
             return new Set([...Object.keys(zones), ...Object.keys(pockets)].filter((zone) => !ignored.has(zone)));

@@ -714,4 +714,10 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     cedarBoards: '895633',
     tatami: 'afa46d',
     lacquerBoards: '120a08',
+    raisedFloor: '3a434a',
+    raisedFloorPale: 'a3a8aa',
+    framePanel: '2b3339',
+    framePanelPale: 'bfc5c6',
+    frameEnamel: 'a8a08a',
+    screenPictures: '4c5256',
 };

@@ -11,7 +11,16 @@ import { parseSteps } from '../dreamSteps';
 import { frontOn } from '../fronts';
 import { latestJourney } from '../journey';
 import { liesOpen } from '../openYards';
-import { blockAt, heldIn, openShare, type Precincts, precincts, precinctsHolding, precinctsOf } from '../precincts';
+import {
+    blockAt,
+    heldIn,
+    openShare,
+    type Precincts,
+    precincts,
+    precinctsHolding,
+    precinctsOf,
+    waysBetween,
+} from '../precincts';
 import { streetPlaceAt } from '../streetGrid';
 
 const seeds = [3, 7, 11];
@@ -268,6 +277,20 @@ describe('places that stand within another', () => {
         expect(precinctsOf('megablock', 23)).toBe(precincts.rain);
         expect(precinctsOf('street', 23)).toBe(precincts.streetHomes);
         expect(precinctsOf('alley', 23)).toBe(precincts.alleyHomes);
+    });
+
+    test('are blocks of the mainframe in the megastructure and the neon rain from the thirty-fifth edition on, behind a door', () => {
+        for (const host of ['megastructure', 'megablock'] as const) {
+            expect(precinctsOf(host, 34)?.blocks[host]?.mainframe).toBeUndefined();
+            expect(precinctsOf(host, 35)?.blocks[host]?.mainframe).toBeGreaterThan(0);
+            expect(waysBetween(host, 'mainframe', 34)).toBeUndefined();
+            expect(waysBetween(host, 'mainframe', 35)?.door).toBeGreaterThan(0.5);
+        }
+        // The other blocks of both stand as wide open as they did.
+        expect(waysBetween('megastructure', 'megablock', 35)).toEqual(waysBetween('megastructure', 'megablock', 34));
+        // Every block stands where one stood before, though it may hold machines.
+        for (const chunk of around)
+            expect(blockAt(7, chunk, precincts.machineCourts)).toEqual(blockAt(7, chunk, precincts.courts));
     });
 
     test('are flats in the waste ground and houses between the gardens, from the nineteenth edition on', () => {

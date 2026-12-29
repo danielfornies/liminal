@@ -16,12 +16,11 @@ import {
 } from '../../construction/props/officeProps';
 import { addAirHandler } from '../../construction/props/plantProps';
 import { buildInteriorWall } from '../../construction/walls';
-import type { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { addArtwork } from '../artworks';
 import type { Archetype } from './archetype';
-import { leftInOffice, type MazeEdge, roomOnFloor } from './officeKit';
+import { cellWalls, leftInOffice, roomOnFloor, treeOf } from './officeKit';
 import { addRoomWallPanel, alongRoomWall, doorApproaches } from './planRecipes';
 import {
     axisFrame,
@@ -142,42 +141,6 @@ const boardroom: Archetype = {
             }
         });
     },
-};
-
-const cellWalls = (count: number, cell: number): MazeEdge[] => {
-    const walls: MazeEdge[] = [];
-    for (let i = 0; i < count; i++)
-        for (let j = 0; j < count; j++) {
-            const index = i * count + j;
-            if (i < count - 1)
-                walls.push({
-                    from: [(i + 1) * cell, j * cell],
-                    to: [(i + 1) * cell, (j + 1) * cell],
-                    cells: [index, index + count],
-                });
-            if (j < count - 1)
-                walls.push({
-                    from: [i * cell, (j + 1) * cell],
-                    to: [(i + 1) * cell, (j + 1) * cell],
-                    cells: [index, index + 1],
-                });
-        }
-    return walls;
-};
-
-/** Which of the cell walls a random tree of paths leaves standing between rooms: every cell stays reachable. */
-const treeOf = (random: SeededRandom, count: number, walls: MazeEdge[]): Set<MazeEdge> => {
-    const parent = Array.from({ length: count * count }, (_, index) => index);
-    const root = (cell: number): number => (parent[cell] === cell ? cell : (parent[cell] = root(parent[cell])));
-    const tree = new Set<MazeEdge>();
-    for (const wall of random.shuffle([...walls])) {
-        const [a, b] = wall.cells.map(root);
-        if (a === b) continue;
-
-        parent[a] = b;
-        tree.add(wall);
-    }
-    return tree;
 };
 
 /** Chest-high fabric partitions in a lattice of cells, a desk and a chair in most, gaps in the walls between. */

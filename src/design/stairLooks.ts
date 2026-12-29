@@ -230,6 +230,16 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('ribbed', 'megaConcrete', seamed('megaConcrete'), { side: 'megaPaleConcrete', trim: 'lightSeam' }),
         made('vertebrae', 'megaPlate', railing('metalDark'), { side: 'megaRivetedPlate', trim: 'veiledWarm' }),
     ],
+    mainframe: [
+        made('ported', 'raisedFloor', railing('chrome'), { side: 'serverBlack', trim: 'coolantGlow' }),
+        made('ribbed', 'megaPlate', glass('metalDark'), { side: 'serverBlack', trim: 'coolantGlow' }),
+        made('open', 'grating', bars('metalDark'), { side: 'metalDark', trim: 'lightSeam' }),
+        made('ported', 'megaPlate', glass('metalDark'), { side: 'framePanel', trim: 'coolantGlow' }),
+        made('hovering', 'raisedFloor', glass('chrome'), { side: 'serverBlack', trim: 'coolantGlow', raked }),
+        made('open', 'megaPlate', railing('chrome'), { side: 'metalPaint', trim: 'metalPaint' }),
+        made('strata', 'raisedFloor', railing('metalDark'), { side: 'serverBlack', trim: 'lightSeam' }),
+        made('ribbed', 'grating', tube('chrome'), { side: 'serverBlack', trim: 'lightSeam' }),
+    ],
     amberHalls: [
         made('inlined', 'amberStone', balustrade('amberStone'), { trim: 'amberBronze', raked }),
         made('inlined', 'amberFloor', parapet('amberStone', 0.95), { side: 'amberStone', trim: 'amberBronze' }),

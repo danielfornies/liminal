@@ -70,6 +70,10 @@ const lamps = {
         pendant: { fitting: 'halo', frame: 'cable', glow: 'lightSeam' },
         bulb: { fitting: 'halo', frame: 'cable', glow: 'lightSeam' },
     },
+    mainframe: {
+        pendant: { fitting: 'rod', frame: 'metalDark', glow: 'lightSeam' },
+        bulb: { fitting: 'rod', frame: 'metalDark', glow: 'lightSeam' },
+    },
     office: { pendant: { fitting: 'drum', frame: 'plasticWhite' }, bulb: { fitting: 'drum', frame: 'plasticWhite' } },
     field: { pendant: { fitting: 'lantern', frame: 'metalDark' }, bulb: { fitting: 'lantern', frame: 'metalDark' } },
     downs: { pendant: { fitting: 'lantern', frame: 'metalDark' }, bulb: { fitting: 'lantern', frame: 'metalDark' } },

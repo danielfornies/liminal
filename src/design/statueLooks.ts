@@ -408,6 +408,15 @@ export const statueLooks = {
         poses: ['standing', 'standing', 'mourning', 'coveringEyes', 'crouching', 'bowing'],
         plinths: { plain: 1 },
     },
+    mainframe: {
+        stone: ['framePanelPale', 'megaPaleConcrete', 'basalt'],
+        metal: ['metalDark', 'chrome'],
+        plinth: ['serverBlack'],
+        cast: 'framePanelPale',
+        manners: { stacked: 1 },
+        poses: ['standing', 'standing', 'coveringEyes', 'crouching', 'bowing'],
+        plinths: { plain: 1 },
+    },
     // Hands cast from the scrap they fed the machines, bowed under them.
     works: {
         stone: ['sootyIron', 'sootyIron', 'worksConcrete', 'rustDeep'],

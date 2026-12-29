@@ -205,6 +205,14 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
             { chance: 0.07, pool: 'dreamlike', most: 1 },
         ],
     },
+    mainframe: {
+        wall: { chance: 0.35, most: 2, set: hangings.works },
+        pools: [
+            { chance: 0.3, pool: 'study', most: 2 },
+            { chance: 0.15, pool: 'workshop', most: 1 },
+            { chance: 0.07, pool: 'dreamlike', most: 1 },
+        ],
+    },
     works: {
         wall: { chance: 0.5, most: 3, set: hangings.works },
         pools: [
@@ -358,6 +366,7 @@ const fanDressings: Partial<Record<ZoneId, FanDressing>> = {
     service: { chance: 0.4, tone: 'warm', candela: 64 },
     parking: { chance: 0.3, tone: 'cold', candela: 72 },
     megastructure: { chance: 0.4, tone: 'warm', candela: 88 },
+    mainframe: { chance: 0.3, tone: 'cold', candela: 56 },
     works: { chance: 0.4, tone: 'warm', candela: 88 },
     sewer: { chance: 0.25, tone: 'warm', candela: 56 },
     brutalist: { chance: 0.22, tone: 'cold', candela: 80 },

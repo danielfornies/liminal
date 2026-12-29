@@ -21,7 +21,7 @@ the save, physics, doors and unease.
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
 | `landForm.ts` | How the land comes down to the one sea of a dream, and at what level that lies |
-| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works, glasshouses in the gardens, flats in the night city and the waste ground, and houses between the back gardens |
+| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works, glasshouses in the gardens, flats in the night city and the waste ground, houses between the back gardens, and the mainframe in the megastructure and the neon rain |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
@@ -238,11 +238,14 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     (`laysTenementsInTheRain`), only those of its own blocks, as the megastructure has its own cells.
   - **yards**, from the twentieth edition: the plainest indoor places come out under the sky, on the deck of a car park,
     behind a club or an arcade, in the garden department of a furniture store, or in a storm channel off the sewers.
+  - **blocks of the mainframe**, from the thirty-fifth edition (`machineCourts`, `rainMachines`): in the megastructure, and
+    behind some of the fronts of the neon rain, a walk goes out of the vast and the dark by a small door into low bright
+    aisles of machines, and out again. That door has ways of its own (`waysInto`), since the other blocks of both stand wide open.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
   - Where a set changes what an older one gives, it stands before it in the table under a later `laidBy`, and shares its streams.
-  - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
+  - A set may bring ways of its own (`ways`), or into one of the places it holds (`waysInto`), and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets. From the twenty-fifth
     edition it holds whatever is part of the same place too (`partOf`, `stepStretch`), so a step through the works comes

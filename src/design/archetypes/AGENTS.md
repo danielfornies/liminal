@@ -507,6 +507,22 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     Inside, bunks, counters and tables are cast where they stand (`props/cellProps.ts`).
   - One or two of its homes are lit in each room, a line of light down the hatch, and nothing lies about. That light only
     tells against the dark, so a new room there keeps the rest unlit.
+- **Mainframe** (`mainframe.ts`, props in `mainframeProps.ts`, families `megastructure`, `sprawl` and `work`). The machines
+  that ran the place, added to long after everyone had gone, and still computing something. It is what the megastructure is
+  not: low, close, shut in behind doors, and lit by the machines themselves.
+  - **It is cold, clean and awake, never broken.** Nothing in it rusts, leaks or sparks, which is the works' part. What is
+    wrong with it is that it is all still running.
+  - a **maze of racks** five cells across, most of its ways blind, with a desk and a lit screen at the end of one or two. A
+    pillar that breathes cold stands at every corner, slots in the floor let its blue light up, and a few walls are glass, so
+    the way on is seen before it is found. A rack is left out wherever a doorway needs its floor;
+  - a **wall of screens** of up to thirty-two, before rows of consoles with nobody at them. In one room out of four
+    every screen shows the same thing (`oneThing`). What hangs off its back is there to be walked behind;
+  - a **tape hall**, always in the cream, teak and warm light of when it was new (`finishIn`): banks of drives in one colour of
+    enamel, their reels turning, round a processor that counts on a panel of lamps.
+  - **Every small lamp keeps to one of five blinks** (`blinks`), so thousands of them are a few rows of paint and one draw.
+    Their glows burn low, or the colour is lost in the glare. `signalRed` is a light too: a red cable is `plasticRed`.
+  - What screens show is a sheet of sixteen pictures (`materials/textures/screenTextures.ts`), named in order by
+    `screenPictures`. A new picture takes the place of one of them, or the sheet grows by a row.
   - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
     street, the catwalk grid, the light well, the colonnade, the stair lattice and the slab stair often cut
     their roofs open (`openOntoStructure`), and the chasm and the catwalk grid often fall away with no bottom
