@@ -13,7 +13,8 @@ export const clothesDrop = 2.05;
 export const addHoistedClothes = (context: ChunkContext, at: Vec2, height: number, cloth: MaterialKey): void => {
     const { mesh, random } = context;
     mesh.withFrame({ position: at, turns: 0, pose: { yaw: random.range(0, Math.PI) } }, () => {
-        drawHungCoat(context, 0, height, cloth);
+        // They hang by the hundred under the ceiling, and are seen as a whole.
+        mesh.withoutRefinement(() => drawHungCoat(context, 0, height, cloth));
         const sole = height - clothesDrop;
         for (const side of [-0.07, 0.07]) {
             const lean = random.range(-0.03, 0.03);

@@ -293,13 +293,18 @@ const addPot = (context: ChunkContext, radius: number): number => {
     return tall;
 };
 
+/** From how many metres to its chunk the writing on a pot's label shows. */
+const inkWithin = 8;
+
 /** The label stuck in a pot: a white tally on a stalk, a line of ink across it. */
 const addPlantLabel = (context: ChunkContext, foot: Vec3): void => {
     const { mesh } = context;
     const [x, y, z] = foot;
     mesh.box('heavenWhite', [x - 0.035, y, z - 0.002], [x + 0.035, y + 0.11, z + 0.002]);
-    mesh.box('inkBlack', [x - 0.024, y + 0.075, z + 0.002], [x + 0.024, y + 0.083, z + 0.003]);
-    mesh.box('inkBlack', [x - 0.024, y + 0.055, z + 0.002], [x + 0.012, y + 0.061, z + 0.003]);
+    mesh.within(inkWithin, () => {
+        mesh.box('inkBlack', [x - 0.024, y + 0.075, z + 0.002], [x + 0.024, y + 0.083, z + 0.003]);
+        mesh.box('inkBlack', [x - 0.024, y + 0.055, z + 0.002], [x + 0.012, y + 0.061, z + 0.003]);
+    });
 };
 
 /** One of an orchid's thick strap leaves, lying out over the rim of its pot at `top`. */

@@ -11,19 +11,36 @@ const drawn = (id: ArchetypeId) => {
     return drawChunk(layout.commitInfo({ x: 2, z: 3 }), 1);
 };
 
-/** Every corner of every triangle in turn. */
-const cornersIn = (indices: ArrayLike<number>, positions: Float32Array): number[] =>
-    Array.from(indices).flatMap((corner) => [...positions.subarray(corner * 3, corner * 3 + 3)]);
+type Shape = { indices: ArrayLike<number>; positions: Float32Array };
+
+/** The longest side of each triangle, and where its corners are. */
+const facesOf = ({ indices, positions }: Shape): { longest: number; corners: string }[] =>
+    Array.from({ length: indices.length / 3 }, (_, face) => {
+        const corners = [0, 1, 2].map((corner) => {
+            const at = indices[face * 3 + corner] * 3;
+            return [...positions.subarray(at, at + 3)];
+        });
+        const sides = corners.map((corner, index) =>
+            Math.hypot(...corner.map((value, axis) => value - corners[(index + 1) % 3][axis])),
+        );
+        return { longest: Math.max(...sides), corners: corners.join(';') };
+    });
 
 describe("a chunk's shadows in one piece", () => {
     test.each(['stepLane', 'homeHallway', 'deadWood'] as const)(
-        'are those of the faces %s draws, each told once',
+        'are those of every wall and floor of %s, and of its small things only as finely as they show',
         (id) => {
             const { meshes, casters } = drawn(id);
             const casting = meshes.filter(castsTogether);
             expect(casting.length).toBeGreaterThan(1);
-            const faces = casting.flatMap(({ indices, corners }: DrawnMesh) => cornersIn(indices, corners.positions));
-            expect(casters && cornersIn(casters.indices, casters.positions)).toEqual(faces);
+            const faces = casting.flatMap(({ indices, corners: { positions } }: DrawnMesh) =>
+                facesOf({ indices, positions }),
+            );
+            const thrown = casters ? facesOf(casters) : [];
+            const long = (all: typeof faces) =>
+                all.filter(({ longest }) => longest > 0.55).map(({ corners }) => corners);
+            expect(long(thrown)).toEqual(long(faces));
+            expect(thrown.length).toBeLessThanOrEqual(faces.length);
             const told = casting.reduce((sum, { corners }) => sum + corners.positions.length, 0);
             expect(casters?.positions.length).toBeLessThan(told);
         },

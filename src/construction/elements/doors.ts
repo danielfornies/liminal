@@ -623,17 +623,24 @@ const beadWindow = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey, [
     }
 };
 
+/** From how many metres to its chunk a door shows its screws: any farther, one is less than a pixel across. */
+const fittingsWithin = 8;
+
 /** A screw head on a face, a flat disc of `material`. */
 const screw = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
-    if (mesh.showsFineParts) mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.006], 0.004, 5, true);
+    if (!mesh.showsFineParts) return;
+
+    mesh.within(fittingsWithin, () =>
+        mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.006], 0.004, 5, true),
+    );
 };
 
 /** The knuckles of three hinges down the hinge edge, a leaf of each screwed to both faces and a pin capping it. */
 const hinges = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey): void => {
     if (leaf.flush) return;
     for (const y of [0.22, leaf.height / 2, leaf.height - 0.28]) {
-        mesh.tube(material, [0, y, 0], [0, y + 0.11, 0], 0.011, mesh.segments(8, 5), true);
-        mesh.tube(material, [0, y + 0.11, 0], [0, y + 0.118, 0], 0.007, mesh.segments(6, 4), true);
+        mesh.tube(material, [0, y, 0], [0, y + 0.11, 0], 0.011, 8, true);
+        mesh.tube(material, [0, y + 0.11, 0], [0, y + 0.118, 0], 0.007, 6, true);
         for (const face of facesOf(leaf)) {
             proud(mesh, material, face, [0.002, 0.04], [y + 0.005, y + 0.105], 0.003);
             screw(mesh, 'metalDark', face, 0.028, y + 0.02);
@@ -656,7 +663,7 @@ const kickPlate = (mesh: MeshBatcher, material: MaterialKey, face: Face, [x0, x1
 
 /** The round rose a handle turns in, behind its spindle. */
 const rose = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number, radius: number): void =>
-    mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.014], radius, mesh.segments(10, 6), true);
+    mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.014], radius, 10, true);
 
 /** The lock below a handle: a plate, its keyhole, and the face plate of the latch in the leaf's edge. */
 const keyLock = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey, face: Face, x: number, y: number): void => {
@@ -739,8 +746,8 @@ const knob: HandleKind = (mesh, moving, material, face, x, y) => {
     rose(mesh, material, face, x, y, 0.024);
     const part = moving({ pivot: [x, y], turn: handleTravel.knob, press: 0 });
     const reach = face.z + face.out * 0.06;
-    part.tube(material, [0, 0, face.z], [0, 0, reach], 0.011, mesh.segments(8, 5));
-    part.sphere(material, [0, 0, reach + face.out * 0.012], 0.028, mesh.segments(10, 6));
+    part.tube(material, [0, 0, face.z], [0, 0, reach], 0.011, 8);
+    part.sphere(material, [0, 0, reach + face.out * 0.012], 0.028, 10);
     // A grip across the face of the knob, so its turning shows.
     proud(part, material, { z: reach + face.out * 0.034, out: face.out }, [-0.019, 0.019], [-0.005, 0.005], 0.01);
 };
@@ -750,8 +757,8 @@ const lever: HandleKind = (mesh, moving, material, face, x, y) => {
     rose(mesh, material, face, x, y, 0.022);
     const part = moving({ pivot: [x, y], turn: handleTravel.lever, press: 0 });
     const reach = face.z + face.out * 0.055;
-    part.tube(material, [0, 0, face.z], [0, 0, reach], 0.01, mesh.segments(8, 5));
-    part.tube(material, [0.01, 0, reach], [-0.12, 0, reach], 0.011, mesh.segments(8, 5), true);
+    part.tube(material, [0, 0, face.z], [0, 0, reach], 0.01, 8);
+    part.tube(material, [0.01, 0, reach], [-0.12, 0, reach], 0.011, 8, true);
 };
 
 /** A bar across the leaf, standing off it on two brackets; the bar itself is drawn in `part`, if it gives. */
@@ -764,7 +771,7 @@ const pushBar = (
     part: MeshBatcher = mesh,
 ): void => {
     const reach = face.z + face.out * 0.065;
-    part.tube(material, [x0, y, reach], [x1, y, reach], 0.017, mesh.segments(10, 6), true);
+    part.tube(material, [x0, y, reach], [x1, y, reach], 0.017, 10, true);
     for (const x of [x0 + 0.03, x1 - 0.03])
         proud(mesh, material, face, [x - 0.02, x + 0.02], [y - 0.03, y + 0.03], part === mesh ? 0.065 : 0.045);
 };
@@ -778,7 +785,7 @@ const gateLatch = (leaf: LeafFrame, material: MaterialKey, face: Face): void => 
 /** A bar pull standing off the face, upright from `ys[0]` to `ys[1]`. */
 const uprightPull = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, [y0, y1]: Vec2): void => {
     const reach = face.z + face.out * 0.055;
-    mesh.tube(material, [x, y0, reach], [x, y1, reach], 0.014, mesh.segments(10, 6), true);
+    mesh.tube(material, [x, y0, reach], [x, y1, reach], 0.014, 10, true);
     for (const y of [y0 + 0.04, y1 - 0.04])
         proud(mesh, material, face, [x - 0.012, x + 0.012], [y - 0.012, y + 0.012], 0.055);
 };

@@ -1,7 +1,8 @@
-import type { Object3D, Scene } from 'three';
+import type { Layers, Object3D, Scene } from 'three';
 import {
     type BuiltChunk,
     buildChunk,
+    casterLayer,
     type DrawnChunk,
     disposeChunk,
     drawChunk,
@@ -34,6 +35,27 @@ export type LoadedChunk = BuiltChunk & { coordinates: ChunkCoordinates };
  * compiled, which may freeze the picture. The fastest run covers it in over two seconds.
  */
 const urgentMeters = 5;
+
+/** Takes a chunk's `group` out of all that is drawn. Returns what puts it back. */
+const hide = (group: Object3D) => {
+    group.visible = false;
+    return () => {
+        group.visible = true;
+    };
+};
+
+/** Takes a chunk's `group` out of the view, but not out of the sun's shadows. Returns what puts it back. */
+const leaveToTheSun = (group: Object3D) => {
+    const moved: { layers: Layers; mask: number }[] = [];
+    group.traverseVisible(({ layers, castShadow }) => {
+        moved.push({ layers, mask: layers.mask });
+        if (castShadow) layers.set(casterLayer);
+        else layers.disableAll();
+    });
+    return () => {
+        for (const { layers, mask } of moved) layers.mask = mask;
+    };
+};
 
 /** How far round a chunk, in chunks, the others must stand before someone is put down in it. */
 const settledRadius = 1.5;
@@ -134,16 +156,21 @@ export class ChunkStreamer {
         }
     }
 
+    /** The keys of the chunks some part of which might be seen from `eye`. */
+    inSight(eye: Vec3): ReadonlySet<string> {
+        return chunksInSight({ eye, wallsOf: (key) => this.loaded.get(key)?.walls });
+    }
+
     /**
-     * Calls `draw` with the chunks no sight from `eye` reaches left out of the scene, for as long as it takes. Nothing
-     * drawn from anywhere else, such as the sun's shadows or a looking-glass, may be drawn meanwhile.
+     * Calls `draw` with every chunk but those `seen` left out of the view, for as long as it takes. Nothing drawn from
+     * anywhere else, such as a mirror, may be drawn meanwhile, but for the sun's shadows. Where those are due
+     * (`isShadowed`), what is left out still throws them.
      */
-    drawInSight(eye: Vec3, draw: () => void): void {
-        const seen = chunksInSight({ eye, wallsOf: (key) => this.loaded.get(key)?.walls });
+    drawOnly(seen: ReadonlySet<string>, isShadowed: boolean, draw: () => void): void {
         const left = [...this.loaded].flatMap(([key, { group }]) => (group.visible && !seen.has(key) ? [group] : []));
-        for (const group of left) group.visible = false;
+        const putBack = left.map(isShadowed ? leaveToTheSun : hide);
         draw();
-        for (const group of left) group.visible = true;
+        for (const put of putBack) put();
     }
 
     get chunks(): IterableIterator<LoadedChunk> {

@@ -16,15 +16,15 @@ const metersTo = ({ group }: Pick<BuiltChunk, 'group'>, [x, z]: Vec2): number =>
 };
 
 /**
- * Shows what `chunks` draw only from near by (`MeshBatcher.within`) where the chunk's nearest point to `position` is
- * near enough. None of it throws a shadow, so its coming and going asks for no shadow to be drawn again.
+ * Shows what `chunks` draw only from near by or from far off (`SeenAt` in `MeshBatcher.ts`), going by how far the chunk's
+ * nearest point is from `position`. Its coming and going changes no shadow, so none is drawn again for it.
  */
 export const showNearby = (chunks: Iterable<Pick<BuiltChunk, 'group' | 'nearby'>>, position: Vec2): void => {
     for (const chunk of chunks) {
         if (!chunk.nearby.length) continue;
 
         const away = metersTo(chunk, position);
-        for (const { mesh, within } of chunk.nearby) mesh.visible = away < within;
+        for (const { mesh, seen } of chunk.nearby) mesh.visible = away < seen.metres === (seen.kind === 'within');
     }
 };
 

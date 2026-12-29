@@ -34,7 +34,7 @@ directory holds the pieces it is made from.
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `landCrest.ts` | How high the top of a wall runs that is the land itself, near and far |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
-| `casters.ts` | Joins what of a chunk throws a plain shadow into one shape, which only the sun's shadows draw: one draw a chunk, where each material was one |
+| `casters.ts` | Joins what of a chunk throws a plain shadow into one shape, which only the sun's shadows draw: one draw a chunk, where each material was one. What is finer than the shadow map can show is left out of it |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
 | `elements/paintedDoors.ts` | Hangs a door that is only part of a front as a leaf that shakes when it is tried (`addPaintedDoor`), and a prop's own door as one that opens (`addPropDoor`) |
 | `hungLeaves.ts` | Draws all of a chunk's doors together, glass and handles too, each carried along as its leaf or its handle moves |
@@ -44,7 +44,7 @@ directory holds the pieces it is made from.
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
 `public/scans/` (`sculpt/scans.ts`). The page and each worker fetch them first, and the tests read them from
 disk (`scripts/tests/loadScans.ts`). Building without them throws. A scan is drawn whole from its own
-surface (`MeshBatcher.scan`), and dreamt from its distance field like any sculpted solid. Its file is unpacked
+surface (`MeshBatcher.scan`), its coarse one standing in for it from far off and in the sun's shadows, and dreamt from its distance field like any sculpted solid. Its file is unpacked
 only when first drawn. A dreamt animal is meshed by how much surface it has (`cellOf` in `sculpt/scanVisions.ts`),
 and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 
@@ -83,7 +83,10 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
 - `setLock` marks a chamber between the sea and the dry, and its two doors (`props/lockProps.ts`).
 - **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
-  further off (`world/nearby.ts`). Stand something behind them that carries their look on, and let them throw no shadow.
+  further off (`world/nearby.ts`), and out of the sun's shadows. Stand something behind them that carries their look on,
+  unless each is less than a pixel across from there, as a door's screws are.
+- **Hand a round shape the sides it wants at detail 1.** `tube`, `sphere` and the rest scale them by the detail themselves.
+  Passed through `mesh.segments` first, they are scaled twice, and a doorknob takes five times the triangles.
 - **Call the crows to what lies dead.** `context.callCrows(point)` has them turn in the air over it
   (`rendering/weather/CrowFlight.ts`).
 - **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
@@ -296,8 +299,10 @@ Every mesh of a room is also tested by its box against whatever view is drawn, t
 (`BoxedMesh.ts`). three.js goes by the sphere round a mesh, which reaches far past a floor or a wall. What a shader moves
 keeps its sphere, since it leaves the box it is at rest in. Whatever rewrites a mesh's corners works its box out again.
 
-The sun's shadows, the mirrors and the sheens still draw rooms out of sight. To check a new kind of wall, draw the same frozen
-frame through `ChunkStreamer.drawInSight` and without it, from many places: not a pixel may differ.
+The mirrors and the sheens still draw rooms out of sight. The floor's mirror needs them too: it is blurred, so the foot of a
+wall takes in a little of what lies past it. The sun's shadows need every room, so on the frames that draw them, one out of
+sight is left to the sun alone (`leaveToTheSun` in `world/ChunkStreamer.ts`). To check a new kind of wall, draw
+the same frozen frame through `ChunkStreamer.drawOnly` and without it, from many places: not a pixel may differ.
 
 ## Architecture beyond the box
 

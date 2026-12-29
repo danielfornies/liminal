@@ -70,6 +70,25 @@ export const weldedPoints = (positions: Float32Array): { indices: Uint32Array; p
     return { indices, positions: keeping(channel, kept) };
 };
 
+/** Triangles, three `indices` each into `positions`, with only the points they still use. */
+export const keptPoints = (
+    indices: readonly number[],
+    positions: Float32Array,
+): { indices: Uint16Array | Uint32Array; positions: Float32Array } => {
+    const placeOf = new Int32Array(positions.length / 3).fill(-1);
+    const kept: number[] = [];
+    for (const point of indices) {
+        if (placeOf[point] >= 0) continue;
+
+        placeOf[point] = kept.push(point) - 1;
+    }
+    const places = indices.map((point) => placeOf[point]);
+    return {
+        indices: kept.length > 0xffff ? Uint32Array.from(places) : Uint16Array.from(places),
+        positions: keeping(channelOf(positions, 3), Uint32Array.from(kept)),
+    };
+};
+
 /**
  * The same triangles with corners alike in every number told once, so the GPU places each once rather than once
  * for every triangle that meets there: about a third as many in most rooms. The triangles and their order stay.

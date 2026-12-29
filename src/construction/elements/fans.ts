@@ -95,8 +95,8 @@ const addGuard = (context: ChunkContext, { at }: FanFrame, radius: number, half:
             4,
         );
     }
-    mesh.tube('metalDark', at(0, 0, out - 0.04), at(0, 0, out + 0.025), radius * 0.1, mesh.segments(10, 6), true);
-    mesh.tube('chrome', at(0, 0, out + 0.025), at(0, 0, out + 0.032), radius * 0.045, mesh.segments(8, 5), true);
+    mesh.tube('metalDark', at(0, 0, out - 0.04), at(0, 0, out + 0.025), radius * 0.1, 10, true);
+    mesh.tube('chrome', at(0, 0, out + 0.025), at(0, 0, out + 0.032), radius * 0.045, 8, true);
     const corner = half + radius * 0.08;
     for (const [u, v] of [
         [-1, -1],

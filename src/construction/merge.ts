@@ -86,7 +86,7 @@ export const merged = (batches: readonly WeldedGeometry[]): { meshes: DrawnMesh[
             views.push(batch);
             continue;
         }
-        const key = `${paint}:${motionOf(corners)}:${!!slot.indoors}:${slot.within}`;
+        const key = `${paint}:${motionOf(corners)}:${!!slot.indoors}:${JSON.stringify(slot.seen)}`;
         const group = together.get(key) ?? { paint, batches: [] };
         group.batches.push(batch);
         together.set(key, group);

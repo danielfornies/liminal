@@ -23,8 +23,12 @@ const detail = qualityPresets.high.geometryDetail;
 const seeds = [5, 88];
 const chunksPerSeed = 5;
 
+/** What a room draws from near by. What stands in for some of it far off is never drawn along with it. */
 const trianglesOf = (context: ChunkContext): number =>
-    context.mesh.entries().reduce((sum, entry) => sum + entry.positions.length / 9, 0);
+    context.mesh
+        .entries()
+        .filter(({ slot }) => slot.seen?.kind !== 'beyond')
+        .reduce((sum, entry) => sum + entry.positions.length / 9, 0);
 
 /** Triangles and lights of a few rooms of archetype `id`, each with an oddity and nature turned `overgrowth` far. */
 const countsOf = (id: ArchetypeId, overgrowth?: number) =>
