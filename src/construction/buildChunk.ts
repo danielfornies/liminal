@@ -14,6 +14,7 @@ import { archetypes } from '../design/archetypes';
 import { fenceGreen } from '../design/archetypes/hillEstate';
 import { leaveHighWater } from '../design/highWater';
 import { mingle } from '../design/minglings';
+import { leaveMark } from '../design/moodMarks';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
 import { layingOrder } from '../design/soils';
@@ -413,7 +414,7 @@ const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbs
             console.error(`Returning failed at ${info.coordinates.x},${info.coordinates.z}`, error);
         }
         try {
-            addOddities(context, oddities);
+            if (!addOddities(context, oddities).length) leaveMark(context);
         } catch (error) {
             console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
         }

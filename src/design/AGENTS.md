@@ -77,7 +77,7 @@ the save, physics, doors and unease.
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
-| `moodHold.ts`, `moodAir.ts` | How firmly a mood has hold of a room, and what it then does to the room's light, haze, wind and lamps |
+| `moodHold.ts`, `moodAir.ts`, `moodBends.ts`, `moodMarks.ts` | How firmly a mood has hold of a room, and what it then does to its light and air, to its ceilings and props, and what it leaves there |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
@@ -1365,6 +1365,17 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
     green like old glass, a creepy one dark and yellow, a menacing one red in its shadows with the wind getting up. They are
     factors on the zone's own look, so a new zone needs nothing.
   - **The weather**, which the mood leans up to twice as hard.
+  - **The building** (`moodBends.ts`). Ceilings rise, half as high again in a dreamy room (`ceilings`), and so do the fronts
+    round open ground (`fronts`, through `standingHeight`). They never sink, or a doorway would not fit, and openings go by the zone's own
+    height, as both rooms beside one know that. A room whose recipe raises its ceiling keeps the height it chose.
+  - **What stands in it.** A prop drawn through `withFrame` may have left its place (`postures`): adrift off the floor in a dreamy
+    room, part of the way into it in an eerie one, down at one corner in a menacing one. It is the same prop moved, so it costs
+    a frame nothing. `decay: 'whole'` keeps one where it is. Things on nails hang more askew (`crooked`).
+  - **What is strange in it.** Oddities and the small things left about lean to the tones that suit the mood (`tones`): wonder in a
+    dreamy place, dread in a creepy one. The places kept empty (`keptEmpty`) let one in once the hold is firm (`fillsFrom`).
+  - **A mark** (`moodMarks.ts`), in the places with little of their own to bend, such as caves, canyons, tunnels and open land: stones going up in a
+    winding line with nothing under them, rain that stopped before the floor, black thorns all leaning one way, bare
+    footprints that go on up the wall, or one chair. A whole wing has the same one. A new zone of that kind goes in `sparse`.
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
   tree stands), and it adds dead trunks to a wood's kinds.
