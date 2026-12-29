@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, higher up
+
+This applies to every dream with a palace in it, including the one you are in.
+
+- The lion lies a metre higher. It used to look at you. Now it looks down at you.
+
 ## 29 December 2026, the stairs are gone
 
 This applies to every dream with a palace in it, including the one you are in.
