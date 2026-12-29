@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, straight ahead
+
+This applies to every dream with a palace in it, including the one you are in, unless you have already met its lion.
+
+- The lion in the dark hall no longer looks over its shoulder. It looks straight at the door you come in by.
+- The marble is blacker. You will still be able to see its face.
+
 ## 29 December 2026, a better lion
 
 This applies to every dream with a palace in it, including the one you are in.
