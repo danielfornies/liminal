@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, eye contact
+
+This applies to every dream, including the one you are in.
+
+- The goat in hell has been given proper eyes. They are black, with something pale in the middle and a bar across it, as a goat's are. It can see you very well now. It could before.
+- When it tips its head, the bars stay level. We are told this is normal in goats.
+
 ## 29 December 2026, the way out
 
 This applies to every dream, including the one you are in, unless you have already left its swamp.
