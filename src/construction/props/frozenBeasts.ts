@@ -14,17 +14,27 @@ import { meshStones, type Stone, stoneOf } from './dreamer/stone';
  * they were on, sunk in it a little, and never on anything.
  */
 
+/**
+ * Some wolves weigh `triangles` more on their room than they are drawn with (`MeshBatcher.weighing`), as often as
+ * `chance` says where the room does not. What else a room holds goes by its weight, so this keeps the rooms of worlds already
+ * walked as they are.
+ */
+const heavier = { chance: 0.45, triangles: 130 } as const;
+
+/** Draws a cut wolf, one of the `heavier` ones or not. */
+const drawWeighed = (mesh: MeshBatcher, wolf: CutWolf, isHeavier: boolean): void => {
+    drawCutWolf(mesh, wolf);
+    if (isHeavier) mesh.weighing(heavier.triangles, () => {});
+};
+
 /** The stones they are cut from: dark in the snow, and in the woods green with moss as well. */
 const beastStone = ({ info }: ChunkContext, random: SeededRandom): MaterialKey =>
     info.record.zone === 'winter'
         ? random.pick(['honedSlate', 'basalt', 'basalt'] as const)
         : random.pick(['honedSlate', 'basalt', 'mossStone'] as const);
 
-/**
- * What is not said of a wolf is drawn from the room. Each spends one draw that decides nothing, unless `spendsDraw` is
- * false, so that whatever the room lays after it stands where it does in the worlds already kept.
- */
-export type WolfWanted = { pose?: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey; spendsDraw?: false };
+/** What is not said of a wolf is drawn from the room, whether it is one of the `heavier` ones as well. */
+export type WolfWanted = { pose?: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey; isHeavier?: true };
 
 /** A wolf cut in stone, its feet in the ground and in the snow the wind has laid against it. */
 export const addCutWolf = (context: ChunkContext, placement: PropPlacement, wanted: WolfWanted = {}): void =>
@@ -37,13 +47,12 @@ export const addCutWolf = (context: ChunkContext, placement: PropPlacement, want
             slip: wanted.slip ?? random.pick([0, 0, 0, 1, 1, 2] as const),
             material: wanted.material ?? beastStone(context, random),
         };
-        if (wanted.spendsDraw !== false) random.next();
-
+        const isHeavier = wanted.isHeavier ?? random.chance(heavier.chance);
         if (context.info.record.zone === 'winter')
             addSnowdrift(context, [0, -0.1], { width: 0.5, reach: 0.9, height: 0.16, yaw: random.range(0, 6) });
         context.addSegmentCollider([0, -0.62], [0, 0.62], 0.24);
         context.standBeast(wolf.material, () =>
-            mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawCutWolf(mesh, wolf), -0.03),
+            mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawWeighed(mesh, wolf, isHeavier), -0.03),
         );
         context.addLesserSight([0, 0], 1.1, 'dreadful');
     });
@@ -169,7 +178,7 @@ export const addKill = (context: ChunkContext, center: Vec2, wolves: number): vo
         addCutWolf(
             context,
             { position: at, turns: 0, pose: { yaw: Math.atan2(...toward) + random.range(-0.25, 0.25) } },
-            { pose: atTheKill[wolf % atTheKill.length], material, ...(looksUp ? { spendsDraw: false } : {}) },
+            { pose: atTheKill[wolf % atTheKill.length], material, ...(looksUp ? { isHeavier: true } : {}) },
         );
     }
 };
@@ -196,7 +205,7 @@ export const addWolfLeap = (context: ChunkContext, placement: PropPlacement): vo
         for (const { pose, slip, ahead, lift, side } of leap) {
             mesh.withFrame(
                 { position: [side, ahead], turns: 0 },
-                () => drawCutWolf(mesh, { pose, slip, material }),
+                () => drawWeighed(mesh, { pose, slip, material }, pose === 'lunging'),
                 lift,
             );
             context.addSegmentCollider([side, ahead - 0.6], [side, ahead + 0.6], 0.24);
