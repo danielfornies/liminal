@@ -42,6 +42,7 @@ the save, physics, doors and unease.
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
+| `estateRailway.ts` | The railway through the estate on the hill: where its track lies across each room, its masts and how its wires hang |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -257,6 +258,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **halls of the mainframe that run on**, from the thirty-sixth edition (`longAisles.ts`): its floors are then seven rooms
     wide (`wingIn` in `elevation.ts`), and two in five of them are one hall, with nothing between its rooms and every row in line with
     the next room's. A tower or a chasm stands open in the midst of one now and then.
+  - **a railway through the estate on the hill**, from the thirty-ninth edition (`railways`, `isRailwayRow` in `hillEstate.ts`), in
+    place of a row of its houses;
   - **the metro under the city**, from the thirty-eighth edition (`metro`, `metroLines.ts`): a district of the night streets and
     the neon rain, and a pocket of the megastructure, the works and the clubs. Nothing stands between the rooms of a line but
     where the journey keeps two of its stretches apart. Its floors are nine rooms wide, each at one level under the lowest of the

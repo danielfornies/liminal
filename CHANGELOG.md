@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, the line
+
+This applies to dreams begun from now on that have back gardens in them. Older ones keep the houses they had.
+
+- A railway goes through the estate on the hill. It has one track, a wire over it, and reeds as high as a house down one side.
+- Where a street comes to it, you may cross on foot. There is a sign with an engine on it, and a sign with nothing on it.
+- You may also walk along it. Nothing is coming. At either end it goes into a tunnel, and somebody has chained the gate.
+- There is sometimes a brick hut by the crossing, with a green light over the door. That is the metro. It goes down a long way.
+
 ## 29 December 2026, more room for a lion
 
 This applies to dreams with a palace in them, where the lion has not been given its hall yet. Halls you already have stay the size they are, but every lion gets the new stone.

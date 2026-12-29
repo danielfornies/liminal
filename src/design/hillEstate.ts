@@ -1,3 +1,4 @@
+import { floorMod } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import type { Axis, Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, oppositeSide, type Side, type ZoneId } from '../types/world';
@@ -5,7 +6,7 @@ import type { ZoneDefinition } from '../types/zones';
 import { neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
-import { journeyEditionOf, shutsGardens } from './journey';
+import { journeyEditionOf, laysRailways, shutsGardens } from './journey';
 import type { WeatherOdds } from './weather';
 import type { EdgeOdds } from './worldConfig';
 
@@ -17,10 +18,11 @@ import type { EdgeOdds } from './worldConfig';
 
 /**
  * Where a chunk lies on the plan: on a street, on the shorter street that joins two of them, where they cross, on the avenue or
- * where a side street crosses that, or on the land between: a `plot` with a house on it, shut to everyone, or a `green` anyone may
- * walk on.
+ * where a side street crosses that, on the railway that runs between two streets in place of a row of houses or where a side street
+ * comes to that, or on the land between: a `plot` with a house on it, shut to everyone, or a `green` anyone may walk on.
  */
-export type EstatePlace = 'street' | 'side' | 'crossing' | 'avenue' | 'avenueCrossing' | 'plot' | 'green';
+export type EstatePlace =
+    'street' | 'side' | 'crossing' | 'avenue' | 'avenueCrossing' | 'railway' | 'levelCrossing' | 'plot' | 'green';
 
 type EstateLayout = { ground: { cellSize: number; share: number }; blocks: { across: number; along: number } };
 
@@ -39,6 +41,11 @@ export const hillEstateConfig = {
     roadWidth: 4.6,
     /** One street in so many is the avenue, with a promenade under planes down the middle of it. */
     avenueEvery: 3,
+    /**
+     * Where a railway runs instead of a row of houses, in worlds that have one: a row in so many, the first of them so far from the
+     * avenue, which neither of the streets beside it is.
+     */
+    railways: { every: 12, first: 3 },
     /** The share of the land between its streets that nobody has built on. */
     greens: 0.2,
     /** The rooms of each place, which come up nowhere else in the gardens. */
@@ -48,6 +55,8 @@ export const hillEstateConfig = {
         crossing: ['villaCrossing'],
         avenue: ['planeAvenue'],
         avenueCrossing: ['avenueCrossing', 'estateRoundabout', 'roundSquare'],
+        railway: ['estateRailway', 'railwayLiftHead'],
+        levelCrossing: ['levelCrossing'],
         plot: [
             'villaPlot',
             'ochreVilla',
@@ -97,6 +106,7 @@ export const hillEstateConfig = {
     zone: ZoneId;
     layouts: Record<'first' | 'long', EstateLayout>;
     avenueEvery: number;
+    railways: { every: number; first: number };
     greens: number;
     roadWidth: number;
     rooms: Record<EstatePlace, readonly ArchetypeId[]>;
@@ -160,6 +170,9 @@ export const isEstateRoom = (archetype: ArchetypeId | undefined): boolean =>
 const layoutOf = (seed: number): EstateLayout =>
     hillEstateConfig.layouts[shutsGardens(journeyEditionOf(seed)) ? 'long' : 'first'];
 
+/** How far apart the streets of a world's estates lie, and their side streets, in chunks. */
+export const estateBlocksOf = (seed: number): EstateLayout['blocks'] => layoutOf(seed).blocks;
+
 /** Whether a chunk of the back gardens lies on an estate. */
 export const liesOnEstate = (seed: number, { x, z }: ChunkCoordinates): boolean => {
     const { cellSize, share } = layoutOf(seed).ground;
@@ -183,6 +196,12 @@ export const estateHeart = (seed: number, chunk: ChunkCoordinates): ChunkCoordin
 /** The axis the streets of a world's estates run along. */
 export const estateAxis = (seed: number): Axis => (hash(seed, 'estate streets') % 2 ? 'x' : 'z');
 
+/** Whether a railway runs along a row of a world's estates, counted across their streets. */
+const isRailwayRow = (seed: number, row: number): boolean => {
+    const { every, first } = hillEstateConfig.railways;
+    return laysRailways(journeyEditionOf(seed)) && floorMod(row, every) === first;
+};
+
 export const estatePlaceAt = (seed: number, { x, z }: ChunkCoordinates): EstatePlace => {
     const { across, along } = layoutOf(seed).blocks;
     const [a, c] = estateAxis(seed) === 'x' ? [x, z] : [z, x];
@@ -190,6 +209,7 @@ export const estatePlaceAt = (seed: number, { x, z }: ChunkCoordinates): EstateP
     const isOnSide = a % along === 0;
     if (isOnStreet && c % (across * hillEstateConfig.avenueEvery) === 0) return isOnSide ? 'avenueCrossing' : 'avenue';
     if (isOnStreet) return isOnSide ? 'crossing' : 'street';
+    if (isRailwayRow(seed, c)) return isOnSide ? 'levelCrossing' : 'railway';
     if (isOnSide) return 'side';
     // Whoever gets out of bed beside an estate comes out onto ground they can leave.
     if (Math.abs(x) + Math.abs(z) <= 1) return 'green';
@@ -209,7 +229,23 @@ const greenRooms: ReadonlySet<ArchetypeId> = new Set(hillEstateConfig.rooms.gree
 export const isGreen = (archetype: ArchetypeId | undefined): boolean =>
     archetype !== undefined && greenRooms.has(archetype);
 
-const ways: ReadonlySet<EstatePlace> = new Set(['street', 'side', 'crossing', 'avenue', 'avenueCrossing']);
+const railRooms: ReadonlySet<ArchetypeId> = new Set([
+    ...hillEstateConfig.rooms.railway,
+    ...hillEstateConfig.rooms.levelCrossing,
+]);
+
+/** Whether the railway of the estate runs through a room. */
+export const isRailRoom = (archetype: ArchetypeId | undefined): boolean =>
+    archetype !== undefined && railRooms.has(archetype);
+
+const ways: ReadonlySet<EstatePlace> = new Set([
+    'street',
+    'side',
+    'crossing',
+    'avenue',
+    'avenueCrossing',
+    'levelCrossing',
+]);
 const wayRooms: ReadonlySet<ArchetypeId> = new Set([
     ...[...ways].flatMap((place) => hillEstateConfig.rooms[place]),
     hillEstateConfig.climb.room,
@@ -229,8 +265,9 @@ const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): boolean 
 
 /**
  * What the estate has to say of the edge on `side` of `chunk`, by which of the two chunks it parts lie on it: `shut` round the
- * garden of a house, and along the garden walls of a street that runs along the border; `road` where a street comes to that
- * border, so that a way out of the estate leaves by the road and never by a garden. Undefined for any other edge.
+ * garden of a house, down both sides of the railway and where that leaves the estate, and along the garden walls of a street that
+ * runs along the border; `road` where a street comes to that border, so that a way out of the estate leaves by the road and never
+ * by a garden. Undefined for any other edge.
  */
 export const estateEdge = (
     seed: number,
@@ -241,16 +278,20 @@ export const estateEdge = (
     const beside = neighborOf(chunk, side);
     const isPlot = (each: ChunkCoordinates) => estatePlaceAt(seed, each) === 'plot';
     if ((isOn && isPlot(chunk)) || (isBesideOn && isPlot(beside))) return 'shut';
+    const isAcrossRails = (estateAxis(seed) === 'x') === (side === 'n' || side === 's');
+    const isRailway = (each: ChunkCoordinates) => estatePlaceAt(seed, each) === 'railway';
+    if (isAcrossRails && ((isOn && isRailway(chunk)) || (isBesideOn && isRailway(beside)))) return 'shut';
     if (isOn === isBesideOn) return undefined;
 
     const [inside, way]: [ChunkCoordinates, Side] = isOn ? [chunk, side] : [beside, oppositeSide[side]];
+    if (isRailway(inside)) return 'shut';
     if (!ways.has(estatePlaceAt(seed, inside))) return undefined;
     return goesOnOver(seed, inside, way) ? 'road' : 'shut';
 };
 
-/** The axis the street of a chunk runs along: the estate's own, or across it on a street that joins two others. */
+/** The axis the street of a chunk runs along: the estate's own, or across it on a street that joins two others or crosses the railway. */
 export const streetAxisAt = (seed: number, coordinates: ChunkCoordinates): Axis => {
-    const isSide = estatePlaceAt(seed, coordinates) === 'side';
+    const isSide = ['side', 'levelCrossing'].includes(estatePlaceAt(seed, coordinates));
     return isSide === (estateAxis(seed) === 'x') ? 'z' : 'x';
 };
 

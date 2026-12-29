@@ -22,3 +22,6 @@ export const turnRound = Math.PI * 2;
 
 /** The shorter way round from one angle to another, from −π to π. */
 export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** What is left of `value` past the last whole `by` below it: from 0 up to `by`, for a value under 0 too. */
+export const floorMod = (value: number, by: number): number => ((value % by) + by) % by;

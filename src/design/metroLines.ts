@@ -1,4 +1,4 @@
-import { clamp } from '../shared/math';
+import { clamp, floorMod } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
@@ -73,8 +73,6 @@ export type MetroPlace = {
 
 const floorOf = (seed: number, { x, z }: ChunkCoordinates) =>
     voronoiCell(x + 0.5, z + 0.5, elevationConfig.profiles.metro.wing, hash(seed, 'wings', 'metro'));
-
-const floorMod = (value: number, by: number): number => ((value % by) + by) % by;
 
 /** Where on its floor of the metro a chunk lies, wherever it is asked for. */
 export const metroPlaceAt = (seed: number, coordinates: ChunkCoordinates): MetroPlace => {

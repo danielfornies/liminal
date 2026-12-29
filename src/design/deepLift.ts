@@ -1,5 +1,7 @@
 import type { Vec2 } from '../types/geometry';
-import type { ZoneId } from '../types/world';
+import type { ChunkCoordinates, ZoneId } from '../types/world';
+import { isBesideCrossing } from './estateRailway';
+import { estatePlaceAt, liesOnEstate } from './hillEstate';
 
 /**
  * The lift out of the metro for when nothing else runs: a car behind an iron door off the side of a line, and the same car in a
@@ -28,14 +30,21 @@ export const deepLiftTiming = {
     release: 0.9,
 } as const;
 
-/** The open country a lift comes up in, and the room its hut stands in there. */
+/** The open country a lift comes up in, and the room its hut stands in there; in the gardens, only beside the railway. */
 export const liftHeads = {
     forest: 'forestLiftHead',
     winter: 'winterLiftHead',
     cornfield: 'cornLiftHead',
     field: 'fieldLiftHead',
+    backyards: 'railwayLiftHead',
 } as const satisfies Partial<Record<ZoneId, string>>;
 
 type LiftCountry = keyof typeof liftHeads;
 
 export const hasLiftHeads = (zone: ZoneId): zone is LiftCountry => zone in liftHeads;
+
+/** Whether a lift may come up in a chunk of `zone`: anywhere in the wild, but in the gardens where the walk comes by the railway. */
+export const mayHoldLift = (seed: number, chunk: ChunkCoordinates, zone: ZoneId): boolean =>
+    hasLiftHeads(zone) &&
+    (zone !== 'backyards' ||
+        (liesOnEstate(seed, chunk) && estatePlaceAt(seed, chunk) === 'railway' && isBesideCrossing(seed, chunk)));

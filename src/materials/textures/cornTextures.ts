@@ -67,10 +67,10 @@ export const cornLeafTexture = ({ seed, tones }: CornOptions) => {
 };
 
 /** What the drawing of a stand holds for each texel: which plant part lies there, how lit it is and how dry. */
-type Drawn = { columns: number; rows: number; shade: Float32Array; dry: Float32Array };
+export type Drawn = { columns: number; rows: number; shade: Float32Array; dry: Float32Array };
 
 /** Stamps a brushstroke from the point `x`, `y` (texels), `half` wide either side across the way it runs. */
-const stamp = ({ columns, rows, shade, dry }: Drawn, { x, y, across, half, tone, dryness }: Stroke): void => {
+export const stamp = ({ columns, rows, shade, dry }: Drawn, { x, y, across, half, tone, dryness }: Stroke): void => {
     const steps = Math.ceil(half * 2.4) + 1;
     for (let step = 0; step <= steps; step++) {
         const side = (step / steps) * 2 - 1;
@@ -88,7 +88,7 @@ const stamp = ({ columns, rows, shade, dry }: Drawn, { x, y, across, half, tone,
 type Stroke = { x: number; y: number; across: [number, number]; half: number; tone: number; dryness: number };
 
 /** A curved leaf, stroke by stroke from the stalk to its tip, bowing over as its own weight takes it. */
-const drawLeaf = (
+export const drawLeaf = (
     drawn: Drawn,
     leaf: { x: number; y: number; length: number; half: number; rise: number; droop: number; side: number },
     { tone, dryness }: Pick<Stroke, 'tone' | 'dryness'>,

@@ -33,7 +33,7 @@ import {
 import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
 import { isDarkHall } from '../design/darkHalls';
-import { hasLiftHeads, liftHeads } from '../design/deepLift';
+import { hasLiftHeads, liftHeads, mayHoldLift } from '../design/deepLift';
 import { desertlandConfig } from '../design/desertland';
 import { dipConfig, layoutDips, metroDips, swellOfDip } from '../design/dips';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
@@ -779,7 +779,7 @@ export class WorldLayout {
             const room = { x: here.x + dx, z: here.z + dz };
             const zone = this.zoneOf(room);
             const isBelow = zone === 'metro';
-            if (!isBelow && !hasLiftHeads(zone)) continue;
+            if (!isBelow && !mayHoldLift(this.seed, room, zone)) continue;
 
             const random = new SeededRandom(hash(this.seed, room.x, room.z, 'lift'));
             if (random.next() >= liftConfig.odds[isBelow ? 'below' : 'above']) continue;
@@ -813,7 +813,9 @@ export class WorldLayout {
 
             const chunk = chunkOfKey(key);
             const zone = this.zoneOf(chunk);
-            return (isBelow ? hasLiftHeads(zone) : zone === 'metro') ? [{ chunk, isAhead: away > 0 }] : [];
+            return (isBelow ? mayHoldLift(this.seed, chunk, zone) : zone === 'metro')
+                ? [{ chunk, isAhead: away > 0 }]
+                : [];
         });
         const inTurn = random.shuffle(far).sort((a, b) => Number(b.isAhead) - Number(a.isAhead));
         for (const { chunk } of inTurn.slice(0, tries)) {
@@ -828,10 +830,33 @@ export class WorldLayout {
     private mayHoldLiftHead(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {
         const zone = this.zoneOf(chunk);
         return (
-            hasLiftHeads(zone) &&
+            mayHoldLift(this.seed, chunk, zone) &&
             placeOf(plan, chunk)?.deadEnd === undefined &&
             !this.save.lifts?.[chunkKey(chunk)] &&
-            this.mayHoldOnceOnly(plan, chunk, zone)
+            this.mayHoldOnceOnly(plan, chunk, zone) &&
+            (zone !== 'backyards' || this.isWalkedToCrossing(chunk))
+        );
+    }
+
+    /**
+     * Whether a room of the railway is open to a crossing beside it, and that to a street, so that nobody is shut in on the line,
+     * and no other lift comes up beside that crossing.
+     */
+    private isWalkedToCrossing(chunk: ChunkCoordinates): boolean {
+        return this.memoised(() =>
+            sides.some((side) => {
+                const beside = neighborOf(chunk, side);
+                return (
+                    this.chunk(beside).archetype === 'levelCrossing' &&
+                    this.edge(edgeKey(chunk, side)).kind === 'open' &&
+                    !this.save.lifts?.[chunkKey(neighborOf(beside, side))] &&
+                    sides.some(
+                        (way) =>
+                            this.edge(edgeKey(beside, way)).kind !== 'wall' &&
+                            isStreetRoom(this.chunk(neighborOf(beside, way)).archetype),
+                    )
+                );
+            }),
         );
     }
 
