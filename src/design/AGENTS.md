@@ -49,6 +49,9 @@ the save, physics, doors and unease.
 | `doors.ts` | Which doorways hang doors, each zone's kind of door, and which way it opens |
 | `doorManners.ts` | How each kind of door moves: how long it takes, how its weight and hinges show, how it springs back |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
+| `churchWings.ts` | What has become of each wing of the church: Gothic, fallen in or a basilica, and the finishes, moods and rooms that go with it |
+| `hotelStars.ts` | How many stars each wing of a hotel has, and what follows from them |
+| `wingStanding.ts` | How well a wing has fared, by a slow swell and by what lies round it: what the stars and the church's wings both go by |
 | `turnedAway.ts`, `turnedCrowd.ts` | The halls of statues found with every back, or every face, to the way in, and the crowd that stands in them |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
 | `fullness.ts` | How much a wing holds: bare, spare or lived in, by its mood and its zone |
@@ -1197,6 +1200,27 @@ line as the last and meets it through a way at the middle of the wall. In a run 
 the corridor, odd down one side and even down the other, growing as one walks and by a hundred with each storey. A hotel in
 order has a 12A for its thirteenth room. Where the world frays, soonest in the worst wings, a wing skips, counts down, has
 one number for every door or has gone on counting (`numberMannerOf`). A number is worked out from where the door is, so it never changes.
+
+## What has become of the church
+
+Every wing of the cathedral is one of three kinds (`churchWings.ts`), all through: what it is done out in, its light, its
+rooms, its mood and how its walls are worked.
+
+- **Gothic**, as it was built: grey stone and coloured glass.
+- **Ruined**: weathered stone, a cold day and the wind in it. Its rooms are the fallen ones, and it is creepy, eerie or
+  menacing and never serene.
+- **A basilica**: gold, coloured marble and painted vaults, round arches in place of pointed ones, the `colossal` order on its
+  walls. It is serene, curious or dreamy, and never creepy. **It is empty, spotless and too large, and nothing in it is horrible.**
+
+- **What lies round a wing decides it**, as it does a hotel's stars (`wingStanding.ts`): it falls in towards the graves, the
+  catacombs and hell, and grows rich towards a palace or the hills of heaven. So a walk goes from one to the other through the Gothic.
+- **Its rooms** are in `churchConfig.rooms`. A room of a basilica never stands in a Gothic wing, nor a nave of pointed arches in a
+  basilica. Where a room comes up anyway in a wing it has no place in, as when a dream asks for it by name, it brings the finish of
+  its own kind (`churchFinishFor`). A new room of the cathedral that belongs to one kind is named there under all three.
+- **A finish added to the cathedral** needs a place in `churchConfig.finishes`. The third is dealt no longer, and stays for the rooms
+  already visited in it.
+- **The golden spires are another place.** They are white and gold with a light from nowhere, and climb. A basilica is what people
+  built: marble in every colour, daylight from its windows, all on one floor.
 
 ## Quarters
 

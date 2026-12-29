@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { typedKeys } from '../../shared/objects';
 import { hash } from '../../shared/random';
-import { moods } from '../../types/moods';
+import { type Mood, moods } from '../../types/moods';
 import { zoneIds } from '../../types/world';
 import { voronoiCell } from '../../world/zoneMap';
 import { archetypes } from '../archetypes';
+import { churchConfig } from '../churchWings';
 import { elevationConfig } from '../elevation';
 import { moodConfig, moodedOdds, moodOf, roomMood, wingMood } from '../moods';
 
@@ -59,8 +60,15 @@ describe('moods', () => {
 
     it('names only rooms of zones whose wings can have the mood they suit', () => {
         for (const mood of moods)
-            for (const id of moodConfig.suits[mood])
-                expect(moodConfig.zones[archetypes[id].zone][mood]).toBeGreaterThan(0);
+            for (const id of moodConfig.suits[mood]) {
+                const { zone } = archetypes[id];
+                const wings: Partial<Record<Mood, number>>[] =
+                    zone === 'cathedral' ? Object.values(churchConfig.moods) : [];
+                expect(
+                    [moodConfig.zones[zone], ...wings].some((odds) => (odds[mood] ?? 0) > 0),
+                    `${id} in a ${mood} wing`,
+                ).toBe(true);
+            }
         for (const id of typedKeys(archetypes)) {
             const own = moodConfig.rooms[id];
             if (own) expect(moods).toContain(own);

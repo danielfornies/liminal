@@ -652,6 +652,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       a broken column among people with two faces, helms or no face at all.
     - The chapel of glass: a great traceried window in every wall that can take one, and one figure kneeling
       where the colours meet, or a giant's head sunk in the floor.
+  - **Each wing of it is Gothic, ruined or a basilica** (`design/AGENTS.md` § What has become of the church). The rooms of the last
+    two are in files of their own:
+    - In the ruins (`cathedralFallen.ts`): the roofless choir, arches going over it one after another, most of them broken off
+      in the air, the stalls still facing each other in the grass and one candle lit on the altar; and the fallen crypt, a ragged
+      hole in its vault with the day coming down on a hill of masonry, and the lids of the coffins moved.
+    - In the basilica (`basilica.ts`, props in `basilicaProps.ts`): the great nave under a gilt coffered barrel, with nothing in
+      it at all; the domed crossing, its dome painted with people looking in, over a canopy on winding columns with nothing under
+      it; and the fresco gallery, a low passage whose every wall and vault is a picture.
+    - The hall of saints has hooded figures in gold twice life size on their plinths. One plinth is empty, and all the others have
+      turned to look at it. The confessionals stand in two ranks with their curtains drawn, a light on behind one.
+    - **Nobody painted in it has a face**, and in one picture in four they have all left (`ceilingPictures` in `materials/wallSheets.ts`).
 - **Golden Spires** (`celestial.ts`, family `heaven`): white marble and gold that climbs storey over storey into
   a light with no source, its walls worked in gilt tracery (the `aureate` order).
   - The hall of golden trees has white-trunked, gilt-limbed trees under a glowing vault, on a floor inlaid

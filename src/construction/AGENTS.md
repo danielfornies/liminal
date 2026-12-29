@@ -330,6 +330,7 @@ A zone's `form.order` works its walls in an architectural order (`elements/wallO
 The orders:
 
 - `classical` (palace): pilasters on pedestals under gilded capitals, gilt-framed panels between them.
+- `colossal` (a basilica): the same nearly twice as large, a slab of marble in each bay under a round-headed window.
 - `panelled` (hotel, but `classical` at five stars and none at one or two): timber panelling to the dado, between stiles. Neither stands where something already hangs, such as
   a penthouse's glass.
 - `stepped` (amber halls): tall niches in stepped reveals between broad plain piers.
@@ -342,7 +343,8 @@ The orders:
 
 `grandOrders.ts`, `concreteOrders.ts` and `vaultOrders.ts` draw them, each in the wall's own frame.
 
-`elements/sacred.ts` holds the cathedral's own pieces (clustered piers, arch ribs, pointed arcades, lanterns, rose windows), and `props/sacredProps.ts` its furniture and the spires' trees, altars and reliquaries.
+`elements/sacred.ts` holds the cathedral's own pieces (clustered piers, arch ribs, pointed arcades, lanterns, rose windows), and `props/sacredProps.ts` its furniture and the spires' trees, altars and reliquaries. A basilica's canopy, confessionals and plinths are in `props/basilicaProps.ts`.
+Its vaults and dome are painted by `addVaultPictures` (`elements/vaults.ts`) and `addDome` with `isPicture`, and a crypt's vault comes in where it is `fallen` (`addCrossVaults`, `addVaultBreak`).
 
 The cathedral's windows and its rooms after Gaudí have pieces of their own:
 
