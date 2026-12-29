@@ -32,6 +32,7 @@ import {
 } from '../design/coastLand';
 import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
+import { isDarkHall } from '../design/darkHalls';
 import { desertlandConfig } from '../design/desertland';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
@@ -107,6 +108,7 @@ import {
     sameWing,
     wingMood,
 } from '../design/moods';
+import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms } from '../design/onceOnly';
 import { zoneUnderSky } from '../design/openYards';
 import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
@@ -1002,6 +1004,75 @@ export class WorldLayout {
         return undefined;
     }
 
+    /** The room a world holds but once that stands in a chunk of `zone`, if one does. */
+    private onceOnlyAt({ x, z }: ChunkCoordinates, zone: ZoneId): OnceOnlyRoom | undefined {
+        const { once } = this.save;
+        return onceOnlyRooms.find((room) => {
+            const at = once?.[room];
+            return at && at.x === x && at.z === z && archetypes[room].zone === zone;
+        });
+    }
+
+    /**
+     * Settles where each room of which a world holds one (`design/onceOnly.ts`) stands, before the first room of its place is
+     * saved: on the way on from `here`, so whoever walks through that place comes on it.
+     */
+    private settleOnceOnly(here: ChunkCoordinates): void {
+        const plan = this.journey;
+        if (!plan) return;
+
+        for (const room of onceOnlyRooms) {
+            const { zone } = archetypes[room];
+            const at = this.save.once?.[room];
+            // A place chosen before the walk turned another way may be one no longer.
+            if (at && this.zoneOf(at) === zone) continue;
+
+            const isNear = decidedAround.some(([dx, dz]) => {
+                const chunk = { x: here.x + dx, z: here.z + dz };
+                return !this.isCommitted(chunk) && this.zoneOf(chunk) === zone;
+            });
+            const place = isNear && this.placeOnTheWay(plan, here, zone);
+            if (!place) continue;
+
+            this.save.once = { ...this.save.once, [room]: place };
+            this.dirty = true;
+        }
+    }
+
+    /**
+     * The room of `zone` that something met but once stands best in: on the way on from `here`, a room in from the first of
+     * its place where the way has another, or else the nearest on foot.
+     */
+    private placeOnTheWay(plan: JourneyPlan, here: ChunkCoordinates, zone: ZoneId): ChunkCoordinates | undefined {
+        return this.memoised(() => {
+            const mayHold = (chunk: ChunkCoordinates) =>
+                this.zoneOf(chunk) === zone && this.mayHoldOnceOnly(plan, chunk, zone);
+            const way = [here];
+            while (way.length < onceOnlyAhead) {
+                const last = way[way.length - 1];
+                const onward = this.onwardFrom(last, false);
+                if (!onward) break;
+
+                way.push(neighborOf(last, onward));
+            }
+            const [first, second] = way.filter(mayHold);
+            return second ?? first ?? this.roomsWithin(here, (chunk) => this.onBand(chunk)).find(mayHold);
+        });
+    }
+
+    /**
+     * Whether a room met but once may stand in a chunk of `zone`: one nobody has been near, which no dreamer asked another
+     * room for, that neither climbs nor falls to a neighbour, and with no side already thrown open.
+     */
+    private mayHoldOnceOnly(plan: JourneyPlan, chunk: ChunkCoordinates, zone: ZoneId): boolean {
+        if (this.isCommitted(chunk) || this.isExit(chunk) || this.isLanding(chunk) || !this.onBand(chunk)) return false;
+        if (this.planned(chunk) || askedArchetype(this.seed, chunk, zone)) return false;
+        if (this.mayBeReshaped(plan, placeOf(plan, chunk)?.along ?? 0)) return false;
+        if (this.liesBelowNeighbor(chunk, this.elevation(chunk)) || this.descentSide(chunk)) return false;
+
+        return sides.every((side) => this.save.edges[edgeKey(chunk, side)]?.kind !== 'open');
+    }
+
     /** Whether a chunk is the first room of the dream, where the hallway out of the home ends. */
     private isLanding(coordinates: ChunkCoordinates): boolean {
         const beyond = this.plan ? undefined : this.hallwayOut?.beyond;
@@ -1263,6 +1334,7 @@ export class WorldLayout {
     /** What a builder needs for this chunk. Commits the chunk, so it stays as built. */
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
         const isNew = !this.isBuilt(coordinates);
+        if (isNew) this.settleOnceOnly(coordinates);
         this.commit(coordinates);
         if (isNew && this.save.chunks[chunkKey(coordinates)].archetype === 'seaHatch') this.settleLock(coordinates);
         if (isNew) this.settleDeepLocks(coordinates);
@@ -1281,8 +1353,9 @@ export class WorldLayout {
      * forgotten, and anything else settled since may bear on rooms anywhere, so then it all is.
      */
     private keptRound(built: ChunkCoordinates): Memo {
-        const { locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo } = this.save;
-        const settled = [locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo];
+        const { locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo, once } =
+            this.save;
+        const settled = [locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo, once];
         const { kept } = this;
         if (!kept || settled.some((each, index) => each !== kept.settled[index])) {
             this.kept = { ...blankMemo(), settled };
@@ -1370,9 +1443,9 @@ export class WorldLayout {
     /**
      * The side the way on to the exit leaves a chunk by. On a journey it is worked out as the chunk is first
      * built and kept in its record, so a room built again points the way it always did. The curated world's
-     * edges are pinned, so its answer never changes and is not kept.
+     * edges are pinned, so its answer never changes and is not kept. Nor is it where it is only foreseen, and not `isKept`.
      */
-    private onwardFrom(coordinates: ChunkCoordinates): Side | undefined {
+    private onwardFrom(coordinates: ChunkCoordinates, isKept = true): Side | undefined {
         const { exit, journey } = this;
         if (!exit || this.isExit(coordinates)) return undefined;
         if (this.plan) return this.wayTo(coordinates, (chunk) => this.isExit(chunk));
@@ -1415,7 +1488,7 @@ export class WorldLayout {
                 (chunk) => (isNear ? this.isExit(chunk) : isPast(chunk) && leadsOn(chunk)),
                 (chunk, next) => !this.pointsBack(chunk, next),
             ) ?? this.wayTo(coordinates, (chunk) => (isNear ? this.isExit(chunk) : isPast(chunk)));
-        if (onward && record) {
+        if (onward && record && isKept) {
             record.onward = onward;
             this.dirty = true;
         }
@@ -3210,6 +3283,10 @@ export class WorldLayout {
         const zone = overrides.zone ?? planned?.zone ?? this.ruledZone(coordinates);
         const elevation = this.proceduralElevation(coordinates, zone);
         if (zone === 'sea') return this.seaChunk(coordinates, elevation);
+        const once = this.onceOnlyAt(coordinates, zone);
+        if (once)
+            return { zone, archetype: once, variant: 0, elevation, mood: overrides.mood ?? roomMood(once, 'solitary') };
+
         const finish = planned?.finish ?? this.ruledFinish(coordinates, zone);
         if (this.isExit(coordinates))
             return { zone, archetype: 'exitDoor', variant: 0, elevation, ...(planned && finish ? { finish } : {}) };
@@ -4549,7 +4626,10 @@ export class WorldLayout {
                 : onTheWay
                   ? { ...odds, wall: (odds.wall ?? 0) * journeyConfig.forwardWalls }
                   : odds;
-        const kind = random.weighted(rules);
+        const drawn = random.weighted(rules);
+        // The light next door never comes into a dark hall by an open side.
+        const isKeptDark = [a, b].some((chunk) => isDarkHall(this.chunk(chunk).archetype));
+        const kind = isKeptDark && drawn !== 'wall' ? 'door' : drawn;
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
         const [zoneA, zoneB] = [this.chunk(a).zone, this.chunk(b).zone];
         const centred = zoneA === zoneB ? zones[zoneA].centredDoorWidth : undefined;

@@ -2,6 +2,7 @@ import { typedKeys } from '../shared/objects';
 import { type ZoneId, zoneIds } from '../types/world';
 import { type ArchetypeId, archetypes } from './archetypes';
 import { homeFamily } from './journey';
+import { isOnceOnly } from './onceOnly';
 import type { DreamStep } from './presets';
 import { laneChutes, openSkies } from './skyLanes';
 import { skyThresholds } from './skyLines';
@@ -36,8 +37,8 @@ const besideLanes: readonly ArchetypeId[] = [openSkies, laneChutes, skyThreshold
 );
 
 /**
- * The rooms a step in a place may ask for, the commonest first: every archetype of the zone but the exit and the rooms
- * that need the sea outside, or are only laid beside a lane over the clouds.
+ * The rooms a step in a place may ask for, the commonest first: every archetype of the zone but the exit, the rooms
+ * that need the sea outside, or are only laid beside a lane over the clouds, and those a world holds once (`onceOnly.ts`).
  */
 export const roomsOf = (zone: ZoneId): ArchetypeId[] =>
     typedKeys(archetypes)
@@ -46,7 +47,8 @@ export const roomsOf = (zone: ZoneId): ArchetypeId[] =>
                 archetypes[id].zone === zone &&
                 id !== 'exitDoor' &&
                 !archetypes[id].seafront &&
-                !besideLanes.includes(id),
+                !besideLanes.includes(id) &&
+                !isOnceOnly(id),
         )
         .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
 

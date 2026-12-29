@@ -1,6 +1,7 @@
 import type { ChunkCoordinates } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
 import type { ArchetypeId } from './archetypes';
+import { inTheDark, isDarkHall } from './darkHalls';
 import { inSummer, isEstateRoom } from './hillEstate';
 import { isWhole, openShare, precincts } from './precincts';
 
@@ -28,11 +29,12 @@ const openAir = { smog: 0.015, haze: 0.5, clouds: 0.62, darkness: 0.12, sun: 1.5
 const opened = new WeakMap<ZoneDefinition, ZoneDefinition>();
 
 /**
- * `zone` as it is over a room of `archetype`: the works' yards under a clearer sky where they lie open, and an estate in
- * its summer (`hillEstate.ts`). The same zone always gives the same object.
+ * `zone` as it is over a room of `archetype`: the works' yards under a clearer sky where they lie open, an estate in
+ * its summer (`hillEstate.ts`), and a hall kept in the dark (`darkHalls.ts`). The same zone always gives the same object.
  */
 export const zoneUnderSky = (zone: ZoneDefinition, archetype: ArchetypeId): ZoneDefinition => {
     if (isEstateRoom(archetype)) return inSummer(zone);
+    if (isDarkHall(archetype)) return inTheDark(zone);
     if (!isOpenYard(archetype)) return zone;
 
     const known = opened.get(zone);

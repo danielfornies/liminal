@@ -120,6 +120,7 @@ import { leftGroundArchetypes } from './leftGrounds';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
 import { lightSeamArchetypes } from './lightSeam';
+import { lionHallArchetypes } from './lionHall';
 import { mainframeArchetypes } from './mainframe';
 import { mainframeDepths } from './mainframeDepths';
 import { megablockArchetypes } from './megablock';
@@ -461,6 +462,7 @@ export const archetypes = dressed({
     ...basilicaArchetypes,
     ...mainframeDepths,
     ...mainframeBurrows,
+    ...lionHallArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

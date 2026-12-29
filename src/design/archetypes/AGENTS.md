@@ -1259,6 +1259,10 @@ its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each r
 - **Gilded ring**: gold walls, and sixteen gilt chairs looking in at nothing.
 - **Orangery**: an orchard of clipped trees in tubs, five by five.
 - **State bedroom**: a bed railed off under a lowered ceiling, and nothing else.
+- **Hall of the lion** (`lionHall.ts`): a floor of black and white squares under a roof too dark to see, and raised in the
+  middle of it a lion of black marble as large as life (`addMarbleLion`), lying with its head up, in a faint light. It looks
+  across from the way on, so whoever comes in by the way meets its face. Its weight is 0, since a world holds it once and lays
+  it itself (`../AGENTS.md` § Rooms a world holds once).
 
 **A hall made of one thing says `context.standAlone()`**, so no dressing, dais or passing oddity comes in beside it.
 

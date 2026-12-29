@@ -70,6 +70,8 @@ export const artMaterials = {
     },
     /** Black marble with bright veins, polished. */
     marbleBlack: { ...plain('#19181a', 0.16), solid: { pattern: 'veins', color: '#d9d4cc', scale: 1.1, amount: 0.9 } },
+    /** Black marble for statues, hardly veined and rubbed to a softer gloss, so that one faint lamp shows a form all over. */
+    marbleNoir: { ...plain('#121113', 0.31), solid: { pattern: 'veins', color: '#6f6a65', scale: 0.8, amount: 0.3 } },
     /** Honey-white stone that light sinks into, faintly banded. */
     alabaster: {
         ...plain('#eadcc4', 0.42),

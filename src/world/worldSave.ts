@@ -5,6 +5,7 @@ import { homecomings } from '../design/dreamerStatue';
 import { parseSteps, readStep } from '../design/dreamSteps';
 import { hallwayConfig } from '../design/hallways';
 import { type DreamtStretch, hallwaysFrom, isJourneyEdition, type JourneyEdition } from '../design/journey';
+import { type OnceOnlyRoom, onceOnlyRooms } from '../design/onceOnly';
 import {
     curatedDream,
     type Dream,
@@ -115,6 +116,8 @@ export type WorldSave = {
      * the lock on its `bed`; null where none leads on ahead.
      */
     waysOut?: Record<string, WayOut | null>;
+    /** Where each room a world holds but once stands (`design/onceOnly.ts`), settled as the walk first nears its place. */
+    once?: Partial<Record<OnceOnlyRoom, ChunkCoordinates>>;
     /** The slide out of the sky to each room at its foot, by that room's key; null where the way down is by the stair alone. */
     slides?: Record<string, SkySlide | null>;
     /**
@@ -465,6 +468,15 @@ const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
         : undefined;
 };
 
+/** Where the rooms of which there is one stand, out of a save, but for any this game does not know. */
+const parseOnce = (value: Record<string, unknown>): WorldSave['once'] =>
+    Object.fromEntries(
+        onceOnlyRooms.flatMap((room) => {
+            const at = parseCoordinates(value[room]);
+            return at ? [[room, at] as const] : [];
+        }),
+    );
+
 const isLockRoom = (value: unknown): value is LockRoom =>
     isRecord(value) && parseCoordinates(value.room) !== undefined && sides.some((side) => side === value.opens);
 
@@ -565,6 +577,7 @@ const readSave = (value: unknown): WorldSave => {
         ...(value.waveAnswer === 'faced' || value.waveAnswer === 'fled' ? { waveAnswer: value.waveAnswer } : {}),
         ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
         ...(isRecord(value.waysOut) ? { waysOut: validEntries(value.waysOut, isWayOutOrNone) } : {}),
+        ...(isRecord(value.once) ? { once: parseOnce(value.once) } : {}),
         ...(isRecord(value.slides) ? { slides: validEntries(value.slides, isSkySlideOrNone) } : {}),
         stretches: parseStretches(value.stretches),
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,

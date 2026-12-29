@@ -32,6 +32,7 @@ import { hash, SeededRandom } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { sides, type ZoneId } from '../types/world';
 import { abstractSubjects, classicSubjects, paintingTones, surrealSubjects } from './artworks';
+import { isDarkHall } from './darkHalls';
 
 /**
  * What the walls of each place are worked with, over what hangs on them (`hangings.ts`): mosaic borders in
@@ -657,11 +658,11 @@ const putUp = (site: WallSite, work: WallWork): boolean => {
 
 /**
  * Works the walls of a finished room as its place does, before its shell goes up. It draws from streams of
- * its own, so nothing else in the room moves for it, and never at home.
+ * its own, so nothing else in the room moves for it, and never at home, nor in a hall kept dark, where none would be seen.
  */
 export const workWalls = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
-    if (context.isHome || (coordinates.x === 0 && coordinates.z === 0)) return;
+    if (context.isHome || (coordinates.x === 0 && coordinates.z === 0) || isDarkHall(record.archetype)) return;
 
     const stream = (name: string) =>
         new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, name));

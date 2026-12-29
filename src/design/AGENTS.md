@@ -45,6 +45,8 @@ the save, physics, doors and unease.
 | `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
+| `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
+| `darkHalls.ts` | The halls kept in the dark, and the air in them |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, each zone's kind of door, and which way it opens |
@@ -1254,6 +1256,21 @@ side by side belongs together, and another part of the place begins round a corn
   along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next,
   except in the megastructure, which only goes on.
 - **Dead ends draw from the whole zone**, rarest first, so what waits at the end of one is a surprise.
+
+## Rooms a world holds once
+
+Some rooms are too much to meet twice. `onceOnlyRooms` in `onceOnly.ts` lists them: the palace's hall of the lion. The
+rules never deal them (`weight` 0), and a custom dream cannot ask for one.
+
+- **Every walk with its place in it has one.** As the walk first nears that place, before its first room is saved,
+  `settleOnceOnly` in `world/WorldLayout.ts` lays it on the way on, a room in from the first where it can. Where nothing on
+  the way will do, it goes to the nearest room on foot that will. The save keeps where (`once`).
+- **It goes only where it fits** (`mayHoldOnceOnly`): a room nobody has been near, with no stair to climb and no side thrown
+  open already. Where a place has none yet, it is looked for again as each new room is built.
+- **The curated world pins its own.** Previews have none, but for `?archetype=`.
+
+**A hall kept in the dark** (`darkHalls.ts`) has an air of its own, in which hardly anything shows but what a lamp falls on.
+It meets the rooms beside it by doors alone, or their light would fill it, and nothing is hung on its walls.
 
 ## Moods
 
