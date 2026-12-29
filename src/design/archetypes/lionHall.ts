@@ -1,26 +1,38 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPodium } from '../../construction/elements/podium';
-import { addMarbleLion, lionSlab } from '../../construction/props/marbleLion';
+import { scanBounds } from '../../construction/sculpt/scans';
 import { rectAround } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { oppositeSide, type Side, sides } from '../../types/world';
+import type { ScanId } from '../scans';
 import type { Archetype } from './archetype';
 import { axisFrameTowards } from './recipes';
 
-/** The block the lion lies on: how high it stands over its two steps, and how far it reaches past the lion's slab. */
+/** The lion: Thorvaldsen's, scanned in his museum. It lies across the way in, its head turned to look down it. */
+const lion = 'recumbentLion' satisfies ScanId;
+
+/** The block it lies on: how high it stands over its two steps, and how far it reaches past the lion. */
 const block = { height: 0.95, past: 0.14 } as const;
 
-/** The lamps on it, up in the dark: how far ahead of it and to its side each hangs, how high, and what it throws. */
+/** The lamps on it, up in the dark, in metres from the middle of the lion's slab, where +z is the way it looks. */
 const lamps = [
-    { from: [5, 1.9], height: 5.4, target: 'chest', light: { spread: 0.27, color: 0xfff0d8, candela: 46 } },
-    { from: [-3.6, -2.6], height: 7.4, target: 'back', light: { spread: 0.25, color: 0xd6e2f2, candela: 30 } },
+    // Ahead of it and a little to one side, for its face and its forepaws.
+    { from: [1.8, 3.9, 4.6], at: [-0.35, -0.55, -1.95], light: { spread: 0.2, color: 0xfff0d8, candela: 45 } },
+    // Behind it and fainter, for the line of its back.
+    { from: [-2.6, 6.1, -3.6], at: [-0.3, 0.6, 0], light: { spread: 0.25, color: 0xd6e2f2, candela: 40 } },
 ] as const satisfies readonly {
-    from: Vec2;
-    height: number;
-    target: 'chest' | 'back';
+    from: Vec3;
+    at: Vec3;
     light: { spread: number; color: number; candela: number };
 }[];
+
+/** The bare light over its forepaws that glints along the locks of its mane, which the lamps' soft light would leave flat. */
+const glint = { at: [1.5, 2.5, 2.1], color: 0xfff0d8, candela: 15 } as const satisfies {
+    at: Vec3;
+    color: number;
+    candela: number;
+};
 
 /** The side the lion looks towards: the way in, across from the way on, or else any way in there is. */
 const lookedTowards = ({ info, random }: ChunkContext): Side => {
@@ -32,8 +44,9 @@ const lookedTowards = ({ info, random }: ChunkContext): Side => {
 
 /**
  * The hall of the lion: a floor of black and white squares under a roof too dark to see, and in the middle of it, raised over
- * your head on a block of black stone, a lion of black marble as large as life, lying with its forepaws ahead of it and
- * its head up. The one light is on it, and is faint. A world holds this hall once (`design/onceOnly.ts`).
+ * your head on a block of black stone, a lion of black marble as large as life, lying with its forepaws over the edge of its
+ * slab and its head turned to whoever comes in. The only light is on it, and is faint. A world holds this hall once
+ * (`design/onceOnly.ts`).
  */
 const lionHall: Archetype = {
     zone: 'palace',
@@ -56,7 +69,8 @@ const lionHall: Archetype = {
         const middle: Vec2 = [size / 2, size / 2];
         const ahead = lookedTowards(context);
         const frame = axisFrameTowards(ahead);
-        const [across, along] = [lionSlab.half[0] + block.past, lionSlab.half[1] + block.past];
+        const [, [halfLong, , halfDeep]] = scanBounds(lion);
+        const [along, across] = [halfDeep + block.past, halfLong + block.past];
         const foot = rectAround(
             middle,
             ...(frame.axis === 'x' ? ([along, across] as const) : ([across, along] as const)),
@@ -83,21 +97,14 @@ const lionHall: Archetype = {
         course(0, steps + 0.16, top - 0.12);
         course(0.07, top - 0.12, top);
         context.addBoxCollider({ x0: foot.x0 - 0.09, z0: foot.z0 - 0.09, x1: foot.x1 + 0.09, z1: foot.z1 + 0.09 });
-        addMarbleLion(context, { position: middle, turns: frame.facingAlong(1), elevation: top }, stone);
-
-        // One lamp from ahead of it, to one side, for its face and its forepaws, and a fainter one behind for the line of its back.
-        const chest = frame.point(size / 2 + 0.25, size / 2);
-        const back = frame.point(size / 2 - 0.35, size / 2);
-        for (const { from, height, target, light } of lamps) {
-            const [x, z] = frame.point(size / 2 + from[0], size / 2 + from[1]);
-            const [atX, atZ] = target === 'chest' ? chest : back;
-            context.addFloodlight([x, height, z], [atX, top + 0.6, atZ], {
-                ...light,
-                behavior: steadyLight,
-                hooded: true,
-            });
-        }
-        context.addSight(middle, along, 'wondrous', { kind: 'animal', species: 'lion' });
+        const placement = { position: middle, turns: frame.facingAlong(1), elevation: top, decay: 'whole' } as const;
+        context.withFrame(placement, () => {
+            mesh.scan(stone, lion);
+            for (const { from, at, light } of lamps)
+                context.addFloodlight(from, at, { ...light, behavior: steadyLight, hooded: true });
+            context.addLight(glint.at, { color: glint.color, candela: glint.candela, behavior: steadyLight });
+        });
+        context.addSight(middle, across, 'wondrous', { kind: 'animal', species: 'lion' });
     },
 };
 

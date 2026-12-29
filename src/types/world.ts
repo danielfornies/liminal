@@ -106,7 +106,7 @@ export type Turning = (typeof turnings)[number];
  * `onward` is the side the way on to the exit leaves by, as the room was first built, where one was found.
  * `mingles` marks a room its neighbours leak into through its doorways (`design/minglings.ts`); a room built
  * before they did, or pinned by a plan, has none and stays as it was. `highWater` is the line the sea has left on its walls
- * (`design/highWater.ts`).
+ * (`design/highWater.ts`), and `flood` how deep dark water stands in it, in metres (`design/floods.ts`).
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -126,6 +126,7 @@ export type ChunkRecord = {
     wayIn?: Side;
     mingles?: true;
     highWater?: HighWater;
+    flood?: number;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */

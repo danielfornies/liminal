@@ -322,6 +322,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   wing whose power is failing takes fewer of them; where that would spoil the dark, moss or worms mark the mouths instead.
   What a cave is lit by claims its floor before the rock is carved (`nookBy`), and the rock opens round it.
   Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
+  - **a cavern, a mine gallery or a bat roost may lie under black water** (`design/floods.ts`), and a cavern is then lit by moss alone;
   - a cavern of stalagmites and stalactites, lit over a whole stretch by a pool with tubes burning under its water, by a fire
     before painted walls, or by moss;
   - a glow-worm grotto (`glowWorms.ts`): nothing in it but a night sky of small blue lights on the roof, running out along
@@ -396,7 +397,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     the streets of two chunks meet. A room that covers an edge wall with blocks names it in `context.builtOver`, and no front is
     drawn behind them.
 - **Sewers** (`sewer.ts`, `sewerVaults.ts`, `sewerShaft.ts`, family `sprawl`). None of them climbs (`takesStairs: false`). They are tunnels
-  first and rooms second: most of a walk is the egg-shaped tube and the wider trunk sewer (`tunnels.ts`). **Each hall is one
+  first and rooms second: most of a walk is the egg-shaped tube and the wider trunk sewer (`tunnels.ts`), and a few of those in
+  a row stand flooded to the waist (`design/floods.ts`). **Each hall is one
   idea under brick, in one light**, and no pipes or lamps are scattered over its walls.
   - A brick barrel from wall to wall (`roofWithBarrel`) roofs the three halls with a channel. In the channel tunnel bare bulbs
     hang down its middle. In the outfall the only light is a great round mouth of pale night at the end of the water. In the
@@ -434,6 +436,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     tunnel nor the platform climbs, but for a few (`keepsToLine`).
   - **A floor given up is lived in, not wrecked** (`isGivenUp`): rusted rings, a barricade, a camp round a fire, roots through
     the lining, and light from what glows on its own. A whole floor is so, or none of it.
+  - **A tunnel given up may stand in black water** (`design/floods.ts`), its track running on down under it. No camp or barricade is
+    left there, only roots.
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
     walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways, parted where a way out opens behind
     them, one lamp hung on a wire over it (`lampOverLane`); the fire escape well climbs
@@ -1301,12 +1305,9 @@ its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each r
 - **Orangery**: an orchard of clipped trees in tubs, five by five.
 - **State bedroom**: a bed railed off under a lowered ceiling, and nothing else.
 - **Hall of the lion** (`lionHall.ts`): a floor of black and white squares under a roof too dark to see, and raised in the
-  middle of it a lion of black marble as large as life (`addMarbleLion`), lying with its head up, in a faint light. It looks
-  across from the way on, so whoever comes in by the way meets its face. Its weight is 0, since a world holds it once and lays
-  it itself (`../AGENTS.md` § Rooms a world holds once).
-
-**And the halls of the great candelabras** (`palaceCandelabras.ts`), each one light and what it falls on:
-
+  middle of it Thorvaldsen's lion in black marble, as large as life (`recumbentLion` in `../scans.ts`), in a faint light. It
+  lies across the way with its head turned, so whoever comes in by the way meets its face. Its weight is 0, since a world
+  holds it once and lays it itself (`../AGENTS.md` § Rooms a world holds once).
 - **Crown of light**: a hundred lamps over green marble under a painted sky, thirteen metres high. As bright as day.
 - **Crystal falls**: three falls of cut glass in a pale hall. Small rainbows wander over everything.
 - **Room of lace**: one lamp in a globe of pierced gilt, which covers a bare room in stars.

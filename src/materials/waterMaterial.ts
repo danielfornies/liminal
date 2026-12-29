@@ -179,6 +179,9 @@ const seenThrough = (
     return behind.mul(transmitted).add(body);
 };
 
+/** Whether water mirrors the room round it. */
+export const isMirror = ({ sky, mirrorsRoom }: WaterSpec): boolean => !sky || !!mirrorsRoom;
+
 /**
  * Pool water: layered wave normals with the simulated water on them, the floor seen through it bent and dimmed,
  * the shared planar reflection over that, foam, and Snell's window from below.
@@ -188,7 +191,7 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Ha
         waterColor: uniform(new Color(spec.color)),
         clarity: uniform(spec.clarity ?? 0.75),
         sky: uniform(spec.sky ? new Color(spec.sky) : fallbackSky),
-        mirrorsRoom: !spec.sky,
+        mirrorsRoom: isMirror(spec),
     };
     const { waterColor, sky, mirrorsRoom } = look;
     const at = positionWorld.xz;

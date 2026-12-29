@@ -2,6 +2,36 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, the water table
+
+This applies to dreams with a metro, sewers or caves in them, where you have not been yet.
+
+- Some of the tunnels nobody looks after have filled with water. So have a few of the sewers, and some of the caves. It is black, and very still, and it shows you every lamp twice.
+- It comes up to your waist. You can walk through it, slowly. We have measured, and you will not go under, even if you crouch.
+- The rails carry on along the bottom. You will feel them before you see them, because you will not see them.
+
+## 29 December 2026, a better lion
+
+This applies to every dream with a palace in it, including the one you are in.
+
+- The lion in the dark hall has been replaced by a real one, or as near as marble gets. Bertel Thorvaldsen carved it to guard a tomb that was never built, and the museum in Copenhagen that keeps it has let us copy it.
+- It lies with its paws over the edge of its slab. It has turned its head to see who it is.
+- The mane has been done properly.
+
+## 29 December 2026, eye contact
+
+This applies to every dream, including the one you are in.
+
+- The goat in hell has been given proper eyes. They are black, with something pale in the middle and a bar across it, as a goat's are. It can see you very well now. It could before.
+- When it tips its head, the bars stay level. We are told this is normal in goats.
+
+## 29 December 2026, eyes shut
+
+This applies to every dream, including the forests and the snow you have already been through.
+
+- The stone wolves have no light in their eyes any more, not even the big one on the ridge. The one you sometimes nearly see in the snow has lost it too.
+- If you see two red eyes, it is not a statue.
+
 ## 29 December 2026, the way out
 
 This applies to every dream, including the one you are in, unless you have already left its swamp.

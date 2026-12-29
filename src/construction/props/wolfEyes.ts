@@ -1,15 +1,12 @@
-import type { MaterialKey } from '../../materials/materialCatalog';
-import { cross, minus, plus, times, unit } from '../../shared/vectors';
+import { minus, times } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
-import type { MeshBatcher } from '../MeshBatcher';
+import type { BeastEye } from './beastPieces';
 
 /**
- * The lit eyes of a wolf: not lamps but eyes, long and narrow under a scowl, their inner corners drawn down to the nose
- * and their outer ones up to the temples. They have no pupil and no iris, only the burning, hottest down the middle.
+ * The lit eyes of a wolf that is alive; one of stone has none. They are not lamps but eyes, long and narrow under a
+ * scowl, their inner corners drawn down to the nose and their outer ones up to the temples. They have no pupil and no
+ * iris, only the burning, hottest down the middle.
  */
-
-/** Where an eye is, the way it looks and the way to the temple beside it, as unit vectors. */
-export type WolfEye = { at: Vec3; facing: Vec3; toTemple: Vec3 };
 
 /** How long an eye is from its middle to a corner, in metres. */
 export const wolfEyeLong = 0.0205;
@@ -64,26 +61,5 @@ export const wolfEyeTriangles = (): Record<WolfEyePart, [Vec3, Vec3, Vec3][]> =>
     };
 };
 
-/** What each part is drawn in on a stone that never moves. */
-const stoneParts = {
-    heart: 'emberHeart',
-    embers: 'emberEye',
-    rim: 'emberRim',
-} as const satisfies Record<WolfEyePart, MaterialKey>;
-
-/** Draws `eye` as part of a stone that never moves. */
-export const drawWolfEye = (mesh: MeshBatcher, { at, facing, toTemple }: WolfEye): void => {
-    const up = unit(cross(facing, toTemple));
-    const upright = up[1] < 0 ? times(up, -1) : up;
-    const place = ([x, y, z]: Vec3): Vec3 =>
-        plus(at, plus(plus(times(toTemple, x), times(upright, y)), times(facing, z)));
-    const triangles = wolfEyeTriangles();
-    for (const part of wolfEyeParts)
-        for (const corners of triangles[part]) {
-            const [a, b, c] = corners.map(place);
-            mesh.triangle(stoneParts[part], [a, b, c], facing);
-        }
-};
-
 /** `eye` seen from `from`, as the piece that carries it is. */
-export const eyeFrom = (eye: WolfEye, from: Vec3): WolfEye => ({ ...eye, at: minus(eye.at, from) });
+export const eyeFrom = (eye: BeastEye, from: Vec3): BeastEye => ({ ...eye, at: minus(eye.at, from) });

@@ -352,7 +352,7 @@ const buildLandWater = (mesh: MeshBatcher, terrain: TerrainShape, cellMeters: nu
     const surfaces = Array.from({ length: (count + 1) ** 2 }, (_, index) =>
         landWater(terrain, [(index % (count + 1)) * step, Math.floor(index / (count + 1)) * step]),
     );
-    const material: MaterialKey = isMire(terrain) ? 'mireWater' : 'brookWater';
+    const material: MaterialKey = terrain.flood?.water ?? (isMire(terrain) ? 'mireWater' : 'brookWater');
     const up: Vec3 = [0, 1, 0];
     for (let j = 0; j < count; j++)
         for (let i = 0; i < count; i++) {

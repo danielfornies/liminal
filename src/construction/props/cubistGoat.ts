@@ -3,6 +3,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { cross, dot, lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
+import type { BeastEye } from './beastPieces';
 import { type BarEnd, bar } from './dreamer/frames';
 import { movedStone, type Part, type Stone, slipped, stoneOf } from './dreamer/stone';
 import { bent, fromPiece, hanging, leaning, type PieceStance, xAxis, yAxis, zAxis } from './jointed';
@@ -348,13 +349,6 @@ const snappedHorn = (): Stone[] => {
     ];
 };
 
-/** Where its eyes are, in the head's own frame, and which way each looks. */
-const eyes: readonly { at: Vec3; facing: Vec3 }[] = sides.map((side) => {
-    const out = outOf(side);
-    const at: Vec3 = [out * 0.0655, 0.062, 0.105];
-    return { at: side === 1 ? plus(at, slip) : at, facing: unit([out * 0.72, 0.12, 0.69]) };
-});
-
 const headStones = (): Stone[] => {
     const skull = [
         block('head', [
@@ -607,36 +601,10 @@ const legStones: Record<LegBone, (side: Side) => Stone[]> = {
     },
 };
 
-/** What the pieces are cut from: stone, but for its teeth and what burns in its eyes. */
-export const goatStuffs = { stone: 'hellStatue', teeth: 'bone', eyes: 'lavaSeam' } as const satisfies Record<
-    string,
-    MaterialKey
->;
+/** What the pieces are cut from: stone, but for its teeth. */
+export const goatStuffs = { stone: 'hellStatue', teeth: 'bone' } as const satisfies Record<string, MaterialKey>;
 type GoatStuff = keyof typeof goatStuffs;
 type GoatCut = { piece: GoatPiece; stuff: GoatStuff; stones: Stone[] };
-
-/** An eye like a goat's: a long ember with a bar of the stone across it for a pupil. */
-const eyeStones = (): { embers: Stone[]; pupils: Stone[] } => {
-    const cut = eyes.map(({ at, facing }) => {
-        const across = unit(cross([0, 1, 0], facing));
-        const up = cross(facing, across);
-        const point = (x: number, y: number, out: number): Vec3 =>
-            plus(at, plus(plus(times(across, x), times(up, y)), times(facing, out)));
-        return {
-            ember: stoneOf('head', [
-                ...[-1, 1].flatMap((x) => [point(x * 0.027, 0, 0.005), point(x * 0.014, 0.016, 0.008)]),
-                ...[-1, 1].map((x) => point(x * 0.014, -0.016, 0.008)),
-                point(0, 0, -0.02),
-            ]),
-            pupil: stoneOf('head', [
-                ...[-1, 1].flatMap((x) =>
-                    [-1, 1].flatMap((y) => [point(x * 0.017, y * 0.004, 0), point(x * 0.017, y * 0.004, 0.015)]),
-                ),
-            ]),
-        };
-    });
-    return { embers: cut.map(({ ember }) => ember), pupils: cut.map(({ pupil }) => pupil) };
-};
 
 /** Its head is too big for it by this much. */
 const headScale = 1.22;
@@ -645,28 +613,32 @@ const ofHead = (stone: Stone): Stone => ({
     planes: stone.planes.map(({ facing, reach }) => ({ facing, reach: reach * headScale })),
 });
 
+/** Where its eyes are, from the joint of its head, and which way each looks: more ahead than a goat's do. */
+export const huntingGoatEyes: readonly BeastEye[] = sides.map((side) => {
+    const out = outOf(side);
+    const facing = unit([out * 0.5, 0.08, 0.8]);
+    const at: Vec3 = plus([out * 0.0655, 0.062, 0.105], times(facing, 0.0016));
+    return { at: times(side === 1 ? plus(at, slip) : at, headScale), facing };
+});
+
 /** The goat in its pieces, each told from its own joint. */
-export const goatCuts = (): GoatCut[] => {
-    const { embers, pupils } = eyeStones();
-    return [
-        { piece: 'hips', stuff: 'stone', stones: hipStones() },
-        { piece: 'chest', stuff: 'stone', stones: chestStones() },
-        { piece: 'neck', stuff: 'stone', stones: neckStones() },
-        { piece: 'head', stuff: 'stone', stones: [...headStones(), ...pupils].map(ofHead) },
-        { piece: 'head', stuff: 'teeth', stones: upperTeeth().map(ofHead) },
-        { piece: 'head', stuff: 'eyes', stones: embers.map(ofHead) },
-        { piece: 'jaw', stuff: 'stone', stones: jawStones().map(ofHead) },
-        { piece: 'jaw', stuff: 'teeth', stones: lowerTeeth().map(ofHead) },
-        ...sides.flatMap((side): GoatCut[] => [
-            ...(['upper', 'fore', 'wrist', 'claw'] as const).map(
-                (each): GoatCut => ({ piece: `${each}:${side}`, stuff: 'stone', stones: armStones[each](side) }),
-            ),
-            ...(['thigh', 'shin', 'cannon'] as const).map(
-                (each): GoatCut => ({ piece: `${each}:${side}`, stuff: 'stone', stones: legStones[each](side) }),
-            ),
-        ]),
-    ];
-};
+export const goatCuts = (): GoatCut[] => [
+    { piece: 'hips', stuff: 'stone', stones: hipStones() },
+    { piece: 'chest', stuff: 'stone', stones: chestStones() },
+    { piece: 'neck', stuff: 'stone', stones: neckStones() },
+    { piece: 'head', stuff: 'stone', stones: headStones().map(ofHead) },
+    { piece: 'head', stuff: 'teeth', stones: upperTeeth().map(ofHead) },
+    { piece: 'jaw', stuff: 'stone', stones: jawStones().map(ofHead) },
+    { piece: 'jaw', stuff: 'teeth', stones: lowerTeeth().map(ofHead) },
+    ...sides.flatMap((side): GoatCut[] => [
+        ...(['upper', 'fore', 'wrist', 'claw'] as const).map(
+            (each): GoatCut => ({ piece: `${each}:${side}`, stuff: 'stone', stones: armStones[each](side) }),
+        ),
+        ...(['thigh', 'shin', 'cannon'] as const).map(
+            (each): GoatCut => ({ piece: `${each}:${side}`, stuff: 'stone', stones: legStones[each](side) }),
+        ),
+    ]),
+];
 
 /** Where every piece of the goat is as it holds itself so. */
 export const goatStance = (hold: GoatHold): Map<GoatPiece, PieceStance> => {

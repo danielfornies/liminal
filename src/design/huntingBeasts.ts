@@ -87,7 +87,7 @@ export const beasts: Record<Beast, BeastKind> = {
         climbs: 0.45,
         head: 1,
         leap: { stops: 1.4, height: 1.66 },
-        glow: 3,
+        glow: 1,
         rears: { within: 5.5, seconds: 1.5, head: 1.95, height: 2.5, under: ['hotSqueeze', 'hellWarren'] },
         // Someone crouched goes at 0.7 m/s, and is no more caught up with in a tunnel than someone who walks elsewhere.
         crawls: { under: 1.5, seconds: 0.9, ahead: 2.4, pace: 0.55, head: 0.6, aside: 0.45 },
@@ -190,17 +190,32 @@ export const huntConfig = {
      */
     caught: { leaps: 0.38, shuts: 0.12, dark: 1.5, opens: 1.8, silenced: 0.95 },
     /**
-     * All eyes burn in `color`, and a wolf's (`props/wolfEyes.ts`) each part in a colour of its own, `glow` as bright. From afar half an eye looks no less long than `least` as a share of the distance, though never `most`
-     * times as long as it is, or the two would run into one.
+     * What burns in a wreck burns in `color`. The eyes of a wolf (`props/wolfEyes.ts`) and of the goat (`props/goatEyes.ts`)
+     * have a colour for each part, `glow` as bright. From afar half an eye looks no less long than `least` as a share of the
+     * distance, though never `most` times as long as it is, or the two would run into one.
      */
     eyes: {
-        least: 0.0055,
-        most: 2.05,
         color: 0xff0e06,
         wolf: {
-            heart: { color: 0xff4a0c, glow: 1 },
-            embers: { color: 0xff0e06, glow: 0.36 },
-            rim: { color: 0xff0e06, glow: 0.1 },
+            least: 0.0055,
+            most: 2.05,
+            parts: {
+                heart: { color: 0xff4a0c, glow: 1 },
+                embers: { color: 0xff0e06, glow: 0.36 },
+                rim: { color: 0xff0e06, glow: 0.1 },
+            },
+        },
+        goat: {
+            least: 0.0085,
+            most: 1.5,
+            parts: {
+                thread: { color: 0xff3a08, glow: 1.1 },
+                pupil: { color: 0x000000, glow: 0 },
+                edge: { color: 0xc07018, glow: 0.35 },
+                iris: { color: 0xf2e6b8, glow: 0.75 },
+                ball: { color: 0x000000, glow: 0 },
+                rim: { color: 0xb01004, glow: 0.35 },
+            },
         },
     },
 } as const;

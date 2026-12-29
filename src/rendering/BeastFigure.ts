@@ -12,23 +12,18 @@ import {
     Vector3,
 } from 'three';
 import { meshFrom } from '../construction/buildChunk';
-import type { BeastDraw, BeastPiece } from '../construction/props/beastPieces';
+import type { BeastDraw, BeastEye, BeastPiece } from '../construction/props/beastPieces';
+import { huntingGoatEyes } from '../construction/props/cubistGoat';
+import { goatEyeLong, goatEyeParts, goatEyeTriangles } from '../construction/props/goatEyes';
 import { beastMaterials } from '../construction/props/huntingBeast';
 import { huntingWolfEyes, pieceJoints } from '../construction/props/huntingWolf';
 import { fromPiece, type PieceStance } from '../construction/props/jointed';
-import {
-    type WolfEye,
-    type WolfEyePart,
-    wolfEyeLong,
-    wolfEyeParts,
-    wolfEyeTriangles,
-} from '../construction/props/wolfEyes';
+import { wolfEyeLong, wolfEyeParts, wolfEyeTriangles } from '../construction/props/wolfEyes';
 import { beastOf, beasts, huntConfig } from '../design/huntingBeasts';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { HazedMaterial } from '../materials/surfaceMaterial';
 import { clamp } from '../shared/math';
-import { recordOf } from '../shared/objects';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec3 } from '../types/geometry';
 import type { BeastPose } from './beastPose';
@@ -64,12 +59,57 @@ const stances: Record<Beast, (pose: BeastPose) => Map<BeastPiece, PieceStance>> 
     wreck: machineStanceIn,
 };
 
+/** One part of an eye, and what it burns in. */
+type EyePart = { triangles: readonly (readonly Vec3[])[]; color: number; glow: number };
+
+/**
+ * The eyes of a beast that has more in them than a glow: where they are, how `long` half of one is, and its parts. One
+ * that is `level` keeps so with the ground however the head is tipped, as a goat's pupils do.
+ */
+type EyeSet = {
+    eyes: readonly BeastEye[];
+    long: number;
+    least: number;
+    most: number;
+    level: boolean;
+    parts: readonly EyePart[];
+};
+
+const partsOf = <Part extends string>(
+    parts: readonly Part[],
+    triangles: Record<Part, EyePart['triangles']>,
+    burns: Record<Part, { color: number; glow: number }>,
+): EyePart[] => parts.map((part) => ({ triangles: triangles[part], ...burns[part] }));
+
+const { wolf, goat } = huntConfig.eyes;
+const eyeSets: Partial<Record<Beast, EyeSet>> = {
+    wolf: {
+        ...wolf,
+        eyes: huntingWolfEyes,
+        long: wolfEyeLong,
+        level: false,
+        parts: partsOf(wolfEyeParts, wolfEyeTriangles(), wolf.parts),
+    },
+    goat: {
+        ...goat,
+        eyes: huntingGoatEyes,
+        long: goatEyeLong,
+        level: true,
+        parts: partsOf(goatEyeParts, goatEyeTriangles(), goat.parts),
+    },
+};
+
+/** An eye as it is drawn, and the way it looks from the head that carries it. */
+type DrawnEye = { group: Group; facing: Vector3 };
+
 /** The beast cut from one stone: what its pieces hang from, and how far it is from ready to stand. */
 type CarvedBeast = {
     kind: Beast;
     beast: Group;
     pieces: Map<BeastPiece, Group>;
-    eyes: readonly Group[];
+    eyes: readonly DrawnEye[];
+    /** What each part of its eyes burns in, as `eyeSets` lists them. */
+    eyeGlows: readonly HazedMaterial[];
     state: 'carving' | 'carved' | 'compiling' | 'ready';
 };
 
@@ -82,25 +122,18 @@ export class BeastFigure {
     version = 0;
     private readonly beasts = new Map<BeastStone, CarvedBeast>();
     private shown?: CarvedBeast;
-    /** The parts of a wolf's eye, and what each burns in. */
-    private readonly eyeShapes: Record<WolfEyePart, BufferGeometry>;
+    /** What burns in one whose eyes are cut with its head. */
     private readonly glow: HazedMaterial;
-    private readonly eyeGlows: Record<WolfEyePart, HazedMaterial>;
     private walkedShown = 0;
 
     constructor(
         private readonly scene: Scene,
         private readonly library: MaterialLibrary,
-        shared: SharedUniforms,
+        private readonly shared: SharedUniforms,
         private readonly carve: (stone: BeastStone) => Promise<BeastDraw[]>,
         private readonly warm: (mesh: Object3D) => Promise<void>,
     ) {
-        const { color, wolf } = huntConfig.eyes;
-        const glowing = (each: number) =>
-            new HazedMaterial(shared, { color: each, side: DoubleSide }, { shinesInTheDark: true });
-        this.glow = new HazedMaterial(shared, { color });
-        this.eyeGlows = recordOf(wolfEyeParts, (part) => glowing(wolf[part].color));
-        this.eyeShapes = recordOf(wolfEyeParts, (part) => shapeOf(wolfEyeTriangles()[part]));
+        this.glow = new HazedMaterial(shared, { color: huntConfig.eyes.color });
     }
 
     /** Gets one of `stone` ready to stand, a little more each time it is asked, and says whether it is. */
@@ -141,7 +174,7 @@ export class BeastFigure {
     ): void {
         if (!this.shown) return;
 
-        const { kind, beast, pieces, eyes } = this.shown;
+        const { kind, beast, pieces } = this.shown;
         const aside = roll * fallen.aside;
         beast.position.set(
             feet[0] + Math.cos(turn) * aside,
@@ -156,17 +189,10 @@ export class BeastFigure {
         }
         const stake = pieces.get('stake');
         if (stake) stake.visible = roll > 0;
-        const { least, most, color, wolf } = huntConfig.eyes;
-        const glow = beasts[kind].glow * burning;
-        this.glow.color.setHex(color).multiplyScalar(glow);
-        for (const part of wolfEyeParts)
-            this.eyeGlows[part].color.setHex(wolf[part].color).multiplyScalar(wolf[part].glow * glow);
-        const size = clamp((eye.distanceTo(beast.position) * least) / wolfEyeLong, 1, most);
-        for (const each of eyes) {
-            each.visible = burning > 0 && lids > 0.02;
-            each.scale.set(Math.sign(each.position.x) * size, size * lids, size);
-        }
         beast.updateMatrixWorld(true);
+        const glow = beasts[kind].glow * burning;
+        this.glow.color.setHex(huntConfig.eyes.color).multiplyScalar(glow);
+        this.openEyes(this.shown, glow, eye, lids);
         if (!isSeen || Math.abs(pose.walked - this.walkedShown) < shadowEvery) return;
 
         this.walkedShown = pose.walked;
@@ -181,27 +207,52 @@ export class BeastFigure {
         if (shown) shown.beast.visible = true;
     }
 
-    /** One eye of a wolf, turned the way it looks, x to the temple of a right one and away from it in a left. */
-    private eyeOf({ at, facing }: WolfEye): Group {
-        const ahead = new Vector3(...facing);
-        const across = new Vector3(0, 1, 0).cross(ahead).normalize();
-        const eye = new Group();
-        eye.position.set(...at);
-        eye.quaternion.setFromRotationMatrix(
-            new Matrix4().makeBasis(across, new Vector3().crossVectors(ahead, across), ahead),
-        );
-        for (const part of wolfEyeParts) eye.add(new Mesh(this.eyeShapes[part], this.eyeGlows[part]));
-        return eye;
+    /** Lights the eyes of `carved`, their `lids` so far open, for someone looking from `eye`, and levels those that keep level. */
+    private openEyes({ kind, beast, eyes, eyeGlows }: CarvedBeast, glow: number, eye: Vector3, lids: number): void {
+        const set = eyeSets[kind];
+        if (!set) return;
+
+        for (const [index, part] of set.parts.entries())
+            eyeGlows[index].color.setHex(part.color).multiplyScalar(part.glow * glow);
+        const size = clamp((eye.distanceTo(beast.position) * set.least) / set.long, 1, set.most);
+        for (const { group, facing } of eyes) {
+            group.visible = glow > 0 && lids > 0.02;
+            group.scale.set(Math.sign(group.position.x) * size, size * lids, size);
+            if (set.level && group.parent) {
+                const head = group.parent.getWorldQuaternion(new Quaternion());
+                const looking = turnedTo(facing.clone().applyQuaternion(head));
+                group.quaternion.copy(head.invert().multiply(looking));
+            }
+            group.updateMatrixWorld(true);
+        }
+    }
+
+    /** The eyes of a beast of `kind`, and what each part of them burns in. */
+    private eyesOf(kind: Beast): Pick<CarvedBeast, 'eyes' | 'eyeGlows'> {
+        const { eyes = [], parts = [] } = eyeSets[kind] ?? {};
+        const drawn = parts.map(({ triangles, color }) => ({
+            shape: shapeOf(triangles),
+            glow: new HazedMaterial(this.shared, { color, side: DoubleSide }, { shinesInTheDark: true }),
+        }));
+        return {
+            eyes: eyes.map(({ at, facing }) => {
+                const group = new Group();
+                group.position.set(...at);
+                const ahead = new Vector3(...facing);
+                group.quaternion.copy(turnedTo(ahead));
+                for (const { shape, glow } of drawn) group.add(new Mesh(shape, glow));
+                return { group, facing: ahead };
+            }),
+            eyeGlows: drawn.map(({ glow }) => glow),
+        };
     }
 
     private begin(stone: BeastStone): CarvedBeast {
         const beast = new Group();
         beast.rotation.order = 'YXZ';
         const kind = beastOf(stone);
-        // Those of the others are cut with their heads.
-        const eyes = kind === 'wolf' ? huntingWolfEyes.map((eye) => this.eyeOf(eye)) : [];
-        const carved: CarvedBeast = { kind, beast, pieces: new Map(), eyes, state: 'carving' };
-        for (const eye of eyes) pieceOf(carved, 'head').add(eye);
+        const carved: CarvedBeast = { kind, beast, pieces: new Map(), ...this.eyesOf(kind), state: 'carving' };
+        for (const { group } of carved.eyes) pieceOf(carved, 'head').add(group);
         this.beasts.set(stone, carved);
         void this.carve(stone).then(
             (draws) => {
@@ -217,6 +268,14 @@ export class BeastFigure {
         return carved;
     }
 }
+
+/** Turned to look along `ahead`, x level with the ground: to the temple of a right eye and away from it in a left. */
+const turnedTo = (ahead: Vector3): Quaternion => {
+    const across = new Vector3(0, 1, 0).cross(ahead).normalize();
+    return new Quaternion().setFromRotationMatrix(
+        new Matrix4().makeBasis(across, new Vector3().crossVectors(ahead, across), ahead),
+    );
+};
 
 const shapeOf = (triangles: readonly (readonly Vec3[])[]): BufferGeometry =>
     new BufferGeometry().setAttribute('position', new Float32BufferAttribute(triangles.flat(2), 3));

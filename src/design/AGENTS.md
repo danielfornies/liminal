@@ -40,6 +40,7 @@ the save, physics, doors and unease.
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
 | `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
+| `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -258,6 +259,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     the neon rain, and a pocket of the megastructure, the works and the clubs. Nothing stands between the rooms of a line but
     where the journey keeps two of its stretches apart. Its floors are nine rooms wide, each at one level under the lowest of the
     ground over it (`sinks` in `elevation.ts`), so a line is not broken by steps. `familyThemes` keeps it out of older worlds.
+  - **Dark water has come up in the lowest places** (`floods.ts`): a stretch of a line given up, a few rooms of sewer or a few
+    caves lie under black water to wade through, waist deep at the most. How deep a room is flooded stays in its record
+    (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
@@ -1073,14 +1077,16 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   a plinth or a dais. Each is sunk a little into the ground and leans, as if it had stopped there long ago, and
   what comes up is a creature, a body half buried or a head in the earth, seldom an abstract form.
 - **Cut beasts** (`props/cubistBeasts.ts`, `props/frozenBeasts.ts`). In the forest and the winter wolves are cut with a
-  saw, all planes and teeth, and nearly half of them have small red eyes that glow. They stand watching a
+  saw, all planes and teeth, and their eyes are dark: lit eyes mean a wolf that is alive. They stand watching a
   way, in mid leap, or round a stag they brought down, with stone crows on it.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
+- **Kept apart.** A scan marked `apart` stands in one room alone and never among the art, as the palace's lion does.
 - **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans, Poly Haven or SMK Open, then run
   `node scripts/scans/import.ts --look <id>`. Set `upright` until its look stands it on its feet facing
   front, and run `node scripts/scans/import.ts <id>` to write its file. Give an animal its `legs`, if it
-  stands clear on them. Take only works long in the public domain, or models under CC0. Every scan is fetched before
+  stands clear on them. Where only someone signed in can download it, name its file as the `archive` and put it in
+  `node_modules/.cache/liminal-scans/` by hand. Take only works long in the public domain, or models under CC0. Every scan is fetched before
   the first room is built, at 80 to 200 KB each, so take one only for something no other shows.
 
 ### Statues turned away
@@ -1404,7 +1410,7 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts
   off dead;
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
-  more often a wolf with red eyes;
+  more often a wolf, its eyes as dark as the rest of it;
 - the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows);
 - in the forest and the snow a stone wolf you walked past comes growling after you, in the works a wrecked machine gets
   up off the ground and lurches after you, and in hell a goat comes from rooms away and never stops (§ The beasts that hunt).
@@ -1516,8 +1522,13 @@ move. One that is whole wakes as a wolf does, behind someone who has walked righ
 
 **A wolf's eyes are eyes**, never two dots (`construction/props/wolfEyes.ts`): long and slanted under the brow, and blank. They have
 no pupil and no iris, only the burning, molten down the middle and
-dark red at the lids. The same shape is on the stone wolves, on those that walk and on the one
-at the edge of sight. From afar they are drawn a little longer than they are, so that they still read as eyes.
+dark red at the lids. **Only a wolf that is alive has them**: the one that hunts, until it is stone again, and the one in the
+tunnel. The stone wolves and the one at the edge of sight have none, so lit eyes always mean it is coming. From afar they are
+drawn a little longer than they are, so that they still read as eyes.
+
+**The goat's eyes look back** (`construction/props/goatEyes.ts`): round and black in a burning rim, with a pale iris and a goat's
+pupil, a black bar with a thread of fire in it. Everything in hell is red, so they are the one cold thing there. The bars
+stay level with the ground however its head is tipped, as a goat's do. Its brow leaves them wide open, for under a lower one it looks tired.
 
 **Caught by any of them**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
 They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for

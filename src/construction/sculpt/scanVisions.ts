@@ -1,4 +1,4 @@
-import { type Scan, type ScanId, scanIds, scans } from '../../design/scans';
+import { type Scan, type ScanId, scans, sharedScanIds } from '../../design/scans';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -391,7 +391,9 @@ export const scanVisionOf = (random: SeededRandom, id: ScanId, fraying: number):
         echoed: animal ? 0.4 + fraying : 0,
         unhewn: animal ? 1.4 : 0,
     });
-    const others = scanIds.filter((other) => other !== id && scans[other].kind === scans[id].kind && isDreamt(other));
+    const others = sharedScanIds.filter(
+        (other) => other !== id && scans[other].kind === scans[id].kind && isDreamt(other),
+    );
     const other = others.length ? random.pick(others) : id;
     switch (kind) {
         case 'decayed':

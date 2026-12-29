@@ -26,6 +26,7 @@ directory holds the pieces it is made from.
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
 | `swellFaces.ts`, `swellColliders.ts` | Cut what is drawn and what is solid so it follows a long slope (§ Rooms on a long slope) |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), the great dunes of the desert (`design/desertland.ts`), the mud and water of the swamps (`design/mire.ts`), and the banks of slag and mud that are part of the ground (`design/groundBanks.ts`). A room may stand water in a hollow it shaped (`context.fillHollow`) or strip the ground to a soil of its own within an outline (`context.bareGround`) |
+| `flooding.ts` | The bed under a flooded room (`design/floods.ts`): level at every dry doorway, down from there under the water, and on as deep into the next room where that is flooded too. **Stand whatever goes on such a floor at `context.groundHeight`** |
 | `soilLayers.ts` | How much of the ground under it each ground of a chunk hides at every point of its grid, where two run into one another or one creeps in over a floor. The shell lays them with `mesh.laidQuad`, and `materials/nodes/laidCover.ts` breaks the border up |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others. A door is hung only where nobody is shut in by its open leaves (`letsPast` in `elements/doors.ts`); otherwise it slides, or the doorway stays empty |
@@ -1033,7 +1034,8 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
   wolf changes this one too. The `stake` it carries is drawn only once it lies dead of it (`design/lurkingWolf.ts`).
 - **The goat** (`props/cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
   claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
-  `rendering/goatGait.ts`. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
+  `rendering/goatGait.ts`. Its eyes are no part of its head's mesh: `rendering/BeastFigure.ts` hangs them there, as it does a
+  wolf's, to level and light them. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
 - **The wreck** (`props/huntingMachine.ts`) is `brokenMachine.ts` in its pieces, about 30 draws, patched as its plates say
   (`wreckPatches`), so the one that gets up looks the same as the one that lay there. It takes some 6,700 triangles.
 

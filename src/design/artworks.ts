@@ -82,7 +82,7 @@ import {
     randomTurns,
     turnsToward,
 } from './archetypes/recipes';
-import { type ScanId, type ScanKind, scanIds, scans } from './scans';
+import { type ScanId, type ScanKind, scans, sharedScanIds } from './scans';
 import { type StatueLook, statueLookOf } from './statueLooks';
 
 /**
@@ -223,7 +223,7 @@ const statue: PieceMaker = (context, random, room, style, surface) => {
 const scansOf = (context: ChunkContext, kinds: readonly ScanKind[]): readonly ScanId[] => {
     const fitting = (ids: readonly ScanId[]) => ids.filter((id) => kinds.includes(scans[id].kind));
     const kept = fitting(statueLookOf(context).scans ?? []);
-    return kept.length ? kept : fitting(scanIds);
+    return kept.length ? kept : fitting(sharedScanIds);
 };
 
 /**
