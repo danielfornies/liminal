@@ -254,6 +254,11 @@ export class BeastVoice {
         this.voice = voices[kind];
     }
 
+    /** Has all it is heard by loaded. */
+    ready(): void {
+        for (const { id } of [...this.voice.keeps.layers, ...this.utterances]) this.recording(id);
+    }
+
     /** Sounds as `heard` has it, or falls silent. Called every frame while it hunts. */
     follow(heard: HeardBeast | undefined): void {
         const { context, voice } = this;

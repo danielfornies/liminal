@@ -593,6 +593,11 @@ export class AudioEngine {
         if (context && noise) sigh(context, this.around(false, 0.05, bearing), noise, level);
     }
 
+    /** Has the recordings of a beast of `kind` loaded, for one that may be heard any moment. */
+    readyBeast(kind: Beast): void {
+        this.beasts?.[kind].ready();
+    }
+
     /** The beast that hunts, sounding as `heard` has it, or silent. Called every frame while it does. */
     growl(heard: (HeardBeast & { kind: Beast }) | undefined): void {
         for (const [kind, voice] of typedEntries<Beast, BeastVoice>(this.beasts ?? {}))

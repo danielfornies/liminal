@@ -1,5 +1,14 @@
 import { goneAfter, type Hunt, huntBegun, huntConfig } from '../design/huntingBeasts';
-import { fromMouth, type Look, lidsOpen, looksIn, lurkingConfig } from '../design/lurkingWolf';
+import {
+    eyesKindled,
+    fromMouth,
+    type Look,
+    lidsOpen,
+    looksIn,
+    loomingAt,
+    lurkingConfig,
+    lyingAt,
+} from '../design/lurkingWolf';
 import type { BeastStanding } from '../rendering/BeastFigure';
 import type { BeastPose } from '../rendering/beastPose';
 import { groundDistance } from '../shared/geometry';
@@ -10,8 +19,8 @@ import type { Collider } from '../types/world';
 import { leapAt, nearnessOf } from './BeastHunt';
 import type { WorldPhysics } from './WorldPhysics';
 
-/** How the wolf is drawn now: how it stands, how brightly its eyes burn and how far their lids are open. */
-export type LurkingLook = { standing: BeastStanding; pose: BeastPose; burning: number; lids: number };
+/** How the wolf is drawn now: how it stands, how brightly its eyes burn, how far their lids are open and how far they loom. */
+export type LurkingLook = { standing: BeastStanding; pose: BeastPose; burning: number; lids: number; looming: number };
 
 export type LurkingHooks = {
     physics: Pick<WorldPhysics, 'floorAt' | 'resolveCircle'>;
@@ -24,6 +33,8 @@ export type LurkingHooks = {
     };
     /** Whether any of it, standing there, might be seen now. */
     couldBeSeen: (standing: BeastStanding) => boolean;
+    /** Has its voice loaded, for its growl to begin the moment its eyes open. Called every frame while it waits. */
+    readyVoice: () => void;
     /** Growls from where it is, `effort` from 0 still to 1 at its fastest; without it, it is silent. */
     growl: (from: { feet: Vec3; effort: number; nearness: number } | undefined) => void;
     /** It has the player: its snarl, broken off after `seconds`. */
@@ -87,6 +98,12 @@ export class LurkingWolf {
             : undefined;
     }
 
+    /** Whether it has seen the player and is not done with them. */
+    get isAwake(): boolean {
+        const kind = this.wolf?.phase.kind;
+        return kind === 'wakes' || kind === 'comes' || kind === 'caught';
+    }
+
     /** Dead, it lies in the way. */
     colliders(): Collider[] {
         const { wolf } = this;
@@ -135,20 +152,26 @@ export class LurkingWolf {
         const own = { kind: 'wolf', key, lair, hunt: huntBegun(), tilt: 0 } as const;
         return wolfSlain
             ? { ...own, ...lair.dead, roll: 1, pose: deadPose, phase: { kind: 'dead' } }
-            : { ...own, feet: lair.lies, turn: facingOut(lair), pose: lyingPose, phase: { kind: 'waits' } };
+            : { ...own, feet: lyingAt(lair), turn: facingOut(lair), pose: lyingPose, phase: { kind: 'waits' } };
     }
 
     private advance(wolf: Wolf, player: LurkedFor): void {
         const { phase, lair } = wolf;
         const { wakes, looksIn: looked } = lurkingConfig;
         if (phase.kind === 'waits') {
+            this.hooks.readyVoice();
             if (this.distance < looked.near || looksIn(lair, player.look)) wolf.phase = { kind: 'wakes', seconds: 0 };
         } else if (phase.kind === 'wakes') {
             phase.seconds += player.deltaSeconds;
-            // Low and slow to begin with: it is only looking.
-            this.growl(wolf, 0.35 * clamp((phase.seconds - wakes.opens) / wakes.looks, 0, 1));
+            const [low, full] = wakes.growls;
+            this.growl(wolf, lerp(low, full, clamp(phase.seconds / (wakes.opens + wakes.looks), 0, 1)));
             this.watch(wolf, player);
-            if (phase.seconds > wakes.opens + wakes.looks || this.distance < looked.near)
+            // Nobody it has seen is spared the sight of its eyes, however near they already are.
+            if (phase.seconds < wakes.opens) return;
+
+            this.creep(wolf, player);
+            const isLeaving = fromMouth(lair, player.feet).out > wakes.flees;
+            if (phase.seconds > wakes.opens + wakes.looks || this.distance < looked.near || isLeaving)
                 wolf.phase = { kind: 'comes', nearest: this.distance, heldFor: 0 };
         } else if (phase.kind === 'comes') this.come(wolf, phase, player);
         else if (phase.kind === 'caught') this.fall(wolf, player);
@@ -171,9 +194,17 @@ export class LurkingWolf {
         };
     }
 
+    /** Creeps on towards the player on its belly, no faster than its eyes seem to grow in the dark. */
+    private creep(wolf: Wolf, { deltaSeconds, feet }: LurkedFor): void {
+        const metres = lurkingConfig.wakes.creeps * deltaSeconds;
+        this.step(wolf, this.heading(wolf, feet, fromMouth(wolf.lair, wolf.feet)), metres, deltaSeconds);
+        wolf.pose = { ...wolf.pose, walked: wolf.pose.walked + metres };
+        this.distance = groundDistance(wolf.feet, feet);
+    }
+
     /** Crawls out of its hole after the player, and runs them down. */
     private come(wolf: Wolf, phase: Extract<Phase, { kind: 'comes' }>, player: LurkedFor): void {
-        const { comes, reach, lost, patience } = lurkingConfig;
+        const { comes, reach, lost, patience, wakes } = lurkingConfig;
         const { deltaSeconds, feet } = player;
         const { out, aside } = fromMouth(wolf.lair, wolf.feet);
         const isOut = out > comes.rises.from;
@@ -186,7 +217,7 @@ export class LurkingWolf {
         this.step(wolf, this.heading(wolf, feet, { out, aside }), speed * deltaSeconds, deltaSeconds);
         wolf.pose = { ...wolf.pose, low, walked: wolf.pose.walked + speed * deltaSeconds };
         this.watch(wolf, player);
-        this.growl(wolf, clamp(0.55 + speed / comes.running, 0, 1));
+        this.growl(wolf, clamp(0.55 + speed / comes.running, wakes.growls[1], 1));
 
         this.distance = groundDistance(wolf.feet, feet);
         if (this.distance <= reach && Math.abs(wolf.feet[1] - feet[1]) < 1.2) {
@@ -253,9 +284,12 @@ export class LurkingWolf {
         this.hooks.growl({ feet, effort, nearness: nearnessOf(this.distance) });
     }
 
-    private show({ phase, pose, feet, turn, tilt, roll }: Wolf): void {
+    private show({ lair, phase, pose, feet, turn, tilt, roll }: Wolf): void {
+        const { wakes } = lurkingConfig;
         const isLit = phase.kind === 'comes' || phase.kind === 'caught';
         const lids = isLit ? 1 : phase.kind === 'wakes' ? lidsOpen(phase.seconds) : 0;
-        this.hooks.figure.pose({ standing: { feet, turn, tilt, roll }, pose, burning: lids > 0 ? 1 : 0, lids });
+        const looming = isLit || phase.kind === 'wakes' ? loomingAt(fromMouth(lair, feet).out) : 0;
+        const burning = phase.kind === 'wakes' ? eyesKindled(phase.seconds) : lids * lerp(1, wakes.burns, looming);
+        this.hooks.figure.pose({ standing: { feet, turn, tilt, roll }, pose, burning, lids, looming });
     }
 }

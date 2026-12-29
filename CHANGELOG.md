@@ -12,6 +12,15 @@ This applies to the railway and the metro, including the parts you have seen.
 - The reeds have leaves.
 - All of this together costs your machine slightly less than it did.
 
+## 30 December 2026, look closer
+
+This applies to every dream, including the one you are in, unless you have already been through its tunnel.
+
+- From a few steps away, the hole at the end of the swamp is only a hole. You will have to go right up to it.
+- Something in there has been taught to light its eyes properly. It growls while it does it, and louder afterwards. It used to lose its voice on the first try.
+- It takes a moment before it comes. This is for your benefit. Stepping back is taken as an answer.
+- You are no longer advised to crouch while it is looking at you.
+
 ## 29 December 2026, nobody has moved the chairs
 
 This applies to every dream, in the places where you have not been yet.

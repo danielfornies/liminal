@@ -1,7 +1,12 @@
-import { looksIn, lurkingConfig, lurkingEyes } from '../../design/lurkingWolf';
+import { build } from '../../construction/tests/archetypeChecks';
+import { fromMouth, looksIn, lurkingConfig, lurkingEyes, lyingAt } from '../../design/lurkingWolf';
+import { worldConfig } from '../../design/worldConfig';
 import type { Lair } from '../../types/chunk';
-import type { Vec3 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import { type LurkingLook, LurkingWolf } from '../LurkingWolf';
+import { WorldLayout } from '../WorldLayout';
+import { longestStep, WorldPhysics } from '../WorldPhysics';
+import { emptySave } from '../worldSave';
 
 const frame = 1 / 30;
 
@@ -28,7 +33,14 @@ const someone = (out: number, { aside = 0, eyeHeight = 1.62, looks = true } = {}
 };
 
 const setUp = (memory: { wolfSlain?: true } = {}) => {
-    const log = { shown: 0, slain: 0, mauled: 0, growling: false, looks: [] as LurkingLook[] };
+    const log = {
+        shown: 0,
+        readied: 0,
+        slain: 0,
+        mauled: 0,
+        growls: [] as (number | undefined)[],
+        looks: [] as LurkingLook[],
+    };
     let isSeen = true;
     const wolf = new LurkingWolf(
         {
@@ -43,9 +55,8 @@ const setUp = (memory: { wolfSlain?: true } = {}) => {
                 pose: (look) => log.looks.push(look),
             },
             couldBeSeen: () => isSeen,
-            growl: (from) => {
-                log.growling = from !== undefined;
-            },
+            readyVoice: () => log.readied++,
+            growl: (from) => log.growls.push(from?.effort),
             maul: () => log.mauled++,
             slain: () => log.slain++,
         },
@@ -60,43 +71,105 @@ const setUp = (memory: { wolfSlain?: true } = {}) => {
 };
 
 describe('looking into the tunnel', () => {
-    it('takes standing before the mouth and looking in', () => {
-        expect(looksIn(lair, someone(4).look)).toBe(true);
-        expect(looksIn(lair, someone(4, { looks: false }).look)).toBe(false);
+    it('takes standing right before the mouth and facing it', () => {
+        expect(looksIn(lair, someone(1.8).look)).toBe(true);
+        expect(looksIn(lair, someone(1.8, { looks: false }).look)).toBe(false);
     });
 
-    it('takes seeing in under the bank: not from afar, from the side, or upright right before it', () => {
-        expect(looksIn(lair, someone(lurkingConfig.looksIn.within + 1).look)).toBe(false);
-        expect(looksIn(lair, someone(4, { aside: 5 }).look)).toBe(false);
+    it('takes seeing in under the bank: not from a few steps off, from the side, or upright right against it', () => {
+        expect(looksIn(lair, someone(lurkingConfig.looksIn.within + 0.5).look)).toBe(false);
+        expect(looksIn(lair, someone(1.8, { aside: 2.5 }).look)).toBe(false);
         expect(looksIn(lair, someone(0.5).look)).toBe(false);
         expect(looksIn(lair, someone(0.5, { eyeHeight: 0.98 }).look)).toBe(true);
+        expect(looksIn(lair, someone(-0.8, { eyeHeight: 0.98 }).look)).toBe(true);
+    });
+});
+
+describe('walking up to the tunnel', () => {
+    /** How far out of the mouth someone is first seen who walks straight at it from five metres off, looking level. */
+    const seenAt = (seed: number, { bodyHeight, eyeHeight }: { bodyHeight: number; eyeHeight: number }) => {
+        const layout = new WorldLayout(seed, emptySave(), { zone: 'swamp', archetype: 'wolfTunnel' });
+        const room = build(layout.commitInfo({ x: 0, z: 0 })).contents();
+        const physics = new WorldPhysics({ around: () => [room], chunkAt: () => room });
+        if (!room.lair) throw new Error(`seed ${seed} has no tunnel`);
+
+        const { mouth, outward } = room.lair;
+        const start: Vec2 = [mouth[0] + outward[0] * 5, mouth[2] + outward[1] * 5];
+        let feet: Vec3 = [start[0], physics.floorAt(start).height, start[1]];
+        for (let step = 0; step < 8 / longestStep; step++) {
+            const eye: Vec3 = [feet[0], feet[1] + eyeHeight, feet[2]];
+            if (looksIn(room.lair, { eye, along: [-outward[0], 0, -outward[1]] }))
+                return fromMouth(room.lair, feet).out;
+
+            const to: Vec2 = [feet[0] - outward[0] * longestStep, feet[2] - outward[1] * longestStep];
+            const [x, z] = physics.walkCircle(feet, to, 0.3, bodyHeight);
+            feet = [x, physics.floorAt([x, z], feet[1]).height, z];
+        }
+        return undefined;
+    };
+
+    it('wakes the wolf right before the hole, upright or crouched', () => {
+        for (const seed of [7, 3, 12, 5])
+            for (const body of [{ bodyHeight: worldConfig.bodyHeight, eyeHeight: 1.62 }, worldConfig.crouch]) {
+                const out = seenAt(seed, body);
+                expect(out, `seed ${seed}`).toBeGreaterThan(1.5);
+                expect(out, `seed ${seed}`).toBeLessThanOrEqual(lurkingConfig.looksIn.within);
+            }
     });
 });
 
 describe('the wolf in the tunnel', () => {
-    const { opens, looks } = lurkingConfig.wakes;
+    const { opens, looks, flares, burns, growls } = lurkingConfig.wakes;
 
-    it('lies in the dark, its eyes shut, until someone looks in', () => {
+    it('lies in the dark, its eyes shut and its voice ready, until someone comes close and looks in', () => {
         const { wolf, log, play } = setUp();
-        expect(play(20, someone(4, { looks: false })).lids).toBe(0);
-        expect(log.growling).toBe(false);
+        expect(play(20, someone(1.8, { looks: false })).lids).toBe(0);
+        expect(play(20, someone(4)).lids).toBe(0);
+        expect(log.growls).toEqual([]);
+        expect(log.readied).toBeGreaterThan(0);
+        expect(wolf.isAwake).toBe(false);
         expect(wolf.now).toBeUndefined();
     });
 
-    it('opens its eyes and looks back before it comes', () => {
-        const { wolf, play } = setUp();
-        const looking = play(opens + 0.2, someone(4));
-        expect(looking.lids).toBeCloseTo(1);
-        expect(looking.standing.feet).toEqual(lair.lies);
+    it('kindles its eyes and growls louder and louder, creeping on, before it comes', () => {
+        const { wolf, log, play } = setUp();
+        const kindled = play(opens + 0.1, someone(1.8));
+        expect(kindled.lids).toBeCloseTo(1);
+        expect(kindled.burning).toBeGreaterThan(flares * 0.7);
+        expect(kindled.looming).toBe(1);
+        expect(wolf.isAwake).toBe(true);
+        expect(log.growls.length).toBeGreaterThan(opens / frame - 2);
+        const looking = play(looks - 0.3, someone(1.8));
+        expect(looking.burning).toBeLessThan(burns * 1.1);
+        expect(looking.standing.feet[2]).toBeGreaterThan(lyingAt(lair)[2] + 0.5);
+        expect(looking.standing.feet[2]).toBeLessThan(-2);
         expect(wolf.now).toBeUndefined();
-        play(looks + 0.3, someone(4));
+        const efforts = log.growls.map((effort) => effort ?? 0);
+        expect(efforts[0]).toBeCloseTo(growls[0], 1);
+        for (let index = 1; index < efforts.length; index++)
+            expect(efforts[index]).toBeGreaterThanOrEqual(efforts[index - 1]);
+        play(0.6, someone(1.8));
         expect(wolf.now?.hunt.state).toBe('hunting');
+    });
+
+    it('comes at once for whoever backs away from its eyes', () => {
+        const { wolf, play } = setUp();
+        play(opens + 0.1, someone(1.8));
+        play(0.1, someone(lurkingConfig.wakes.flees + 0.2));
+        expect(wolf.now?.hunt.state).toBe('hunting');
+    });
+
+    it('shows its eyes even to whoever is upon it before it wakes', () => {
+        const { wolf, play } = setUp();
+        const seen = play(opens - 0.1, someone(-0.8, { eyeHeight: 0.98, looks: false }));
+        expect(seen.lids).toBeGreaterThan(0.5);
+        expect(wolf.now).toBeUndefined();
     });
 
     it('crawls out on its belly and stands up outside', () => {
         const { log, play } = setUp();
         play(12, someone(9.5, { looks: false }));
-        play(0.1, someone(6));
+        play(0.1, someone(1.8));
         play(7.5, someone(14));
         const under = log.looks.filter(({ standing, lids }) => lids === 1 && standing.feet[2] < 0);
         expect(under.every(({ pose }) => pose.low === 1)).toBe(true);
@@ -105,8 +178,8 @@ describe('the wolf in the tunnel', () => {
 
     it('has whoever looked in, whatever they do, and lies dead beside them when they come round', () => {
         const { wolf, log, memory, play } = setUp();
-        play(0.1, someone(5));
-        for (let out = 5; out < 40 && !log.slain; out += 2.05 * frame) play(frame, someone(out, { looks: false }));
+        play(0.1, someone(2));
+        for (let out = 2; out < 40 && !log.slain; out += 2.05 * frame) play(frame, someone(out, { looks: false }));
         expect(log.mauled).toBe(1);
         expect(log.slain).toBe(1);
         expect(memory.wolfSlain).toBe(true);
@@ -125,10 +198,10 @@ describe('the wolf in the tunnel', () => {
 
     it('goes back into its hole where it cannot get at them, once nobody sees', () => {
         const { wolf, play, unseen } = setUp();
-        play(opens + looks + 1, someone(5));
+        play(opens + looks + 1, someone(2));
         unseen();
         // Set down out of its reach.
-        expect(play(frame, someone(60, { looks: false })).standing.feet).toEqual(lair.lies);
+        expect(play(frame, someone(60, { looks: false })).standing.feet).toEqual(lyingAt(lair));
         expect(wolf.now).toBeUndefined();
     });
 });
