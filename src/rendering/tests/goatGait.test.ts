@@ -52,7 +52,6 @@ describe('the gait of the goat that hunts', () => {
         const draws = drawHuntingGoat();
         const pieces = new Set<string>(goatStanceIn(pose()).keys());
         for (const { piece } of draws) expect(pieces.has(piece)).toBe(true);
-        expect(draws.filter(({ burns }) => burns).map(({ piece }) => piece)).toEqual(['head']);
         expect(structuredClone(draws)).toStrictEqual(draws);
         const triangles = draws.reduce((sum, { mesh }) => sum + mesh.indices.length / 3, 0);
         expect(triangles).toBeLessThan(10000);

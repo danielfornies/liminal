@@ -5,9 +5,9 @@ import { hash, SeededRandom } from '../../shared/random';
 import { lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
+import type { BeastEye } from './beastPieces';
 import { bar } from './dreamer/frames';
 import { meshStones, type Part, type Plane, type Stone, slipped, stoneOf } from './dreamer/stone';
-import type { WolfEye } from './wolfEyes';
 
 /**
  * Beasts cut from the same hard stones as the statue of the dreamer (`dreamer/stone.ts`): wolves all blades and
@@ -153,7 +153,7 @@ const sides = [-1, 1] as const;
 export const jawHinge: Vec3 = [0, -0.035, -0.02];
 
 /** A wolf's head: its stones and teeth, those of them in its lower `jaw`, and where its eyes are. */
-type WolfHead = { stones: Stone[]; teeth: Stone[]; jaw: ReadonlySet<Stone>; eyes: [WolfEye, WolfEye] };
+type WolfHead = { stones: Stone[]; teeth: Stone[]; jaw: ReadonlySet<Stone>; eyes: [BeastEye, BeastEye] };
 
 /** Where the eye on a wolf's right is in the head's own frame, under the brow, and the way it looks: ahead, a little out and up. */
 const eyeSet = { at: [0.05, 0.036, 0.097] as Vec3, facing: [0.5, 0.16, 1] as Vec3 };
@@ -243,7 +243,7 @@ export const wolfHead = (head: HeadTurn, gape: number): WolfHead => {
                       ofJaw(spike(jaw, side, z - 0.02, 0.022 + index * 0.006, -0.044, 0.022, 0.011)),
                   ]),
               ]);
-    const eye = (side: -1 | 1): WolfEye => {
+    const eye = (side: -1 | 1): BeastEye => {
         const [middle, facing] = [scaled(eyeSet.at, side), unit(scaled(eyeSet.facing, side))];
         return { at: at(...middle), facing: minus(at(...plus(middle, facing)), at(...middle)) };
     };
@@ -435,7 +435,7 @@ export const cutApart = (stones: readonly Stone[], { hips, withers, head }: Fram
 export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey };
 
 /** Where both eyes of a cut wolf in `frame` are once it is alive, come `slip` apart: the half of the face that has slid takes its eye with it. */
-export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [WolfEye, WolfEye] => {
+export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [BeastEye, BeastEye] => {
     const [still, slid] = wolfHead(head, gape).eyes;
     const far = slipReach[slip];
     return [still, { ...slid, at: plus(slid.at, [0, far * 0.42, far * -0.5]) }];

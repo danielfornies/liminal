@@ -2,7 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { plus } from '../../shared/vectors';
 import type { BeastStone } from '../../types/chunk';
 import type { Vec3 } from '../../types/geometry';
-import { type BeastDraw, drawPiece } from './beastPieces';
+import { type BeastDraw, type BeastEye, drawPiece } from './beastPieces';
 import {
     cutApart,
     cutWolfEyes,
@@ -16,7 +16,7 @@ import {
     wolfHead,
 } from './cubistBeasts';
 import { type Stone, stoneOf } from './dreamer/stone';
-import { eyeFrom, type WolfEye } from './wolfEyes';
+import { eyeFrom } from './wolfEyes';
 
 /**
  * The cut wolf that comes after the player: the same stones as those that stand in the forest and the snow
@@ -68,7 +68,7 @@ export const pieceJoints: { head: Vec3; jaw: Vec3 } = {
 };
 
 /** Where its eyes are, from the joint of its head. */
-export const huntingWolfEyes: readonly WolfEye[] = cutWolfEyes(huntingFrame, slip).map((eye) => eyeFrom(eye, head.at));
+export const huntingWolfEyes: readonly BeastEye[] = cutWolfEyes(huntingFrame, slip).map((eye) => eyeFrom(eye, head.at));
 
 /** The broken bough one of them leapt onto (`design/lurkingWolf.ts`): in at the breast, and splintered where it snapped off. */
 const stake = (): Stone[] => [

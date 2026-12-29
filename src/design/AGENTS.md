@@ -1517,6 +1517,10 @@ dark red at the lids. **Only a wolf that is alive has them**: the one that hunts
 tunnel. The stone wolves and the one at the edge of sight have none, so lit eyes always mean it is coming. From afar they are
 drawn a little longer than they are, so that they still read as eyes.
 
+**The goat's eyes look back** (`construction/props/goatEyes.ts`): round and black in a burning rim, with a pale iris and a goat's
+pupil, a black bar with a thread of fire in it. Everything in hell is red, so they are the one cold thing there. The bars
+stay level with the ground however its head is tipped, as a goat's do. Its brow leaves them wide open, for under a lower one it looks tired.
+
 **Caught by any of them**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
 They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for
 the others, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).
