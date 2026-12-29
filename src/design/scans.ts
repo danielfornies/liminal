@@ -4,11 +4,12 @@ import type { Vec2, Vec3 } from '../types/geometry';
 
 /**
  * Sculptures scanned in museums, or modelled as sculpture, which galleries, halls, gardens and the open country
- * set about among the ones the game models itself. They come from two places:
+ * set about among the ones the game models itself. They come from these places:
  *
  * - Three D Scans (https://threedscans.com), whose maker claims no copyright in its scans, of works long in the
  *   public domain;
- * - Poly Haven (https://polyhaven.com), whose models are given to the public domain under CC0.
+ * - Poly Haven (https://polyhaven.com), whose models are given to the public domain under CC0;
+ * - Thorvaldsens Museum (https://www.myminifactory.com), whose scans of its own sculptures are CC0 too.
  *
  * `scripts/scans/import.ts` turns each into a file in `public/scans/`, and `construction/sculpt/scans.ts` loads
  * and draws them.
@@ -27,7 +28,10 @@ export type Scan = {
     artist?: string;
     made: string;
     museum: string;
-    /** The page it is given away on, and the archive of its mesh. */
+    /**
+     * The page it is given away on, and the archive of its mesh: its address, or the name of a file that only someone signed in
+     * there can download, and must put in the import's cache by hand.
+     */
     page: string;
     archive: string;
     kind: ScanKind;
@@ -41,6 +45,8 @@ export type Scan = {
     slight?: true;
     /** The carved animal it may stand in for (`construction/props/animals.ts`). */
     carves?: { species: AnimalSpecies; poses: readonly AnimalPose[] };
+    /** Whether one room keeps it to itself, so that it stands nowhere else in the world. */
+    apart?: true;
     /** Its triangles where it is drawn finest, at the default quality. */
     triangles: number;
 };
@@ -790,8 +796,24 @@ export const scans = {
         height: 0.8,
         triangles: 7000,
     },
+    recumbentLion: {
+        title: 'Recumbent Lion',
+        artist: 'Bertel Thorvaldsen',
+        made: '19th century',
+        museum: 'Thorvaldsens Museum, Copenhagen',
+        page: 'https://www.myminifactory.com/object/3d-print-recumbent-lion-107911',
+        archive: 'a121-lion_1.stl',
+        kind: 'animal',
+        height: 1.26,
+        upright: [-Math.PI / 2, 0, 0],
+        apart: true,
+        triangles: 26000,
+    },
 } as const satisfies Record<string, Scan>;
 
 export type ScanId = keyof typeof scans;
 
 export const scanIds = typedKeys(scans);
+
+/** The scans that may stand anywhere they suit: all but those a room keeps to itself. */
+export const sharedScanIds = scanIds.filter((id) => !(scans[id] as Scan).apart);

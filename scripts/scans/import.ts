@@ -62,8 +62,14 @@ const gltfFileOf = (url: string, folder: string): string => {
 };
 
 /** The scan's mesh file, downloaded and unpacked into the cache if it is not there yet. */
-const meshFileOf = (id: string, { archive }: Scan): string => {
+const meshFileOf = (id: string, { archive, page }: Scan): string => {
     const folder = join(cacheFolder, id);
+    if (!archive.includes('://')) {
+        const file = join(cacheFolder, archive);
+        if (existsSync(file)) return file;
+
+        throw new Error(`Download ${archive} by hand from ${page}, and put it in ${cacheFolder}`);
+    }
     if (archive.endsWith('.gltf')) return gltfFileOf(archive, folder);
 
     const download = join(cacheFolder, basename(decodeURIComponent(archive)));
@@ -120,11 +126,12 @@ const writeCredits = () => {
         [
             '# Scanned sculptures',
             '',
-            'These are free to use, from three archives. Those with a page on Three D Scans (https://threedscans.com), an',
+            'These are free to use, from four archives. Those with a page on Three D Scans (https://threedscans.com), an',
             'archive of free scans begun by Oliver Laric, are scans he claims no copyright in, of works in the public',
             'domain. Those with a page on Poly Haven (https://polyhaven.com) are models given to the public domain under',
             'CC0. Those with a page on SMK Open (https://open.smk.dk) are scans of plaster casts in the National Gallery of',
-            'Denmark, marked as public domain. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.',
+            'Denmark, marked as public domain. Those with a page on MyMiniFactory (https://www.myminifactory.com) are scans by',
+            'Thorvaldsens Museum of its own sculptures, given away under CC0. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.',
             '',
             '| File | Work | By | Held by | Source |',
             '| --- | --- | --- | --- | --- |',
