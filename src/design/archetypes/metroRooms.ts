@@ -24,7 +24,7 @@ import type { StairLook } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { buildSpiralHall, raisedCeiling } from './levels';
-import { isGivenUp, metroIronOf, metroLamps } from './metro';
+import { isGivenUp, isMosaic, metroIronOf, metroLamps } from './metro';
 import {
     type AxisFrame,
     alongWall,
@@ -79,7 +79,11 @@ const metroTicketHall: Archetype = {
                 const at = frame.point(along, across);
                 if (!placement.claim(rectAround(at, 0.42), { borderMargin: 0.4 })) continue;
 
-                addColumn(context, at, { style: 'round', radius: 0.34, material: 'metroTile' });
+                addColumn(context, at, {
+                    style: 'round',
+                    radius: 0.34,
+                    material: context.info.zone.materials[isMosaic(context) ? 'wallLower' : 'wallUpper'],
+                });
             }
         standGates(context, frame);
         const walls = random.shuffle(solidSides(context));
@@ -333,7 +337,7 @@ const metroEscapeShaft: Archetype = {
     weight: 0,
     connector: 2.4,
     build: (context) => {
-        const iron = metroIronOf(context);
+        const iron = isMosaic(context) ? 'panelConcrete' : metroIronOf(context);
         context.finishIn({ wallLower: iron, wallUpper: iron, ceiling: 'grimeConcrete', floor: 'grimeConcrete' });
         buildSpiralHall(context);
     },

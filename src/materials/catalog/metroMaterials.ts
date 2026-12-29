@@ -1,4 +1,5 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { crazyPavingTexture } from '../textures/estateTextures';
 import { ironRingTexture } from '../textures/metroTextures';
 import { grout, hex, plain, swatches, tiles } from './helpers';
 
@@ -71,6 +72,31 @@ const textures = {
         roughnessRange: [0.45, 0.75],
         grime: 0.75,
     }),
+    metroTileWhite: tiles({
+        seed: 12308,
+        size: 512,
+        columns: 3,
+        rows: 6,
+        swatches: swatches(['#ddd9cc', 6], ['#d6d1c2', 4], ['#e4e0d4', 2]),
+        groutWidth: 0.03,
+        bevelWidth: 0.03,
+        grout: grout('#8f8a7c', 0.85),
+        roughnessRange: [0.1, 0.32],
+        grime: 0.35,
+    }),
+    metroShards: recipe(() =>
+        crazyPavingTexture({
+            seed: 12309,
+            color: hex('#b9b2a2'),
+            stones: [
+                ...Array.from({ length: 8 }, () => hex('#e6e1d3')),
+                ...Array.from({ length: 5 }, () => hex('#d9d2c1')),
+                ...['#c8892b', '#d9a63c', '#2f5f8f', '#3d7f8c', '#a8432f'].map((each) => hex(each)),
+            ],
+            cells: 9,
+            glazed: true,
+        }),
+    ),
 };
 
 /** The metro: cast iron rings, glazed tile that was meant to be cheerful, and paving worn by everyone who is not there. */
@@ -93,6 +119,15 @@ export const metroMaterials = {
         repeatMeters: [0.76, 0.76],
         normalScale: 0.9,
     },
+    /** The plain white tile of the stations by the sea, laid straight. */
+    metroTileWhite: {
+        kind: 'standard',
+        textures: textures.metroTileWhite,
+        repeatMeters: [0.9, 0.9],
+        normalScale: 0.6,
+    },
+    /** Tile broken on purpose and put together again as nothing in particular: white mostly, with ochre, sea blue and brick red. */
+    metroShards: { kind: 'standard', textures: textures.metroShards, repeatMeters: [0.8, 0.8], normalScale: 0.9 },
     metroPaving: {
         kind: 'standard',
         textures: textures.metroPaving,
@@ -103,6 +138,8 @@ export const metroMaterials = {
     },
     /** The head of a rail, kept bright by trains that must still come. */
     railBright: plain('#9a958b', 0.28, 0.9),
+    /** What a tunnel nobody can follow goes on into. */
+    tunnelDark: { ...plain('#010101', 1), reflection: { intensity: 0 } },
     /** The white line along the edge of a platform. */
     platformEdge: { ...plain('#cfcabb', 0.6), footstep: 'concrete' },
 } as const satisfies Record<string, MaterialSpec>;

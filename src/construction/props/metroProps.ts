@@ -58,20 +58,60 @@ export const addTrack = (context: ChunkContext, points: readonly Vec2[], outer: 
     }
 };
 
-/** The stop at the end of a line: a beam painted red on two raked posts, with a lamp on it that is still lit. */
-export const addBufferStop = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
+/** A place on a line, and the way it goes on from there, as a unit vector over the floor. */
+type OnLine = { at: Vec2; heading: Vec2 };
+
+const alongLine = ({ at, heading }: OnLine): PropPlacement => ({
+    position: at,
+    turns: 0,
+    pose: { yaw: Math.atan2(heading[0], heading[1]) },
+    decay: 'whole',
+});
+
+/**
+ * A fence right across a tunnel the track goes on through: wire on posts from wall to wall and up into the crown, a gate in it that
+ * has been chained since anybody remembers, and a red lamp. `half` is how far it reaches to either side of the track.
+ */
+export const addLineFence = (
+    context: ChunkContext,
+    line: OnLine,
+    { half, crown }: { half: number; crown: number },
+): void =>
+    context.withFrame(alongLine(line), () => {
         const { mesh } = context;
-        for (const x of [-track.half, track.half]) {
-            mesh.box('metalDark', [x - 0.07, 0, -0.1], [x + 0.07, 1.05, 0.1]);
-            mesh.tube('metalDark', [x, 0.95, -0.06], [x, 0.05, -1.05], 0.06, 6);
+        const gate = 0.62;
+        const wire: Vec3[] = [
+            [half, 0.06, 0],
+            [-half, 0.06, 0],
+            [-half, crown, 0],
+            [half, crown, 0],
+        ];
+        mesh.quad('chainLink', [wire[0], wire[1], wire[2], wire[3]], [0, 0, -1]);
+        for (const x of [-half + 0.5, -gate - 0.95, gate + 0.95, half - 0.5])
+            mesh.tube('metalPaint', [x, 0, 0], [x, crown, 0], 0.032, 8);
+        for (const y of [0.1, 1.2, 2.3, 3.2])
+            if (y < crown) mesh.tube('metalPaint', [-half, y, 0], [half, y, 0], 0.024, 6);
+        for (const x of [-gate, gate]) mesh.tube('metalPaint', [x, 0.1, 0], [x, 2.3, 0], 0.03, 8);
+        for (const face of [-1, 1]) {
+            mesh.torus('metalRust', [gate + 0.02, 1.12, face * 0.05], 0.085, 0.012, { axis: 'x' });
+            mesh.box('brass', [gate - 0.03, 0.94, face * 0.06 - 0.018], [gate + 0.05, 1.03, face * 0.06 + 0.018]);
         }
-        mesh.box('paintRed', [-1.15, 0.72, 0.1], [1.15, 1.08, 0.24]);
-        addGlow(context, 'signalRed', { lightPosition: [0, 1.3, 0.45], candela: 2.6 }, (slot) =>
-            mesh.sphere(slot, [0, 1.2, 0.17], 0.07, 10),
+        mesh.box('metalDark', [-0.07, 2.32, -0.07], [0.07, 2.5, 0.07]);
+        addGlow(context, 'signalRed', { lightPosition: [0, 2.4, -0.45], candela: 2.6 }, (slot) =>
+            mesh.sphere(slot, [0, 2.41, -0.09], 0.06, 10),
         );
-        context.addBoxCollider({ x0: -1.15, x1: 1.15, z0: -1.05, z1: 0.24 });
+        context.addBoxCollider({ x0: -half, x1: half, z0: -0.06, z1: 0.06 });
     });
+
+/** Where nobody can see a tunnel go on any further: the dark it goes on into, right across it. */
+export const addLineCap = (
+    context: ChunkContext,
+    line: OnLine,
+    { half, crown }: { half: number; crown: number },
+): void =>
+    context.withFrame(alongLine(line), () =>
+        context.mesh.box('tunnelDark', [-half, -0.05, 0], [half, crown + 0.3, 0.04], ['s', 'e', 'w', 'top', 'bottom']),
+    );
 
 /** A twin tube in an enamel trough, hung level at `height` on two rods from a roof `roof` metres up, along its frame's x. */
 export const addPlatformLamp = (
@@ -354,4 +394,88 @@ export const addSandbagWall = (context: ChunkContext, placement: PropPlacement, 
         const top = courses * tall * 0.92;
         mesh.box('plankOld', [-length / 2 + 0.05, top, -0.13], [length / 2 - 0.05, top + 0.035, 0.13]);
         context.addBoxCollider({ x0: -length / 2, x1: length / 2, z0: -0.22, z1: 0.22 });
+    });
+
+/**
+ * A bench cast in one piece and covered in broken tile, its back rolling over at the top and its front in and out like something
+ * that has been in the sea. Its back is to -z.
+ */
+export const addShardBench = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = length / 2;
+        const waves = 14;
+        const [seat, top] = [0.44, 0.86];
+        const frontAt = (x: number): number => 0.24 + Math.sin((x / length) * Math.PI * 3) * 0.05;
+        for (let wave = 0; wave < waves; wave++) {
+            const [x0, x1] = [-half + (length * wave) / waves, -half + (length * (wave + 1)) / waves];
+            const hidden = [...(wave ? ['w' as const] : []), ...(wave < waves - 1 ? ['e' as const] : [])];
+            const front = frontAt((x0 + x1) / 2);
+            mesh.box('metroShards', [x0, 0, -0.3], [x1, seat, front], ['bottom', ...hidden]);
+            mesh.box('metroShards', [x0, seat, -0.3], [x1, top, -0.16], ['bottom', ...hidden]);
+        }
+        mesh.tube('metroShards', [-half, top, -0.23], [half, top, -0.23], 0.085, 12, true);
+        context.addBoxCollider({ x0: -half, x1: half, z0: -0.32, z1: 0.29 });
+        context.addSeat([0, seat, 0.02], { span: Math.max(0, half - 0.3), backless: false });
+    });
+
+/** How a floodgate hangs over a line: how high its foot is off the track, how thick its leaf is, and where its guides stand. */
+const floodgate = { foot: 2.32, thick: 0.34, guide: 2.02 } as const;
+
+/**
+ * A gate to shut the river out of a tunnel, let half down and stopped there: a slab of riveted iron as wide as the line in a pair
+ * of guides, chained up, its foot striped, and just high enough to walk under. The line runs along z, `half` metres to either
+ * side of it and `crown` over it.
+ */
+export const addFloodgate = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { half, crown }: { half: number; crown: number },
+): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh } = context;
+        const { foot, thick, guide } = floodgate;
+        const z = thick / 2;
+        mesh.box('worksPlateGreen', [-half, foot, -z], [half, crown + 0.1, z], ['top', 'e', 'w']);
+        const stripes = 16;
+        for (let stripe = 0; stripe < stripes; stripe++) {
+            const x0 = -guide + (stripe * guide * 2) / stripes;
+            const paint = stripe % 2 ? 'darkPaint' : 'hazardYellow';
+            mesh.box(
+                paint,
+                [x0, foot - 0.012, -z - 0.012],
+                [x0 + (guide * 2) / stripes, foot + 0.2, z + 0.012],
+                ['e', 'w'],
+            );
+        }
+        for (const face of [-1, 1]) {
+            for (const y of [foot + 0.42, foot + 0.9])
+                mesh.box(
+                    'sootyIron',
+                    [-guide, y, face * (z + 0.04) - 0.04],
+                    [guide, y + 0.09, face * (z + 0.04) + 0.04],
+                );
+            for (let rib = -2; rib <= 2; rib++)
+                mesh.box(
+                    'sootyIron',
+                    [rib * 0.8 - 0.05, foot + 0.2, face * (z + 0.03) - 0.03],
+                    [rib * 0.8 + 0.05, crown, face * (z + 0.03) + 0.03],
+                );
+        }
+        for (const side of [-1, 1]) {
+            const [x0, x1] = [side * guide, side * half].sort((a, b) => a - b);
+            for (const face of [-1, 1])
+                mesh.box(
+                    'metalRust',
+                    [x0, 0, face * (z + 0.14) - 0.1],
+                    [x1, crown, face * (z + 0.14) + 0.1],
+                    ['top', 'bottom'],
+                );
+            context.addBoxCollider({ x0, x1, z0: -z - 0.24, z1: z + 0.24 });
+        }
+        addGlow(context, 'signalRed', { lightPosition: [0, foot + 0.3, z + 0.7], candela: 6 }, (slot) => {
+            for (const face of [-1, 1])
+                mesh.ellipsoid(slot, [guide - 0.3, foot + 0.32, face * (z + 0.07)], [0.06, 0.06, 0.05], [0, 1, 0]);
+        });
+        context.addSight([0, 0], 1.6, 'sombre');
     });

@@ -122,6 +122,7 @@ import { lateSupperArchetypes } from './lateSupper';
 import { leftGroundArchetypes } from './leftGrounds';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
+import { liftArchetypes } from './liftRooms';
 import { lightSeamArchetypes } from './lightSeam';
 import { lionHallArchetypes } from './lionHall';
 import { mainframeArchetypes } from './mainframe';
@@ -478,6 +479,7 @@ export const archetypes = dressed({
     ...palaceCandelabraArchetypes,
     ...metroArchetypes,
     ...metroRoomArchetypes,
+    ...liftArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

@@ -29,6 +29,7 @@ import { abyssConfig } from './design/abyss';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { yawToward } from './design/archetypes/recipes';
+import { deepLiftConfig } from './design/deepLift';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
@@ -2441,7 +2442,7 @@ export class App {
         if (!place || !lock.isSealed) return around;
 
         const [x, floor, z] = place.middle;
-        const { half, height } = seaLockConfig;
+        const { half, height } = place.end === 'lift' ? deepLiftConfig : seaLockConfig;
         const isWithin = ([lampX, lampY, lampZ]: Vec3) =>
             Math.hypot(lampX - x, lampZ - z) < Math.hypot(...half) && lampY > floor && lampY < floor + height;
         return {
@@ -3002,7 +3003,8 @@ export class App {
         const jolts = this.streamer.around([x, z]).flatMap((chunk) => chunk.jolts);
         const [across, up, along] = tremorAt(jolts, [x, y, z], this.seconds);
         const shaken = this.abyss.shakes(this.seconds);
-        return [across + shaken[0], up + shaken[1], along + shaken[2]];
+        const lift = this.locks.lock.shudder * (Math.sin(this.seconds * 61) + Math.sin(this.seconds * 23.7)) * 0.0016;
+        return [across + shaken[0] + lift * 0.6, up + shaken[1] + lift, along + shaken[2]];
     }
 
     /**
@@ -3119,8 +3121,9 @@ export class App {
         if (place && depth !== undefined)
             this.lockWater.update(deltaSeconds, { place, basin: lock.basin, flow: lock.flow });
         else this.lockWater.hide();
-        this.lockSigns.update(deltaSeconds, lock, place);
-        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, phase: lock.phase });
+        const isLift = place?.end === 'lift';
+        this.lockSigns.update(deltaSeconds, lock, isLift ? undefined : place);
+        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, phase: lock.phase, isLift });
     }
 
     /** From one end of a lock to the other, in the dark, still on the same step. */

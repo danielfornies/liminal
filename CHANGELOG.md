@@ -11,6 +11,17 @@ This applies to every dream, including the one you are in, unless you have alrea
 - It happens once. Afterwards you will be lying outside, and so will something else. The tunnel is safe then, and it is still the only way on.
 - The wolves have had their eyes seen to. There is nothing in them any more but the burning, so you can no longer tell what they are looking at. It is you.
 
+## 29 December 2026, going up
+
+This applies to dreams with a metro in them, where you have not been yet.
+
+- Behind some of the doors off the metro there is a lift, with its lamp on and its door open. If you step in it will shut, and go. It does not say where. It has been known to stop in the woods, in the snow, in the corn, and on a waste lot with nothing else on it.
+- It also goes down. If you find a small brick hut in the middle of nowhere with a green lamp over the door, it is not a toilet.
+- Some of the stations now belong to a city by the sea. They are white, low and wide, and somebody has broken a great many tiles and put them back in the wrong order, on purpose, over the benches and the columns.
+- Gates have been hung over some of the tunnels to keep the river out. They stopped half way down. You can walk under them. They have been like that for years.
+- Where the metro goes out under the sea, it now does so by a door of its own.
+- The track no longer stops at walls, which was not fooling anybody. Where it goes somewhere you cannot, there is a fence, a red lamp, and the tunnel going on without you. This applies to the parts you have been through as well.
+
 ## 29 December 2026, mind the gap
 
 There is a new place, the metro. This applies to dreams begun from now on. It was not there when the dream you are in was dug.

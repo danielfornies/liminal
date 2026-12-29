@@ -65,7 +65,7 @@ export type Rise = {
 };
 
 /**
- * The room a lock on the bed of the sea lets out into: a chunk outside the band, and the side of it that `opens` onto a
+ * The room a lock on the bed of the sea lets out into, or a lift goes down to: a chunk outside the band, and the side of it that `opens` onto a
  * room of the walk.
  */
 export type LockRoom = { room: ChunkCoordinates; opens: Side };
@@ -111,6 +111,8 @@ export type WorldSave = {
     wave?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
     locks?: Record<string, LockRoom>;
+    /** Where each lift out of the metro goes down to (`design/deepLift.ts`), by the chunk of open country its hut stands in. */
+    lifts?: Record<string, LockRoom>;
     /**
      * The other way out of each cove, by its bay's place along the walk: from the chunk of its `shore` below the way down to
      * the lock on its `bed`; null where none leads on ahead.
@@ -578,6 +580,7 @@ const readSave = (value: unknown): WorldSave => {
         ...(isLevel(value.highWaterFrom) ? { highWaterFrom: value.highWaterFrom } : {}),
         ...(value.waveAnswer === 'faced' || value.waveAnswer === 'fled' ? { waveAnswer: value.waveAnswer } : {}),
         ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
+        ...(isRecord(value.lifts) ? { lifts: validEntries(value.lifts, isLockRoom) } : {}),
         ...(isRecord(value.waysOut) ? { waysOut: validEntries(value.waysOut, isWayOutOrNone) } : {}),
         ...(isRecord(value.once) ? { once: parseOnce(value.once) } : {}),
         ...(isRecord(value.slides) ? { slides: validEntries(value.slides, isSkySlideOrNone) } : {}),

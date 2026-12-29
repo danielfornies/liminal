@@ -1,5 +1,4 @@
 import { seaLockConfig } from '../../design/seaLock';
-import type { LockPlace } from '../../types/chunk';
 import type { Door } from '../../types/doors';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import { DoorSystem, shuttingSeconds } from '../DoorSystem';
@@ -8,6 +7,9 @@ import { type LockChunk, LockPassage } from '../LockPassage';
 import type { LockPhase } from '../SeaLock';
 
 const frame = 1 / 30;
+
+/** The two ends of a lock between the sea and the dry, or either end of a lift. */
+type End = 'sea' | 'land' | 'lift';
 
 /** Water that only comes and goes, a metre in four seconds: how it really runs is `LockBasin`'s own to show. */
 class PlainWater extends LockBasin {
@@ -32,8 +34,12 @@ const doorOf = (key: string, stands: 0 | 1): Door => ({
     ...(stands ? {} : { sealed: true }),
 });
 
-/** One end of a lock in a chunk of its own, with its door open and the other sealed. */
-const chunkWith = (end: LockPlace['end'], x: number, middle: Vec3, turns: QuarterTurns): LockChunk => {
+/** One end of a lock in a chunk of its own, with its door open and the other sealed, or one end of a lift, which has one door. */
+const chunkWith = (end: End, x: number, middle: Vec3, turns: QuarterTurns): LockChunk => {
+    if (end === 'lift') {
+        const door = doorOf(`lift ${x}`, 1);
+        return { coordinates: { x, z: 0 }, doors: [door], lock: { end, middle, turns, doors: { lift: door.key } } };
+    }
     const doors = { sea: `${end} sea`, land: `${end} land` };
     return {
         coordinates: { x, z: 0 },
@@ -43,11 +49,12 @@ const chunkWith = (end: LockPlace['end'], x: number, middle: Vec3, turns: Quarte
 };
 
 /** A lock and someone in it, by where they stand on the floor of the world. */
-const lockedIn = (start: LockPlace['end'], { leads = true, builtAfter = 0 } = {}) => {
-    const sea = chunkWith('sea', 0, [8, -40, 8], 0);
-    const land = chunkWith('land', 5, [88, 3, 8], 1);
+const lockedIn = (start: End, { leads = true, builtAfter = 0 } = {}) => {
+    const isLift = start === 'lift';
+    const sea = chunkWith(isLift ? 'lift' : 'sea', 0, [8, -40, 8], 0);
+    const land = chunkWith(isLift ? 'lift' : 'land', 5, [88, 3, 8], 1);
     const doors = new DoorSystem({});
-    const body = { position: [...middleOf(start === 'sea' ? sea : land)] as Vec2, turned: 0, feet: 0 };
+    const body = { position: [...middleOf(start === 'land' ? land : sea)] as Vec2, turned: 0, feet: 0 };
     let seconds = 0;
     const chunkAt = ([x]: Vec2) => (x < 16 ? sea : x >= 80 ? land : undefined);
     const passage = new LockPassage(
@@ -59,6 +66,7 @@ const lockedIn = (start: LockPlace['end'], { leads = true, builtAfter = 0 } = {}
             layout: {
                 lockRoomOf: () => (leads ? land.coordinates : undefined),
                 lockSeaOf: () => (leads ? sea.coordinates : undefined),
+                liftFarEnd: ({ x }) => (leads ? (x === 0 ? land : sea).coordinates : undefined),
             },
             arrive: ([x, y, z], turned) => {
                 body.position = [x, z];
@@ -176,5 +184,45 @@ describe('the way through a lock', () => {
         expect(waited).toBeLessThan(16);
         run(() => passage.lock.phase === 'releasing');
         expect(passage.ahead).toBeUndefined();
+    });
+});
+
+describe('the way in a lift of the metro', () => {
+    it('shuts on whoever steps in, goes for a while, and opens at its other end on the same step', () => {
+        const { sea: here, land: there, doors, body, passage, phases, run } = lockedIn('lift');
+        body.position = [8 + 0.4, 8 - 0.7];
+        run(() => passage.lock.phase === 'riding');
+        expect(doors.openness(nearDoor(there))).toBe(0);
+        const ridden = run(() => passage.lock.phase === 'releasing');
+        expect(ridden).toBeGreaterThan(4);
+        run(() => !passage.isWorking);
+        expect(phases).toEqual(['open', 'shutting', 'bolting', 'dimming', 'lighting', 'riding', 'releasing', 'open']);
+        expect(body.position[0]).toBeCloseTo(88 - 0.7);
+        expect(body.position[1]).toBeCloseTo(8 - 0.4);
+        expect(body.feet).toBe(3);
+        expect(passage.held).toBeUndefined();
+        run(() => doors.openness(nearDoor(there)) === 1, 8);
+        expect(doors.openness(nearDoor(there))).toBe(1);
+        expect(doors.openness(nearDoor(here))).toBe(1);
+        // It waits for them to get out before it goes again.
+        run(() => passage.isWorking, 10);
+        expect(passage.isWorking).toBe(false);
+    });
+
+    it('takes them back once they have stepped out and in again', () => {
+        const { body, passage, run } = lockedIn('lift');
+        run(() => passage.lock.phase === 'releasing');
+        run(() => !passage.isWorking);
+        body.position = [93, 8];
+        run(() => false, 0.2);
+        body.position = [88, 8];
+        run(() => passage.lock.phase === 'riding');
+        expect(body.feet).toBe(-40);
+    });
+
+    it('lets them out where they got in, if it goes nowhere', () => {
+        const { passage, phases, run } = lockedIn('lift', { leads: false });
+        run(() => phases.length > 1 && !passage.isWorking);
+        expect(phases).toEqual(['open', 'shutting', 'bolting', 'releasing', 'open']);
     });
 });

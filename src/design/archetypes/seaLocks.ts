@@ -15,6 +15,7 @@ import {
     addServiceDrum,
 } from '../../construction/props/serviceProps';
 import { outFrom } from '../../construction/terrain';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
@@ -24,6 +25,7 @@ import { type Side, sides } from '../../types/world';
 import { bankOverLock } from '../seaLock';
 import type { Archetype } from './archetype';
 import { againstWall } from './bathRecipes';
+import { metroIronOf } from './metro';
 import { fixtureState, footprintOf } from './recipes';
 
 /**
@@ -129,12 +131,12 @@ const [roomHeight, rockFace] = [7.8, 1.95];
 /** A point `across` the way out of the lock and `ahead` along it, both from the middle of the lock. */
 type FromLock = (across: number, ahead: number) => Vec2;
 
-/** The rock the lock is let into, over so much of the room `across` and `back` from the lock, and nothing of it to be walked round but its sides. */
+/** The rock the lock is let into, or the wall of `cast` where it was built, over so much of the room `across` and `back` from the lock, and nothing of it to be walked round but its sides. */
 const addRock = (
     context: ChunkContext,
     lock: { position: Vec2; turns: QuarterTurns },
     from: FromLock,
-    { across: [left, right], back }: { across: Vec2; back: number },
+    { across: [left, right], back, cast }: { across: Vec2; back: number; cast?: MaterialKey },
 ): void => {
     const { climbs } = wayDown;
     const [half, end] = [lockSize[0] / 2, lockSize[1] / 2];
@@ -148,7 +150,7 @@ const addRock = (
     // The room's own walls close its sides and its back wherever they stand against it.
     const inset = expandRect(whole, -0.02);
     context.mesh.box(
-        'abyssRock',
+        cast ?? 'abyssRock',
         [inset.x0, 0, inset.z0],
         [inset.x1, context.ceilingHeight, inset.z1],
         ['top', 'bottom', frontOf[lock.turns]],
@@ -156,7 +158,7 @@ const addRock = (
     addRockRound(
         context,
         { ...lock, elevation: climbs },
-        { x: [left, right], y: [-climbs, context.ceilingHeight - climbs] },
+        { x: [left, right], y: [-climbs, context.ceilingHeight - climbs], cast },
     );
 };
 
@@ -214,60 +216,72 @@ const addPumps = (context: ChunkContext, walls: readonly Side[], outwards: numbe
 };
 
 /**
- * The room under a lock: rock from floor to ceiling with an iron door high in it, the stair down from there, the pumps that keep it
- * dry, and the water that comes out with whoever does.
+ * Builds the room under a lock: rock from floor to ceiling, or a wall of `cast`, with an iron door high in it, the stair down from
+ * there, the pumps that keep it dry, and the water that comes out with whoever does.
  */
+const buildLockRoom = (context: ChunkContext, cast?: MaterialKey): void => {
+    const { random, size, placement, info } = context;
+    context.raiseCeiling(roomHeight);
+    const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
+    const [faces = 's'] = open;
+    const [x, z] = inward[faces];
+    // With one way out the rock closes the whole of the far side. Where there are more, they lead round it.
+    const isEnd = open.length <= 1;
+    const deep = size / 2 - (isEnd ? 2.75 : 3.6);
+    const position: Vec2 = [size / 2 + x * deep, size / 2 + z * deep];
+    const turns = dryDoorTo[faces];
+    const from: FromLock = (across, ahead) => [
+        position[0] - x * ahead - z * across,
+        position[1] - z * ahead + x * across,
+    ];
+    const wide = isEnd ? size / 2 : 2.7;
+    addRock(context, { position, turns }, from, { across: [-wide, wide], back: isEnd ? 2.75 : 2.5, cast });
+    addWayDown(context, from, inward[faces]);
+    placement.reserve(rectAround(from(0, 11), 1.3));
+    addSeaLock(context, { position, turns, elevation: wayDown.climbs }, 'land');
+
+    const outwards = -(x + z);
+    const beside = sides.filter((side) => (side === 'n' || side === 's') !== (faces === 'n' || faces === 's'));
+    const rock = from(0, rockFace - 0.1);
+    addPumps(context, beside, outwards, x ? rock[0] : rock[1]);
+    againstWall(context, random.pick(beside), [0.9, 0.5], (at) => addFuseCabinet(context, at), {
+        stand: 0.2,
+        offset: outwards * 4,
+    });
+    againstWall(context, faces, [1.2, 0.2], (at) => addSafetySigns(context, at, 2), { stand: 0, offset: 2.6 });
+    againstWall(context, random.pick(beside), [2, 0.6], (at) => addServiceBench(context, at), {
+        offset: outwards * 5.8,
+    });
+    for (let drum = random.integer(1, 3); drum > 0; drum--)
+        againstWall(context, random.pick(beside), [0.7, 0.7], (at) => addServiceDrum(context, at), {
+            offset: outwards * random.range(-2, 6.5),
+        });
+    // One over the door that never fails, and the rest hung low over the floor, where they are of some use.
+    const hang = (at: Vec2, height: number, state: FixtureState) =>
+        addHungLamp(context, [at[0], height, at[1]], state, context.ceilingHeight - height);
+    hang(from(0.5, 3.5), wayDown.climbs + 2.35, 'lit');
+    for (const side of [-1, 1]) hang(from(side * 4.6, 6.4), 3.3, fixtureState(random, { flickering: 0.3, dead: 0.08 }));
+    hang(from(0, 9.6), 3.4, 'lit');
+};
+
+/** The room under a lock where it lets out into the back of any other place. */
 const lockRoom: Archetype = {
     zone: 'service',
     label: 'The lock room',
     weight: 0,
     holdsOddities: false,
     takesStairs: false,
-    build: (context) => {
-        const { random, size, placement, info } = context;
-        context.raiseCeiling(roomHeight);
-        const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
-        const [faces = 's'] = open;
-        const [x, z] = inward[faces];
-        // With one way out the rock closes the whole of the far side. Where there are more, they lead round it.
-        const isEnd = open.length <= 1;
-        const deep = size / 2 - (isEnd ? 2.75 : 3.6);
-        const position: Vec2 = [size / 2 + x * deep, size / 2 + z * deep];
-        const turns = dryDoorTo[faces];
-        const from: FromLock = (across, ahead) => [
-            position[0] - x * ahead - z * across,
-            position[1] - z * ahead + x * across,
-        ];
-        const wide = isEnd ? size / 2 : 2.7;
-        addRock(context, { position, turns }, from, { across: [-wide, wide], back: isEnd ? 2.75 : 2.5 });
-        addWayDown(context, from, inward[faces]);
-        placement.reserve(rectAround(from(0, 11), 1.3));
-        addSeaLock(context, { position, turns, elevation: wayDown.climbs }, 'land');
-
-        const outwards = -(x + z);
-        const beside = sides.filter((side) => (side === 'n' || side === 's') !== (faces === 'n' || faces === 's'));
-        const rock = from(0, rockFace - 0.1);
-        addPumps(context, beside, outwards, x ? rock[0] : rock[1]);
-        againstWall(context, random.pick(beside), [0.9, 0.5], (at) => addFuseCabinet(context, at), {
-            stand: 0.2,
-            offset: outwards * 4,
-        });
-        againstWall(context, faces, [1.2, 0.2], (at) => addSafetySigns(context, at, 2), { stand: 0, offset: 2.6 });
-        againstWall(context, random.pick(beside), [2, 0.6], (at) => addServiceBench(context, at), {
-            offset: outwards * 5.8,
-        });
-        for (let drum = random.integer(1, 3); drum > 0; drum--)
-            againstWall(context, random.pick(beside), [0.7, 0.7], (at) => addServiceDrum(context, at), {
-                offset: outwards * random.range(-2, 6.5),
-            });
-        // One over the door that never fails, and the rest hung low over the floor, where they are of some use.
-        const hang = (at: Vec2, height: number, state: FixtureState) =>
-            addHungLamp(context, [at[0], height, at[1]], state, context.ceilingHeight - height);
-        hang(from(0.5, 3.5), wayDown.climbs + 2.35, 'lit');
-        for (const side of [-1, 1])
-            hang(from(side * 4.6, 6.4), 3.3, fixtureState(random, { flickering: 0.3, dead: 0.08 }));
-        hang(from(0, 9.6), 3.4, 'lit');
-    },
+    build: (context) => buildLockRoom(context),
 };
 
-export const seaLockArchetypes = { seaHatch, lockRoom };
+/** The same room off a line of the metro, tiled as the line is, its lock let into the iron they shut the river out with. */
+const metroFloodRoom: Archetype = {
+    zone: 'metro',
+    label: 'Floodgate',
+    weight: 0,
+    holdsOddities: false,
+    takesStairs: false,
+    build: (context) => buildLockRoom(context, metroIronOf(context)),
+};
+
+export const seaLockArchetypes = { seaHatch, lockRoom, metroFloodRoom };

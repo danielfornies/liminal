@@ -33,6 +33,7 @@ import {
 import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
 import { isDarkHall } from '../design/darkHalls';
+import { hasLiftHeads, liftHeads } from '../design/deepLift';
 import { desertlandConfig } from '../design/desertland';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
@@ -97,6 +98,7 @@ import {
     journeyPlan,
     keepsLevels,
     latestJourney,
+    laysMetro,
     laysSkySwells,
     nextStretch,
     placeOf,
@@ -396,6 +398,19 @@ const plainSea: readonly ArchetypeId[] = ['seaBeach', 'seaShallows', 'seaBed', '
 /** The chunks round the room a lock lets out into that are to be mostly under a roof. */
 const lockRoofOffsets = offsetsWithin(0, lockConfig.roofedWithin);
 
+/**
+ * Which rooms have a lift between the metro and the open country (`design/deepLift.ts`): the odds that one off a line of the metro
+ * goes up, or that one stands in a room of the country that goes down, met first; how far they keep from any other; and how
+ * many chunks along the walk its two ends lie apart, looked for among so many rooms.
+ */
+const liftConfig = {
+    odds: { below: 0.3, above: 0.06 },
+    apart: 6,
+    least: 7,
+    most: 70,
+    tries: 60,
+} as const;
+
 /** How well the room a lock lets out into suits the bed it is reached from (`lockConfig.fits`). */
 type LockFit = (typeof lockConfig.fits)[number];
 
@@ -694,18 +709,106 @@ export class WorldLayout {
         };
     }
 
-    /** The room of a lock that a chunk is, as the way out of it, or undefined where it is none. */
-    private lockRoomAt(coordinates: ChunkCoordinates): LockRoom | undefined {
-        const { locks } = this.save;
-        if (!locks) return undefined;
-
-        const { x, z } = coordinates;
-        return Object.values(locks).find(({ room }) => room.x === x && room.z === z);
+    /** The room of a lock that a chunk is, or the one a lift goes down to, as the way out of it; undefined where it is neither. */
+    private lockRoomAt({ x, z }: ChunkCoordinates): LockRoom | undefined {
+        const isHere = ({ room }: LockRoom) => room.x === x && room.z === z;
+        const { locks, lifts } = this.save;
+        return (locks && Object.values(locks).find(isHere)) ?? (lifts && Object.values(lifts).find(isHere));
     }
 
-    /** An edge of the room of a lock: its door onto the walk, or else a wall. Undefined for any other edge. */
+    /** What a room of a lock or a lift is of: the metro, off one of its lines, and else the back of whatever place it is. */
+    private lockZoneOf({ room, opens }: LockRoom): 'metro' | 'service' {
+        return this.zoneOf(neighborOf(room, opens)) === 'metro' ? 'metro' : 'service';
+    }
+
+    /** Whether a room outside the band is one a lift goes down to, rather than a lock's. */
+    private isLiftRoom(lock: LockRoom): boolean {
+        return Object.values(this.save.lifts ?? {}).includes(lock);
+    }
+
+    /** The chunk the lift in a chunk goes to: from the hut out in the open to the room under the ground, or back. */
+    liftFarEnd(coordinates: ChunkCoordinates): ChunkCoordinates | undefined {
+        const { lifts = {} } = this.save;
+        const below = lifts[chunkKey(coordinates)];
+        if (below) return below.room;
+
+        const above = Object.entries(lifts).find(
+            ([, { room }]) => room.x === coordinates.x && room.z === coordinates.z,
+        );
+        return above && chunkOfKey(above[0]);
+    }
+
+    /**
+     * Settles which rooms the walk is nearing at `here` have a lift, and where each goes, before anything round either of its ends
+     * is decided: off a line of the metro, up to the open country, or out there, and down to the metro.
+     */
+    private settleLifts(here: ChunkCoordinates): void {
+        const plan = this.journey;
+        if (!plan || !laysMetro(plan.edition)) return;
+
+        for (const [dx, dz] of lockAhead) {
+            const room = { x: here.x + dx, z: here.z + dz };
+            const zone = this.zoneOf(room);
+            const isBelow = zone === 'metro';
+            if (!isBelow && !hasLiftHeads(zone)) continue;
+
+            const random = new SeededRandom(hash(this.seed, room.x, room.z, 'lift'));
+            if (random.next() >= liftConfig.odds[isBelow ? 'below' : 'above']) continue;
+
+            const ends = this.liftBetween(plan, room, random);
+            if (!ends) continue;
+
+            this.save.lifts = { ...this.save.lifts, [chunkKey(ends.above)]: ends.below };
+            this.dirty = true;
+        }
+    }
+
+    /** The two ends of a lift from `room`, whichever of them it is to be, to one as far off along the walk as a lift goes, on ahead where it can. */
+    private liftBetween(
+        plan: JourneyPlan,
+        room: ChunkCoordinates,
+        random: SeededRandom,
+    ): { below: LockRoom; above: ChunkCoordinates } | undefined {
+        const from = placeOf(plan, room)?.along;
+        if (from === undefined) return undefined;
+
+        const { least, most, tries, apart } = liftConfig;
+        const besideLine = (chunk: ChunkCoordinates) => this.lockBeside(chunk, lockConfig.fits[1], apart);
+        const isBelow = this.zoneOf(room) === 'metro';
+        const lobby = isBelow ? besideLine(room) : undefined;
+        if (isBelow ? !lobby : !this.mayHoldLiftHead(plan, room)) return undefined;
+
+        const far = [...plan.places].flatMap(([key, { along, deadEnd }]) => {
+            const away = along - from;
+            if (deadEnd !== undefined || Math.abs(away) < least || Math.abs(away) > most) return [];
+
+            const chunk = chunkOfKey(key);
+            const zone = this.zoneOf(chunk);
+            return (isBelow ? hasLiftHeads(zone) : zone === 'metro') ? [{ chunk, isAhead: away > 0 }] : [];
+        });
+        const inTurn = random.shuffle(far).sort((a, b) => Number(b.isAhead) - Number(a.isAhead));
+        for (const { chunk } of inTurn.slice(0, tries)) {
+            const below = lobby ?? besideLine(chunk);
+            const above = isBelow ? chunk : room;
+            if (below && this.mayHoldLiftHead(plan, above)) return { below, above };
+        }
+        return undefined;
+    }
+
+    /** Whether the hut of a lift may stand in a chunk of open country: nobody has been near it, and nothing else is to be there. */
+    private mayHoldLiftHead(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {
+        const zone = this.zoneOf(chunk);
+        return (
+            hasLiftHeads(zone) &&
+            placeOf(plan, chunk)?.deadEnd === undefined &&
+            !this.save.lifts?.[chunkKey(chunk)] &&
+            this.mayHoldOnceOnly(plan, chunk, zone)
+        );
+    }
+
+    /** An edge of the room of a lock or of a lift: its door onto the walk, or else a wall. Undefined for any other edge. */
     private lockEdge(key: string): EdgeShape | undefined {
-        if (!this.save.locks) return undefined;
+        if (!this.save.locks && !this.save.lifts) return undefined;
 
         const lock = chunksOfEdge(key)
             .map((chunk) => this.lockRoomAt(chunk))
@@ -1009,7 +1112,7 @@ export class WorldLayout {
                 !this.planned(beside) &&
                 !this.isCommitted(beside) &&
                 !(edgeKey(room, side) in this.save.edges);
-            const isApart = Object.values(this.save.locks ?? {}).every(
+            const isApart = [...Object.values(this.save.locks ?? {}), ...Object.values(this.save.lifts ?? {})].every(
                 (lock) => Math.max(Math.abs(lock.room.x - beside.x), Math.abs(lock.room.z - beside.z)) >= apart,
             );
             if (isEmpty && isApart)
@@ -1487,7 +1590,10 @@ export class WorldLayout {
         if (isNew) this.settleOnceOnly(coordinates);
         this.commit(coordinates);
         if (isNew && this.save.chunks[chunkKey(coordinates)].archetype === 'seaHatch') this.settleLock(coordinates);
-        if (isNew) this.settleDeepLocks(coordinates);
+        if (isNew) {
+            this.settleDeepLocks(coordinates);
+            this.settleLifts(coordinates);
+        }
         this.keepWayIn(coordinates);
         const onward = this.memoised(() => this.onwardFrom(coordinates), this.keptRound(coordinates));
         if (isNew) this.settleDoors(coordinates, onward);
@@ -1503,9 +1609,23 @@ export class WorldLayout {
      * forgotten, and anything else settled since may bear on rooms anywhere, so then it all is.
      */
     private keptRound(built: ChunkCoordinates): Memo {
-        const { locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo, once } =
+        const { locks, lifts, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo, once } =
             this.save;
-        const settled = [locks, seas, waysDown, bayMoods, slides, rises, stretches, exit, exitFrom, awake, echo, once];
+        const settled = [
+            locks,
+            lifts,
+            seas,
+            waysDown,
+            bayMoods,
+            slides,
+            rises,
+            stretches,
+            exit,
+            exitFrom,
+            awake,
+            echo,
+            once,
+        ];
         const { kept } = this;
         if (!kept || settled.some((each, index) => each !== kept.settled[index])) {
             this.kept = { ...blankMemo(), settled };
@@ -1836,7 +1956,9 @@ export class WorldLayout {
         const planned = this.planned(coordinates)?.zone;
         if (planned) return planned;
         if (this.isHome(coordinates)) return 'bedroom';
-        return this.lockRoomAt(coordinates) ? 'service' : this.ruledZone(coordinates);
+        const lock = this.lockRoomAt(coordinates);
+        if (lock) return this.lockZoneOf(lock);
+        return this.ruledZone(coordinates);
     }
 
     /** What the fixed chunks, or the curated world's plan, pin of a chunk, if either holds it. */
@@ -3443,6 +3565,8 @@ export class WorldLayout {
         const once = this.onceOnlyAt(coordinates, zone);
         if (once)
             return { zone, archetype: once, variant: 0, elevation, mood: overrides.mood ?? roomMood(once, 'solitary') };
+        if (this.save.lifts?.[chunkKey(coordinates)] && hasLiftHeads(zone))
+            return { zone, archetype: liftHeads[zone], variant: 0, elevation, mood: overrides.mood ?? 'curious' };
 
         const finish = planned?.finish ?? this.ruledFinish(coordinates, zone);
         if (this.isExit(coordinates))
@@ -3513,12 +3637,30 @@ export class WorldLayout {
         };
     }
 
-    /** The room a lock on the bed of the sea lets out into, on the floor of the room of the walk beside it. Undefined for any other. */
+    /**
+     * The room a lock on the bed of the sea lets out into, or a lift goes down to, on the floor of the room of the walk beside it,
+     * a lift's done out as that is. Undefined for any other.
+     */
     private lockRoom(coordinates: ChunkCoordinates): ChunkRecord | undefined {
-        if (!this.lockRoomAt(coordinates)) return undefined;
+        const lock = this.lockRoomAt(coordinates);
+        if (!lock) return undefined;
 
-        const zone = 'service';
+        const zone = this.lockZoneOf(lock);
         const elevation = this.proceduralElevation(coordinates, zone);
+        if (zone === 'metro') {
+            const finish = this.wingFinish(neighborOf(lock.room, lock.opens), zone);
+            const [archetype, mood] = this.isLiftRoom(lock)
+                ? (['metroLiftLobby', 'curious'] as const)
+                : (['metroFloodRoom', 'melancholy'] as const);
+            return {
+                zone,
+                archetype,
+                variant: 0,
+                elevation,
+                ...(finish ? { finish } : {}),
+                mood: this.overrides.mood ?? mood,
+            };
+        }
         return { zone, archetype: 'lockRoom', variant: 0, elevation, mood: this.overrides.mood ?? 'melancholy' };
     }
 

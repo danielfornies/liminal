@@ -416,10 +416,20 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   lines run side by side through room after room, with a station every seven rooms and what is behind their doors in the row
   between (`design/metroLines.ts`). **No name, word or real emblem stands anywhere in it**: its sign is a lozenge.
   - The **tunnel** is a tube of iron rings with a track down it that swings slowly aside and back, so its middle comes from
-    `metroSwing`, never from the room's own stream. Doors with a lamp over them stand in its side. A buffer stop closes it
-    wherever it goes no further.
+    `metroSwing`, never from the room's own stream. Doors with a lamp over them stand in its side.
+  - **A track never stops, least of all at a wall** (`metroLineKit.ts`, checked in `construction/tests/metroTracks.test.ts`). Where
+    a line does not run on into the next room, its tunnel bends away into the dark with the track in it, a fence across it, and
+    the way on foot goes past beside the fence. It bends as far in from the end as the doors there ask. A lone room between two
+    others without a track, and with doors wherever it might bend, has had its track taken up.
   - The **platform** is its own tube beside the track, or one broad vault over both, with steps down to the rails at its ends.
   - Behind them are the **ticket hall**, the **relay room**, the **shelter** and the tiled passage of `tunnels.ts`.
+  - **In a city by the sea** (`isMosaic`, one floor in five or so) the tunnels are arches of concrete, and the stations low broad
+    halls in white tile (`hall` in `stations`), their dado, columns and benches covered in broken mosaic (`metroShards`).
+  - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that
+    lets out off a line does so in a room of the metro's own (`metroFloodRoom` in `seaLocks.ts`).
+  - The **emergency lift** (`liftRooms.ts`, `liftProps.ts`) stands in a lobby outside the walk, and its other end in a brick hut in
+    the woods, the snow, the corn or a waste lot (`design/deepLift.ts`). **Both cars are alike to the last screw**, since whoever is in
+    one is moved to the other in the dark: change nothing inside one end alone.
   - The way up is the **escalators**, stopped, or the **escape shaft**, a stair wound up inside iron rings. Neither the
     tunnel nor the platform climbs, but for a few (`keepsToLine`).
   - **A floor given up is lived in, not wrecked** (`isGivenUp`): rusted rings, a barricade, a camp round a fire, roots through

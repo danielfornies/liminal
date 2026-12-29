@@ -10,15 +10,16 @@ const wrap = (value: number, period: number) => ((value % period) + period) % pe
 
 /**
  * Crazy paving stood up as the foot of a wall: flat stones of any shape, one of `stones` each, fitted together in pale mortar.
- * `cells` is how many stones a repeat holds along a side.
+ * `cells` is how many stones a repeat holds along a side. `glazed`, they are bits of broken tile instead, clean, bright and smooth.
  */
 export const crazyPavingTexture = ({
     seed,
     color,
     stones,
     cells = 6,
+    glazed = false,
     size = 512,
-}: TextureOptions & { stones: readonly Rgb[]; cells?: number }) => {
+}: TextureOptions & { stones: readonly Rgb[]; cells?: number; glazed?: boolean }) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
@@ -40,11 +41,12 @@ export const crazyPavingTexture = ({
                 }
             const face = smoothstep(0.05, 0.11, next - nearest);
             const tone = stones[Math.floor(hashUnit(seed, stone, 3) * stones.length)];
-            const rust = smoothstep(0.52, 0.72, noise.fractal(u, v, 5, 4)) * 0.5;
-            const shade = 0.72 + noise.fractal(u, v, 9, 4) * 0.55;
+            const rust = glazed ? 0 : smoothstep(0.52, 0.72, noise.fractal(u, v, 5, 4)) * 0.5;
+            const shade = glazed ? 0.86 + hashUnit(seed, stone, 5) * 0.16 : 0.72 + noise.fractal(u, v, 9, 4) * 0.55;
             writeRgb(texel.color, mixRgb(color, mixRgb(tone, stones[0], rust), face), face > 0.5 ? shade : 0.95);
-            texel.relief = face * (0.5 + hashUnit(seed, stone, 4) * 0.2) + noise.fractal(u, v, 12, 3) * 0.2 * face;
-            texel.roughness = 0.88;
+            const uneven = glazed ? 0.02 : 0.2;
+            texel.relief = face * (0.5 + hashUnit(seed, stone, 4) * 0.2) + noise.fractal(u, v, 12, 3) * uneven * face;
+            texel.roughness = glazed ? 0.8 - face * 0.68 : 0.88;
         })
         .toTextureSet(2);
 };

@@ -602,17 +602,19 @@ const addRoof = (context: ChunkContext): void => {
 const rockRound = { along: -1.95, proud: 0.38, rough: 0.12, rim: drum.radius - 0.06, rings: 8, spokes: 56 } as const;
 
 /**
- * The rock the dry end of a lock is let into, with nothing of it showing but its door: a rough face over `x` and `y`, both from
- * the middle of the lock's floor, and the iron collar where the drum comes out of it.
+ * What the dry end of a lock is let into, with nothing of it showing but its door: a face over `x` and `y`, both from the middle
+ * of the lock's floor, and the iron collar where the drum comes out of it. It is rough rock, or a flat wall of `cast` where the
+ * room under it was built.
  */
 export const addRockRound = (
     context: ChunkContext,
     { position, turns, elevation }: { position: Vec2; turns: QuarterTurns; elevation: number },
-    { x: [x0, x1], y: [y0, y1] }: { x: Vec2; y: Vec2 },
+    { x: [x0, x1], y: [y0, y1], cast }: { x: Vec2; y: Vec2; cast?: MaterialKey },
 ): void =>
     context.withFrame({ position, turns, elevation, decay: 'whole' }, () => {
         const { mesh } = context;
-        const { along, proud, rough, rim, rings, spokes } = rockRound;
+        const { along, rim, rings, spokes } = rockRound;
+        const { proud, rough } = cast ? { proud: 0, rough: 0 } : rockRound;
         const { middle } = drum;
         const seed = hash('lock rock', context.info.worldSeed);
         const faceAt = ([x, y]: Vec2): number => {
@@ -658,7 +660,7 @@ export const addRockRound = (
                     [a, c, d],
                 ] as const)
                     mesh.smoothTriangle(
-                        'abyssRock',
+                        cast ?? 'abyssRock',
                         [point(corners[0]), point(corners[1]), point(corners[2])],
                         [normalAt(corners[0]), normalAt(corners[1]), normalAt(corners[2])],
                         [0, 0, -1],

@@ -46,7 +46,11 @@ describe('locks between the sea and the dry', () => {
             for (const { sea, room, opens } of locks) {
                 const beside = neighborOf(room, opens);
                 expect(deepPlaces).toContain(layout.zoneOf(beside));
-                expect(layout.chunk(room)).toMatchObject({ zone: 'service', archetype: 'lockRoom' });
+                const lockRoom =
+                    layout.zoneOf(beside) === 'metro'
+                        ? { zone: 'metro', archetype: 'metroFloodRoom' }
+                        : { zone: 'service', archetype: 'lockRoom' };
+                expect(layout.chunk(room)).toMatchObject(lockRoom);
                 expect(layout.chunk(sea)).toMatchObject({ zone: 'sea', archetype: 'seaHatch' });
                 expect(layout.lockRoomOf(sea)).toEqual(room);
                 expect(layout.lockSeaOf(room)).toEqual(sea);
