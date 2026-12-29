@@ -37,6 +37,7 @@ const mostProblems = 4;
 const places = {
     bedroom: 'seed=7&view=4.6,3.8,35,-10&quality=low',
     pool: 'seed=7&archetype=grandPool&view=24,16.7,180,-7&quality=low',
+    sharpPool: 'seed=7&archetype=grandPool&view=24,16.7,180,-7&quality=low&blur=off',
     street: 'seed=7&archetype=streetSweep&weather=storm&view=24,16.7,180,-7&quality=low',
     snow: 'seed=7&archetype=snowySpruces&view=24,16.7,180,-7&quality=low',
     lava: 'seed=7&archetype=lavaLake&view=24,16.7,180,-7&quality=low',

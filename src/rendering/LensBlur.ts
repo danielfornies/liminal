@@ -104,6 +104,14 @@ const toLight = (colour: Node<'vec3'>): Node<'vec3'> => {
 const toScreen = (light: Node<'vec3'>): Node<'vec3'> =>
     sqrt(light.mul(1.04).div(max(light.r, max(light.g, light.b)).add(1)));
 
+/** Four bilinear taps read all of the 3×3 pixels a texel stands for, or the smallest lamps would flicker. */
+const tapsOfTexel = [
+    [-0.75, -0.75],
+    [0.75, -0.75],
+    [-0.75, 0.75],
+    [0.75, 0.75],
+] as const;
+
 /** The view at a third of its size as light, and in alpha how wide each point spreads (see {@link spreadOf}). */
 const reducedView = (
     view: TextureNode,
@@ -115,9 +123,8 @@ const reducedView = (
         const sum = vec4(0).toVar();
         const furthest = float(-1).toVar();
         const nearest = float(1).toVar();
-        // Four bilinear taps read all of the 3×3 pixels a texel stands for, or the smallest lamps would flicker.
-        for (const corner of [vec2(-0.75, -0.75), vec2(0.75, -0.75), vec2(-0.75, 0.75), vec2(0.75, 0.75)]) {
-            const at = middle.add(corner.mul(texel)).toVar();
+        for (const corner of tapsOfTexel) {
+            const at = middle.add(vec2(...corner).mul(texel)).toVar();
             const spread = spreadAt(at).toVar();
             // Sharp points hardly count beside blurred ones, so a sharp thing's edge never smears.
             const weight = abs(spread).add(1e-3).toVar();
@@ -259,3 +266,19 @@ export const lensBlur = (
     const rough = passes.add(scale, (texel) => gathered(lens, texel));
     return arrivals.ending(passes, scale, depth, (texel) => filled(lens, rough, texel));
 };
+
+/**
+ * What stands in for {@link lensBlur} where the player wants nothing blurred: the view at a third of its size with nothing
+ * out of focus, for the glow and for what comes in slowly far off (see `Arrivals`).
+ */
+export const sharpLens = (
+    renderer: WebGPURenderer,
+    view: TextureNode,
+    depth: TextureNode,
+    arrivals: Arrivals,
+): TextureNode =>
+    arrivals.ending(new SmallPasses(renderer), 1 / reduction, depth, ({ at, size }) => {
+        const texel = vec2(1 / reduction).div(size);
+        const seen = tapsOfTexel.map((corner) => view.sample(at.add(vec2(...corner).mul(texel))).level(float(0)).rgb);
+        return vec4(seen.reduce((sum, each) => sum.add(each)).div(seen.length), 0);
+    });

@@ -7,23 +7,21 @@ import {
     presetIds,
     worldPreset,
 } from '../design/presets';
-import type { QualityLevel } from '../rendering/quality';
 import { clamp } from '../shared/math';
 import { randomSeed, seedFromText } from '../shared/random';
 import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
 import { canChangeFullScreen, isFullScreen, toggleFullScreen, watchFullScreen } from './fullScreen';
+import { GraphicsMenu, type GraphicsMenuActions } from './GraphicsMenu';
 import { askToInstall, installWay, onInstallChange } from './install';
 import { KeptDreams, type KeptDreamsActions } from './KeptDreams';
 import { neonTitle } from './neon';
 import { walkedFor } from './words';
 
-/** What keys change on a keyboard, and the paused card where there is none. */
-export type SettingsActions = {
+/** How the game sounds and looks. */
+type SettingsActions = GraphicsMenuActions & {
     musicOn: () => boolean;
     toggleMusic: () => void;
-    graphics: () => QualityLevel | undefined;
-    cycleGraphics: () => void;
 };
 
 export type TitleScreenActions = {
@@ -56,8 +54,7 @@ const controls = [
     ['C', 'crouch'],
     ['E', 'open / close a door'],
     ['M', 'map'],
-    ['G', 'graphics quality'],
-    ['R', 'resolution'],
+    ['G', 'graphics'],
     ['N', 'music on / off'],
     ['Esc', 'pause'],
 ] as const;
@@ -159,9 +156,9 @@ export class TitleScreen {
         this.otherButton,
         this.leaveButton,
     ]);
-    /** Both for thumbs only, paused: a keyboard has keys for these (`styles.css`). */
+    /** For thumbs only, paused: a keyboard has a key for it (`styles.css`). */
     private readonly musicButton = element('button', { className: 'by-touch' });
-    private readonly graphicsButton = element('button', { className: 'by-touch' });
+    private readonly graphicsButton = element('button', { text: 'graphics' });
     private readonly fullScreenButton = element('button');
     private readonly installButton = element('button');
     /** How the game is shown, under whatever else the card offers. */
@@ -190,6 +187,9 @@ export class TitleScreen {
     });
     private readonly custom: CustomDreamEditor;
     private readonly kept: KeptDreams;
+    private readonly graphics: GraphicsMenu;
+    /** Whether the graphics menu was opened in the middle of a walk, which goes on once it is shut. */
+    private walksOn = false;
     private choice: DreamChoice = defaultPreset;
     private mode: Mode = 'choosing';
     /** Where *Back* returns from the new world's settings, or undefined where there is nowhere to go back to. */
@@ -206,6 +206,10 @@ export class TitleScreen {
                 actions.kept.closed();
                 if (this.mode === 'paused') this.otherButton.focus();
             },
+        });
+        this.graphics = new GraphicsMenu(actions.settings, () => {
+            (this.walksOn ? this.enterButton : this.graphicsButton).focus();
+            if (this.walksOn) actions.enter();
         });
         this.newWorld = this.newWorldPanel(actions);
         this.continueButton.addEventListener('click', actions.continueLast);
@@ -238,6 +242,7 @@ export class TitleScreen {
             controlsList('by-touch', touchControls),
             this.custom.gallery.element,
             this.kept.element,
+            this.graphics.element,
         ]);
         // Out of sight until it knows which worlds there are to choose from, or which one loads.
         this.root.hidden = true;
@@ -287,6 +292,21 @@ export class TitleScreen {
             ending === 'home' ? 'You are home. Get some sleep.' : ending === 'awake' ? 'You are awake, at home.' : '';
         this.showProgress(1, message);
         this.show('ready');
+    }
+
+    /** Opens the graphics menu, or shuts it. Opened `fromWalk`, the walk goes on as it is shut. */
+    toggleGraphics(fromWalk: boolean): void {
+        if (this.graphics.isOpen) {
+            this.graphics.close();
+            return;
+        }
+        const isCovered = !this.kept.element.hidden || !this.custom.gallery.element.hidden;
+        if (this.mode === 'loading' || isCovered) return;
+
+        this.walksOn = fromWalk;
+        // Seen at once, or the menu could not take the focus: the browser lets go of the pointer only later.
+        this.visible = true;
+        this.graphics.open();
     }
 
     /** Says under the world's name what became of the last dream, until the page is left. */
@@ -384,15 +404,12 @@ export class TitleScreen {
         if (mode === 'choosing' || mode === 'newWorld') this.status.textContent = '';
     }
 
-    private bindSettings({ toggleMusic, cycleGraphics }: SettingsActions): void {
+    private bindSettings({ toggleMusic }: SettingsActions): void {
         this.musicButton.addEventListener('click', () => {
             toggleMusic();
             this.showSettings();
         });
-        this.graphicsButton.addEventListener('click', () => {
-            cycleGraphics();
-            this.showSettings();
-        });
+        this.graphicsButton.addEventListener('click', () => this.toggleGraphics(false));
         this.fullScreenButton.addEventListener('click', () => void toggleFullScreen());
         this.installButton.addEventListener('click', () => {
             if (installWay() === 'asked') void askToInstall();
@@ -403,11 +420,9 @@ export class TitleScreen {
     }
 
     private showSettings(): void {
-        const { musicOn, graphics } = this.actions.settings;
+        const { musicOn } = this.actions.settings;
         this.musicButton.hidden = this.mode !== 'paused';
         this.musicButton.textContent = `music ${musicOn() ? 'on' : 'off'}`;
-        this.graphicsButton.hidden = this.mode !== 'paused';
-        this.graphicsButton.textContent = `graphics ${graphics() ?? ''}`;
         this.fullScreenButton.hidden = !canChangeFullScreen();
         this.fullScreenButton.textContent = isFullScreen() ? 'leave full screen' : 'full screen';
         this.installButton.hidden = !installWay();

@@ -19,7 +19,7 @@ pnpm build
 | C | crouch, and stand again; under a ceiling too low to stand, you stay down until there is room |
 | E | open or close the door you look at; sit on the chair, bench or lounger you look at; lean on the railing in front of you; take a hand held out to you; get up again (so does walking); at home, go to sleep in the bed |
 | M | map |
-| G | graphics quality (high → medium → low) |
+| G | graphics: the quality, the resolution, blur on or off and the field of view, none of which changes until you press *apply* |
 | N | music on / off |
 | Esc | pause |
 
@@ -32,7 +32,7 @@ On a phone or a tablet, thumbs do it instead, whichever way round it is held:
 | Tap on the right, or on the prompt | what the prompt says: open or close a door, sit, lean, get up, crouch |
 | The buttons | crouch and stand, the map, pause |
 
-Music and graphics are on the paused card. A phone or a tablet starts at low graphics. Leaving the game for another app
+Music is on the paused card, and graphics are on the card whenever no dream is loading. A phone or a tablet starts at low graphics. Leaving the game for another app
 pauses it and keeps the dream.
 
 **Full screen** is on the card too, before you enter and whenever you pause, on a computer and on Android. In Chrome and
@@ -70,6 +70,7 @@ A URL naming a world, or a way of looking at one, opens it at once, without the 
 - `?preset=<id>`: the kind of dream a new world is (`drift`, `greyHours`, `farWeather`, `gildedSleep`, `lastTrain`, `stillWater`, `holyGround`, `afterHours`, `schoolTrip`, `fever`, `closingTime`, `longWinter`, `heavyGround`, `ironLung`, `goldenHour`; `design/presets.ts`). The same seed under another preset is another world.
 - `?dream=spa,hotel,grandPool,desert`: a custom dream that walks through these places in this order, about twelve rooms' walk each, to the exit at the end of the last. A step names a zone, or an archetype to build every room of its stretch from. The title card sets the same thing: press *New world*, then *Custom* beside the dream dial, or step the dial to *Custom*, and pick the places from a gallery of photographs. The same seed with other places is another world.
 - `?quality=high|medium|low`: `high` unless you have chosen another, and `low` on a phone or a tablet.
+- `?blur=on|off`: whether what is out of focus, and the edges of the view, go soft: `on` unless you have chosen otherwise.
 - `?drawing=webgpu|webgl|plain`: how the picture is drawn: on WebGPU, on WebGL 2, or on WebGL 2 with everything as small as it goes. A computer starts on `webgpu`, and a phone or a tablet by the memory its browser says it has: `webgpu` from 8 GB, `webgl` from 4 GB, and `plain` below that or where it does not say, as on an iPhone. A phone or a tablet whose browser closes a dream in front of the player draws the next a step lighter, for a month, and the card says so.
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.

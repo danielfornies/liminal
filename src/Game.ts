@@ -4,6 +4,7 @@ import { type Dream, defaultDream } from './design/presets';
 import { isHandheld } from './player/touch';
 import type { KeptSharpness } from './rendering/KeptSharpness';
 import type { OpeningWatch } from './rendering/OpeningWatch';
+import { keepPicture, type PictureSettings } from './rendering/picture';
 import { element } from './ui/dom';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
 import { shelfDatabase } from './world/shelfDatabase';
@@ -37,6 +38,8 @@ export class Game {
     private last?: { seed: number; dream: Dream };
     /** The key of the world opened, once it is loading, until the card is back to choosing. */
     private walking?: string;
+    /** How the picture is drawn, in this world and the next. */
+    private picture: PictureSettings;
     /** How many worlds were asked for, so that of two asked for at once only the later opens. */
     private asked = 0;
 
@@ -52,6 +55,7 @@ export class Game {
         private readonly sharpness: KeptSharpness,
         private readonly fatal: (error: unknown) => void,
     ) {
+        this.picture = settings.picture;
         this.title = new TitleScreen(root, {
             continueLast: () => {
                 if (this.last) this.switchTo(this.last, true);
@@ -61,8 +65,12 @@ export class Game {
             settings: {
                 musicOn: storedMusicOn,
                 toggleMusic: () => this.app?.toggleMusic(),
-                graphics: () => this.app?.graphics,
-                cycleGraphics: () => this.app?.cycleQuality(),
+                picture: () => this.picture,
+                applyPicture: (picture) => {
+                    this.picture = picture;
+                    keepPicture(picture);
+                    this.app?.drawAs(picture);
+                },
             },
             kept: {
                 list: () => this.shelf.list(),
@@ -132,7 +140,14 @@ export class Game {
         try {
             this.app = await App.create(
                 world,
-                { ...this.settings, seed, dream, drawing: this.opening.drawing, sharpness: this.sharpness.value },
+                {
+                    ...this.settings,
+                    picture: this.picture,
+                    seed,
+                    dream,
+                    drawing: this.opening.drawing,
+                    sharpness: this.sharpness.value,
+                },
                 {
                     title: this.title,
                     titleMusic: this.titleMusic,

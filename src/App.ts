@@ -104,17 +104,8 @@ import type { Drawing } from './rendering/OpeningWatch';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PointReach } from './rendering/PointReach';
 import { PostProcessing } from './rendering/PostProcessing';
-import {
-    fieldOfViewAt,
-    inHand,
-    nextQualityLevel,
-    nextResolutionLevel,
-    type QualityLevel,
-    type QualityPreset,
-    qualityPresets,
-    type ResolutionLevel,
-    renderPixelRatio,
-} from './rendering/quality';
+import type { PictureSettings } from './rendering/picture';
+import { fieldOfViewAt, inHand, type QualityPreset, qualityPresets, renderPixelRatio } from './rendering/quality';
 import { RoomSheens } from './rendering/RoomSheens';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { Skyline } from './rendering/Skyline';
@@ -264,9 +255,7 @@ export type AppOptions = {
     seed: number;
     /** The kind of dream the world is, when it is made; a world already played keeps its own. */
     dream: Dream;
-    quality: QualityLevel;
-    /** The most pixels drawn a frame, apart from quality. */
-    resolution: ResolutionLevel;
+    picture: PictureSettings;
     drawing: Drawing;
     /** The share of the preset's resolution the picture is first drawn at (see `FramePace`). */
     sharpness: number;
@@ -319,7 +308,6 @@ export type AppHost = {
 /** Milliseconds of a frame laid out for each kind of work that can wait, on a machine that has them to spare. */
 const waitingWork = { rooms: 6, standIns: 1.5, farWays: 1, skyline: 1, light: 2.5, air: 3 } as const;
 
-const qualityStorageKey = 'liminal.quality';
 /** The bedroom's door, onto the rest of the house. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
 /** The front door of the house at night, onto the dream. */
@@ -532,14 +520,13 @@ export class App {
     private readonly dreamer: Dreamer;
     /** What holds the player's eye, and for how long. */
     private readonly gaze = new Gaze((from, to) => this.inSight(from, to));
-    private quality: QualityLevel;
+    private picture: PictureSettings;
     private framesDrawn = 0;
     /** How much of what can wait each frame has time for, unless nobody is walking it. */
     private readonly pace: FramePace;
     /** Milliseconds this frame has spent on what can wait. */
     private waitingWork = 0;
     private sharpness: number;
-    private resolution: ResolutionLevel;
     private seconds = 0;
     private readonly wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
     private lastFrameMilliseconds = performance.now();
@@ -585,7 +572,7 @@ export class App {
         private readonly host: AppHost,
         period: number,
     ) {
-        this.quality = options.quality;
+        this.picture = options.picture;
         this.sharpness = options.sharpness;
         this.pace = new FramePace(period, options.sharpness, {
             resharpen: (sharpness) => {
@@ -595,7 +582,6 @@ export class App {
             },
             trusted: (sharpness) => host.keepsUp(sharpness, true),
         });
-        this.resolution = options.resolution;
         this.audio.musicEnabled = storedMusicOn();
         const { preset } = this;
         this.configureRenderer();
@@ -728,6 +714,7 @@ export class App {
             this.scene,
             this.camera,
             preset,
+            options.picture,
             this.shared,
             this.cloudNoise,
             haze,
@@ -1774,8 +1761,7 @@ export class App {
                 if (event.target instanceof HTMLInputElement) return;
 
                 if (event.code === 'KeyM') this.toggleMap();
-                if (event.code === 'KeyG') this.cycleQuality();
-                if (event.code === 'KeyR') this.cycleResolution();
+                if (event.code === 'KeyG' && !event.repeat) this.openGraphics();
                 if (event.code === 'KeyE' && !event.repeat) this.use();
                 if (event.code === 'KeyN') this.toggleMusic();
             },
@@ -1793,17 +1779,19 @@ export class App {
 
     /** What the picture is drawn with, at the quality chosen, on this kind of screen. */
     private get preset(): QualityPreset {
-        return isHandheld ? inHand(this.quality, this.options.drawing === 'plain') : qualityPresets[this.quality];
+        const { quality } = this.picture;
+        return isHandheld ? inHand(quality, this.options.drawing === 'plain') : qualityPresets[quality];
     }
 
     private resize(): void {
         const [width, height] = [window.innerWidth, window.innerHeight];
         const { preset } = this;
-        const pixelRatio = renderPixelRatio(preset, this.resolution, devicePixelRatio, width, height, this.sharpness);
+        const { resolution, fieldOfView } = this.picture;
+        const pixelRatio = renderPixelRatio(preset, resolution, devicePixelRatio, width, height, this.sharpness);
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;
-        if (isHandheld) this.camera.fov = fieldOfViewAt(this.camera.aspect);
+        this.camera.fov = isHandheld ? fieldOfViewAt(this.camera.aspect, fieldOfView) : fieldOfView;
         this.camera.updateProjectionMatrix();
         this.reflection.setSize(width * pixelRatio, height * pixelRatio, preset.reflectionScale);
         this.contactShadows.setSize(width * pixelRatio, height * pixelRatio);
@@ -1822,23 +1810,22 @@ export class App {
         this.toast.show(`Music ${this.audio.musicEnabled ? 'on' : 'off'}.`);
     }
 
-    get graphics(): QualityLevel {
-        return this.quality;
+    /** Pauses the walk for the graphics menu, or shuts it. */
+    private openGraphics(): void {
+        if (this.options.debugView || this.selfWalk || this.ending.visible) return;
+
+        const isWalking = this.input.locked;
+        if (isWalking) this.input.releaseLock();
+        this.title.toggleGraphics(isWalking);
     }
 
-    cycleQuality(): void {
-        this.quality = nextQualityLevel(this.quality);
-        localStorage.setItem(qualityStorageKey, this.quality);
-        this.post.ambientOcclusionVisible = this.preset.ambientOcclusion;
-        this.contactShadows.enabled = this.preset.contactShadows;
+    /** Draws the picture as `picture` says from now on, but for what a preset sets only as a dream opens. */
+    drawAs(picture: PictureSettings): void {
+        this.picture = picture;
+        const { ambientOcclusion, contactShadows } = this.preset;
+        this.post.choose({ ambientOcclusion, blur: picture.blur });
+        this.contactShadows.enabled = contactShadows;
         this.resize();
-        this.toast.show(`Graphics: ${this.quality}. Shadows and lights follow on reload.`);
-    }
-
-    private cycleResolution(): void {
-        this.resolution = nextResolutionLevel(this.resolution);
-        this.resize();
-        this.toast.show(`Resolution: ${this.resolution}.`);
     }
 
     private readonly frame = (milliseconds: number): void => {
@@ -3879,8 +3866,6 @@ export class App {
         }
     }
 }
-
-export const storedQuality = (): string | null => localStorage.getItem(qualityStorageKey);
 
 /** Whether the music is on, as the player last left it with N. */
 export const storedMusicOn = (): boolean => localStorage.getItem(musicStorageKey) !== 'off';
