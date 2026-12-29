@@ -73,7 +73,7 @@ class HazeGrid implements Haze {
             const at = vec2(globalId.xy).add(0.5).div(vec2(across, down)).mul(2).sub(1).mul(vec2(1, -1));
             const eye = this.eye.mul(vec4(0, 0, 0, 1)).xyz.toVar();
             const way = normalize(this.eye.mul(vec4(at.mul(this.reach), -1, 0)).xyz).toVar();
-            const air = clearAir();
+            const air = clearAir(shared, way);
             const edge = (layer: Node<'float'>) => layer.div(deep).pow(2).mul(far).add(shared.u_shelteredReach);
             namedLoop('layer', { start: 0, end: deep }, (layer) => {
                 const [from, to] = [edge(float(layer)).toVar(), edge(float(layer).add(1)).toVar()];

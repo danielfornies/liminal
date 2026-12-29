@@ -26,9 +26,10 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { afterglow } from '../rendering/eveningSky';
 import { normalOf, type SeaPoint, type Surge, surgeAt } from '../rendering/sea/swell';
 import { horizonAir, horizonReach, skyAir } from '../rendering/skyAir';
-import { afterglow, throughHaze } from '../rendering/weather/weatherAir';
+import { throughHaze } from '../rendering/weather/weatherAir';
 import { atmosphereLayer, lampsInSea, sampleLightField } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { isEyeUnderSea, seaWithoutEnd, throughSea } from './nodes/sea';
@@ -88,8 +89,9 @@ export const skyIn = (
     const zenith = skyAir(shared, eye, 1).rgb.toVar();
     const sun = skyAir(shared, eye, 2).toVar();
     const up = max(direction.y, 0);
-    const clear = mix(haze, zenith, exp(up.mul(-3.4)).oneMinus()).add(afterglow(shared, direction));
-    const clouded = zenith.mul(0.5).add(haze.mul(0.6));
+    const evening = afterglow(shared, direction).toVar();
+    const clear = mix(haze, zenith, exp(up.mul(-3.4)).oneMinus()).add(evening);
+    const clouded = zenith.mul(0.5).add(haze.mul(0.6)).add(evening.mul(0.6));
     const open = clamp(sun.a, 0, 1).oneMinus().toVar();
     const towards = max(dot(direction, shared.u_sunDirection), 0);
     const glitter = pow(towards, mix(60, 700, gloss))

@@ -26,6 +26,7 @@ import {
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { channels, gpuChannel, particleChannels } from '../../rendering/atmosphere/atmosphereBlend';
+import { afterglow, glowInHaze } from '../../rendering/eveningSky';
 import { lightFieldConfig } from '../../rendering/lightField/bake';
 import { fogLyingAt, groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rendering/weather/weatherAir';
 import type { SharedUniforms } from '../sharedUniforms';
@@ -203,9 +204,17 @@ export const smogBefore = (shared: SharedUniforms, color: Node<'vec3'>, position
 export const hazeGridConfig = { across: 160, down: 90, deep: 56, far: 260 } as const;
 
 /** What has been gone through of the haze along a look: how thick it was, what it lets through, and the light it adds. */
-type AirCrossed = { opticalDepth: Node<'float'>; transmittance: Node<'float'>; scattered: Node<'vec3'> };
+type AirCrossed = {
+    opticalDepth: Node<'float'>;
+    transmittance: Node<'float'>;
+    scattered: Node<'vec3'>;
+    /** What the haze out in the open takes on of the evening's light that way. */
+    evening: Node<'vec3'>;
+};
 
-export const clearAir = (): AirCrossed => ({
+/** The air along a look `way` from the eye, a unit vector, before any of it is crossed. */
+export const clearAir = (shared: SharedUniforms, way: Node<'vec3'>): AirCrossed => ({
+    evening: afterglow(shared, way).mul(glowInHaze).toVar(),
     opticalDepth: float(0).toVar(),
     transmittance: float(1).toVar(),
     scattered: vec3(0).toVar(),
@@ -222,7 +231,7 @@ type Stretch = { point: Node<'vec3'>; distance: Node<'float'>; from: Node<'float
  */
 export const hazeOver = (
     shared: SharedUniforms,
-    { opticalDepth, transmittance, scattered }: AirCrossed,
+    { opticalDepth, transmittance, scattered, evening }: AirCrossed,
     { point, distance, from, to }: Stretch,
 ): void => {
     const open = openAt(shared, point.xz).toVar();
@@ -246,7 +255,7 @@ export const hazeOver = (
     scattered.addAssign(
         transmittance
             .sub(remaining)
-            .mul(fog.rgb.mul(lit).add(lamps))
+            .mul(fog.rgb.mul(lit).add(lamps).add(evening.mul(open)))
             .mul(leftByDark(shared, point.xz))
             .mul(leftInLair(shared, point)),
     );
@@ -260,7 +269,7 @@ const marchHaze = (shared: SharedUniforms, ray: Node<'vec3'>): Node<'vec4'> => {
     const most = select(shared.u_fogWalls.z.greaterThan(0), fogSteps.walled, fogSteps.most);
     const steps = clamp(ceil(rayLength.div(stretch)), fogSteps.fewest, most).toVar();
     const stepLength = rayLength.div(steps).toVar();
-    const air = clearAir();
+    const air = clearAir(shared, ray.div(max(rayLength, 1e-3)));
     namedLoop('fogStep', { start: 0, end: fogSteps.most }, (i) => {
         If(float(i).greaterThanEqual(steps).or(air.transmittance.lessThan(fogSteps.swallowed)), () => {
             Break();

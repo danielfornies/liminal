@@ -26,6 +26,8 @@ const sunEyeMetres = 200;
 const shadowStepMetres = 2;
 /** The share of the sun's light that what it falls on scatters back into the air round it. */
 const scatteredSun = 0.3;
+/** How strongly any open air catches a low sun in shafts (`SunShafts.ts`), over how bright its rays are (`HourLight.rays`). */
+const openAirCatches = 0.14;
 /** How quickly the eye adapts to a brighter or darker view, per second. */
 const adaptationRate = 0.9;
 
@@ -169,6 +171,11 @@ export class AtmosphereRig {
         return this.adapted[channels.heat] * this.clock.light.heat;
     }
 
+    /** How much richer the hour makes the colours of the places in view, from 0. */
+    get vivid(): number {
+        return this.clock.light.vivid * this.open;
+    }
+
     /** The most of `kind` there is in the air near the eye, lately. */
     densityNear(kind: ParticleKind): number {
         return this.nearby[particleKinds.indexOf(kind)];
@@ -269,7 +276,8 @@ export class AtmosphereRig {
 
     /** Hands the light the air catches to the shafts of sun (`SunShafts`): the sun's own, as the hour and the `weather` leave it. */
     private fillWithSun(open: number, weather?: WeatherTraits): void {
-        const amount = this.adapted[channels.sunShafts];
+        const { rays } = this.clock.light;
+        const amount = Math.max(this.adapted[channels.sunShafts], Math.max(...rays) * openAirCatches * open);
         const sun = this.colorAt(channels.sun).map(
             (level, index) => level * lerp(1, this.clock.light.sun[index] * (weather?.sun ?? 1), open) * amount,
         ) as Vec3;

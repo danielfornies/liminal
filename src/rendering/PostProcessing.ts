@@ -53,6 +53,8 @@ export type GradeSettings = {
     seconds: number;
     tint: Vec3;
     shade: Vec3;
+    /** How much richer the colours are than the film has them, from 0 (`HourLight.vivid`). */
+    vivid: number;
     underwaterIntensity: number;
     heat: number;
     dread?: number;
@@ -183,6 +185,7 @@ export class PostProcessing {
         grade.seconds.value = settings.seconds;
         grade.tint.value.set(...settings.tint);
         grade.shade.value.set(...settings.shade);
+        grade.vivid.value = settings.vivid;
         grade.underwater.value = settings.underwaterIntensity;
         grade.heat.value = settings.heat;
         grade.dread.value = settings.dread ?? 0;

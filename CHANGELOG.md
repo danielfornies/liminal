@@ -10,6 +10,17 @@ This applies to dreams with a metro in them, where you have not been yet.
 - There are no doors along the way. Nobody wanted to be the one to open them.
 - The water in the sewers and caves gets deep a little more slowly than it did. You will have longer to think about it.
 
+## 29 December 2026, the end of the day
+
+This applies to every dream, including the one you are in, wherever the sun goes down.
+
+- The sunsets have been looked into. They were beige. They are now yellow where the sun goes, orange along the horizon, and red and pink most of the way up, and they go on for longer than they need to.
+- The sun throws rays across the whole sky, and keeps it up for some time after it has gone. If you turn your back on it, they meet again on the other side. This is normal.
+- Thin cloud comes out in the evenings to be lit from underneath. The sea and the haze have been told, and join in.
+- Among trees, the last of the light comes through between the trunks. You may stand in it.
+- After that it goes violet, with an ember along the bottom and the first stars. Then it is night, as before. The mornings are pink.
+- The Japanese gardens, where the evening does not end, are warmer.
+
 ## 29 December 2026, the water table
 
 This applies to dreams with a metro, sewers or caves in them, where you have not been yet.

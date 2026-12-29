@@ -258,18 +258,6 @@ export const weatheredSky = (
     }
 };
 
-/**
- * TSL: what the sun has left in the sky along `direction` after it has gone, or as it goes: a band low down on its side
- * of the world, faint all the way round.
- */
-export const afterglow = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'vec3'> => {
-    const towards = dot(normalize(direction.xz.add(1e-4)), shared.u_sunsetWay)
-        .mul(0.5)
-        .add(0.5);
-    const low = exp(max(direction.y, 0).mul(-6.5));
-    return shared.u_hourGlow.mul(low).mul(towards.mul(towards).mul(towards).mul(0.94).add(0.06));
-};
-
 /** TSL: how near the way to the last strike `direction` lies, from 0 on the far side of the sky to 1 on the strike itself. */
 export const towardStrike = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'float'> => {
     const { u_weatherFlash, u_boltLook } = shared;

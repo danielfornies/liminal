@@ -113,14 +113,17 @@ export class DayClock {
     }
 
     private show(rising: boolean): void {
-        const { sun, fill, haze, zenith, glow, stars, clears } = this.light;
+        const { sun, fill, haze, zenith, glow, blush, rays, wisps, stars, clears } = this.light;
         nightFalls(1 - Math.max(...fill));
-        const { u_hourSun, u_hourFill, u_hourHaze, u_hourZenith, u_hourGlow, u_sunsetWay } = this.shared;
+        const { u_hourSun, u_hourFill, u_hourHaze, u_hourZenith, u_hourGlow, u_hourBlush, u_hourRays, u_sunsetWay } =
+            this.shared;
         u_hourSun.value.set(...sun).multiplyScalar(this.unveiled);
         u_hourFill.value.set(...fill);
         u_hourHaze.value.set(...haze, 1 - clears);
         u_hourZenith.value.set(...zenith, stars);
         u_hourGlow.value.set(...glow);
+        u_hourBlush.value.set(...blush, wisps);
+        u_hourRays.value.set(...rays).multiplyScalar(this.unveiled);
         const side = rising ? -1 : 1;
         u_sunsetWay.value.set(this.setting.x * side, this.setting.z * side);
         this.shared.u_sunDirection.value.copy(this.direction);
