@@ -20,7 +20,7 @@ import { addTicketDesk } from '../../construction/props/spaProps';
 import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type StairLook, solidForms, stairLookFor } from '../stairLooks';
+import type { StairLook } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { buildSpiralHall, raisedCeiling } from './levels';
@@ -198,6 +198,8 @@ const layBalustrades = (context: ChunkContext, { frame, middle, width, low, high
     }
 };
 
+const escalatorSteps: StairLook['finish'] = { form: 'combed', trim: 'metalPaint' };
+
 /** Two banks that double back at a landing half way, for a doorway two storeys up: how wide each is, how far apart, and the landing's depth. */
 const doubling = { width: 3.2, apart: 0.36, landing: 2.3, reach: [6, 9.2] } as const;
 
@@ -239,11 +241,7 @@ const findDoubled = (context: ChunkContext): Doubled | undefined => {
 };
 
 /** Builds two banks of escalators, the lower running out from the doorway's wall to a landing and the upper back to the doorway. */
-const layDoubled = (
-    context: ChunkContext,
-    { opening, ground, beside, landing }: Doubled,
-    finish: StairLook['finish'],
-): void => {
+const layDoubled = (context: ChunkContext, { opening, ground, beside, landing }: Doubled): void => {
     const { mesh, placement } = context;
     const { frame, width, middle, run } = ground;
     const [half, far] = [opening.level / 2, headDepth + run];
@@ -263,7 +261,7 @@ const layDoubled = (
             tread: flightTread,
             material: 'metalDark',
             sideMaterial: flank,
-            finish,
+            finish: escalatorSteps,
             support: { kind: 'solid', base: 0 },
             left: false,
             right: false,
@@ -302,10 +300,9 @@ const metroEscalator: Archetype = {
         const { opening, ground } = flight;
         const { frame, middle, width, run } = ground;
         context.raiseCeiling(raisedCeiling(context, 3.4));
-        const { finish } = stairLookFor(context, { allowed: solidForms });
-        if (doubled) layDoubled(context, doubled, finish);
+        if (doubled) layDoubled(context, doubled);
         else {
-            const look: StairLook = { material: 'metalDark', finish, guard: { style: 'none' } };
+            const look: StairLook = { material: 'metalDark', finish: escalatorSteps, guard: { style: 'none' } };
             buildFlight(context, opening, ground, { stone: 'metalDark', look });
             const bank = {
                 frame,
