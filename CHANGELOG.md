@@ -11,6 +11,7 @@ This applies to dreams with a metro in them, where you have not been yet.
 - Some of the stations now belong to a city by the sea. They are white, low and wide, and somebody has broken a great many tiles and put them back in the wrong order, on purpose, over the benches and the columns.
 - Gates have been hung over some of the tunnels to keep the river out. They stopped half way down. You can walk under them. They have been like that for years.
 - Where the metro goes out under the sea, it now does so by a door of its own.
+- The track no longer stops at walls, which was not fooling anybody. Where it goes somewhere you cannot, there is a fence, a red lamp, and the tunnel going on without you. This applies to the parts you have been through as well.
 
 ## 29 December 2026, mind the gap
 

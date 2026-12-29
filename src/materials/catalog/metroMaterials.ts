@@ -138,6 +138,8 @@ export const metroMaterials = {
     },
     /** The head of a rail, kept bright by trains that must still come. */
     railBright: plain('#9a958b', 0.28, 0.9),
+    /** What a tunnel nobody can follow goes on into. */
+    tunnelDark: { ...plain('#010101', 1), reflection: { intensity: 0 } },
     /** The white line along the edge of a platform. */
     platformEdge: { ...plain('#cfcabb', 0.6), footstep: 'concrete' },
 } as const satisfies Record<string, MaterialSpec>;

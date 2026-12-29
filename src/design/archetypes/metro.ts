@@ -2,13 +2,12 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addHangingRoot } from '../../construction/elements/hangingGrowth';
 import { addBulb } from '../../construction/elements/lighting';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
-import { rememberedField, type WayField } from '../../construction/elements/sweep';
+import { rememberedField } from '../../construction/elements/sweep';
 import { buildTunnel, type Tunnel } from '../../construction/elements/tunnel';
 import { runAlong, spotsOnLining } from '../../construction/elements/tunnelFittings';
 import { type SectionShape, tunnelSection } from '../../construction/elements/tunnelSections';
 import { addFirePit } from '../../construction/props/hellProps';
 import {
-    addBufferStop,
     addEscapeLamp,
     addFloodgate,
     addPlatformLamp,
@@ -17,7 +16,6 @@ import {
     addShardBench,
     addShelterBunk,
     addStationSign,
-    addTrack,
 } from '../../construction/props/metroProps';
 import { addMossPatch } from '../../construction/props/rockProps';
 import { addMattress } from '../../construction/props/sculptureProps';
@@ -26,25 +24,26 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { neighborOf } from '../../world/chunkKeys';
-import { type MetroPlace, metroLineConfig, metroPlaceAt, metroSwing } from '../metroLines';
+import { metroLineConfig, metroPlaceAt } from '../metroLines';
 import type { Archetype } from './archetype';
-import { type AxisFrame, alongHeading, alongIn, axisFrame, fixtureState, footprintOf } from './recipes';
-import { add, keepWayClear, type Mouth, mouthsOf, slabField, tubeField, unionOf } from './sweeps';
-
-/** The line of the metro that runs through a chunk: its frame along the tunnel, and where its middle lies across it. */
-type Line = { place: MetroPlace; frame: AxisFrame; middleAt: (along: number) => number };
-
-const lineOf = ({ info: { worldSeed, coordinates }, size }: ChunkContext): Line => {
-    const place = metroPlaceAt(worldSeed, coordinates);
-    return {
-        place,
-        frame: axisFrame(place.axis),
-        middleAt: (along) => size / 2 + metroSwing(worldSeed, place, along),
-    };
-};
+import {
+    type Line,
+    type LineEnd,
+    layLine,
+    layTrack,
+    lineEndAt,
+    lineOf,
+    passageHalf,
+    straightOf,
+    tunnelHalf,
+    type WayOut,
+    waysOut,
+} from './metroLineKit';
+import { type AxisFrame, alongHeading, alongIn, fixtureState, footprintOf } from './recipes';
+import { keepWayClear, slabField, unionOf } from './sweeps';
 
 /** Whether a room of the metro lies on lines that were given up and lived in. */
 export const isGivenUp = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
@@ -61,81 +60,13 @@ export const metroIronOf = (context: ChunkContext): MaterialKey => (isGivenUp(co
 export const metroLamps = (context: ChunkContext): { flickering: number; dead: number } =>
     isGivenUp(context) ? { flickering: 0.2, dead: 0.62 } : { flickering: 0.08, dead: 0.16 };
 
-/** A way out of the side of a line, or out of its end by a door: how far along the line it leaves. */
-type WayOut = { mouth: Mouth; along: number; side: Side; isAcross: boolean };
-
-/** How near its own end a line stops where nothing runs on past it, in metres. */
-const lineEnds = 4.6;
-
-/** Every opening of the room but the ones the line itself runs on through. */
-const waysOut = (context: ChunkContext, { frame }: Line): WayOut[] =>
-    mouthsOf(context).flatMap((mouth) => {
-        const isAcross = frame.acrossSides.includes(mouth.side);
-        if (!isAcross && context.info.edges[mouth.side].shape.kind === 'open') return [];
-
-        const along = isAcross
-            ? clamp(alongIn(frame, mouth.entry), 2, context.size - 2)
-            : mouth.side === frame.startSide
-              ? lineEnds
-              : context.size - lineEnds;
-        return [{ mouth, along, side: mouth.side, isAcross }];
-    });
-
-const runsOnAt = ({ info }: ChunkContext, side: Side): boolean => info.edges[side].shape.kind === 'open';
-
-/** A passage from the line to one way out, as wide as its door and no wider than a wagon. */
-const passageTo = ({ frame, middleAt }: Line, { mouth, along }: WayOut): { field: WayField; spine: Vec2[] } => {
-    const half = clamp(mouth.half, 1.2, 1.9);
-    const spine = [
-        add(mouth.entry, mouth.inward, -0.4),
-        add(mouth.entry, mouth.inward, 2),
-        frame.point(along, middleAt(along)),
-    ];
-    return { field: tubeField(spine, [half, half, half]), spine };
-};
-
 /** A tunnel's section: bored round through clay and ringed in iron, or an arch of concrete where the city is by the sea. */
 const tunnelShapes = {
     bored: { kind: 'metro', floor: 0.5 },
     arched: { kind: 'vaulted', spring: 1.7, rise: 2.2 },
 } as const satisfies Record<string, SectionShape>;
-const tunnelHalf = 2.55;
-
 /** The odds that a room of a tunnel has a floodgate over the line. */
 const floodgateOdds = 0.07;
-
-/** The middle of the line every so often, from where it comes into the room to where it leaves it or stops. */
-const spineOf = (context: ChunkContext, { frame, middleAt }: Line): Vec2[] => {
-    const { size } = context;
-    const from = runsOnAt(context, frame.startSide) ? -1 : lineEnds;
-    const to = runsOnAt(context, frame.endSide) ? size + 1 : size - lineEnds;
-    const steps = Math.ceil((to - from) / 0.8);
-    return Array.from({ length: steps + 1 }, (_, step) => {
-        const along = from + ((to - from) * step) / steps;
-        return frame.point(along, middleAt(along));
-    });
-};
-
-/** The track down the middle of `spine`, as much of it as lies in the room, and a stop at any end where it runs no further. */
-const layTrack = (context: ChunkContext, line: Line): void => {
-    const { size } = context;
-    const { frame, middleAt } = line;
-    const [from, to] = [frame.startSide, frame.endSide].map((side) => runsOnAt(context, side));
-    const ends: Vec2 = [from ? 0 : lineEnds - 0.6, to ? size : size - lineEnds + 0.6];
-    const steps = 10;
-    const points = Array.from({ length: steps + 1 }, (_, step) => {
-        const along = ends[0] + ((ends[1] - ends[0]) * step) / steps;
-        return frame.point(along, middleAt(along));
-    });
-    addTrack(context, points);
-    const doors = waysOut(context, line).map(({ side }) => side);
-    for (const [side, runsOn, along, facing] of [
-        [frame.startSide, from, ends[0], 1],
-        [frame.endSide, to, ends[1], -1],
-    ] as const)
-        if (!runsOn && !doors.includes(side))
-            addBufferStop(context, { position: frame.point(along, middleAt(along)), turns: frame.facingAlong(facing) });
-};
 
 /** Hangs a green lamp on the wall of the line beside each door out of it, to be seen from along the tunnel. */
 const markWaysOut = (context: ChunkContext, line: Line, ways: readonly WayOut[], reach: number): void => {
@@ -144,8 +75,8 @@ const markWaysOut = (context: ChunkContext, line: Line, ways: readonly WayOut[],
         if (!isAcross) continue;
 
         const towards = side === frame.acrossSides[1] ? 1 : -1;
-        const aside = clamp(mouth.half, 1.2, 1.9) + 0.55;
-        const at = along + aside < context.size - 0.6 ? along + aside : along - aside;
+        const aside = passageHalf({ mouth }) + 0.55;
+        const at = along + aside < straightOf(context, line)[1] - 0.6 ? along + aside : along - aside;
         addEscapeLamp(context, {
             position: frame.point(at, middleAt(at) + towards * reach),
             turns: frame.facingAcross(towards === 1 ? -1 : 1),
@@ -154,17 +85,16 @@ const markWaysOut = (context: ChunkContext, line: Line, ways: readonly WayOut[],
 };
 
 /** Now and then a gate against the river hangs over the line, never where a door out of its side would be behind it. */
-const hangFloodgate = (
-    context: ChunkContext,
-    { frame, middleAt }: Line,
-    ways: readonly WayOut[],
-    crown: number,
-): void => {
+const hangFloodgate = (context: ChunkContext, line: Line, ways: readonly WayOut[], crown: number): void => {
+    const { frame, middleAt } = line;
     const { info, size } = context;
     const { x, z } = info.coordinates;
     if (hashUnit(info.worldSeed, 'floodgate', x, z) >= floodgateOdds) return;
 
-    const along = [size / 2, 5.4, size - 5.4].find((spot) => ways.every((way) => Math.abs(way.along - spot) > 2.6));
+    const [from, to] = straightOf(context, line);
+    const along = [size / 2, 5.4, size - 5.4].find(
+        (spot) => spot > from + 1 && spot < to - 1 && ways.every((way) => Math.abs(way.along - spot) > 2.6),
+    );
     if (along === undefined) return;
 
     const position = frame.point(along, middleAt(along));
@@ -173,6 +103,12 @@ const hangFloodgate = (
 
 /** What somebody has left in a tunnel that was lived in, at one side of the track. */
 type Leaving = (context: ChunkContext, line: Line, tunnel: Tunnel) => void;
+
+/** `along`, kept `clear` of where the line bends away at its ends. */
+const onStraight = (context: ChunkContext, line: Line, along: number, clear: number): number => {
+    const [from, to] = straightOf(context, line);
+    return clamp(along, Math.min(from + clear, context.size / 2), Math.max(to - clear, context.size / 2));
+};
 
 /** A spot `aside` metres off the middle of the line, `along` it, turned to face across it. */
 const besideLine = ({ frame, middleAt }: Line, along: number, aside: number): PropPlacement => ({
@@ -185,7 +121,7 @@ const leavings = {
     barricade: (context, line) => {
         const { random, placement } = context;
         const hand = random.pick([1, -1] as const);
-        const middle = random.range(5.5, 10.5);
+        const middle = onStraight(context, line, random.range(5.5, 10.5), 1.6);
         for (const [along, side] of [
             [middle - 1.1, hand],
             [middle + 1.1, -hand],
@@ -203,7 +139,7 @@ const leavings = {
     camp: (context, line) => {
         const { random, placement } = context;
         const hand = random.pick([1, -1] as const);
-        const middle = random.range(6, 10);
+        const middle = onStraight(context, line, random.range(6, 10), 3);
         const fire = besideLine(line, middle, hand * 1.35);
         if (placement.claim(rectAround(fire.position, 0.5))) {
             addFirePit(context, fire, 0.38, true);
@@ -218,7 +154,7 @@ const leavings = {
     roots: (context, line, tunnel) => {
         const { random } = context;
         for (let root = random.integer(5, 9); root > 0; root--) {
-            const along = random.range(1.5, context.size - 1.5);
+            const along = onStraight(context, line, random.range(1.5, context.size - 1.5), 0);
             const [x, z] = line.frame.point(along, line.middleAt(along) + random.range(-1.3, 1.3));
             const roof = tunnel.roofOver([x, z]);
             addHangingRoot(context, [x, roof, z], random.range(0.5, Math.min(1.7, roof - 2)));
@@ -255,36 +191,30 @@ const metroTunnel: Archetype = {
         context.finishIn({ floor: 'grimeConcrete' });
         context.raiseCeiling(section.crown + 0.5);
         context.fitsItsCeiling = true;
-        const spine = spineOf(context, line);
-        const passages = ways.map((way) => passageTo(line, way));
-        const field = rememberedField(
-            unionOf(
-                [
-                    tubeField(
-                        spine,
-                        spine.map(() => tunnelHalf),
-                    ),
-                    ...passages.map((passage) => passage.field),
-                ],
-                0.5,
-            ),
-        );
+        const laid = layLine(context, line, ways);
+        const field = rememberedField(unionOf(laid.fields, 0.5));
         const tunnel = buildTunnel(context, {
             field,
             section,
             finish: { lower: lining, upper: lining, wainscot: 0 },
             face,
         });
-        keepWayClear(context, { field, spines: [spine, ...passages.map((passage) => passage.spine)] });
-        layTrack(context, line);
+        keepWayClear(context, { field, spines: laid.walks });
+        layTrack(context, laid, section.crown);
         for (const run of [
             { kind: 'cables', count: 5, at: { height: 2.35 }, sides: 'both' },
             { kind: 'cables', count: 3, at: { height: 2.05 }, sides: 'both' },
             { kind: 'pipe', material: 'metalRust', radius: 0.06, at: { height: 0.62 }, sides: 'one' },
         ] as const)
             runAlong(context, tunnel, run);
+        // None past a fence, where the line goes on into the dark.
+        const [from, to] = straightOf(context, line);
+        const isBeforeBends = ([x, , z]: Vec3): boolean => {
+            const along = alongIn(line.frame, [x, z]);
+            return along > from - 1.5 && along < to + 1.5;
+        };
         const lamps = spotsOnLining(tunnel, { height: 2.75 }, 6.4, 0.14).filter((_, index) => index % 2 === 0);
-        for (const at of lamps.slice(0, 4))
+        for (const at of lamps.filter(isBeforeBends).slice(0, 4))
             addBulb(context, at, {
                 candela: 13,
                 state: fixtureState(random, metroLamps(context), context.blackoutAt([at[0], at[2]])),
@@ -463,7 +393,7 @@ const metroPlatform: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { random, size, info } = context;
-        const line = lineOf(context);
+        const line = lineOf(context, true);
         const { frame, place } = line;
         const [track] = [size / 2];
         const isTube = hashUnit(info.worldSeed, 'metro station', place.stretch) < 0.62;
@@ -478,43 +408,44 @@ const metroPlatform: Archetype = {
         context.raiseCeiling(section.crown + 0.5);
         context.fitsItsCeiling = true;
 
-        const ways = waysOut(context, { ...line, middleAt: () => middle });
-        const passages = ways.map((way) => passageTo({ ...line, middleAt: () => track }, way));
-        const [start, end] = [frame.startSide, frame.endSide].map((side) => runsOnAt(context, side));
-        const reach: Vec2 = [start ? -half - 1 : 0.5, end ? size + half + 1 : size - 0.5];
+        const ways = waysOut(context, line);
+        const laid = layLine(context, line, ways);
+        const [start, end] = [frame.startSide, frame.endSide].map((side) => lineEndAt(context, side));
+        // The hall ends just short of a bend.
+        const [bentFrom, bentTo] = straightOf(context, line);
+        const hall: Vec2 = [bentFrom && bentFrom - 0.4, bentTo === size ? size : bentTo + 0.4];
+        const reach: Vec2 = [hall[0] || -half - 1, hall[1] === size ? size + half + 1 : hall[1]];
         const [ax, az] = [frame.point(0, 0), frame.point(1, 0)];
         const tube = slabField(
             frame.point((reach[0] + reach[1]) / 2, middle),
             [az[0] - ax[0], az[1] - ax[1]],
             [(reach[1] - reach[0]) / 2, half],
         );
-        const field = rememberedField(unionOf([tube, ...passages.map((passage) => passage.field)]));
+        const field = rememberedField(unionOf([tube, ...laid.fields]));
         const tunnel = buildTunnel(context, {
             field,
             section,
             finish: { lower: wallLower, upper: wallUpper, wainscot },
             face: wallUpper,
         });
-        const through = [frame.point(start ? 0 : 2, track), frame.point(end ? size : size - 2, track)];
-        keepWayClear(context, { field, spines: [through, ...passages.map((passage) => passage.spine)] });
-        layTrack(context, { ...line, middleAt: () => track });
+        keepWayClear(context, { field, spines: laid.walks });
+        layTrack(context, laid, tunnelSection(tunnelShapes.bored, tunnelHalf).crown + 0.6);
 
-        const endOf = (side: Side, runsOn: boolean): { keeps: number; steps: boolean } => {
+        const endOf = (side: Side, does: LineEnd, bent: number): { keeps: number; steps: boolean } => {
             const next = metroPlaceAt(info.worldSeed, neighborOf(info.coordinates, side));
-            const isStation = info.edges[side].neighbor.zone === 'metro' && next.part === 'platform';
-            if (runsOn && isStation && place.part === 'platform') return { keeps: 0, steps: false };
-            return info.edges[side].shape.kind === 'wall'
-                ? { keeps: 0, steps: false }
-                : { keeps: platform.clear, steps: true };
+            if (does === 'shut') return { keeps: bent, steps: false };
+            if (does === 'passage') return { keeps: bent + platform.clear, steps: true };
+            const isStation = next.part === 'platform' && place.part === 'platform';
+            return isStation ? { keeps: 0, steps: false } : { keeps: platform.clear, steps: true };
         };
-        const [first, last] = [endOf(frame.startSide, start), endOf(frame.endSide, end)];
+        const [first, last] = [endOf(frame.startSide, start, hall[0]), endOf(frame.endSide, end, size - hall[1])];
         const lamps = metroLamps(context);
         for (const towards of kind === 'tube' ? ([hand] as const) : ([1, -1] as const)) {
             const side = frame.acrossSides[towards === 1 ? 1 : 0];
             const cuts = ways
-                .filter((way) => way.side === side)
+                .filter((way) => way.side === side && way.along > hall[0] - 1 && way.along < hall[1] + 1)
                 .map(({ mouth, along }): Vec2 => {
-                    const wide = clamp(mouth.half, 1.2, 1.9) + 0.1;
+                    const wide = passageHalf({ mouth }) + 0.1;
                     return [along - wide, along + wide];
                 });
             const whole: Stretch = {
@@ -524,7 +455,7 @@ const metroPlatform: Archetype = {
             };
             // Shut in at both its ends with no way through its wall, it is come up to from the track.
             if (!cuts.length && !first.steps && !last.steps) {
-                whole.from = platform.clear;
+                whole.from = hall[0] + platform.clear;
                 whole.steps.from = true;
             }
             const wall = track + towards * (off + half);
@@ -535,6 +466,8 @@ const metroPlatform: Archetype = {
                 if (kind === 'hall') standColumns(context, frame, stretch, { across, roof: tunnel.roofOver });
             }
             for (const along of [2.2, 6, 10, 13.8]) {
+                if (along < hall[0] + 0.6 || along > hall[1] - 0.6) continue;
+
                 const at = frame.point(along, track + towards * (platform.edge + 1.8));
                 addPlatformLamp(
                     context,
@@ -555,7 +488,7 @@ const metroPlatform: Archetype = {
                         way.side !== frame.acrossSides[hand === 1 ? 1 : 0] &&
                         Math.abs(way.along - along) < 3.4,
                 );
-                if (isWay) continue;
+                if (isWay || along < hall[0] + 1.8 || along > hall[1] - 1.8) continue;
 
                 const back = middle - hand * (half - 0.17);
                 addPosterFrame(

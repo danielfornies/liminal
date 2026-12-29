@@ -412,8 +412,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   lines run side by side through room after room, with a station every seven rooms and what is behind their doors in the row
   between (`design/metroLines.ts`). **No name, word or real emblem stands anywhere in it**: its sign is a lozenge.
   - The **tunnel** is a tube of iron rings with a track down it that swings slowly aside and back, so its middle comes from
-    `metroSwing`, never from the room's own stream. Doors with a lamp over them stand in its side. A buffer stop closes it
-    wherever it goes no further.
+    `metroSwing`, never from the room's own stream. Doors with a lamp over them stand in its side.
+  - **A track never stops, least of all at a wall** (`metroLineKit.ts`, checked in `construction/tests/metroTracks.test.ts`). Where
+    a line does not run on into the next room, its tunnel bends away into the dark with the track in it, a fence across it, and
+    the way on foot goes past beside the fence. It bends as far in from the end as the doors there ask. A lone room between two
+    others without a track, and with doors wherever it might bend, has had its track taken up.
   - The **platform** is its own tube beside the track, or one broad vault over both, with steps down to the rails at its ends.
   - Behind them are the **ticket hall**, the **relay room**, the **shelter** and the tiled passage of `tunnels.ts`.
   - **In a city by the sea** (`isMosaic`, one floor in five or so) the tunnels are arches of concrete, and the stations low broad
