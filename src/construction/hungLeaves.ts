@@ -2,6 +2,7 @@ import { type BufferAttribute, Group, Matrix4, type Mesh, type Object3D, Vector3
 import type { AnimatedGlow, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { DoorHandle } from '../types/doors';
 import type { LeafParts } from '../world/DoorSystem';
+import type { SeenAt } from './MeshBatcher';
 import { type DrawnMesh, joinedDraws } from './merge';
 
 /** A door's leaf drawn in its own frame, and each part of it that gives to the hand drawn about its spindle. */
@@ -9,6 +10,9 @@ export type DrawnLeaf = { meshes: DrawnMesh[]; handles: { handle: DoorHandle; me
 
 /** Something drawn in the frame of `on`, a part of the leaf that `parts` moves. */
 type Carried = { drawn: DrawnMesh; on: Object3D; parts: LeafParts };
+
+/** The meshes leaves are drawn in, the glows among them, and those shown only from near by or from far off. */
+export type HungLeaves = { meshes: Mesh[]; animated: AnimatedGlow[]; nearby: { mesh: Mesh; seen: SeenAt }[] };
 
 type MeshMaker = (drawn: DrawnMesh) => { mesh: Mesh; animated: AnimatedGlow[] };
 
@@ -93,7 +97,7 @@ export const hangLeaves = (
     leaves: readonly { drawn: DrawnLeaf; parts: LeafParts }[],
     library: MaterialLibrary,
     meshOf: MeshMaker,
-): { meshes: Mesh[]; animated: AnimatedGlow[] } => {
+): HungLeaves => {
     const alike = new Map<string, Carried[]>();
     const animated: AnimatedGlow[] = [];
     for (const { drawn: leaf, parts } of leaves) {
@@ -112,10 +116,18 @@ export const hangLeaves = (
                 animated.push(...made.animated);
                 continue;
             }
-            const key = paint ?? JSON.stringify(slots[0].slot);
+            const { slot } = slots[0];
+            const key = paint ? `${paint}:${JSON.stringify(slot.seen)}` : JSON.stringify(slot);
             alike.set(key, [...(alike.get(key) ?? []), each]);
         }
     }
-    const made = [...alike.values()].map((carried) => carriedMesh(carried, meshOf));
-    return { meshes: made.map(({ mesh }) => mesh), animated: [...animated, ...made.flatMap((each) => each.animated)] };
+    const made = [...alike.values()].map((carried) => ({
+        ...carriedMesh(carried, meshOf),
+        seen: carried[0].drawn.parts[0].slot.seen,
+    }));
+    return {
+        meshes: made.map(({ mesh }) => mesh),
+        animated: [...animated, ...made.flatMap((each) => each.animated)],
+        nearby: made.flatMap(({ mesh, seen }) => (seen ? [{ mesh, seen }] : [])),
+    };
 };

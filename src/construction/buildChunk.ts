@@ -41,9 +41,9 @@ import { ChunkContext } from './ChunkContext';
 import { type Casters, castersOf, castsTogether } from './casters';
 import { drawLeaf } from './elements/doors';
 import { putPaintedLeaf } from './elements/paintedDoors';
-import { type DrawnLeaf, hangLeaves, partsOf } from './hungLeaves';
+import { type DrawnLeaf, type HungLeaves, hangLeaves, partsOf } from './hungLeaves';
 import { joinedUp } from './joinedUp';
-import { MeshBatcher } from './MeshBatcher';
+import { MeshBatcher, type SeenAt } from './MeshBatcher';
 import { type DrawnMesh, merged, motionOf } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
 import type { DreamerState } from './props/dreamer/slips';
@@ -104,7 +104,7 @@ export type BuiltChunk = ChunkContents & {
     /** What stands inside its refuges, shown only from near enough to be seen. */
     indoors: Mesh[];
     /** What is drawn only while the chunk is within so many metres of the eye. */
-    nearby: { mesh: Mesh; within: number }[];
+    nearby: { mesh: Mesh; seen: SeenAt }[];
     /** What throws a shadow only while the chunk is near the eye: the leaves of the gardens. */
     nearCasters: Mesh[];
 };
@@ -298,7 +298,7 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     // What its shader moves may leave the box it is at rest in.
     if (!('positionNode' in material && material.positionNode)) geometry.computeBoundingBox();
     const mesh = new BoxedMesh(geometry, material);
-    mesh.castShadow = role.castShadow === true && !slot.laid;
+    mesh.castShadow = role.castShadow === true && !slot.laid && slot.seen?.kind !== 'within';
     mesh.receiveShadow = true;
     if (role.reflective) mesh.layers.set(reflectiveLayer);
     if (role.air) mesh.layers.set(airLayer);
@@ -332,8 +332,8 @@ const addMeshes = (
         animated: built.flatMap(({ animated }) => animated),
         indoors: built.filter(({ drawn }) => drawn.parts[0].slot.indoors).map(({ mesh }) => mesh),
         nearby: built.flatMap(({ drawn, mesh }) => {
-            const { within } = drawn.parts[0].slot;
-            return within ? [{ mesh, within }] : [];
+            const { seen } = drawn.parts[0].slot;
+            return seen ? [{ mesh, seen }] : [];
         }),
         nearCasters: built
             .filter(({ drawn }) => making.library.roleOf(drawn.parts[0].slot.material).castShadow === 'near')
@@ -347,7 +347,7 @@ const addDoorLeaves = (
     doors: readonly Door[],
     drawnLeaves: DrawnLeaf[][],
     making: MeshMaking,
-): { leaves: LeafParts[][]; animated: AnimatedGlow[] } => {
+): { leaves: LeafParts[][] } & Pick<HungLeaves, 'animated' | 'nearby'> => {
     const hung = doors.map((door, doorIndex) =>
         door.leaves.map((leaf, leafIndex) => {
             const drawn = drawnLeaves[doorIndex][leafIndex];
@@ -357,9 +357,9 @@ const addDoorLeaves = (
             return { drawn, parts };
         }),
     );
-    const { meshes, animated } = hangLeaves(hung.flat(), making.library, (drawn) => meshFrom(drawn, making));
+    const { meshes, animated, nearby } = hangLeaves(hung.flat(), making.library, (drawn) => meshFrom(drawn, making));
     for (const mesh of meshes) group.add(mesh);
-    return { leaves: hung.map((leaves) => leaves.map(({ parts }) => parts)), animated };
+    return { leaves: hung.map((leaves) => leaves.map(({ parts }) => parts)), animated, nearby };
 };
 
 /** Stands the chunk's beasts, all in as few draws as its doors are, each of which can be taken out of them. */
@@ -485,7 +485,8 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
         meshes,
         batches,
         ...(casters ? { casters } : {}),
-        surfaces: surfaceSums(loose),
+        // What stands in far off for something finer would throw its light back twice.
+        surfaces: surfaceSums(loose.filter(({ slot }) => slot.seen?.kind !== 'beyond')),
         leaves,
         beasts: context.beasts.map(({ drawn: { parts, aboutFeet } }): DrawnLeaf => {
             const mesh = new MeshBatcher([0, 0], detail);
@@ -573,7 +574,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         surfaces,
         doorLeaves: doors.leaves,
         indoors,
-        nearby,
+        nearby: [...nearby, ...doors.nearby],
         nearCasters,
         beastStatues,
         ...contents,

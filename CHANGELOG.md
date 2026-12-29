@@ -2,6 +2,23 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, more room for a lion
+
+This applies to dreams with a palace in them, where the lion has not been given its hall yet. Halls you already have stay the size they are, but every lion gets the new stone.
+
+- The dark hall has grown again. It is now nine rooms with nothing between them, where the palace has nine to spare. The lion lies in the exact middle. We measured.
+- The lion is now as black as we could make it, and polished. You will mostly see what shines on it.
+- From the door you may see only the steps. Keep walking. It has not gone anywhere.
+
+## 29 December 2026, lighter
+
+This applies to every dream, including the rooms you have already been through.
+
+- Most places are lighter on your machine, the hotel, the cathedral and the flats most of all. You should not be able to tell by looking. We looked.
+- The doorknobs were a good deal rounder than a doorknob needs to be. They have been spoken to.
+- Statues a long way off are carved more roughly. They finish themselves as you come nearer, and would rather you did not mention it.
+- The rooms behind the walls are no longer drawn each time the sun moves. They are still there.
+
 ## 29 December 2026, room for a lion
 
 This applies to dreams with a palace in them, where you have not met its lion yet. If you have, its hall stays the size you found it, and the lion is changed all the same.

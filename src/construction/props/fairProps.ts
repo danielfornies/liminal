@@ -591,7 +591,7 @@ const drawGondola = (
             [0.08, 0.27],
             [0, 0.28],
         ],
-        mesh.segments(14, 6),
+        14,
     );
     const scallops = mesh.segments(12, 6);
     for (let index = 0; index < scallops; index++) {

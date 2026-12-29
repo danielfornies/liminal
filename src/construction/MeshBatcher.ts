@@ -28,23 +28,27 @@ import type { Drive } from '../types/machinery';
 import type { Side, Swell } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
 import { decaySoups, extentOf, type PropDecay, type Soup } from './sculpt/propDecay';
-import { scanMesh, scanTriangles } from './sculpt/scans';
+import { scanBounds, scanMesh, scanTriangles } from './sculpt/scans';
 import type { Solid } from './sculpt/sdf';
 import { meshSolid, type SculptedMesh } from './sculpt/surfaceNets';
 import { cutAlongCreases } from './swellFaces';
 
 /**
  * A material plus how its light animates. Animated slots get their own material instance per chunk. What stands
- * `indoors` ({@link MeshBatcher.indoors}) is batched apart from the rest, and so is what is drawn only `within` some
- * metres of the eye ({@link MeshBatcher.within}), and a ground `laid` over another ({@link MeshBatcher.laidQuad}).
+ * `indoors` ({@link MeshBatcher.indoors}) is batched apart from the rest, and so is what is `seen` only from near by or
+ * from far off ({@link MeshBatcher.within}, {@link MeshBatcher.scan}), and a ground `laid` over another
+ * ({@link MeshBatcher.laidQuad}).
  */
 export type BatchSlot = {
     material: MaterialKey;
     animation?: LightBehavior;
     indoors?: true;
-    within?: number;
+    seen?: SeenAt;
     laid?: true;
 };
+
+/** From how many metres to its chunk a thing is drawn: any nearer, or any farther. */
+export type SeenAt = { kind: 'within' | 'beyond'; metres: number };
 
 /** A material key, or a full slot when the geometry animates. */
 export type SlotInput = MaterialKey | BatchSlot;
@@ -86,12 +90,12 @@ type Bucket = {
 
 const slotOf = (input: SlotInput): BatchSlot => (typeof input === 'string' ? { material: input } : input);
 
-const slotKey = ({ material, animation, indoors, within, laid }: BatchSlot) =>
+const slotKey = ({ material, animation, indoors, seen, laid }: BatchSlot) =>
     [
         material,
         animation && animation.kind !== 'steady' && JSON.stringify(animation),
         indoors && 'indoors',
-        within && `within ${within}`,
+        seen && `${seen.kind} ${seen.metres}`,
         laid && 'laid',
     ]
         .filter(Boolean)
@@ -137,6 +141,9 @@ const cachedShape = (key: string, create: () => BufferGeometry): BufferGeometry 
  * a geometry detail below `leastDetail`, where each would cost 44 triangles instead of 12 on a slow machine.
  */
 const easedBoxLimits = { thinnest: 0.04, largest: 3, leastDetail: 0.75 } as const;
+
+/** From how many metres to its chunk a scan's coarse surface stands in for its fine one, unless it is taller than `tallest`. */
+const scanFineness = { metres: 20, tallest: 4 } as const;
 
 /** The geometry detail from which the finest parts of props are drawn: see {@link MeshBatcher.showsFineParts}. */
 const fineDetail = 1;
@@ -365,7 +372,7 @@ export class MeshBatcher {
     /** What moves what is drawn now, in chunk coordinates, if the wind or a machine does. */
     private carrier: Carried | null = null;
     private isIndoors = false;
-    private seenWithin: number | undefined;
+    private seen: SeenAt | undefined;
 
     /**
      * @param origin The chunk's corner in world metres.
@@ -534,12 +541,16 @@ export class MeshBatcher {
      * something standing behind them that carries their look on from there. Each distance is a draw of its own.
      */
     within(metres: number, draw: () => void): void {
-        const previous = this.seenWithin;
-        this.seenWithin = metres;
+        this.seenAt({ kind: 'within', metres }, draw);
+    }
+
+    private seenAt(seen: SeenAt, draw: () => void): void {
+        const previous = this.seen;
+        this.seen = seen;
         try {
             draw();
         } finally {
-            this.seenWithin = previous;
+            this.seen = previous;
         }
     }
 
@@ -1025,11 +1036,13 @@ export class MeshBatcher {
     sphere(input: SlotInput, center: Vec3, radius: number, segments = 16): void {
         const matrix = scratchShapeMatrix.makeTranslation(...center);
         const around = this.segments(segments, 4);
-        const shape = cachedShape(
-            `sphere:${radius}:${around}`,
-            () => new SphereGeometry(radius, around, Math.max(3, Math.ceil(around * 0.75))),
-        );
-        this.appendShape(input, shape, matrix, [1, 1], 2);
+        const wanted = Math.max(3, Math.ceil(around * 0.75));
+        // Half as many rows as sides leaves it as round seen from beside as from above.
+        const rows = Math.min(wanted, Math.max(8, Math.ceil(around / 2)));
+        const shape = cachedShape(`sphere:${radius}:${around}`, () => new SphereGeometry(radius, around, rows));
+        this.withoutHolding(() => this.appendShape(input, shape, matrix));
+        // It weighs in a room what one with every row wanted would.
+        this.growing(2, () => this.hold(2 * around * (wanted - 1)));
     }
 
     /**
@@ -1060,13 +1073,22 @@ export class MeshBatcher {
 
     /**
      * A sculpture scanned in a museum (`sculpt/scans.ts`) as it was carved, its fine surface from detail 1
-     * up and its coarse one below, or always its coarse one where many stand together. It counts in
-     * {@link layoutTriangles} as its fine surface, whichever is drawn.
+     * up and its coarse one below, or always its coarse one where many stand together. One no taller than
+     * `scanFineness.tallest` shows its fine surface only from near by, and its coarse one from far off and to the
+     * sun. It counts in {@link layoutTriangles} as its fine surface, whichever is drawn.
      */
     scan(input: SlotInput, id: ScanId, coarse = false): void {
+        const append = (fine: boolean) => {
+            const geometry = sculptedGeometry(`scan:${id}:${fine}`, () => scanMesh(id, fine));
+            this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
+        };
+        const { metres, tallest } = scanFineness;
         const fine = !coarse && this.detail >= 1;
-        const geometry = sculptedGeometry(`scan:${id}:${fine}`, () => scanMesh(id, fine));
-        this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
+        if (!fine || this.seen || scanBounds(id)[1][1] * this.frameScale > tallest) append(fine);
+        else {
+            this.seenAt({ kind: 'within', metres }, () => append(true));
+            this.seenAt({ kind: 'beyond', metres }, () => append(false));
+        }
         this.hold(scanTriangles(id));
     }
 
@@ -1552,7 +1574,7 @@ export class MeshBatcher {
         const slot: BatchSlot = {
             ...given,
             ...(this.isIndoors && { indoors: true }),
-            ...(this.seenWithin && { within: this.seenWithin }),
+            ...(this.seen && { seen: this.seen }),
         };
         const channel = this.carrier?.channel;
         const key = channel ? `${slotKey(slot)}:${channel}` : slotKey(slot);

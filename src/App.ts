@@ -2584,9 +2584,9 @@ export class App {
                 changes: this.strokes.count + this.standIns.version + this.farWays.version,
                 nearestChange,
             });
-        // The sun's shadows are drawn along with the view when they are due, and need every wall there is.
-        if (this.atmosphere.areShadowsDue) drawView();
-        else this.streamer.drawInSight(this.camera.position.toArray(), drawView);
+        // The sun's shadows are drawn along with the view when they are due.
+        const seen = this.streamer.inSight(this.camera.position.toArray());
+        this.streamer.drawOnly(seen, this.atmosphere.areShadowsDue, drawView);
         this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }
