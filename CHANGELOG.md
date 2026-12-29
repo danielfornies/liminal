@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, broken stone
+
+This applies to the railway and the metro, including the parts you have seen.
+
+- The railway now lies on stones. Before, it lay on something that looked like stones from a train, and there is no train.
+- The tunnels have been faced in cut stone, and the rails are the shape of rails. This goes for the ones underground as well.
+- The walls of the abandoned stations are tiled again. The dirt has been kept, but it is no longer the same dirt every seventy-six centimetres.
+- The reeds have leaves.
+- All of this together costs your machine slightly less than it did.
+
 ## 29 December 2026, spray
 
 This applies to every dream with a sea in it, including the one you are in.

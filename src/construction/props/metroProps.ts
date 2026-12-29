@@ -51,8 +51,15 @@ export const addTrack = (
 
         for (const side of [-1, 1]) {
             const aside = side * track.half;
-            barAlong(context, 'railIron', [a, b], { aside, foot: raised + 0.03, size: [0.05, track.railTop - 0.05] });
-            barAlong(context, 'railBright', [a, b], { aside, foot: raised + track.railTop - 0.02, size: [0.07, 0.02] });
+            // A rail as it is rolled: a broad foot, a thin web and a head, its top bright with use.
+            barAlong(context, 'railIron', [a, b], { aside, foot: raised + 0.05, size: [0.13, 0.014] });
+            barAlong(context, 'railIron', [a, b], { aside, foot: raised + 0.064, size: [0.022, track.railTop - 0.1] });
+            barAlong(context, 'railIron', [a, b], { aside, foot: raised + track.railTop - 0.036, size: [0.07, 0.03] });
+            barAlong(context, 'railBright', [a, b], {
+                aside,
+                foot: raised + track.railTop - 0.006,
+                size: [0.042, 0.006],
+            });
         }
         for (const aside of powerRails)
             barAlong(context, 'railIron', [a, b], { aside, foot: 0.11, size: [0.09, 0.07] });
@@ -344,8 +351,15 @@ export const addRelayRack = (context: ChunkContext, placement: PropPlacement, is
 
                     const x = -half + 0.14 + place * 0.165;
                     const [z0, z1] = [side * 0.06, side * (deep - 0.03)];
-                    mesh.box('serverBlack', [x - 0.065, y, z0], [x + 0.065, y + 0.2, z1], ['bottom']);
-                    mesh.box('metalPaint', [x - 0.045, y + 0.03, z1], [x + 0.045, y + 0.17, z1 + side * 0.004]);
+                    // What faces the spine of the rack is never seen, nor are the edges of a pane.
+                    const back = side === 1 ? 'n' : 's';
+                    mesh.box('serverBlack', [x - 0.065, y, z0], [x + 0.065, y + 0.2, z1], ['bottom', back]);
+                    mesh.box(
+                        'metalPaint',
+                        [x - 0.045, y + 0.03, z1],
+                        [x + 0.045, y + 0.17, z1 + side * 0.004],
+                        ['top', 'bottom', 'e', 'w', back],
+                    );
                     if (isAwake && random.chance(0.12))
                         mesh.box(
                             random.chance(0.7) ? 'ledGreen' : 'signalRed',

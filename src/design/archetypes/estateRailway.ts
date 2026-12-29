@@ -82,7 +82,7 @@ const layTrackBed = (context: ChunkContext, { frame, middleAt, laid: [from, to] 
     }
     // Loose stones on its shoulders and spilt past the foot of them, so that it ends in no line.
     const { random } = context;
-    for (let stone = 0; stone < 420; stone++) {
+    for (let stone = 0; stone < 260; stone++) {
         const [along, out] = [random.range(from, to), random.range(0.95, bed.foot + 0.3)];
         const height = bed.high * Math.min(1, Math.max(0, (bed.foot - out) / (bed.foot - bed.top)));
         const wide = random.range(0.035, 0.085);
@@ -91,7 +91,7 @@ const layTrackBed = (context: ChunkContext, { frame, middleAt, laid: [from, to] 
     addTrack(
         context,
         stops.map((along) => frame.point(along, middleAt(along))),
-        { raised: bed.high, isWired: true, sleeper: 'concrete' },
+        { raised: bed.high, isWired: true, sleeper: 'minePlank' },
     );
 };
 
@@ -207,8 +207,8 @@ const overgrow = (context: ChunkContext, track: Track): void => {
     const side = overgrownSide(info.worldSeed, info.coordinates);
     plantReeds(context, track, side);
     const middle = middleAt(size / 2);
-    growWeeds(context, frame, [0, size], [0.2, middle - bed.foot], 1.9);
-    growWeeds(context, frame, [0, size], [middle + bed.foot, size - 0.2], 1.9);
+    growWeeds(context, frame, [0, size], [0.2, middle - bed.foot], 2.7);
+    growWeeds(context, frame, [0, size], [middle + bed.foot, size - 0.2], 2.7);
     keepOffFence(context, frame);
 };
 
@@ -322,7 +322,7 @@ const layRoadEnd = (context: ChunkContext, street: AxisFrame, isFar: boolean): v
         );
 };
 
-/** The way over the rails: a path up onto the stones from the pavement at either end, and rubber laid level with the rails between. */
+/** The way over the rails: a path up onto the stones from the pavement at either end, and tarmac laid level with the rails between. */
 const layCrossingPath = (context: ChunkContext, street: AxisFrame, starts: Vec2): void => {
     const { mesh, size } = context;
     const [near, far] = crossing.deck;
@@ -331,7 +331,7 @@ const layCrossingPath = (context: ChunkContext, street: AxisFrame, starts: Vec2)
         const [x, z] = street.point(along, across);
         return [x, y, z];
     };
-    const lay = ([from, to]: Vec2, [low, high]: Vec2, material: 'estatePaving' | 'rubber') => {
+    const lay = ([from, to]: Vec2, [low, high]: Vec2, material: 'estatePaving' | 'estateAsphalt') => {
         const corners: [Vec3, Vec3, Vec3, Vec3] = [
             at(from, crossing.path[0], low),
             at(to, crossing.path[0], high),
@@ -357,7 +357,7 @@ const layCrossingPath = (context: ChunkContext, street: AxisFrame, starts: Vec2)
     };
     const [first, last] = [starts[0] || 0.4, starts[1] === size ? size - 0.4 : starts[1]];
     lay([first, near], [starts[0] ? kerb : 0.01, top], 'estatePaving');
-    lay([near, far], [top, top], 'rubber');
+    lay([near, far], [top, top], 'estateAsphalt');
     lay([far, last], [top, starts[1] === size ? 0.01 : kerb], 'estatePaving');
     const way = street.rect([first, last], crossing.path);
     context.placement.reserve(way);

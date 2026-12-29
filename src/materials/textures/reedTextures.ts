@@ -17,8 +17,10 @@ type ReedTones = { green: Rgb; turning: Rgb; dry: Rgb; plume: Rgb };
 const drawCane = (drawn: Drawn, seed: number, cane: number, { x, tone }: { x: number; tone: number }): void => {
     const random = (salt: number, part = 0) => hashUnit(seed, cane, part, salt);
     const metre = drawn.rows / reedStandSize[1];
-    const height = (3 + 1.35 * random(1)) * metre;
-    const lean = (random(2) - 0.5) * 0.26;
+    // Lowest and leaning out furthest at either side, so that a clump has a crown and no corners.
+    const out = clamp((x / drawn.columns - 0.5) / (0.5 - margin), -1, 1);
+    const height = (3.1 + 1.3 * random(1)) * (1 - 0.42 * out ** 2) * metre;
+    const lean = (random(2) - 0.5) * 0.2 + out * 0.13;
     const dryness = random(3) < 0.14 ? 0.5 : -0.28;
     const at = (up: number) => x + lean * up * (up / height);
     for (let up = 0; up < height; up += 0.6)

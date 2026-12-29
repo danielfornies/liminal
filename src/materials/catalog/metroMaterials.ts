@@ -19,7 +19,7 @@ const textures = {
         bevelWidth: 0.06,
         grout: grout('#6b6350', 0.85),
         roughnessRange: [0.08, 0.3],
-        grime: 0.45,
+        grime: 0.15,
     }),
     metroTileRed: tiles({
         seed: 12304,
@@ -32,7 +32,7 @@ const textures = {
         bevelWidth: 0.06,
         grout: grout('#2b1c18', 0.85),
         roughnessRange: [0.06, 0.25],
-        grime: 0.4,
+        grime: 0.15,
     }),
     metroTileGreen: tiles({
         seed: 12305,
@@ -45,20 +45,20 @@ const textures = {
         bevelWidth: 0.06,
         grout: grout('#1a2420', 0.85),
         roughnessRange: [0.06, 0.25],
-        grime: 0.4,
+        grime: 0.15,
     }),
     metroTileBlack: tiles({
         seed: 12306,
-        size: 512,
-        columns: 5,
-        rows: 10,
+        size: 1024,
+        columns: 10,
+        rows: 20,
         staggered: true,
-        swatches: swatches(['#6e6a5c', 5], ['#5d594c', 4], ['#7c7767', 2], ['#3f3b32', 2]),
+        swatches: swatches(['#7d7663', 6], ['#756e5c', 5], ['#87806b', 3], ['#6a6453', 1]),
         groutWidth: 0.06,
         bevelWidth: 0.07,
         grout: grout('#1b1914', 0.9),
         roughnessRange: [0.2, 0.6],
-        grime: 1,
+        grime: 0.3,
     }),
     metroPaving: tiles({
         seed: 12307,
@@ -99,25 +99,42 @@ const textures = {
     ),
 };
 
+/** Where hands and shoulders and years of brake dust have been over a tiled wall. */
+const grubby = { cover: 0.1, meters: 1.4, amount: 0.28, color: '#2a241b', roughness: 0.15 } as const;
+
 /** The metro: cast iron rings, glazed tile that was meant to be cheerful, and paving worn by everyone who is not there. */
 export const metroMaterials = {
     /** The lining of a running tunnel, its rings going round it. One repeat is two rings along and a panel round. */
     metroIron: { kind: 'standard', textures: textures.metroIron, repeatMeters: [1.1, 1.1], normalScale: 1.3 },
     metroIronRust: { kind: 'standard', textures: textures.metroIronRust, repeatMeters: [1.1, 1.1], normalScale: 1.3 },
-    metroTile: { kind: 'standard', textures: textures.metroTile, repeatMeters: [0.76, 0.76], normalScale: 0.7 },
-    metroTileRed: { kind: 'standard', textures: textures.metroTileRed, repeatMeters: [0.76, 0.76], normalScale: 0.7 },
+    metroTile: {
+        kind: 'standard',
+        textures: textures.metroTile,
+        repeatMeters: [0.76, 0.76],
+        normalScale: 0.7,
+        patches: grubby,
+    },
+    metroTileRed: {
+        kind: 'standard',
+        textures: textures.metroTileRed,
+        repeatMeters: [0.76, 0.76],
+        normalScale: 0.7,
+        patches: grubby,
+    },
     metroTileGreen: {
         kind: 'standard',
         textures: textures.metroTileGreen,
         repeatMeters: [0.76, 0.76],
         normalScale: 0.7,
+        patches: grubby,
     },
     /** The cream tile of a station nobody has washed since it was shut. */
     metroTileBlack: {
         kind: 'standard',
         textures: textures.metroTileBlack,
-        repeatMeters: [0.76, 0.76],
+        repeatMeters: [1.52, 1.52],
         normalScale: 0.9,
+        patches: { cover: 0.34, meters: 1.9, amount: 0.62, color: '#1a1712', roughness: 0.25 },
     },
     /** The plain white tile of the stations by the sea, laid straight. */
     metroTileWhite: {
