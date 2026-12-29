@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, the water table
+
+This applies to dreams with a metro, sewers or caves in them, where you have not been yet.
+
+- Some of the tunnels nobody looks after have filled with water. So have a few of the sewers, and some of the caves. It is black, and very still, and it shows you every lamp twice.
+- It comes up to your waist. You can walk through it, slowly. We have measured, and you will not go under, even if you crouch.
+- The rails carry on along the bottom. You will feel them before you see them, because you will not see them.
+
 ## 29 December 2026, a better lion
 
 This applies to every dream with a palace in it, including the one you are in.
