@@ -1,4 +1,5 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { ceilingPicturesTexture, paintedDomeTexture } from '../textures/basilicaTextures';
 import { courseStoneTexture } from '../textures/grandTextures';
 import { greatGlassTexture, stainedGlassTexture } from '../textures/sacredTextures';
 import { marbleTexture } from '../textures/stoneTextures';
@@ -100,6 +101,29 @@ const textures = {
         marbleTexture({ seed: 9416, base: hex('#f4efe3'), vein: hex('#d6b158'), alternate: hex('#efe0b8'), slabs: 2 }),
     ),
     spireVault: recipe(() => marbleTexture({ seed: 9417, base: hex('#fff6dc'), vein: hex('#f0cf78') })),
+    basilicaMarble: recipe(() => marbleTexture({ seed: 9431, base: hex('#e4d3b4'), vein: hex('#b48e5a') })),
+    basilicaPorphyry: recipe(() => marbleTexture({ seed: 9432, base: hex('#6e2f2a'), vein: hex('#a86a54') })),
+    basilicaVerde: recipe(() => marbleTexture({ seed: 9433, base: hex('#2f5244'), vein: hex('#8fae98') })),
+    basilicaFloor: recipe(() =>
+        marbleTexture({
+            seed: 9434,
+            base: hex('#ddcdb0'),
+            vein: hex('#a8845a'),
+            alternate: hex('#7c3d34'),
+            slabs: 2,
+        }),
+    ),
+    basilicaFloorVerde: recipe(() =>
+        marbleTexture({
+            seed: 9435,
+            base: hex('#e2dccb'),
+            vein: hex('#8f8a78'),
+            alternate: hex('#3c5a4c'),
+            slabs: 2,
+        }),
+    ),
+    ceilingPictures: recipe(() => ceilingPicturesTexture(9436)),
+    paintedDome: recipe(() => paintedDomeTexture(9437)),
     leafGold: recipe(() => leafClusterTexture({ seed: 9418, color: hex('#b8861c'), tip: hex('#ffe27a') })),
     blossom: recipe(() => leafClusterTexture({ seed: 9419, color: hex('#e8d6d6'), tip: hex('#ffffff') })),
 };
@@ -221,6 +245,34 @@ export const sacredMaterials = {
     shaftAmber: { kind: 'volume', color: '#ffc46a', intensity: 0.3, daylight: true },
     shaftGreen: { kind: 'volume', color: '#a8dc70', intensity: 0.28, daylight: true },
     shaftPearl: { kind: 'volume', color: '#e8eef2', intensity: 0.26, daylight: true },
+    /** The basilica's: warm marble, porphyry and serpentine, floors laid in two of them, and paintings on its vaults. */
+    basilicaMarble: { kind: 'standard', textures: textures.basilicaMarble, repeatMeters: [3, 3], normalScale: 0.3 },
+    basilicaPorphyry: {
+        kind: 'standard',
+        textures: textures.basilicaPorphyry,
+        repeatMeters: [2.2, 2.2],
+        footstep: 'tile',
+        normalScale: 0.3,
+    },
+    basilicaVerde: { kind: 'standard', textures: textures.basilicaVerde, repeatMeters: [2.2, 2.2], normalScale: 0.3 },
+    basilicaFloor: {
+        kind: 'standard',
+        textures: textures.basilicaFloor,
+        repeatMeters: [2.6, 2.6],
+        footstep: 'tile',
+        reflection: { intensity: 0.8 },
+        normalScale: 0.3,
+    },
+    basilicaFloorVerde: {
+        kind: 'standard',
+        textures: textures.basilicaFloorVerde,
+        repeatMeters: [2.6, 2.6],
+        footstep: 'tile',
+        reflection: { intensity: 0.8 },
+        normalScale: 0.3,
+    },
+    ceilingPictures: { kind: 'standard', textures: textures.ceilingPictures, repeatMeters: [1, 1], normalScale: 0.4 },
+    paintedDome: { kind: 'standard', textures: textures.paintedDome, repeatMeters: [1, 1], normalScale: 0.4 },
     /** White marble shot with gold, the spires' floors and vaults, and the gold that fills every gap. */
     spireMarble: { kind: 'standard', textures: textures.spireMarble, repeatMeters: [2.4, 2.4], normalScale: 0.3 },
     spireFloor: {

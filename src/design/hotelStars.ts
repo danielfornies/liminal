@@ -1,12 +1,11 @@
-import { clamp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
-import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
+import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
-import type { ChunkCoordinates, ZoneId } from '../types/world';
-import { proceduralZone } from '../world/zoneMap';
+import type { ChunkCoordinates } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 import { worldKey } from './journey';
-import { moodConfig, wingCellOf } from './moods';
+import { wingCellOf } from './moods';
+import { type StandingRule, standingAt } from './wingStanding';
 
 /**
  * How good a hotel is. Every wing of it has from one star to five, and what it is done out in, how its lamps burn, what
@@ -64,57 +63,16 @@ export const hotelStarConfig = {
             apartmentFloor: 0.5,
         },
     },
-} as const satisfies {
+} as const satisfies StandingRule & {
     rooms: Record<HotelStars, Partial<Record<ArchetypeId, number>>>;
     finishes: Record<HotelStars, readonly number[]>;
     from: Record<Exclude<HotelStars, 1>, number>;
-    swell: { chunks: number; share: number };
-    around: { share: number; distances: readonly number[] };
     moods: Record<HotelStars, Partial<Record<Mood, number>>>;
 };
 
 /** The stars of a hotel done out in `finish`, as a chunk's record keeps it. */
 export const starsOfFinish = (finish = 0): HotelStars =>
     hotelStars.find((stars) => (hotelStarConfig.finishes[stars] as readonly number[]).includes(finish)) ?? 3;
-
-/** The moods that pull a hotel beside them up, and those that drag it down. */
-const pulls: Partial<Record<Mood, number>> = {
-    serene: 1,
-    hopeful: 1,
-    dreamy: 0.6,
-    melancholy: -0.3,
-    eerie: -1,
-    creepy: -1.6,
-    menacing: -1.6,
-};
-
-/** How a place pulls at the hotel beside it, from -1 (down) to 1 (up), by the moods it is found in. */
-export const pullOf = (zone: ZoneId): number => {
-    const odds: Partial<Record<Mood, number>> = moodConfig.zones[zone];
-    let [pull, total] = [0, 0];
-    for (const [mood, weight = 0] of typedEntries(odds)) {
-        pull += weight * (pulls[mood] ?? 0);
-        total += weight;
-    }
-    return total > 0 ? clamp(pull / total, -1, 1) : 0;
-};
-
-const directions = Array.from({ length: 8 }, (_, index) => (index / 8) * Math.PI * 2);
-
-/** What lies round a point, in chunks, as far as it is no hotel: how it pulls on one there, the nearest the hardest. */
-const pullAround = (seed: number, { x, z }: ChunkCoordinates): number => {
-    let [pull, total] = [0, 0];
-    for (const distance of hotelStarConfig.around.distances)
-        for (const angle of directions) {
-            const zone = proceduralZone(seed, {
-                x: Math.floor(x + Math.cos(angle) * distance),
-                z: Math.floor(z + Math.sin(angle) * distance),
-            });
-            total += 1 / distance;
-            if (zone !== 'hotel') pull += pullOf(zone) / distance;
-        }
-    return pull / total;
-};
 
 /** Stars already counted, by world and wing; the rules are pure, so they never go stale. */
 const counted = new Map<string, HotelStars>();
@@ -126,9 +84,8 @@ export const wingStars = (seed: number, coordinates: ChunkCoordinates): HotelSta
     const known = counted.get(key);
     if (known) return known;
 
-    const { swell, around, from } = hotelStarConfig;
-    const swelling = valueNoise(point.x / swell.chunks, point.z / swell.chunks, hash(seed, 'hotel stars'));
-    const standing = swelling * swell.share + pullAround(seed, point) * around.share;
+    const { from } = hotelStarConfig;
+    const standing = standingAt(seed, point, 'hotel', hotelStarConfig, 'hotel stars');
     const stars = hotelStars.findLast((each) => each === 1 || standing >= from[each]) ?? 1;
     if (counted.size > 50_000) counted.clear();
     counted.set(key, stars);

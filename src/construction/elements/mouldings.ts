@@ -78,6 +78,9 @@ const skirting = (height: number, depth: number): Vec2[] => [
 /** How far the classical entablature reaches below the springing: architrave, frieze and cornice. */
 export const entablatureHeight = 0.9;
 
+/** How far the basilica's colossal one does. */
+export const colossalEntablatureHeight = 1.7;
+
 /** How tall the concrete halls' downstand beam is, under the springing. */
 export const beamHeight = 0.65;
 
@@ -96,31 +99,53 @@ const ledgeHeights = (springing: number, spacing: number): number[] =>
 
 type MouldingsOf = (zone: ZoneDefinition, springing: number) => Moulding[];
 
+/**
+ * A skirting, a gilt dado rail, and the entablature under the springing, `entablature` tall and standing `scale` times as
+ * far out as the palace's.
+ */
+const classicalMouldings = (
+    { materials, wainscotHeight }: ZoneDefinition,
+    top: number,
+    { entablature, scale }: { entablature: number; scale: number },
+): Moulding[] => {
+    const bottom = top - entablature;
+    const [step, crown] = [0.22 * scale, 0.42 * scale];
+    return [
+        { outline: skirting(0.24 * scale, 0.04 * scale), material: materials.wallLower, on: 'all' },
+        ...(wainscotHeight > 0.5
+            ? [{ outline: rail(wainscotHeight, 0.07, 0.09), material: 'gold', on: 'edges' } as const]
+            : []),
+        {
+            // The architrave, the frieze set back from it and the cornice stepping out over both.
+            outline: [
+                [0, bottom],
+                [0.24 * scale, bottom],
+                [0.24 * scale, bottom + step],
+                [0.2 * scale, bottom + step],
+                [0.2 * scale, top - crown],
+                ...cornice(top, crown, 0.24 * scale, 0.52 * scale).slice(1),
+            ],
+            material: scale > 1 ? materials.wallUpper : materials.wallLower,
+            on: 'all',
+        },
+        { outline: rail(bottom + step, 0.24 * scale + 0.02, 0.04 * scale), material: 'gold', on: 'edges' },
+        // The colossal one's frieze is gilded from end to end.
+        ...(scale > 1
+            ? [
+                  {
+                      outline: band([bottom + step + 0.06, top - crown - 0.04], 0.2 * scale + 0.02),
+                      material: 'giltLeaf',
+                      on: 'edges',
+                  } as const,
+              ]
+            : []),
+    ];
+};
+
 /** Each order's mouldings, for a wall in `zone`'s finish rising plumb to `springing`. */
 const orderMouldings = {
-    classical: ({ materials, wainscotHeight }, top) => {
-        const bottom = top - entablatureHeight;
-        return [
-            { outline: skirting(0.24, 0.04), material: materials.wallLower, on: 'all' },
-            ...(wainscotHeight > 0.5
-                ? [{ outline: rail(wainscotHeight, 0.07, 0.09), material: 'gold', on: 'edges' } as const]
-                : []),
-            {
-                // The architrave, the frieze set back from it and the cornice stepping out over both.
-                outline: [
-                    [0, bottom],
-                    [0.24, bottom],
-                    [0.24, bottom + 0.22],
-                    [0.2, bottom + 0.22],
-                    [0.2, top - 0.42],
-                    ...cornice(top, 0.42, 0.24, 0.52).slice(1),
-                ],
-                material: materials.wallLower,
-                on: 'all',
-            },
-            { outline: rail(bottom + 0.22, 0.26, 0.04), material: 'gold', on: 'edges' },
-        ];
-    },
+    classical: (zone, top) => classicalMouldings(zone, top, { entablature: entablatureHeight, scale: 1 }),
+    colossal: (zone, top) => classicalMouldings(zone, top, { entablature: colossalEntablatureHeight, scale: 1.9 }),
     panelled: ({ materials, wainscotHeight }, top) => [
         { outline: skirting(0.18, 0.025), material: 'walnut', on: 'all' },
         ...(wainscotHeight > 0.5

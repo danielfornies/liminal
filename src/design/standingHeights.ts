@@ -147,6 +147,11 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
     crossing: 26.2,
     labyrinthFloor: 26,
     stoneCrown: 27,
+    basilicaNave: 16.4,
+    domedCrossing: 13,
+    frescoGallery: 9.8,
+    rooflessChoir: 11.4,
+    fallenCrypt: 6.7,
     // celestial
     spireStair: 34.5,
     // catacombs

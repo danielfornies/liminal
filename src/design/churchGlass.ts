@@ -3,6 +3,7 @@ import type { ChunkInfo } from '../types/chunk';
 import type { Mood } from '../types/moods';
 import type { Side } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { type ChurchKind, churchKindOf } from './churchWings';
 import { wingRandom } from './moods';
 
 /** The glass of a church by the side of the room it is in. */
@@ -54,6 +55,9 @@ const roomGlazings: Partial<Record<ArchetypeId, Glazing>> = {
 const windowless: ReadonlySet<ArchetypeId> = new Set([
     'crypt',
     'burntChapel',
+    'fallenCrypt',
+    'rooflessChoir',
+    'frescoGallery',
     'passionHall',
     'terraceGarden',
     'lightSeam',
@@ -61,8 +65,15 @@ const windowless: ReadonlySet<ArchetypeId> = new Set([
 
 export const isWindowless = (info: ChunkInfo): boolean => windowless.has(info.record.archetype);
 
+/** How a wing of each kind that is no Gothic church is glazed, whatever its mood. */
+const wingGlazings: Partial<Record<ChurchKind, Partial<Record<Glazing, number>>>> = {
+    ruined: { grisaille: 4, starry: 1, crimson: 0.6 },
+    basilica: { gold: 1, grisaille: 2.5 },
+};
+
 /** The glass of a room's church windows: its own, or the one its stretch is filled with, as its mood has it. */
-export const churchGlassOf = (info: ChunkInfo): ChurchGlass =>
-    glazings[
-        roomGlazings[info.record.archetype] ?? wingRandom(info, 'churchGlass').weighted(glazingOdds(info.record.mood))
-    ];
+export const churchGlassOf = (info: ChunkInfo): ChurchGlass => {
+    const { archetype, finish, mood } = info.record;
+    const odds = wingGlazings[churchKindOf(finish)] ?? glazingOdds(mood);
+    return glazings[roomGlazings[archetype] ?? wingRandom(info, 'churchGlass').weighted(odds)];
+};

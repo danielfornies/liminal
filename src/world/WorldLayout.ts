@@ -14,6 +14,7 @@ import {
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { crossingAlong } from '../design/archetypes/recipes';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
+import { churchFinishFor, churchRooms } from '../design/churchWings';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
 import { bayConfig, landsEndOf, wayDownBy } from '../design/coastBays';
 import {
@@ -3186,7 +3187,10 @@ export class WorldLayout {
             const elevation = this.proceduralElevation(coordinates, zone);
             if (zone === 'sea' && this.previewsSeafront) return this.seaChunk(coordinates, elevation);
             const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
-            const finish = zone === 'sea' ? this.shoreFinish(coordinates) : this.wingFinish(coordinates, zone);
+            const finish =
+                zone === 'sea'
+                    ? this.shoreFinish(coordinates)
+                    : this.finishFor(coordinates, zone, overrides.archetype, this.wingFinish(coordinates, zone));
             return this.turnedRoom(coordinates, false, {
                 zone,
                 archetype: overrides.archetype,
@@ -3207,9 +3211,8 @@ export class WorldLayout {
         const elevation = this.proceduralElevation(coordinates, zone);
         if (zone === 'sea') return this.seaChunk(coordinates, elevation);
         const finish = planned?.finish ?? this.ruledFinish(coordinates, zone);
-        const finished = finish ? { finish } : {};
         if (this.isExit(coordinates))
-            return { zone, archetype: 'exitDoor', variant: 0, elevation, ...(planned ? finished : {}) };
+            return { zone, archetype: 'exitDoor', variant: 0, elevation, ...(planned && finish ? { finish } : {}) };
 
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
         const plan = this.journey;
@@ -3237,13 +3240,14 @@ export class WorldLayout {
                       wing,
                   )
                 : ruled);
+        const ownFinish = planned ? finish : this.finishFor(coordinates, zone, archetype, finish);
         const record: ChunkRecord = {
             zone,
             archetype,
             variant: planned?.variant ?? 0,
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
-            ...finished,
+            ...(ownFinish ? { finish: ownFinish } : {}),
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
             ...(dreamt && !this.plan ? { mingles: true as const } : {}),
             ...this.dreamtTurns(coordinates, dreamt),
@@ -3296,6 +3300,11 @@ export class WorldLayout {
         return stars && zone === 'hotel'
             ? hotelFinishOf(this.seed, coordinates, stars)
             : finishOf(this.seed, coordinates, zone);
+    }
+
+    /** The finish of a room in a wing done out in `finish`: the wing's, but for a room of the church in a wing it has no place in. */
+    private finishFor(coordinates: ChunkCoordinates, zone: ZoneId, room: ArchetypeId, finish: number): number {
+        return zone === 'cathedral' ? churchFinishFor(this.seed, coordinates, room, finish) : finish;
     }
 
     /**
@@ -3513,7 +3522,8 @@ export class WorldLayout {
         { mood, deadEnd = false }: { mood: Mood; deadEnd?: boolean },
     ) {
         const strangeness = chunkStrangeness(this.seed, coordinates);
-        const plausible = plausibleOdds(archetypeWeights(zone), strangeness);
+        const odds = plausibleOdds(archetypeWeights(zone), strangeness);
+        const plausible = zone === 'cathedral' ? churchRooms(this.seed, coordinates, odds) : odds;
         // The last room of a dead end is the rarest of the whole zone, whatever its wing keeps to.
         const kept = deadEnd ? plausible : quarterOdds(this.seed, coordinates, zone, plausible, mood);
         const below = this.liesBelowNeighbor(coordinates, elevation);

@@ -5,6 +5,7 @@ import type { StatueManner } from '../construction/props/statueManners';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { hash, SeededRandom } from '../shared/random';
 import type { ZoneId } from '../types/world';
+import { churchKindOf } from './churchWings';
 import type { ScanId } from './scans';
 
 /**
@@ -672,7 +673,21 @@ export const statueLooks = {
     },
 } as const satisfies Record<ZoneId, StatueLook>;
 
-export const statueLookOf = (context: ChunkContext): StatueLook => statueLooks[context.info.record.zone];
+/** A basilica's: the same hooded people as in the rest of the church, and winged ones, in white marble or in gold. */
+const basilicaStatues: StatueLook = {
+    stone: ['marbleStatuary', 'alabaster'],
+    metal: ['gold'],
+    plinth: ['basilicaMarble'],
+    cast: 'marbleStatuary',
+    manners: { robed: 2, winged: 2 },
+    poses: devout,
+    plinths: { moulded: 1 },
+};
+
+export const statueLookOf = (context: ChunkContext): StatueLook => {
+    const { zone, finish } = context.info.record;
+    return zone === 'cathedral' && churchKindOf(finish) === 'basilica' ? basilicaStatues : statueLooks[zone];
+};
 
 /** A stream for what the statue at the current frame's origin is given, apart from the room's own. */
 export const statueStream = (context: ChunkContext, purpose: string): SeededRandom => {

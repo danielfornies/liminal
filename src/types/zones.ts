@@ -203,6 +203,7 @@ export type WallLean = { shape: 'straight' | 'barrel' | 'pointed'; rise: number;
 
 export const wallOrders = [
     'classical',
+    'colossal',
     'panelled',
     'stepped',
     'fins',
@@ -228,6 +229,7 @@ export type WallTrim = (typeof wallTrims)[number];
  * How the walls of a zone's rooms are worked: in mouldings round every room, partitions included, and bay
  * by bay in a hall:
  * - `classical`: pilasters on bases under gilded capitals, a panelled dado and an entablature.
+ * - `colossal`: the same twice as large, with a round-headed window high in every bay over a panel of marble.
  * - `panelled`: timber panelling to the dado rail, a picture rail and a crown cornice.
  * - `stepped`: tall niches sunk in stepped reveals between broad plain piers, under a deep cavetto.
  * - `fins`: deep cast fins, a shadow gap along the foot and a downstand beam along the top.
@@ -302,8 +304,10 @@ export type ZoneMaterials = {
  */
 export type ZoneFinish = ZoneMaterials & {
     grade?: Pick<Atmosphere['grade'], 'tint' | 'shade'>;
-    /** For a zone that is another place altogether under each finish, as the sea's shores are: what else it changes. */
-    place?: Partial<Pick<ZoneDefinition, 'atmosphere' | 'ceilingHeight' | 'form' | 'footsteps' | 'soundscape'>>;
+    /** For a zone that is another place altogether under a finish, as the sea's shores and a church's basilica are: what else it changes. */
+    place?: Partial<
+        Pick<ZoneDefinition, 'atmosphere' | 'ceilingHeight' | 'form' | 'footsteps' | 'soundscape' | 'wainscotHeight'>
+    >;
 };
 
 export type ZoneDefinition = {

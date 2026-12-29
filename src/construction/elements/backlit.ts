@@ -72,7 +72,7 @@ export const drawBacklitPane = (
         ].map(([u, v]) => [u / scaleOf(options.glass)[0], v / scaleOf(options.glass)[1]]) as [Vec2, Vec2, Vec2, Vec2],
     );
     if (options.frame) {
-        const style = openingsOf(context.info.record.zone).style;
+        const style = openingsOf(context.info.record).style;
         const pane: FramedPane = { length, bottom, top, frame: options.frame, ceiling: context.headroom };
         windowSurrounds[style](mesh, pane);
         drawBeads(mesh, pane);
@@ -383,7 +383,7 @@ export const letDaylightIn = (
     const layout =
         options.layout ??
         random.weighted(options.layouts ?? { ribbon: 2, tall: 3, clerestory: 2, wall: 1, squares: 1.2 });
-    const frame = options.frame ?? random.pick(openingsOf(context.info.record.zone).frames);
+    const frame = options.frame ?? random.pick(openingsOf(context.info.record).frames);
     const style = { glass, frame, strength: options.strength };
     const notOpen = (side: Side) => context.info.edges[side].shape.kind !== 'open';
     const solid = options.sides

@@ -27,6 +27,7 @@ import type { Archetype, Descender } from './archetype';
 import { backyardArchetypes } from './backyards';
 import { balloonFieldArchetypes } from './balloonField';
 import { bareHouseArchetypes } from './bareHouses';
+import { basilicaArchetypes } from './basilica';
 import { bedroomArchetypes } from './bedroom';
 import { bellWellArchetypes } from './bellWell';
 import { betweenLandArchetypes } from './betweenLands';
@@ -44,6 +45,7 @@ import { canyonWayArchetypes } from './canyonWays';
 import { carTowerArchetypes } from './carTower';
 import { catacombsArchetypes } from './catacombs';
 import { cathedralArchetypes } from './cathedral';
+import { cathedralFallenArchetypes } from './cathedralFallen';
 import { caveArchetypes } from './cave';
 import { caveFallArchetypes } from './caveFalls';
 import { celestialArchetypes } from './celestial';
@@ -454,6 +456,8 @@ export const archetypes = dressed({
     ...hillEstateArchetypes,
     ...hotelFloorArchetypes,
     ...hotelWayArchetypes,
+    ...cathedralFallenArchetypes,
+    ...basilicaArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

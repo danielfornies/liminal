@@ -188,7 +188,13 @@ const addCurvedWall = (context: ChunkContext, gaps: readonly RoundRoomGap[], opt
     }
 };
 
-export type DomeOptions = { oculus?: number; material?: MaterialKey; rings?: number };
+export type DomeOptions = {
+    oculus?: number;
+    material?: MaterialKey;
+    rings?: number;
+    /** The material is one picture laid once over the whole dome, its middle at the crown. */
+    isPicture?: boolean;
+};
 
 /**
  * A dome seen from inside: springing from a circle of `radius` at `spring`, rising `rise` to a round
@@ -212,6 +218,11 @@ export const addDome = (
         const r = radius * Math.cos(phi);
         return [center[0] + Math.cos(theta) * r, spring + rise * Math.sin(phi), center[1] + Math.sin(theta) * r];
     };
+    const pictured = (ring: number, step: number): Vec2 => {
+        const reach = 0.5 * (1 - ((ring / rings) * top) / (Math.PI / 2));
+        const theta = (step / around) * Math.PI * 2;
+        return [0.5 + Math.cos(theta) * reach, 0.5 + Math.sin(theta) * reach];
+    };
     for (let ring = 0; ring < rings; ring++) {
         for (let step = 0; step < around; step++) {
             const corners: [Vec3, Vec3, Vec3, Vec3] = [
@@ -227,7 +238,19 @@ export const addDome = (
                 -(mz - center[1]) / radius ** 2,
             ];
             const length = Math.hypot(...inward) || 1;
-            context.mesh.quad(material, corners, [inward[0] / length, inward[1] / length, inward[2] / length]);
+            context.mesh.quad(
+                material,
+                corners,
+                [inward[0] / length, inward[1] / length, inward[2] / length],
+                options.isPicture
+                    ? [
+                          pictured(ring, step),
+                          pictured(ring, step + 1),
+                          pictured(ring + 1, step + 1),
+                          pictured(ring + 1, step),
+                      ]
+                    : undefined,
+            );
         }
     }
     if (oculus > 0 && options.collarTop !== undefined)

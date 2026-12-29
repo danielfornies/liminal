@@ -8,6 +8,7 @@ import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
+import { churchMoods } from './churchWings';
 import { dreamerConfig, favour, type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
 import { waveMannerOf } from './greatWave';
@@ -200,6 +201,8 @@ export const moodConfig = {
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
         serene: [
+            'basilicaNave',
+            'domedCrossing',
             'dewPond',
             'greenBowl',
             'lightSeam',
@@ -233,6 +236,7 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'frescoGallery',
             'skyAnchor',
             'kiteMeadow',
             'nestedHouses',
@@ -282,6 +286,8 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'frescoGallery',
+            'domedCrossing',
             'turfMaze',
             'earthRing',
             'flatOverTheDrop',
@@ -346,6 +352,8 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'basilicaNave',
+            'rooflessChoir',
             'slagRidges',
             'ashField',
             'cutField',
@@ -429,6 +437,8 @@ export const moodConfig = {
             'tapeHall',
         ],
         melancholy: [
+            'ruinedNave',
+            'rooflessChoir',
             'fallowHouse',
             'whereTheyHung',
             'sharedLoft',
@@ -475,6 +485,9 @@ export const moodConfig = {
             'tapeHall',
         ],
         eerie: [
+            'hallOfSaints',
+            'confessionals',
+            'rooflessChoir',
             'gardenInGarden',
             'deckOverTheDrop',
             'frontDoorWell',
@@ -536,6 +549,8 @@ export const moodConfig = {
             'rackMaze',
         ],
         creepy: [
+            'fallenCrypt',
+            'burntChapel',
             'cellarSteps',
             'storageCages',
             'cellarStair',
@@ -573,6 +588,7 @@ export const moodConfig = {
             'hallFreakShow',
         ],
         menacing: [
+            'fallenCrypt',
             'thousandMouths',
             'fallenWings',
             'brokenHalo',
@@ -739,11 +755,16 @@ export const moodConfig = {
 } as const;
 
 /**
- * The odds of each mood in a wing of `zone`, as strange as `strangeness`, at a dead end or not. A zone of
- * one mood, as home and hell on earth are, keeps it.
+ * The odds of each mood in a wing of `zone`, as strange as `strangeness`, at a dead end or not: the zone's `own`, or a
+ * wing's. A zone of one mood, as home and hell on earth are, keeps it.
  */
-const moodOdds = (zone: ZoneId, strangeness: number, deadEnd: boolean): Partial<Record<Mood, number>> => {
-    const odds = { ...moodConfig.zones[zone] };
+const moodOdds = (
+    zone: ZoneId,
+    strangeness: number,
+    deadEnd: boolean,
+    own: Partial<Record<Mood, number>> = moodConfig.zones[zone],
+): Partial<Record<Mood, number>> => {
+    const odds = { ...own };
     if (zone in homeZones || Object.keys(odds).length === 1) return odds;
 
     for (const [mood, lean = 0] of typedEntries(moodConfig.fraying))
@@ -753,9 +774,13 @@ const moodOdds = (zone: ZoneId, strangeness: number, deadEnd: boolean): Partial<
     return odds;
 };
 
-/** The odds of each mood in the wing of `zone` a chunk lies in: a hotel's lean with its stars (`hotelStars.ts`). */
+/**
+ * The odds of each mood in the wing of `zone` a chunk lies in: a hotel's lean with its stars (`hotelStars.ts`), and a
+ * church's are those of what has become of it (`churchWings.ts`).
+ */
 const wingMoodOdds = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean) => {
-    const odds = moodOdds(zone, wingOf(seed, coordinates).strangeness, deadEnd);
+    const own = zone === 'cathedral' ? churchMoods(seed, coordinates) : undefined;
+    const odds = moodOdds(zone, wingOf(seed, coordinates).strangeness, deadEnd, own);
     return zone === 'hotel' ? starredMoods(seed, coordinates, odds) : odds;
 };
 

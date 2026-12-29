@@ -2,6 +2,7 @@ import { hash, hashUnit } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
 import { voronoiCell } from '../world/zoneMap';
+import { churchFinishAt } from './churchWings';
 import { elevationConfig } from './elevation';
 import { hotelFinishOf } from './hotelStars';
 import { zones } from './zones';
@@ -10,12 +11,13 @@ import { zones } from './zones';
  * Which of its zone's finishes a new chunk is done out in: 0 for the zone's own materials, or one more than
  * the index of one of its `finishes`. A whole wing takes the same finish, the same wings that take one level
  * (see `elevation.ts`), so a change of carpet comes with a change of floor, as between two buildings. A hotel's
- * wing is done out by its stars (`hotelStars.ts`).
+ * wing is done out by its stars (`hotelStars.ts`), and a church's by what has become of it (`churchWings.ts`).
  */
 export const finishOf = (seed: number, { x, z }: ChunkCoordinates, zone: ZoneId): number => {
     const count = zones[zone].finishes?.length ?? 0;
     if (!count) return 0;
     if (zone === 'hotel') return hotelFinishOf(seed, { x, z });
+    if (zone === 'cathedral') return churchFinishAt(seed, { x, z });
 
     const { cell } = voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
     return Math.min(count, Math.floor(hashUnit(seed, 'finish', zone, cell.x, cell.z) * (count + 1)));

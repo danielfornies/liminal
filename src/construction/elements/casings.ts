@@ -171,13 +171,13 @@ const casings = {
  * the grand halls, pressed steel in the city, bare under a cast lintel in the concrete halls.
  */
 export const addDoorCasing = (context: ChunkContext, doorway: CasedDoorway): void => {
-    const look = openingsOf(context.info.record.zone);
+    const look = openingsOf(context.info.record);
     casings[look.style](pieceOn(context, doorway.side), look.casing, doorway);
 };
 
 /** How far the casing of `doorway` reaches past its jambs (`reach`) and above its head (`rise`), in metres. */
 export const casingExtent = (context: ChunkContext, doorway: CasedDoorway): { reach: number; rise: number } => {
-    const look = openingsOf(context.info.record.zone);
+    const look = openingsOf(context.info.record);
     const [start, end] = doorway.span;
     let [reach, rise] = [0, 0];
     casings[look.style](

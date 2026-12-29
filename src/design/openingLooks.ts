@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../materials/materialCatalog';
-import type { ZoneId } from '../types/world';
+import type { ChunkRecord, ZoneId } from '../types/world';
+import { churchKindOf } from './churchWings';
 
 /**
  * How a place frames what it opens through, the same round a doorway and round a window:
@@ -82,5 +83,9 @@ const openings = {
     hell: { style: 'reveal', casing: 'hellBasalt', frames: ['hellBasalt'] },
 } as const satisfies Record<ZoneId, OpeningLook>;
 
-/** How the zone `zone` frames its doorways and windows. */
-export const openingsOf = (zone: ZoneId): OpeningLook => openings[zone];
+/** A basilica's, which has nothing of the Gothic about it (`churchWings.ts`). */
+const basilicaOpenings: OpeningLook = { style: 'architrave', casing: 'basilicaMarble', frames: ['gold'] };
+
+/** How a room, as its record keeps it, frames its doorways and windows: as its zone does, or as its wing of the church. */
+export const openingsOf = ({ zone, finish }: Pick<ChunkRecord, 'zone' | 'finish'>): OpeningLook =>
+    zone === 'cathedral' && churchKindOf(finish) === 'basilica' ? basilicaOpenings : openings[zone];

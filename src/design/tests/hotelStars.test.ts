@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ChunkCoordinates } from '../../types/world';
 import { finishOf } from '../finishes';
-import { hotelStarConfig, hotelStars, pullOf, starsOfFinish, wingStars } from '../hotelStars';
+import { hotelStarConfig, hotelStars, starsOfFinish, wingStars } from '../hotelStars';
 import { sameWing, wingMood } from '../moods';
+import { pullOf } from '../wingStanding';
 import { zones } from '../zones';
 
 const around: ChunkCoordinates[] = Array.from({ length: 900 }, (_, index) => ({

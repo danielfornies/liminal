@@ -75,6 +75,11 @@ export const frescoes = ['procession', 'garden', 'heavens', 'peacocks'] as const
 export type Fresco = (typeof frescoes)[number];
 export const frescoCells = grid(2, 2);
 
+/** What the painted vaults of a basilica show, in the order they lie on their sheet. */
+export const ceilingPictures = ['ascent', 'gathering', 'descent', 'vacancy'] as const;
+export type CeilingPicture = (typeof ceilingPictures)[number];
+export const ceilingPictureCells = grid(2, 2);
+
 /** What the first people painted on rock, and the last. */
 export const rockPictures = ['hands', 'herd', 'hunt', 'signs'] as const;
 export type RockPicture = (typeof rockPictures)[number];

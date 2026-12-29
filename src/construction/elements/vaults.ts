@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
+import type { SheetCell } from '../../materials/wallSheets';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -388,6 +389,81 @@ export const addVaultLunettes = (
         }
 };
 
+/** Where the three rows of pictures lie round a painted vault, as shares of its half circle. */
+const pictureRows = [
+    [0.13, 0.35],
+    [0.385, 0.615],
+    [0.65, 0.87],
+] as const satisfies readonly Vec2[];
+
+/**
+ * Paintings laid on a barrel vault, three to a bay between gilt ribs and bands: one over either flank, its foot to the wall,
+ * and one along the crown. `picture` says what each shows, by its bay and its row (1 is the crown), or leaves it bare.
+ */
+export const addVaultPictures = (
+    context: ChunkContext,
+    axis: Axis,
+    surface: VaultSurface,
+    options: {
+        along: Vec2;
+        bays: number;
+        material: MaterialKey;
+        gilt: MaterialKey;
+        picture: (bay: number, row: number) => SheetCell | undefined;
+    },
+): void => {
+    const [start, end] = options.along;
+    const pitch = (end - start) / options.bays;
+    const steps = 8;
+    for (const [row, [from, to]] of pictureRows.entries()) {
+        for (const share of [from, to])
+            addLongitudinalBand(context, axis, surface, {
+                angle: share * Math.PI,
+                along: [start, end],
+                width: 0.2,
+                drop: 0.1,
+                material: options.gilt,
+            });
+        for (let bay = 0; bay < options.bays; bay++) {
+            const cell = options.picture(bay, row);
+            if (!cell) continue;
+
+            const [a0, a1] = [start + bay * pitch, start + (bay + 1) * pitch];
+            for (let step = 0; step < steps; step++) {
+                const shares = [step / steps, (step + 1) / steps];
+                const [low, high] = shares.map((share) => (from + (to - from) * share) * Math.PI);
+                // The far flank is climbed from its other edge, so both stand with their feet to the wall.
+                const [v0, v1] = shares.map((share) => {
+                    const up = row === 2 ? 1 - share : share;
+                    return cell.v[0] + (cell.v[1] - cell.v[0]) * up;
+                });
+                const at = (along: number, angle: number) =>
+                    surfacePoint(axis, surface, along, angle, surface.radius - 0.02);
+                const middle = (low + high) / 2;
+                context.mesh.quad(
+                    options.material,
+                    [at(a0, low), at(a1, low), at(a1, high), at(a0, high)],
+                    frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)),
+                    [
+                        [cell.u[0], v0],
+                        [cell.u[1], v0],
+                        [cell.u[1], v1],
+                        [cell.u[0], v1],
+                    ],
+                );
+            }
+        }
+    }
+    for (let bay = 0; bay <= options.bays; bay++)
+        addVaultRib(context, axis, {
+            ...surface,
+            along: start + bay * pitch,
+            width: 0.34,
+            drop: 0.16,
+            material: options.gilt,
+        });
+};
+
 export type GridOptions = { spacing: number; width: number; depth: number; material?: MaterialKey };
 
 /** Deep beams under the ceiling across `rect`, running along `axis` (or both ways, as coffers). */
@@ -448,6 +524,8 @@ export type CrossVaultOptions = {
     material: MaterialKey;
     /** The stone of the ribs: the transverse arches both ways and the groins across each bay. */
     rib: MaterialKey;
+    /** Where the vault has come down, so that neither it nor its ribs are drawn there. */
+    fallen?: (point: Vec2) => boolean;
     /** Bays across the chunk. The piers stand between them, so the chunk's edges run through the middle of bays. */
     bays?: number;
 };
@@ -470,7 +548,7 @@ const crossVaultHeight = (size: number, bays: number, spring: number) => {
 const addCrossVaultRibs = (
     context: ChunkContext,
     height: (x: number, z: number) => number,
-    options: Required<CrossVaultOptions>,
+    options: Omit<CrossVaultOptions, 'bays'> & { bays: number },
 ): void => {
     const { size, mesh } = context;
     const pitch = size / options.bays;
@@ -481,6 +559,8 @@ const addCrossVaultRibs = (
                 const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
                 return [x, height(x, z) - ribRadius * 0.6, z];
             });
+            if (options.fallen?.([(p[0] + q[0]) / 2, (p[2] + q[2]) / 2])) continue;
+
             mesh.tube(options.rib, p, q, ribRadius, 5);
         }
     };
@@ -507,7 +587,7 @@ const addCrossVaultRibs = (
  * A crypt's ceiling: groin vaults over a square grid of bays, each the crossing of two round barrel vaults,
  * with a rib along every line of piers and along every groin. The chunk's edges pass through the crowns of
  * bays, so the vaults run on unbroken into a neighbour built alike. Returns where the piers stand, which the
- * caller builds, and the height of the crowns.
+ * caller builds, and the height of the crowns. Where it is `fallen`, {@link addVaultBreak} closes the edge of the hole.
  */
 export const addCrossVaults = (context: ChunkContext, given: CrossVaultOptions): { piers: Vec2[]; crown: number } => {
     const { size } = context;
@@ -525,6 +605,8 @@ export const addCrossVaults = (context: ChunkContext, given: CrossVaultOptions):
     };
     for (let i = 0; i < cells; i++)
         for (let j = 0; j < cells; j++) {
+            if (options.fallen?.([(i + 0.5) * step, (j + 0.5) * step])) continue;
+
             const spots: Vec2[] = [
                 [i * step, j * step],
                 [(i + 1) * step, j * step],
@@ -538,6 +620,43 @@ export const addCrossVaults = (context: ChunkContext, given: CrossVaultOptions):
     addCrossVaultRibs(context, height, options);
     const lines = Array.from({ length: options.bays }, (_, index) => pitch / 2 + index * pitch);
     return { piers: lines.flatMap((x) => lines.map((z): Vec2 => [x, z])), crown: options.spring + pitch / 2 };
+};
+
+/** The broken edge of a crypt's vault round a hole in it: the thickness of the masonry, from the vault up to `top`. */
+export const addVaultBreak = (
+    context: ChunkContext,
+    { spring, bays = 3, fallen }: Pick<CrossVaultOptions, 'spring' | 'bays' | 'fallen'>,
+    top: number,
+    material: MaterialKey,
+): void => {
+    if (!fallen) return;
+
+    const { size, mesh } = context;
+    const height = crossVaultHeight(size, bays, spring);
+    const cells = bays * 8;
+    const step = size / cells;
+    const isFallen = (i: number, j: number) => fallen([(i + 0.5) * step, (j + 0.5) * step]);
+    const edge = ([x0, z0]: Vec2, [x1, z1]: Vec2, normal: Vec3) =>
+        mesh.quad(
+            material,
+            [
+                [x0, height(x0, z0), z0],
+                [x1, height(x1, z1), z1],
+                [x1, top, z1],
+                [x0, top, z0],
+            ],
+            normal,
+        );
+    for (let i = 0; i < cells; i++)
+        for (let j = 0; j < cells; j++) {
+            if (!isFallen(i, j)) continue;
+
+            const [x0, x1, z0, z1] = [i * step, (i + 1) * step, j * step, (j + 1) * step];
+            if (i === 0 || !isFallen(i - 1, j)) edge([x0, z0], [x0, z1], [1, 0, 0]);
+            if (i === cells - 1 || !isFallen(i + 1, j)) edge([x1, z0], [x1, z1], [-1, 0, 0]);
+            if (j === 0 || !isFallen(i, j - 1)) edge([x0, z0], [x1, z0], [0, 0, 1]);
+            if (j === cells - 1 || !isFallen(i, j + 1)) edge([x0, z1], [x1, z1], [0, 0, -1]);
+        }
 };
 
 /** The part of the line from `from` to `to`, as fractions of it, that lies inside the chunk. */
