@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, still running
+
+There is a new place, the mainframe. It applies to every dream, including the one you are in, where you have not been yet. A new dream has more of it: it also stands behind doors in the megastructure, and behind some of the fronts of the neon rain.
+
+- Somebody put in machines to run all this. The machines were never told that everyone has gone, and have carried on ordering more machines.
+- There is a maze of racks, taller than you, with thousands of small lights blinking on them. Most ways through it are blind. A few of the walls are glass, so you can see where you should have gone.
+- At the end of a blind way there may be a desk with its screen on. The chair is pushed back. It is waiting for you to type something, and there is nothing you can type.
+- One room has a wall of screens and rows of consoles, for watching everything from. One of the screens shows a corridor. Very occasionally, somebody is in it. In some rooms every screen shows the same thing.
+- The first machines have a hall to themselves, in cream and teak, with the tapes still winding back and forth. The printer has finished. Nobody has collected it.
+- You can ask for any of these by name in a custom dream. They are cold, so bring something.
+
 ## 29 December 2026, one star
 
 This applies to every dream, including the one you are in. If you have already stayed somewhere with one star, it has let itself go since.
