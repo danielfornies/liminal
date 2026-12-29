@@ -36,8 +36,8 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "-1,-6": {
     "archetype": "lionHall",
-    "fingerprint": "b8849fe87c098c0b",
-    "lights": 2,
+    "fingerprint": "b812c26016febf19",
+    "lights": 1,
     "triangles": 30473,
     "variant": 2,
     "zone": "palace",
@@ -76,8 +76,8 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "0,-5": {
     "archetype": "lionHall",
-    "fingerprint": "69f2f1beed5f5613",
-    "lights": 3,
+    "fingerprint": "fd62d34d3e4d77e1",
+    "lights": 4,
     "triangles": 4942,
     "variant": 2,
     "zone": "palace",

@@ -26,12 +26,15 @@ const hall = {
 /** The block it lies on: how high it stands over its steps, and how far it reaches past the lion. */
 const block = { height: 0.95, past: 0.14 } as const;
 
-/** The lamps on it, up in the dark, in metres from the middle of the lion's slab, where +z is the way it looks. */
+/**
+ * The lamps on it, up in the dark, in metres from the middle of the lion's slab, where +z is the way it looks. Each is aimed at a
+ * point halfway to the lion, for its spill, which hangs there, to leave no hot spot on the stone.
+ */
 const lamps = [
     // Ahead of it and a little to one side, for its face and its forepaws.
-    { from: [1.9, 3.4, 5.2], at: [-0.6, -0.5, -2], light: { spread: 0.2, color: 0xfff0d8, candela: 45 } },
+    { from: [1.9, 3.4, 5.2], at: [0.78, 1.65, 1.96], light: { spread: 0.2, color: 0xfff0d8, candela: 45 } },
     // Behind it and fainter, for the line of its back.
-    { from: [-2.4, 6.1, -4], at: [-0.2, 0.6, -0.4], light: { spread: 0.25, color: 0xd6e2f2, candela: 40 } },
+    { from: [-2.4, 6.1, -4], at: [-0.96, 2.8, -1.78], light: { spread: 0.25, color: 0xd6e2f2, candela: 40 } },
 ] as const satisfies readonly {
     from: Vec3;
     at: Vec3;
@@ -39,7 +42,7 @@ const lamps = [
 }[];
 
 /** The bare light over its forepaws that glints along the locks of its mane, which the lamps' soft light would leave flat. */
-const glint = { at: [0.4, 2.2, 2.4], color: 0xfff0d8, candela: 11 } as const satisfies {
+const glint = { at: [0.4, 2.2, 2.4], color: 0xfff0d8, candela: 7 } as const satisfies {
     at: Vec3;
     color: number;
     candela: number;
@@ -147,18 +150,24 @@ const lionHall: Archetype = {
                 1,
             );
         const placement = { position: middle, turns: frame.facingAlong(1), elevation: top, decay: 'whole' } as const;
-        context.withFrame(placement, () => {
-            for (const { from, at, light } of lamps)
-                if (isOurs(mesh.toChunk(at)))
-                    context.addFloodlight(from, at, {
-                        ...light,
-                        candela: light.candela * brighter,
-                        behavior: steadyLight,
-                        hooded: true,
-                    });
-            if (isOurs(mesh.toChunk(glint.at)))
-                context.addLight(glint.at, { color: glint.color, candela: glint.candela, behavior: steadyLight });
-        });
+        const inHall = (point: Vec3): Vec3 => {
+            let placed = point;
+            context.withFrame(placement, () => {
+                placed = mesh.toChunk(point);
+            });
+            return placed;
+        };
+        // Lit in chunk coordinates: a floodlight's spill goes astray in a turned frame.
+        for (const { from, at, light } of lamps)
+            if (isOurs(inHall(at)))
+                context.addFloodlight(inHall(from), inHall(at), {
+                    ...light,
+                    candela: light.candela * brighter,
+                    behavior: steadyLight,
+                    hooded: true,
+                });
+        const { at: overPaws, ...glow } = glint;
+        if (isOurs(inHall(overPaws))) context.addLight(inHall(overPaws), { ...glow, behavior: steadyLight });
         if (runsBack || runsUp) return;
 
         course(0.09, steps, steps + 0.16);
