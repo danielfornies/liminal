@@ -4,6 +4,7 @@ import {
     BRDF_GGX,
     Break,
     clamp,
+    cos,
     countTrailingZeros,
     cross,
     dot,
@@ -23,6 +24,7 @@ import {
     normalize,
     roughness,
     select,
+    sin,
     smoothstep,
     specularColorBlended,
     specularF90,
@@ -42,6 +44,7 @@ import { fanOpening } from './fan';
 import { lavaSwell } from './lava';
 import { namedLoop } from './namedLoop';
 import { nodeOf } from './nodeOf';
+import { cellHash } from './spaceNoise';
 import { glassPanes, throughWindow, windowOpen } from './stainedLight';
 import { wallsBetween } from './walls';
 import { worldToView } from './wetness';
@@ -526,6 +529,158 @@ const spotLava = (
         return result;
     })();
 
+/** How far past the walls of its room a candelabra's light is let, in metres, so that it lies on their faces and what hangs there. */
+export const lustreMargin = 0.12;
+
+/**
+ * The star that the arms of a candelabra cut out of its lamps: rays running out between their shadows, crossed by bright
+ * rings that bow outwards from ray to ray, so that they lie on a ceiling as the petals of a flower.
+ */
+const starFigure = (around: Node<'float'>, up: Node<'float'>, arms: Node<'float'>): Node<'vec3'> => {
+    const petal = abs(cos(around.mul(arms).mul(0.5))).toVar();
+    const rays = smoothstep(0.06, 0.4, petal);
+    const rings = cos(up.add(petal.mul(0.2)).mul(19)).toVar();
+    const bright = smoothstep(0.35, 0.95, rings).toVar();
+    // The rim of each ring runs to gold, where the light has grazed the gilt.
+    const rim = smoothstep(-0.2, 0.35, rings).sub(bright);
+    return vec3(0.28)
+        .add(vec3(2.6, 2.5, 2.3).mul(bright))
+        .add(vec3(0.9, 0.55, 0.16).mul(rim))
+        .mul(rays.mul(0.85).add(0.15));
+};
+
+/**
+ * The small rainbows that cut glass breaks lamps into, scattered row over row, each drawn out along a slant of its own,
+ * red at one end and violet at the other. The rows creep past one another and every fleck winks in its own time.
+ */
+const prismFigure = (
+    around: Node<'float'>,
+    up: Node<'float'>,
+    arms: Node<'float'>,
+    time: Node<'float'>,
+): Node<'vec3'> => {
+    const height = up.mul(22 / Math.PI).toVar();
+    const row = floor(height).toVar();
+    const count = max(4, floor(arms.mul(2).mul(cos(row.add(0.5).mul(Math.PI / 22))))).toVar();
+    const creep = time.mul(cellHash(vec3(row, 7, 3)).x.sub(0.5)).mul(0.05);
+    const along = around
+        .div(Math.PI * 2)
+        .add(1)
+        .mul(count)
+        .add(creep)
+        .toVar();
+    const chance = cellHash(vec3(row, floor(along).mod(count), 11)).toVar();
+    const slant = chance.x.mul(Math.PI).toVar();
+    const from = vec2(fract(along).sub(0.5), fract(height).sub(0.5)).sub(chance.yz.sub(0.5).mul(0.35)).toVar();
+    const lengthways = from.x
+        .mul(cos(slant))
+        .add(from.y.mul(sin(slant)))
+        .toVar();
+    const sideways = from.y
+        .mul(cos(slant))
+        .sub(from.x.mul(sin(slant)))
+        .mul(2.6);
+    // Red, green and blue land a little apart.
+    const apart = lengthways.sub(vec3(-0.13, 0, 0.13)).toVar();
+    const flecks = smoothstep(vec3(0.05), vec3(0.2), sqrt(apart.mul(apart).add(sideways.mul(sideways)))).oneMinus();
+    const wink = sin(time.mul(chance.y.add(0.35)).add(chance.z.mul(40)))
+        .mul(0.5)
+        .add(0.5);
+    return vec3(0.35).add(flecks.mul(wink.mul(9).add(3)).mul(step(0.25, chance.z)));
+};
+
+/** Lamps inside a globe of pierced gilt: stars of eight points row over row, a round hole between each two. */
+const laceFigure = (
+    around: Node<'float'>,
+    up: Node<'float'>,
+    arms: Node<'float'>,
+    range: Node<'float'>,
+): Node<'vec3'> => {
+    const height = up.mul(15 / Math.PI).toVar();
+    const row = floor(height).toVar();
+    const count = max(5, floor(arms.mul(cos(row.add(0.5).mul(Math.PI / 15))).add(0.5)));
+    const along = around
+        .div(Math.PI * 2)
+        .mul(count)
+        .add(row.mul(0.5));
+    const from = vec2(fract(along).sub(0.5), fract(height).sub(0.5)).toVar();
+    const blur = range.mul(0.004).add(0.02).toVar();
+    const lobes = cos(atan(from.y, from.x).mul(8)).mul(0.075).add(0.26);
+    const stars = smoothstep(blur.negate(), blur, length(from).sub(lobes)).oneMinus();
+    const eye = smoothstep(blur.negate(), blur, length(from).sub(0.07));
+    const between = smoothstep(blur.negate(), blur, length(vec2(abs(from.x).sub(0.5), from.y)).sub(0.1)).oneMinus();
+    return vec3(0.1).add(max(stars.mul(eye), between).mul(3.4));
+};
+
+/** The arcs of light that ring upon ring of candles lay over one another, broad and soft, breathing as the flames do. */
+const candleFigure = (
+    around: Node<'float'>,
+    up: Node<'float'>,
+    arms: Node<'float'>,
+    time: Node<'float'>,
+): Node<'vec3'> => {
+    const stir = sin(time.mul(1.3).add(around.mul(3))).mul(0.3);
+    const petal = cos(around.mul(arms)).mul(0.5).add(0.5).toVar();
+    const arcs = cos(up.mul(11).add(petal.mul(2.4)).add(stir))
+        .mul(0.5)
+        .add(0.5)
+        .toVar();
+    const lap = arcs.mul(petal.mul(0.7).add(0.3)).toVar();
+    return vec3(0.4).add(vec3(2.1, 1.75, 1.35).mul(lap.mul(lap)));
+};
+
+/**
+ * What a great candelabra throws on its room: its lamps burning at `apex.xyz`, out to `apex.w`, in the figure `figure.x`
+ * (`lustreFigures`), which comes round `figure.y` times, turned by `figure.z`, between the walls `within` (x0, z0, x1, z1).
+ */
+const spotLustre = (
+    shared: SharedUniforms,
+    apex: Node<'vec4'>,
+    figure: Node<'vec4'>,
+    within: Node<'vec4'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'vec3'> =>
+    Fn(() => {
+        const result = vec3(0).toVar();
+        const offset = position.sub(apex.xyz).toVar();
+        const rangeSquared = dot(offset, offset).toVar();
+        const reachSquared = apex.w.mul(apex.w).toVar();
+        const low = position.xz.sub(within.xy).add(lustreMargin).toVar();
+        const high = within.zw.sub(position.xz).add(lustreMargin).toVar();
+        const isWithin = min(min(low.x, low.y), min(high.x, high.y)).greaterThan(0);
+        const facing = dot(normal, offset.negate())
+            .mul(inverseSqrt(rangeSquared.add(1e-4)))
+            .toVar();
+        If(isWithin.and(rangeSquared.lessThan(reachSquared)).and(facing.greaterThan(0)), () => {
+            const window = rangeSquared.div(reachSquared).oneMinus().toVar();
+            // Its lamps burn metres apart, so close to it the light grows no brighter, and its own gilt takes none of its figure.
+            const level = facing
+                .mul(window)
+                .mul(window)
+                .mul(smoothstep(0.4, 2.2, sqrt(rangeSquared)))
+                .div(rangeSquared.add(4))
+                .toVar();
+            const around = atan(offset.z, offset.x).add(figure.z).toVar();
+            const up = atan(offset.y, length(offset.xz)).toVar();
+            const thrown = vec3(0).toVar();
+            If(figure.x.lessThan(0.5), () => {
+                thrown.assign(starFigure(around, up, figure.y));
+            })
+                .ElseIf(figure.x.lessThan(1.5), () => {
+                    thrown.assign(prismFigure(around, up, figure.y, shared.u_time));
+                })
+                .ElseIf(figure.x.lessThan(2.5), () => {
+                    thrown.assign(laceFigure(around, up, figure.y, sqrt(rangeSquared)));
+                })
+                .Else(() => {
+                    thrown.assign(candleFigure(around, up, figure.y, shared.u_time));
+                });
+            result.assign(thrown.mul(level).mul(spotReach(shared, apex.xyz, position, normal, 0.35, 40)));
+        });
+        return result;
+    })();
+
 /** What the spots near the player give a surface (see `SpotLights`), gathered by {@link gatherSpots}. */
 export type SpotLight = {
     /** Light every kind but the fans gives, to be added to the irradiance before the fans' shade. */
@@ -562,7 +717,7 @@ const spotsOver = (shared: SharedUniforms, position: Node<'vec2'>): Node<'uint'>
 /**
  * The light of the spots near the player on a surface at world `position` facing world `normal`
  * (`surfaceNormal` without its bumps), four vectors a spot as `SpotLights` packs them: the third holds its
- * colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, 5 window, 6 lava, below 0 off).
+ * colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, 5 window, 6 lava, 7 lustre, below 0 off).
  * `rainGloss` is how much rain has left the surface a mirror: the hooded lamps glint in it.
  */
 export const gatherSpots = (
@@ -615,6 +770,9 @@ export const gatherSpots = (
             })
             .ElseIf(light.w.lessThan(4.5), () => {
                 irradiance.addAssign(light.rgb.mul(spotFlood(shared, first, second, third, position, normal)));
+            })
+            .ElseIf(light.w.greaterThan(6.5), () => {
+                irradiance.addAssign(light.rgb.mul(spotLustre(shared, first, second, third, position, normal)));
             })
             .ElseIf(light.w.greaterThan(5.5), () => {
                 irradiance.addAssign(spotLava(shared, first, second.x, light.rgb, position, normal));

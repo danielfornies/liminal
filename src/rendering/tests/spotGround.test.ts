@@ -52,6 +52,11 @@ const reaches = ({ first, second, light, fourth }: PackedSpot, [x, y, z]: Vec3):
         }
         case spotKinds.flood:
             return beam([first.x, first.y, first.z], second.w, fourth.z > 0 ? Number.POSITIVE_INFINITY : fourth.x);
+        case spotKinds.lustre:
+            return (
+                Math.hypot(x - first.x, y - first.y, z - first.z) < first.w &&
+                Math.min(x - fourth.x, z - fourth.y, fourth.z - x, fourth.w - z) > -0.12
+            );
         default: {
             const out = (x - first.x) * second.x + (z - first.z) * second.y;
             const along = (x - first.x) * second.y - (z - first.z) * second.x - out * second.z;
@@ -87,6 +92,13 @@ const spotOf = (kind: keyof typeof spotKinds, random: SeededRandom): PackedSpot 
                 [x, y, z],
                 [...direction(random), random.range(8, 34)],
                 [random.range(0.2, 1), 0.2, random.chance(0.5) ? 0.05 : 0],
+            );
+        case 'lustre':
+            return packed(
+                kind,
+                [x, y, z, random.range(6, 18)],
+                [random.integer(0, 3), 12],
+                [x - random.range(1, 10), z - random.range(1, 10), x + random.range(1, 10), z + random.range(1, 10)],
             );
         case 'window':
             return packed(

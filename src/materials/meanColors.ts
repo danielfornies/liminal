@@ -150,6 +150,8 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     grandBlackMarbleFloor: '9c978d',
     grandSilkRose: 'bd8389',
     grandCeilingBlue: 'a8bccf',
+    grandFrescoSky: 'b1a397',
+    grandFrescoWalls: 'a08975',
     grandTapestry: '5a4433',
     grandTapestryBlue: '4f4a4a',
     hallAggregate: '8e8981',

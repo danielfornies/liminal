@@ -909,7 +909,8 @@ Over what hangs on them, walls are worked as their place would work them (`wallW
 - the infants' corridors have friezes of hands and paper dolls, and the fair under the roof one of a big top;
 - alleys, streets, megablocks, sewers, car parks, clubs and the abandoned park are sprayed with names, tags and
   stencils that spell nothing, and pasted with posters;
-- the cathedral, the catacombs and the palace keep old frescoes, flaking off their walls;
+- the cathedral, the catacombs and the palace keep old frescoes, flaking off their walls. The palace's great halls have whole ones,
+  a painted sky to a ceiling and two scenes for the walls (`textures/palaceFrescoTexture.ts`);
 - most indoor places now and then have a window of glass nobody sees clearly through, onto the light of another
   kind of room: a classroom behind the school's corridor, a club behind the night pools;
 - caves and hell have pictures painted on the rock itself (`paintedByHand` in `archetypes/cave.ts`).

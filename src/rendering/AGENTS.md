@@ -247,6 +247,7 @@ with `mirror` shows the room round the nearest mirror, seen from a point out in 
 
 - the reflected ray is followed to the walls of the room, taken as a box, and the view looked up there, so the
   room stands where it should in the glass as the eye moves;
+- it sees 32 m, to the far wall of the next room, or an archway in a dark room would mirror as bright sky;
 - one view is drawn every other frame, and only within 12 m of a mirror, under a millisecond, where a planar
   pass for each glass would draw the room a second time and could not bend;
 - the capture draws only the chunks round it, and its texture is drawn into before any shader binds it:
@@ -421,6 +422,11 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
 - **Lava**: a pool of lava lights the rock over it and round it in patches that drag along with the lava, hot where it wells
   up and a dull red where it has crusted over (`ChunkContext.addLavaLight`). The higher up a wall, the further out over
   the lava its light comes from. High over the pool the patches run together. No power failure puts it out.
+- **Lustres**: a great candelabra throws a figure over the walls, ceiling and floor of its room, worked out from the way each
+  surface lies from it, with no texture (`ChunkContext.addLustre`, `lustreFigures` in `types/lights.ts`): the `star` its arms
+  cut, the `prisms` of its glass, the `lace` of pierced gilt, or the lapping arcs of `candles`. It gives only the figure, so the room needs
+  lamps as well, and the fainter those are the clearer it reads. It stops at the walls of its room (`within`), since light that
+  passes over head height is not stopped by the map of the walls.
 - **Fans**: a ventilation fan with a lamp behind it glows between its turning blades
   (`construction/elements/fans.ts`, placed by `design/dressing.ts`). Their shadows sweep slowly round the
   floor, walls and ceiling in front, dimming the room's own light too, so they read even in a lit room. They

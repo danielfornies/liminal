@@ -1,9 +1,9 @@
 import type { Vector4 } from 'three';
-import { poolThrow, windowReach } from '../materials/nodes/spots';
+import { lustreMargin, poolThrow, windowReach } from '../materials/nodes/spots';
 import { spotGround } from '../materials/sharedUniforms';
 
 /** What each kind of spot is to the shader, in the last place of its light's vector (`nodes/spots.ts`). */
-export const spotKinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4, window: 5, lava: 6 } as const;
+export const spotKinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4, window: 5, lava: 6, lustre: 7 } as const;
 
 /** A spot as the shader reads it: see `SpotLights`. */
 export type PackedSpot = { first: Vector4; second: Vector4; light: Vector4; fourth: Vector4 };
@@ -78,6 +78,17 @@ const beforeWindow = (first: Vector4, second: Vector4): Footprint => {
     return { rect: [middleX, middleZ, middleX, middleZ], reach, reaches };
 };
 
+/** Within `reach` of a candelabra at `apex`, between the walls `within` of its room. */
+const roundLustre = ({ x: apexX, z: apexZ, w: reach }: Vector4, within: Vector4): Footprint => {
+    const { reaches: isNear } = nearRect([apexX, apexZ, apexX, apexZ], reach);
+    const { reaches: isWithin } = nearRect([within.x, within.y, within.z, within.w], lustreMargin);
+    return {
+        rect: [apexX, apexZ, apexX, apexZ],
+        reach,
+        reaches: (x, z) => isNear(x, z) && isWithin(x, z),
+    };
+};
+
 /** Where the light of `spot` may fall, seen from above: never less than where the shader lets it (`nodes/spots.ts`). */
 const footprintOf = ({ first, second, light, fourth }: PackedSpot): Footprint => {
     switch (light.w) {
@@ -113,6 +124,8 @@ const footprintOf = ({ first, second, light, fourth }: PackedSpot): Footprint =>
             return withinBeam([first.x, first.z], second, second.w, fourth.z > 0 ? undefined : fourth.x);
         case spotKinds.window:
             return beforeWindow(first, second);
+        case spotKinds.lustre:
+            return roundLustre(first, fourth);
         default:
             throw new Error(`No spot is of kind ${light.w}`);
     }

@@ -72,6 +72,7 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
     dormitory: 8.4,
     // palace
     mirrorGallery: 10.8,
+    crownOfLight: 13,
     // brutalist
     abyss: 12,
     tribune: 11.1,

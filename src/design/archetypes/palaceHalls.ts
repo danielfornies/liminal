@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addPlatform, stairsFootprint } from '../../construction/elements/platforms';
 import { addWallPanel } from '../../construction/elements/wallDecor';
+import { throwStar } from '../../construction/props/candelabraProps';
 import { addChandelier, addGiltChair } from '../../construction/props/grandProps';
 import {
     addBookStack,
@@ -250,6 +251,7 @@ const gildedRing: Archetype = {
                 );
         }
         addChandelier(context, middle, 2.1, 1.4);
+        throwStar(context, middle, 2.7, 1.4);
     },
 };
 

@@ -33,6 +33,14 @@ export const steadyLight = { kind: 'steady' } as const satisfies LightBehavior;
 export type Hang = { pivot: Vec3; length: number };
 
 /**
+ * The figures a great candelabra throws, in the order the shader numbers them (`nodes/spots.ts`): the `star` its arms cut
+ * out of bright lamps; the `prisms` its glass breaks them into, small rainbows that wander and wink; the `lace` of lamps
+ * inside pierced gilt; and the soft arcs of many `candles`, lapping over one another and never still.
+ */
+export const lustreFigures = ['star', 'prisms', 'lace', 'candles'] as const;
+export type LustreFigure = (typeof lustreFigures)[number];
+
+/**
  * Light thrown onto surfaces in a shape, as a point light cannot: the patch a beam lands in, the pool under
  * a hooded lamp, the light of lamps under water. Chunk coordinates while building, world ones once built.
  *
@@ -50,10 +58,25 @@ export type Hang = { pivot: Vec3; length: number };
  *   and the roof as they creep across it.
  * - `window`: day falling through a great window of coloured glass, throwing the shape of its lancets and the
  *   colours of its panes across the room. `level` is its irradiance where it lands.
+ * - `lustre`: a great candelabra whose lamps burn round `apex`, its own arms, glass or gilt cutting their light into a
+ *   {@link LustreFigure} over whatever stands round it within `reach` metres. The figure comes round `arms` times and
+ *   is turned by `turn`. It stays between the walls of its own room, `within`.
  * - `fan`: a lamp `depth` behind a ventilation fan of `radius` at `center`, shining along `axis` through
  *   its turning blades (turned by `phase`) for `reach` metres, so their shadows sweep the room.
  */
 export type Spot =
+    | {
+          kind: 'lustre';
+          apex: Vec3;
+          figure: LustreFigure;
+          arms: number;
+          turn: number;
+          reach: number;
+          within: Rect;
+          color: number;
+          candela: number;
+          behavior: LightBehavior;
+      }
     | {
           kind: 'shaft';
           rect: Rect;

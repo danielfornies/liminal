@@ -4,6 +4,7 @@ import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
 import { addFlight } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
+import { throwStar } from '../../construction/props/candelabraProps';
 import { addChandelier, addUrn } from '../../construction/props/grandProps';
 import { addStatue } from '../../construction/props/sculptureProps';
 import { rectAround } from '../../shared/rect';
@@ -147,7 +148,9 @@ const dressStair = (context: ChunkContext, frame: AxisFrame, [landingStart, land
                 addColumn(context, position, { style: 'round', radius: 0.4, material: 'marbleWhite' });
         }
     if (random.chance(0.35)) addArtwork(context, random, 'large');
-    addChandelier(context, frame.point((landingStart + landingEnd) / 2 - 0.5, middle), context.ceilingHeight - 5, 1.6);
+    const overLanding = frame.point((landingStart + landingEnd) / 2 - 0.5, middle);
+    addChandelier(context, overLanding, context.ceilingHeight - 5, 1.6);
+    throwStar(context, overLanding, context.ceilingHeight - 4.4, 1.6);
 };
 
 /**

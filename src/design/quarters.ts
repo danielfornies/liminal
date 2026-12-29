@@ -157,8 +157,17 @@ export const quarterConfig = {
             ['storageCages', 'launderette', 'landing', 'throughFlat'],
         ],
         palace: [
-            ['enfilade', 'stateApartments', 'throneHall', 'mirrorGallery', 'stateBedroom', 'grandStair'],
-            ['salon', 'musicSalon', 'library', 'portraitGallery', 'orangery'],
+            [
+                'enfilade',
+                'stateApartments',
+                'throneHall',
+                'mirrorGallery',
+                'stateBedroom',
+                'grandStair',
+                'crownOfLight',
+                'candlelitGallery',
+            ],
+            ['salon', 'musicSalon', 'library', 'portraitGallery', 'orangery', 'crystalFalls', 'laceRoom'],
             ['palaceKitchen', 'wallPassages', 'priestHoles', 'chapel'],
         ],
         spa: [

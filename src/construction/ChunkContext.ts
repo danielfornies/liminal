@@ -143,6 +143,12 @@ const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
                 ...spot,
                 apex: [spot.apex[0] + origin[0], spot.apex[1] + elevation, spot.apex[2] + origin[1]],
             };
+        case 'lustre':
+            return {
+                ...spot,
+                apex: liftPoint(spot.apex, origin, elevation),
+                within: offsetRect(spot.within, origin),
+            };
         case 'pool':
             return {
                 ...spot,
@@ -1644,6 +1650,30 @@ export class ChunkContext {
             axis: chunkAxis,
             ...options,
             candela: this.moodLit(options.candela),
+        });
+    }
+
+    /**
+     * The figure a great candelabra throws over its room from the middle of its lamps at `apex`, between the walls on the
+     * chunk's edges, or in the part of the room `within` them; see {@link Spot}. It throws no other light.
+     */
+    addLustre(
+        apex: Vec3,
+        light: Omit<Extract<Spot, { kind: 'lustre' }>, 'kind' | 'apex' | 'within'> & { within?: Rect },
+    ): void {
+        const room = this.betweenEdgeWalls();
+        const part = light.within ? this.mesh.toChunkRect(light.within) : room;
+        this.spots.push({
+            ...light,
+            kind: 'lustre',
+            apex: this.mesh.toChunk(apex),
+            within: {
+                x0: Math.max(room.x0, part.x0),
+                z0: Math.max(room.z0, part.z0),
+                x1: Math.min(room.x1, part.x1),
+                z1: Math.min(room.z1, part.z1),
+            },
+            candela: this.moodLit(light.candela),
         });
     }
 

@@ -80,6 +80,10 @@ export const ceilingPictures = ['ascent', 'gathering', 'descent', 'vacancy'] as 
 export type CeilingPicture = (typeof ceilingPictures)[number];
 export const ceilingPictureCells = grid(2, 2);
 
+/** The paintings of the palace's walls, each twice as wide as tall and whole to its gilt border. */
+export const palaceFrescoes = ['lampsAtDusk', 'supper'] as const;
+export const palaceFrescoCells = grid(1, 2);
+
 /** What the first people painted on rock, and the last. */
 export const rockPictures = ['hands', 'herd', 'hunt', 'signs'] as const;
 export type RockPicture = (typeof rockPictures)[number];

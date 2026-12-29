@@ -50,6 +50,7 @@ const sourceOf = (spot: Spot): Vec3 | undefined => {
     switch (spot.kind) {
         case 'cone':
         case 'flood':
+        case 'lustre':
             return spot.apex;
         case 'fan':
             return spot.center;

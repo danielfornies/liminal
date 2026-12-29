@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { paperCells } from '../../materials/wallSheets';
+import { paperCells, type SheetCell } from '../../materials/wallSheets';
 import { typedKeys } from '../../shared/objects';
 import type { SeededRandom } from '../../shared/random';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
@@ -22,6 +22,7 @@ import {
     picture,
     pictures,
     plate,
+    sheetCorners,
     sheetPiece,
     woods,
     writing,
@@ -30,12 +31,15 @@ import { fixtureLights } from './lighting';
 import { addPaintedDoor, doorwayOnWall, type PaintedDoorLook } from './paintedDoors';
 import { moreHangings } from './wallHangings';
 
+const wholeSheet: SheetCell = { u: [0, 1], v: [0, 1] };
+
 /**
  * A framed panel on the inner face of the edge wall at `side`, its texture stretched across it once;
  * none where something already hangs on that stretch of wall. Returns whether it went up.
  * @param span Metres along the wall.
  * @param heights Bottom and top, in metres above the floor.
  * @param door Makes it a door that shakes in its frame when tried, as a lift's does.
+ * @param cell The part of a sheet it shows, in place of the whole texture.
  */
 export const addWallPanel = (
     context: ChunkContext,
@@ -45,6 +49,7 @@ export const addWallPanel = (
     material: MaterialKey,
     frameMaterial: MaterialKey,
     door?: PaintedDoorLook,
+    cell: SheetCell = wholeSheet,
 ): boolean => {
     const [start, end] = span;
     const [bottom, top] = heights;
@@ -56,12 +61,7 @@ export const addWallPanel = (
             material,
             [point(start, bottom), point(end, bottom), point(end, top), point(start, top)],
             wallFaceNormal(side),
-            [
-                [0, 0],
-                [1, 0],
-                [1, 1],
-                [0, 1],
-            ],
+            sheetCorners(cell),
         );
     if (door) addPaintedDoor(context, doorwayOnWall(side, span, heights), door, drawFace);
     else drawFace();

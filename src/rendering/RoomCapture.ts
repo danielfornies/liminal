@@ -23,7 +23,7 @@ import type { ScenePass } from './ShaderWarmer';
 import { SmallerCopies } from './SmallerCopies';
 import { withoutSunShadows } from './sunShadows';
 
-/** How far a capture sees, in metres. */
+/** How far a capture sees, in metres, unless it is told otherwise. */
 const farMeters = 16;
 
 /** Whether `chunk` lies more than `chunks` chunks from `point` along either axis, by its middle. */
@@ -74,6 +74,7 @@ export class RoomCapture {
         private readonly texels: number,
         /** Layers the capture shows besides the default: floors, water, the sky and glowing air. */
         layers: readonly number[],
+        far = farMeters,
     ) {
         this.target = new CubeRenderTarget(texels, {
             type: HalfFloatType,
@@ -90,7 +91,7 @@ export class RoomCapture {
             renderer.clear();
         }
         renderer.setRenderTarget(null);
-        this.cubeCamera = new CubeCamera(0.05, farMeters, this.target);
+        this.cubeCamera = new CubeCamera(0.05, far, this.target);
         for (const layer of layers) this.cubeCamera.layers.enable(layer);
         this.view = this.emptyView();
         this.viewed.value = this.view.texture;

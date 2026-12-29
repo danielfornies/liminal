@@ -13,6 +13,7 @@ import {
     wovenTextileTexture,
 } from '../textures/grandTextures';
 import { ogeeDamaskTexture } from '../textures/hotelTextures';
+import { skyFrescoTexture, wallFrescoTexture } from '../textures/palaceFrescoTexture';
 import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
 import { boardFormedConcreteTexture, marbleTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -88,6 +89,8 @@ const textures = {
     ),
     grandSilkRose: recipe(() => damaskTexture({ seed: 8014, ground: hex('#b87a82'), ink: hex('#d9a8a8') })),
     grandCeilingBlue: recipe(() => plasterTexture({ seed: 8015, color: hex('#a8bcd0') })),
+    frescoSky: recipe(() => skyFrescoTexture(8050)),
+    frescoWalls: recipe(() => wallFrescoTexture(8051)),
     grandTapestry: recipe(() =>
         wovenTextileTexture({ seed: 8016, warp: hex('#6a2a2a'), weft: hex('#3a4a3a'), pattern: hex('#d0b060') }),
     ),
@@ -258,6 +261,10 @@ export const grandMaterials = {
         patches: { cover: 0.07, meters: 1.2, amount: 0.17 },
         repeatMeters: [4, 4],
     },
+    /** The sky painted on a palace's ceiling, one picture to a chunk. */
+    grandFrescoSky: { kind: 'standard', textures: textures.frescoSky, repeatMeters: [16, 16] },
+    /** The palace's wall paintings (`palaceFrescoCells`). */
+    grandFrescoWalls: { kind: 'standard', textures: textures.frescoWalls },
     grandTapestry: { kind: 'standard', textures: textures.grandTapestry, repeatMeters: [2, 3] },
     grandTapestryBlue: { kind: 'standard', textures: textures.grandTapestryBlue, repeatMeters: [2, 3] },
     hallAggregate: {

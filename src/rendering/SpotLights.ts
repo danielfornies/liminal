@@ -4,7 +4,7 @@ import { type SharedUniforms, spotCount, spotGround, vectorsOf } from '../materi
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
-import type { Spot } from '../types/lights';
+import { lustreFigures, type Spot } from '../types/lights';
 import type { SwingOf } from './FixtureLights';
 import { isBurning, type PackedSpot, spotKinds, squaresUnder } from './spotGround';
 import { swungPoint } from './weather/swing';
@@ -41,6 +41,8 @@ const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
             const [x, y, z] = spot.apex;
             return [x + spot.axis[0] * ahead, y + spot.axis[1] * ahead, z + spot.axis[2] * ahead];
         }
+        case 'lustre':
+            return spot.apex;
         case 'window': {
             const { base, facing, height } = spot.window;
             return [base[0] + facing[0] * 6, base[1] + height * 0.3, base[2] + facing[1] * 6];
@@ -210,6 +212,16 @@ export class SpotLights {
                 second.set(facing[0], facing[1], slant.along, slant.down);
                 fourth.set(...packWindow(spot.window));
                 color.setScalar(spot.level * this.shared.u_daylight.value * weight);
+                break;
+            }
+            case 'lustre': {
+                const { apex, within } = spot;
+                first.set(...apex, spot.reach);
+                second.set(lustreFigures.indexOf(spot.figure), spot.arms, spot.turn, 0);
+                fourth.set(within.x0, within.z0, within.x1, within.z1);
+                color
+                    .setHex(lightColor(spot.behavior, spot.color, seconds, seed))
+                    .multiplyScalar(spot.candela * lightLevel(spot.behavior, seconds, seed) * weight);
                 break;
             }
             case 'lava': {

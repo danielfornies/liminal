@@ -18,6 +18,7 @@ import {
     type PlanStyle,
     roomCentre,
 } from '../../construction/floorPlan';
+import { throwStar } from '../../construction/props/candelabraProps';
 import {
     addArmchair,
     addBanquette,
@@ -154,7 +155,7 @@ const mirrorGallery: Archetype = {
             bays: mirrorBays,
             springHeight: archSpring,
             material: 'marbleWhite',
-            finish: { lower: 'marbleWhite', upper: 'chrome', wainscotHeight: 0.9 },
+            finish: { lower: 'marbleWhite', upper: 'mirrorSilver', wainscotHeight: 0.9 },
             doorWidth: 1.6,
             doorHeight: 3.2,
         });
@@ -164,7 +165,15 @@ const mirrorGallery: Archetype = {
         for (const index of [1, 3, 5]) {
             const at = frame.point((index + 0.5) * bay, size / 2);
             const isLow = context.placement.claim(rectAround(at, 1.4));
-            addChandelier(context, at, isLow ? 0.75 : 2.5, 1.3);
+            const bottom = isLow ? 0.75 : 2.5;
+            addChandelier(context, at, bottom, 1.3);
+            throwStar(
+                context,
+                at,
+                bottom + 0.6,
+                1.3,
+                frame.rect([0, size], [mirrorHall.inset, size - mirrorHall.inset]),
+            );
             if (isLow) context.addCircleCollider(at, 1.25, { top: 2 });
         }
     },

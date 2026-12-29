@@ -12,6 +12,7 @@ import type { ScenePass } from './ShaderWarmer';
 /**
  * How the mirrors' room is seen. Only within `reachMeters` of a mirror is it seen at all, from `standOffMeters`
  * out from the nearest glass facing the eye, one of its six views every `framesPerView` frames. It is seen from a new place only once the nearest mirror wants it `moveMeters` from the old one.
+ * It sees `farMeters`, to the far wall of the next room: any less, and an archway in a dark room mirrors as bright sky.
  * Glass facing down is a mirrored ceiling from `overheadFrom` metres up, and the underside of something lower.
  */
 const mirrorProbeConfig = {
@@ -20,6 +21,7 @@ const mirrorProbeConfig = {
     moveMeters: 1,
     overheadFrom: 2,
     framesPerView: 2,
+    farMeters: 32,
 } as const;
 
 /** One triangle of a looking-glass, in world coordinates. */
@@ -56,7 +58,7 @@ export class MirrorProbe {
         layers: readonly number[],
         private readonly isMirror: (key: MaterialKey) => boolean,
     ) {
-        this.capture = new RoomCapture(renderer, shared, haze, texels, layers);
+        this.capture = new RoomCapture(renderer, shared, haze, texels, layers, mirrorProbeConfig.farMeters);
         // The shaders bind the capture as they compile, so it is set once, before any of them is.
         shared.u_mirrorMap.value = this.capture.target.texture;
     }
