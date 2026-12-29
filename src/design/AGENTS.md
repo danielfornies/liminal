@@ -567,9 +567,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **A way along the bottom.** A lit door on the bed of the deep comes out on the bed off another shore, a dozen rooms off or
   more and as deep as they went in, for whoever has walked down that far (`WorldLayout.otherShore`). It goes one way, and the
   climb to the beach is before them.
-- **The way in from the bottom.** Here and there on the bed stands an iron lock with its door open and a lamp over it, in the
+- **The way in from the bottom.** Here and there an iron lock is run into the bed, its door open and a lamp over it, in the
   colour its place has on the map (`seaHatch`). It shuts and drains round whoever steps in, its lamps fail for a moment, and
-  its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
+  its other door opens on a stair down into a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
   door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
   - The layout settles where a lock lets out as its chunk is saved, and keeps it (`save.locks`): beside a room under a roof
     that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can. Little is
@@ -582,6 +582,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
     shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
     round them is decided. A whole walk has up to about five.
+  - **Its other door is never seen from the sea.** The bed is heaped over the back of the lock (`bankOverLock`), so what lies
+    behind that door can only be under the ground, and from it the way leads down: at the dry end the lock is let into rock
+    about 4 m over the floor (`wayDown` in `archetypes/seaLocks.ts`). Keep both, or its two sides contradict each other.
   - Both ends are alike to the last bolt, since the crossing is made between them in the dark. **Change nothing inside one
     end alone** (`construction/props/lockProps.ts`).
 - **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives

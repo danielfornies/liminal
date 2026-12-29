@@ -1061,8 +1061,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     it.** Most of that is what grows there: meadows of stalks with glowing tips, one colour to a stretch (`growGlow`);
   - Now and then a door stands down there with the light on behind it (`seaDoor`). It comes out on a dry beach, of another
     kind of place where one is near enough (`setWayToShore`, `WorldLayout.otherShore`).
-  - Rarer still, an iron lock (`seaHatch` in `seaLocks.ts`), its door up the slope towards the shore, comes out in a pump room of
-    a place under a roof (`lockRoom`, laid only by the layout). Small lamps on stakes lead down to it, in the colour of the
+  - Rarer still, an iron lock (`seaHatch` in `seaLocks.ts`), its door up the slope towards the shore and the rest of it buried
+    under a bank, comes out high in the rock of a pump room, over a stair down to the floor, in a place under a roof
+    (`lockRoom`, laid only by the layout). Small lamps on stakes lead down to it, in the colour of the
     place it lets out into. See `design/AGENTS.md` § The sea.
   - Something black has come up through the drain of every lock and taken hold of it (`addGrowth` in `props/lockProps.ts`).
     **Inside, it grows alike at both ends**, since the one becomes the other in the dark; outside, each has its own.

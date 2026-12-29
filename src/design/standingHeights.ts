@@ -37,6 +37,7 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
     boilerRoom: 8,
     towelStore: 7.4,
     pumpHall: 5.4,
+    lockRoom: 7.8,
     // nightPools
     aquarium: 11,
     drownedStair: 10.5,

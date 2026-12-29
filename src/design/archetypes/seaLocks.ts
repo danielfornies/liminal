@@ -1,8 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addTubeLight } from '../../construction/elements/lighting';
+import type { FixtureState } from '../../construction/elements/lighting';
+import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
 import { addPuddle } from '../../construction/elements/puddles';
+import { type Landform, levelUnder, shapeGround } from '../../construction/elements/relief';
+import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addCeilingPipe } from '../../construction/props/basementProps';
-import { addGuideLights, addSeaLock, lockSize } from '../../construction/props/lockProps';
+import { addGuideLights, addRockRound, addSeaLock, lockSize } from '../../construction/props/lockProps';
+import { addBoulder, addHungLamp } from '../../construction/props/rockProps';
 import {
     addFuseCabinet,
     addPumpUnit,
@@ -11,9 +15,13 @@ import {
     addServiceDrum,
 } from '../../construction/props/serviceProps';
 import { outFrom } from '../../construction/terrain';
+import { boundsOf } from '../../shared/geometry';
+import { smoothstep } from '../../shared/math';
+import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { bankOverLock } from '../seaLock';
 import type { Archetype } from './archetype';
 import { againstWall } from './bathRecipes';
 import { fixtureState, footprintOf } from './recipes';
@@ -40,56 +48,156 @@ const shorewards = (context: ChunkContext): QuarterTurns => {
     return turns.reduce((best, each) => (each.nears > best.nears ? each : best)).turn;
 };
 
-/** A lock on the bed with its door standing open up the slope, a lamp over it in the colour its place has on the map. */
+/**
+ * The bed heaped over the back of a lock at `position` whose way in faces `ahead`, uneven where nobody has to walk over the lock
+ * itself.
+ */
+const bankOver = (context: ChunkContext, position: Vec2, [x, z]: Readonly<Vec2>): Landform => {
+    const seed = hash(context.info.worldSeed, context.info.coordinates.x, context.info.coordinates.z, 'lock bank');
+    return (point) => {
+        const [dx, dz] = [point[0] - position[0], point[1] - position[1]];
+        const at: Vec2 = [dx * z - dz * x, dx * x + dz * z];
+        const lump = 1 + valueNoise(point[0] * 0.7, point[1] * 0.7, seed) * 0.22 * smoothstep(1.8, 3, Math.abs(at[0]));
+        return bankOverLock(at) * lump;
+    };
+};
+
+/**
+ * A lock run into the bed: its back and the door it lets out by are buried under a bank, and its way in stands clear and open up
+ * the slope, a lamp over it in the colour its place has on the map.
+ */
 const seaHatch: Archetype = {
     zone: 'sea',
     label: 'The lock',
     weight: 1.7,
-    relief: 0.6,
+    relief: 0,
     holdsOddities: false,
     offshore: { deep: [52, 236], shelf: [50, 84] },
     build: (context) => {
         const { random, size, placement } = context;
-        // Its way in faces whoever comes down from the shore, as nearly as it may on the square. It stands down the slope
-        // from the middle of the room, so its door comes out level and the bed is banked up under the rest of it.
+        // Its way in faces whoever comes down from the shore, as nearly as it may on the square. It stands in the middle of
+        // the room, for the bank behind it to have run out by the border.
         const turns = shorewards(context);
         const [x, z] = facing[turns];
-        const [back, aside] = [random.range(2.2, 2.7), random.range(-1.8, 1.8)];
-        const position: Vec2 = [size / 2 - x * back + z * aside, size / 2 - z * back + x * aside];
+        const [back, aside] = [random.range(-0.2, 0.2), random.range(-0.7, 0.7)];
+        const position: Vec2 = [size / 2 - x * back + z * aside, size / 2 - z * back - x * aside];
         const footprint = footprintOf({ position, turns }, lockSize);
-        context.flatten(expandRect(footprint, 0.8));
+        shapeGround(context, [levelUnder(context, footprint), bankOver(context, position, facing[turns])], [0.2, 1.4]);
         placement.claim(expandRect(footprint, 1.8));
-        addSeaLock(
-            context,
-            { position, turns, elevation: context.groundHeight(position) + 0.03 },
-            'sea',
-            context.info.letsInto,
-        );
+        addSeaLock(context, { position, turns, elevation: 0.03 }, 'sea', context.info.letsInto);
         // Up the slope from its door, as far as the room goes.
         const ahead = (metres: number, across: number): Vec2 => [
             position[0] + x * metres + z * across,
             position[1] + z * metres - x * across,
         ];
+        // Rocks lie where the bank lets go of the iron.
+        for (const flank of [-1, 1])
+            for (const metres of [0.6, 1.2, 1.7])
+                addBoulder(
+                    context,
+                    ahead(metres + random.range(-0.25, 0.25), flank * random.range(2.5, 3)),
+                    random.range(0.28, 0.55),
+                    'seaRock',
+                );
         const side = random.pick([-1, 1]);
         addGuideLights(
             context,
-            [3.4, 5.7, 8, 10.2].map((metres) => ahead(metres, side * (1.05 + random.range(-0.12, 0.12)))),
+            [3.4, 5.4, 7.4].map((metres) => ahead(metres, side * (1.05 + random.range(-0.12, 0.12)))),
             context.info.letsInto,
         );
-        context.addSight(position, 2.4, 'wondrous');
+        context.addSight(ahead(2.4, 0), 2.4, 'wondrous');
     },
 };
 
 /** Quarter turns that face the dry door of a lock towards a side of the room. */
 const dryDoorTo = { n: 0, w: 1, s: 2, e: 3 } as const satisfies Record<Side, QuarterTurns>;
 
+/** The side of the chunk a lock's dry door faces, by its quarter turns. */
+const frontOf = ['n', 'w', 's', 'e'] as const satisfies readonly Side[];
+
 const inward = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] } as const satisfies Record<Side, Readonly<Vec2>>;
 
-/** The pumps that keep a lock dry, along the walls either side of it, with their pipes run to it overhead. */
-const addPumps = (context: ChunkContext, lock: Vec2, walls: readonly Side[]): void => {
+/**
+ * The way down from a lock's dry door: how far the lock lies over the floor of the room, the landing before its door, and the
+ * stair. In metres.
+ */
+const wayDown = { climbs: 3.96, landing: [1.7, 1.5], width: 1.7, tread: 0.28 } as const;
+
+/** How high the lock room stands, and how far out from the middle of its lock the rock round it is cut. */
+const [roomHeight, rockFace] = [7.8, 1.95];
+
+/** A point `across` the way out of the lock and `ahead` along it, both from the middle of the lock. */
+type FromLock = (across: number, ahead: number) => Vec2;
+
+/** The rock the lock is let into, over so much of the room `across` and `back` from the lock, and nothing of it to be walked round but its sides. */
+const addRock = (
+    context: ChunkContext,
+    lock: { position: Vec2; turns: QuarterTurns },
+    from: FromLock,
+    { across: [left, right], back }: { across: Vec2; back: number },
+): void => {
+    const { climbs } = wayDown;
+    const [half, end] = [lockSize[0] / 2, lockSize[1] / 2];
+    const rect = (x: Vec2, ahead: Vec2) => boundsOf([from(x[0], ahead[0]), from(x[1], ahead[1])]);
+    const whole = rect([left, right], [-back, rockFace]);
+    context.placement.reserve(whole);
+    context.addBoxCollider(whole, { top: climbs - 0.02 });
+    context.addWallCollider(rect([left, -half], [-back, rockFace]));
+    context.addWallCollider(rect([half, right], [-back, rockFace]));
+    if (back > end + 0.05) context.addWallCollider(rect([-half, half], [-back, -end]));
+    // The room's own walls close its sides and its back wherever they stand against it.
+    const inset = expandRect(whole, -0.02);
+    context.mesh.box(
+        'abyssRock',
+        [inset.x0, 0, inset.z0],
+        [inset.x1, context.ceilingHeight, inset.z1],
+        ['top', 'bottom', frontOf[lock.turns]],
+    );
+    addRockRound(
+        context,
+        { ...lock, elevation: climbs },
+        { x: [left, right], y: [-climbs, context.ceilingHeight - climbs] },
+    );
+};
+
+/** The landing before the lock's door, and the stair from it down to the floor, both railed and wet. */
+const addWayDown = (context: ChunkContext, from: FromLock, inwards: Readonly<Vec2>): void => {
+    const { climbs, landing, width, tread } = wayDown;
+    const [half, long] = landing;
+    const end = lockSize[1] / 2 + long;
+    const guard = { style: 'railing', material: 'sootyIron' } as const;
+    const outline = [from(-half, rockFace - 0.3), from(half, rockFace - 0.3), from(half, end), from(-half, end)];
+    addSlab(context, outline, climbs, { thickness: climbs, material: 'grimeConcrete', guard: false });
+    for (const side of [-1, 1]) {
+        addEdgeGuard(context, from(side * half, rockFace), from(side * half, end), climbs, guard);
+        addEdgeGuard(context, from(side * half, end), from((side * width) / 2, end), climbs, guard);
+    }
+    const run = flightLength(climbs, tread);
+    addFlight(context, {
+        start: from(0, end + run),
+        heading: Math.atan2(inwards[1], inwards[0]),
+        width,
+        from: 0,
+        to: climbs,
+        tread,
+        material: 'grimeConcrete',
+        left: guard,
+        right: guard,
+        finish: { form: 'nosed', trim: 'sootyIron' },
+    });
+    addPuddle(context, from(0.1, lockSize[1] / 2 + 0.75), [0.7, 0.5], { height: climbs + 0.006 });
+    for (const [ahead, wide] of [
+        [0.55, 0.62],
+        [1.75, 0.38],
+    ])
+        addPuddle(context, from(0, end + run + ahead), [wide, wide * context.random.range(0.7, 0.9)]);
+};
+
+/** The pumps that keep a lock dry, along the walls either side of the way down, with their pipes run into the rock overhead. */
+const addPumps = (context: ChunkContext, walls: readonly Side[], outwards: number, rockAt: number): void => {
     const { random, size } = context;
     for (const side of walls)
-        for (const offset of [-2.2, 0.4])
+        for (const offset of [-0.3, 2.3])
             againstWall(
                 context,
                 side,
@@ -98,15 +206,17 @@ const addPumps = (context: ChunkContext, lock: Vec2, walls: readonly Side[]): vo
                     addPumpUnit(context, at);
                     const isAcross = side === 'w' || side === 'e';
                     const from: Vec2 = [Math.min(size - 0.5, Math.max(0.5, at.position[0])), at.position[1]];
-                    const to: Vec2 = isAcross ? [lock[0], from[1]] : [from[0], lock[1]];
-                    if (Math.hypot(to[0] - from[0], to[1] - from[1]) > 1.5)
-                        addCeilingPipe(context, from, to, { drop: 0.24, radius: 0.09, material: 'metalRust' });
+                    const to: Vec2 = isAcross ? [from[0], rockAt] : [rockAt, from[1]];
+                    addCeilingPipe(context, from, to, { drop: 0.24, radius: 0.09, material: 'metalRust' });
                 },
-                { stand: 0.6, offset: offset + random.range(-0.2, 0.2) },
+                { stand: 0.6, offset: outwards * (offset + random.range(-0.2, 0.2)) },
             );
 };
 
-/** A room with nothing in it but the lock, the pumps that keep it dry, and the water that comes out with whoever does. */
+/**
+ * The room under a lock: rock from floor to ceiling with an iron door high in it, the stair down from there, the pumps that keep it
+ * dry, and the water that comes out with whoever does.
+ */
 const lockRoom: Archetype = {
     zone: 'service',
     label: 'The lock room',
@@ -115,41 +225,48 @@ const lockRoom: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size, placement, info } = context;
-        context.raiseCeiling(3.9);
+        context.raiseCeiling(roomHeight);
         const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
         const [faces = 's'] = open;
-        const back = open.length === 1 ? 2.2 : 0;
         const [x, z] = inward[faces];
-        const position: Vec2 = [size / 2 + x * back, size / 2 + z * back];
+        // With one way out the rock closes the whole of the far side. Where there are more, they lead round it.
+        const isEnd = open.length <= 1;
+        const deep = size / 2 - (isEnd ? 2.75 : 3.6);
+        const position: Vec2 = [size / 2 + x * deep, size / 2 + z * deep];
         const turns = dryDoorTo[faces];
-        const footprint = footprintOf({ position, turns }, lockSize);
-        placement.claim(expandRect(footprint, 1.2));
-        // The way out of it, and the wet it leaves behind on the floor.
-        const ahead = (metres: number): Vec2 => [position[0] - x * metres, position[1] - z * metres];
-        placement.reserve(rectAround(ahead(4), 1.3));
-        addSeaLock(context, { position, turns }, 'land');
-        for (const [metres, wide] of [
-            [3.1, 0.8],
-            [4.5, 0.55],
-            [6, 0.34],
-        ])
-            addPuddle(context, ahead(metres), [wide, wide * random.range(0.7, 0.9)]);
+        const from: FromLock = (across, ahead) => [
+            position[0] - x * ahead - z * across,
+            position[1] - z * ahead + x * across,
+        ];
+        const wide = isEnd ? size / 2 : 2.7;
+        addRock(context, { position, turns }, from, { across: [-wide, wide], back: isEnd ? 2.75 : 2.5 });
+        addWayDown(context, from, inward[faces]);
+        placement.reserve(rectAround(from(0, 11), 1.3));
+        addSeaLock(context, { position, turns, elevation: wayDown.climbs }, 'land');
 
+        const outwards = -(x + z);
         const beside = sides.filter((side) => (side === 'n' || side === 's') !== (faces === 'n' || faces === 's'));
-        addPumps(context, position, beside);
+        const rock = from(0, rockFace - 0.1);
+        addPumps(context, beside, outwards, x ? rock[0] : rock[1]);
         againstWall(context, random.pick(beside), [0.9, 0.5], (at) => addFuseCabinet(context, at), {
             stand: 0.2,
-            offset: 4,
+            offset: outwards * 4,
         });
         againstWall(context, faces, [1.2, 0.2], (at) => addSafetySigns(context, at, 2), { stand: 0, offset: 2.6 });
-        againstWall(context, random.pick(beside), [2, 0.6], (at) => addServiceBench(context, at), { offset: -4.6 });
+        againstWall(context, random.pick(beside), [2, 0.6], (at) => addServiceBench(context, at), {
+            offset: outwards * 5.8,
+        });
         for (let drum = random.integer(1, 3); drum > 0; drum--)
             againstWall(context, random.pick(beside), [0.7, 0.7], (at) => addServiceDrum(context, at), {
-                offset: random.range(-6, 6),
+                offset: outwards * random.range(-2, 6.5),
             });
-        const axis = faces === 'n' || faces === 's' ? 'x' : 'z';
-        for (const at of [ahead(4.4), ahead(-4.4)])
-            addTubeLight(context, at, axis, fixtureState(random, { flickering: 0.3, dead: 0.08 }));
+        // One over the door that never fails, and the rest hung low over the floor, where they are of some use.
+        const hang = (at: Vec2, height: number, state: FixtureState) =>
+            addHungLamp(context, [at[0], height, at[1]], state, context.ceilingHeight - height);
+        hang(from(0.5, 3.5), wayDown.climbs + 2.35, 'lit');
+        for (const side of [-1, 1])
+            hang(from(side * 4.6, 6.4), 3.3, fixtureState(random, { flickering: 0.3, dead: 0.08 }));
+        hang(from(0, 9.6), 3.4, 'lit');
     },
 };
 
