@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, further in
+
+This applies to every dream, where you have not been yet. The aisles that run on from room to room need a new dream, as they take some laying.
+
+- The mainframe goes further than was let on. There is a tower of racks with no top to it, round a trunk of cable as thick as a tree. Everything is plugged into this. It has not been labelled.
+- There is a chasm with machines for walls, going down past any floor there could be. It is crossed by one narrow bridge. Somebody has to go down and change the ones at the bottom.
+- Some halls of racks no longer end where the room does. The rows go on into the next, and the next, in line, with a light over every aisle, until the haze has them.
+- There is a small red room where the machine keeps what it knows, on slabs of glass, like books. Shelves of it go dark and come back. Somebody has started taking the slabs out, and has laid them on the floor in order, and has stopped. It would be polite not to say why.
+- You can get under the floor. You will not be able to stand up.
+- Rather a lot of the mainframe was stairs. It is now mostly mainframe.
+
 ## 29 December 2026, high church and low
 
 This applies to every dream, including the one you are in, where you have not been yet. The parts of the cathedral you know stay as you left them.
