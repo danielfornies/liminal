@@ -1575,9 +1575,12 @@ uneasy moment that may or may not come: every walk out of a swamp has it, once (
 `world/LurkingWolf.ts`).
 
 - **The hole is pitch dark**, though it stands under the open sky (`rendering/AGENTS.md` § Weather). Nothing in it is heard.
-- **Look in from outside, and two eyes open** (`looksIn`): straight in under the bank, from within a few metres. Someone upright
-  right before the hole sees nothing until they crouch.
-- **It looks back** for a second or two, its growl beginning (`wakes`).
+- **From a few steps off it is only a dark hole.** Come right up to it and face it, or begin to creep in, and two eyes catch
+  fire (`looksIn`): straight in under the bank, from as near as the bank lets anyone come upright, or nearer.
+- **It looks back**, its eyes flaring and dying down to a steady burn (`eyesKindled`). It growls from the moment they open, louder
+  and louder, and creeps on towards them for a few seconds (`wakes`). Whoever backs away has it come at once.
+- **In the dark its eyes loom** larger, further apart and brighter than they are (`looms`), or they would be two specks from there. They
+  come down to their own size as the rest of it comes into the light.
 - **It comes**, on its belly as far as the mouth, and on its feet from there, faster than anyone runs (`comes`). No stare stops
   it. Out of its reach, it is back in its hole once nobody sees it.
 - **It leaps, and all goes dark.** A bough breaks. They come round on the ground before the hole, hurt, with the wolf dead

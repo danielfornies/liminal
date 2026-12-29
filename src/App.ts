@@ -993,10 +993,11 @@ export class App {
                     prepare: () => figure.prepare(stone),
                     show: () => figure.show(stone),
                     hide: () => figure.hide(),
-                    pose: ({ standing, pose, burning, lids }) =>
-                        figure.pose(standing, pose, { burning, lids, isSeen: true, eye: this.camera.position }),
+                    pose: ({ standing, pose, ...eyes }) =>
+                        figure.pose(standing, pose, { ...eyes, isSeen: true, eye: this.camera.position }),
                 },
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
+                readyVoice: () => this.audio.readyBeast('wolf'),
                 growl: (from) => {
                     if (!from) {
                         this.audio.growl(undefined);
@@ -2754,9 +2755,9 @@ export class App {
         else this.use();
     }
 
-    /** Whether the prompt says to crouch: a low ceiling ahead, and no other `action` to take. */
+    /** Whether the prompt says to crouch: a low ceiling ahead, no other `action` to take, and nothing looking out from under it. */
     private offersCrouch(action: Action | undefined): boolean {
-        return !action && this.player.facesLowCeiling && this.canUse && !this.repose;
+        return !action && this.player.facesLowCeiling && this.canUse && !this.repose && !this.lurkingWolf.isAwake;
     }
 
     /** Shows what E would do; once settled in a rest for a while, nothing, to leave the view alone. */

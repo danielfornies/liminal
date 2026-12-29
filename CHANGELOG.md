@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, look closer
+
+This applies to every dream, including the one you are in, unless you have already been through its tunnel.
+
+- From a few steps away, the hole at the end of the swamp is only a hole. You will have to go right up to it.
+- Something in there has been taught to light its eyes properly. It growls while it does it, and louder afterwards. It used to lose its voice on the first try.
+- It takes a moment before it comes. This is for your benefit. Stepping back is taken as an answer.
+- You are no longer advised to crouch while it is looking at you.
+
 ## 29 December 2026, heavy going
 
 This applies to every dream, including the one you are in, but for the first line, which applies to places you have not been.
