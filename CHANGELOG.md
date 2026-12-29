@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, mind the gap
+
+There is a new place, the metro. This applies to dreams begun from now on. It was not there when the dream you are in was dug.
+
+- There are tunnels under the city now, long round ones of iron rings, with a track down the middle. They bend slowly, so that you never see from one station to the next. You are not supposed to walk in them. Nobody will stop you.
+- The stations are lit and swept, and the adverts have faded to nothing in particular. The next train is not shown.
+- There are doors in the sides of the tunnels, each with a lamp over it. Behind them are ticket halls, rooms of relays still clicking over some decision, and shelters full of bunks. Somebody has kept a fire in.
+- The way up is by escalators that have stopped, or by a stair wound round inside an iron shaft. In the street, look for two white globes. In a few places the way out is under the sea.
+- Some of the lines were given up, and then lived in. It is dark there, and what light there is grows on things. The people have gone. The barricades face the way you are going.
+
 ## 29 December 2026, underneath
 
 This applies to every dream, including the locks you have already been through.
