@@ -120,6 +120,8 @@ export const addClippedBush = (
 export const addBamboo = (context: ChunkContext, placement: PropPlacement, height: number): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        // Each length weighs in the room what a closed one as fine as the detail does.
+        const weight = (4 * mesh.segments(5, 4)) / mesh.detail;
         for (let culm = random.integer(2, 4); culm > 0; culm--) {
             const [x, z] = [random.range(-0.22, 0.22), random.range(-0.22, 0.22)];
             const tall = height * random.range(0.75, 1);
@@ -135,7 +137,11 @@ export const addBamboo = (context: ChunkContext, placement: PropPlacement, heigh
                 const [low, high] = [joint / joints, (joint + 1) / joints];
                 const narrow = thick * (1 - low * 0.55);
                 // Each length a little waisted from the last, so the joints ring it.
-                mesh.taperedTube('bambooCulm', at(low), at(high), [narrow, narrow * 0.86], 5);
+                mesh.weighing(weight, () =>
+                    mesh.withoutRefinement(() =>
+                        mesh.taperedTube('bambooCulm', at(low), at(high), [narrow, narrow * 0.86], 5, true),
+                    ),
+                );
                 if (joint < 2) continue;
 
                 addRosette(context, 'bambooLeaf', at(high), {

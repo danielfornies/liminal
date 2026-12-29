@@ -138,6 +138,8 @@ needs, since each one costs on every pixel it covers:
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
 | `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
+| `castShadow` | `false` throws none, and `'near'` only near the player, for leaves by the thousand |
+| `unmirrored` | Left out of the floor's mirror, being too small and low to show there |
 
 An emissive material that is `afar` lays its texture across the sky by where one looks, not by where the
 surface stands: `skyAfar`, the painted sky seen over a garden through a window. It has no parallax, so it needs

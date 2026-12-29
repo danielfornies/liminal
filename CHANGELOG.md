@@ -12,6 +12,13 @@ There is a new place, the metro. This applies to dreams begun from now on. It wa
 - The way up is by escalators that have stopped, or by a stair wound round inside an iron shaft. In the street, look for two white globes. In a few places the way out is under the sea.
 - Some of the lines were given up, and then lived in. It is dark there, and what light there is grows on things. The people have gone. The barricades face the way you are going.
 
+## 29 December 2026, let go
+
+This applies to every dream, including the gardens you have already been through.
+
+- The Japanese gardens and the glasshouses are lighter on your machine. The leaves further off no longer throw shadows, and the bamboo has been thinned where nobody looks. Nobody has told the leaves near you.
+- If a computer loses hold of the picture, the dream no longer stands still for ever. You are put back at the card, which says what happened, in case somebody asks. The dream is where you left it.
+
 ## 29 December 2026, on request
 
 This applies to every dream, including the one you are in. Somebody wrote in.
