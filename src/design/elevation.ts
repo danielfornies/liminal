@@ -3,7 +3,7 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
-import { journeyEditionOf, keepsLevels, laysFactories, worldKey } from './journey';
+import { type JourneyEdition, journeyEditionOf, keepsLevels, laysFactories, laysLongAisles, worldKey } from './journey';
 import { formedLand, type LandForm, landFormOf, landKey, layLandForm } from './landForm';
 import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
 import type { FamilyId } from './worldConfig';
@@ -26,6 +26,8 @@ export type LevelProfile = {
     steady?: true;
     follow?: number;
     wing?: number;
+    /** The worlds that `wing` holds in, by their edition: every one, left out. The rest lay wings of the usual size. */
+    wingIn?: (edition: JourneyEdition) => boolean;
     shelvesOf?: ZoneId;
 };
 
@@ -137,8 +139,8 @@ export const elevationConfig = {
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
         /** The megastructure has no top: it climbs storey over storey, and its wings stagger wildly. */
         megastructure: { perChunk: 4.5, limit: 36, jitter: 0.6 },
-        /** The machines stand floor on floor, a stair up from one to the next now and then. */
-        mainframe: { perChunk: 1.5, limit: 13.5, jitter: 0.3 },
+        /** The machines stand floor on floor, each wide enough for a hall that runs on out of sight. */
+        mainframe: { perChunk: 1.5, limit: 13.5, jitter: 0.3, wing: 7, wingIn: laysLongAisles },
         furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
         forest: { perChunk: 0, limit: 0, jitter: 0 },
         sea: { perChunk: 0, limit: 0, jitter: 0 },
@@ -395,7 +397,9 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
     if (isOpenFloor(zone) && keepsLevels(journeyEditionOf(seed))) return openFloorLevel(seed, coordinates, zone);
-    const { wing, follow = 0, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
+    const profile: LevelProfile = elevationConfig.profiles[zone];
+    const { follow = 0, shelvesOf } = profile;
+    const wing = profile.wingIn?.(journeyEditionOf(seed)) === false ? undefined : profile.wing;
     // A hall standing in a fair, or a factory in a yard, stands on the land there, at one level from end to end. A
     // glasshouse shares the shelves of the garden it stands in instead, and a building the level of its street.
     for (const precincts of shelvesOf ? [] : precinctsHolding(zone, journeyEditionOf(seed))) {

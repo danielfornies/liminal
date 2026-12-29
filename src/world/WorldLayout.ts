@@ -68,7 +68,6 @@ import { highWaterConfig, highWaterOf, keepsakeOf, sawTheWave, takesHighWater } 
 import { climbsAsStreet, estateEdgeOdds, hillEstateConfig } from '../design/hillEstate';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
 import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
-
 import {
     bandHeading,
     comesToGround,
@@ -96,6 +95,7 @@ import {
 } from '../design/journey';
 import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { type LandForm, seaLevelOf } from '../design/landForm';
+import { isOneHall } from '../design/longAisles';
 import { metOdds } from '../design/meetings';
 import {
     bayMood,
@@ -4540,7 +4540,7 @@ export class WorldLayout {
         // A room that climbs to its neighbour never turns its back on it, where the zones meet at all: its
         // stair leads somewhere. Nor does a dead end wall itself off halfway; and on the band, walls across
         // the way on are rarer, so there are many ways forward.
-        const run = this.hotelRunEdge([a, b], random);
+        const run = this.runEdge([a, b], random);
         if (run && !(run.kind === 'wall' && (crossing.raised || inDeadEnd))) return run;
 
         const rules =
@@ -4558,9 +4558,15 @@ export class WorldLayout {
         return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
     }
 
-    /** An edge within a run of a hotel's corridors or lobbies (`design/hotelRuns.ts`), or undefined for any other. */
-    private hotelRunEdge(chunks: [ChunkCoordinates, ChunkCoordinates], random: SeededRandom): EdgeShape | undefined {
-        if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel' || this.isExit(chunk))) return undefined;
+    /**
+     * An edge within a run of a hotel's corridors or lobbies (`design/hotelRuns.ts`), or within a hall of the mainframe
+     * (`design/longAisles.ts`), or undefined for any other.
+     */
+    private runEdge(chunks: [ChunkCoordinates, ChunkCoordinates], random: SeededRandom): EdgeShape | undefined {
+        if (chunks.some((chunk) => this.isExit(chunk))) return undefined;
+        if (chunks.every((chunk) => this.chunk(chunk).zone === 'mainframe'))
+            return isOneHall(this.seed, chunks) ? { kind: 'open' } : undefined;
+        if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel')) return undefined;
 
         const way = hotelRunWay(this.seed, chunks);
         if (!way) return undefined;

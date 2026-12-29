@@ -138,6 +138,7 @@ export const moodConfig = {
         caveCrawlway: 'creepy',
         cableDucts: 'creepy',
         officeCableCrawl: 'creepy',
+        underFloor: 'creepy',
         ductWarren: 'creepy',
         drainRuns: 'creepy',
         stormPipes: 'creepy',
@@ -284,6 +285,7 @@ export const moodConfig = {
             'clubMirrorRoom',
             'dreamSteps',
             'lightsOutBaths',
+            'rackTower',
         ],
         curious: [
             'frescoGallery',
@@ -390,6 +392,8 @@ export const moodConfig = {
             'clerestoryConcourse',
             'overpass',
             'playingField',
+            'longAisles',
+            'rackTower',
         ],
         lonely: [
             'whereARideStood',
@@ -435,6 +439,7 @@ export const moodConfig = {
             'parkDodgems',
             'hallDodgems',
             'tapeHall',
+            'longAisles',
         ],
         melancholy: [
             'ruinedNave',
@@ -483,6 +488,7 @@ export const moodConfig = {
             'checkouts',
             'sacristy',
             'tapeHall',
+            'memoryRoom',
         ],
         eerie: [
             'hallOfSaints',
@@ -547,6 +553,7 @@ export const moodConfig = {
             'scorchedHillside',
             'monitorWall',
             'rackMaze',
+            'memoryRoom',
         ],
         creepy: [
             'fallenCrypt',
@@ -628,6 +635,7 @@ export const moodConfig = {
             'hallWheel',
             'hallHelterSkelter',
             'rackMaze',
+            'rackChasm',
         ],
     } satisfies Record<Mood, readonly ArchetypeId[]> as Record<Mood, readonly ArchetypeId[]>,
     traits: {

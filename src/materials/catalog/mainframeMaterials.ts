@@ -111,6 +111,10 @@ export const mainframeMaterials = {
     rackWhite: glow('#e9f4ff', 1.5),
     /** The incandescent lamps of the first machines, behind orange caps. */
     panelLamp: glow('#ff7f1f', 1.7),
+    /** What a slab of memory shines with while it holds something, and what it is once it does not. */
+    memoryRed: glow('#ff0a00', 0.26),
+    memoryEmber: glow('#ff2400', 0.34),
+    memoryGlass: plain('#2b2f35', 0.1, 0.2),
     /** Sixteen pictures of what screens show, four by four: see `screenPictures` in `props/mainframeProps.ts`. */
     screenPictures: {
         kind: 'emissive',

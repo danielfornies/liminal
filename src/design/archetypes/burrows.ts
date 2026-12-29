@@ -884,6 +884,85 @@ const cableDucts: Archetype = {
     ),
 };
 
+/** Slots cut through the floor overhead, and the light of the aisles above falling through them in stripes. */
+const lightThroughFloor = (context: ChunkContext, layout: BurrowLayout): void => {
+    const { mesh, random } = context;
+    const y = layout.shape.spring - 0.004;
+    for (const approach of layout.approaches)
+        for (const { at } of alongPassage(approach, 1.7, 0.1)) {
+            if (random.chance(0.15)) continue;
+
+            for (let slot = 0; slot < 5; slot++) {
+                const [x, z] = [at[0] - 0.2 + slot * 0.09, at[1]];
+                mesh.level('coolantGlow', { x0: x, z0: z - 0.2, x1: x + 0.04, z1: z + 0.2 }, y, 'down');
+            }
+            context.addLight([at[0], y - 0.2, at[1]], { color: 0x5fd0ff, candela: 3.2, behavior: steadyLight });
+        }
+};
+
+/** Small lamps along both walls of a crawl, at the height of a hand: whatever they belong to is behind the panels. */
+const lampsInTheWalls = (context: ChunkContext, layout: BurrowLayout): void => {
+    const { mesh, random } = context;
+    for (const { passage, axis } of layout.approaches) {
+        const [start, end] = axis === 'x' ? [passage.x0, passage.x1] : [passage.z0, passage.z1];
+        const [left, right] = axis === 'x' ? [passage.z0, passage.z1] : [passage.x0, passage.x1];
+        for (const [wall, out] of [
+            [left, 1],
+            [right, -1],
+        ])
+            for (let along = start + 0.2; along < end - 0.2; along += 0.16) {
+                if (random.chance(0.5)) continue;
+
+                const material = random.pick(['rackGreen', 'rackGreen', 'rackBlue', 'rackAmber'] as const);
+                const animation: LightBehavior = random.pick(crawlLamps);
+                const [y, face] = [random.pick([0.42, 0.5, 0.58]), wall + out * 0.006];
+                const corner = (a: number, up: number): Vec3 => (axis === 'x' ? [a, up, face] : [face, up, a]);
+                mesh.quad(
+                    { material, animation },
+                    [
+                        corner(along, y),
+                        corner(along + 0.03, y),
+                        corner(along + 0.03, y + 0.02),
+                        corner(along, y + 0.02),
+                    ],
+                    axis === 'x' ? [0, 0, out] : [out, 0, 0],
+                );
+            }
+    }
+};
+
+/** The few ways those lamps burn, so that all of them are a few rows of paint. */
+const crawlLamps: readonly LightBehavior[] = [
+    steadyLight,
+    { kind: 'blink', periodSeconds: 1.1, duty: 0.4 },
+    { kind: 'blink', periodSeconds: 2.3, duty: 0.6, phase: 0.4 },
+];
+
+/**
+ * The crawl under the floor of the machine halls: too low to stand in, cable upon cable along it, and the light of the
+ * aisles overhead coming down through the slots. Whoever laid the last of the cable left in a hurry, or did not leave.
+ */
+const underFloor: Archetype = {
+    zone: 'mainframe',
+    label: 'Under the floor',
+    weight: 1,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [1.1, 1.4], roof: 'flat', spring: [1.25, 1.36], hallHeight: 3.8 }),
+        (context) => zoneFinish(context, { passage: 'framePanel', roof: 'serverBlack', basin: 'raisedFloor' }),
+        (context, layout) => {
+            for (let run = 0; run < 3; run++) cableRuns(context, layout);
+            lightThroughFloor(context, layout);
+            lampsInTheWalls(context, layout);
+            dressChamber(context, layout, { kinds: { drum: 3, dropped: 2 } });
+            hallBulb(context, layout, layout.chamber, { flickering: 0.4, dead: 0.2 }, 'coldLight');
+        },
+    ),
+};
+
+/** The crawl of a place newer than the rest, kept apart so that it can go last (`stairSeatOf` in `index.ts`). */
+export const mainframeBurrows = { underFloor } satisfies Record<string, Archetype>;
+
 export const burrowArchetypes = {
     floodedCulverts,
     drownedPassage,

@@ -135,6 +135,11 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
     slabGallery: 32,
     flatOverTheDrop: 44,
     greatPendulum: 44,
+    // mainframe
+    rackTower: 44,
+    rackChasm: 42,
+    longAisles: 8.6,
+    memoryRoom: 7.6,
     // furnitureStore
     childrensDepartment: 7.6,
     lampForest: 7.4,

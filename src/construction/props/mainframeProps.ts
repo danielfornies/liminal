@@ -634,3 +634,175 @@ export const strewCards = (context: ChunkContext, [x, z]: Vec2, reach: number, c
         );
     }
 };
+
+/** How tall a tier of a cliff or a tower of machines is, foot to foot. */
+export const tierHeight = 2.62;
+
+/** One bay of machines too far off or too high to be told one by one: a panel, and a line of lamps to each shelf of it. */
+const drawFarBay = (mesh: MeshBatcher, random: SeededRandom, [x, y]: Vec2, wide: number, shelves: number): void => {
+    const high = (tierHeight - 0.32) / shelves;
+    patch(
+        mesh,
+        random.chance(0.6) ? 'metalPaint' : 'metalDark',
+        1,
+        0,
+        [x + 0.03, y],
+        [x + wide - 0.03, y + tierHeight - 0.32],
+        0.02,
+    );
+    for (let shelf = 0; shelf < shelves; shelf++) {
+        const foot = y + shelf * high;
+        patch(mesh, 'serverBlack', 1, 0, [x + 0.06, foot + 0.03], [x + wide - 0.06, foot + high - 0.03], 0.024);
+        if (random.chance(0.18)) continue;
+
+        const color = random.weighted({ rackGreen: 4, rackBlue: 3, rackAmber: 1.4, rackWhite: 0.8, rackRed: 0.25 });
+        const [from, long] = [x + 0.09 + random.range(0, wide * 0.4), random.range(0.05, wide * 0.4)];
+        patch(
+            mesh,
+            lampOf(random, color, 0.45),
+            1,
+            0,
+            [from, foot + high * 0.42],
+            [from + long, foot + high * 0.42 + 0.035],
+            0.03,
+        );
+    }
+};
+
+/**
+ * A cliff of machines facing +z, `length` across along x, its middle at the placement: tier over tier from the first of
+ * `heights` to the second, a ledge and a thread of blue along the foot of every fourth.
+ */
+export const addRackCliff = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    [bottom, top]: Vec2,
+): void =>
+    context.withFrame({ ...placement, elevation: 0, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const bays = Math.max(1, Math.round(length / 0.8));
+        const wide = length / bays;
+        const tiers = Math.floor((top - bottom) / tierHeight);
+        for (let tier = 0; tier < tiers; tier++) {
+            const y = bottom + tier * tierHeight;
+            mesh.box('metalDark', [-length / 2, y - 0.14, 0], [length / 2, y - 0.04, 0.16], ['n']);
+            if (tier % 4 === 0) patch(mesh, 'coolantGlow', 1, 0.16, [-length / 2, y - 0.11], [length / 2, y - 0.075]);
+            // What is far from any floor is only ever seen small.
+            const shelves = Math.abs(y) < 16 ? 5 : 3;
+            for (let bay = 0; bay < bays; bay++) {
+                if (random.chance(0.05)) continue;
+
+                drawFarBay(mesh, random, [-length / 2 + bay * wide, y], wide, shelves);
+            }
+        }
+    });
+
+/** A tier of racks over the ones on the floor, their foot at the placement's elevation, a face on either side. */
+export const addUpperRack = (context: ChunkContext, placement: PropPlacement, width: number): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const deep = rackSize.depth / 2;
+        mesh.box('serverBlack', [-width / 2, -0.32, -deep], [width / 2, tierHeight - 0.32, deep], ['bottom']);
+        for (const turns of [0, 2] as const)
+            context.withFrame({ position: [0, 0], turns }, () => {
+                mesh.withFrame({ position: [0, deep], turns: 0 }, () =>
+                    drawFarBay(mesh, random, [-width / 2, 0], width, 5),
+                );
+            });
+    });
+
+/** The trunk everything is joined to: a core of light the whole height of a tower, and cables as thick as a leg wound up it. */
+export const addCableTrunk = (context: ChunkContext, [x, z]: Vec2, height: number): void =>
+    context.withFrame({ position: [x, z], turns: 0, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        mesh.cylinder('metalDark', [0, 0], 1.05, [0, 0.5], { segments: 20 });
+        mesh.cylinder('serverBlack', [0, 0], 0.86, [0.5, 1.1], { segments: 20 });
+        mesh.tube('coolantGlow', [0, 1.1, 0], [0, height, 0], 0.13, 8);
+        const [cables, pieces] = [11, 9];
+        for (let cable = 0; cable < cables; cable++) {
+            const [start, twist] = [(cable / cables) * Math.PI * 2, random.range(0.5, 1.3)];
+            const thick = random.range(0.05, 0.12);
+            const material = random.pick(['cable', 'cable', 'cable', 'toyBlue', 'plasticRed'] as const);
+            const at = (piece: number): Vec3 => {
+                const up = piece / pieces;
+                const [angle, reach] = [start + up * twist * Math.PI, 0.62 - Math.sin(up * Math.PI) * 0.22];
+                return [Math.cos(angle) * reach, 1.05 + up * (height - 1.05), Math.sin(angle) * reach];
+            };
+            for (let piece = 0; piece < pieces; piece++) mesh.tube(material, at(piece), at(piece + 1), thick, 6);
+        }
+        for (let lamp = 0; lamp < 24; lamp++) {
+            const angle = (lamp / 24) * Math.PI * 2;
+            mesh.orientedBox(
+                lampOf(random, random.pick(['rackGreen', 'rackAmber', 'rackBlue'] as const)),
+                [Math.sin(angle) * 0.865, 0.8, Math.cos(angle) * 0.865],
+                [0.06, 0.03, 0.01],
+                [0, angle, 0],
+            );
+        }
+        context.addEmitter('serverRack', [0, 1.4, 0]);
+        context.addCircleCollider([0, 0], 1.08);
+    });
+
+/** How the slabs of a memory go out: shelf after shelf, each dark for a while and then lit again, as if thought better of. */
+const forgetting = Array.from(
+    { length: 6 },
+    (_, shelf): LightBehavior => ({ kind: 'blink', periodSeconds: 38, duty: 0.72, phase: shelf / 6 }),
+);
+
+/** How a wall of memory is shelved: slabs of glass standing on end, side by side. */
+const memoryShelf = { foot: 0.3, high: 0.34, pitch: 0.42, slab: 0.075 } as const;
+
+/**
+ * A wall of memory facing +z, `length` across: slabs of clear glass on their shelves like books, floor to `top`, a red
+ * light in every one that still holds something. Some are drawn halfway out, and those are dark.
+ */
+export const addMemoryWall = (context: ChunkContext, placement: PropPlacement, length: number, top: number): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const { foot, high, pitch, slab } = memoryShelf;
+        const shelves = Math.floor((top - foot - 0.2) / pitch);
+        const count = Math.floor((length - 0.2) / slab);
+        for (let shelf = 0; shelf <= shelves; shelf++)
+            mesh.box(
+                'metalDark',
+                [-length / 2, foot + shelf * pitch - 0.05, 0],
+                [length / 2, foot + shelf * pitch - 0.02, 0.1],
+                ['n'],
+            );
+        for (let shelf = 0; shelf < shelves; shelf++) {
+            const y = foot + shelf * pitch;
+            const material = random.pick(['memoryRed', 'memoryRed', 'memoryEmber'] as const);
+            const lit: SlotInput = { material, animation: forgetting[random.integer(0, forgetting.length - 1)] };
+            for (let index = 0; index < count; index++) {
+                const x = -length / 2 + 0.1 + index * slab;
+                if (random.chance(shelf < 5 ? 0.09 : 0.02)) {
+                    const out = random.range(0.1, 0.24);
+                    mesh.box('memoryGlass', [x + 0.012, y, 0], [x + slab - 0.012, y + high, out], ['n']);
+                    continue;
+                }
+                patch(
+                    mesh,
+                    random.chance(0.06) ? 'serverBlack' : lit,
+                    1,
+                    0,
+                    [x + 0.012, y],
+                    [x + slab - 0.012, y + high],
+                    0.05,
+                );
+            }
+        }
+    });
+
+/** Slabs of memory laid out on the floor in a row, dark, in the order somebody took them down. */
+export const layMemoryOut = (context: ChunkContext, placement: PropPlacement, count: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (let index = 0; index < count; index++)
+            mesh.orientedBox(
+                'memoryGlass',
+                [(index - (count - 1) / 2) * 0.16, 0.026, random.range(-0.015, 0.015)],
+                [0.1, 0.05, 0.34],
+                [0, random.range(-0.05, 0.05), 0],
+            );
+    });

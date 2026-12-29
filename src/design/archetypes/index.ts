@@ -38,7 +38,7 @@ import { boringMachineArchetypes } from './boringMachine';
 import { brokenHaloArchetypes } from './brokenHalo';
 import { brutalistArchetypes } from './brutalist';
 import { buriedChurchArchetypes } from './buriedChurch';
-import { burrowArchetypes } from './burrows';
+import { burrowArchetypes, mainframeBurrows } from './burrows';
 import { canyonArchetypes } from './canyon';
 import { canyonFallArchetypes } from './canyonFalls';
 import { canyonWayArchetypes } from './canyonWays';
@@ -121,6 +121,7 @@ import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
 import { lightSeamArchetypes } from './lightSeam';
 import { mainframeArchetypes } from './mainframe';
+import { mainframeDepths } from './mainframeDepths';
 import { megablockArchetypes } from './megablock';
 import { megablockCourt } from './megablockCourt';
 import { megablockHeights } from './megablockHeights';
@@ -458,6 +459,8 @@ export const archetypes = dressed({
     ...hotelWayArchetypes,
     ...cathedralFallenArchetypes,
     ...basilicaArchetypes,
+    ...mainframeDepths,
+    ...mainframeBurrows,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

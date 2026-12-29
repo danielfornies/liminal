@@ -37,6 +37,7 @@ the save, physics, doors and unease.
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `courts.ts` | Which kind of court stands in the middle of which building |
 | `fronts.ts` | What each building is from the open place it stands in: its front, how high its wall is, and what of. The rock a deep place opens out of |
+| `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -244,6 +245,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **blocks of the mainframe**, from the thirty-fifth edition (`machineCourts`, `rainMachines`): in the megastructure, and
     behind some of the fronts of the neon rain, a walk goes out of the vast and the dark by a small door into low bright
     aisles of machines, and out again. That door has ways of its own (`waysInto`), since the other blocks of both stand wide open.
+  - **halls of the mainframe that run on**, from the thirty-sixth edition (`longAisles.ts`): its floors are then seven rooms
+    wide (`wingIn` in `elevation.ts`), and two in five of them are one hall, with nothing between its rooms and every row in line with
+    the next room's. A tower or a chasm stands open in the midst of one now and then.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.

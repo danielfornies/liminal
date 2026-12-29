@@ -65,6 +65,10 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     rackMaze: ['megastructure', 'megablock', 'service', 'works'],
     monitorWall: ['megastructure', 'megablock', 'arcade', 'alley'],
     tapeHall: ['office', 'brutalist', 'service', 'parking'],
+    rackChasm: ['megastructure', 'megablock'],
+    rackTower: ['megastructure', 'works'],
+    underFloor: ['service', 'sewer'],
+    memoryRoom: ['office', 'service'],
     serverRoom: ['mainframe'],
     // The back-of-house
     lockerRoom: ['spa', 'sauna', 'school', 'nightPools', 'club'],

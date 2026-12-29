@@ -7,6 +7,7 @@ import { desertlandConfig, desertRoomAt } from './desertland';
 import { estateOdds } from './hillEstate';
 import { hotelRunOdds } from './hotelRuns';
 import { starredRooms } from './hotelStars';
+import { longAisleOdds } from './longAisles';
 
 import { moodedOdds, wingCellOf } from './moods';
 import { liesOpen, openYardRoom } from './openYards';
@@ -97,6 +98,12 @@ export const quarterConfig = {
             ['roofedStreet', 'slabSquare', 'deckOverTheDrop', 'flatOverTheDrop', 'pillarHomes', 'roomInTheWall'],
             ['conveyorHall', 'pipeGallery', 'cableForest', 'shaftField', 'coolingTower', 'catwalkGrid'],
             ['archChasm', 'lightWell', 'canyonOfLights', 'monolithStreet', 'colonnade', 'spireWell', 'slabGallery'],
+        ],
+        // Where the machines stand, where they were watched from, and what they remember.
+        mainframe: [
+            ['rackMaze', 'longAisles', 'underFloor'],
+            ['monitorWall', 'rackMaze', 'memoryRoom'],
+            ['tapeHall', 'memoryRoom', 'monitorWall'],
         ],
         sewer: [
             ['sewerTube', 'sewerTrunk', 'eggJunction', 'sewerChannel'],
@@ -289,6 +296,8 @@ export const greatSights = [
     'blueFall',
     'riverFall',
     'sandHouse',
+    'rackTower',
+    'rackChasm',
 ] as const satisfies readonly ArchetypeId[];
 
 const sights: ReadonlySet<ArchetypeId> = new Set(greatSights);
@@ -334,7 +343,7 @@ const total = (odds: RoomOdds, rooms: Iterable<ArchetypeId>): number =>
  * quarters: it is bare dunes, with one landmark at a time a long way from the next (`desertland.ts`). A yard of the works
  * that lies open is bare from side to side, and the others never are (`openYards.ts`), and an estate among the back
  * gardens has each room where its plan of streets puts it (`hillEstate.ts`). Some wings of a hotel are one corridor or one
- * lobby from end to end (`hotelRuns.ts`), and the rest have the rooms their stars run to (`hotelStars.ts`).
+ * lobby from end to end (`hotelRuns.ts`), some of the mainframe one hall (`longAisles.ts`), and the rest have the rooms their stars run to (`hotelStars.ts`).
  */
 export const quarterOdds = (
     seed: number,
@@ -356,7 +365,12 @@ export const quarterOdds = (
         return { [(odds[id] ?? 0) > 0 ? id : desertlandConfig.ground]: 1 };
     }
 
-    const run = zone === 'hotel' ? hotelRunOdds(seed, coordinates, odds) : undefined;
+    const run =
+        zone === 'hotel'
+            ? hotelRunOdds(seed, coordinates, odds)
+            : zone === 'mainframe'
+              ? longAisleOdds(seed, coordinates, odds)
+              : undefined;
     if (run) return run;
 
     const { cell, point } = wingCellOf(seed, coordinates);

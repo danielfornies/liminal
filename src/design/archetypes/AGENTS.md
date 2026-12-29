@@ -519,6 +519,16 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     every screen shows the same thing (`oneThing`). What hangs off its back is there to be walked behind;
   - a **tape hall**, always in the cream, teak and warm light of when it was new (`finishIn`): banks of drives in one colour of
     enamel, their reels turning, round a processor that counts on a panel of lamps.
+  - its great halls (`mainframeDepths.ts`): a **tower of racks**, a ring of them round a trunk of cables, tier on tier until the
+    haze has them; a **chasm of machines** crossed by one narrow bridge; and **endless aisles**, rows as high as a house
+    under lines of light, which run on from room to room where the floor is one hall (`design/longAisles.ts`). A row stands at the same
+    four places across every room, so never move one;
+  - a **memory room**, a slot between two walls of glass slabs, red from floor to roof. Shelf after shelf goes dark and comes
+    back (`forgetting`), some slabs are half drawn out, and a few lie on the floor in the order somebody took them down;
+  - the crawl **under the floor** (`underFloor` in `burrows.ts`), lit through the slots by the aisles overhead.
+  - Machines far off or high up are bays with a line of lamps to a shelf (`addRackCliff`), a tenth of what a rack costs. Racks
+    anyone can walk up to are `addTwinRack`.
+  - Rooms here take a stair wherever they can. Where they do not, stair halls fill the borders between its floors.
   - **Every small lamp keeps to one of five blinks** (`blinks`), so thousands of them are a few rows of paint and one draw.
     Their glows burn low, or the colour is lost in the glare. `signalRed` is a light too: a red cable is `plasticRed`.
   - What screens show is a sheet of sixteen pictures (`materials/textures/screenTextures.ts`), named in order by

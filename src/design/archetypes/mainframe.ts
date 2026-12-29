@@ -155,7 +155,6 @@ const rackMaze: Archetype = {
     zone: 'mainframe',
     label: 'Maze of racks',
     weight: 4,
-    takesStairs: false,
     holdsOddities: false,
     build: (context) => {
         const { random, size } = context;
@@ -233,7 +232,6 @@ const monitorWall: Archetype = {
     zone: 'mainframe',
     label: 'Wall of screens',
     weight: 2.4,
-    takesStairs: false,
     build: (context) => {
         const { random, size, placement } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -318,7 +316,6 @@ const tapeHall: Archetype = {
     zone: 'mainframe',
     label: 'Tape hall',
     weight: 2.2,
-    takesStairs: false,
     build: (context) => {
         const { random, size, placement } = context;
         const frame = axisFrame(preferredAxis(context));
