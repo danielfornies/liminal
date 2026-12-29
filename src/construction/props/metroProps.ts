@@ -10,24 +10,27 @@ const track = { half: 0.72, railTop: 0.15, sleepers: 0.64 } as const;
 
 /** A bar of `size` (across and up) along the straight from `a` to `b`, `aside` metres to its left, its foot at `foot`. */
 const barAlong = (
-    { mesh }: ChunkContext,
+    context: ChunkContext,
     material: MaterialKey,
     [a, b]: readonly [Vec2, Vec2],
     { aside, foot, size: [wide, tall] }: { aside: number; foot: number; size: Vec2 },
 ): void => {
+    const { mesh } = context;
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    const [from, to] = [context.groundHeight(a), context.groundHeight(b)];
     mesh.orientedBox(
         material,
-        [(a[0] + b[0]) / 2 - uz * aside, foot + tall / 2, (a[1] + b[1]) / 2 + ux * aside],
-        [length + 0.01, tall, wide],
-        [0, -Math.atan2(uz, ux), 0],
+        [(a[0] + b[0]) / 2 - uz * aside, (from + to) / 2 + foot + tall / 2, (a[1] + b[1]) / 2 + ux * aside],
+        [Math.hypot(length, to - from) + 0.01, tall, wide],
+        [0, -Math.atan2(uz, ux), Math.atan2(to - from, length)],
     );
 };
 
 /**
  * A line of track along `points`: two running rails bright with use on sleepers half sunk in the floor, and a pair of rails
- * for the current on white pots, one between them and one outside. Whoever walks it steps over them.
+ * for the current on white pots, one between them and one outside. Whoever walks it steps over them. It lies on the floor as
+ * that lies, down under the water of a flooded tunnel and up out of it.
  */
 export const addTrack = (context: ChunkContext, points: readonly Vec2[], outer: 1 | -1 = 1): void => {
     let next = track.sleepers / 2;
@@ -48,12 +51,14 @@ export const addTrack = (context: ChunkContext, points: readonly Vec2[], outer: 
         const yaw = -Math.atan2(uz, ux);
         for (; next < length; next += track.sleepers) {
             const [x, z] = [a[0] + ux * next, a[1] + uz * next];
-            context.mesh.orientedBox('minePlank', [x, 0.02, z], [0.24, 0.06, 2.1], [0, yaw, 0]);
+            const ground = context.groundHeight([x, z]);
+            context.mesh.orientedBox('minePlank', [x, ground + 0.02, z], [0.24, 0.06, 2.1], [0, yaw, 0]);
         }
         next -= length;
         for (const aside of [0, outer * (track.half + 0.38)]) {
             const [x, z] = [(a[0] + b[0]) / 2 - uz * aside, (a[1] + b[1]) / 2 + ux * aside];
-            context.mesh.cylinder('limestone', [x, z], 0.045, [0.03, 0.11], { segments: 6 });
+            const ground = context.groundHeight([x, z]);
+            context.mesh.cylinder('limestone', [x, z], 0.045, [ground + 0.03, ground + 0.11], { segments: 6 });
         }
     }
 };
@@ -65,6 +70,7 @@ const alongLine = ({ at, heading }: OnLine): PropPlacement => ({
     position: at,
     turns: 0,
     pose: { yaw: Math.atan2(heading[0], heading[1]) },
+    elevation: 0,
     decay: 'whole',
 });
 
@@ -80,18 +86,20 @@ export const addLineFence = (
     context.withFrame(alongLine(line), () => {
         const { mesh } = context;
         const gate = 0.62;
+        // Down to the bed, where the tunnel is flooded.
+        const foot = context.groundHeight(line.at) + 0.06;
         const wire: Vec3[] = [
-            [half, 0.06, 0],
-            [-half, 0.06, 0],
+            [half, foot, 0],
+            [-half, foot, 0],
             [-half, crown, 0],
             [half, crown, 0],
         ];
         mesh.quad('chainLink', [wire[0], wire[1], wire[2], wire[3]], [0, 0, -1]);
         for (const x of [-half + 0.5, -gate - 0.95, gate + 0.95, half - 0.5])
-            mesh.tube('metalPaint', [x, 0, 0], [x, crown, 0], 0.032, 8);
+            mesh.tube('metalPaint', [x, foot - 0.06, 0], [x, crown, 0], 0.032, 8);
         for (const y of [0.1, 1.2, 2.3, 3.2])
             if (y < crown) mesh.tube('metalPaint', [-half, y, 0], [half, y, 0], 0.024, 6);
-        for (const x of [-gate, gate]) mesh.tube('metalPaint', [x, 0.1, 0], [x, 2.3, 0], 0.03, 8);
+        for (const x of [-gate, gate]) mesh.tube('metalPaint', [x, foot, 0], [x, 2.3, 0], 0.03, 8);
         for (const face of [-1, 1]) {
             mesh.torus('metalRust', [gate + 0.02, 1.12, face * 0.05], 0.085, 0.012, { axis: 'x' });
             mesh.box('brass', [gate - 0.03, 0.94, face * 0.06 - 0.018], [gate + 0.05, 1.03, face * 0.06 + 0.018]);
@@ -110,7 +118,7 @@ export const addLineCap = (
     { half, crown }: { half: number; crown: number },
 ): void =>
     context.withFrame(alongLine(line), () =>
-        context.mesh.box('tunnelDark', [-half, -0.05, 0], [half, crown + 0.3, 0.04], ['s', 'e', 'w', 'top', 'bottom']),
+        context.mesh.box('tunnelDark', [-half, -1, 0], [half, crown + 0.3, 0.04], ['s', 'e', 'w', 'top', 'bottom']),
     );
 
 /** A twin tube in an enamel trough, hung level at `height` on two rods from a roof `roof` metres up, along its frame's x. */

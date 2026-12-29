@@ -32,7 +32,7 @@ import {
 import { meanColor } from './textures/meanColor';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
-import { createWaterMaterial } from './waterMaterial';
+import { createWaterMaterial, isMirror } from './waterMaterial';
 import { createWindowBeamMaterial } from './windowBeamMaterial';
 
 /**
@@ -295,7 +295,7 @@ export class MaterialLibrary {
                     mirror: !!spec.mirror,
                 };
             case 'water':
-                return { castShadow: false, reflective: !spec.sky, air: false, mirror: false };
+                return { castShadow: false, reflective: isMirror(spec), air: false, mirror: false };
             case 'glass':
                 return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
             case 'plume':

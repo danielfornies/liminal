@@ -155,10 +155,10 @@ export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: Archetype
 /**
  * Whose air a chunk holds: its zone, the finish its wing is done out in, and its room, since some lie under a sky of
  * their own (`zoneUnderSky`). A shore is `litBy` the place it lies below,
- * by some `share`, from 0 to 1.
+ * by some `share`, from 0 to 1. The water of a `flood` mirrors the place, however dull its floors are.
  */
 export type Place = Pick<ChunkRecord, 'zone' | 'finish'> &
-    Partial<Pick<ChunkRecord, 'archetype'>> & { litBy?: { zone: ZoneId; share: number } };
+    Partial<Pick<ChunkRecord, 'archetype' | 'flood'>> & { litBy?: { zone: ZoneId; share: number } };
 
 /** What a place lends of its air to the shore below it: its light, its sky and the hour it keeps, but not its haze or its wind. */
 const lentChannels: readonly number[] = [
@@ -179,15 +179,23 @@ const lentChannels: readonly number[] = [
     channels.gold,
 ];
 
-const definitionOf = ({ zone, finish, archetype }: Omit<Place, 'litBy'>): ZoneDefinition => {
+const definitionOf = ({ zone, finish, archetype }: Omit<Place, 'litBy' | 'flood'>): ZoneDefinition => {
     const finished = finishedZone(zones[zone], finish);
     return archetype ? zoneUnderSky(finished, archetype) : finished;
 };
 
 const placeVectors = new Map<ZoneDefinition, Float32Array>();
 
-const vectorOf = ({ zone, finish, archetype, litBy }: Place): Float32Array => {
+/** How strongly the still water of a flood mirrors the room over it. */
+const floodMirror = 0.9;
+
+const vectorOf = ({ zone, finish, archetype, litBy, flood }: Place): Float32Array => {
     const own = ownVectorOf({ zone, finish, archetype });
+    if (flood) {
+        const flooded = own.slice();
+        flooded[channels.reflection] = floodMirror;
+        return flooded;
+    }
     if (!litBy?.share) return own;
 
     const lender = ownVectorOf({ zone: litBy.zone });

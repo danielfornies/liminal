@@ -52,6 +52,7 @@ import {
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
+import { floodAt } from '../design/floods';
 import { isOutcrop } from '../design/fronts';
 import { type WaveAshore, waveMannerOf, waveSpan, waveWonder } from '../design/greatWave';
 import { bankCrests } from '../design/groundBanks';
@@ -3612,7 +3613,15 @@ export class WorldLayout {
         };
         if (front) return record;
 
-        return this.turnedRoom(coordinates, dreamt, this.fearReturned(coordinates, dreamt, record, roomOdds));
+        const room = this.turnedRoom(coordinates, dreamt, this.fearReturned(coordinates, dreamt, record, roomOdds));
+        return dreamt ? this.floodedRoom(coordinates, room) : room;
+    }
+
+    /** `record`, under dark water where that has come up (`design/floods.ts`) and no stair in it climbs to a neighbour. */
+    private floodedRoom(coordinates: ChunkCoordinates, record: ChunkRecord): ChunkRecord {
+        const flood = record.deadEnd ? undefined : floodAt(this.seed, coordinates, record);
+        if (flood === undefined || this.liesBelowNeighbor(coordinates, record.elevation ?? 0)) return record;
+        return { ...record, flood };
     }
 
     /** Whether a chunk is of the home as the rules lay it: a room of its hallways, or the house at night. */

@@ -80,6 +80,7 @@ const markWaysOut = (context: ChunkContext, line: Line, ways: readonly WayOut[],
         addEscapeLamp(context, {
             position: frame.point(at, middleAt(at) + towards * reach),
             turns: frame.facingAcross(towards === 1 ? -1 : 1),
+            elevation: 0,
         });
     }
 };
@@ -98,7 +99,7 @@ const hangFloodgate = (context: ChunkContext, line: Line, ways: readonly WayOut[
     if (along === undefined) return;
 
     const position = frame.point(along, middleAt(along));
-    addFloodgate(context, { position, turns: frame.axis === 'x' ? 1 : 0 }, { half: tunnelHalf, crown });
+    addFloodgate(context, { position, turns: frame.axis === 'x' ? 1 : 0, elevation: 0 }, { half: tunnelHalf, crown });
 };
 
 /** What somebody has left in a tunnel that was lived in, at one side of the track. */
@@ -222,7 +223,14 @@ const metroTunnel: Archetype = {
         markWaysOut(context, line, ways, 2.05);
         hangFloodgate(context, line, ways, section.crown);
         if (isGivenUp(context))
-            leavings[random.weighted({ nothing: 3.4, barricade: 1.6, camp: 1.4, roots: 2 })](context, line, tunnel);
+            // Nobody kept a fire in under the water, and what grows by its own light has the place to itself.
+            leavings[
+                random.weighted(
+                    context.info.record.flood
+                        ? { nothing: 1, roots: 3 }
+                        : { nothing: 3.4, barricade: 1.6, camp: 1.4, roots: 2 },
+                )
+            ](context, line, tunnel);
     },
 };
 

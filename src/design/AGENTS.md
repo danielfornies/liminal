@@ -40,6 +40,7 @@ the save, physics, doors and unease.
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
 | `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
+| `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -258,6 +259,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     the neon rain, and a pocket of the megastructure, the works and the clubs. Nothing stands between the rooms of a line but
     where the journey keeps two of its stretches apart. Its floors are nine rooms wide, each at one level under the lowest of the
     ground over it (`sinks` in `elevation.ts`), so a line is not broken by steps. `familyThemes` keeps it out of older worlds.
+  - **Dark water has come up in the lowest places** (`floods.ts`): a stretch of a line given up, a few rooms of sewer or a few
+    caves lie under black water to wade through, waist deep at the most. How deep a room is flooded stays in its record
+    (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.

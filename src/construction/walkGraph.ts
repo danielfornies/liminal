@@ -144,7 +144,7 @@ export const flood = (graph: WalkGraph, starts: [number, number][]): Set<Surface
 
 /**
  * Cells just inside each opening of the chunk, by side, each with the height the feet arrive at: the
- * opening's floor, or on open land, the ground there.
+ * opening's floor, or on open land and in a flooded room, the ground there.
  */
 export const openingCells = (context: ChunkContext, graph: WalkGraph) =>
     sides.flatMap((side) => {
@@ -159,7 +159,8 @@ export const openingCells = (context: ChunkContext, graph: WalkGraph) =>
                 const [i, j] = { n: [k, d], s: [k, count - 1 - d], w: [d, k], e: [count - 1 - d, k] }[side];
                 const index = j * count + i;
                 const lift = swellAt(context.info.swell, [(i + 0.5) * cellMeters, (j + 0.5) * cellMeters]);
-                const feet = context.info.ground ? grounds[index] : context.info.elevation + edge.level + lift;
+                const isOnGround = context.info.ground || (context.terrain.flood && Math.abs(edge.level) < 0.05);
+                const feet = isOnGround ? grounds[index] : context.info.elevation + edge.level + lift;
                 cells.push([index, feet]);
             }
         }
