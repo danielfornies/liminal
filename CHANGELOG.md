@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, high church and low
+
+This applies to every dream, including the one you are in, where you have not been yet. The parts of the cathedral you know stay as you left them.
+
+- The cathedral now depends on its neighbours. Towards the graves, the catacombs and hell it has fallen in. Towards a palace, or the hills with the stairs, it has come into money. In between it is as it was.
+- Where it has fallen in, there is a choir with no roof. Its arches go over it one after another and most of them stop in mid-air. The stalls still face each other. Somebody has lit a candle on the altar.
+- A crypt has lost its ceiling, and the day comes down through the hole. Away from the light it is as dark as it was. The lids have been moved.
+- Where there is money, it is a basilica: a great nave with a gilded vault and nothing in it, and a dome painted with a great many people looking in. Under the dome is a canopy on twisted bronze columns. Under the canopy is nothing.
+- There is a gallery of frescoes in gold frames, up the walls and over your head. Nobody in them has a face. In some of them, everybody has left.
+- The saints have a hall. They are gold, hooded and twice your size. One plinth is empty, and the others are looking at it.
+- The confessionals are open. All the curtains are drawn. One of them has a light on.
+
 ## 29 December 2026, still running
 
 There is a new place, the mainframe. It applies to every dream, including the one you are in, where you have not been yet. A new dream has more of it: it also stands behind doors in the megastructure, and behind some of the fronts of the neon rain.
