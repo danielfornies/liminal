@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, the lion
+
+This applies to every dream with a palace in it, including the one you are in, if you have not been all through its palace yet. Each dream has one, and only one.
+
+- Somewhere in the palace there is now a hall that is kept dark. The floor is black and white squares. You will not see the ceiling.
+- In the middle, higher than your head, a lion of black marble is lying down. It is the size of a lion.
+- There is a little light on it, and none to speak of on anything else. It is facing the door. It has been for some time.
+
 ## 29 December 2026, serviced
 
 This applies to every dream, including the parts of the one you are in that you know. Nothing has been moved. It has been looked after.
