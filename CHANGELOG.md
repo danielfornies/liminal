@@ -2,12 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 29 December 2026, straight ahead
+## 29 December 2026, room for a lion
 
-This applies to every dream with a palace in it, including the one you are in.
+This applies to dreams with a palace in them, where you have not met its lion yet. If you have, its hall stays the size you found it, and the lion is changed all the same.
 
-- The lion in the dark hall no longer looks over its shoulder. It looks straight at the door you come in by.
+- The dark hall has grown. It is now four rooms with nothing between them, or two where the palace would not give us four. The lion lies in the middle of it, up four steps.
+- It no longer looks over its shoulder. It looks straight at the door you come in by.
 - The marble is blacker. You will still be able to see its face.
+- There is a little light over each door. It is there for you, not for the lion.
 
 ## 29 December 2026, the water table
 
