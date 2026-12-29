@@ -5,7 +5,9 @@ import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
+import { WorldPhysics } from '../../world/WorldPhysics';
 import { emptySave } from '../../world/worldSave';
+import { worldLandWater } from '../terrain';
 import { flood, isEntered, openingCells } from '../walkGraph';
 import { build, checkRooms, walkGraph } from './archetypeChecks';
 
@@ -62,6 +64,26 @@ describe.each(floodableRooms)('%s under water', (id) => {
                     };
                     expect(context.groundHeight(inside[side] as Vec2), where).toBeCloseTo(0);
                 }
+        }
+    });
+
+    test('takes whoever walks in down to its bed, with the water round them', () => {
+        for (const info of rooms()) {
+            const context = build(info);
+            const { terrain } = context;
+            const contents = {
+                ...context.contents(),
+                landWater: (position: Vec2) => worldLandWater(terrain, position),
+            };
+            const physics = new WorldPhysics({ around: () => [contents], chunkAt: () => contents });
+            const steps = Array.from({ length: size - 1 }, (_, index) => index + 1);
+            const floors = steps.flatMap((x) =>
+                steps.map((z) => physics.floorAt([info.coordinates.x * size + x, info.coordinates.z * size + z])),
+            );
+            const waded = floors.filter(({ water }) => water);
+            const deepestStood = Math.max(...waded.map(({ height, surface }) => surface - height));
+            expect(deepestStood).toBeGreaterThan(deepest * 0.8);
+            expect(deepestStood).toBeLessThan(worldConfig.crouch.eyeHeight);
         }
     });
 });
