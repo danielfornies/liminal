@@ -2,7 +2,7 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 29 December 2026, look closer
+## 30 December 2026, look closer
 
 This applies to every dream, including the one you are in, unless you have already been through its tunnel.
 
