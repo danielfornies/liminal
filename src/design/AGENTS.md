@@ -1514,6 +1514,10 @@ no pupil and no iris, only the burning, molten down the middle and
 dark red at the lids. The same shape is on the stone wolves, on those that walk and on the one
 at the edge of sight. From afar they are drawn a little longer than they are, so that they still read as eyes.
 
+**The goat's eyes look back** (`construction/props/goatEyes.ts`): round and black in a burning rim, with a pale iris and a goat's
+pupil, a black bar with a thread of fire in it. Everything in hell is red, so they are the one cold thing there. The bars
+stay level with the ground however its head is tipped, as a goat's do. Its brow leaves them wide open, for under a lower one it looks tired.
+
 **Caught by any of them**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
 They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for
 the others, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).

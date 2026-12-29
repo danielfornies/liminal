@@ -14,6 +14,9 @@ export type BeastPiece = WolfPiece | GoatPiece | MachinePiece;
 /** One draw of a beast that hunts, its corners told from the `piece`'s own joint. What `burns` dies out with its eyes. */
 export type BeastDraw = { piece: BeastPiece; mesh: DrawnMesh; burns?: true };
 
+/** Where an eye of a beast is, and the way it looks as a unit vector. */
+export type BeastEye = { at: Vec3; facing: Vec3 };
+
 /** Draws `stones` as one piece turning about `joint`, as plain data, so a worker can make it and hand it over. */
 export const drawPiece = (
     piece: BeastPiece,

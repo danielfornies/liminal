@@ -1033,7 +1033,8 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
   wolf changes this one too. The `stake` it carries is drawn only once it lies dead of it (`design/lurkingWolf.ts`).
 - **The goat** (`props/cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
   claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
-  `rendering/goatGait.ts`. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
+  `rendering/goatGait.ts`. Its eyes are no part of its head's mesh: `rendering/BeastFigure.ts` hangs them there, as it does a
+  wolf's, to level and light them. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
 - **The wreck** (`props/huntingMachine.ts`) is `brokenMachine.ts` in its pieces, about 30 draws, patched as its plates say
   (`wreckPatches`), so the one that gets up looks the same as the one that lay there. It takes some 6,700 triangles.
 

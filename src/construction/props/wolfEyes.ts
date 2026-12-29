@@ -2,14 +2,15 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { cross, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
+import type { BeastEye } from './beastPieces';
 
 /**
  * The lit eyes of a wolf: not lamps but eyes, long and narrow under a scowl, their inner corners drawn down to the nose
  * and their outer ones up to the temples. They have no pupil and no iris, only the burning, hottest down the middle.
  */
 
-/** Where an eye is, the way it looks and the way to the temple beside it, as unit vectors. */
-export type WolfEye = { at: Vec3; facing: Vec3; toTemple: Vec3 };
+/** An eye, and the way to the temple beside it as a unit vector. */
+export type WolfEye = BeastEye & { toTemple: Vec3 };
 
 /** How long an eye is from its middle to a corner, in metres. */
 export const wolfEyeLong = 0.0205;
