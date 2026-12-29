@@ -13,7 +13,14 @@ type FrontKinds = Partial<Record<WeatherState, 'wall' | 'shelf'>>;
 const frontKinds: FrontKinds = { dustStorm: 'wall', blizzard: 'wall', storm: 'shelf' };
 
 /** Where the player stands, as the weather reads it. */
-export type WeatherPlace = { zone: ZoneId; archetype: ArchetypeId; mood: Mood; tint?: MoodTint; strangeness?: number };
+export type WeatherPlace = {
+    zone: ZoneId;
+    archetype: ArchetypeId;
+    mood: Mood;
+    tint?: MoodTint;
+    strangeness?: number;
+    hold?: number;
+};
 
 /**
  * The weather over the open air. One weather holds over the player for a spell, then turns slowly into
@@ -589,7 +596,8 @@ export const weatherConfig = {
 
 /**
  * The odds of each weather over `place`: its zone's, leaned by its room and its mood, and evened out by how strange
- * it is, so the sky's rarest weathers come where the dream frays. Under a roof there are none, save one of glass.
+ * it is, so the sky's rarest weathers come where the dream frays. Where its mood has hold of it (`moodHold.ts`) the mood
+ * leans it up to twice as hard. Under a roof there are none, save one of glass.
  */
 export const weatherOdds = ({
     zone,
@@ -597,6 +605,7 @@ export const weatherOdds = ({
     mood,
     tint,
     strangeness = 0,
+    hold = 0,
 }: WeatherPlace): WeatherOdds | undefined => {
     const odds = weatherConfig.zones[weatherConfig.underGlass[zone] ?? zone];
     if (!odds) return undefined;
@@ -607,7 +616,7 @@ export const weatherOdds = ({
     return Object.fromEntries(
         typedEntries(evenedOdds(odds, strangeness)).map(([state, weight = 0]) => [
             state,
-            weight * (room[state] ?? 1) * (leaning[state] ?? 1),
+            weight * (room[state] ?? 1) * (leaning[state] ?? 1) ** (1 + hold),
         ]),
     );
 };

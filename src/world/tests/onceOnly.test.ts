@@ -47,8 +47,13 @@ const hallOf = (layout: WorldLayout) => {
     return hall;
 };
 
+/** The lions of marble in a room, and not one that strayed in, as an oddity these tests let into every room may be. */
 const lionsIn = (context: ReturnType<typeof build>) =>
-    context.contents().sights.filter(({ motif }) => motif?.kind === 'animal' && motif.species === 'lion');
+    context
+        .contents()
+        .sights.filter(
+            ({ tone, motif }) => tone === 'wondrous' && motif?.kind === 'animal' && motif.species === 'lion',
+        );
 
 describe('rooms a world holds once', () => {
     const palaces = [3, 5, 8, 21, 40, 77].map((seed) => {

@@ -116,6 +116,7 @@ import { type LandForm, seaLevelOf } from '../design/landForm';
 import { isOneHall } from '../design/longAisles';
 import { metOdds } from '../design/meetings';
 import { keepsToLine, metroLineConfig, metroWay } from '../design/metroLines';
+import { moodHold } from '../design/moodHold';
 import {
     bayMood,
     dreamtWingMood,
@@ -125,6 +126,7 @@ import {
     roomMood,
     sameWing,
     wingMood,
+    wingStrangeness,
 } from '../design/moods';
 import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms, onlyWayConfig, wideHallConfig } from '../design/onceOnly';
 import { zoneUnderSky } from '../design/openYards';
@@ -174,6 +176,7 @@ import {
     zonePairKey,
 } from '../design/worldConfig';
 import { zones } from '../design/zones';
+import { homeZones } from '../design/zones/home';
 import { distanceBetween } from '../shared/geometry';
 import { clamp, lerp, smoothstep, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
@@ -284,6 +287,8 @@ export type LayoutOverrides = {
     archetype?: ArchetypeId;
     mood?: Mood;
     overgrowth?: number;
+    /** How firmly every chunk's mood has hold of it, from 0 to 1. */
+    hold?: number;
     turned?: Turning;
     highWater?: HighWater;
     /** Every hotel done out as one of so many stars. */
@@ -3780,9 +3785,18 @@ export class WorldLayout {
     private proceduralChunk(coordinates: ChunkCoordinates): ChunkRecord {
         const known = this.memo?.chunks.get(chunkKey(coordinates));
         if (known) return known;
-        const record = this.ruledChunk(coordinates);
+        const record = this.heldChunk(coordinates);
         this.memo?.chunks.set(chunkKey(coordinates), record);
         return record;
+    }
+
+    /** A chunk by the rules, and how firmly its mood has hold of it. A world made by hand is as it was made. */
+    private heldChunk(coordinates: ChunkCoordinates): ChunkRecord {
+        const record = this.ruledChunk(coordinates);
+        if (this.plan || record.zone in homeZones) return record;
+
+        const hold = this.overrides.hold ?? moodHold(record, wingStrangeness({ worldSeed: this.seed, coordinates }));
+        return hold && record.mood ? { ...record, hold } : record;
     }
 
     /**

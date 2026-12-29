@@ -1315,13 +1315,13 @@ its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each r
 - **Orangery**: an orchard of clipped trees in tubs, five by five.
 - **State bedroom**: a bed railed off under a lowered ceiling, and nothing else.
 - **Hall of the lion** (`lionHall.ts`): a floor of black and white squares under a roof too dark to see, and raised in the
-  middle of it Thorvaldsen's lion, as large as life (`recumbentLion` in `../scans.ts`), in marble as black as pitch under a
+  middle of it Thorvaldsen's lion, half as large again as life (`recumbentLion` in `../scans.ts`), in marble as black as pitch under a
   polish (`marbleJet`), so nothing of it shows but what shines on it.
-  - The hall lies over nine chunks in a square, 48 m across, with the lion in the middle of the middle one, up six steps. Where so
-    many will not go, it lies over four or two, the lion where they meet, or over one.
+  - The hall lies over nine chunks in a square, 48 m across, with the lion in the middle of the middle one, on a block that
+    stands straight on the floor. Where so many will not go, it lies over four or two, the lion where they meet, or over one.
   - Each chunk is told its place, and which way the lion looks, by its `variant` (`../greatHall.ts`). The lion looks at the door on
     the way in.
-  - The lamps fade with the player's distance, so from the door of the greatest hall the steps go up into the dark, and the lion
+  - The lamps fade with the player's distance, so from the door of the greatest hall the floor runs off into the dark, and the lion
     comes out of it as one walks up to it.
   - Its weight is 0, since a world holds it once and lays it itself (`../AGENTS.md` § Rooms a world holds once).
 - **Crown of light**: a hundred lamps over green marble under a painted sky, thirteen metres high. As bright as day.

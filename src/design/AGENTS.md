@@ -77,6 +77,7 @@ the save, physics, doors and unease.
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
+| `moodHold.ts`, `moodAir.ts` | How firmly a mood has hold of a room, and what it then does to the room's light, haze, wind and lamps |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
@@ -1353,6 +1354,16 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
   bend more or fewer of its ways (§ Winding stretches), say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
   place presses towards an uneasy moment. Its row in `sampleConfig.moods` says which recorded sounds
   are heard there (`audio/AGENTS.md` § Recorded sounds).
+- **The mood takes hold of the place** (`moodHold.ts`). A room's `hold`, from 0 to 1, is how far its mood takes it from the
+  ordinary (`reach`: none for a hopeful one, all the way for an eerie one), less where the world is plausible and more where
+  it frays and at the end of a dead end. It is settled for a whole wing and kept in the record, so rooms built before it, and
+  the curated world, have none and stay as they are. Hell has none: it is the end of the way there already (`past`).
+  `?hold=0..1` holds every room so firmly, to look at it with a `?mood=`.
+  - **The air** (`moodAir.ts`, `rendering/AGENTS.md` § Light and air): its haze, its fill, its sun, its shadows' colour, its
+    wind, what drifts in it and the colour its lamps lean to. A dreamy place goes milky and rose-violet, an eerie one a still
+    green like old glass, a creepy one dark and yellow, a menacing one red in its shadows with the wind getting up. They are
+    factors on the zone's own look, so a new zone needs nothing.
+  - **The weather**, which the mood leans up to twice as hard.
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
   tree stands), and it adds dead trunks to a wood's kinds.

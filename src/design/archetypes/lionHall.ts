@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
-import { addPodium } from '../../construction/elements/podium';
 import { scanBounds } from '../../construction/sculpt/scans';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -12,21 +11,20 @@ import type { Archetype } from './archetype';
 import { courtRunsOn } from './courtKit';
 import { axisFrameTowards } from './recipes';
 
-/** The lion: Thorvaldsen's, scanned in his museum. It lies along the way in, looking down it. */
-const lion = 'recumbentLion' satisfies ScanId;
+/** The lion: Thorvaldsen's, scanned in his museum, and how many times as large as life. It lies along the way in, looking down it. */
+const lion = { scan: 'recumbentLion', scale: 1.5 } as const satisfies { scan: ScanId; scale: number };
 
 /**
- * How high a hall is, up into the dark, how many steps go up to its lion, and how many times as strong its lamps are, for the lion
- * to be made out from the door: the greatest, over nine chunks, one over four or two, and one of a single chunk.
+ * How high a hall is, up into the dark, and how many times as strong its lamps are, for the lion to be made out from further off: the greatest, over nine chunks, one over four or two, and one of a single chunk.
  */
 const halls = {
-    great: { height: 14, steps: 6, brighter: 5 },
-    wide: { height: 11, steps: 4, brighter: 3 },
-    narrow: { height: 8, steps: 2, brighter: 1 },
+    great: { height: 14, brighter: 3.5 },
+    wide: { height: 11, brighter: 3 },
+    narrow: { height: 8, brighter: 1 },
 } as const;
 
-/** The block it lies on: how high it stands over its steps, and how far it reaches past the lion. */
-const block = { height: 0.95, past: 0.14 } as const;
+/** The block it lies on, straight on the floor: how high it is, how far it reaches past the lion, and its foot past that. */
+const block = { height: 1.3, past: 0.16, foot: 0.09 } as const;
 
 /**
  * The lamps on it, up in the dark, in metres from the middle of the lion's slab, where +z is the way it looks. Each is aimed at a
@@ -46,12 +44,12 @@ const lamps = [
 /**
  * The bare lights that lie on its polish: before it, for its face and the locks of its mane, and behind it, for its back. The
  * first is as strong as the floor bears without a glare. A lamp only shines as far off from the player as it is strong (`reachOf` in
- * `rendering/FixtureLights.ts`), so from the door of the greatest hall the steps go up into the dark, and the lion comes out of it
- * as one walks up to it.
+ * `rendering/FixtureLights.ts`), so from the door of the greatest hall the floor runs off into the dark, and the lion comes out
+ * of it as one walks up to it.
  */
 const glints = [
-    { at: [-1.1, 3.7, 4.4], color: 0xfff0d8, candela: 36 },
-    { at: [2.6, 4.2, -4], color: 0xd6e2f2, candela: 15 },
+    { at: [-1.4, 4.3, 5.1], color: 0xfff0d8, candela: 36 },
+    { at: [3, 5.2, -4.8], color: 0xd6e2f2, candela: 13 },
 ] as const satisfies readonly { at: Vec3; color: number; candela: number }[];
 
 /** What comes in over each door from the room beyond it, barely enough to find the door by: how high and how far in it hangs, in metres. */
@@ -96,9 +94,9 @@ const hallFrom = (context: ChunkContext): { middle: Vec2; looks: Side; hall: (ty
 };
 
 /**
- * The hall of the lion: a floor of black and white squares under a roof too dark to see, and in the middle of it, raised over
- * your head on a block of black stone, a lion of black marble as large as life, lying with its forepaws over the edge of its
- * slab and looking straight at whoever comes in. The only light is on it, and is faint.
+ * The hall of the lion: a floor of black and white squares under a roof too dark to see, and in the middle of it, raised on a
+ * block of black stone, a lion of marble as black as pitch, half as large again as life, lying with its forepaws over the edge
+ * of its slab and looking straight at whoever comes in. The only light is on it, and is faint.
  *
  * It lies over nine chunks in a square, the lion in the middle of the middle one. Where so many will not go, it lies over four or
  * two, the lion where they meet, or in one. A world holds this hall once (`design/onceOnly.ts`).
@@ -126,34 +124,23 @@ const lionHall: Archetype = {
         if (middle.some((at) => at < 0 || at > size)) return;
 
         const frame = axisFrameTowards(looks);
-        const [, [halfAcross, , halfAlong]] = scanBounds(lion);
-        const [along, across] = [halfAlong + block.past, halfAcross + block.past];
+        const [, [halfAcross, , halfAlong]] = scanBounds(lion.scan);
+        const [along, across] = [halfAlong, halfAcross].map((half) => half * lion.scale + block.past);
         const foot = rectAround(
             middle,
             ...(frame.axis === 'x' ? ([along, across] as const) : ([across, along] as const)),
         );
-        // Where the lion lies between chunks, each lays its own part of the steps, and the first the block over them in one piece.
+        // Where the lion lies between chunks, each has its own part of the block to walk into, and the first draws it in one piece.
         const isOurs = ([x, , z]: Vec3) => x >= 0 && x < size && z >= 0 && z < size;
-        const ownPart = ({ x0, z0, x1, z1 }: Rect): Rect => ({
-            x0: Math.max(x0, 0),
-            z0: Math.max(z0, 0),
-            x1: Math.min(x1, size),
-            z1: Math.min(z1, size),
-        });
-        const whole = expandRect(foot, 0.42);
-        const isCut: Record<Side, boolean> = {
-            n: whole.z0 < 0,
-            s: whole.z1 > size,
-            w: whole.x0 < 0,
-            e: whole.x1 > size,
+        const whole = expandRect(foot, block.foot);
+        const ownPart: Rect = {
+            x0: Math.max(whole.x0, 0),
+            z0: Math.max(whole.z0, 0),
+            x1: Math.min(whole.x1, size),
+            z1: Math.min(whole.z1, size),
         };
-        const steps = addPodium(
-            context,
-            { kind: 'square', rect: ownPart(whole), open: sides.filter((side) => !isCut[side]) },
-            { steps: hall.steps, rise: 0.15, tread: 0.4, material: stone },
-        );
-        const top = steps + block.height;
-        context.addBoxCollider(ownPart(expandRect(foot, 0.09)));
+        context.placement.reserve(ownPart);
+        context.addBoxCollider(ownPart);
         const course = (past: number, from: number, to: number) =>
             mesh.roundedBox(
                 stone,
@@ -162,7 +149,12 @@ const lionHall: Archetype = {
                 0.015,
                 1,
             );
-        const placement = { position: middle, turns: frame.facingAlong(1), elevation: top, decay: 'whole' } as const;
+        const placement = {
+            position: middle,
+            turns: frame.facingAlong(1),
+            elevation: block.height,
+            decay: 'whole',
+        } as const;
         const inHall = (point: Vec3): Vec3 => {
             let placed = point;
             context.withFrame(placement, () => {
@@ -181,12 +173,12 @@ const lionHall: Archetype = {
                 });
         for (const { at, ...glint } of glints)
             if (isOurs(inHall(at))) context.addLight(inHall(at), { ...glint, behavior: steadyLight });
-        if (isCut.w || isCut.n) return;
+        if (whole.x0 < 0 || whole.z0 < 0) return;
 
-        course(0.09, steps, steps + 0.16);
-        course(0, steps + 0.16, top - 0.12);
-        course(0.07, top - 0.12, top);
-        context.withFrame(placement, () => mesh.scan('marbleJet', lion));
+        course(block.foot, 0, 0.18);
+        course(0, 0.18, block.height - 0.13);
+        course(0.07, block.height - 0.13, block.height);
+        context.withFrame({ ...placement, pose: { scale: lion.scale } }, () => mesh.scan('marbleJet', lion.scan));
         context.addSight(middle, along, 'wondrous', { kind: 'animal', species: 'lion' });
     },
 };

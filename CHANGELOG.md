@@ -11,6 +11,25 @@ This applies to dreams begun from now on that have back gardens in them. Older o
 - You may also walk along it. Nothing is coming. At either end it goes into a tunnel, and somebody has chained the gate.
 - There is sometimes a brick hut by the crossing, with a green light over the door. That is the metro. It goes down a long way.
 
+## 29 December 2026, it gets into the air
+
+This applies to every dream, in the places where you have not been yet.
+
+- A place with a mood now lets it into the light and the air as well. It starts so faintly that you will put it down to your eyes. It goes on from there.
+- Dreamy places go milky, and rose-violet in the corners. In some of them the stars are out by day. They were always out by day.
+- Eerie places are a little green, like old glass, and nothing in them moves. If the grass is standing still, so should you be.
+- Creepy places are darker between the lamps. The lamps have gone yellow. We have stopped replacing them.
+- Menacing places have red in their shadows, and a wind getting up.
+- This has been done everywhere: the caves, the canyons, the corn, the baths, the back of the car park. The bedroom has been left alone.
+- The weather has been told which mood it is supposed to be in.
+
+## 29 December 2026, the stairs are gone
+
+This applies to every dream with a palace in it, including the one you are in.
+
+- There are no stairs up to the lion any more. Its block stands on the floor. You were not meant to go up there anyway.
+- The lion is half as large again. It has not been fed. We checked.
+
 ## 29 December 2026, more room for a lion
 
 This applies to dreams with a palace in them, where the lion has not been given its hall yet. Halls you already have stay the size they are, but every lion gets the new stone.

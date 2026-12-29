@@ -1,5 +1,6 @@
 import { Color, Matrix4, Vector3 } from 'three';
 import { wakingStone } from '../design/huntingBeasts';
+import { moodAirs } from '../design/moodAir';
 import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
 import { standingHeight } from '../design/standingHeights';
@@ -87,6 +88,8 @@ const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
 /** What lamps drift towards: the amber of an old bulb, and the green-white of a tube near its end. */
 const warmDrift = new Color(0xffc98f);
 const coldDrift = new Color(0xd8ffe6);
+/** How far a lamp leans to the colour of the mood that has all the hold it can on its room. */
+const lampLean = 0.45;
 
 /** A shaft's irradiance where it lands, per unit of its beam material's intensity. */
 const shaftGain = 30;
@@ -1414,6 +1417,8 @@ export class ChunkContext {
         const color = new Color(light.color);
         if (temperature > 0) color.lerp(warmDrift, temperature * 0.3);
         else color.lerp(coldDrift, -temperature * 0.25);
+        const { mood, hold } = this.info.record;
+        if (mood && hold) color.lerp(new Color(moodAirs[mood].lamps), hold * lampLean);
         return {
             ...light,
             color: color.getHex(),
