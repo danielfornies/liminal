@@ -1076,10 +1076,12 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   way, in mid leap, or round a stag they brought down, with stone crows on it.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
+- **Kept apart.** A scan marked `apart` stands in one room alone and never among the art, as the palace's lion does.
 - **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans, Poly Haven or SMK Open, then run
   `node scripts/scans/import.ts --look <id>`. Set `upright` until its look stands it on its feet facing
   front, and run `node scripts/scans/import.ts <id>` to write its file. Give an animal its `legs`, if it
-  stands clear on them. Take only works long in the public domain, or models under CC0. Every scan is fetched before
+  stands clear on them. Where only someone signed in can download it, name its file as the `archive` and put it in
+  `node_modules/.cache/liminal-scans/` by hand. Take only works long in the public domain, or models under CC0. Every scan is fetched before
   the first room is built, at 80 to 200 KB each, so take one only for something no other shows.
 
 ### Statues turned away
