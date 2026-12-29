@@ -312,6 +312,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Four more houses stand on plots of their own (`elements/estateHouses.ts`): a **pink cottage** under a wind pump
     (`pinkCottage`), one behind a **round terrace** of brick (`terraceHouse`), one of three floors with a **terrace for a roof**
     (`roofTerraceHouse`), and a **row of three** (`rowOfHouses`). One corner is a **park of Aleppo pines** (`pinePark`).
+  - One row of houses in twelve is a **railway** (`estateRailway.ts`, its line in `design/estateRailway.ts`, props in
+    `props/railwayProps.ts`): one track on broken stone under a wire, giant reeds down one side of it. It lies straight at its crossings and
+    bends aside between them, by a function of the seed alone. A street beside it has weeds and a fence of wire where its garden wall
+    would be (`layVerge` in `estateVerge.ts`).
+    - Where a side street comes to it there is a **level crossing** (`levelCrossing`), on foot only: whoever goes over may walk
+      along the line too. **No sign says a word.**
+    - **The track never stops short.** Where it does not run on into the next room it goes into a bank, by a tunnel with a chained
+      gate and the dark behind it (`trackEndAt`), and where a way out lies behind that bank there is a way round it.
+    - Beside a crossing a lift of the metro may come up in a hut (`railwayLiftHead`), never on a stretch no crossing leads to.
   - Where the hill rises a level, the **climbing street** goes up it in one steep ramp, the walls stepping up beside it. It is
     laid by name, and falls back on the terraces wherever more than its own next stretch lies higher.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
@@ -430,7 +439,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that
     lets out off a line does so in a room of the metro's own (`metroFloodRoom` in `seaLocks.ts`).
   - The **emergency lift** (`liftRooms.ts`, `liftProps.ts`) stands in a lobby outside the walk, and its other end in a brick hut in
-    the woods, the snow, the corn or a waste lot (`design/deepLift.ts`). **Both cars are alike to the last screw**, since whoever is in
+    the woods, the snow, the corn, a waste lot or beside the railway of the estate (`design/deepLift.ts`). **Both cars are alike to the last screw**, since whoever is in
     one is moved to the other in the dark: change nothing inside one end alone.
   - The way up is the **escalators**, stopped, or the **escape shaft**, a stair wound up inside iron rings. Neither the
     tunnel nor the platform climbs, but for a few (`keepsToLine`).

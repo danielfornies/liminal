@@ -9,6 +9,7 @@ import {
     ribbedPavingTexture,
 } from '../textures/estateTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
+import { reedStandTexture } from '../textures/reedTextures';
 import { dryStoneTexture } from '../textures/rockTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -65,6 +66,12 @@ const textures = {
     windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#3a7010'), tip: hex('#5c9819'), foot: 1 })),
     corn: recipe(() => cornLeafTexture({ seed: 8242, tones: cornTones })),
     cornStand: recipe(() => cornStandTexture({ seed: 8246, tones: cornTones })),
+    giantReeds: recipe(() =>
+        reedStandTexture({
+            seed: 8261,
+            tones: { green: hex('#86a05a'), turning: hex('#a9b06a'), dry: hex('#c9b98a'), plume: hex('#d6bf98') },
+        }),
+    ),
     cornEarth: laidAt([3, 3], (meters) =>
         photoGroundTexture({ seed: 8247, color: hex('#4b463c'), meters, ground: 'soil', roughness: 0.96 }),
     ),
@@ -72,6 +79,9 @@ const textures = {
     grass: recipe(grassSurface),
     gravel: laidAt([2, 2], (meters) =>
         photoGroundTexture({ seed: 73, color: hex('#7d776c'), meters, ground: 'gravel' }),
+    ),
+    ballast: laidAt([5.5, 5.5], (meters) =>
+        photoGroundTexture({ seed: 8262, color: hex('#a59c90'), meters, ground: 'gravel' }),
     ),
     sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72') })),
     panelConcrete: laidAt([3.2, 2.8], (meters) =>
@@ -308,6 +318,17 @@ export const outdoorMaterials = {
      */
     cornStand: { ...cornSheet, cutout: true, castShadow: false },
     cornThicket: { ...cornSheet, thin: true },
+    /** Giant reeds beside a railway, twice as high as a man. */
+    giantReeds: {
+        kind: 'standard',
+        textures: textures.giantReeds,
+        repeatMeters: [1, 1],
+        cutout: true,
+        sway: 0.2,
+        litFromAbove: true,
+    },
+    /** The broken stone a railway lies on. */
+    ballast: { kind: 'standard', ...textures.ballast, footstep: 'gravel' },
     /** A field of corn seen from too far off to tell one stalk from the next. */
     cornFar: plain('#4c4627', 1),
     /** The earth between the rows, trodden and crumbled. */

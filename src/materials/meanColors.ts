@@ -207,6 +207,8 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     windGrass: '437c12',
     corn: '817146',
     cornStand: '2f2c19',
+    giantReeds: '5d633f',
+    ballast: 'a79e92',
     cornEarth: '4c473e',
     grass: '5d7c3b',
     gravel: '7f796e',

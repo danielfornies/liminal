@@ -42,6 +42,7 @@ the save, physics, doors and unease.
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
+| `estateRailway.ts` | The railway through the estate on the hill: where its track lies across each room, its masts and how its wires hang |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -76,6 +77,7 @@ the save, physics, doors and unease.
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
+| `moodHold.ts`, `moodAir.ts` | How firmly a mood has hold of a room, and what it then does to the room's light, haze, wind and lamps |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
@@ -257,6 +259,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **halls of the mainframe that run on**, from the thirty-sixth edition (`longAisles.ts`): its floors are then seven rooms
     wide (`wingIn` in `elevation.ts`), and two in five of them are one hall, with nothing between its rooms and every row in line with
     the next room's. A tower or a chasm stands open in the midst of one now and then.
+  - **a railway through the estate on the hill**, from the thirty-ninth edition (`railways`, `isRailwayRow` in `hillEstate.ts`), in
+    place of a row of its houses;
   - **the metro under the city**, from the thirty-eighth edition (`metro`, `metroLines.ts`): a district of the night streets and
     the neon rain, and a pocket of the megastructure, the works and the clubs. Nothing stands between the rooms of a line but
     where the journey keeps two of its stretches apart. Its floors are nine rooms wide, each at one level under the lowest of the
@@ -1351,6 +1355,16 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
   bend more or fewer of its ways (§ Winding stretches), say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
   place presses towards an uneasy moment. Its row in `sampleConfig.moods` says which recorded sounds
   are heard there (`audio/AGENTS.md` § Recorded sounds).
+- **The mood takes hold of the place** (`moodHold.ts`). A room's `hold`, from 0 to 1, is how far its mood takes it from the
+  ordinary (`reach`: none for a hopeful one, all the way for an eerie one), less where the world is plausible and more where
+  it frays and at the end of a dead end. It is settled for a whole wing and kept in the record, so rooms built before it, and
+  the curated world, have none and stay as they are. Hell has none: it is the end of the way there already (`past`).
+  `?hold=0..1` holds every room so firmly, to look at it with a `?mood=`.
+  - **The air** (`moodAir.ts`, `rendering/AGENTS.md` § Light and air): its haze, its fill, its sun, its shadows' colour, its
+    wind, what drifts in it and the colour its lamps lean to. A dreamy place goes milky and rose-violet, an eerie one a still
+    green like old glass, a creepy one dark and yellow, a menacing one red in its shadows with the wind getting up. They are
+    factors on the zone's own look, so a new zone needs nothing.
+  - **The weather**, which the mood leans up to twice as hard.
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
   tree stands), and it adds dead trunks to a wood's kinds.

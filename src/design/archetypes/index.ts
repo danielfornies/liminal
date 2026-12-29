@@ -70,6 +70,7 @@ import { emberMoundArchetypes } from './emberMound';
 import { emptyHouseArchetypes } from './emptyHouses';
 import { estateAvenueArchetypes } from './estateAvenue';
 import { estateHouseArchetypes } from './estateHouses';
+import { estateRailwayArchetypes } from './estateRailway';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { addCoasterLine, fairWonderArchetypes } from './fairWonders';
@@ -467,6 +468,7 @@ export const archetypes = dressed({
     ...leftGroundArchetypes,
     ...openYardArchetypes,
     ...hillEstateArchetypes,
+    ...estateRailwayArchetypes,
     ...estateAvenueArchetypes,
     ...estateHouseArchetypes,
     ...hotelFloorArchetypes,
