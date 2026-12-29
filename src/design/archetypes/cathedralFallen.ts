@@ -82,10 +82,12 @@ const rooflessChoir: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
         const toward = random.chance(0.5) ? 1 : -1;
+        // Nothing closes the hole, so the arches stand against the place's own clouds.
         addSkylight(context, rectOf(1.3, 1.3, size - 1.3, size - 1.3), {
             shaftHeight: 0.4,
             mullionSpacing: 40,
             sunbeam: false,
+            open: true,
         });
         for (const along of [4, 12]) {
             const [x, z] = frame.point(along, middle);

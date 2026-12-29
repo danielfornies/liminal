@@ -5,7 +5,7 @@ const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 
 /** A church with its roof coming in: a cold grey day, and little of it getting far. */
 const ruinAir = {
     fog: { color: '#3a4044', densityPerMeter: 0.014 },
-    sky: enclosedSky('#5a646c'),
+    sky: { zenithColor: '#6c7880', stars: 0, clouds: 0.85 },
     hemisphere: { skyColor: '#a4b6be', groundColor: '#34382f', intensity: 0.6 },
     sun: { intensity: 5, color: '#dbe6ea' },
     environment: { intensity: 0.12 },
