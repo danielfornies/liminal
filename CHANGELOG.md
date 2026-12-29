@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, going up
+
+This applies to dreams with a metro in them, where you have not been yet.
+
+- Behind some of the doors off the metro there is a lift, with its lamp on and its door open. If you step in it will shut, and go. It does not say where. It has been known to stop in the woods, in the snow, in the corn, and on a waste lot with nothing else on it.
+- It also goes down. If you find a small brick hut in the middle of nowhere with a green lamp over the door, it is not a toilet.
+- Some of the stations now belong to a city by the sea. They are white, low and wide, and somebody has broken a great many tiles and put them back in the wrong order, on purpose, over the benches and the columns.
+- Gates have been hung over some of the tunnels to keep the river out. They stopped half way down. You can walk under them. They have been like that for years.
+- Where the metro goes out under the sea, it now does so by a door of its own.
+
 ## 29 December 2026, mind the gap
 
 There is a new place, the metro. This applies to dreams begun from now on. It was not there when the dream you are in was dug.
