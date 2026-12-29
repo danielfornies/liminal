@@ -3,6 +3,7 @@ import type { WreckPlate } from '../../types/chunk';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ArmLink } from '../../types/machinery';
 import type { ChunkContext } from '../ChunkContext';
+import { drawRim } from '../elements/turnedParts';
 import type { MeshBatcher } from '../MeshBatcher';
 import {
     drawBrokenMachine,
@@ -105,13 +106,42 @@ const drawForearm = (mesh: MeshBatcher): void => {
     );
 };
 
+/** A welding torch: a tube, the shroud round its tip and the wire it is fed, and the arc it never stops striking. */
+const drawTorch = (mesh: MeshBatcher): void => {
+    const { wrist, tip } = armJoints;
+    mesh.cylinder('wornSteel', [0, 0], 0.05, [wrist + 0.2, tip - 0.08], { topRadius: 0.025, segments: 6 });
+    mesh.withoutHolding(() => {
+        drawRim(
+            mesh,
+            'rustDeep',
+            { center: [0, tip, 0], axis: 'y' },
+            [
+                [0.045, -0.26],
+                [0.085, -0.2],
+                [0.07, -0.05],
+                [0.05, -0.05],
+            ],
+            8,
+        );
+        drawHose(
+            mesh,
+            [
+                [0.02, wrist + 0.05, -0.1],
+                [-0.04, wrist + 0.26, -0.24],
+                [0, tip - 0.24, -0.06],
+            ],
+            0.022,
+        );
+    });
+    mesh.sphere({ material: 'arcBlue', animation: { kind: 'arc' } }, [0, tip, 0], 0.09, 6);
+};
+
 const drawTool = (mesh: MeshBatcher, tool: RobotTool): void => {
     const { wrist, tip } = armJoints;
     mesh.cylinder('sootyIron', [0, 0], 0.1, [wrist, wrist + 0.22], { segments: 8 });
     switch (tool) {
         case 'torch':
-            mesh.cylinder('wornSteel', [0, 0], 0.05, [wrist + 0.2, tip - 0.08], { topRadius: 0.025, segments: 6 });
-            mesh.sphere({ material: 'arcBlue', animation: { kind: 'arc' } }, [0, tip, 0], 0.09, 6);
+            drawTorch(mesh);
             return;
         case 'spindle':
             drawFlange(mesh, 'rustDeep', [0, wrist + 0.26, 0], [0, 1, 0], 0.16, 6);

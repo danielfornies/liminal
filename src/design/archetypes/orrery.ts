@@ -1,5 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { polar } from '../../construction/elements/organic';
+import { drawRim } from '../../construction/elements/turnedParts';
+import type { MeshBatcher } from '../../construction/MeshBatcher';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -27,6 +29,37 @@ const worlds: readonly World[] = [
     { reach: 6.5, height: 8.1, radius: 0.86, material: 'alabaster', rate: 0.007, rings: 'spireGold' },
 ];
 
+/** How a world is held at `[x, y, z]`: pinned at its poles in a half hoop, circles of gold let into it, a stay back to `tie` on the column. */
+const mountWorld = (mesh: MeshBatcher, [x, y, z]: Vec3, tie: Vec3, { radius, height, reach }: World): void => {
+    const hoop = radius + 0.07;
+    mesh.torus('spireGold', [x, y, z], hoop, 0.022, { axis: 'z', arc: Math.PI, turn: -Math.PI / 2 });
+    for (const pole of [-1, 1])
+        mesh.taperedTube(
+            'spireGoldDeep',
+            [x, y + pole * radius * 0.98, z],
+            [x, y + pole * (hoop + 0.06), z],
+            [0.05, 0.02],
+            8,
+        );
+    for (const latitude of radius > 0.5 ? [-0.75, -0.4, 0.4, 0.75] : [-0.5, 0.5]) {
+        const [out, up] = [Math.cos(latitude) * (radius + 0.004), Math.sin(latitude) * (radius + 0.004)];
+        const broad = radius * 0.018;
+        drawRim(
+            mesh,
+            'spireGold',
+            { center: [x, y + up, z], axis: 'y' },
+            [
+                [out + broad * Math.sin(latitude), -broad],
+                [out - broad * Math.sin(latitude), broad],
+            ],
+            28,
+        );
+    }
+    // The stay meets the arm where it turns up to the world, so it never crosses another.
+    const bend: Vec3 = [x, y - height + 2.75 + (reach / 6.5) * 1.35, z];
+    mesh.tube('spireGold', [tie[0], bend[1] + 0.3, z], [bend[0] - reach * 0.35, bend[1] + 0.03, z], 0.01, 4);
+};
+
 /** One world and the bent gold arm that carries it, moons on wires of their own round it. */
 const worldOnItsArm = (context: ChunkContext, centre: Vec2, world: World): void => {
     const { mesh, random } = context;
@@ -44,6 +77,7 @@ const worldOnItsArm = (context: ChunkContext, centre: Vec2, world: World): void 
         mesh.ellipsoid('spireGoldDeep', at(-reach * 0.32, collar), [0.2, 0.13, 0.13], [0, 1, 0], 0, 12);
         mesh.sphere(material, at(reach, height), radius, 28);
         mesh.torus('spireGold', at(reach, height), radius + 0.015, 0.018, { axis: 'y' });
+        mesh.withoutHolding(() => mountWorld(mesh, at(reach, height), at(0.28, collar + 0.9), world));
         if (rings)
             for (const wide of [1.45, 1.62, 1.86])
                 mesh.torus(rings, at(reach, height), radius * wide, wide === 1.62 ? 0.055 : 0.03, { axis: 'y' });

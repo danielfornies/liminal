@@ -759,7 +759,21 @@ const addGardenWindPump = (context: ChunkContext, position: Vec2): void => {
             mesh.tube('metalPaint', [x, 0, z], [0, 2.6, 0], 0.03, 5);
         drawWindWheel(context, [0, hub, 0.4], { radius: 1.15, blades: 16 }, random.range(0, Math.PI));
         mesh.tube('metalDark', [0, hub, -1.1], [0, hub, 0.45], 0.045, 6, true);
-        mesh.box('corrugatedGrey', [-0.015, hub - 0.3, -1.75], [0.015, hub + 0.35, -1.05]);
+        mesh.weighing(12, () =>
+            mesh.extrudeSide(
+                'corrugatedGrey',
+                [
+                    [-1.05, hub - 0.06],
+                    [-1.05, hub + 0.06],
+                    [-1.5, hub + 0.38],
+                    [-1.82, hub + 0.38],
+                    [-1.66, hub],
+                    [-1.82, hub - 0.38],
+                    [-1.5, hub - 0.38],
+                ],
+                [-0.01, 0.01],
+            ),
+        );
         context.addCircleCollider([0, 0], 0.5);
     });
 };

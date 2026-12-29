@@ -4,6 +4,7 @@ import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawHose, drawMotor, drawPolyps, drawStub, drawTumour } from './machineOrgans';
+import { dressHood } from './machineProps';
 
 /** How long the thing being made is at a scale of 1, in metres. */
 const carcassLength = 1.5;
@@ -125,6 +126,7 @@ export const addAssemblyLine = (
             mesh.box('rustDeep', [mouth, belt + 1.05, -0.68], [mouth - end * 0.05, belt + 1.17, 0.68]);
             growOver(context, `hood:${end}`, [mouth - end * 0.35, belt + 1.72, 0.3], [-end, 1, 0.5]);
             mesh.cylinder('sootyIron', [(out + mouth) / 2, 0], 0.32, [belt + 1.7, belt + 4.2], { segments: 12 });
+            dressHood(mesh, { back: out, mouth, half: 0.95, top: belt + 1.7, throat: [belt + 1.05, 0.6], flue: 0.32 });
             anchors.push(mesh.toChunk([(out + mouth) / 2, belt + 4, 0]));
         }
         const travel = length - hood;
@@ -181,6 +183,14 @@ export const addOverheadLine = (
         for (const end of [-1, 1]) {
             const [out, mouth] = [end * half, end * (half - hood)];
             mesh.box('worksPlate', [out, keel - 0.3, -1.05], [mouth, height + 0.7, 1.05]);
+            dressHood(mesh, {
+                back: out,
+                mouth,
+                half: 1.05,
+                foot: keel - 0.3,
+                top: height + 0.7,
+                throat: [height, 0.8],
+            });
             mesh.box('underfloorFire', [mouth, keel - 0.1, -0.8], [mouth - end * 0.02, height - 0.1, 0.8]);
             // The slats of its burnt curtain, no two hanging alike, so that the fire shows only in slits.
             for (let slat = 0; slat < 9; slat++) {

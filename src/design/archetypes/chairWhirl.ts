@@ -1,8 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addSkylight } from '../../construction/elements/structure';
+import { drawPlate } from '../../construction/elements/turnedParts';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 
@@ -12,10 +13,24 @@ const shells: readonly MaterialKey[] = ['plasticRed', 'plasticYellow', 'paintBlu
 /** How far out the whirl reaches at `up` metres: a waist no wider than a person, opening out as it climbs. */
 const reachAt = (up: number): number => 0.55 + 4.9 * (up / height) ** 1.35;
 
+/** The one bent sheet of plastic a chair's seat and back are moulded from, dished between its edges. */
+const chairShell: readonly Vec3[][] = (
+    [
+        [0.21, -0.035, 0.18],
+        [0.15, 0.008, 0.2],
+        [-0.14, -0.012, 0.19],
+        [-0.215, 0.09, 0.17],
+        [-0.245, 0.3, 0.19],
+        [-0.285, 0.43, 0.15],
+    ] as const
+).map(([z, y, half], row) => {
+    const dished = row < 3 ? 0.02 : 0;
+    return [-half, 0, half].map((x): Vec3 => [x, x ? y : y - dished, x || row < 3 ? z : z - 0.03]);
+});
+
 /** A pupil's chair about its own middle, few enough triangles that a school of them can be in the air at once. */
 const chair = ({ mesh }: ChunkContext, shell: MaterialKey): void => {
-    mesh.box(shell, [-0.2, -0.02, -0.19], [0.2, 0.012, 0.19]);
-    mesh.orientedBox(shell, [0, 0.29, -0.22], [0.38, 0.26, 0.022], [-0.14, 0, 0]);
+    mesh.weighing(24, () => drawPlate(mesh, shell, chairShell));
     for (const x of [-0.17, 0.17]) {
         mesh.tube('metalPaint', [x, -0.42, 0.18], [x, 0, 0.13], 0.012, 4);
         mesh.tube('metalPaint', [x, -0.42, -0.2], [x, 0.3, -0.22], 0.012, 4);

@@ -1,6 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { stud } from '../../construction/elements/fixings';
 import { polar } from '../../construction/elements/organic';
 import { openCeilingOverCircle } from '../../construction/elements/rotunda';
+import { type BladeSection, drawBlade, type Hub, roundHub } from '../../construction/elements/turnedParts';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -10,6 +13,54 @@ const shaft = { radius: 6.6, foot: 4.6, fan: 9, top: 17 };
 const blades = 7;
 /** Turns a second: slow enough to follow one blade round. */
 const rate = 0.06;
+
+/** Pitched steeply at the hub, nearly flat at the tip, which is cut back at its corner. */
+const bladeSections: readonly BladeSection[] = [
+    { reach: 0.8, chord: 1.15, pitch: 0.74 },
+    { reach: 1.6, chord: 1.75, pitch: 0.54 },
+    { reach: 2.8, chord: 2.2, pitch: 0.38 },
+    { reach: 4.4, chord: 2.45, pitch: 0.27 },
+    { reach: shaft.radius - 0.5, chord: 2.5, pitch: 0.2 },
+    { reach: shaft.radius - 0.32, chord: 2.2, pitch: 0.19 },
+];
+
+/** One blade of the fan at `angle`, seen from beneath: hollow plate on a tapering spar, ribs across it, and the shoe it is bolted by. */
+const drawGreatBlade = ({ mesh }: ChunkContext, hub: Hub, angle: number): void =>
+    mesh.weighing(8, () => {
+        drawBlade(mesh, 'metalDark', hub, angle, bladeSections, { back: 'metalRust', camber: 0.09, strips: 4 });
+        mesh.taperedTube(
+            'metalDark',
+            roundHub(hub, angle, 0.6, -0.02),
+            roundHub(hub, angle, 5.2, 0.08),
+            [0.2, 0.05],
+            8,
+        );
+        const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+        const beside = (reach: number, share: number): Vec3 => {
+            const next = bladeSections.findIndex((section) => section.reach > reach);
+            const [from, to] = [bladeSections[next - 1], bladeSections[next]];
+            const t = (reach - from.reach) / (to.reach - from.reach);
+            const [chord, pitch] = [lerp(from.chord, to.chord, t), lerp(from.pitch, to.pitch, t)];
+            const [px, py, pz] = roundHub(hub, angle, reach);
+            const [onwards, up] = [chord * share * Math.cos(pitch), chord * share * Math.sin(pitch)];
+            return [px - sin * onwards, py + up + chord * 0.07 * (1 - 4 * share * share), pz + cos * onwards];
+        };
+        for (const reach of [1.9, 3.3, 4.8])
+            for (const [from, to] of [
+                [-0.46, 0],
+                [0, 0.46],
+            ])
+                mesh.tube('metalDark', beside(reach, from), beside(reach, to), 0.035, 4);
+        const [px, py, pz] = roundHub(hub, angle, 1.05, -0.03);
+        mesh.orientedBox('metalDark', [px, py, pz], [0.7, 0.16, 0.5], [0, -angle, 0]);
+        for (const [along, aside] of [
+            [-0.2, -0.16],
+            [0.2, -0.16],
+            [-0.2, 0.16],
+            [0.2, 0.16],
+        ])
+            stud(mesh, 'metalRust', [px + cos * along - sin * aside, py - 0.09, pz + sin * along + cos * aside], 0.08);
+    });
 
 /** The fan itself, as wide as the room: seven pitched blades on a hub, held by a cross of girders over it. */
 const greatFan = (context: ChunkContext, centre: Vec2): void => {
@@ -29,24 +80,12 @@ const greatFan = (context: ChunkContext, centre: Vec2): void => {
             ],
             20,
         );
-        for (let blade = 0; blade < blades; blade++) {
-            const angle = (blade / blades) * Math.PI * 2;
-            const across = (reach: number, half: number, lift: number): [Vec3, Vec3] => {
-                const [a, b] = polar(centre, angle, reach);
-                const [sx, sz] = [-Math.sin(angle) * half, Math.cos(angle) * half];
-                return [
-                    [a - sx, fan - lift, b - sz],
-                    [a + sx, fan + lift, b + sz],
-                ];
-            };
-            // Pitched steeply at the hub, nearly flat at the tip.
-            const sections = [across(0.8, 0.45, 0.4), across(2.6, 1, 0.42), across(radius - 0.35, 1.25, 0.24)];
-            for (let part = 0; part < 2; part++) {
-                const [[a, b], [c, d]] = [sections[part], sections[part + 1]];
-                mesh.quad('metalRust', [a, b, d, c], [0, -1, 0]);
-                mesh.quad('metalDark', [a, b, d, c], [0, 1, 0]);
-            }
-        }
+        const hub: Hub = { center: [x, fan, z], axis: 'y' };
+        for (let blade = 0; blade < blades; blade++) drawGreatBlade(context, hub, (blade / blades) * Math.PI * 2);
+        mesh.withoutHolding(() => {
+            for (let bolt = 0; bolt < 14; bolt++)
+                stud(mesh, 'metalDark', roundHub(hub, (bolt / 14) * Math.PI * 2, 0.78, -0.42), 0.09);
+        });
     });
     for (const [dx, dz] of [
         [1, 0],

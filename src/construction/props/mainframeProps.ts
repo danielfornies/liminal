@@ -3,7 +3,9 @@ import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { raisedFrame } from '../elements/fixings';
 import { glowColorOf } from '../elements/lighting';
+import { drawPlate } from '../elements/turnedParts';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 
 /**
@@ -593,6 +595,62 @@ export const addProcessor = (context: ChunkContext, placement: PropPlacement, co
 
 export const linePrinterSize: Vec2 = [1.2, 0.8];
 
+/** The rest of a line printer: its plinth and doors, the smoked lid over its drum, its keys, the vents in its flanks, and the pale blue bars its paper is ruled with. */
+const finishPrinter = (mesh: MeshBatcher, color: MaterialKey): void => {
+    mesh.box('metalDark', [-0.57, 0, 0.3], [0.57, 0.06, 0.306], ['n', 'bottom']);
+    patch(mesh, 'metalDark', 1, 0.314, [-0.004, 0.1], [0.004, 0.5], 0.002);
+    for (const x of [-0.05, 0.05]) mesh.box('chrome', [x - 0.01, 0.24, 0.314], [x + 0.01, 0.38, 0.332], ['n']);
+    raisedFrame(mesh, 'metalDark', [-0.4, 0.53], [0.4, 0.98], 0.3, { width: 0.035, proud: 0.022 });
+    // The lid slopes down to the front over the drum, a strip of chrome along its lip.
+    mesh.extrudeSide(
+        'serverBlack',
+        [
+            [-0.2, 1.04],
+            [-0.2, 1.17],
+            [0.06, 1.15],
+            [0.24, 1.0],
+            [0.24, 0.985],
+            [0.2, 1.04],
+        ],
+        [-0.45, 0.45],
+    );
+    mesh.box('chrome', [-0.45, 0.985, 0.24], [0.45, 1.002, 0.252], ['n']);
+    mesh.box(color, [-0.6, 0.98, -0.4], [0.6, 1.01, -0.21], ['bottom']);
+    mesh.box('serverBlack', [0.47, 0.98, -0.12], [0.58, 0.995, 0.24], ['bottom']);
+    for (let key = 0; key < 4; key++)
+        mesh.box(
+            key ? 'plasticBeige' : 'warningRed',
+            [0.49, 0.995, -0.09 + key * 0.08],
+            [0.56, 1.008, -0.04 + key * 0.08],
+            ['bottom'],
+        );
+    for (const side of [-1, 1])
+        for (let slat = 0; slat < 6; slat++)
+            mesh.box(
+                'metalDark',
+                [side * 0.6, 0.62 + slat * 0.05, -0.3],
+                [side * 0.606, 0.64 + slat * 0.05, 0.16],
+                [side > 0 ? 'w' : 'e'],
+            );
+    for (const [low, high] of [
+        [0.6, 0.67],
+        [0.74, 0.81],
+        [0.88, 0.95],
+    ])
+        patch(mesh, 'mattressStripe', 1, 0.312, [-0.33, low], [0.33, high], 0.001);
+    // It arches over from its slot to the heap it has made.
+    drawPlate(
+        mesh,
+        'plasticWhite',
+        [
+            [0.56, 0.313],
+            [0.38, 0.36],
+            [0.2, 0.45],
+            [0.09, 0.55],
+        ].map(([y, z]) => [-0.36, 0.36].map((x): Vec3 => [x, y, z])),
+    );
+};
+
 /** A line printer, facing +z, that nobody has torn the paper off: it has folded itself out over the floor in front. */
 export const addLinePrinter = (context: ChunkContext, placement: PropPlacement, color: MaterialKey): void =>
     context.withFrame(placement, () => {
@@ -618,6 +676,7 @@ export const addLinePrinter = (context: ChunkContext, placement: PropPlacement, 
                 [random.range(-0.1, 0.28), 0.63 + line * 0.045],
                 0.002,
             );
+        mesh.withoutHolding(() => finishPrinter(mesh, color));
         context.addBoxCollider({ x0: -0.6, z0: -0.4, x1: 0.6, z1: 0.34 });
     });
 

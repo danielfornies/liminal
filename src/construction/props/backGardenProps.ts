@@ -2,7 +2,9 @@ import { wingRandom } from '../../design/moods';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { slung } from '../elements/cables';
 import { addLeafClump } from '../elements/nature';
+import { drawPlate } from '../elements/turnedParts';
 
 /** What stands in the back gardens of houses: fences, sheds, washing, a trampoline and a house up a tree. */
 
@@ -118,32 +120,49 @@ export const addTrampoline = (context: ChunkContext, placement: PropPlacement, r
     });
 
 /**
- * A sheet hung out on a line between `from` and `to`, pegged at the top and sagging between, lifting a little
- * at its foot. It stops a body, so a garden hung full of them must leave its own ways.
+ * A sheet hung out on a line between `from` and `to`, pegged at the top and sagging between, stirring in the wind. It stops a body, so a garden hung full of them must leave its own ways.
  */
 export const addSheet = (context: ChunkContext, from: Vec2, to: Vec2, cloth: MaterialKey): void => {
     const { mesh, random } = context;
     const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
     const length = Math.hypot(dx, dz);
     const normal: Vec3 = [-dz / length, 0, dx / length];
-    const folds = 6;
     const belly = random.range(-0.2, 0.2);
-    const at = (t: number, up: number): Vec3 => {
-        const bulge = Math.sin(t * Math.PI * 3) * 0.06 + (up < 1 ? belly : 0);
-        const y = up > 1 ? up - Math.sin(t * Math.PI) * 0.12 : up + Math.sin(t * Math.PI * 2) * 0.05;
+    const [top, foot, columns] = [2.19, 0.35, 8];
+    // `down` runs from 0 at the line to 1 at the hem. The folds gather at the pegs and open out as they fall.
+    const at = (t: number, down: number): Vec3 => {
+        const fold = Math.sin(belly * 40 + t * Math.PI * 5) + 0.4 * Math.sin(t * Math.PI * 11);
+        const bulge = belly * Math.sin(down * Math.PI * 0.55) + fold * (0.015 + 0.05 * down);
+        const sag = 0.1 * Math.abs(Math.sin(t * Math.PI * 2)) * (1 - down);
+        const y = top - sag - down * (top - foot - Math.sin(t * Math.PI * 2) * 0.05);
         return [from[0] + dx * t + normal[0] * bulge, y, from[1] + dz * t + normal[2] * bulge];
     };
-    for (let fold = 0; fold < folds; fold++) {
-        const [a, b] = [fold / folds, (fold + 1) / folds];
-        for (const side of [1, -1] as const)
-            mesh.quad(
-                cloth,
-                side === 1
-                    ? [at(a, 0.35), at(b, 0.35), at(b, 2.15), at(a, 2.15)]
-                    : [at(b, 0.35), at(a, 0.35), at(a, 2.15), at(b, 2.15)],
-                [normal[0] * side, 0, normal[2] * side],
-            );
-    }
+    // It hangs in the way of whoever walks here, so it swings no further than a heavy line does.
+    slung(
+        mesh,
+        at(0, 0),
+        at(1, 0),
+        0.1,
+        () =>
+            mesh.weighing(24, () => {
+                const across = Array.from({ length: columns + 1 }, (_, column) => column / columns);
+                drawPlate(
+                    mesh,
+                    cloth,
+                    [0, 0.35, 0.7, 1].map((down) => across.map((t) => at(t, down))),
+                );
+            }),
+        undefined,
+        'hawser',
+    );
+    // The pegs stay on the line, which is still.
+    if (mesh.showsFineParts)
+        mesh.withoutHolding(() => {
+            for (const t of [0.01, 0.5, 0.99]) {
+                const [x, y, z] = at(t, 0);
+                mesh.box('deadwood', [x - 0.012, y - 0.05, z - 0.012], [x + 0.012, y + 0.035, z + 0.012]);
+            }
+        });
     context.addBoxCollider({
         x0: Math.min(from[0], to[0]) - 0.05,
         z0: Math.min(from[1], to[1]) - 0.05,

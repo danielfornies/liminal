@@ -198,6 +198,22 @@ export const addCubicle = (context: ChunkContext, placement: PropPlacement, [wid
             mesh.box('metalDark', [rail.x0, 0, rail.z0], [rail.x1, 0.08, rail.z1], ['bottom']);
             context.addBoxCollider(panel, { top: high });
         }
+        mesh.withoutHolding(() => {
+            // Posts where the panels join, a joint half way along each, and the feet the open ends stand on.
+            for (const side of [-1, 1]) {
+                const inner = side * (x - 0.03);
+                for (const at of [-z + 0.03, z])
+                    mesh.box(
+                        'metalDark',
+                        [inner - 0.042, 0, at - 0.042],
+                        [inner + 0.042, high + 0.045, at + 0.042],
+                        ['bottom'],
+                    );
+                mesh.box('metalDark', [inner - 0.036, 0.08, -0.008], [inner + 0.036, high, 0.008], ['top', 'bottom']);
+                mesh.box('metalDark', [inner - 0.16, 0, z - 0.03], [inner + 0.16, 0.025, z + 0.03], ['bottom']);
+            }
+            mesh.box('metalDark', [-0.008, 0.08, -z - 0.006], [0.008, high, -z + 0.066], ['top', 'bottom']);
+        });
     });
 
 /** How high a glass booth is inside. */

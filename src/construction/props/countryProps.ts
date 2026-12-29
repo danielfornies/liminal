@@ -1,21 +1,60 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { drawBlade, drawRim, type Hub, roundHub } from '../elements/turnedParts';
 
 /** What is found out in open country: a combine, a house, a windpump. */
 
 /** A wheel of radius `radius`, a fat tyre round a yellow hub, standing in the x/y plane at `at`. */
 const addWheel = (context: ChunkContext, [x, z]: Vec2, radius: number, width: number): void => {
     const { mesh } = context;
-    mesh.tube('darkPaint', [x, radius, z - width / 2], [x, radius, z + width / 2], radius, 14, true);
-    mesh.tube(
-        'sunYellow',
-        [x, radius, z - width / 2 - 0.02],
-        [x, radius, z + width / 2 + 0.02],
-        radius * 0.45,
-        10,
-        true,
-    );
+    const hub: Hub = { center: [x, radius, z], axis: 'z' };
+    const [half, tread, seat] = [width / 2, radius * 0.95, radius * 0.52];
+    mesh.weighing(96, () => {
+        // A tyre that bellies out over its rim, and a dished hub inside it, the same on either side.
+        drawRim(
+            mesh,
+            'darkPaint',
+            hub,
+            [
+                [seat, -half * 0.86],
+                [radius * 0.74, -half],
+                [tread, -half * 0.8],
+                [tread, half * 0.8],
+                [radius * 0.74, half],
+                [seat, half * 0.86],
+            ],
+            20,
+        );
+        for (const side of [-1, 1]) {
+            const dish: Vec2[] = [
+                [seat, side * half * 0.86],
+                [radius * 0.46, side * half * 0.9],
+                [radius * 0.38, side * half * 0.4],
+                [radius * 0.16, side * half * 0.4],
+                [radius * 0.14, side * half * 0.75],
+                [0, side * half * 0.75],
+            ];
+            drawRim(mesh, 'sunYellow', hub, side > 0 ? dish : dish.toReversed(), 14);
+        }
+        const lugs = Math.round(radius * 15);
+        for (let lug = 0; lug < lugs; lug++)
+            for (const side of [-1, 1]) {
+                const angle = ((lug + (side > 0 ? 0.5 : 0)) / lugs) * Math.PI * 2;
+                const at = roundHub(hub, angle, tread, side * half * 0.42);
+                mesh.withFrame(
+                    { position: [at[0], at[2]], turns: 0, pose: { roll: angle } },
+                    () =>
+                        mesh.orientedBox(
+                            'darkPaint',
+                            [0, 0, 0],
+                            [radius * 0.1, radius * 0.09, half * 0.95],
+                            [side * 0.6, 0, 0],
+                        ),
+                    at[1],
+                );
+            }
+    });
 };
 
 /**
@@ -106,16 +145,46 @@ export const drawWindWheel = (
     { radius, blades }: { radius: number; blades: number },
     turn: number,
 ): void => {
-    const [reach, long, wide] = [radius * 0.658, radius * 0.684, radius * 0.147];
-    for (let blade = 0; blade < blades; blade++) {
-        const angle = turn + (blade / blades) * Math.PI * 2;
-        mesh.orientedBox(
-            'corrugatedGrey',
-            [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, z],
-            [long, wide, 0.02],
-            [0.3, 0, angle],
-        );
-    }
+    const hub: Hub = { center: [x, y, z], axis: 'z' };
+    // Curved vanes, each broader at its tip, riveted between two hoops on six arms.
+    mesh.weighing(blades * 12, () => {
+        for (let blade = 0; blade < blades; blade++)
+            drawBlade(
+                mesh,
+                'corrugatedGrey',
+                hub,
+                turn + (blade / blades) * Math.PI * 2,
+                [
+                    { reach: radius * 0.36, chord: radius * 0.11, pitch: 0.7 },
+                    { reach: radius, chord: radius * 0.25, pitch: 0.48 },
+                ],
+                { camber: 0.16 },
+            );
+        for (const reach of [0.46, 0.84])
+            drawRim(
+                mesh,
+                'corrugatedGrey',
+                hub,
+                [
+                    [radius * reach, -0.075],
+                    [radius * reach + 0.012, -0.03],
+                    [radius * reach, -0.03],
+                    [radius * reach, -0.075],
+                ],
+                18,
+            );
+        for (let arm = 0; arm < 6; arm++) {
+            const angle = turn + ((arm + 0.5) / 6) * Math.PI * 2;
+            mesh.tube(
+                'corrugatedGrey',
+                roundHub(hub, angle, 0, 0.02),
+                roundHub(hub, angle, radius * 0.84, -0.05),
+                0.02,
+                4,
+            );
+        }
+        mesh.tube('corrugatedGrey', [x, y, z - 0.1], [x, y, z + 0.09], radius * 0.075, 8, true);
+    });
 };
 
 /** A steel windpump on four splayed legs, its wheel of blades standing still high over the corn. */
@@ -147,7 +216,22 @@ export const addWindPump = (context: ChunkContext, placement: PropPlacement, hei
         }
         drawWindWheel(context, [0, height + 0.5, 0.55], { radius: 1.9, blades: 18 }, random.range(0, Math.PI));
         mesh.tube('metalDark', [0, height + 0.5, -1.9], [0, height + 0.5, 0.6], 0.07, 6, true);
-        mesh.box('corrugatedRust', [-0.03, height + 0.1, -2.8], [0.03, height + 1.1, -1.8]);
+        // The tail that would turn it to the wind, cut like a swallow's.
+        mesh.weighing(mesh.furnitureBoxTriangles, () =>
+            mesh.extrudeSide(
+                'corrugatedRust',
+                [
+                    [-1.75, height + 0.4],
+                    [-1.75, height + 0.6],
+                    [-2.45, height + 1.12],
+                    [-2.95, height + 1.12],
+                    [-2.7, height + 0.5],
+                    [-2.95, height - 0.02],
+                    [-2.45, height - 0.02],
+                ],
+                [-0.015, 0.015],
+            ),
+        );
         // Its tank, on the ground beside it.
         mesh.ring('corrugatedGrey', [spread + 1.3, 0], 1.1, [0, 1.1], 'outward');
         mesh.disc('bogWater', [spread + 1.3, 0], [0, 1.08], 0.95);

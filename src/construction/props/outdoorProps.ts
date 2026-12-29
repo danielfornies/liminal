@@ -2,7 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { dangling, slung } from '../elements/cables';
-import { stud, thinRing } from '../elements/fixings';
+import { raisedFrame, stud, thinRing } from '../elements/fixings';
 import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
 
@@ -1318,6 +1318,55 @@ export const addHurdle = (context: ChunkContext, placement: PropPlacement, falle
         },
     );
 
+/** The strokes of a painted numeral, as `[x0, y0, x1, y1]` from its middle: across its top, middle and foot, then down its left and right, upper and lower. */
+const numeralStrokes = {
+    top: [-0.08, 0.125, 0.08, 0.16],
+    middle: [-0.08, -0.018, 0.08, 0.018],
+    foot: [-0.08, -0.16, 0.08, -0.125],
+    upperLeft: [-0.085, 0, -0.048, 0.155],
+    upperRight: [0.048, 0, 0.085, 0.155],
+    lowerLeft: [-0.085, -0.155, -0.048, 0],
+    lowerRight: [0.048, -0.155, 0.085, 0],
+} as const;
+
+const numerals = [
+    ['top', 'foot', 'upperLeft', 'upperRight', 'lowerLeft', 'lowerRight'],
+    ['upperRight', 'lowerRight'],
+    ['top', 'middle', 'foot', 'upperRight', 'lowerLeft'],
+    ['top', 'middle', 'foot', 'upperRight', 'lowerRight'],
+    ['middle', 'upperLeft', 'upperRight', 'lowerRight'],
+    ['top', 'middle', 'foot', 'upperLeft', 'lowerRight'],
+] as const satisfies readonly (readonly (keyof typeof numeralStrokes)[])[];
+
+/** A number painted on a plate that faces +z at the origin. */
+const paintNumeral = (context: ChunkContext): void =>
+    context.withDetail('numeral', () => {
+        const { mesh, random } = context;
+        for (const stroke of random.pick(numerals)) {
+            const [x0, y0, x1, y1] = numeralStrokes[stroke];
+            mesh.quad(
+                'inkBlack',
+                [
+                    [x0, y0, 0],
+                    [x1, y0, 0],
+                    [x1, y1, 0],
+                    [x0, y1, 0],
+                ],
+                [0, 0, 1],
+            );
+        }
+    });
+
+/** The woodwork round a scoreboard: a frame, a little pitched roof to keep the rain off, a ledge for chalk and struts behind. */
+const frameScoreboard = (mesh: MeshBatcher): void => {
+    raisedFrame(mesh, 'deadwood', [-1.14, 1.16], [1.14, 2.49], 0.09, { width: 0.07, proud: 0.03 });
+    mesh.box('plasticWhite', [-1.07, 2.08, 0.09], [1.07, 2.095, 0.094], ['n']);
+    for (const side of [-1, 1])
+        mesh.orientedBox('deadwood', [0, 2.57, 0.05 + side * 0.11], [2.46, 0.025, 0.27], [side * 0.5, 0, 0]);
+    mesh.box('deadwood', [-1.05, 1.1, 0.06], [1.05, 1.16, 0.2]);
+    for (const x of [-0.9, 0.9]) mesh.tube('deadwood', [x, 1.5, -0.04], [x, -0.1, -0.75], 0.035, 5);
+};
+
 /** A school's wooden scoreboard on two posts, facing +z: hooks for the numbers of two sides, a few plates still hung on them. */
 export const addScoreboard = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -1328,10 +1377,18 @@ export const addScoreboard = (context: ChunkContext, placement: PropPlacement): 
         }
         mesh.box('darkPaint', [-1.1, 1.2, 0.05], [1.1, 2.45, 0.09]);
         mesh.box('plasticWhite', [-0.012, 1.25, 0.09], [0.012, 2.4, 0.094]);
+        mesh.withoutHolding(() => frameScoreboard(mesh));
         for (const x of [-0.75, -0.35, 0.35, 0.75]) {
+            mesh.withoutHolding(() => mesh.tube('metalDark', [x, 1.98, 0.08], [x, 1.99, 0.125], 0.008, 4));
             if (random.chance(0.35)) continue;
 
-            mesh.orientedBox('plasticWhite', [x, 1.75, 0.1], [0.28, 0.42, 0.012], [0, 0, random.range(-0.12, 0.12)]);
+            const askew = random.range(-0.12, 0.12);
+            mesh.orientedBox('plasticWhite', [x, 1.75, 0.1], [0.28, 0.42, 0.012], [0, 0, askew]);
+            mesh.withFrame(
+                { position: [x, 0.107], turns: 0, pose: { roll: askew } },
+                () => paintNumeral(context),
+                1.75,
+            );
         }
     });
 

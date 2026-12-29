@@ -1,5 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { polar } from '../../construction/elements/organic';
+import { drawRim, type Hub } from '../../construction/elements/turnedParts';
+import type { MeshBatcher } from '../../construction/MeshBatcher';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -65,6 +67,58 @@ const cloth = (context: ChunkContext, { position, height, radius, colour, gores 
         }
 };
 
+/** What makes a basket of a box: the cane woven round it in bands, stakes at its corners, runners under it, a step in its side, and the coil of its burner. */
+const finishBasket = (mesh: MeshBatcher, [x, foot, z]: Vec3, [half, tall]: Vec2): void => {
+    const out = half + 0.055;
+    for (const share of [0.08, 0.3, 0.52, 0.74]) {
+        const [low, high] = [foot + tall * share, foot + tall * (share + 0.13)];
+        for (const side of [-1, 1]) {
+            mesh.box(
+                'grandWickerPale',
+                [x - out, low, z + side * half],
+                [x + out, high, z + side * out],
+                [side > 0 ? 'n' : 's'],
+            );
+            mesh.box(
+                'grandWickerPale',
+                [x + side * half, low, z - half],
+                [x + side * out, high, z + half],
+                [side > 0 ? 'w' : 'e', 'n', 's'],
+            );
+        }
+    }
+    for (const cornerX of [-1, 1])
+        for (const cornerZ of [-1, 1])
+            mesh.tube(
+                'grandLeather',
+                [x + cornerX * out, foot, z + cornerZ * out],
+                [x + cornerX * out, foot + tall, z + cornerZ * out],
+                0.045,
+                6,
+            );
+    for (const side of [-1, 1])
+        mesh.box(
+            'oakBeam',
+            [x + side * 0.4 - 0.04, foot - 0.06, z - out],
+            [x + side * 0.4 + 0.04, foot, z + out],
+            ['top'],
+        );
+    mesh.box('inkBlack', [x - 0.13, foot + 0.36, z + out], [x + 0.13, foot + 0.48, z + out + 0.004], ['n']);
+    const coil: Hub = { center: [x, foot + 2.3, z], axis: 'y' };
+    drawRim(
+        mesh,
+        'brass',
+        coil,
+        [
+            [0.24, -0.04],
+            [0.27, 0.1],
+            [0.24, 0.1],
+            [0.2, 0],
+        ],
+        12,
+    );
+};
+
 /** A wicker basket under a balloon, its frame, its burner and the ropes up to the cloth. */
 const basket = (context: ChunkContext, { position, height, radius }: Balloon, foot: number, lit: boolean): void => {
     const { mesh } = context;
@@ -108,6 +162,7 @@ const basket = (context: ChunkContext, { position, height, radius }: Balloon, fo
         }
     }
     mesh.cylinder('brass', position, 0.2, [foot + 2.1, foot + 2.3], { segments: 12 });
+    mesh.withoutHolding(() => finishBasket(mesh, [x, foot, z], [half, tall]));
     if (lit) mesh.flame('heavenFlame', [x, foot + 2.3, z], 0.9, 40);
 };
 

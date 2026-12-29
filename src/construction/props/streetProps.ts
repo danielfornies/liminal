@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -8,6 +9,7 @@ import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { addLeafClump } from '../elements/nature';
 import { addPaintedDoor, doorwayOnFace, doorwayOnWall } from '../elements/paintedDoors';
+import { drawPlate } from '../elements/turnedParts';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Quad } from '../quads';
 
@@ -542,6 +544,46 @@ export const addDrum = (context: ChunkContext, placement: PropPlacement): void =
         context.addCircleCollider([0, 0], 0.3, { top: 0.88 });
     });
 
+/**
+ * One thing pegged on a washing line, `size` across and down from the origin of the frame, where the line runs along x: a
+ * shirt hung by its hem with its sleeves trailing, trousers by the waist, or a towel, all in soft folds.
+ */
+const hangWashing = (context: ChunkContext, cloth: MaterialKey, [width, drop]: Vec2): void =>
+    context.withDetail('washing', () => {
+        const { mesh, random } = context;
+        const [half, start, folds] = [width / 2, random.range(0, 6), random.range(2, 3.4)];
+        // A piece of the cloth: how far across its top and its foot run, and how far down it hangs.
+        const piece = (top: Vec2, foot: Vec2, [from, to]: Vec2, columns: number) =>
+            drawPlate(
+                mesh,
+                cloth,
+                [0, 0.5, 1].map((down) =>
+                    Array.from({ length: columns + 1 }, (_, column): Vec3 => {
+                        const across = lerp(
+                            lerp(top[0], top[1], column / columns),
+                            lerp(foot[0], foot[1], column / columns),
+                            down,
+                        );
+                        const fall = lerp(from, to, down) * drop;
+                        const fold = Math.sin(start + (across / width) * folds * Math.PI * 2);
+                        return [across, -fall + fold * 0.012 * down, fold * (0.012 + 0.035 * fall)];
+                    }),
+                ),
+            );
+        if (width > 0.4 && drop > 0.5 && random.chance(0.5)) {
+            const body = half * 0.66;
+            piece([-body, body], [-body * 1.08, body * 1.08], [0, 0.86], 3);
+            for (const side of [-1, 1])
+                piece([side * body, side * half * 0.92], [side * body * 0.94, side * half], [0.52, 1], 1);
+        } else if (drop > 0.6 && random.chance(0.5)) {
+            const waist = Math.min(half, 0.24);
+            for (const side of [-1, 1]) piece([0, side * waist], [side * waist * 0.34, side * waist * 1.02], [0, 1], 2);
+        } else piece([-half, half], [-half, half], [0, 1], 4);
+        if (mesh.showsFineParts)
+            for (const side of [-0.55, 0.55])
+                mesh.box('rope', [side * half - 0.007, -0.045, -0.012], [side * half + 0.007, 0.025, 0.012]);
+    });
+
 /** A washing line from `from` to `to` at `height`, hung with sheets, shirts and the odd single sock. */
 export const addWashingLine = (context: ChunkContext, from: Vec2, to: Vec2, height: number): void => {
     const { mesh, random } = context;
@@ -572,7 +614,13 @@ export const addWashingLine = (context: ChunkContext, from: Vec2, to: Vec2, heig
             'tickingRed',
         ] as const);
         const lean = random.range(-0.05, 0.05);
-        along(() => mesh.orientedBox(cloth, [x, y - drop / 2, z], [width, drop, 0.012], [0, -heading, lean]));
+        along(() =>
+            mesh.withFrame(
+                { position: [x, z], turns: 0, pose: { yaw: -heading, roll: lean } },
+                () => mesh.weighing(12, () => hangWashing(context, cloth, [width, drop])),
+                y,
+            ),
+        );
         t += width / length + random.range(0.02, 0.08);
     }
 };

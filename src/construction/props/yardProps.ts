@@ -5,6 +5,7 @@ import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addFire, addSmoke, type PlumeShape } from '../elements/plumes';
+import { drawRim, type Hub } from '../elements/turnedParts';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Tempo } from './machineProps';
 
@@ -275,6 +276,101 @@ export const addTransformer = (context: ChunkContext, placement: PropPlacement, 
     return tips;
 };
 
+/** The beam of a pumpjack over its post at `beam` up, a girder of plate, and the curved horse's head its rod hangs from. */
+const drawWalkingBeam = (mesh: MeshBatcher, beam: number): void => {
+    mesh.box('rustBright', [-2.2, beam + 0.03, -0.05], [2.25, beam + 0.31, 0.05], ['top', 'bottom']);
+    for (const y of [beam - 0.02, beam + 0.31]) mesh.box('rustBright', [-2.2, y, -0.15], [2.3, y + 0.05, 0.15]);
+    for (const x of [-1.5, -0.75, 0, 0.75, 1.5])
+        mesh.box('rustBright', [x - 0.02, beam + 0.03, -0.13], [x + 0.02, beam + 0.31, 0.13], ['top', 'bottom']);
+    // Its face keeps to a circle about the post, so that the rod under it hangs plumb however it nods.
+    const reach = 2.68;
+    const face = Array.from({ length: 8 }, (_, step): Vec2 => {
+        const angle = 0.3 - (step / 7) * 0.62;
+        return [Math.cos(angle) * reach, beam + 0.1 + Math.sin(angle) * reach];
+    });
+    const cheek: Vec2[] = [[2.12, beam + 0.42], ...face, [2.2, beam - 0.12]];
+    // Outlines are drawn looking along x, so its frame is turned a quarter to look along z.
+    mesh.withFrame({ position: [0, 0], turns: 1 }, () => {
+        for (const side of [-1, 1]) mesh.extrudeSide('rustBright', cheek, [side * 0.14 - 0.025, side * 0.14 + 0.025]);
+        const edge = (across: number): Vec3[] => face.map(([z, y]) => [across, y, z]);
+        mesh.strip('hazardYellow', edge(-0.13), edge(0.13), [0, 0, 1]);
+    });
+};
+
+/** One crank of a pumpjack about `[x, y, z]`: a flat arm, and the pear of cast iron bolted to its far end. */
+const drawCounterweight = (mesh: MeshBatcher, [x, y, z]: Vec3): void => {
+    const pear = Array.from({ length: 11 }, (_, step): Vec2 => {
+        const angle = Math.PI * (1 + step / 10);
+        return [Math.cos(angle) * 0.42, -0.62 + Math.sin(angle) * 0.4];
+    });
+    mesh.withFrame(
+        { position: [x, z], turns: 1 },
+        () => {
+            mesh.extrudeSide('greasyIron', [...pear, [0.16, -0.2], [-0.16, -0.2]], [-0.12, 0.12]);
+            mesh.box('sootyIron', [-0.14, -0.86, -0.1], [0.14, 0.66, 0.1]);
+            mesh.tube('sootyIron', [-0.17, 0, 0], [0.17, 0, 0], 0.17, 10, true);
+            mesh.tube('greasyIron', [-0.17, 0.56, 0], [0.17, 0.56, 0], 0.09, 8, true);
+        },
+        y,
+    );
+};
+
+/** What stands still about a pumpjack: braces and a ladder to its post, its gearbox, the belt from its motor and the tree on its well. */
+const finishPumpjack = (mesh: MeshBatcher, beam: number, [crankX, crankY]: Vec3): void => {
+    for (const z of [-0.5, 0.5]) {
+        const inwards = (height: number) => z * (1 - (0.75 * height) / beam);
+        const [low, high] = [1.3, 2.7];
+        for (const height of [low, high]) {
+            const half = 0.7 * (1 - height / beam);
+            mesh.tube('rustBright', [-half, height, inwards(height)], [half, height, inwards(height)], 0.04, 5);
+        }
+    }
+    for (let rung = 0.55; rung < beam - 0.4; rung += 0.34) {
+        const [x, half] = [0.7 * (1 - rung / beam) + 0.05, 0.5 * (1 - (0.75 * rung) / beam)];
+        mesh.tube('rustBright', [x, rung, -half], [x, rung, half], 0.018, 4);
+    }
+    mesh.tube('greasyIron', [0, beam, -0.24], [0, beam, 0.24], 0.13, 10, true);
+    mesh.box('sootyIron', [crankX - 0.5, 0.28, -0.28], [crankX + 0.45, crankY + 0.22, 0.28], ['bottom']);
+    mesh.tube('greasyIron', [crankX, crankY, -0.5], [crankX, crankY, 0.5], 0.1, 8, true);
+    // The guard over its belt, between the motor and the gearbox.
+    mesh.withFrame({ position: [0, 0], turns: 1 }, () =>
+        mesh.extrudeSide(
+            'hazardYellow',
+            [
+                [-3.2, 0.62],
+                [-2.95, 0.42],
+                [crankX + 0.1, 0.5],
+                [crankX + 0.3, 0.9],
+                [crankX, 1.2],
+                [-2.95, 0.98],
+                [-3.18, 0.85],
+            ],
+            [-0.645, -0.56],
+        ),
+    );
+    const well = 2.66;
+    mesh.tube('rustDeep', [well - 0.42, 1.0, 0], [well + 0.42, 1.0, 0], 0.07, 8, true);
+    mesh.cylinder('sootyIron', [well, 0], 0.24, [0.2, 0.32], { segments: 10 });
+    mesh.cylinder('greasyIron', [well, 0], 0.09, [1.3, 1.62], { topRadius: 0.06, segments: 8 });
+    for (const side of [-1, 1]) {
+        const wheel: Hub = { center: [well + side * 0.3, 1.0, 0.2], axis: 'z' };
+        drawRim(
+            mesh,
+            'warningPaint',
+            wheel,
+            [
+                [0.12, 0],
+                [0.12, 0.03],
+                [0.08, 0.03],
+                [0.08, 0],
+            ],
+            10,
+        );
+        mesh.tube('sootyIron', [well + side * 0.3, 1.0, 0], [well + side * 0.3, 1.0, 0.22], 0.025, 5, true);
+        mesh.box('warningPaint', [well + side * 0.3 - 0.1, 0.985, 0.205], [well + side * 0.3 + 0.1, 1.015, 0.225]);
+    }
+};
+
 /** An oil well's nodding pump along x: the beam rocks, its horse's head dips, the crank and its weights go round. */
 export const addPumpjack = (context: ChunkContext, placement: PropPlacement, tempo: Tempo): Vec3 => {
     let head: Vec3 = [0, 0, 0];
@@ -287,27 +383,16 @@ export const addPumpjack = (context: ChunkContext, placement: PropPlacement, tem
             mesh.tube('rustBright', [0.7, 0.25, z], [0, beam, z * 0.25], 0.08, 6);
         }
         mesh.driven({ kind: 'rock', pivot: [0, beam, 0], axis: [0, 0, 1], angle: 0.3, ...tempo }, () => {
-            mesh.box('rustBright', [-2.2, beam - 0.02, -0.14], [2.3, beam + 0.36, 0.14]);
-            mesh.box('rustBright', [2.2, beam - 0.75, -0.17], [2.62, beam + 0.6, 0.17]);
-            mesh.box('hazardYellow', [2.62, beam - 0.7, -0.13], [2.7, beam + 0.5, 0.13]);
             mesh.box('greasyIron', [-2.35, beam - 0.2, -0.3], [-1.9, beam + 0.1, 0.3]);
+            mesh.weighing(12 + mesh.furnitureBoxTriangles * 2, () => drawWalkingBeam(mesh, beam));
         });
         const crank: Vec3 = [-2.05, 1.25, 0];
         mesh.driven(
             { kind: 'turn', pivot: crank, axis: [0, 0, 1], rate: tempo.rate, phase: tempo.phase + 0.25 },
             () => {
-                for (const z of [-0.42, 0.42]) {
-                    mesh.box(
-                        'sootyIron',
-                        [crank[0] - 0.11, crank[1] - 0.7, z - 0.06],
-                        [crank[0] + 0.11, crank[1] + 0.62, z + 0.06],
-                    );
-                    mesh.box(
-                        'greasyIron',
-                        [crank[0] - 0.32, crank[1] - 0.95, z - 0.12],
-                        [crank[0] + 0.32, crank[1] - 0.4, z + 0.12],
-                    );
-                }
+                mesh.weighing(mesh.furnitureBoxTriangles * 4, () => {
+                    for (const z of [-0.42, 0.42]) drawCounterweight(mesh, [crank[0], crank[1], z]);
+                });
             },
         );
         // The pitman arms and the well's rod only go up and down: close enough to the arcs they follow.
@@ -320,6 +405,7 @@ export const addPumpjack = (context: ChunkContext, placement: PropPlacement, tem
         mesh.cylinder('rustDeep', [2.66, 0], 0.16, [0, 1.3], { segments: 10 });
         mesh.cylinder('sootyIron', [2.66, 0], 0.26, [0.7, 0.85], { segments: 10 });
         mesh.box('machineGreen', [-3.4, 0, -0.45], [-2.6, 1.1, 0.45], ['bottom']);
+        mesh.withoutHolding(() => finishPumpjack(mesh, beam, crank));
         head = mesh.toChunk([0, beam + 0.4, 0]);
         context.addBoxCollider({ x0: -3.4, z0: -0.65, x1: 2.95, z1: 0.65 });
     });

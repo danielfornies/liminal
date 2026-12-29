@@ -1,9 +1,12 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
+import { drawPlate, drawRim } from '../elements/turnedParts';
+import type { MeshBatcher } from '../MeshBatcher';
 
 /** Half the width of the lattice shaft a tenement's lift runs in, and how tall its car is. */
 export const liftCage = { half: 0.95, car: 2.2 } as const;
@@ -355,25 +358,68 @@ export const addShopCounter = (context: ChunkContext, placement: PropPlacement, 
         context.addBoxCollider({ x0: -half - 0.03, z0: -0.33, x1: half + 0.03, z1: 0.32 }, { top: 0.96 });
     });
 
+/** A garment wrung into a heap by its drum, facing +z about the origin and `reach` across from its middle; `which` tells one from the next. */
+const drawWetBundle = (mesh: MeshBatcher, cloth: MaterialKey, reach: number, which: number): void => {
+    const steps = 4;
+    drawPlate(
+        mesh,
+        cloth,
+        Array.from({ length: steps + 1 }, (_, row) =>
+            Array.from({ length: steps + 1 }, (_, column): Vec3 => {
+                const [u, v] = [column / steps, row / steps].map((share) => share * 2 - 1);
+                const stray = (part: number) => hashUnit(which, row, column, part) - 0.5;
+                const inwards = Math.min(1 - Math.abs(u), 1 - Math.abs(v));
+                // Corners are drawn in, so that it is a heap and not a square of cloth.
+                const drawnIn = 1 - 0.28 * Math.abs(u * v);
+                return [
+                    (u * drawnIn + stray(0) * 0.28) * reach,
+                    (v * drawnIn * 0.8 + stray(1) * 0.28) * reach,
+                    Math.min(1, inwards * 2) * (0.013 + stray(2) * 0.014),
+                ];
+            }),
+        ),
+        { isOneSided: true },
+    );
+};
+
 /** A port of a machine still running, drawn on its front at `centre`: the wash going round behind steamed glass, lit from inside. */
 export const addTurningWash = (context: ChunkContext, [x, y, z]: Vec3, radius: number): void => {
     const { mesh, random } = context;
     addGlow(context, 'shopAmber', { behavior: steadyLight, lightPosition: [x, y, z + 0.6], candela: 5 }, (lit) => {
-        mesh.withFrame({ position: [x, z], turns: 0 }, () =>
-            mesh.box(lit, [-radius * 0.68, y - radius * 0.68, 0.012], [radius * 0.68, y + radius * 0.68, 0.016], ['n']),
+        mesh.weighing(10, () =>
+            drawRim(
+                mesh,
+                lit,
+                { center: [x, y, z], axis: 'z' },
+                [
+                    [radius * 0.94, 0.012],
+                    [0, 0.012],
+                ],
+                18,
+            ),
         );
     });
     mesh.driven({ kind: 'turn', pivot: [x, y, z], axis: [0, 0, 1], rate: 0.55, phase: random.next() }, () => {
         for (let cloth = 0; cloth < 5; cloth++) {
             const angle = (cloth / 5) * Math.PI * 1.4;
-            const reach = radius * 0.58;
-            mesh.orientedBox(
-                random.pick(['linen', 'tickingRed', 'chintzBlue'] as const),
-                [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, z + 0.024],
-                [radius * 0.62, radius * 0.4, 0.012],
-                [0, 0, angle + random.range(0.9, 2)],
+            const reach = radius * 0.52;
+            const stuff = random.pick(['linen', 'tickingRed', 'chintzBlue'] as const);
+            const pose = { roll: angle + random.range(0.9, 2) };
+            const at: Vec2 = [x + Math.cos(angle) * reach, z + 0.014 + cloth * 0.001];
+            mesh.withFrame(
+                { position: at, turns: 0, pose },
+                () => mesh.weighing(12, () => drawWetBundle(mesh, stuff, radius * 0.42, cloth)),
+                y + Math.sin(angle) * reach,
             );
         }
+        // The three fins of the drum that carry it up and let it fall.
+        mesh.withoutHolding(() => {
+            for (let fin = 0; fin < 3; fin++) {
+                const angle = (fin / 3) * Math.PI * 2 + 0.5;
+                const at: Vec3 = [x + Math.cos(angle) * radius * 0.82, y + Math.sin(angle) * radius * 0.82, z + 0.02];
+                mesh.orientedBox('linen', at, [radius * 0.24, radius * 0.09, 0.022], [0, 0, angle]);
+            }
+        });
     });
     // The steam has cleared from the top of the glass and runs down the rest.
     mesh.box(

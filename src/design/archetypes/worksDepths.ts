@@ -3,6 +3,7 @@ import { addCableWeb } from '../../construction/elements/cables';
 import { addFan } from '../../construction/elements/fans';
 import { addGlow } from '../../construction/elements/lighting';
 import { addFloorLamp, addSootyRoofLight, addTaskLamp } from '../../construction/elements/worksLights';
+import type { MeshBatcher } from '../../construction/MeshBatcher';
 import { addAssemblyLine, addOverheadLine } from '../../construction/props/assemblyProps';
 import {
     addGantryCrane,
@@ -413,21 +414,97 @@ const addDriveColumn = (context: ChunkContext): Vec3[] => {
     return anchors;
 };
 
+/** The side of a bucket, `[out, up]`: a scoop with a straight back to its chain. */
+const bucketSide: readonly Vec2[] = [
+    [-0.28, 1.92],
+    [-0.28, 1.52],
+    [-0.18, 1.4],
+    [-0.02, 1.4],
+    [0.16, 1.6],
+    [0.24, 1.92],
+];
+
+/** The two chains a bucket hangs in, link after link for `long` metres down from `[x, top, z]`, where the next bucket's begin. */
+const drawChainRun = (mesh: MeshBatcher, [x, top, z]: Vec3, long: number): void => {
+    const links = Math.round(long / (mesh.showsFineParts ? 0.28 : 0.56));
+    const pitch = long / links;
+    for (let link = 0; link < links; link++) {
+        const high = top - link * pitch;
+        for (const side of [-1, 1]) {
+            // Every other link stands inside its neighbours.
+            const at = x + side * (0.42 + (link % 2) * 0.03);
+            mesh.box(
+                'greasyIron',
+                [at - 0.014, high - pitch - 0.03, z - 0.045],
+                [at + 0.014, high + 0.03, z + 0.045],
+                ['top', 'bottom'],
+            );
+        }
+    }
+};
+
 /** A chain of buckets climbing without end from a hood on the floor into the dark under the roof. */
 const addBucketChain = (context: ChunkContext, [x, z]: Vec2): void => {
     const { mesh, ceilingHeight } = context;
     mesh.box('worksPlateGreen', [x - 0.75, 0, z - 0.6], [x + 0.75, 2.3, z + 0.6], ['bottom']);
-    for (const side of [-0.42, 0.42])
+    for (const side of [-0.52, 0.52])
         mesh.tube('greasyIron', [x + side, 2.2, z], [x + side, ceilingHeight, z], 0.035, 5);
     const travel = ceilingHeight - 1.4;
     const count = 14;
     for (let bucket = 0; bucket < count; bucket++)
         mesh.driven({ kind: 'convey', travel: [0, travel, 0], rate: 0.5 / count, phase: bucket / count }, () => {
-            mesh.box('rustBright', [x - 0.4, 1.4, z - 0.3], [x + 0.4, 1.92, z + 0.16]);
-            mesh.box('greasyIron', [x - 0.42, 1.86, z - 0.32], [x + 0.42, 1.96, z + 0.18]);
+            mesh.weighing(24, () => {
+                mesh.extrudeSide(
+                    'rustBright',
+                    bucketSide.map(([out, y]): Vec2 => [z + out, y]),
+                    [x - 0.38, x + 0.38],
+                );
+                for (const [from, to] of [
+                    [-0.3, -0.25],
+                    [0.21, 0.26],
+                ])
+                    mesh.box('greasyIron', [x - 0.4, 1.88, z + from], [x + 0.4, 1.96, z + to]);
+                mesh.tube('greasyIron', [x - 0.46, 1.8, z], [x + 0.46, 1.8, z], 0.03, 5, true);
+            });
+            mesh.withoutHolding(() => drawChainRun(mesh, [x, 1.8, z], travel / count));
         });
+    mesh.withoutHolding(() => {
+        for (const y of [0.3, 1.1, 1.9])
+            mesh.box('sootyIron', [x - 0.78, y, z - 0.63], [x + 0.78, y + 0.09, z + 0.63], ['top', 'bottom']);
+        // The mouth it is fed at, and the lip of the hole the buckets climb out of.
+        mesh.box('rustDeep', [x - 0.42, 0.55, z + 0.6], [x + 0.42, 1.02, z + 0.625], ['n']);
+        mesh.orientedBox('rustDeep', [x, 0.5, z + 0.72], [0.9, 0.04, 0.34], [-0.6, 0, 0]);
+        mesh.box('sootyIron', [x - 0.6, 2.3, z - 0.42], [x + 0.6, 2.44, z + 0.4], ['bottom']);
+    });
     context.addEmitter('conveyor', [x, 2.2, z]);
     context.addBoxCollider({ x0: x - 0.78, z0: z - 0.63, x1: x + 0.78, z1: z + 0.63 });
+};
+
+/** What a cage is hung and held by, its floor at `[x, foot, z]`: a sling to a ring over its roof, shoes on its rails, and rails to hold on by. */
+const finishCage = (mesh: MeshBatcher, [x, foot, z]: Vec3): void => {
+    const [roof, ring] = [foot + 2.45, foot + 3.5];
+    for (const cornerX of [-0.8, 0.8])
+        for (const cornerZ of [-0.8, 0.8])
+            mesh.tube('rustDeep', [x + cornerX, roof, z + cornerZ], [x, ring, z], 0.03, 5);
+    mesh.torus('sootyIron', [x, ring + 0.12, z], 0.13, 0.04, { axis: 'x' });
+    for (const side of [-1, 1]) {
+        for (const y of [foot + 0.12, roof - 0.3])
+            for (const across of [-0.09, 0.09])
+                mesh.box(
+                    'rustDeep',
+                    [x + side * 0.92 - 0.1, y, z + across - 0.025],
+                    [x + side * 0.92 + 0.1, y + 0.22, z + across + 0.025],
+                );
+        for (const y of [foot + 0.55, foot + 1.1])
+            mesh.box('rustDeep', [x - 0.84, y, z + side * 0.84 - 0.02], [x + 0.84, y + 0.05, z + side * 0.84 + 0.02]);
+        mesh.tube(
+            'rustDeep',
+            [x - 0.82, foot + 1.1, z + side * 0.85],
+            [x + 0.82, foot + 2.3, z + side * 0.85],
+            0.02,
+            4,
+        );
+    }
 };
 
 /** Two cages going up and down rails in opposite corners, a lamp alight in each and nobody in it. */
@@ -464,6 +541,7 @@ const addCages = (context: ChunkContext): void => {
                         );
                     }
                 mesh.box('sodiumLamp', [x - 0.1, middle + 2.1, z - 0.1], [x + 0.1, middle + 2.28, z + 0.1]);
+                mesh.withoutHolding(() => finishCage(mesh, [x, middle, z]));
             },
         );
     }

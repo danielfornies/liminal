@@ -6,8 +6,9 @@ import { minus } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { dangling } from '../elements/cables';
-import { stud } from '../elements/fixings';
+import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
+import { type BladeSection, drawBlade, drawPlate, drawRim, type Hub, roundHub } from '../elements/turnedParts';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawPatch, drawTornCable } from './brokenMachine';
 import { drawFlange, drawHose, drawMotor, drawPolyps, drawTumour } from './machineOrgans';
@@ -110,33 +111,76 @@ export const addPress = (
     return anchors;
 };
 
+/** The outline of one web of a crank, `[z, y]` from the shaft: an eye round the pin, and a fan of iron to balance it. */
+const crankWeb = (radius: number): Vec2[] => {
+    const arc = (from: number, to: number, points: number, reach: number, height: number): Vec2[] =>
+        Array.from({ length: points }, (_, point) => {
+            const angle = from + ((to - from) * point) / (points - 1);
+            return [Math.cos(angle) * reach, height + Math.sin(angle) * reach];
+        });
+    const lean = 0.45;
+    return [
+        ...arc(-0.2, Math.PI + 0.2, 7, 0.2, radius),
+        [-0.24, 0.12],
+        ...arc(Math.PI + lean, turnRound - lean, 8, radius * 0.95, 0),
+        [0.24, 0.12],
+    ];
+};
+
 /** A crank's two webs and its pin, turning about `pivot` on a shaft along x. Drawn with the pin straight up. */
 const drawCrank = (mesh: MeshBatcher, [px, py]: Vec2, radius: number, tempo: Tempo): void =>
     mesh.driven({ kind: 'turn', pivot: [px, py, 0], axis: [1, 0, 0], ...tempo }, () => {
-        for (const side of [-1, 1]) {
-            const x = px + side * 0.2;
-            mesh.box('sootyIron', [x - 0.07, py - radius * 0.95, -radius * 0.55], [x + 0.07, py, radius * 0.55]);
-            mesh.box('sootyIron', [x - 0.07, py, -0.2], [x + 0.07, py + radius + 0.18, 0.2]);
-        }
+        const web = crankWeb(radius).map(([z, y]): Vec2 => [z, y + py]);
+        mesh.weighing(mesh.furnitureBoxTriangles * 4, () => {
+            for (const side of [-1, 1]) {
+                const x = px + side * 0.2;
+                mesh.extrudeSide('sootyIron', web, [x - 0.07, x + 0.07]);
+                mesh.tube('wornSteel', [x - 0.09, py, 0], [x + 0.09, py, 0], 0.19, 10, true);
+            }
+        });
         mesh.tube('wornSteel', [px - 0.27, py + radius, 0], [px + 0.27, py + radius, 0], 0.11, 8, true);
     });
 
 /** A spoked wheel standing across x at `x`, turning about `[x, y, 0]`. */
 const drawFlywheel = (mesh: MeshBatcher, [x, y]: Vec2, radius: number, tempo: Tempo): void =>
     mesh.driven({ kind: 'turn', pivot: [x, y, 0], axis: [1, 0, 0], ...tempo }, () => {
-        const rim = mesh.segments(26, 12);
-        for (let piece = 0; piece < rim; piece++) {
-            const angle = ((piece + 0.5) / rim) * turnRound;
-            const long = 2 * (radius + 0.02) * Math.tan(Math.PI / rim);
-            const at: Vec3 = [x, y + Math.cos(angle) * (radius - 0.14), Math.sin(angle) * (radius - 0.14)];
-            mesh.orientedBox(piece % 13 ? 'rustDeep' : 'rustBright', at, [0.34, 0.28, long], [angle, 0, 0]);
-        }
-        for (let spoke = 0; spoke < 6; spoke++) {
-            const angle = (spoke / 6) * turnRound;
-            const tip: Vec3 = [x, y + Math.cos(angle) * (radius - 0.2), Math.sin(angle) * (radius - 0.2)];
-            mesh.tube('sootyIron', [x, y, 0], tip, 0.085, 6);
-        }
-        mesh.tube('wornSteel', [x - 0.3, y, 0], [x + 0.3, y, 0], 0.3, 12, true);
+        const hub: Hub = { center: [x, y, 0], axis: 'x' };
+        mesh.weighing(mesh.segments(26, 12) * 12 + 72, () => {
+            // A heavy rim, hollowed down either flank.
+            const [tread, bore] = [radius, radius - 0.28];
+            drawRim(
+                mesh,
+                'rustDeep',
+                hub,
+                [
+                    [tread, -0.17],
+                    [tread, 0.17],
+                    [tread - 0.06, 0.17],
+                    [tread - 0.09, 0.12],
+                    [bore + 0.05, 0.12],
+                    [bore, 0.17],
+                    [bore, -0.17],
+                    [bore + 0.05, -0.12],
+                    [tread - 0.09, -0.12],
+                    [tread - 0.06, -0.17],
+                    [tread, -0.17],
+                ],
+                26,
+            );
+            // Two marks of brighter rust, by which its turning shows.
+            for (const angle of [0, Math.PI])
+                mesh.orientedBox('rustBright', roundHub(hub, angle, radius - 0.12), [0.36, 0.27, 0.3], [angle, 0, 0]);
+            for (let spoke = 0; spoke < 6; spoke++) {
+                const angle = ((spoke + 0.5) / 6) * turnRound;
+                const [foot, tip] = [roundHub(hub, angle, 0.24), roundHub(hub, angle, bore + 0.03)];
+                mesh.taperedTube('sootyIron', foot, tip, [0.12, 0.075], 7);
+                if (mesh.showsFineParts)
+                    for (const side of [-0.24, 0.24])
+                        stud(mesh, 'wornSteel', roundHub(hub, angle - 0.5, 0.24, side), 0.039);
+            }
+            mesh.tube('sootyIron', [x - 0.22, y, 0], [x + 0.22, y, 0], 0.31, 14, true);
+        });
+        mesh.tube('wornSteel', [x - 0.3, y, 0], [x + 0.3, y, 0], 0.17, 12, true);
     });
 
 /** How much floor an engine of `cylinders` on cranks of `radius` takes: along its shaft (x), and across. */
@@ -253,6 +297,96 @@ export const drivenGear = (driver: Gear, teeth: number, angle: number, pitch: nu
     };
 };
 
+/**
+ * One tooth of a gear about `[x, y]`, standing at `angle` between the radii `[root, tip]` and narrowing towards its tip as
+ * a cut tooth does. At the pitch line it is less than half a pitch across, so that it clears the gap it runs in.
+ */
+const drawTooth = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    [x, y]: Vec2,
+    angle: number,
+    [root, tip]: Vec2,
+    pitch: number,
+    [z0, z1]: Vec2,
+): void => {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const inset = (z1 - z0) * 0.02;
+    const corner = (reach: number, aside: number, z: number): Vec3 => [
+        x + cos * reach - sin * aside,
+        y + sin * reach + cos * aside,
+        z,
+    ];
+    const [foot, crest] = [pitch * 0.29, pitch * 0.14];
+    const low = root - pitch * 0.04;
+    const [back, front] = [z0 + inset, z1 - inset];
+    for (const [z, facing] of [
+        [back, -1],
+        [front, 1],
+    ])
+        mesh.quad(
+            material,
+            [corner(low, -foot, z), corner(low, foot, z), corner(tip, crest, z), corner(tip, -crest, z)],
+            [0, 0, facing],
+        );
+    const slant = Math.hypot(tip - low, foot - crest);
+    const [rise, lean] = [(foot - crest) / slant, (tip - low) / slant];
+    for (const side of [-1, 1])
+        mesh.quad(
+            material,
+            [
+                corner(low, side * foot, back),
+                corner(low, side * foot, front),
+                corner(tip, side * crest, front),
+                corner(tip, side * crest, back),
+            ],
+            [cos * rise - sin * lean * side, sin * rise + cos * lean * side, 0],
+        );
+    mesh.quad(
+        material,
+        [corner(tip, -crest, back), corner(tip, crest, back), corner(tip, crest, front), corner(tip, -crest, front)],
+        [cos, sin, 0],
+    );
+};
+
+/** What a big gear is cast with, its hub and its rim given by their radii: the boss its spokes run into, and a raised lip. */
+const finishGear = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    [x, y]: Vec2,
+    { hub, bore, root }: { hub: number; bore: number; root: number },
+    [z0, z1]: Vec2,
+): void => {
+    // The boss its spokes are cast into, and the lip of its rim.
+    const [cast, lip]: Hub[] = [z0 + (z1 - z0) * 0.5, z1].map((z) => ({ center: [x, y, z], axis: 'z' }));
+    const half = (z1 - z0) * 0.42;
+    drawRim(
+        mesh,
+        material,
+        cast,
+        [
+            [hub * 1.02, -half],
+            [hub * 1.75, -half],
+            [hub * 1.75, half],
+            [hub * 1.02, half],
+        ],
+        10,
+    );
+    const edge = bore + (root - bore) * 0.35;
+    drawRim(
+        mesh,
+        material,
+        lip,
+        [
+            [edge, 0],
+            [edge - 0.02, 0.03],
+            [bore, 0.03],
+            [bore, 0],
+        ],
+        20,
+    );
+};
+
 /** Draws a gear facing +z between `deep`, spoked if it is big, in `material`, turning about its middle. */
 export const drawGear = (
     mesh: MeshBatcher,
@@ -286,13 +420,7 @@ export const drawGear = (
                     [on(inner, from, z0), on(inner, to, z0), on(inner, to, z1), on(inner, from, z1)],
                     [-outward[0], -outward[1], 0],
                 );
-            const long = tip - root;
-            mesh.orientedBox(
-                material,
-                on(root + long / 2, at, middle),
-                [long, pitch * 0.42, (z1 - z0) * 0.96],
-                [0, 0, at],
-            );
+            mesh.weighing(12, () => drawTooth(mesh, material, [x, y], at, [root, tip], pitch, [z0, z1]));
         }
         const spokes = inner ? Math.max(4, Math.round(radius * 3)) : 0;
         for (let spoke = 0; spoke < spokes; spoke++) {
@@ -306,6 +434,7 @@ export const drawGear = (
         }
         const hub = Math.max(0.12, radius * 0.17);
         mesh.tube('wornSteel', [x, y, z0 - 0.1], [x, y, z1 + 0.12], hub, 10, true);
+        if (inner) mesh.withoutHolding(() => finishGear(mesh, material, [x, y], { hub, bore: inner, root }, [z0, z1]));
     });
 
 /** The pitch every great gear of the works is cut to, in metres: any two of them mesh. */
@@ -347,6 +476,29 @@ export const gearTrain = (
     return train;
 };
 
+/** A flat-belt pulley: a rim crowned to keep its belt on, open between three bars through its hub. */
+const drawPulley = (mesh: MeshBatcher, hub: Hub, radius: number): void => {
+    const bore = radius - 0.06;
+    drawRim(
+        mesh,
+        'rustBright',
+        hub,
+        [
+            [radius - 0.012, -0.13],
+            [radius, 0],
+            [radius - 0.012, 0.13],
+            [bore, 0.13],
+            [bore, -0.13],
+            [radius - 0.012, -0.13],
+        ],
+        14,
+    );
+    const [x, y, z] = hub.center;
+    for (let bar = 0; bar < 3; bar++)
+        mesh.orientedBox('sootyIron', [x, y, z], [0.07, bore * 1.98, 0.09], [(bar * Math.PI) / 3 + 0.2, 0, 0]);
+    mesh.tube('sootyIron', [x - 0.16, y, z], [x + 0.16, y, z], 0.13, 8, true);
+};
+
 /**
  * Line shafts under the roof of a hall, along x in the current frame from `[from, to]`: two of them one over the other,
  * their pulleys turning, flat belts running from each to the next. Hung over 4 m up, out of anyone's reach.
@@ -377,9 +529,7 @@ export const drawLineShafts = (
             // Pulleys joined by one belt turn at the rate their sizes ask.
             const rate = (tempo.rate * radii[0]) / radius;
             mesh.driven({ kind: 'turn', pivot: [x, y, z], axis: [1, 0, 0], rate, phase: tempo.phase }, () => {
-                mesh.tube('rustBright', [x - 0.13, y, z], [x + 0.13, y, z], radius, 16, true);
-                for (let spoke = 0; spoke < 4; spoke++)
-                    mesh.orientedBox('sootyIron', [x, y, z], [0.3, radius * 1.96, 0.1], [(spoke * Math.PI) / 4, 0, 0]);
+                mesh.weighing(112, () => drawPulley(mesh, { center: [x, y, z], axis: 'x' }, radius));
             });
         });
         const [rise, run] = [high - low, apart];
@@ -588,6 +738,89 @@ export const addHangingRam = (
     context.addBeat([x, highest + 0.5, z], tempo);
 };
 
+/** A canopy of plate over an opening at `mouth` that is `lintel` high and `throat` to either side, looking `out` along x. */
+const drawCanopy = (mesh: MeshBatcher, mouth: number, out: number, [lintel, throat]: Vec2): void => {
+    const [eave, lip]: Vec3[] = [
+        [mouth, lintel + 0.24, throat + 0.1],
+        [mouth + out * 0.3, lintel + 0.06, throat + 0.16],
+    ];
+    const mirrored = ([x, y, z]: Vec3): Vec3 => [x, y, -z];
+    drawPlate(mesh, 'rustDeep', [
+        [mirrored(eave), eave],
+        [mirrored(lip), lip],
+    ]);
+    for (const side of [-1, 1])
+        mesh.triangle(
+            'rustDeep',
+            [
+                [eave[0], eave[1], side * eave[2]],
+                [lip[0], lip[1], side * lip[2]],
+                [eave[0], lip[1], side * eave[2]],
+            ],
+            [0, 0, side],
+        );
+};
+
+/**
+ * What finishes the hood at one end of a line, a bare box of plate along x from its `back` to its `mouth`, `half` as wide
+ * and `top` high: straps of angle iron round it, a canopy over its `throat` (how high that opens, and half how wide), a
+ * hatch on its flank, and collars round a `flue` that thick.
+ */
+export const dressHood = (
+    mesh: MeshBatcher,
+    {
+        back,
+        mouth,
+        half,
+        top,
+        throat: [lintel, throat],
+        foot = 0,
+        flue,
+    }: { back: number; mouth: number; half: number; top: number; throat: Vec2; foot?: number; flue?: number },
+): void =>
+    mesh.withoutHolding(() => {
+        const [long, out] = [Math.abs(back - mouth), Math.sign(mouth - back)];
+        const proud = 0.025;
+        for (const share of [0.12, 0.88]) {
+            const x = back + (mouth - back) * share;
+            for (const side of [-1, 1])
+                mesh.box(
+                    'sootyIron',
+                    [x - 0.04, foot, side * half],
+                    [x + 0.04, top, side * (half + proud)],
+                    [side > 0 ? 'n' : 's', 'bottom'],
+                );
+            mesh.box('sootyIron', [x - 0.04, top, -half - proud], [x + 0.04, top + proud, half + proud], ['bottom']);
+            if (mesh.showsFineParts)
+                for (const height of [0.12, 0.37, 0.63, 0.88])
+                    stud(mesh, 'wornSteel', [x, foot + (top - foot) * height, half + proud], 0.03);
+        }
+        drawCanopy(mesh, mouth, out, [lintel, throat]);
+        const [middle, wide, sill] = [
+            back + (mouth - back) * 0.5,
+            Math.min(0.24, long * 0.2),
+            foot + (top - foot) * 0.3,
+        ];
+        raisedFrame(mesh, 'sootyIron', [middle - wide, sill], [middle + wide, sill + 0.6], half, {
+            width: 0.06,
+            proud,
+        });
+        mesh.box(
+            'wornSteel',
+            [middle + wide - 0.09, sill + 0.24, half + proud],
+            [middle + wide - 0.05, sill + 0.4, half + 0.06],
+            ['n'],
+        );
+        if (flue)
+            for (const [height, wider] of [
+                [0.05, 0.09],
+                [0.72, 0.035],
+            ])
+                mesh.cylinder('rustDeep', [middle, 0], flue + wider, [top + height - 0.05, top + height + 0.05], {
+                    segments: 10,
+                });
+    });
+
 /**
  * A line of billets glowing along a belt from one hood to the other, along x in its frame, `length` from end to end
  * and `height` up. Each end is shut in a hood, so where the billets come from is not seen.
@@ -610,7 +843,19 @@ export const addBilletLine = (
             mesh.box('worksPlate', [a, 0, -0.75], [b, height + 1.25, 0.75], ['bottom']);
             mesh.box('greasyIron', [b - end * 0.02, height - 0.1, -0.5], [b + end * 0.02, height + 0.75, 0.5]);
             mesh.cylinder('sootyIron', [end * (half - 0.55), 0], 0.24, [height + 1.25, height + 2.6], { segments: 10 });
+            dressHood(mesh, {
+                back: a,
+                mouth: b,
+                half: 0.75,
+                top: height + 1.25,
+                throat: [height + 0.75, 0.5],
+                flue: 0.24,
+            });
         }
+        mesh.withoutHolding(() => {
+            for (let x = -half + 1.3; x < half - 1.1; x += 0.8)
+                mesh.tube('sootyIron', [x, height - 0.17, -0.44], [x, height - 0.17, 0.44], 0.05, 6);
+        });
         context.addEmitter('conveyor', [0, height, 0]);
         const travel = length - 1.4;
         for (let billet = 0; billet < count; billet++)
@@ -626,6 +871,54 @@ export const addBilletLine = (
                 behavior: { kind: 'pulse', periodSeconds: 1 / (rate * count), minimum: 0.55 },
             });
         context.addBoxCollider({ x0: -half, z0: -0.78, x1: half, z1: 0.78 });
+    });
+
+/** The block a crane's hook hangs from, `at` its middle: two cheeks of plate, the sheaves turning its ropes between them, and its shank. */
+const drawHookBlock = (mesh: MeshBatcher, [x, y, z]: Vec3): void => {
+    const cheek: Vec2[] = [
+        [-0.16, -0.3],
+        [0.16, -0.3],
+        [0.3, 0.02],
+        [0.2, 0.28],
+        [-0.2, 0.28],
+        [-0.3, 0.02],
+    ];
+    mesh.withFrame(
+        { position: [x, z], turns: 1 },
+        () => {
+            for (const side of [-1, 1]) mesh.extrudeSide('rustDeep', cheek, [side * 0.13 - 0.02, side * 0.13 + 0.02]);
+            for (const across of [-0.16, 0.16])
+                mesh.tube('greasyIron', [-0.11, 0.06, across], [0.11, 0.06, across], 0.17, 10, true);
+            mesh.tube('greasyIron', [-0.19, 0.06, 0], [0.19, 0.06, 0], 0.05, 6, true);
+            mesh.tube('greasyIron', [0, -0.42, 0], [0, -0.22, 0], 0.07, 6);
+        },
+        y,
+    );
+};
+
+/** The ironwork of a crane: flanges and stiffeners to its girders, the wheels it runs on, and the drum its ropes wind round. */
+const finishCrane = (mesh: MeshBatcher, half: number, height: number, load: number): void =>
+    mesh.withoutHolding(() => {
+        for (const z of [-0.6, 0.6]) {
+            mesh.box('sootyIron', [-half, height + 0.04, z - 0.2], [half, height + 0.1, z + 0.2], ['w', 'e']);
+            const out = Math.sign(z);
+            for (let x = -half + 0.9; x < half - 0.5; x += 1.5)
+                mesh.box(
+                    'rustDeep',
+                    [x - 0.02, height + 0.1, z + out * 0.13],
+                    [x + 0.02, height + 0.8, z + out * 0.19],
+                    ['top', 'bottom', out > 0 ? 'n' : 's'],
+                );
+        }
+        for (const end of [-1, 1])
+            for (const z of [-0.85, 0.85]) {
+                const x = end * (half - 0.17);
+                mesh.tube('greasyIron', [x - 0.06, height + 0.02, z], [x + 0.06, height + 0.02, z], 0.2, 12, true);
+            }
+        const drum = height + 1.3;
+        mesh.tube('greasyIron', [load - 0.55, drum, 0], [load + 0.55, drum, 0], 0.3, 12, true);
+        for (const x of [-0.55, 0.55])
+            mesh.tube('rustDeep', [load + x - 0.03, drum, 0], [load + x + 0.03, drum, 0], 0.38, 12, true);
     });
 
 /**
@@ -650,36 +943,89 @@ export const addGantryCrane = (
             for (const end of [-1, 1])
                 mesh.box('sootyIron', [end * half, height, -1.1], [end * (half - 0.35), height + 0.5, 1.1]);
             mesh.box('machineGreen', [load - 0.7, height + 0.3, -0.85], [load + 0.7, height + 1.3, 0.85]);
+            finishCrane(mesh, half, height, load);
             const low = height - 2.1;
             for (const x of [-0.16, 0.16])
                 mesh.tube('greasyIron', [load + x, height + 0.4, 0], [load + x, low + 0.5, 0], 0.025, 4);
-            mesh.box('rustDeep', [load - 0.28, low, -0.14], [load + 0.28, low + 0.55, 0.14]);
-            mesh.torus('greasyIron', [load, low - 0.24, 0], 0.2, 0.055, { axis: 'z', arc: Math.PI * 1.5 });
+            mesh.weighing(mesh.furnitureBoxTriangles, () => drawHookBlock(mesh, [load, low + 0.28, 0]));
+            mesh.torus('greasyIron', [load, low - 0.24, 0], 0.2, 0.055, {
+                axis: 'z',
+                arc: Math.PI * 1.5,
+                turn: -Math.PI,
+            });
         });
     });
 
+/** The blade of a great fan `radius` across: narrow and steep at its root, broad and flatter at its tip. */
+const fanBlade = (radius: number): BladeSection[] => [
+    { reach: radius * 0.15, chord: radius * 0.24, pitch: 0.62 },
+    { reach: radius * 0.58, chord: radius * 0.38, pitch: 0.44 },
+    { reach: radius * 0.96, chord: radius * 0.42, pitch: 0.28 },
+];
+
+/** The casing a great fan turns in: a drum that flares at its mouth, bolted to the wall through a flange. */
+const drawFanCasing = (mesh: MeshBatcher, hub: Hub, radius: number): void => {
+    mesh.weighing(mesh.segments(20, 10) * 12, () =>
+        drawRim(
+            mesh,
+            'sootyIron',
+            hub,
+            [
+                [radius + 0.24, 0.05],
+                [radius + 0.13, 0.05],
+                [radius + 0.13, 0.5],
+                [radius + 0.08, 0.5],
+                [radius - 0.01, 0.38],
+                [radius - 0.01, 0.02],
+            ],
+            20,
+        ),
+    );
+    if (mesh.showsFineParts)
+        mesh.withoutHolding(() => {
+            for (let bolt = 0; bolt < 10; bolt++)
+                stud(mesh, 'wornSteel', roundHub(hub, ((bolt + 0.5) / 10) * turnRound, radius + 0.185, 0.06), 0.039);
+        });
+};
+
 /** A great fan facing +z in its housing, `radius` across, standing `center` up a wall: its blades turn before the dark. */
 export const drawGreatFan = (mesh: MeshBatcher, [x, y]: Vec2, radius: number, tempo: Tempo): void => {
-    const rim = mesh.segments(20, 10);
-    for (let piece = 0; piece < rim; piece++) {
-        const angle = ((piece + 0.5) / rim) * turnRound;
-        const long = 2 * (radius + 0.12) * Math.tan(Math.PI / rim);
-        const at: Vec3 = [x + Math.cos(angle) * (radius + 0.06), y + Math.sin(angle) * (radius + 0.06), 0.25];
-        mesh.orientedBox('sootyIron', at, [0.14, long, 0.5], [0, 0, angle]);
-    }
+    const hub: Hub = { center: [x, y, 0], axis: 'z' };
+    drawFanCasing(mesh, hub, radius);
     mesh.orientedBox('greasyIron', [x, y, 0.02], [radius * 1.96, radius * 1.96, 0.03], [0, 0, 0]);
     mesh.driven({ kind: 'turn', pivot: [x, y, 0], axis: [0, 0, 1], ...tempo }, () => {
-        for (let blade = 0; blade < 7; blade++) {
-            const angle = (blade / 7) * turnRound;
-            const middle = radius * 0.55;
-            mesh.orientedBox(
-                'wornSteel',
-                [x + Math.cos(angle) * middle, y + Math.sin(angle) * middle, 0.24],
-                [radius * 0.82, radius * 0.3, 0.03],
-                [0.55, 0, angle],
-            );
-        }
-        mesh.tube('sootyIron', [x, y, 0.08], [x, y, 0.42], radius * 0.18, 12, true);
+        mesh.weighing(84, () => {
+            for (let blade = 0; blade < 7; blade++)
+                drawBlade(mesh, 'wornSteel', hub, (blade / 7) * turnRound, fanBlade(radius), { along: 0.22 });
+        });
+        mesh.weighing(48, () =>
+            drawRim(
+                mesh,
+                'sootyIron',
+                hub,
+                [
+                    [radius * 0.18, 0.08],
+                    [radius * 0.18, 0.34],
+                    [radius * 0.12, 0.43],
+                    [0, 0.46],
+                ],
+                12,
+            ),
+        );
+    });
+    mesh.withoutHolding(() => {
+        const [ring, wire] = [radius * 0.56, 0.035];
+        drawRim(
+            mesh,
+            'sootyIron',
+            hub,
+            [
+                [ring + wire, 0.48],
+                [ring + wire, 0.52],
+                [ring - wire, 0.52],
+            ],
+            16,
+        );
     });
     for (const z of [-0.33, 0, 0.33])
         mesh.tube('sootyIron', [x - radius, y + z * radius, 0.5], [x + radius, y + z * radius, 0.5], 0.03, 5);

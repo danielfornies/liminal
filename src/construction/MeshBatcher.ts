@@ -448,6 +448,11 @@ export class MeshBatcher {
         this.hold(triangles);
     }
 
+    /** How many triangles a box of furniture has in a prop's frame, its edges eased or not: what one weighs. */
+    get furnitureBoxTriangles(): number {
+        return this.propEdgeRadius > 0 && this.detail >= easedBoxLimits.leastDetail ? 44 : 12;
+    }
+
     /** Draws `draw`, whose triangles grow with the detail to the power `growth` (see {@link growth}). */
     private growing(growth: number, draw: () => void): void {
         const previous = this.growth;

@@ -2,8 +2,10 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { raisedFrame } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
+import type { MeshBatcher } from '../MeshBatcher';
 
 /** The block of stone a hotel's lifts go up and down in, its doors on both long faces and a dial over each. */
 
@@ -59,6 +61,56 @@ const addShutLift = (context: ChunkContext, x: number, z: number): void =>
         },
     );
 
+/** What the waiting car at `x` is fitted out with, from its `back` to its `front`: panels in brass beading, a skirting, a frame round its lit ceiling, and a column of buttons. */
+const panelLift = (mesh: MeshBatcher, x: number, [back, front]: Vec2, half: number): void => {
+    const deep = front - 0.16 - back;
+    for (const side of [-1, 1]) {
+        // The frame's x runs along the wall, and its z out of it into the car.
+        const face = {
+            position: [x + side * (half - 0.03), back + deep / 2] satisfies Vec2,
+            turns: side > 0 ? 3 : 1,
+        } as const;
+        mesh.withFrame(face, () => {
+            const along = deep / 2;
+            for (const [from, to] of [
+                [-along + 0.06, -0.03],
+                [0.03, along - 0.06],
+            ]) {
+                raisedFrame(mesh, 'brass', [from, 0.2], [to, 0.84], 0, { width: 0.014, proud: 0.006 });
+                raisedFrame(mesh, 'brass', [from, 1.08], [to, 2.24], 0, { width: 0.014, proud: 0.006 });
+            }
+            mesh.box('grandEbony', [-along, 0, 0], [along, 0.13, 0.016], ['n', 'bottom']);
+            for (const reach of [-along + 0.22, along - 0.3])
+                mesh.tube('brass', [reach, 0.95, 0], [reach, 0.95, 0.06], 0.01, 5);
+            if (side < 0) return;
+
+            mesh.box('brass', [-along + 0.03, 1.0, 0.004], [-along + 0.2, 1.6, 0.016], ['n']);
+            for (let button = 0; button < 10; button++) {
+                const [across, up] = [-along + 0.08 + (button % 2) * 0.07, 1.08 + Math.floor(button / 2) * 0.09];
+                mesh.tube(
+                    button === 7 ? 'bulbWarm' : 'grandEbony',
+                    [across, up, 0.016],
+                    [across, up, 0.023],
+                    0.019,
+                    8,
+                    true,
+                );
+            }
+        });
+    }
+    mesh.box('grandEbony', [x - half, 0, back + 0.03], [x + half, 0.13, back + 0.046], ['n', 'bottom']);
+    mesh.withFrame({ position: [x, back + 0.03], turns: 0 }, () => {
+        raisedFrame(mesh, 'brass', [-half + 0.08, 1.06], [half - 0.08, 2.24], 0, { width: 0.05, proud: 0.022 });
+        raisedFrame(mesh, 'brass', [-half + 0.08, 0.2], [half - 0.08, 0.84], 0, { width: 0.014, proud: 0.006 });
+        mesh.tube('brass', [-half + 0.09, 0.95, 0.09], [half - 0.09, 0.95, 0.09], 0.018, 6);
+    });
+    for (const bar of [0.02, deep / 3, (deep / 3) * 2, deep - 0.02])
+        mesh.box('brass', [x - half, 2.345, back + bar - 0.02], [x + half, 2.38, back + bar + 0.02], ['top', 'e', 'w']);
+    for (const bar of [-half + 0.02, 0, half - 0.02])
+        mesh.box('brass', [x + bar - 0.02, 2.345, back], [x + bar + 0.02, 2.38, back + deep], ['top', 'n', 's']);
+    mesh.box('brass', [x - doorHalf, 0, front - 0.17], [x + doorHalf, 0.018, front], ['bottom']);
+};
+
 /** The car that is waiting: its doors gone back into the wall, and a panelled box lit from its whole ceiling. */
 const addWaitingLift = (context: ChunkContext, x: number, front: number): void => {
     const { mesh } = context;
@@ -76,6 +128,7 @@ const addWaitingLift = (context: ChunkContext, x: number, front: number): void =
         );
     }
     mesh.box('chrome', [x - half + 0.12, 1.1, back + 0.03], [x + half - 0.12, 2.2, back + 0.04], ['n']);
+    mesh.withoutHolding(() => panelLift(mesh, x, [back, front], half));
     mesh.level('velvet', { x0: x - half, x1: x + half, z0: back, z1: front }, 0.012);
     addGlow(
         context,

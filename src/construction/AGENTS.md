@@ -121,6 +121,10 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Finish small parts cheaply.** A sphere or torus costs a hundred triangles or more however small it is.
   `elements/fixings.ts` draws studs, rivets, thin rings and bands for a fraction of that.
   Its `raisedFrame` lays stiles and rails on a plain face, for doors, panels and carved stone.
+- **Turn a wheel, bend a blade** with `elements/turnedParts.ts`, never out of boxes. `drawRim` turns a profile about any axis for
+  two triangles a face, where a ring of boxes takes twelve. `drawPlate` draws thin metal, plastic or cloth smooth through a grid
+  of points, seen from both sides, and `drawBlade` twists it from a hub: fans, vanes and moulded chairs. None is
+  thicker than its own faces, so nothing shows edge on.
 - **No prop is a bare box or ball.** Give each cabinet its panels, handles and plinth, each sign its writing,
   and each bush or clipped tree tufts of `addLeafClump` round its outline. Draw them in the prop's own
   materials, or in plain ones the room already uses, so they add triangles but no draw call.

@@ -1,22 +1,64 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addSmoke } from '../elements/plumes';
+import { drawRim, type Hub, roundHub } from '../elements/turnedParts';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Tempo } from './machineProps';
 import { addArc } from './yardProps';
 
 /** A dial facing +z, its needle trembling round a number it should not be at. */
 const drawDial = (mesh: MeshBatcher, [x, y, z]: Vec3, radius: number, tempo: Tempo): void => {
-    mesh.tube('sootyIron', [x, y, z], [x, y, z + 0.03], radius * 1.12, 14, true);
-    mesh.tube('plasticWhite', [x, y, z + 0.03], [x, y, z + 0.034], radius, 14, true);
+    const hub: Hub = { center: [x, y, z], axis: 'z' };
+    // Angles run round from the right, so that 0 on its scale is at the lower left.
+    const mark = (share: number) => Math.PI * (1.2 - 1.4 * share);
+    mesh.weighing(112, () => {
+        drawRim(
+            mesh,
+            'sootyIron',
+            hub,
+            [
+                [radius * 1.12, 0],
+                [radius * 1.12, 0.036],
+                [radius, 0.036],
+                [radius * 0.97, 0.01],
+            ],
+            14,
+        );
+        drawRim(
+            mesh,
+            'plasticWhite',
+            hub,
+            [
+                [radius * 0.98, 0.012],
+                [0, 0.012],
+            ],
+            14,
+        );
+        const stroke = (material: MaterialKey, from: Vec2, to: Vec2, out: number) => {
+            const point = ([share, reach]: Vec2) => roundHub(hub, mark(share), radius * reach, out);
+            mesh.quad(
+                material,
+                [point([from[0], from[1]]), point([to[0], from[1]]), point(to), point([from[0], to[1]])],
+                [0, 0, 1],
+            );
+        };
+        for (let step = 0; step < 4; step++)
+            stroke('warningPaint', [0.72 + step * 0.07, 0.8], [0.79 + step * 0.07, 0.9], 0.014);
+        for (let tick = 0; tick <= 10; tick++)
+            stroke('sootyIron', [tick / 10 - 0.008, tick % 5 ? 0.76 : 0.64], [tick / 10 + 0.008, 0.9], 0.016);
+    });
     mesh.driven({ kind: 'rock', pivot: [x, y, z], axis: [0, 0, 1], angle: 0.5, ...tempo }, () =>
-        mesh.orientedBox(
-            'warningPaint',
-            [x, y + radius * 0.35, z + 0.042],
-            [radius * 0.09, radius * 0.9, 0.006],
-            [0, 0, 0],
-        ),
+        mesh.weighing(12, () => {
+            // A pointer with a tail, on its pin.
+            const out = z + 0.022;
+            const tail: Vec3 = [x, y - radius * 0.26, out];
+            const [left, right]: Vec3[] = [-1, 1].map((side) => [x + side * radius * 0.07, y, out]);
+            mesh.triangle('warningPaint', [left, right, [x, y + radius * 0.82, out]], [0, 0, 1]);
+            mesh.triangle('warningPaint', [left, right, tail], [0, 0, 1]);
+            mesh.tube('sootyIron', [x, y, z + 0.012], [x, y, z + 0.034], radius * 0.1, 6, true);
+        }),
     );
 };
 
