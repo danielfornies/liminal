@@ -3,6 +3,7 @@ import { hash, hashUnit } from '../shared/random';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
+import { metroDips } from './dips';
 import { metroLineConfig, metroPlaceAt } from './metroLines';
 
 /**
@@ -44,6 +45,8 @@ export const floodAt = (
 
     if (zone === 'metro') {
         if (finish !== metroLineConfig.finishes.dark) return undefined;
+
+        if (metroDips(seed, coordinates)) return undefined;
 
         const { stretch, past } = metroPlaceAt(seed, coordinates);
         const [from, to] = floodConfig.metro.past;

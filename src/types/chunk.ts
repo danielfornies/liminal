@@ -179,8 +179,13 @@ export type ChunkInfo = {
     skySlides?: readonly SkySlide[];
     /** How far under the ground the floor lies, at the foot of the sky before a deep place: at the bottom of a crater. */
     crater?: number;
-    /** The long gentle slopes the ways over the clouds climb and fall by here (`design/skySwells.ts`), in the chunk's own coordinates. */
+    /**
+     * The long gentle slopes the ways over the clouds climb and fall by here (`design/skySwells.ts`), or a tunnel that goes down
+     * under water (`design/dips.ts`), in the chunk's own coordinates.
+     */
     swell?: Swell;
+    /** How far over the floor plane the water stands in a tunnel that dips under it, in metres: below 0. */
+    waterline?: number;
     /** What lies over the room in place of a roof, over a deep place: bare rock, or meadow where the sky is over it. */
     landOver?: 'rock' | 'meadow';
     /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */
@@ -213,6 +218,8 @@ export type ChunkContents = {
     ground: (position: Vec2) => number;
     /** World height of the water lying on the open ground at a world point, a brook's or a swamp's, where any may. */
     landWater?: (position: Vec2) => number | undefined;
+    /** World height the room's mirror lies at, where that is the dark water standing in it (`construction/flooding.ts`). */
+    mirrorLevel?: number;
     /** The standing water of a swamp, for it to be stirred by whoever wades it; none elsewhere. */
     standingWater?: StandingWater;
     /** The world height of the sea that lies over the chunk's ground, where it is lower. */

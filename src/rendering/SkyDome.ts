@@ -35,20 +35,14 @@ import { solidHash } from '../materials/nodes/solidPattern';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { cityBeyond } from './cityBeyond';
+import { afterglow, glowInHaze, litFromBeneath, lowSun, raysOver, wispsOver } from './eveningSky';
 import { clearnessOf, skyAir } from './skyAir';
 import { skyNoise } from './skyNoise';
 import { structureBeyond } from './structureBeyond';
 import { boltIn } from './weather/bolts';
 import { frontOver } from './weather/fronts';
 import { thunderheadsIn } from './weather/Thunderheads';
-import {
-    afterglow,
-    lampsInMist,
-    lightningColor,
-    lightningInSky,
-    throughHaze,
-    towardStrike,
-} from './weather/weatherAir';
+import { lampsInMist, lightningColor, lightningInSky, throughHaze, towardStrike } from './weather/weatherAir';
 
 /**
  * Metres the sky's air is read out to: about where every place's haze has closed in. The dome itself is
@@ -66,6 +60,13 @@ const cloudDeck = 70;
  * a few days short of full; and how brightly it and the halo round it shine.
  */
 const moonLook = { radius: 0.036, sunFrom: [0.62, 0.3, 0.72], shines: 1.5, halo: 0.05 } as const;
+/**
+ * The sun on the horizon: how much bigger the square of its breadth is than by day, how flat it lies, the colour of its
+ * crown and its foot over its own light, and how brightly it shines.
+ */
+const sunLook = { swells: 3.4, flat: 0.5, crown: [1.1, 0.95, 0.5], foot: [1.1, 0.42, 0.16], shines: 7 } as const;
+/** How much of a sun on the horizon shows before the haze rather than through it. */
+const burnsThrough = 0.6;
 /** The sun of a place whose own time is night is fainter than this, from none to all of it taken for the moon. */
 const faintSun = { from: 0.65, to: 0.35 } as const;
 /** Stretches the haze before the sky is marched through, and how many of the first are near enough for lamps to light. */
@@ -288,11 +289,32 @@ const moonOver = (shared: SharedUniforms, { direction, sunLight, sunStrength, to
 };
 
 /**
+ * The sun itself: small and white by day; low down it swells, sinks a little flat, and burns from gold at its crown to red
+ * at its foot, in a glow that fills that part of the sky.
+ */
+const sunOver = (shared: SharedUniforms, { up, sunLight, toSun, moon }: SkyView): Node<'vec3'> => {
+    const low = lowSun(shared).toVar();
+    const { swells, flat, crown, foot, shines } = sunLook;
+    const rises = up.sub(shared.u_sunDirection.y).toVar();
+    // Off the middle of the sun, by the square of the angle, with its height counted for more as it flattens.
+    const off = toSun.oneMinus().mul(2).add(rises.mul(rises).mul(low).mul(flat));
+    const [edge, rim] = [mix(0.0003, 0.0003 * swells, low), mix(0.0009, 0.00036 * swells, low)];
+    const disc = smoothstep(edge, rim, off).oneMinus();
+    const height = clamp(rises.div(0.03).add(0.5), 0, 1);
+    const colour = mix(vec3(1), mix(vec3(...foot), vec3(...crown), height), low);
+    const glow = pow(toSun, 220).mul(0.55).add(pow(toSun, 1400).mul(0.9)).mul(low);
+    return sunLight
+        .mul(colour)
+        .mul(disc.mul(mix(5, shines, low)).add(glow))
+        .mul(moon.oneMinus());
+};
+
+/**
  * Clear sky: the zenith overhead, paling into the haze towards the horizon, brightest near the sun; then stars,
  * the sun or the moon, and the aurora where there is one.
  */
 const clearSky = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
-    const { direction, up, height, zenith, haze, cover, clearness, sunLight, toSun, moon } = view;
+    const { direction, up, height, zenith, haze, cover, clearness, sunLight, toSun } = view;
     const toZenith = exp(height.negate().mul(clearness.mul(3).add(3.2))).oneMinus();
     const horizonColor = mix(haze.rgb, haze.rgb.add(zenith.rgb.mul(0.35)), 0.5);
     const sky = mix(horizonColor, zenith.rgb, toZenith).add(afterglow(shared, direction)).toVar();
@@ -305,7 +327,7 @@ const clearSky = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
         .mul(smoothstep(0.06, 0.35, up))
         .mul(moonThere.w.oneMinus());
     sky.addAssign(vec3(0.9, 0.93, 1).mul(stars));
-    sky.addAssign(sunLight.mul(smoothstep(0.99955, 0.99985, toSun).mul(5).mul(moon.oneMinus())));
+    sky.addAssign(sunOver(shared, view));
     sky.addAssign(moonThere.xyz);
     sky.addAssign(auroraOver(shared, view));
     return sky;
@@ -353,12 +375,14 @@ const cloudsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
         .mul(0.55)
         .add(haze.rgb.mul(0.75))
         .add(lightning.mul(0.8))
-        .add(afterglow(shared, direction).mul(0.8))
+        .add(litFromBeneath(shared, direction).mul(0.35))
         .toVar();
     const thickness = smoothstep(0.35, 1, billow).toVar();
     // Under a storm the bellies hang low and nearly black, and tatters of paler cloud show between them.
     const brooding = smoothstep(0.62, 1, shared.u_weatherHaze.a).toVar();
-    const lit = ambient.add(sunLight.mul(pow(toSun, 3).mul(0.45).add(0.25)));
+    const lit = ambient
+        .add(sunLight.mul(pow(toSun, 3).mul(0.45).add(0.25)))
+        .add(litFromBeneath(shared, direction).mul(0.75));
     const cloudColor = mix(
         lit.mul(brooding.mul(-0.3).add(1.25)),
         ambient.mul(brooding.mul(-0.29).add(0.45)),
@@ -409,6 +433,7 @@ const thunderheadsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3
 const hazeBefore = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): Node<'vec3'> => {
     const { direction, lightning } = view;
     const stepLength = skyDistance / skyHazeSteps;
+    const evening = afterglow(shared, direction).mul(glowInHaze).toVar();
     const opticalDepth = float(0).toVar();
     const transmittance = float(1).toVar();
     const scattered = vec3(0).toVar();
@@ -434,7 +459,7 @@ const hazeBefore = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
             const field = sampleLightField(shared, point);
             fog.rgb.addAssign(lampsInMist(shared, field.rgb, openAt(shared, point.xz)));
         });
-        scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb));
+        scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb.add(evening)));
         transmittance.assign(remaining);
     });
     return sky
@@ -463,7 +488,9 @@ const horizonMist = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): 
         .oneMinus()
         .mul(mix(0.35, 0.9, banks))
         .mul(mistDepth);
-    const mistColor = haze.rgb.mul(sunStrength.mul(0.15).mul(pow(toSun, 2)).add(1));
+    const mistColor = haze.rgb
+        .mul(sunStrength.mul(0.15).mul(pow(toSun, 2)).add(1))
+        .add(afterglow(shared, direction).mul(glowInHaze));
     return mix(sky, mistColor, clamp(mist, 0, 1));
 };
 
@@ -475,7 +502,8 @@ const horizonMist = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): 
 const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
     Fn(() => {
         const view = skyViewOf(shared);
-        const stormy = thunderheadsOver(shared, view, clearSky(shared, view)).toVar();
+        const clear = wispsOver(shared, view.direction, shared.u_cloudDrift.xy, clearSky(shared, view));
+        const stormy = thunderheadsOver(shared, view, clear).toVar();
         const clouded = cloudsOver(shared, view, stormy.rgb).toVar();
         // Within a storm cloud a bolt shows only where the cloud is thin before it.
         const through = smoothstep(0.3, 0.6, skyNoise(view.direction.xz.mul(19).add(view.up.mul(23))));
@@ -487,6 +515,12 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
             float(1),
         );
         const hazed = hazeBefore(shared, view, smoggy).toVar();
+        hazed.assign(raysOver(shared, view.direction, view.cover, hazed));
+        // Low down it burns through haze that would hide it at noon.
+        const low = lowSun(shared).toVar();
+        If(low.greaterThan(0), () => {
+            hazed.addAssign(sunOver(shared, view).mul(low).mul(burnsThrough).mul(view.cover.oneMinus()));
+        });
         // A bolt close by burns through any haze.
         hazed.addAssign(lightningColor.mul(bolt).mul(shared.u_weatherFlash.z).mul(0.3));
         hazed.assign(frontOver(shared, view.direction, { haze: view.haze.rgb, zenith: view.zenith.rgb, bolt }, hazed));
@@ -507,7 +541,7 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
  * it. It is drawn after every solid surface, just inside the far plane, so only the pixels it shows in pay for it.
  */
 export class SkyDome {
-    private readonly mesh: Mesh<SphereGeometry, MeshBasicNodeMaterial>;
+    readonly mesh: Mesh<SphereGeometry, MeshBasicNodeMaterial>;
 
     /** `layer` keeps the dome out of passes that take it for a solid surface, such as ambient occlusion. */
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {

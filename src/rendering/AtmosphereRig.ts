@@ -1,4 +1,4 @@
-import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
+import { type Camera, DirectionalLight, type Object3D, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { casterLayer, mirrorLayer, reflectiveLayer } from '../construction/buildChunk';
 import type { SharedUniforms } from '../materials/sharedUniforms';
@@ -26,6 +26,8 @@ const sunEyeMetres = 200;
 const shadowStepMetres = 2;
 /** The share of the sun's light that what it falls on scatters back into the air round it. */
 const scatteredSun = 0.3;
+/** How strongly any open air catches a low sun in shafts (`SunShafts.ts`), over how bright its rays are (`HourLight.rays`). */
+const openAirCatches = 0.14;
 /** How quickly the eye adapts to a brighter or darker view, per second. */
 const adaptationRate = 0.9;
 
@@ -77,6 +79,9 @@ export class AtmosphereRig {
     /** Whether the shadow box or what casts into it has moved since the sun's shadows were last drawn. */
     private shadowStale = true;
 
+    /** The sky as it is drawn, round the whole scene. */
+    readonly sky: Object3D;
+
     constructor(
         scene: Scene,
         private readonly renderer: WebGPURenderer,
@@ -89,7 +94,7 @@ export class AtmosphereRig {
         private readonly clock: DayClock,
     ) {
         this.map = new AtmosphereMap(shared, world, landAt);
-        new SkyDome(scene, shared, skyLayer);
+        this.sky = new SkyDome(scene, shared, skyLayer).mesh;
         scene.background = null;
         scene.environmentIntensity = 1;
         this.sun.castShadow = true;
@@ -164,6 +169,11 @@ export class AtmosphereRig {
     /** How strongly the air shimmers with heat in the places in view, from 0 to 1: less as the evening cools it. */
     get heat(): number {
         return this.adapted[channels.heat] * this.clock.light.heat;
+    }
+
+    /** How much richer the hour makes the colours of the places in view, from 0. */
+    get vivid(): number {
+        return this.clock.light.vivid * this.open;
     }
 
     /** The most of `kind` there is in the air near the eye, lately. */
@@ -266,7 +276,8 @@ export class AtmosphereRig {
 
     /** Hands the light the air catches to the shafts of sun (`SunShafts`): the sun's own, as the hour and the `weather` leave it. */
     private fillWithSun(open: number, weather?: WeatherTraits): void {
-        const amount = this.adapted[channels.sunShafts];
+        const { rays } = this.clock.light;
+        const amount = Math.max(this.adapted[channels.sunShafts], Math.max(...rays) * openAirCatches * open);
         const sun = this.colorAt(channels.sun).map(
             (level, index) => level * lerp(1, this.clock.light.sun[index] * (weather?.sun ?? 1), open) * amount,
         ) as Vec3;

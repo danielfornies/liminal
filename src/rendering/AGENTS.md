@@ -34,6 +34,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `SmallerCopies.ts` | The mirror's and the captures' ever smaller copies, worked out in one compute call on WebGPU |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
+| `eveningSky.ts` | What a low sun does to the sky: the fire along the horizon, the red and pink over it, the rays, and the high cloud lit from beneath |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, the weather laid over the air, storm clouds, lightning and its bolts, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
@@ -388,7 +389,9 @@ the room next door. The walls on the chunk's edges always stop it, and a line of
 where it closes at least half of the beam's width (`construction/beamWalls.ts`).
 
 The floor's mirror lies in one plane at a time: the floor of the chunk the player is in, even from a stair high
-over it (`App.followLevel`). It fades out of one plane before it fades into the next. **Whatever reads the mirror
+over it (`App.followLevel`). It fades out of one plane before it fades into the next. **In a room with dark water
+standing in it, the plane is the water's** (`mirrorLevel`), and the mirror reaches the length of a tunnel and leaves out the sky, which would
+show through every floor it cannot draw. **Whatever reads the mirror
 must be `reflective` in `MaterialLibrary.roleOf`**, glass floors too: the mirror's own camera leaves those out, as
 WebGPU refuses to draw a picture that reads itself.
 
@@ -396,6 +399,23 @@ Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addS
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in
 `materials/nodes/sunlit.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
 It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
+
+### The evening sky
+
+As the sun goes down the sky takes fire on its side (`eveningSky.ts`), by the `glow`, `blush`, `rays` and `wisps` of the hour
+(`HourLight` in `design/hours.ts`):
+
+- **It has a side.** It is yellow where the sun goes down, orange along the horizon either way, red and pink over that, and
+  violet overhead. Over the far horizon lies a band of rose. So the haze of the hour itself stays dark and cool.
+- **The haze takes it on** (`glowInHaze`), before the sky, the surfaces and the sea alike. Anything new that fades to the
+  colour of the horizon adds `afterglow` too, or it stands grey against the fire.
+- **Rays fan out from the sun over the whole sky**, brighter and darker by turns, turn slowly, and draw together again
+  opposite it. Once it has gone they rise from under the horizon. They are drawn, not cast: no cloud there cuts them.
+- **Thin high cloud comes out for the evening** in clear weather too, combed and rippled, and all cloud is lit from beneath.
+- **The sun swells, flattens and reddens** as it sinks (`sunLook` in `SkyDome.ts`), and burns through haze that would hide it at noon.
+- Any open air catches the low sun a little (`openAirCatches` in `AtmosphereRig.ts`), so trunks and pylons cut it into shafts.
+
+By day and by night it costs next to nothing: the bands, the rays and the high cloud are worked out only while there are any.
 
 In the botanical gardens the air itself catches the sun (`Atmosphere.sunShafts`). `SunShafts` marches every pixel from the
 eye to what it shows, up to 40 m, and the air glows wherever the sun's shadow map lets the sun through, most of all

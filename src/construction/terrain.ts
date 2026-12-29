@@ -58,8 +58,11 @@ export type BaredGround = { soil: MaterialKey; outline: readonly Vec2[] };
 /** Still water within `radius` of `center`, in chunk metres, its surface `surface` metres above the floor plane. */
 export type Pond = { center: Vec2; radius: number; surface: number };
 
-/** A flooded floor: how far its `bed` lies under the floor plane, and where its water stands, over or under the plane, in metres. */
-export type Flood = { bed: Relief; surface: number; water: MaterialKey };
+/**
+ * A flooded floor: how far its `bed` lies under the floor plane, and where its water stands, over or under the plane, in metres.
+ * A tunnel that dips under its water has a level floor and no bed: the whole room goes down (`design/dips.ts`).
+ */
+export type Flood = { bed?: Relief; surface: number; water: MaterialKey };
 
 /**
  * How far the ground rises or sinks at each point of a square grid over the chunk, `reliefSteps` cells each way
@@ -116,7 +119,7 @@ export const levelledAmong = (rect: Rect, stood: readonly Vec2[]): FlatArea => (
 const distanceOutside = (rect: Rect, [x, z]: Vec2): number =>
     Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
 
-export const isFlat = ({ ground, flood }: TerrainShape): boolean => !ground && !flood;
+export const isFlat = ({ ground, flood }: TerrainShape): boolean => !ground && !flood?.bed;
 
 /**
  * Where a chunk-local point falls once nudged by a slow noise, in the same chunk-local metres: the line
@@ -356,7 +359,7 @@ const reliefAt = (relief: Relief, [x, z]: Vec2): number => {
  */
 export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
     const { ground, origin, flood } = shape;
-    if (!ground) return flood ? reliefAt(flood.bed, point) : 0;
+    if (!ground) return flood?.bed ? reliefAt(flood.bed, point) : 0;
 
     const [x, z] = point;
     const land = worldGround(shape.seed, origin, ground, [x + origin[0], z + origin[1]]) - shape.elevation;

@@ -81,7 +81,7 @@ A URL naming a world, or a way of looking at one, opens it at once, without the 
 - `?overgrowth=0..1`: turns nature that far in every chunk, as where the world frays most: trees and plants bloom, mottle, wring, swell, double, turn to crystal or grow round a body, and roots, mould, boughs and bodies grow into the walls and the floor.
 - `?highWater=low|over|wet`: has the sea leave its line on the walls of every room under a roof, as in the first rooms past a walk's last shore: at the knee with seedlings along it, overhead, or near the ceiling and still wet. Try it with a `?zone=`.
 - `?weather=<weather>`: holds that weather over the open air always: `clear`, `overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm` (seen only over the desert), `distantStorm`, `thunderhead`, `storm`, or, seen only in the snow, `snowfall`, `blizzard` and `northernLights`.
-- `?hour=day|gold|sunset|dusk|night|dawn|morning`: holds the dream's clock at that hour, in the open places that keep one.
+- `?hour=day|gold|sunset|dusk|twilight|night|dawn|morning`: holds the dream's clock at that hour, in the open places that keep one.
 - `?wave=0..1`: holds the great wave off the shore as near as it comes over a walk: `0` is only the sea, `0.2` a line on the horizon, `1` hanging over the beach. Try it with `?zone=sea`, and with a `?mood=`, which decides what it is like.
 - `?abyss`: with `?zone=sea`, begins the walk far down on the bed of the sea, just short of where it ends. Walk on out to its edge and stay a while, or keep walking.
 - `?wonder=stops` or `?wonder=swims`: has the great wave do that impossible thing off every shore: stand still while you stare at it, or have something swim in it. Try it with `?zone=sea&wave=1`.

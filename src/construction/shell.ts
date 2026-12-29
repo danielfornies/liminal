@@ -9,6 +9,7 @@ import { clamp } from '../shared/math';
 import { recordOf } from '../shared/objects';
 import { hash, valueNoise } from '../shared/random';
 import { rectContains, rectCorners, rectsOverlap, subtractRects } from '../shared/rect';
+import { swellAt } from '../shared/swell';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
@@ -373,6 +374,9 @@ const buildLandWater = (mesh: MeshBatcher, terrain: TerrainShape, cellMeters: nu
         }
 };
 
+/** How large the squares are that water in a tunnel that dips is drawn in, in metres. */
+const dippedWaterCellMeters = 2;
+
 /** The square cells `count` a side that the ground of a chunk is drawn in, and what is told of the points between them. */
 const groundGrid = (count: number) => {
     const step = worldConfig.chunkSize / count;
@@ -537,4 +541,13 @@ const shapeShell = (context: ChunkContext): void => {
  * hall they lean in; indoors they take the mouldings of the zone's order; outdoors they are dressed as the
  * fronts of buildings.
  */
-export const buildShell = (context: ChunkContext): void => context.steadily(() => shapeShell(context));
+export const buildShell = (context: ChunkContext): void => {
+    const { info, mesh, terrain } = context;
+    if (info.waterline === undefined) {
+        context.steadily(() => shapeShell(context));
+        return;
+    }
+    // A tunnel that dips takes its shell down with it, and only the water stands level.
+    shapeShell(context);
+    context.steadily(() => buildLandWater(mesh, terrain, dippedWaterCellMeters, (point) => swellAt(info.swell, point)));
+};

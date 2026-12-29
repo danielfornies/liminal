@@ -41,6 +41,7 @@ the save, physics, doors and unease.
 | `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
+| `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -262,6 +263,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **Dark water has come up in the lowest places** (`floods.ts`): a stretch of a line given up, a few rooms of sewer or a few
     caves lie under black water to wade through, waist deep at the most. How deep a room is flooded stays in its record
     (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
+  - **Most of the water in the metro lies in a dip** (`dips.ts`): on a stretch of a given-up line, up to five tunnels between two
+    stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
+    stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
+    so no room of it ever meets the next at another height.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
@@ -628,8 +633,9 @@ its front on the sea lays a row of them along such a coast, their glass to the s
 
 ## The hours
 
-Open places with `hours` in their atmosphere share one slow clock (`hours.ts`), about 23 minutes round: a long day, a
-gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morning on the other side of the sky.
+Open places with `hours` in their atmosphere share one slow clock (`hours.ts`), about 24 minutes round: a long day, a
+gold evening, a red sun on the horizon, a dusk of red and pink, a violet twilight, a night of stars, and a rosy morning on
+the other side of the sky.
 
 - A walk begins by day, so its first evening comes within minutes. The sun sets over the sea where there is one.
 - **The sun never stops on its way** (`sunHeights`): the light of an hour holds while the sun goes on through it, and
@@ -638,7 +644,11 @@ gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morni
   where there is one. The two change places while neither shines. A place whose own time is night, such as the night
   streets, shows the moon at all hours.
 - The heat that shakes the air over the desert goes with the light, and by night it is still.
-- An hour is a set of factors on a place's own light, so a grey field has a grey evening and a desert a burning one.
+- An hour is a set of factors on a place's own light, so the woods in the snow have another evening than the desert. **What
+  makes an evening is added to every place alike** (`glow`, `blush`, `rays`, `wisps`), so even a grey shore has a red one, and
+  drawn as `rendering/AGENTS.md` § The evening sky says. A lid of cloud or a mist dulls it.
+- `vivid` makes the colours of the whole picture richer for the hour. Without it the film turns red to peach.
+- **`rays` are nothing while the sun and the moon change places**, since they fan out from wherever the light comes from.
 - **A lamp may wait for the evening** (`dusk` in `types/lights.ts`): it comes on once the light has gone far enough, and out again in
   the morning (`shared/lightBehavior.ts`).
 - Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon

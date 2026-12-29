@@ -17,13 +17,20 @@ export type HourLight = {
     fill: Vec3;
     haze: Vec3;
     zenith: Vec3;
-    /** The light left in the sky low down on the side the sun sets, added to it. */
+    /** The light left in the sky on the side the sun sets, added to it: the fire along the horizon, and the red and pink over it. */
     glow: Vec3;
+    blush: Vec3;
+    /** The rays that fan out from a low sun over the sky, and hang in the open air under it. */
+    rays: Vec3;
+    /** How much thin high cloud comes out to catch the light from beneath, from 0 to 1. */
+    wisps: number;
     /** Stars, over what the place has, and how far the cloud parts, from 0 to 1. */
     stars: number;
     clears: number;
     /** How much wider the eye opens. */
     exposure: number;
+    /** How much richer the colours of everything are, from 0: the film would have every evening peach and beige. */
+    vivid: number;
     /** What is left of the heat that shakes the air over hot ground. */
     heat: number;
 };
@@ -34,9 +41,13 @@ const day: HourLight = {
     haze: [1, 1, 1],
     zenith: [1, 1, 1],
     glow: [0, 0, 0],
+    blush: [0, 0, 0],
+    rays: [0, 0, 0],
+    wisps: 0,
     stars: 0,
     clears: 0,
     exposure: 1,
+    vivid: 0,
     heat: 1,
 };
 
@@ -46,22 +57,30 @@ const night: HourLight = {
     haze: [0.035, 0.05, 0.09],
     zenith: [0.025, 0.035, 0.08],
     glow: [0, 0, 0],
+    blush: [0, 0, 0],
+    rays: [0, 0, 0],
+    wisps: 0,
     stars: 1.3,
     clears: 0.55,
     exposure: 1.75,
+    vivid: 0,
     heat: 0,
 };
 
 /** The sun low and gold. */
 const gold: HourLight = {
-    sun: [1.25, 0.86, 0.5],
-    fill: [0.84, 0.74, 0.76],
-    haze: [1.12, 0.88, 0.68],
-    zenith: [0.8, 0.76, 0.92],
-    glow: [0.34, 0.16, 0.05],
+    sun: [1.4, 0.84, 0.4],
+    fill: [0.82, 0.7, 0.76],
+    haze: [0.82, 0.57, 0.38],
+    zenith: [0.6, 0.64, 0.95],
+    glow: [1, 0.37, 0.025],
+    blush: [0.2, 0.075, 0.03],
+    rays: [0.36, 0.17, 0.03],
+    wisps: 0.65,
     stars: 0,
     clears: 0.45,
     exposure: 1.05,
+    vivid: 0.55,
     heat: 0.6,
 };
 
@@ -81,66 +100,102 @@ const hours: readonly { light: HourLight; holds: number; turns: number; other?: 
     // On the horizon, red.
     {
         light: {
-            sun: [1.1, 0.42, 0.14],
-            fill: [0.5, 0.4, 0.5],
-            haze: [0.86, 0.5, 0.4],
-            zenith: [0.4, 0.36, 0.62],
-            glow: [0.95, 0.3, 0.07],
+            sun: [1.25, 0.4, 0.1],
+            fill: [0.52, 0.38, 0.52],
+            haze: [0.4, 0.22, 0.28],
+            zenith: [0.26, 0.31, 0.72],
+            glow: [1.3, 0.32, 0.006],
+            blush: [0.36, 0.045, 0.075],
+            rays: [0.44, 0.12, 0.018],
+            wisps: 0.9,
             stars: 0.05,
             clears: 0.6,
             exposure: 1.15,
+            vivid: 0.62,
             heat: 0.25,
         },
-        holds: 45,
-        turns: 40,
+        holds: 50,
+        turns: 45,
     },
-    // Gone, and its light still in the sky.
+    // Gone, and the whole sky lit from under the horizon, red and pink.
     {
         light: {
             sun: [0, 0, 0],
-            fill: [0.22, 0.2, 0.34],
-            haze: [0.32, 0.22, 0.32],
-            zenith: [0.13, 0.13, 0.3],
-            glow: [0.42, 0.1, 0.09],
-            stars: 0.45,
+            fill: [0.3, 0.19, 0.33],
+            haze: [0.17, 0.1, 0.18],
+            zenith: [0.13, 0.145, 0.33],
+            glow: [1, 0.17, 0.006],
+            blush: [0.34, 0.04, 0.08],
+            rays: [0.32, 0.055, 0.05],
+            wisps: 1,
+            stars: 0.25,
             clears: 0.6,
-            exposure: 1.4,
+            exposure: 1.3,
+            vivid: 0.46,
             heat: 0.05,
         },
-        holds: 20,
-        turns: 80,
+        holds: 45,
+        turns: 60,
+    },
+    // An ember on the horizon, violet over it, and the first stars.
+    {
+        light: {
+            sun: [0, 0, 0],
+            fill: [0.13, 0.11, 0.25],
+            haze: [0.055, 0.045, 0.115],
+            zenith: [0.045, 0.07, 0.21],
+            glow: [0.27, 0.05, 0.003],
+            blush: [0.045, 0.009, 0.045],
+            rays: [0, 0, 0],
+            wisps: 0.35,
+            stars: 0.7,
+            clears: 0.6,
+            exposure: 1.35,
+            vivid: 0.42,
+            heat: 0,
+        },
+        holds: 25,
+        turns: 65,
     },
     { light: night, holds: 190, turns: 90 },
     // The sky pales on the other side.
     {
         light: {
             sun: [0, 0, 0],
-            fill: [0.2, 0.23, 0.34],
-            haze: [0.26, 0.28, 0.4],
-            zenith: [0.13, 0.17, 0.34],
-            glow: [0.14, 0.09, 0.12],
+            fill: [0.24, 0.23, 0.36],
+            haze: [0.2, 0.2, 0.32],
+            zenith: [0.12, 0.17, 0.38],
+            glow: [0.5, 0.17, 0.06],
+            blush: [0.24, 0.07, 0.16],
+            rays: [0, 0, 0],
+            wisps: 0.7,
             stars: 0.4,
             clears: 0.3,
             exposure: 1.4,
+            vivid: 0.35,
             heat: 0,
         },
-        holds: 15,
-        turns: 50,
+        holds: 20,
+        turns: 55,
         other: true,
     },
     {
         light: {
-            sun: [0.85, 0.56, 0.42],
-            fill: [0.52, 0.52, 0.66],
-            haze: [0.8, 0.7, 0.72],
-            zenith: [0.5, 0.56, 0.8],
-            glow: [0.4, 0.2, 0.15],
+            sun: [1.0, 0.56, 0.34],
+            fill: [0.54, 0.5, 0.64],
+            haze: [0.62, 0.52, 0.58],
+            zenith: [0.46, 0.55, 0.85],
+            glow: [0.95, 0.36, 0.1],
+            blush: [0.34, 0.1, 0.14],
+            rays: [0.42, 0.2, 0.09],
+            wisps: 0.8,
             stars: 0,
             clears: 0.3,
             exposure: 1.1,
+            vivid: 0.35,
             heat: 0.1,
         },
-        holds: 30,
+        holds: 35,
         turns: 150,
         other: true,
     },
@@ -150,7 +205,16 @@ const hours: readonly { light: HourLight; holds: number; turns: number; other?: 
 export const dayLength = hours.reduce((sum, { holds, turns }) => sum + holds + turns, 0);
 
 /** Where each hour begins, in seconds from the start of the day, for a preview held at one. */
-export const hourNames = { day: 0, gold: 470, sunset: 640, dusk: 725, night: 825, dawn: 1105, morning: 1170 } as const;
+export const hourNames = {
+    day: 0,
+    gold: 470,
+    sunset: 640,
+    dusk: 735,
+    twilight: 840,
+    night: 930,
+    dawn: 1210,
+    morning: 1285,
+} as const;
 
 export type HourName = keyof typeof hourNames;
 
@@ -161,9 +225,13 @@ export const mixedHours = (from: HourLight, to: HourLight, t: number): HourLight
     haze: lerp3(from.haze, to.haze, t),
     zenith: lerp3(from.zenith, to.zenith, t),
     glow: lerp3(from.glow, to.glow, t),
+    blush: lerp3(from.blush, to.blush, t),
+    rays: lerp3(from.rays, to.rays, t),
+    wisps: lerp(from.wisps, to.wisps, t),
     stars: lerp(from.stars, to.stars, t),
     clears: lerp(from.clears, to.clears, t),
     exposure: lerp(from.exposure, to.exposure, t),
+    vivid: lerp(from.vivid, to.vivid, t),
     heat: lerp(from.heat, to.heat, t),
 });
 
@@ -195,11 +263,12 @@ const sunHeights: readonly (readonly [second: number, elevation: number])[] = [
     [470, 18],
     [530, 12.5],
     [640, 4],
-    [685, 1.2],
-    [725, -2.5],
-    [1120, -2.5],
-    [1170, 3.5],
-    [1200, 7],
+    [690, 1.5],
+    [735, -2],
+    [840, -5],
+    [1230, -5],
+    [1285, 3.5],
+    [1315, 7],
     [170 + dayLength, noonElevation],
 ];
 
@@ -230,7 +299,7 @@ const sunElevation = (second: number): number => {
  * arc it goes in that time, in degrees from where the arc leaves the horizon. It hangs low enough to be met by an eye
  * looking ahead: at its highest the arc stands `height` degrees up.
  */
-export const moonWay = { rises: 735, sets: 1112, from: 28, to: 76, height: 32 } as const;
+export const moonWay = { rises: 850, sets: 1222, from: 28, to: 76, height: 32 } as const;
 
 /** What lights the sky: the sun so high, in degrees, or the moon so far `along` its arc. */
 export type SkyBody = { body: 'sun'; elevation: number } | { body: 'moon'; along: number };

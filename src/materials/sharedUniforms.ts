@@ -155,6 +155,10 @@ const hourUniforms = () => ({
     u_hourZenith: sharedVector4(new Vector4(1, 1, 1, 0)),
     /** The light the sun has left low in the sky, on the side `u_sunsetWay` points, a unit vector along `x` and `z`. */
     u_hourGlow: sharedVector3(new Vector3(0, 0, 0)),
+    /** The red and pink over that; `w` is how much thin high cloud is out to catch it. */
+    u_hourBlush: sharedVector4(new Vector4(0, 0, 0, 0)),
+    /** The rays of a low sun, over the sky. */
+    u_hourRays: sharedVector3(new Vector3(0, 0, 0)),
     u_sunsetWay: uniform(new Vector2(0, 1)).setGroup(renderGroup),
     /** How plainly the moon stands where the sun does by day, from 0 to 1. */
     u_moon: sharedNumber(0),
