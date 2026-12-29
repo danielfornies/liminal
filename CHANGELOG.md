@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, the stairs are gone
+
+This applies to every dream with a palace in it, including the one you are in.
+
+- There are no stairs up to the lion any more. Its block stands on the floor. You were not meant to go up there anyway.
+- The lion is half as large again. It has not been fed. We checked.
+
 ## 29 December 2026, more room for a lion
 
 This applies to dreams with a palace in them, where the lion has not been given its hall yet. Halls you already have stay the size they are, but every lion gets the new stone.
