@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, lights on
+
+This applies to every dream. The four new halls stand in palaces where you have not been yet. The halls of mirrors, the gilded rings and the grand staircases you know have been done up while you were out.
+
+- The palace has bought candelabras. One has a hundred lamps and a hall thirteen metres high to itself, because it would not go in anything smaller. The star it throws covers the whole ceiling, on which there is already a painted sky.
+- In another hall three falls of crystal hang down nearly to your head. Small rainbows go round the walls. They are not looking for you.
+- One room has nothing in it but a lamp inside a globe of gold lace. The rest of the room is stars.
+- One is lit only by candles, on a wheel and on four trees taller than you. All round it, over the doors, are paintings of people carrying candles. Nobody has been seen to light any of them.
+- The glasses in the hall of mirrors had been showing nothing in particular. They now show the hall. They do not show you, which is as before.
+
 ## 29 December 2026, the lion
 
 This applies to every dream with a palace in it, including the one you are in, if you have not been all through its palace yet. Each dream has one, and only one.
