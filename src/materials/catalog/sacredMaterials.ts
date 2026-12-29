@@ -1,6 +1,8 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { ceilingPicturesTexture, paintedDomeTexture } from '../textures/basilicaTextures';
+import { giltCoffersTexture, goldMosaicTexture } from '../textures/gildingTextures';
 import { courseStoneTexture } from '../textures/grandTextures';
+import { damaskTexture } from '../textures/patternTextures';
 import { greatGlassTexture, stainedGlassTexture } from '../textures/sacredTextures';
 import { marbleTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -122,6 +124,11 @@ const textures = {
             slabs: 2,
         }),
     ),
+    basilicaLeaf: recipe(() => damaskTexture({ seed: 9440, ground: hex('#b8741a'), ink: hex('#ffc246') })),
+    basilicaMosaic: recipe(() => goldMosaicTexture({ seed: 9438, jewel: hex('#8a1c22') })),
+    basilicaMosaicVerde: recipe(() => goldMosaicTexture({ seed: 9439, jewel: hex('#1f4a8a') })),
+    giltCoffers: recipe(() => giltCoffersTexture({ ground: hex('#6a1418') })),
+    giltCoffersBlue: recipe(() => giltCoffersTexture({ ground: hex('#17305e') })),
     ceilingPictures: recipe(() => ceilingPicturesTexture(9436)),
     paintedDome: recipe(() => paintedDomeTexture(9437)),
     leafGold: recipe(() => leafClusterTexture({ seed: 9418, color: hex('#b8861c'), tip: hex('#ffe27a') })),
@@ -270,6 +277,37 @@ export const sacredMaterials = {
         footstep: 'tile',
         reflection: { intensity: 0.8 },
         normalScale: 0.3,
+    },
+    /** The gilding of a basilica, deeper and warmer than the palace's. */
+    basilicaGold: plain('#ffb93a', 0.2, 1),
+    basilicaLeaf: {
+        kind: 'standard',
+        textures: textures.basilicaLeaf,
+        repeatMeters: [1.2, 1.6],
+        metalness: 0.6,
+        roughness: 0.6,
+    },
+    /** Walls laid in gold mosaic, scrolls wound through it, and ceilings of gilded coffers, over crimson or over blue. */
+    basilicaMosaic: {
+        kind: 'standard',
+        textures: textures.basilicaMosaic,
+        repeatMeters: [3.4, 3.4],
+        metalness: 0.7,
+        footstep: 'tile',
+    },
+    basilicaMosaicVerde: {
+        kind: 'standard',
+        textures: textures.basilicaMosaicVerde,
+        repeatMeters: [3.4, 3.4],
+        metalness: 0.7,
+        footstep: 'tile',
+    },
+    giltCoffers: { kind: 'standard', textures: textures.giltCoffers, repeatMeters: [3.2, 3.2], metalness: 0.45 },
+    giltCoffersBlue: {
+        kind: 'standard',
+        textures: textures.giltCoffersBlue,
+        repeatMeters: [3.2, 3.2],
+        metalness: 0.45,
     },
     ceilingPictures: { kind: 'standard', textures: textures.ceilingPictures, repeatMeters: [1, 1], normalScale: 0.4 },
     paintedDome: { kind: 'standard', textures: textures.paintedDome, repeatMeters: [1, 1], normalScale: 0.4 },

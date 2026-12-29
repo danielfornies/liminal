@@ -84,7 +84,7 @@ const openings = {
 } as const satisfies Record<ZoneId, OpeningLook>;
 
 /** A basilica's, which has nothing of the Gothic about it (`churchWings.ts`). */
-const basilicaOpenings: OpeningLook = { style: 'architrave', casing: 'basilicaMarble', frames: ['gold'] };
+const basilicaOpenings: OpeningLook = { style: 'architrave', casing: 'basilicaMarble', frames: ['basilicaGold'] };
 
 /** How a room, as its record keeps it, frames its doorways and windows: as its zone does, or as its wing of the church. */
 export const openingsOf = ({ zone, finish }: Pick<ChunkRecord, 'zone' | 'finish'>): OpeningLook =>

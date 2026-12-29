@@ -110,10 +110,11 @@ const classicalMouldings = (
 ): Moulding[] => {
     const bottom = top - entablature;
     const [step, crown] = [0.22 * scale, 0.42 * scale];
+    const gilt = scale > 1 ? 'basilicaGold' : 'gold';
     return [
         { outline: skirting(0.24 * scale, 0.04 * scale), material: materials.wallLower, on: 'all' },
         ...(wainscotHeight > 0.5
-            ? [{ outline: rail(wainscotHeight, 0.07, 0.09), material: 'gold', on: 'edges' } as const]
+            ? [{ outline: rail(wainscotHeight, 0.07, 0.09), material: gilt, on: 'edges' } as const]
             : []),
         {
             // The architrave, the frieze set back from it and the cornice stepping out over both.
@@ -125,16 +126,16 @@ const classicalMouldings = (
                 [0.2 * scale, top - crown],
                 ...cornice(top, crown, 0.24 * scale, 0.52 * scale).slice(1),
             ],
-            material: scale > 1 ? materials.wallUpper : materials.wallLower,
+            material: scale > 1 ? 'basilicaLeaf' : materials.wallLower,
             on: 'all',
         },
-        { outline: rail(bottom + step, 0.24 * scale + 0.02, 0.04 * scale), material: 'gold', on: 'edges' },
-        // The colossal one's frieze is gilded from end to end.
+        { outline: rail(bottom + step, 0.24 * scale + 0.02, 0.04 * scale), material: gilt, on: 'edges' },
+        // The colossal one is gilded from end to end, but for a frieze of the lower wall's marble.
         ...(scale > 1
             ? [
                   {
                       outline: band([bottom + step + 0.06, top - crown - 0.04], 0.2 * scale + 0.02),
-                      material: 'giltLeaf',
+                      material: materials.wallLower,
                       on: 'edges',
                   } as const,
               ]

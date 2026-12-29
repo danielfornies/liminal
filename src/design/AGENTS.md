@@ -52,6 +52,7 @@ the save, physics, doors and unease.
 | `doors.ts` | Which doorways hang doors, each zone's kind of door, and which way it opens |
 | `doorManners.ts` | How each kind of door moves: how long it takes, how its weight and hinges show, how it springs back |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
+| `churchRuin.ts` | What every room of a fallen church has: ivy, clawings, and how often somebody stands in a corner |
 | `churchWings.ts` | What has become of each wing of the church: Gothic, fallen in or a basilica, and the finishes, moods and rooms that go with it |
 | `hotelStars.ts` | How many stars each wing of a hotel has, and what follows from them |
 | `wingStanding.ts` | How well a wing has fared, by a slow swell and by what lies round it: what the stars and the church's wings both go by |
@@ -1056,7 +1057,7 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   way, in mid leap, or round a stag they brought down, with stone crows on it.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
-- **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans or Poly Haven, then run
+- **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans, Poly Haven or SMK Open, then run
   `node scripts/scans/import.ts --look <id>`. Set `upright` until its look stands it on its feet facing
   front, and run `node scripts/scans/import.ts <id>` to write its file. Give an animal its `legs`, if it
   stands clear on them. Take only works long in the public domain, or models under CC0. Every scan is fetched before
@@ -1216,10 +1217,14 @@ Every wing of the cathedral is one of three kinds (`churchWings.ts`), all throug
 rooms, its mood and how its walls are worked.
 
 - **Gothic**, as it was built: grey stone and coloured glass.
-- **Ruined**: weathered stone, a cold day and the wind in it. Its rooms are the fallen ones, and it is creepy, eerie or
-  menacing and never serene.
-- **A basilica**: gold, coloured marble and painted vaults, round arches in place of pointed ones, the `colossal` order on its
-  walls. It is serene, curious or dreamy, and never creepy. **It is empty, spotless and too large, and nothing in it is horrible.**
+- **Ruined**: weathered stone, a cold day that stops short of the corners, and the wind in it. Its rooms are the fallen ones, and it is
+  creepy, eerie or menacing and never serene. **It is overgrown, and something has moved in.** `churchRuin.ts` lets both into every room:
+  ivy on the walls, clawings over anybody's head, and now and then a figure of black stone in a corner with a track leading to it.
+  Creepers and roots hang through whatever gaps its roof has (`elements/hangingGrowth.ts`). Uneasy moments press harder there (`rooms` in
+  `unease.ts`), and far off something heavy is heard moving (`distant.ruinedChurch` in `samples.ts`).
+- **A basilica**: walls of gold mosaic, coloured marble, gilded coffers and painted vaults, round arches in place of pointed ones, the
+  `colossal` order on its walls, amber glass, and sculptures cast in gold. It is serene, curious or dreamy, and never creepy.
+  **It is spotless, too rich and too large, and nothing in it is horrible.**
 
 - **What lies round a wing decides it**, as it does a hotel's stars (`wingStanding.ts`): it falls in towards the graves, the
   catacombs and hell, and grows rich towards a palace or the hills of heaven. So a walk goes from one to the other through the Gothic.
@@ -1229,7 +1234,7 @@ rooms, its mood and how its walls are worked.
 - **A finish added to the cathedral** needs a place in `churchConfig.finishes`. The third is dealt no longer, and stays for the rooms
   already visited in it.
 - **The golden spires are another place.** They are white and gold with a light from nowhere, and climb. A basilica is what people
-  built: marble in every colour, daylight from its windows, all on one floor.
+  built: gold laid stone by stone on marble in every colour, daylight from its windows, all on one floor.
 
 ## Quarters
 

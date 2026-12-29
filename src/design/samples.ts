@@ -3,6 +3,7 @@ import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { DistantBedKind, DistantCallKind, EmitterKind, SampleKind, SoundEmitter } from '../types/samples';
 import type { ZoneId } from '../types/world';
+import { churchKindOf } from './churchWings';
 import { type SampleId, sampleLibrary } from './sampleLibrary';
 
 /**
@@ -265,6 +266,15 @@ export const sampleConfig = {
             funfair: { seconds: [18, 55] as const, levels: [0.05, 0.25, 0.5, 1] as const },
             industry: { seconds: [20, 60] as const, levels: [0, 0, 0.4, 1] as const },
         } as Partial<Record<DistantBedKind, { seconds: readonly [number, number]; levels: readonly number[] }>>,
+        /**
+         * What a church fallen to ruin hears in place of the rest of the cathedral's: a crow, a stone coming down, and
+         * something with weight to it that moves about where nobody is.
+         */
+        ruinedChurch: {
+            beds: {},
+            calls: { drag: 2.4, rockfall: 2, breathing: 1.6, crow: 1.6, groan: 1.2, growl: 1, knock: 0.7, scream: 0.2 },
+            callsPerMinute: 1.6,
+        } as DistantSounds,
         zones: {
             spa: { beds: {}, calls: { splash: 2, laughter: 1 }, callsPerMinute: 0.6 },
             service: { beds: { industry: 0.4 }, calls: { lift: 1, ringing: 1, vacuum: 1 }, callsPerMinute: 0.5 },
@@ -425,6 +435,12 @@ export const sampleConfig = {
     /** At full `warp`: how far the playback slows, and how much its speed wavers, as shares of its speed. */
     warp: { slowest: 0.09, waver: 0.012 },
 } as const;
+
+/** What is heard far off in `zone` done out in `finish`. */
+export const distantSoundsOf = (zone: ZoneId, finish = 0): DistantSounds =>
+    zone === 'cathedral' && churchKindOf(finish) === 'ruined'
+        ? sampleConfig.distant.ruinedChurch
+        : sampleConfig.distant.zones[zone];
 
 /**
  * The samples of `kind` that suit a place of `mood`: those that carry the mood if any does, otherwise those

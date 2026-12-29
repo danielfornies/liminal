@@ -254,7 +254,7 @@ const streamAt = (context: ChunkContext, at: Vec3, label: string): SeededRandom 
  * and lit as if it faced `lit`. Lighting every spray of a crown from its heart outward lets the whole crown
  * shade as one soft body. `facing` and `lit` must not point apart by more than a right angle.
  */
-const addSpray = (
+export const addSpray = (
     context: ChunkContext,
     material: MaterialKey,
     centre: Vector3,

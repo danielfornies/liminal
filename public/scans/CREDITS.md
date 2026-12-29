@@ -1,9 +1,10 @@
 # Scanned sculptures
 
-These are free to use, from two archives. Those with a page on Three D Scans (https://threedscans.com), an
+These are free to use, from three archives. Those with a page on Three D Scans (https://threedscans.com), an
 archive of free scans begun by Oliver Laric, are scans he claims no copyright in, of works in the public
 domain. Those with a page on Poly Haven (https://polyhaven.com) are models given to the public domain under
-CC0. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.
+CC0. Those with a page on SMK Open (https://open.smk.dk) are scans of plaster casts in the National Gallery of
+Denmark, marked as public domain. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.
 
 | File | Work | By | Held by | Source |
 | --- | --- | --- | --- | --- |
@@ -65,3 +66,8 @@ CC0. `scripts/scans/import.ts` stands each upright, simplifies it and measures i
 | `bronzeWhale.scan` | Bronze Whale Statue | Tina, 21st century | Poly Haven | https://polyhaven.com/a/bronze_whale_statue |
 | `bronzeShark.scan` | Bronze Shark Statue | Tina, 21st century | Poly Haven | https://polyhaven.com/a/bronze_shark_statue |
 | `bronzeRay.scan` | Bronze Ray Statue | Tina, 21st century | Poly Haven | https://polyhaven.com/a/bronze_ray_statue |
+| `laocoon.scan` | Laocoön and His Sons | Hagesandros, Athenodoros and Polydoros of Rhodes, 1st century BC–1st century | Vatican Museums; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS385 |
+| `apolloBelvedere.scan` | Apollo Belvedere | After Leochares, c. 120–140 | Vatican Museums; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS353 |
+| `dyingSeneca.scan` | Old Fisherman, or Dying Seneca | Unknown, 2nd century | Louvre; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS2288 |
+| `minerva.scan` | Minerva of Arezzo | Unknown, 3rd century BC | Museo Archeologico Nazionale, Florence | https://threedscans.com/museo-archeologico-nazionale/athena/ |
+| `marblePlayer.scan` | The Marble Player | Ella Rose Curtois, 19th century | Usher Gallery, Lincoln | https://threedscans.com/lincoln/marble-player/ |

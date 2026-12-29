@@ -1,3 +1,4 @@
+import { finishedZone } from '../design/finishes';
 import type { WaveManner } from '../design/greatWave';
 import type { BeastCry } from '../design/huntingBeasts';
 import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
@@ -238,6 +239,9 @@ export class AudioEngine {
     private noise?: NoiseBank;
     private zone?: ZoneId;
     private mixedZone?: ZoneId;
+    /** The finish of the place the player is in, and of the one whose sounds are mixed: under it a zone may be another place. */
+    private finish = 0;
+    private mixedFinish = 0;
     /** Which foot lands next, -1 the left and 1 the right. */
     private foot: -1 | 1 = 1;
     private readonly nextAccent = new Map<string, number>();
@@ -333,7 +337,7 @@ export class AudioEngine {
         deepEcho.connect(filter(context, 'lowpass', 700)).connect(context.destination);
         this.abyss = new AbyssVoice(context, throughWater, deepEcho, this.passing, (id) => recorded.buffer(id));
         this.hushes.push(...this.recorded.buses);
-        if (this.zone) this.mix(this.zone);
+        if (this.zone) this.mix(this.zone, this.finish);
     }
 
     /** Whether pieces of the recorded music play now and then over the ambience. */
@@ -388,10 +392,11 @@ export class AudioEngine {
         this.thunder?.peal(peal, peal.below ? this.around(false, thunderBelow) : undefined);
     }
 
-    /** Fades the beds and the reverb towards `zone`'s soundscape. */
-    setZone(zone: ZoneId): void {
+    /** Fades the beds and the reverb towards the soundscape of `zone` done out in `finish`. */
+    setZone(zone: ZoneId, finish = 0): void {
         this.zone = zone;
-        this.mix(zone);
+        this.finish = finish;
+        this.mix(zone, finish);
     }
 
     /**
@@ -665,16 +670,16 @@ export class AudioEngine {
      * Plays the accents of the zone's beds and its distant events as their time comes, and lets the music
      * follow the place; `strangeness` (0 to 1) is how much the world frays here, `mood` how it feels, `tint`
      * how the dream coloured it, and `resting` whether the player keeps still: sitting, lying back, leaning on
-     * a rail or standing.
+     * a rail or standing. The zone is done out in `finish`.
      */
-    update(zone: ZoneId, strangeness: number, mood: Mood, resting: boolean, tint?: MoodTint): void {
+    update(zone: ZoneId, strangeness: number, mood: Mood, resting: boolean, tint?: MoodTint, finish = 0): void {
         const { context, noise } = this;
         if (!context || !noise) return;
 
-        this.recorded?.update(zone, mood, this.music?.playing ?? false, this.birdsong);
+        this.recorded?.update(zone, mood, this.music?.playing ?? false, this.birdsong, finish);
         this.music?.update({ zone, strangeness, mood, tint }, this.recorded?.presence ?? 0, resting);
-        if (zone !== this.mixedZone) this.setZone(zone);
-        const { beds, eventsPerMinute } = zones[zone].soundscape;
+        if (zone !== this.mixedZone || finish !== this.mixedFinish) this.setZone(zone, finish);
+        const { beds, eventsPerMinute } = finishedZone(zones[zone], finish).soundscape;
         const streams = [
             { key: 'event', voice: anyDistantEvent, perSecond: this.spared ? 0 : eventsPerMinute / 60 },
             ...bedAccents.map(({ bed, voice, perSecond }) => ({
@@ -700,11 +705,12 @@ export class AudioEngine {
         }
     }
 
-    private mix(zone: ZoneId): void {
+    private mix(zone: ZoneId, finish: number): void {
         if (!this.context || !this.beds || !this.reverbSend) return;
 
         this.mixedZone = zone;
-        const { beds, reverb } = zones[zone].soundscape;
+        this.mixedFinish = finish;
+        const { beds, reverb } = finishedZone(zones[zone], finish).soundscape;
         const now = this.context.currentTime;
         // How far off the water is says how loud the surf is, in whatever place (`hearSurf`).
         for (const [bed, level] of this.beds)

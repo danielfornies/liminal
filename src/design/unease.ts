@@ -101,7 +101,7 @@ export const uneaseConfig = {
         realBedroom: 0,
         house: 0,
     } satisfies Record<ZoneId, number>,
-    /** Rooms that press harder than their zone: close, low, flooded. */
+    /** Rooms that press harder than their zone: close, low, flooded, or fallen in. */
     rooms: {
         floodedCulverts: 3,
         drownedPassage: 3,
@@ -112,6 +112,11 @@ export const uneaseConfig = {
         servantsPassages: 2.5,
         wallPassages: 2.5,
         ginnels: 2,
+        // What fell in here did not leave it empty.
+        fallenCrypt: 2.6,
+        rooflessChoir: 2,
+        ruinedNave: 1.8,
+        burntChapel: 1.8,
     } satisfies Partial<Record<ArchetypeId, number>> as Partial<Record<ArchetypeId, number>>,
     /** How much more a dead end presses. */
     deadEnd: 1.8,

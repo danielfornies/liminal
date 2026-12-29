@@ -48,6 +48,7 @@ export const churchConfig = {
                 frescoGallery: 0,
                 hallOfSaints: 0,
                 confessionals: 0,
+                goldenAltar: 0,
             },
         },
         gothic: {
@@ -62,6 +63,7 @@ export const churchConfig = {
                 frescoGallery: 0,
                 hallOfSaints: 0,
                 confessionals: 0,
+                goldenAltar: 0,
             },
         },
         basilica: {
@@ -72,6 +74,7 @@ export const churchConfig = {
                 frescoGallery: 1,
                 hallOfSaints: 1,
                 confessionals: 1,
+                goldenAltar: 1,
                 labyrinthFloor: 0.4,
                 cathedralSweep: 0.5,
             },

@@ -13,9 +13,18 @@ import {
     type VaultSurface,
 } from '../../construction/elements/vaults';
 import type { MeshBatcher } from '../../construction/MeshBatcher';
-import { addCanopy, addConfessional, addSaintPlinth, confessionalSize } from '../../construction/props/basilicaProps';
-import { addFigure, type FigurePose } from '../../construction/props/figures';
-import { drawMannered } from '../../construction/props/statueManners';
+import {
+    addAltarpiece,
+    addCanopy,
+    addConfessional,
+    addGreatCandlestick,
+    addHighAltar,
+    addSaintPlinth,
+    addSanctuaryLamp,
+    altarpieceSize,
+    confessionalSize,
+    drawGilded,
+} from '../../construction/props/basilicaProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { ceilingPictureCells } from '../../materials/wallSheets';
@@ -24,6 +33,7 @@ import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
+import type { ScanId } from '../scans';
 import type { Archetype } from './archetype';
 import { buildInsetWall, doorwayOf, type InsetHall, insetFaceOffset } from './grandKit';
 import {
@@ -37,18 +47,24 @@ import {
 } from './recipes';
 
 const sunlit = 0xffe2ae;
+/** What the piers, the arcades and the cornices are cut from, against walls of gold. */
+const stone: MaterialKey = 'basilicaMarble';
 
 /** Warm light with no lamp to it, at `points`: what the gold and the marble hand on of the day. */
 const goldenFill = (context: ChunkContext, points: readonly Vec3[], candela: number): void => {
     for (const point of points) context.addLight(point, { color: sunlit, candela, fill: true, behavior: steadyLight });
 };
 
+/** Who stands about a basilica in gold: gods and queens, mostly, whom somebody has taken for saints. */
+const robedFigures = ['minerva', 'zenobia'] as const satisfies readonly ScanId[];
+const gildedFigures: readonly ScanId[] = [...robedFigures, 'apolloBelvedere', 'youth'];
+
 /** A roundel of the lower wall's marble let into the floor at `center`, ringed in gold. */
 const layRoundel = (context: ChunkContext, center: Vec2, radius: number): void => {
     const { mesh } = context;
     mesh.disc(context.info.zone.materials.wallLower, center, [0, radius], 0.01);
-    mesh.disc('gold', center, [radius, radius + 0.07], 0.012);
-    mesh.disc('gold', center, [radius * 0.55, radius * 0.55 + 0.04], 0.014);
+    mesh.disc('basilicaGold', center, [radius, radius + 0.07], 0.012);
+    mesh.disc('basilicaGold', center, [radius * 0.55, radius * 0.55 + 0.04], 0.014);
 };
 
 /**
@@ -64,13 +80,13 @@ const gildArches = (
             [0.1, 0.09],
             [0.34, 0.05],
         ])
-            mesh.torus('gold', [x, spring, 0.02], radius + out, tube, { axis: 'z', arc: Math.PI });
+            mesh.torus('basilicaGold', [x, spring, 0.02], radius + out, tube, { axis: 'z', arc: Math.PI });
         if (index === 0) continue;
 
         const between = (x + middles[index - 1]) / 2;
         const height = spring + radius * 0.8;
-        mesh.torus('gold', [between, height, 0.24], 0.42, 0.07, { axis: 'z' });
-        mesh.ellipsoid('giltLeaf', [between, height, 0.2], [0.4, 0.4, 0.09], [0, 1, 0], 0, 14);
+        mesh.torus('basilicaGold', [between, height, 0.24], 0.42, 0.07, { axis: 'z' });
+        mesh.ellipsoid('basilicaLeaf', [between, height, 0.2], [0.4, 0.4, 0.09], [0, 1, 0], 0, 14);
     }
 };
 
@@ -99,9 +115,9 @@ const drawFresco = (
         ],
     );
     for (const y of [low - border, high])
-        mesh.box('gold', [x - half - border, y, 0], [x + half + border, y + border, 0.09], ['n']);
+        mesh.box('basilicaGold', [x - half - border, y, 0], [x + half + border, y + border, 0.09], ['n']);
     for (const side of [x - half - border, x + half])
-        mesh.box('gold', [side, low, 0], [side + border, high, 0.09], ['n']);
+        mesh.box('basilicaGold', [side, low, 0], [side + border, high, 0.09], ['n']);
 };
 
 /** Frescoes on the edge wall at `side`, one over each of `alongs`, wherever the wall is there to take it. */
@@ -136,25 +152,33 @@ const edgeOpeningBlocks = (context: ChunkContext, side: Side, along: Vec2, heigh
 /** A slab of `stone` in a gilt frame on a face at z 0 of the current frame, `half` its width either side of the middle. */
 const drawSlab = (mesh: MeshBatcher, stone: MaterialKey, half: number, [low, high]: Vec2): void => {
     mesh.box(stone, [-half, low, 0], [half, high, 0.03], ['n']);
-    for (const y of [low - 0.08, high]) mesh.box('gold', [-half - 0.08, y, 0], [half + 0.08, y + 0.08, 0.06], ['n']);
-    for (const x of [-half - 0.08, half]) mesh.box('gold', [x, low, 0], [x + 0.08, high, 0.06], ['n']);
+    for (const y of [low - 0.08, high])
+        mesh.box('basilicaGold', [-half - 0.08, y, 0], [half + 0.08, y + 0.08, 0.06], ['n']);
+    for (const x of [-half - 0.08, half]) mesh.box('basilicaGold', [x, low, 0], [x + 0.08, high, 0.06], ['n']);
 };
 
 /** The great nave: how wide its aisles are and how thick its piers, how high its arches spring and end, and its vault springs. */
 const greatNave = { aisle: 3.3, pier: 1.5, thick: 1, spring: 7.1, arcade: 10.6, vault: 12 } as const;
 
-/** A flat pilaster up the face of a pier of the nave, at `along` on the side `sign` of the middle. */
-const facePier = (context: ChunkContext, frame: AxisFrame, along: number, sign: 1 | -1): void => {
+/** A flat pilaster up the face of a pier of the nave, at `along` on the side `sign` of the middle, and `figure` in gold before it. */
+const facePier = (context: ChunkContext, frame: AxisFrame, along: number, sign: 1 | -1, figure: ScanId): void => {
     const { mesh, size } = context;
     const { aisle, thick, arcade } = greatNave;
     const across = sign === 1 ? aisle + thick / 2 : size - aisle - thick / 2;
-    const { wallLower, wallUpper } = context.info.zone.materials;
-    mesh.withFrame({ position: frame.point(along, across), turns: frame.facingAcross(sign) }, () => {
-        mesh.box(wallLower, [-0.62, 0, 0], [0.62, 1.5, 0.3], ['n']);
-        mesh.box('gold', [-0.66, 1.5, 0], [0.66, 1.58, 0.34], ['n']);
-        mesh.box(wallUpper, [-0.5, 1.58, 0], [0.5, arcade - 1.1, 0.18], ['n']);
+    const { wallLower } = context.info.zone.materials;
+    context.withFrame({ position: frame.point(along, across), turns: frame.facingAcross(sign), decay: 'whole' }, () => {
+        // Its foot stands far enough out to be a plinth, with somebody in gold on it.
+        const out = 1.12;
+        mesh.box(stone, [-0.68, 0, 0], [0.68, 0.2, out + 0.06], ['n']);
+        mesh.box(wallLower, [-0.6, 0.2, 0], [0.6, 1.4, out], ['n']);
+        mesh.box(stone, [-0.66, 1.4, 0], [0.66, 1.52, out + 0.05], ['n']);
+        mesh.box('basilicaGold', [-0.69, 1.52, 0], [0.69, 1.58, out + 0.08], ['n']);
+        mesh.withFrame({ position: [0, out], turns: 0 }, () => drawSlab(mesh, 'basilicaLeaf', 0.4, [0.42, 1.18]));
+        mesh.withFrame({ position: [0, 0.62], turns: 0 }, () => drawGilded(mesh, figure, 2.8), 1.58);
+        context.addBoxCollider({ x0: -0.68, z0: 0, x1: 0.68, z1: out + 0.06 }, { top: 1.6 });
+        mesh.box(stone, [-0.5, 1.58, 0], [0.5, arcade - 1.1, 0.18], ['n']);
         mesh.box(wallLower, [-0.32, 2, 0], [0.32, arcade - 1.5, 0.19], ['n']);
-        for (const x of [-0.34, 0.32]) mesh.box('gold', [x, 2, 0], [x + 0.02, arcade - 1.5, 0.2], ['n']);
+        for (const x of [-0.34, 0.32]) mesh.box('basilicaGold', [x, 2, 0], [x + 0.02, arcade - 1.5, 0.2], ['n']);
         drawCapital(mesh, 0, [arcade - 1.1, arcade], 1.8);
     });
 };
@@ -165,7 +189,6 @@ const crownArcade = (context: ChunkContext, frame: AxisFrame, sign: 1 | -1): voi
     const { aisle, thick, arcade, vault } = greatNave;
     const line = sign === 1 ? aisle : size - aisle;
     const face = line + (sign * thick) / 2;
-    const { wallUpper } = context.info.zone.materials;
     const band = (material: MaterialKey, [low, high]: Vec2, out: number) => {
         const { x0, z0, x1, z1 } = frame.rect(
             [0, size],
@@ -174,13 +197,13 @@ const crownArcade = (context: ChunkContext, frame: AxisFrame, sign: 1 | -1): voi
         mesh.box(material, [x0, low, z0], [x1, high, z1]);
     };
     const wall = frame.rect([0, size], [line - thick / 2, line + thick / 2]);
-    mesh.box(wallUpper, [wall.x0, arcade, wall.z0], [wall.x1, ceilingHeight, wall.z1]);
-    band(wallUpper, [arcade, arcade + 0.35], 0.28);
-    band('giltLeaf', [arcade + 0.35, vault - 0.5], 0.2);
-    band('gold', [arcade + 0.35, arcade + 0.41], 0.31);
-    band(wallUpper, [vault - 0.5, vault - 0.26], 0.42);
-    band(wallUpper, [vault - 0.26, vault - 0.06], 0.6);
-    band('gold', [vault - 0.06, vault], 0.62);
+    mesh.box(stone, [wall.x0, arcade, wall.z0], [wall.x1, ceilingHeight, wall.z1]);
+    band(stone, [arcade, arcade + 0.35], 0.28);
+    band('basilicaLeaf', [arcade + 0.35, vault - 0.5], 0.2);
+    band('basilicaGold', [arcade + 0.35, arcade + 0.41], 0.31);
+    band(stone, [vault - 0.5, vault - 0.26], 0.42);
+    band(stone, [vault - 0.26, vault - 0.06], 0.6);
+    band('basilicaGold', [vault - 0.06, vault], 0.62);
 };
 
 /**
@@ -199,18 +222,23 @@ const basilicaNave: Archetype = {
         const { aisle, pier, thick, spring, arcade, vault } = greatNave;
         const radius = size / 2 - aisle - thick / 2;
         context.raiseCeiling(vault + radius + 0.2);
-        const { wallLower, wallUpper, ceiling } = context.info.zone.materials;
+        const { wallLower, ceiling } = context.info.zone.materials;
         const bays = 3;
+        const figures = wingRandom(context.info, 'saints').shuffle([...gildedFigures]);
         for (const sign of [1, -1] as const) {
             const line = sign === 1 ? aisle : size - aisle;
             context.placement.reserve(frame.rect([0, size], [line - thick / 2 - 0.2, line + thick / 2 + 0.35]));
+            for (let bay = 0; bay < bays; bay++) {
+                const [x, z] = frame.point(((bay + 0.5) * size) / bays, line);
+                addSanctuaryLamp(context, [x, spring + (size / bays - pier) / 2, z], 4.4);
+            }
             addArcade(context, frame.point(0, line), frame.point(size, line), {
                 bays,
                 springHeight: spring,
                 top: arcade,
                 thickness: thick,
                 pierWidth: pier,
-                material: wallUpper,
+                material: stone,
                 segments: 20,
             });
             addDropCeiling(
@@ -231,7 +259,7 @@ const basilicaNave: Archetype = {
             );
             for (let index = 1; index < bays; index++) {
                 const along = (index * size) / bays;
-                facePier(context, frame, along, sign);
+                facePier(context, frame, along, sign, figures[(index + (sign === 1 ? 0 : 2)) % figures.length]);
                 for (const way of [1, -1] as const)
                     context.mesh.withFrame(
                         { position: frame.point(along + (way * pier) / 2, line), turns: frame.facingAlong(way) },
@@ -246,7 +274,7 @@ const basilicaNave: Archetype = {
         const surface: VaultSurface = { springHeight: vault, radius, centre: size / 2 };
         addBarrelVault(context, frame.rect([0, size], [size / 2 - radius, size / 2 + radius]), frame.axis, {
             springHeight: vault,
-            material: 'giltLeaf',
+            material: 'basilicaLeaf',
         });
         const middles = Array.from({ length: bays }, (_, bay) => ((bay + 0.5) * size) / bays);
         addVaultLunettes(context, frame.axis, surface, {
@@ -261,12 +289,12 @@ const basilicaNave: Archetype = {
                 along: (bay * size) / bays,
                 width: 0.9,
                 drop: 0.22,
-                material: wallUpper,
+                material: stone,
             });
         context.withDetail('coffers', () =>
             addVaultCoffers(context, frame.axis, surface, {
                 along: [0, size],
-                material: 'gold',
+                material: 'basilicaGold',
                 skylights: [],
                 spacing: size / bays / 5,
                 lines: 9,
@@ -288,7 +316,7 @@ const basilicaNave: Archetype = {
                     return [x, height, z];
                 }),
             ),
-            20,
+            11,
         );
         goldenFill(
             context,
@@ -298,13 +326,43 @@ const basilicaNave: Archetype = {
                     return [x, 8.4, z];
                 }),
             ),
-            10,
+            6,
         );
     },
 };
 
 /** The domed crossing's measures: the line of its four arches, where they spring and end, the drum's top and the dome's rise. */
 const crossing = { inset: 2.6, pier: 2.2, spring: 7.2, arches: 13, drum: 16.4, radius: 5.1, rise: 5.4 } as const;
+
+/** Somebody in gold on a bracket up the face of the crossing's pier at `pier` that looks along x to the middle. */
+const standOnBracket = (context: ChunkContext, [x, z]: Vec2, figures: readonly ScanId[]): void => {
+    const { mesh, size } = context;
+    const inward = x < size / 2 ? 1 : -1;
+    const which = (x < size / 2 ? 0 : 1) + (z < size / 2 ? 0 : 2);
+    const at: Vec2 = [x + inward * (crossing.pier / 2 + 0.4), z];
+    mesh.withFrame({ position: at, turns: inward === 1 ? 1 : 3 }, () => {
+        mesh.lathe(
+            'basilicaGold',
+            [0, 2.35, 0],
+            [
+                [0, 0],
+                [0.08, 0.02],
+                [0.16, 0.2],
+                [0.34, 0.42],
+                [0.44, 0.5],
+                [0.44, 0.6],
+                [0, 0.6],
+            ],
+            14,
+        );
+        mesh.box('basilicaGold', [-0.42, 2.7, -0.4], [0.42, 2.95, 0]);
+        mesh.withFrame(
+            { position: [0, 0], turns: 0 },
+            () => drawGilded(mesh, figures[which % figures.length], 2.5),
+            2.95,
+        );
+    });
+};
 
 /** The windows of the drum, all the way round it between flat gilt piers, and the light each lets in. */
 const glazeDrum = (context: ChunkContext): void => {
@@ -335,13 +393,13 @@ const glazeDrum = (context: ChunkContext): void => {
         );
         const pier = ((window + 1) / windows) * Math.PI * 2;
         const [px, pz] = [middle + Math.cos(pier) * (radius - 0.06), middle + Math.sin(pier) * (radius - 0.06)];
-        mesh.cylinder('gold', [px, pz], 0.16, [arches + 0.4, drum - 0.2], { segments: 8 });
+        mesh.cylinder('basilicaGold', [px, pz], 0.16, [arches + 0.4, drum - 0.2], { segments: 8 });
     }
     for (const [height, reach] of [
         [arches + 0.2, 0.24],
         [drum, 0.2],
     ])
-        mesh.torus('gold', [middle, height, middle], radius - 0.08, reach, { axis: 'y' });
+        mesh.torus('basilicaGold', [middle, height, middle], radius - 0.08, reach, { axis: 'y' });
 };
 
 /**
@@ -359,7 +417,8 @@ const domedCrossing: Archetype = {
         const middle = size / 2;
         const centre: Vec2 = [middle, middle];
         const { inset, pier, spring, arches, drum, radius, rise } = crossing;
-        const { wallUpper, wallLower } = context.info.zone.materials;
+        const { wallLower } = context.info.zone.materials;
+        const figures = wingRandom(context.info, 'saints').shuffle([...gildedFigures]);
         context.raiseCeiling(arches);
         const [near, far] = [inset, size - inset];
         const lines: [Vec2, Vec2][] = [
@@ -387,7 +446,7 @@ const domedCrossing: Archetype = {
                 top: arches,
                 thickness: 1.2,
                 pierWidth: pier * 2,
-                material: wallUpper,
+                material: stone,
                 segments: 24,
             });
         for (const x of [near, far])
@@ -406,12 +465,13 @@ const domedCrossing: Archetype = {
                     ['bottom'],
                 );
                 mesh.box(
-                    'gold',
+                    'basilicaGold',
                     [x - pier / 2 - 0.1, 1.5, z - pier / 2 - 0.1],
                     [x + pier / 2 + 0.1, 1.58, z + pier / 2 + 0.1],
                 );
+                standOnBracket(context, [x, z], figures);
                 mesh.box(
-                    'gold',
+                    'basilicaGold',
                     [x - pier / 2 - 0.08, spring - 0.3, z - pier / 2 - 0.08],
                     [x + pier / 2 + 0.08, spring, z + pier / 2 + 0.08],
                 );
@@ -425,8 +485,8 @@ const domedCrossing: Archetype = {
         for (const face of faces)
             mesh.withFrame(face, () => gildArches(context, { middles: [0], radius: (far - near - pier) / 2, spring }));
         for (const side of sides) frescoWall(context, side, [middle], { half: 2.2, heights: [6.2, 10.4] });
-        openCeilingOverCircle(context, radius, arches, 'giltLeaf');
-        mesh.ring(wallUpper, centre, radius, [arches, drum + 0.05], 'inward');
+        openCeilingOverCircle(context, radius, arches, 'basilicaLeaf');
+        mesh.ring('basilicaLeaf', centre, radius, [arches, drum + 0.05], 'inward');
         glazeDrum(context);
         addDome(context, centre, radius, [drum, rise], { rings: 12, material: 'paintedDome', isPicture: true });
         context.withDetail('domeRibs', () =>
@@ -434,7 +494,7 @@ const domedCrossing: Archetype = {
                 oculus: 0.9,
                 meridians: 12,
                 hoops: 0,
-                material: 'gold',
+                material: 'basilicaGold',
             }),
         );
         layRoundel(context, centre, 3.4);
@@ -450,7 +510,7 @@ const domedCrossing: Archetype = {
                 [middle - 6.4, 9, middle],
                 [middle + 6.4, 9, middle],
             ],
-            26,
+            14,
         );
     },
 };
@@ -476,6 +536,39 @@ const paintWalls = (context: ChunkContext, frame: AxisFrame, doorways: readonly 
             );
         }
     }
+};
+
+/** Golden heads on slender pillars between one fresco and the next. */
+const standHeads = (context: ChunkContext, frame: AxisFrame, doorways: readonly Vec2[]): void => {
+    const { size, mesh } = context;
+    const heads = ['plato', 'aphrodite', 'socratesSeneca', 'thucydidesHerodotus'] as const satisfies readonly ScanId[];
+    const { wallLower } = context.info.zone.materials;
+    for (const [index, sign] of ([1, -1] as const).entries())
+        for (let joint = 1; joint < galleryBays; joint++) {
+            const along = (joint * size) / galleryBays;
+            const across =
+                index === 0 ? gallery.inset + insetFaceOffset + 0.26 : size - gallery.inset - insetFaceOffset - 0.26;
+            if (along + 0.4 > doorways[index][0] && along - 0.4 < doorways[index][1]) continue;
+            context.withFrame(
+                { position: frame.point(along, across), turns: frame.facingAcross(sign), decay: 'whole' },
+                () => {
+                    mesh.box(stone, [-0.24, 0, -0.24], [0.24, 0.12, 0.24]);
+                    mesh.box(wallLower, [-0.17, 0.12, -0.17], [0.17, 1.2, 0.17]);
+                    for (const [low, half] of [
+                        [0.12, 0.2],
+                        [1.12, 0.2],
+                        [1.2, 0.25],
+                    ])
+                        mesh.box('basilicaGold', [-half, low, -half], [half, low + 0.07, half]);
+                    mesh.withFrame(
+                        { position: [0, 0], turns: 0 },
+                        () => drawGilded(mesh, heads[(joint + index * 2) % heads.length], 0.6, true),
+                        1.27,
+                    );
+                    context.addBoxCollider({ x0: -0.25, z0: -0.25, x1: 0.25, z1: 0.25 }, { top: 1.9 });
+                },
+            );
+        }
 };
 
 /**
@@ -505,10 +598,11 @@ const frescoGallery: Archetype = {
             return doorway;
         });
         paintWalls(context, frame, doorways);
+        standHeads(context, frame, doorways);
         const surface: VaultSurface = { springHeight: springing, radius, centre: size / 2 };
         addBarrelVault(context, frame.rect([0, size], [inset, size - inset]), frame.axis, {
             springHeight: springing,
-            material: 'giltLeaf',
+            material: 'basilicaLeaf',
         });
         const first = wingRandom(context.info, 'ceiling pictures').integer(0, 3);
         const isWindow = (bay: number) => bay % 3 === 1;
@@ -516,7 +610,7 @@ const frescoGallery: Archetype = {
             along: [0, size],
             bays: galleryBays,
             material: 'ceilingPictures',
-            gilt: 'gold',
+            gilt: 'basilicaGold',
             picture: (bay, row) =>
                 row !== 1 && isWindow(bay)
                     ? undefined
@@ -539,7 +633,7 @@ const frescoGallery: Archetype = {
                 springing + 3,
                 'sunShaft',
             );
-            goldenFill(context, [[x, 7.4, z]], 24);
+            goldenFill(context, [[x, 7.4, z]], 13);
         }
         goldenFill(
             context,
@@ -547,18 +641,16 @@ const frescoGallery: Archetype = {
                 const [x, z] = frame.point(size * share, size / 2);
                 return [x, 6.6, z];
             }),
-            12,
+            7,
         );
     },
 };
 
-/** How large the saints are, and how high they stand. */
-const saints = { scale: 1.65, plinth: 1.35 } as const;
-
-const saintPoses: readonly FigurePose[] = ['praying', 'standing', 'armsOpen', 'reaching'];
+/** How tall the saints are, and how high they stand. */
+const saints = { height: 3.1, plinth: 1.35 } as const;
 
 /**
- * A hall of saints: plinths in two ranks down a hall far too tall for them, and on each a hooded figure in gold twice life
+ * A hall of saints: plinths in two ranks down a hall far too tall for them, and on each somebody robed, in gold, twice life
  * size. One plinth is empty, with the light on it. All the others have turned to look at it.
  */
 const hallOfSaints: Archetype = {
@@ -568,31 +660,30 @@ const hallOfSaints: Archetype = {
     holdsOddities: false,
     build: (context) => {
         context.standAlone();
-        const { random, size, mesh } = context;
+        const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
-        const { scale, plinth } = saints;
+        const { height, plinth } = saints;
         const spots = [3, 8, 13]
             .flatMap((along) => [3.5, size - 3.5].map((across) => frame.point(along, across)))
             .filter((spot) => context.placement.claim(rectAround(spot, 0.95), { ignoreCorners: true }));
         if (spots.length < 2) return;
 
         const empty = spots[random.integer(0, spots.length - 1)];
-        const stone = context.info.zone.materials.wallLower;
-        const pose = wingRandom(context.info, 'saints').pick(saintPoses);
-        for (const spot of spots) {
-            addSaintPlinth(context, { position: spot, turns: 0 }, plinth, stone);
+        const { wallLower } = context.info.zone.materials;
+        for (const [index, spot] of spots.entries()) {
+            addSaintPlinth(context, { position: spot, turns: 0 }, plinth, wallLower);
             if (spot === empty) continue;
 
             const yaw = Math.atan2(empty[0] - spot[0], empty[1] - spot[1]);
-            addFigure(
-                context,
-                { position: spot, turns: 0, elevation: plinth, pose: { yaw, scale }, decay: 'whole' },
-                {
-                    pose,
-                    material: 'gold',
-                    drawBody: () => drawMannered(mesh, pose, 'gold', 'robed', { coarseness: 1.5 }),
-                },
+            context.mesh.withFrame(
+                { position: spot, turns: 0, pose: { yaw } },
+                () => drawGilded(context.mesh, robedFigures[index % robedFigures.length], height),
+                plinth,
             );
+        }
+        for (const along of [5.5, 10.5]) {
+            const [lampX, lampZ] = frame.point(along, size / 2);
+            addSanctuaryLamp(context, [lampX, context.ceilingHeight, lampZ], 5.2);
         }
         const [x, z] = empty;
         context.addBeam(rectAround([x, z], 0.7), context.ceilingHeight - 6, 'spireShaft');
@@ -604,7 +695,7 @@ const hallOfSaints: Archetype = {
                 const [fx, fz] = frame.point(along, size / 2);
                 return [fx, 11, fz];
             }),
-            24,
+            13,
         );
     },
 };
@@ -646,7 +737,96 @@ const confessionals: Archetype = {
                 const [x, z] = frame.point(along, size / 2);
                 return [x, 11, z];
             }),
-            24,
+            13,
+        );
+    },
+};
+
+/**
+ * The end of a basilica: an altarpiece of gold as tall as a house, a burst of rays at the head of it and daylight in the middle
+ * of them, an altar before it with its candles lit, and nobody to have lit them. It can be walked round, and has a back.
+ */
+const goldenAltar: Archetype = {
+    zone: 'cathedral',
+    label: 'Golden altar',
+    weight: 1.8,
+    holdsOddities: false,
+    build: (context) => {
+        context.standAlone();
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        // It backs onto a wall with no way through it where there is one.
+        const isShut = (side: Side) => context.info.edges[side].shape.kind === 'wall';
+        const toward =
+            isShut(frame.endSide) === isShut(frame.startSide)
+                ? random.pick([1, -1] as const)
+                : isShut(frame.endSide)
+                  ? 1
+                  : -1;
+        const from = (out: number) => (toward === 1 ? size - out : out);
+        const turns = frame.facingAlong(-toward as 1 | -1);
+        const { half, back, front } = altarpieceSize;
+        const spot = 2.75;
+        const reach = (outs: Vec2): Vec2 => [
+            Math.min(from(outs[0]), from(outs[1])),
+            Math.max(from(outs[0]), from(outs[1])),
+        ];
+        const footprint = frame.rect(reach([spot - back, spot + front]), [middle - half, middle + half]);
+        if (
+            !claimAcrossWays(context, footprint, {
+                round: 0.9,
+                borderMargin: 0.4,
+                ignoreCorners: true,
+                ignoreDoorways: true,
+                ignoreOpenEdges: true,
+            })
+        )
+            return;
+
+        const figures = wingRandom(context.info, 'saints').shuffle([...robedFigures]);
+        addAltarpiece(context, { position: frame.point(from(spot), middle), turns, decay: 'whole' }, [
+            figures[0],
+            figures[1],
+        ]);
+        const altar = 5.5;
+        if (
+            claimAcrossWays(context, frame.rect(reach([altar - 0.8, altar + 0.9]), [middle - 1.7, middle + 1.7]), {
+                round: 0.8,
+            })
+        )
+            addHighAltar(context, { position: frame.point(from(altar), middle), turns, decay: 'whole' }, 2.7);
+        for (const [out, across] of [
+            [6.4, 2.9],
+            [8.2, 3.3],
+            [10, 3.7],
+        ])
+            for (const side of [-1, 1]) {
+                const at = frame.point(from(out), middle + side * across);
+                if (context.placement.claim(rectAround(at, 0.35)))
+                    addGreatCandlestick(context, { position: at, turns }, 2);
+            }
+        for (const [out, across, bottom] of [
+            [6.2, 0, 5.4],
+            [8.4, -2.2, 4.6],
+            [8.4, 2.2, 4.6],
+        ]) {
+            const [x, z] = frame.point(from(out), middle + across);
+            addSanctuaryLamp(context, [x, context.ceilingHeight, z], bottom);
+        }
+        layRoundel(context, frame.point(from(9.4), middle), 1.9);
+        for (const side of [-1, 1]) {
+            const [x, z] = frame.point(from(8.2), middle + side * 3.3);
+            context.addLight([x, 2.9, z], { color: 0xffc070, candela: 7, behavior: { kind: 'fire' } });
+        }
+        context.addSight(frame.point(from(spot), middle), 3, 'wondrous');
+        goldenFill(
+            context,
+            [6, 11].map((out): Vec3 => {
+                const [x, z] = frame.point(from(out), middle);
+                return [x, 9.5, z];
+            }),
+            8,
         );
     },
 };
@@ -657,4 +837,5 @@ export const basilicaArchetypes = {
     frescoGallery,
     hallOfSaints,
     confessionals,
+    goldenAltar,
 } satisfies Record<string, Archetype>;

@@ -1,11 +1,24 @@
 /**
- * The work of `import.ts` on a scan's mesh: reading it from an OBJ, STL or glTF file, simplifying it, measuring
+ * The work of `import.ts` on a scan's mesh: reading it from an OBJ, STL, FBX or glTF file, simplifying it, measuring
  * its distance field, and drawing a quick picture of it to check how it stands.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Matrix4, Quaternion, Ray, Vector3 } from 'three';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import {
+    BufferAttribute,
+    BufferGeometry,
+    DoubleSide,
+    Euler,
+    Matrix4,
+    type Mesh as MeshObject,
+    type Object3D,
+    Quaternion,
+    Ray,
+    Vector3,
+} from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
 
 /** A mesh of triangles over shared vertices. */
@@ -129,7 +142,38 @@ const readGltf = (file: string): Mesh => {
     return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
 };
 
-export const readMesh = (file: string): Mesh => {
+/** Every triangle under `root`, a model three.js has read, set where its parents put it. */
+const trianglesUnder = (root: Object3D): Mesh => {
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const point = new Vector3();
+    root.updateMatrixWorld(true);
+    root.traverse((object) => {
+        if (!('isMesh' in object)) return;
+
+        const { geometry, matrixWorld } = object as MeshObject;
+        const places = geometry.getAttribute('position');
+        const start = positions.length / 3;
+        for (let vertex = 0; vertex < places.count; vertex++)
+            positions.push(...point.fromBufferAttribute(places, vertex).applyMatrix4(matrixWorld).toArray());
+        const corners = geometry.getIndex()?.array ?? Array.from({ length: places.count }, (_, corner) => corner);
+        for (const corner of corners) indices.push(start + corner);
+    });
+    return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+};
+
+/** Reads a whole model in one file: an FBX, or a glTF packed by meshoptimizer. */
+const readModel = async (file: string): Promise<Mesh> => {
+    const bytes = readFileSync(file);
+    const packed = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
+    if (/\.fbx$/i.test(file)) return trianglesUnder(new FBXLoader().parse(packed, ''));
+
+    const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(packed, '');
+    return trianglesUnder(scene);
+};
+
+export const readMesh = async (file: string): Promise<Mesh> => {
+    if (/\.(fbx|glb)$/i.test(file)) return readModel(file);
     if (/\.gltf$/i.test(file)) return readGltf(file);
 
     return /\.stl$/i.test(file) ? readStl(file) : readObj(file);

@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addHangingCreeper, growThroughGap, rimOf } from '../../construction/elements/hangingGrowth';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addRuinArch } from '../../construction/elements/ruins';
 import { addClusteredPier } from '../../construction/elements/sacred';
@@ -6,6 +7,7 @@ import { addSkylight } from '../../construction/elements/structure';
 import { addCrossVaults, addVaultBreak } from '../../construction/elements/vaults';
 import { addBoneHeap, addSarcophagus, drawCandle } from '../../construction/props/catacombProps';
 import { addGrassTuft, addMossCushion } from '../../construction/props/groundCover';
+import { addDragTrail, addLurker } from '../../construction/props/ruinProps';
 import {
     addAltar,
     addBrokenPier,
@@ -16,8 +18,9 @@ import {
     layLedgers,
 } from '../../construction/props/sacredProps';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import { ruinRandom } from '../churchRuin';
 import type { Archetype } from './archetype';
 import { rankOf } from './grandKit';
 import { type AxisFrame, axisFrame, claimAcrossWays, preferredAxis } from './recipes';
@@ -41,21 +44,37 @@ const overgrowFloor = (context: ChunkContext, [tufts, cushions]: Vec2): void => 
 /** The roofless choir's measures: how far apart its piers stand across it, and where its arches spring. */
 const choir = { half: 3.3, spring: 4.7, top: 11.4 } as const;
 
-/** One arch across the choir at `along`: whole, or the stump of one reaching out from the pier it still has. */
-const raiseArch = (context: ChunkContext, frame: AxisFrame, along: number, kept: number, from: 1 | -1): void => {
+/** The top of a pier broken off, where something may sit. */
+type Perch = { at: Vec2; height: number };
+
+/**
+ * One arch across the choir at `along`: whole, or the stump of one reaching out from the pier it still has. Returns the top of
+ * the pier it has lost, if it was there to lose.
+ */
+const raiseArch = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    along: number,
+    kept: number,
+    from: 1 | -1,
+): Perch | undefined => {
     const { size } = context;
     const { half, spring } = choir;
     const middle = size / 2;
+    let perch: Perch | undefined;
     for (const side of [1, -1] as const) {
         const pier = frame.point(along, middle + side * half);
         if (
             !context.clearOfStairs(rectAround(pier, 0.9)) ||
             !context.placement.claim(rectAround(pier, 0.8), { borderMargin: 0 })
         )
-            return;
+            return perch;
 
         if (kept >= 1 || side === from) addClusteredPier(context, pier, { height: spring, material: 'gothicRuin' });
-        else addBrokenPier(context, pier, context.random.range(0.8, 3.4));
+        else {
+            perch = { at: pier, height: context.random.range(0.8, 3.4) };
+            addBrokenPier(context, pier, perch.height);
+        }
     }
     // An arch springs from its frame's -z, so it is turned to start over the pier that still stands.
     const turns = from === -1 ? frame.facingAcross(1) : frame.facingAcross(-1);
@@ -64,11 +83,36 @@ const raiseArch = (context: ChunkContext, frame: AxisFrame, along: number, kept:
         { position: frame.point(along, middle), turns, decay: 'whole' },
         { span: half * 2 - 0.3, spring, band: 0.55, thickness: 0.7, kept, material: 'gothicRuin' },
     );
+    // Creepers have got along what stands of it, and let themselves down.
+    context.withRandom(ruinRandom(context, `arch ${along}`), () => {
+        const { random } = context;
+        const span = half * 2 - 0.3;
+        for (let creeper = 0; creeper < 4; creeper++) {
+            const share = random.range(0.06, Math.min(0.5, kept * 0.5));
+            // Each half of the arch is struck from the foot of the other.
+            const rise = span * Math.sqrt(1 - (1 - share) ** 2);
+            const [x, z] = frame.point(along + random.range(-0.3, 0.3), middle + from * (span / 2 - share * span));
+            const hangs = spring + rise - 0.05;
+            addHangingCreeper(context, [x, hangs, z], random.range(1.4, hangs - 2));
+        }
+    });
+    return perch;
+};
+
+/** Somebody crouched on `perch` like a gargoyle that has got down off its wall, looking at whoever is in the middle of the room. */
+const addCrouched = (context: ChunkContext, { at, height }: Perch): void => {
+    const middle = context.size / 2;
+    context.mesh.withFrame(
+        { position: at, turns: 0, pose: { yaw: Math.atan2(middle - at[0], middle - at[1]), scale: 1.45 } },
+        () => context.mesh.scan('basalt', 'marblePlayer'),
+        height + 0.12,
+    );
 };
 
 /**
  * A choir with its roof gone: arches going over it one after another under a white sky, most of them broken off in the air
- * and one or two still whole. The stalls still face each other down both sides, and a candle has been lit on the altar.
+ * and one or two still whole, and creepers let down between them. The stalls still face each other down both sides, and a candle
+ * has been lit on the altar. Somebody is crouched on one of the broken piers, and somebody else is behind the altar.
  */
 const rooflessChoir: Archetype = {
     zone: 'cathedral',
@@ -100,10 +144,34 @@ const rooflessChoir: Archetype = {
             const [x, z] = frame.point(altarAt, middle + 0.6);
             drawCandle(context, [x, 1.12, z], true, 0.2);
             context.addLight([x, 1.6, z], { color: 0xffb35c, candela: 7, behavior: { kind: 'fire' } });
+            const behind = frame.point(altarAt, middle - 1.75);
+            if (context.placement.claim(rectAround(behind, 0.45), { borderMargin: 0.3, ignoreCorners: true }))
+                addLurker(
+                    context,
+                    { position: behind, turns: frame.facingAlong(-toward as 1 | -1) },
+                    'dyingSeneca',
+                    2.15,
+                );
         }
+        context.withRandom(ruinRandom(context, 'gap'), () =>
+            growThroughGap(context, rimOf(rectOf(1.4, 1.4, size - 1.4, size - 1.4), choir.top + 0.2), {
+                count: 30,
+                lengths: [3, 8],
+            }),
+        );
         const whole = random.integer(0, 3);
-        for (const [index, along] of [2.2, 5.9, 9.6, 13.3].entries())
-            raiseArch(context, frame, along, index === whole ? 1 : random.range(0.35, 0.85), random.pick([1, -1]));
+        const perches = [2.2, 5.9, 9.6, 13.3].flatMap(
+            (along, index) =>
+                raiseArch(
+                    context,
+                    frame,
+                    along,
+                    index === whole ? 1 : random.range(0.35, 0.85),
+                    random.pick([1, -1]),
+                ) ?? [],
+        );
+        const highest = perches.sort((a, b) => b.height - a.height)[0];
+        if (highest) addCrouched(context, highest);
         for (const along of [4.05, 7.75, 11.45])
             for (const side of [1, -1] as const) {
                 const across = middle + side * choir.half;
@@ -126,7 +194,8 @@ const crypt = { spring: 2.7, ground: 6.7 } as const;
 
 /**
  * A crypt whose vault has come in: a ragged hole in it with the day falling through onto a hill of masonry, water standing
- * round its foot. Out of that light it is as dark as it ever was, and the lids of the coffins there have been moved.
+ * round its foot, and roots and creepers coming down after it. Out of that light it is as dark as it ever was. The lids of the
+ * coffins there have been moved, and one has been thrown off. A black track leads from it to a corner, where somebody is standing.
  */
 const fallenCrypt: Archetype = {
     zone: 'cathedral',
@@ -156,7 +225,7 @@ const fallenCrypt: Archetype = {
         for (const height of [2.6, 5.8])
             context.addLight([heart[0], height, heart[1]], {
                 color: 0xdde8ee,
-                candela: 26,
+                candela: 13,
                 fill: true,
                 behavior: steadyLight,
             });
@@ -171,6 +240,35 @@ const fallenCrypt: Archetype = {
             if (isUnderHole(pier, 0.3)) addBrokenPier(context, pier, random.range(0.7, 1.7), 0.46);
             else addClusteredPier(context, pier, { height: crypt.spring, radius: 0.46, material: 'gothicRuin' });
         }
+        context.withRandom(ruinRandom(context, 'gap'), () =>
+            growThroughGap(
+                context,
+                (share) => {
+                    const angle = share * Math.PI * 2;
+                    const ragged = 0.5 * Math.sin(angle * 3 + turn) + 0.28 * Math.sin(angle * 7 - turn * 2);
+                    const out = reach + ragged - 0.12;
+                    return [heart[0] + Math.cos(angle) * out, crypt.ground - 0.3, heart[1] + Math.sin(angle) * out];
+                },
+                { count: 30, lengths: [1.6, 4.2] },
+            ),
+        );
+        const corners: Vec2[] = [
+            [2.1, 2.1],
+            [size - 2.1, 2.1],
+            [size - 2.1, size - 2.1],
+            [2.1, size - 2.1],
+        ];
+        const farFromHeart = ([x, z]: Vec2) => -Math.hypot(x - heart[0], z - heart[1]);
+        const dark = corners
+            .sort((a, b) => farFromHeart(a) - farFromHeart(b))
+            .find((corner) => context.placement.claim(rectAround(corner, 0.6), { ignoreCorners: true }));
+        if (dark)
+            addLurker(
+                context,
+                { position: dark, turns: 0, pose: { yaw: Math.atan2(heart[0] - dark[0], heart[1] - dark[1]) } },
+                'transi',
+                2.15,
+            );
         addPuddle(context, [heart[0] + 1.6, heart[1] + 0.8], [1.8, 1.1]);
         for (let vine = 0; vine < 4; vine++) {
             const angle = turn + vine * 1.7;
@@ -181,13 +279,18 @@ const fallenCrypt: Archetype = {
                 random.range(0.5, 0.8),
             );
         }
+        let thrown: PropPlacement | undefined;
         rankOf(
             context,
             random.integer(3, 4),
             [0.62, 1.4],
-            (placement) => addSarcophagus(context, placement, 'ajar'),
+            (placement) => {
+                addSarcophagus(context, placement, thrown ? 'ajar' : 'thrown');
+                thrown ??= placement;
+            },
             0.9,
         );
+        if (thrown && dark) addDragTrail(context, thrown.position, dark);
         for (const corner of [
             [2.4, 2.4],
             [size - 2.4, 2.4],

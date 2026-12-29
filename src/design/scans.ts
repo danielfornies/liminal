@@ -49,6 +49,13 @@ const page = (path: string): string => `https://threedscans.com/${path}/`;
 const polyHavenPage = (id: string): string => `https://polyhaven.com/a/${id}`;
 const polyHavenArchive = (id: string, resolution: '4k' | '8k'): string =>
     `https://dl.polyhaven.org/file/ph-assets/Models/gltf/${resolution}/${id}/${id}_${resolution}.gltf`;
+const smkPage = (id: string): string => `https://open.smk.dk/artwork/image/${id}`;
+/** A scan of a plaster cast in the National Gallery of Denmark, as a repository of them given away with it packs it. */
+const smkArchive = (id: string): string =>
+    `https://raw.githubusercontent.com/joonlab/museum-models/v2/models/${id}.glb`;
+/** A scan of Three D Scans as Keijiro Takahashi has simplified it. */
+const simplifiedArchive = (folder: string, id: string): string =>
+    `https://raw.githubusercontent.com/keijiro/ThreeDScans/master/Assets/ThreeDScans/${folder}/${id}.fbx`;
 const archive = (path: string): string => `https://threedscans.com/wp-content/uploads/${path}`;
 
 export const scans = {
@@ -729,6 +736,59 @@ export const scans = {
         height: 1,
         slight: true,
         triangles: 9000,
+    },
+    laocoon: {
+        title: 'Laocoön and His Sons',
+        artist: 'Hagesandros, Athenodoros and Polydoros of Rhodes',
+        made: '1st century BC–1st century',
+        museum: 'Vatican Museums; cast in Statens Museum for Kunst',
+        page: smkPage('KAS385'),
+        archive: smkArchive('laocoon'),
+        kind: 'group',
+        height: 2.42,
+        triangles: 14000,
+    },
+    apolloBelvedere: {
+        title: 'Apollo Belvedere',
+        artist: 'After Leochares',
+        made: 'c. 120–140',
+        museum: 'Vatican Museums; cast in Statens Museum for Kunst',
+        page: smkPage('KAS353'),
+        archive: smkArchive('apollo-belvedere'),
+        kind: 'standing',
+        height: 2.24,
+        triangles: 9000,
+    },
+    dyingSeneca: {
+        title: 'Old Fisherman, or Dying Seneca',
+        made: '2nd century',
+        museum: 'Louvre; cast in Statens Museum for Kunst',
+        page: smkPage('KAS2288'),
+        archive: smkArchive('dying-seneca'),
+        kind: 'standing',
+        height: 1.83,
+        triangles: 9000,
+    },
+    minerva: {
+        title: 'Minerva of Arezzo',
+        made: '3rd century BC',
+        museum: 'Museo Archeologico Nazionale, Florence',
+        page: page('museo-archeologico-nazionale/athena'),
+        archive: simplifiedArchive('Athena', 'Athena'),
+        kind: 'standing',
+        height: 1.55,
+        triangles: 9000,
+    },
+    marblePlayer: {
+        title: 'The Marble Player',
+        artist: 'Ella Rose Curtois',
+        made: '19th century',
+        museum: 'Usher Gallery, Lincoln',
+        page: page('lincoln/marble-player'),
+        archive: simplifiedArchive('MarblePlayer', 'MarblePlayer'),
+        kind: 'seated',
+        height: 0.8,
+        triangles: 7000,
     },
 } as const satisfies Record<string, Scan>;
 

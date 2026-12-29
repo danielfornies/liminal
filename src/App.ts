@@ -2137,7 +2137,7 @@ export class App {
         const zone = this.zoneAt(focus);
         if (zone !== this.zone) {
             this.zone = zone;
-            this.audio.setZone(zone);
+            this.audio.setZone(zone, this.layout.chunk(here).finish);
         }
         if (zone === 'realBedroom') {
             this.audio.hearFrom('outdoors', this.placeSound(bedroomWindow));
@@ -2155,7 +2155,14 @@ export class App {
         const record = this.layout.chunk(here);
         const mood = moodOf(record);
         const standingStill = this.input.locked && this.player.speed < musicMoments.resting.stillSpeed;
-        this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
+        this.audio.update(
+            zone,
+            strangeness,
+            mood,
+            this.repose !== undefined || standingStill,
+            record.tint,
+            record.finish,
+        );
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
         const sky = this.skyByTheWave(this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here)));

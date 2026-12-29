@@ -13,7 +13,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createServer, createServerModuleRunner } from 'vite';
 import { boundsOf, distanceGrid, drawLook, facingOut, levels, readMesh, reduced, stoodUp, welded } from './meshes.ts';
@@ -47,6 +47,7 @@ const downloaded = (url: string, file: string): void => {
     if (existsSync(file)) return;
 
     console.log(`Downloading ${url}`);
+    mkdirSync(dirname(file), { recursive: true });
     execFileSync('curl', ['-sSfL', '-A', 'Mozilla/5.0', '-o', file, url]);
 };
 
@@ -67,6 +68,8 @@ const meshFileOf = (id: string, { archive }: Scan): string => {
 
     const download = join(cacheFolder, basename(decodeURIComponent(archive)));
     downloaded(archive, download);
+    if (/\.(fbx|glb)$/i.test(archive)) return download;
+
     if (!existsSync(folder)) {
         mkdirSync(folder, { recursive: true });
         execFileSync('unzip', ['-qq', '-o', download, '-d', folder]);
@@ -80,7 +83,7 @@ const meshFileOf = (id: string, { archive }: Scan): string => {
 };
 
 const standing = async (id: string, scan: Imported) => {
-    const mesh = await reduced(await welded(readMesh(meshFileOf(id, scan))), workingTriangles);
+    const mesh = await reduced(await welded(await readMesh(meshFileOf(id, scan))), workingTriangles);
     return facingOut(stoodUp(mesh, scan.upright ?? [0, 0, 0], scan.height));
 };
 
@@ -117,10 +120,11 @@ const writeCredits = () => {
         [
             '# Scanned sculptures',
             '',
-            'These are free to use, from two archives. Those with a page on Three D Scans (https://threedscans.com), an',
+            'These are free to use, from three archives. Those with a page on Three D Scans (https://threedscans.com), an',
             'archive of free scans begun by Oliver Laric, are scans he claims no copyright in, of works in the public',
             'domain. Those with a page on Poly Haven (https://polyhaven.com) are models given to the public domain under',
-            'CC0. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.',
+            'CC0. Those with a page on SMK Open (https://open.smk.dk) are scans of plaster casts in the National Gallery of',
+            'Denmark, marked as public domain. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.',
             '',
             '| File | Work | By | Held by | Source |',
             '| --- | --- | --- | --- | --- |',

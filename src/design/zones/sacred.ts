@@ -2,32 +2,32 @@ import type { Atmosphere, ZoneDefinition, ZoneForm } from '../../types/zones';
 
 const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
 
-/** A church with its roof coming in: a cold grey day, and little of it getting far. */
+/** A church with its roof coming in: a cold grey day that stops short of the corners, and a mist lying in them. */
 const ruinAir = {
-    fog: { color: '#3a4044', densityPerMeter: 0.014 },
+    fog: { color: '#262d2c', densityPerMeter: 0.026 },
     sky: { zenithColor: '#6c7880', stars: 0, clouds: 0.85 },
-    hemisphere: { skyColor: '#a4b6be', groundColor: '#34382f', intensity: 0.6 },
-    sun: { intensity: 5, color: '#dbe6ea' },
-    environment: { intensity: 0.12 },
-    exposure: 1.2,
-    darkness: 0.66,
+    hemisphere: { skyColor: '#93a8a6', groundColor: '#20261f', intensity: 0.3 },
+    sun: { intensity: 5.5, color: '#d2e0dc' },
+    environment: { intensity: 0.07 },
+    exposure: 1.12,
+    darkness: 0.82,
     reflection: { intensity: 0.15 },
-    grade: { tint: [0.93, 1, 1], shade: [0.76, 0.88, 0.92], saturation: 0.72, contrast: 1.14, vignette: 0.75 },
-    particles: { dust: 0.7, veils: 0.08 },
+    grade: { tint: [0.92, 1.01, 0.97], shade: [0.7, 0.88, 0.86], saturation: 0.74, contrast: 1.2, vignette: 0.9 },
+    particles: { dust: 0.7, veils: 0.2 },
 } as const satisfies Atmosphere;
 
 /** A basilica at the hour the sun comes straight in at its high windows. */
 const basilicaAir = {
-    fog: { color: '#d9b57c', densityPerMeter: 0.006 },
+    fog: { color: '#a87a3c', densityPerMeter: 0.004 },
     sky: enclosedSky('#f6e6c4'),
-    hemisphere: { skyColor: '#ffe6bc', groundColor: '#a06a38', intensity: 0.42 },
+    hemisphere: { skyColor: '#ffe6bc', groundColor: '#a06a38', intensity: 0.26 },
     sun: { intensity: 6, color: '#ffe8bc' },
-    environment: { intensity: 0.42 },
-    exposure: 0.88,
-    darkness: 0.42,
+    environment: { intensity: 0.85 },
+    exposure: 0.84,
+    darkness: 0.58,
     reflection: { intensity: 0.55 },
-    grade: { tint: [1.05, 1, 0.92], shade: [1.03, 0.92, 0.78], saturation: 1.18, contrast: 1.14, vignette: 0.5 },
-    particles: { dust: 0.7 },
+    grade: { tint: [1.05, 1, 0.92], shade: [1.03, 0.92, 0.78], saturation: 1.22, contrast: 1.26, vignette: 0.7 },
+    particles: { dust: 0.5 },
 } as const satisfies Atmosphere;
 
 /** What a basilica is under either marble: round vaults where the rest of the church is pointed, and pilasters as tall as it. */
@@ -97,28 +97,27 @@ export const sacredZones = {
                 wallUpper: 'gothicRuin',
                 place: {
                     atmosphere: ruinAir,
-                    soundscape: { beds: { drone: 0.6, wind: 0.55, water: 0.1 }, reverb: 0.7, eventsPerMinute: 1.5 },
+                    soundscape: { beds: { drone: 0.75, wind: 0.6, water: 0.1 }, reverb: 0.8, eventsPerMinute: 2.4 },
                 },
             },
             {
                 floor: 'basilicaFloor',
-                ceiling: 'palaceCeiling',
+                ceiling: 'giltCoffers',
                 wallLower: 'basilicaPorphyry',
-                wallUpper: 'basilicaMarble',
+                wallUpper: 'basilicaMosaic',
                 place: { ...basilica, atmosphere: basilicaAir },
             },
             {
                 floor: 'basilicaFloorVerde',
-                ceiling: 'grandCeilingBlue',
+                ceiling: 'giltCoffersBlue',
                 wallLower: 'basilicaVerde',
-                wallUpper: 'basilicaMarble',
+                wallUpper: 'basilicaMosaicVerde',
                 place: {
                     ...basilica,
                     atmosphere: {
                         ...basilicaAir,
-                        fog: { color: '#c4c4a8', densityPerMeter: 0.006 },
-                        sun: { intensity: 5.5, color: '#fff4de' },
-                        grade: { ...basilicaAir.grade, tint: [1.01, 1.02, 0.97], shade: [0.9, 0.98, 0.94] },
+                        fog: { color: '#a08048', densityPerMeter: 0.004 },
+                        grade: { ...basilicaAir.grade, tint: [1.03, 1.01, 0.93], shade: [0.98, 0.95, 0.82] },
                     },
                 },
             },

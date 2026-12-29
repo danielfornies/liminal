@@ -205,7 +205,7 @@ export const quarterConfig = {
             ['cloister', 'chapterHouse', 'sacristy', 'crypt', 'labyrinthFloor'],
             ['ruinedNave', 'burntChapel', 'rooflessChoir', 'fallenCrypt', 'drownedNave'],
             ['nativityHall', 'passionHall', 'glassChapel', 'stoneCrown', 'stoneForest'],
-            ['basilicaNave', 'domedCrossing', 'frescoGallery', 'hallOfSaints', 'confessionals'],
+            ['basilicaNave', 'domedCrossing', 'frescoGallery', 'hallOfSaints', 'confessionals', 'goldenAltar'],
         ],
         hell: [
             ['moltenWay', 'lavaRiver', 'lavaLake', 'lavaFall', 'lavaAbyss'],

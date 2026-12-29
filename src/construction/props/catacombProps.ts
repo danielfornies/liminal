@@ -212,8 +212,11 @@ export const addFallenSlab = (context: ChunkContext, placement: PropPlacement): 
         context.addBoxCollider({ x0: -width / 2, z0: 0, x1: width / 2, z1: 0.3 });
     });
 
-/** The lid of a stone coffin: plain, pushed `ajar` over the dark inside, or with somebody carved lying on it. */
-export type CoffinLid = 'plain' | 'ajar' | Repose;
+/**
+ * The lid of a stone coffin: plain, pushed `ajar` over the dark inside, `thrown` off it to lie broken beside it on +x, or
+ * with somebody carved lying on it.
+ */
+export type CoffinLid = 'plain' | 'ajar' | 'thrown' | Repose;
 
 /**
  * A stone coffin on a low plinth under its lid. Its length runs along z, its head to -z.
@@ -225,7 +228,20 @@ export const addSarcophagus = (context: ChunkContext, placement: PropPlacement, 
         mesh.box('cryptStone', [-half - 0.08, 0, -length - 0.08], [half + 0.08, 0.12, length + 0.08]);
         mesh.roundedBox('cryptStone', [-half, 0.12, -length], [half, 0.72, length], 0.02, 1);
         const top = 0.72;
-        if (lid === 'ajar') {
+        if (lid === 'thrown') {
+            mesh.box('inkBlack', [-half + 0.06, top, -length + 0.06], [half - 0.06, top + 0.001, length - 0.06]);
+            for (const [x, z, long, yaw, lean] of [
+                [0.74, -0.5, 1.3, 0.1, 1.05],
+                [0.98, 0.72, 1.05, -0.35, 0.06],
+            ])
+                mesh.orientedBox(
+                    'cryptStone',
+                    [x, lean > 0.3 ? 0.42 : 0.09, z],
+                    [half * 2, 0.12, long],
+                    [0, yaw, -lean],
+                    0.01,
+                );
+        } else if (lid === 'ajar') {
             mesh.box('inkBlack', [-half + 0.06, top, -length + 0.06], [half - 0.06, top + 0.001, length - 0.06]);
             mesh.orientedBox(
                 'cryptStone',

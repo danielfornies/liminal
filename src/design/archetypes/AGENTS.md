@@ -676,10 +676,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - In the ruins (`cathedralFallen.ts`): the roofless choir, arches going over it one after another, most of them broken off
       in the air, the stalls still facing each other in the grass and one candle lit on the altar; and the fallen crypt, a ragged
       hole in its vault with the day coming down on a hill of masonry, and the lids of the coffins moved.
-    - In the basilica (`basilica.ts`, props in `basilicaProps.ts`): the great nave under a gilt coffered barrel, with nothing in
-      it at all; the domed crossing, its dome painted with people looking in, over a canopy on winding columns with nothing under
-      it; and the fresco gallery, a low passage whose every wall and vault is a picture.
-    - The hall of saints has hooded figures in gold twice life size on their plinths. One plinth is empty, and all the others have
+    - **Somebody is in each of them.** In the choir one crouches on a broken pier and another stands behind the altar. In the crypt a
+      black track leads from a coffin whose lid is off to whoever stands in the darkest corner.
+    - In the basilica (`basilica.ts`, props in `basilicaProps.ts`): the great nave under a gilt coffered barrel, a figure in gold
+      before each pier and a lamp hung in each arch; the domed crossing, its dome painted with people looking in, over a canopy on
+      winding columns with nothing under it; and the fresco gallery, a low passage whose every wall and vault is a picture, golden
+      heads on pillars between them.
+    - The golden altar stands free at one end of its hall, and can be walked round: four winding columns, the Laocoön in gold in the
+      middle, and over it a burst of rays with daylight at its heart. Its candles are lit.
+    - The hall of saints has robed figures in gold twice life size on their plinths. One plinth is empty, and all the others have
       turned to look at it. The confessionals stand in two ranks with their curtains drawn, a light on behind one.
     - **Nobody painted in it has a face**, and in one picture in four they have all left (`ceilingPictures` in `materials/wallSheets.ts`).
 - **Golden Spires** (`celestial.ts`, family `heaven`): white marble and gold that climbs storey over storey into

@@ -120,6 +120,9 @@ const classicalSizes = {
     shaft: 0.28,
 } as const;
 
+/** What an order of a size is gilded in: the basilica's gold is deeper than the palace's. */
+const giltOf = (scale: number): MaterialKey => (scale > 1 ? 'basilicaGold' : 'gold');
+
 /** The pedestal under a pilaster, standing to the dado, its cap moulded. */
 const drawPedestal = (site: OrderSite, x: number, dado: number, material: MaterialKey, scale: number) => {
     const { mesh } = site;
@@ -132,7 +135,7 @@ const drawPedestal = (site: OrderSite, x: number, dado: number, material: Materi
     if (dado > 0.8)
         panelFrame(
             site,
-            'gold',
+            giltOf(scale),
             { span: [x - half + 0.07, x + half - 0.07], heights: [0.3, dado - 0.2] },
             0.02,
             0.2 * scale + 0.015,
@@ -143,7 +146,7 @@ const drawPedestal = (site: OrderSite, x: number, dado: number, material: Materi
 const drawConsole = (site: OrderSite, x: number, foot: number, scale: number) => {
     const [half, out] = [0.22 * scale, 0.2 * scale];
     site.mesh.extrudeSide(
-        'gold',
+        giltOf(scale),
         [
             [0, foot - 0.7],
             [0.05, foot - 0.7],
@@ -157,12 +160,12 @@ const drawConsole = (site: OrderSite, x: number, foot: number, scale: number) =>
 };
 
 /**
- * A pilaster at `x`, on a pedestal or a console, its shaft sunk with a panel, under a gilded capital
+ * A pilaster at `x`, on a pedestal or a console, its shaft sunk with a panel, gilded in the basilica, under a gilded capital
  * whose abacus carries the entablature.
  */
 const drawPilaster = (site: OrderSite, x: number, { scale, entablature }: ClassicalSize) => {
     const { mesh } = site;
-    const { wallLower, wallUpper } = finishOf(site);
+    const { wallLower } = finishOf(site);
     const dado = site.context.info.zone.wainscotHeight;
     const top = site.springing - entablature;
     if (top - dado < 2 * scale) return;
@@ -175,20 +178,25 @@ const drawPilaster = (site: OrderSite, x: number, { scale, entablature }: Classi
     else drawConsole(site, x, foot, scale);
     const base = foot === 0 ? dado : foot;
     const shaft = classicalSizes.shaft * scale;
-    const stone = scale > 1 ? wallUpper : wallLower;
+    const stone = scale > 1 ? 'basilicaMarble' : wallLower;
     const out = (depth: number) => depth * scale;
     // The base: a plinth and a gilt torus.
     mesh.box(stone, [x - shaft - 0.05, base, 0], [x + shaft + 0.05, base + 0.12, out(0.17)], ['n']);
-    mesh.box('gold', [x - shaft - 0.02, base + 0.12, 0], [x + shaft + 0.02, base + 0.17, out(0.15)], ['n']);
+    mesh.box(giltOf(scale), [x - shaft - 0.02, base + 0.12, 0], [x + shaft + 0.02, base + 0.17, out(0.15)], ['n']);
     mesh.box(stone, [x - shaft - 0.03, base + 0.17, 0], [x + shaft + 0.03, base + 0.2, out(0.13)], ['n']);
     // The shaft: two stiles standing proud of a sunk panel, a gilt fillet down the panel's edges.
     const [low, high] = [base + 0.17, top - 0.5 * scale];
     const stile = 0.09 * scale;
     mesh.box(stone, [x - shaft, low, 0], [x - shaft + stile, high, out(0.12)], ['n']);
     mesh.box(stone, [x + shaft - stile, low, 0], [x + shaft, high, out(0.12)], ['n']);
-    mesh.box(stone, [x - shaft + stile, low, 0], [x + shaft - stile, high, out(0.08)], ['n']);
+    mesh.box(
+        scale > 1 ? 'basilicaLeaf' : stone,
+        [x - shaft + stile, low, 0],
+        [x + shaft - stile, high, out(0.08)],
+        ['n'],
+    );
     for (const edge of [x - shaft + stile, x + shaft - stile - 0.01])
-        mesh.box('gold', [edge, low + 0.12, 0], [edge + 0.01, high - 0.12, out(0.08) + 0.005], ['n']);
+        mesh.box(giltOf(scale), [edge, low + 0.12, 0], [edge + 0.01, high - 0.12, out(0.08) + 0.005], ['n']);
     drawCapital(mesh, x, [high, top], scale);
 };
 
@@ -199,9 +207,9 @@ const drawPilaster = (site: OrderSite, x: number, { scale, entablature }: Classi
 export const drawCapital = (mesh: MeshBatcher, x: number, [high, top]: Vec2, scale: number) => {
     const shaft = classicalSizes.shaft * scale;
     const s = (metres: number) => metres * scale;
-    mesh.box('gold', [x - shaft - s(0.01), high, 0], [x + shaft + s(0.01), high + s(0.05), s(0.14)], ['n']);
+    mesh.box(giltOf(scale), [x - shaft - s(0.01), high, 0], [x + shaft + s(0.01), high + s(0.05), s(0.14)], ['n']);
     mesh.extrudeSide(
-        'gold',
+        giltOf(scale),
         [
             [0, high + s(0.05)],
             [s(0.12), high + s(0.05)],
@@ -210,11 +218,11 @@ export const drawCapital = (mesh: MeshBatcher, x: number, [high, top]: Vec2, sca
         ],
         [x - shaft - s(0.06), x + shaft + s(0.06)],
     );
-    mesh.box('gold', [x - shaft - s(0.12), high + s(0.36), 0], [x + shaft + s(0.12), top, s(0.23)], ['n']);
+    mesh.box(giltOf(scale), [x - shaft - s(0.12), high + s(0.36), 0], [x + shaft + s(0.12), top, s(0.23)], ['n']);
     for (let leaf = 0; leaf < 5; leaf++) {
         const lx = x - shaft + s(0.06) + ((shaft * 2 - s(0.12)) * leaf) / 4;
         mesh.extrudeSide(
-            'gold',
+            giltOf(scale),
             [
                 [s(0.125), high + s(0.06)],
                 [s(0.15), high + s(0.06)],
@@ -226,10 +234,12 @@ export const drawCapital = (mesh: MeshBatcher, x: number, [high, top]: Vec2, sca
         );
     }
     for (const side of [-1, 1])
-        mesh.torus('gold', [x + side * (shaft + s(0.02)), high + s(0.28), s(0.2)], s(0.04), s(0.013), { axis: 'z' });
+        mesh.torus(giltOf(scale), [x + side * (shaft + s(0.02)), high + s(0.28), s(0.2)], s(0.04), s(0.013), {
+            axis: 'z',
+        });
     for (let dentil = 0; dentil < 9; dentil++)
         mesh.box(
-            'gold',
+            giltOf(scale),
             [x - shaft - s(0.09) + dentil * s(0.07), high + s(0.33), s(0.2)],
             [x - shaft - s(0.05) + dentil * s(0.07), high + s(0.36), s(0.235)],
             ['n', 'top'],
@@ -258,7 +268,7 @@ const drawHighWindow = (site: OrderSite, bay: Bay, [low, top]: Vec2): number => 
         { style: 'tiers', width: highWindow.width, height, lights: 2 },
         {
             palette: churchGlassOf(site.context.info)[site.side],
-            stone: finishOf(site).wallUpper,
+            stone: 'basilicaLeaf',
             sill,
             x: middle,
         },
@@ -271,7 +281,7 @@ const drawMarblePanel = (site: OrderSite, patch: FacadePatch) => {
     const [x0, x1] = patch.span;
     const [y0, y1] = patch.heights;
     site.mesh.box(finishOf(site).wallLower, [x0, y0, 0], [x1, y1, 0.03], ['n']);
-    panelFrame(site, 'gold', { span: [x0 - 0.06, x1 + 0.06], heights: [y0 - 0.06, y1 + 0.06] }, 0.09, 0.07);
+    panelFrame(site, 'basilicaGold', { span: [x0 - 0.06, x1 + 0.06], heights: [y0 - 0.06, y1 + 0.06] }, 0.09, 0.07);
 };
 
 const classicalBays = (size: ClassicalSize): OrderBays => ({
@@ -295,7 +305,7 @@ const classicalBays = (size: ClassicalSize): OrderBays => ({
         // Panels in the dado, and one tall gilt-framed panel over it in each bay.
         const dadoPanels: FacadePatch = { span: inner, heights: [0.32, dado - 0.2] };
         if (dado > 0.8 && site.isClearOfOpening(dadoPanels) && site.mount(dadoPanels))
-            panelRow(site, 'gold', inner, dadoPanels.heights, 1.4, [0.035, 0.025]);
+            panelRow(site, giltOf(scale), inner, dadoPanels.heights, 1.4, [0.035, 0.025]);
         const clear = windowed ? drawHighWindow(site, bay, [dado, top]) : top;
         const upper: FacadePatch = { span: inner, heights: [dado + 0.45, clear - 0.55] };
         if (upper.heights[1] - upper.heights[0] <= 1.2 || !site.isClearOfOpening(upper)) return 0;

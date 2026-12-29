@@ -205,6 +205,7 @@ export const moodConfig = {
         serene: [
             'basilicaNave',
             'domedCrossing',
+            'goldenAltar',
             'dewPond',
             'greenBowl',
             'lightSeam',
@@ -295,6 +296,7 @@ export const moodConfig = {
         curious: [
             'frescoGallery',
             'domedCrossing',
+            'goldenAltar',
             'turfMaze',
             'earthRing',
             'flatOverTheDrop',

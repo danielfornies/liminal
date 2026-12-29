@@ -334,6 +334,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     domedCrossing: ['celestial', 'palace', 'gallery'],
     frescoGallery: ['palace', 'gallery', 'hotel'],
     hallOfSaints: ['gallery', 'palace', 'celestial'],
+    goldenAltar: ['palace', 'celestial'],
     rooflessChoir: ['cemetery', 'forest', 'winter'],
     fallenCrypt: ['catacombs', 'cemetery', 'hell', 'cave'],
     lychGate: ['cathedral', 'forest', 'field', 'winter', 'sea', 'swamp'],

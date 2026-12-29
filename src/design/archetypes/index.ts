@@ -11,6 +11,7 @@ import { rollGround } from '../../construction/elements/relief';
 import { raiseWallOrder } from '../../construction/elements/wallOrders';
 import { typedEntries, typedKeys } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
+import { letRuinIn } from '../churchRuin';
 import { raiseDais } from '../daises';
 import { dressRoom, letBeastIn } from '../dressing';
 import { coverGround } from '../groundCover';
@@ -226,7 +227,8 @@ const raiseWoods = (context: ChunkContext, { relief = 1 }: Archetype): Crags | u
  * An archetype that, among crags, first gets the ground and the rock of its wood (see {@link raiseWoods}); that climbs to any raised opening it is not built to reach itself (see
  * {@link climbToRaisedOpenings}), and once its room is built, builds whatever rock it hewed that no cave
  * melded (see {@link buildUnmelded}), raises its zone's order along a hall's walls
- * (see {@link raiseWallOrder}) unless it works them itself, raises a dais where one belongs (see {@link raiseDais}), lets its
+ * (see {@link raiseWallOrder}) unless it works them itself, raises a dais where one belongs (see {@link raiseDais}), lets ruin into
+ * a church that has fallen (see {@link letRuinIn}), lets its
  * zone dress it (see {@link dressRoom}), lets an animal of the open country in (see {@link letBeastIn}),
  * leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
@@ -260,6 +262,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                     }
                     context.underLining(() => {
                         raiseDais(context);
+                        letRuinIn(context);
                         dressRoom(context);
                         letBeastIn(context);
                         leaveThingsBehind(context);

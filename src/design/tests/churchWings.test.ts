@@ -5,8 +5,9 @@ import { emptySave } from '../../world/worldSave';
 import { basilicaArchetypes } from '../archetypes/basilica';
 import { cathedralFallenArchetypes } from '../archetypes/cathedralFallen';
 import { churchConfig, churchFinishFor, churchKindOf, churchKinds, wingChurch } from '../churchWings';
-import { finishOf } from '../finishes';
+import { finishedZone, finishOf } from '../finishes';
 import { sameWing, wingMood } from '../moods';
+import { distantSoundsOf, sampleConfig } from '../samples';
 import { zones } from '../zones';
 
 const around: ChunkCoordinates[] = Array.from({ length: 900 }, (_, index) => ({
@@ -74,5 +75,14 @@ describe('the wings of the church', () => {
         expect(churchKindOf(churchFinishFor(1, { x: 0, z: 0 }, 'domedCrossing', 0))).toBe('basilica');
         expect(churchKindOf(churchFinishFor(1, { x: 0, z: 0 }, 'fallenCrypt', 4))).toBe('ruined');
         expect(churchFinishFor(1, { x: 0, z: 0 }, 'nave', 1)).toBe(1);
+    });
+
+    it('is heard as well as seen to have fallen in', () => {
+        const [ruined] = churchConfig.finishes.ruined;
+        const [gothic] = churchConfig.finishes.gothic;
+        expect(distantSoundsOf('cathedral', ruined).calls).toHaveProperty('drag');
+        expect(distantSoundsOf('cathedral', gothic)).toBe(sampleConfig.distant.zones.cathedral);
+        expect(distantSoundsOf('street', ruined)).toBe(sampleConfig.distant.zones.street);
+        expect(finishedZone(zones.cathedral, ruined).soundscape).not.toEqual(zones.cathedral.soundscape);
     });
 });

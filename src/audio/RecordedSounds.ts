@@ -1,6 +1,7 @@
 import { loopPadding, type SampleId } from '../design/sampleLibrary';
 import {
     type DistantSounds,
+    distantSoundsOf,
     type EmitterVoice as EmitterTuning,
     type Programme,
     presenceOf,
@@ -178,9 +179,10 @@ export class RecordedSounds {
 
     /**
      * Lets whispers come, and what is heard far off, as the place's mood and zone have them, and no voice
-     * while `underMusic` a piece of music plays. The birds and insects sing as much as `birdsong` leaves them.
+     * while `underMusic` a piece of music plays. The birds and insects sing as much as `birdsong` leaves them. The zone is
+     * done out in `finish`.
      */
-    update(zone: ZoneId, mood: Mood, underMusic: boolean, birdsong: number): void {
+    update(zone: ZoneId, mood: Mood, underMusic: boolean, birdsong: number, finish = 0): void {
         this.underMusic = underMusic;
         this.mood = mood;
         const now = this.context.currentTime;
@@ -194,9 +196,9 @@ export class RecordedSounds {
             if (!underMusic) this.whisper(mood);
             this.nextWhisper = now + nextInterval(perSecond);
         }
-        const distant: DistantSounds = sampleConfig.distant.zones[zone];
+        const distant = distantSoundsOf(zone, finish);
         this.hearBeds(distant, mood, birdsong);
-        this.hearCalls(`${zone} ${mood}`, distant, mood);
+        this.hearCalls(`${zone} ${finish} ${mood}`, distant, mood);
         if (now >= this.nextTidy) {
             this.nextTidy = now + recordingKeeping.tidiesEvery;
             this.tidy(now);

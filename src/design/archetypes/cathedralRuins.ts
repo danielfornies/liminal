@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { growThroughGap, rimOf } from '../../construction/elements/hangingGrowth';
 import { addArchRib, addClusteredPier, addPointedArcade } from '../../construction/elements/sacred';
 import { addSkylight } from '../../construction/elements/structure';
 import { addGrassTuft, addMossCushion } from '../../construction/props/groundCover';
@@ -13,6 +14,7 @@ import {
 } from '../../construction/props/sacredProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { ruinRandom } from '../churchRuin';
 import type { Archetype } from './archetype';
 import { rankOf } from './grandKit';
 import { axisFrame, claimAcrossWays, preferredAxis } from './recipes';
@@ -36,6 +38,10 @@ const ruinedNave: Archetype = {
         const half = 3.2;
         const stone = 'gothicRuin';
         addSkylight(context, frame.rect([3.6, 12.4], [5, 11]), { shaftHeight: 0.5, mullionSpacing: 40 });
+        const gap = frame.rect([3.6, 12.4], [5, 11]);
+        context.withRandom(ruinRandom(context, 'gap'), () =>
+            growThroughGap(context, rimOf(gap, context.ceilingHeight + 0.2), { count: 26, lengths: [9, 18] }),
+        );
         const alongs = [2, 6, 10, 14];
         const states = [-1, 1].map((side) =>
             alongs.map((along): Ruin => {
@@ -153,6 +159,10 @@ const burntChapel: Archetype = {
         const middle = size / 2;
         const toward = random.chance(0.5) ? 1 : -1;
         addSkylight(context, frame.rect([5, 11], [5, 10]), { shaftHeight: 0.5, mullionSpacing: 40 });
+        const rent = frame.rect([5, 11], [5, 10]);
+        context.withRandom(ruinRandom(context, 'gap'), () =>
+            growThroughGap(context, rimOf(rent, context.ceilingHeight + 0.2), { count: 18, lengths: [4, 10] }),
+        );
         const altar = frame.point(toward === 1 ? size - 2.2 : 2.2, middle);
         if (context.placement.claim(rectAround(altar, 1.5)))
             addAltar(context, { position: altar, turns: frame.facingAlong(-toward as 1 | -1) }, 2.4);

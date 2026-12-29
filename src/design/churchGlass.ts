@@ -48,7 +48,7 @@ const roomGlazings: Partial<Record<ArchetypeId, Glazing>> = {
     chapels: 'starry',
     drownedNave: 'sea',
     nativityHall: 'leafy',
-    ruinedNave: 'grisaille',
+    ruinedNave: 'starry',
 };
 
 /** The rooms of a church with no window at all, lit by what burns in them or by an open roof. */
@@ -67,8 +67,8 @@ export const isWindowless = (info: ChunkInfo): boolean => windowless.has(info.re
 
 /** How a wing of each kind that is no Gothic church is glazed, whatever its mood. */
 const wingGlazings: Partial<Record<ChurchKind, Partial<Record<Glazing, number>>>> = {
-    ruined: { grisaille: 4, starry: 1, crimson: 0.6 },
-    basilica: { gold: 1, grisaille: 2.5 },
+    ruined: { starry: 3, crimson: 1, grisaille: 0.6 },
+    basilica: { gold: 1 },
 };
 
 /** The glass of a room's church windows: its own, or the one its stretch is filled with, as its mood has it. */
