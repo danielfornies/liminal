@@ -276,6 +276,17 @@ export const statueLooks = {
         poses: enduring,
         plinths: { plain: 1 },
     },
+    // People waiting, in hats and coats, for as long as it takes.
+    metro: {
+        stone: ['concrete', 'slate', 'galleryGranite'],
+        metal: ['metalDark', 'pewter'],
+        plinth: ['metroPaving', 'concrete'],
+        cast: 'concrete',
+        manners: { plain: 2, worn: 2 },
+        outfits: [{ hat: 'tall', garment: 'coat' }, { garment: 'coat' }],
+        poses: ['standing', 'standing', 'bowing', 'walking'],
+        plinths: { plain: 1 },
+    },
     // Kings of a people nobody remembers, looking straight ahead.
     amberHalls: {
         stone: ['amberClayPale', 'amberClay', 'basalt', 'sandstone'],

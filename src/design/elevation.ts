@@ -30,6 +30,8 @@ export type LevelProfile = {
     /** The worlds that `wing` holds in, by their edition: every one, left out. The rest lay wings of the usual size. */
     wingIn?: (edition: JourneyEdition) => boolean;
     shelvesOf?: ZoneId;
+    /** Whether a wing lies under the lowest of the ground over it (`groundConfig.under`) rather than on it. */
+    sinks?: true;
 };
 
 /**
@@ -127,6 +129,8 @@ export const elevationConfig = {
         megablock: { perChunk: 0, limit: 0, jitter: 0, wing: 14 },
         /** The sewers run under the city, deeper the further in. */
         sewer: { perChunk: -2.25, limit: -13.5, jitter: 0.3 },
+        /** The metro lies in wide floors, each under the lowest of the ground over it, so its lines run on level. */
+        metro: { perChunk: 0, limit: 0, jitter: 0, wing: 9, sinks: true },
         amberHalls: { perChunk: 1.5, limit: 9, jitter: 0.3 },
         field: { perChunk: 0, limit: 0, jitter: 0 },
         downs: { perChunk: 0, limit: 0, jitter: 0 },
@@ -195,7 +199,7 @@ export const elevationConfig = {
  */
 export const groundConfig = {
     /** How far under the ground each deep place lies at the least, in metres. */
-    under: { sewer: 9, catacombs: 13.5, cave: 13.5, hell: 31.5 } as Partial<Record<ZoneId, number>>,
+    under: { sewer: 9, metro: 9, catacombs: 13.5, cave: 13.5, hell: 31.5 } as Partial<Record<ZoneId, number>>,
     /** How far off, in chunks, open ground lies over a deep place, so that nobody looks down on it. */
     over: 2,
 } as const;
@@ -376,6 +380,29 @@ const shelfLevel = (
 };
 
 /**
+ * The level of a wing `wing` chunks across that lies under the lowest ground over it, by a storey more than its zone must, so
+ * that the ground rolling over it leaves its floor in one piece.
+ */
+const sunkLevel = (
+    seed: number,
+    { x, z }: ChunkCoordinates,
+    { wing, zone }: { wing: number; zone: ZoneId },
+): number => {
+    const { storey } = elevationConfig;
+    const { point: middle } = voronoiCell(x + 0.5, z + 0.5, wing, hash(seed, 'wings', zone));
+    const reach = [-0.5, 0, 0.5].map((share) => share * wing);
+    const lowest = Math.min(
+        ...reach.flatMap((dx) =>
+            reach.map((dz) =>
+                landHeight(seed, chunkCenter({ x: Math.floor(middle.x + dx), z: Math.floor(middle.z + dz) })),
+            ),
+        ),
+    );
+    // By two storeys at a time, so that floors side by side mostly lie at one level.
+    return Math.floor((lowest - (groundConfig.under[zone] ?? 0) - storey) / (2 * storey)) * 2 * storey;
+};
+
+/**
  * The level of a built place open to the sky in a world that keeps to the ground: one shelf of the land for a whole wing of
  * it, and for a block of it in the middle of a building, the storey nearest the ground there.
  */
@@ -402,7 +429,7 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
     if (isOpenFloor(zone) && keepsLevels(journeyEditionOf(seed))) return openFloorLevel(seed, coordinates, zone);
     const profile: LevelProfile = elevationConfig.profiles[zone];
-    const { follow = 0, shelvesOf } = profile;
+    const { follow = 0, shelvesOf, sinks } = profile;
     const wing = profile.wingIn?.(journeyEditionOf(seed)) === false ? undefined : profile.wing;
     // A hall standing in a fair, or a factory in a yard, stands on the land there, at one level from end to end. A
     // glasshouse shares the shelves of the garden it stands in instead, and a building the level of its street.
@@ -416,6 +443,7 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
         if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
     }
 
+    if (wing && sinks) return sunkLevel(seed, coordinates, { wing, zone });
     if (wing) return shelfLevel(seed, coordinates, { wing, follow, of: shelvesOf ?? zone });
 
     const wings = hash(seed, 'wings');

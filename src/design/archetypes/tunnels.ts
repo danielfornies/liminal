@@ -323,6 +323,19 @@ export const tunnelArchetypes = {
         },
         1,
     ),
+    metroPassage: tunnel(
+        'metro',
+        'Tiled passage',
+        {
+            shapes: [vaulted(1.6), bored(1.1)],
+            forms: { curve: 3, angled: 2 },
+            width: [3.2, 4.2],
+            lining: 'walls',
+            light: { lamp: 'tube', spacing: 3.6, odds: failing },
+            runs: (_, half) => [rail('chrome'), cables(2, { inset: half * 0.55 })],
+        },
+        2,
+    ),
     cathedralTunnel: tightTunnel('cathedral', 'Pointed passage', {
         shapes: [pointed(2.2, 1.7), pointed(2.6, 1.4)],
         forms: { curve: 1, angled: 2, round: 2 },

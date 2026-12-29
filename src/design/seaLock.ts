@@ -43,7 +43,7 @@ export const lockHull = (steps = 6): Vec2[] => {
 };
 
 /** The places so far down that a door in them may let out onto the bed of the sea, off the shore of somewhere else. */
-export const deepPlaces: readonly ZoneId[] = ['hell', 'cave', 'catacombs', 'sewer'];
+export const deepPlaces: readonly ZoneId[] = ['hell', 'cave', 'catacombs', 'sewer', 'metro'];
 
 /** How long each part of the way through takes, in seconds. */
 export const seaLockTiming = {

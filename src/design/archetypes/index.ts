@@ -136,6 +136,8 @@ import { megablockStacks } from './megablockStacks';
 import { megastructureArchetypes } from './megastructure';
 import { megastructureHomes } from './megastructureHomes';
 import { megastructureStreets } from './megastructureStreets';
+import { metroArchetypes } from './metro';
+import { metroRoomArchetypes } from './metroRooms';
 import { modelVillageArchetypes } from './modelVillage';
 import { moltenWayArchetypes } from './moltenWay';
 import { nearMoonArchetypes } from './nearMoon';
@@ -472,6 +474,8 @@ export const archetypes = dressed({
     ...mainframeBurrows,
     ...lionHallArchetypes,
     ...palaceCandelabraArchetypes,
+    ...metroArchetypes,
+    ...metroRoomArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
@@ -579,6 +583,7 @@ const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, numbe
     poolrooms: { stairHall: 0.8, ...grandFlight },
     nightPools: grandFlight,
     sewer: { stairHall: 0.8, spiralHall: 0.8 },
+    metro: { stairHall: 0.6 },
     alley: { terraces: 1 },
     // A street of the estate that climbs is laid by name (`hillEstate.ts`).
     backyards: { terraces: 1 },

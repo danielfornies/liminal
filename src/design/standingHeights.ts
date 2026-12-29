@@ -97,6 +97,8 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
     siphonChamber: 6.5,
     eggJunction: 6.4,
     sewerJunction: 10.5,
+    // metro
+    metroPlatform: 6.7,
     // amberHalls
     steppedAtrium: 22,
     // poolrooms

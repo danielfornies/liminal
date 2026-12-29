@@ -38,6 +38,7 @@ the save, physics, doors and unease.
 | `courts.ts` | Which kind of court stands in the middle of which building |
 | `fronts.ts` | What each building is from the open place it stands in: its front, how high its wall is, and what of. The rock a deep place opens out of |
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
+| `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -251,6 +252,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **halls of the mainframe that run on**, from the thirty-sixth edition (`longAisles.ts`): its floors are then seven rooms
     wide (`wingIn` in `elevation.ts`), and two in five of them are one hall, with nothing between its rooms and every row in line with
     the next room's. A tower or a chasm stands open in the midst of one now and then.
+  - **the metro under the city**, from the thirty-eighth edition (`metro`, `metroLines.ts`): a district of the night streets and
+    the neon rain, and a pocket of the megastructure, the works and the clubs. Nothing stands between the rooms of a line but
+    where the journey keeps two of its stretches apart. Its floors are nine rooms wide, each at one level under the lowest of the
+    ground over it (`sinks` in `elevation.ts`), so a line is not broken by steps. `familyThemes` keeps it out of older worlds.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
@@ -300,7 +305,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   down to the land itself, whatever lies past it:
   - **The room a lane leaves the sky by stands on the ground** (`footAt` in `world/WorldLayout.ts`), and the place past it
     begins at that level.
-  - **Hell, caves, catacombs and sewers (`deepPlaces`) begin under the ground.** That room is then a crater,
+  - **Hell, caves, catacombs, sewers and the metro (`deepPlaces`) begin under the ground.** That room is then a crater,
     `skyLineConfig.crater` deep, its floor level with theirs and banks of land round it. Meadow lies over those places
     wherever the ways look down on them (`landOver`), since their bare roofs would show. Near the ways every
     room of theirs keeps that far under the ground, on the band and off it (`sunkUnderLand`). A storm channel counts
@@ -579,7 +584,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     two storeys of the bed, under the ground, with little but roofs round it; and where there is none, one within three storeys,
     never above the ground, with more roofs round it than not. No room next door is ever open to the sky.
   - **Every lock leads somewhere**: where neither kind of room is left, another stretch of the bed is laid instead.
-  - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
+  - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers, the metro), which let out onto the bed off the
     shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
     round them is decided. A whole walk has up to about five.
   - Both ends are alike to the last bolt, since the crossing is made between them in the dark. **Change nothing inside one

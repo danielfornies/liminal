@@ -248,6 +248,14 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
             { chance: 0.08, pool: 'dreamlike', most: 1, neglected: true },
         ],
     },
+    metro: {
+        art: { chance: 0.05, scales: { small: 1 } },
+        wall: { chance: 0.3, most: 1, set: hangings.deep },
+        pools: [
+            { chance: 0.12, pool: 'dumped', most: 1, neglected: true },
+            { chance: 0.05, pool: 'dreamlike', most: 1, neglected: true },
+        ],
+    },
     // One piece in a hall built round it, as a collector shows the one thing worth owning.
     amberHalls: {
         art: { chance: 0.4, scales: { large: 2, colossal: 1.5 } },
@@ -369,6 +377,7 @@ const fanDressings: Partial<Record<ZoneId, FanDressing>> = {
     mainframe: { chance: 0.3, tone: 'cold', candela: 56 },
     works: { chance: 0.4, tone: 'warm', candela: 88 },
     sewer: { chance: 0.25, tone: 'warm', candela: 56 },
+    metro: { chance: 0.3, tone: 'cold', candela: 64 },
     brutalist: { chance: 0.22, tone: 'cold', candela: 80 },
     alley: { chance: 0.3, tone: 'warm', candela: 56 },
     sauna: { chance: 0.12, tone: 'warm', candela: 40 },

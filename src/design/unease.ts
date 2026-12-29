@@ -69,6 +69,7 @@ export const uneaseConfig = {
         houses: 0.9,
         megablock: 0.6,
         sewer: 1.3,
+        metro: 1.3,
         amberHalls: 0.5,
         field: 0.25,
         downs: 0.15,

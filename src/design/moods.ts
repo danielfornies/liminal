@@ -13,6 +13,7 @@ import { dreamerConfig, favour, type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
 import { waveMannerOf } from './greatWave';
 import { starredMoods } from './hotelStars';
+import { metroMoods } from './metroLines';
 import { strangenessAt } from './strangeness';
 import { worldConfig } from './worldConfig';
 import { homeZones } from './zones/home';
@@ -81,6 +82,7 @@ export const moodConfig = {
         houses: { melancholy: 3.5, lonely: 2.5, eerie: 1.5, curious: 1, serene: 0.8, creepy: 0.6 },
         megablock: { curious: 2, lonely: 2, menacing: 1.5, dreamy: 1, melancholy: 1, eerie: 1 },
         sewer: { creepy: 3, menacing: 2.5, eerie: 2, lonely: 1 },
+        metro: { lonely: 3, melancholy: 2, solitary: 2, eerie: 2, creepy: 1.2, curious: 1 },
         amberHalls: { dreamy: 3, serene: 2.5, curious: 2, solitary: 1.5, eerie: 0.8 },
         field: { hopeful: 3, solitary: 2.5, serene: 2, melancholy: 1.5, lonely: 1, eerie: 0.5 },
         downs: { hopeful: 3, serene: 3, dreamy: 2, solitary: 2, curious: 1, eerie: 0.4 },
@@ -791,10 +793,15 @@ const moodOdds = (
 
 /**
  * The odds of each mood in the wing of `zone` a chunk lies in: a hotel's lean with its stars (`hotelStars.ts`), and a
- * church's are those of what has become of it (`churchWings.ts`).
+ * church's are those of what has become of it (`churchWings.ts`), as the metro's are of its lines (`metroLines.ts`).
  */
 const wingMoodOdds = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean) => {
-    const own = zone === 'cathedral' ? churchMoods(seed, coordinates) : undefined;
+    const own =
+        zone === 'cathedral'
+            ? churchMoods(seed, coordinates)
+            : zone === 'metro'
+              ? metroMoods(seed, coordinates)
+              : undefined;
     const odds = moodOdds(zone, wingOf(seed, coordinates).strangeness, deadEnd, own);
     return zone === 'hotel' ? starredMoods(seed, coordinates, odds) : odds;
 };

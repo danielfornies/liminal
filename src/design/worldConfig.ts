@@ -78,13 +78,13 @@ export const regionConfig = {
         // The flats here and the houses in the land stand only within their hosts (`precincts.ts`), never as pockets.
         city: {
             weight: 2.2,
-            zones: { street: 3, alley: 2.5 },
+            zones: { street: 3, alley: 2.5, metro: 2 },
             pockets: { arcade: 1, club: 0.8, sewer: 0.8, megablock: 0.6, poolrooms: 0.4, flats: 0 },
         },
-        /** The city grown past all reason: blocks without end in the rain, and the sewers under them. */
+        /** The city grown past all reason: blocks without end in the rain, and the sewers and the metro under them. */
         sprawl: {
             weight: 1.8,
-            zones: { megablock: 4, sewer: 1.8, alley: 1 },
+            zones: { megablock: 4, sewer: 1.8, alley: 1, metro: 1.6 },
             pockets: {
                 arcade: 1.2,
                 club: 1,
@@ -104,7 +104,7 @@ export const regionConfig = {
         megastructure: {
             weight: 1.6,
             zones: { megastructure: 4, brutalist: 1, mainframe: 1.8 },
-            pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4, works: 0.8, mainframe: 1 },
+            pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4, works: 0.8, mainframe: 1, metro: 0.5 },
         },
         retail: {
             weight: 1.5,
@@ -173,7 +173,16 @@ export const regionConfig = {
         industry: {
             weight: 1.8,
             zones: { works: 4, gasworks: 3.4, megastructure: 0.6, brutalist: 0.4 },
-            pockets: { gasworks: 1.2, works: 1, service: 0.8, sewer: 0.5, hell: 0.4, poolrooms: 0.3, swamp: 0.5 },
+            pockets: {
+                gasworks: 1.2,
+                works: 1,
+                service: 0.8,
+                sewer: 0.5,
+                metro: 0.4,
+                hell: 0.4,
+                poolrooms: 0.3,
+                swamp: 0.5,
+            },
         },
         /** A gothic cathedral, the catacombs under it and the graves round it, kin to the palace. */
         sacred: {
@@ -203,7 +212,7 @@ export const regionConfig = {
         nightlife: {
             weight: 1.6,
             zones: { club: 3.5, arcade: 1.6, alley: 0.8 },
-            pockets: { arcade: 1, service: 0.8, sewer: 0.3, poolrooms: 0.4 },
+            pockets: { arcade: 1, service: 0.8, sewer: 0.3, poolrooms: 0.4, metro: 0.5 },
         },
         /** A school after the last bell, from the infants' wing to the lecture theatres, and the playing fields. */
         learning: {
@@ -294,6 +303,11 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'megablock|sewer': { door: 0.7, wall: 0.3 },
     'sewer|street': { door: 0.65, wall: 0.35 },
     'alley|sewer': { door: 0.7, wall: 0.3 },
+    // The metro is gone down to by a door in a front, and meets the sewers by one nobody was meant to use.
+    'metro|street': { door: 0.8, wall: 0.2 },
+    'alley|metro': { door: 0.75, wall: 0.25 },
+    'megablock|metro': { door: 0.8, wall: 0.2 },
+    'metro|sewer': { door: 0.7, wall: 0.3 },
     'amberHalls|palace': { wide: 0.45, door: 0.4, wall: 0.15 },
     'amberHalls|brutalist': { wide: 0.5, door: 0.35, wall: 0.15 },
     'amberHalls|hotel': { door: 0.75, wall: 0.25 },

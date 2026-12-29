@@ -141,6 +141,8 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     garageFloor: 'concrete',
     garageConcrete: 'concrete',
     grimeConcrete: 'concrete',
+    metroPaving: 'concrete',
+    platformEdge: 'concrete',
     concreteBlock: 'concrete',
     boardConcrete: 'concrete',
     polishedConcrete: 'concrete',
@@ -210,6 +212,9 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
 
     metalPaint: 'metal',
     metalDark: 'metal',
+    metroIron: 'metal',
+    metroIronRust: 'metal',
+    railBright: 'metal',
     metalRust: 'metal',
     frame: 'metal',
     chrome: 'metal',

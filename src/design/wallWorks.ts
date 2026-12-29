@@ -401,6 +401,7 @@ const works: Partial<Record<ZoneId, readonly WallWork[]>> = {
         }),
     ],
     sewer: [...sprayed(0.18, 0.35, [0.8, 1.2])],
+    metro: [housePosters(0.3, ['safety', 'works'], { hung: 'row', count: [2, 4] }), ...sprayed(0.1, 0.2, [0.5, 1.1])],
     amberHalls: [
         {
             kind: 'bands',
@@ -595,6 +596,7 @@ const arrows: Partial<Record<ZoneId, ArrowLook>> = {
     alley: { paint: 'red', size: 0.6 },
     megablock: { paint: 'red', size: 0.8 },
     sewer: { paint: 'ochre', size: 0.6 },
+    metro: { paint: 'white', plate: 'paintBlue', size: 0.45 },
     amberHalls: { paint: 'rust', size: 0.3 },
     field: { paint: 'white', size: 0.5 },
     downs: { paint: 'white', size: 0.5 },

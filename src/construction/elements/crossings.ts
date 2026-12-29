@@ -83,6 +83,7 @@ const carriedBy: Record<CrossingKind, readonly ZoneId[]> = {
     pipes: [
         'service',
         'sewer',
+        'metro',
         'megastructure',
         'mainframe',
         'works',

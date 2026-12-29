@@ -123,6 +123,11 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         fascia: 'sewerBrick',
         stair: { width: 1.2, material: 'sewerConcrete' },
     },
+    metro: {
+        floor: 'metroPaving',
+        fascia: 'metroIron',
+        stair: { width: 1.4, material: 'metroPaving' },
+    },
     // Ledges of the rock itself, a waist-high lip of it at their edge, steps worn into it.
     cave: {
         floor: 'caveFloor',
@@ -191,6 +196,7 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     amberHalls: { odds: 1, mass: 'amberStone' },
     parking: { mass: 'garageConcrete' },
     sewer: { odds: 1, mass: 'sewerBrick', tunnels: 0.5 },
+    metro: { odds: 0.8, mass: 'metroTile', tunnels: 0.7 },
     cave: { odds: 1, mass: 'caveRock', tunnels: 0.5, bridges: 0.15 },
     hell: { odds: 1, mass: 'hellBasalt', tunnels: 0.5, bridges: 0, hews: true },
     catacombs: { odds: 1, mass: 'catacombRock', tunnels: 0.7, bridges: 0 },

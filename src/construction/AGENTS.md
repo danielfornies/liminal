@@ -516,7 +516,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 A building to walk through that stands among the streets or in the neon rain says what it is over its way in, and
 never in words (`elements/entranceSigns.ts`): a hotel's canopy of bulbs, one red tube round a club's door, bulbs
 running round an arcade's, a height bar and an arrow down at a car park's, a chair drawn in one line at a furniture
-store's, a lit fanlight over the door of the flats, by night and in the waste ground. A new kind of building among them (`design/precincts.ts`) gets one sign of its own there, with one lamp.
+store's, a lit fanlight over the door of the flats, by night and in the waste ground, two white globes and a
+lozenge at the way down to the metro. A new kind of building among them (`design/precincts.ts`) gets one sign of its own there, with one lamp.
 
 The player's home has an outside only over the clouds, and draws it itself (`elements/skyGallery.ts`): a long low white
 gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on

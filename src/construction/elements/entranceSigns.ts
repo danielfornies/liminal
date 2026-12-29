@@ -200,6 +200,34 @@ const lightFan = (entrance: Entrance): void => {
         mesh.tube('paintCream', [middle, foot + 0.01, front - 0.04], [x, y, front - 0.04], 0.014, 4);
 };
 
+/** The metro's: a white globe on an iron arm at either side of the way down, and an empty lozenge between them. */
+const lightGlobes = (entrance: Entrance): void => {
+    const { context, span, head } = entrance;
+    const { mesh } = context;
+    const middle = (span[0] + span[1]) / 2;
+    const y = head + 0.42;
+    for (const x of [span[0] - 0.12, span[1] + 0.12])
+        mesh.tube('metalDark', [x, y - 0.24, 0], [x, y - 0.24, 0.42], 0.022, 6);
+    addGlow(context, 'litWindow', lightOf(entrance, 1, 9), (slot) => {
+        for (const x of [span[0] - 0.12, span[1] + 0.12]) mesh.sphere(slot, [x, y - 0.04, 0.42], 0.19, 14);
+    });
+    for (const [material, reach, out] of [
+        ['metalDark', 0.46, front],
+        ['paintRed', 0.42, front + 0.006],
+        ['enamelCream', 0.26, front + 0.012],
+    ] as const)
+        mesh.quad(
+            material,
+            [
+                [middle - reach, y, out],
+                [middle, y - reach * 0.8, out],
+                [middle + reach, y, out],
+                [middle, y + reach * 0.8, out],
+            ],
+            [0, 0, 1],
+        );
+};
+
 /** The buildings that say what they are to the street, and how each does. None of them says it in words. */
 const entranceSigns: Partial<Record<ZoneId, { hang: (entrance: Entrance) => void; rise: number; also?: ZoneId }>> = {
     hotel: { hang: hangCanopy, rise: 1.5 },
@@ -207,6 +235,7 @@ const entranceSigns: Partial<Record<ZoneId, { hang: (entrance: Entrance) => void
     arcade: { hang: runBulbs, rise: 0.3 },
     parking: { hang: hangHeightBar, rise: 1 },
     furnitureStore: { hang: hangChair, rise: 1.15 },
+    metro: { hang: lightGlobes, rise: 0.9 },
     // Blocks of flats stand out in the waste ground too.
     flats: { hang: lightFan, rise: 0.75, also: 'field' },
 };

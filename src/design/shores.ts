@@ -67,6 +67,7 @@ export const shoreOf = {
     works: 'seawall',
     gasworks: 'seawall',
     sewer: 'seawall',
+    metro: 'seawall',
     spa: 'resort',
     nightPools: 'resort',
     sauna: 'resort',

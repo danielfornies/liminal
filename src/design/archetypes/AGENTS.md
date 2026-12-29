@@ -408,6 +408,18 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - What must stand against a wall asks for it first (`roomOnWall`), and the channel is laid to it.
   - Its walkways are mostly bare. In some wings one of the two holds a row of one thing (`lineWalkway`): the same chair
     drawn up to the water, the same bin along the wall, or crates.
+- **Metro** (`metro.ts`, `metroRooms.ts`, props in `metroProps.ts`, families `city` and `sprawl`, and pockets elsewhere). Two
+  lines run side by side through room after room, with a station every seven rooms and what is behind their doors in the row
+  between (`design/metroLines.ts`). **No name, word or real emblem stands anywhere in it**: its sign is a lozenge.
+  - The **tunnel** is a tube of iron rings with a track down it that swings slowly aside and back, so its middle comes from
+    `metroSwing`, never from the room's own stream. Doors with a lamp over them stand in its side. A buffer stop closes it
+    wherever it goes no further.
+  - The **platform** is its own tube beside the track, or one broad vault over both, with steps down to the rails at its ends.
+  - Behind them are the **ticket hall**, the **relay room**, the **shelter** and the tiled passage of `tunnels.ts`.
+  - The way up is the **escalators**, stopped, or the **escape shaft**, a stair wound up inside iron rings. Neither the
+    tunnel nor the platform climbs, but for a few (`keepsToLine`).
+  - **A floor given up is lived in, not wrecked** (`isGivenUp`): rusted rings, a barricade, a camp round a fire, roots through
+    the lining, and light from what glows on its own. A whole floor is so, or none of it.
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
     walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways, parted where a way out opens behind
     them, one lamp hung on a wire over it (`lampOverLane`); the fire escape well climbs
@@ -1583,11 +1595,11 @@ Some ways are bored rather than walled (`tunnels.ts`): laid out like the ways th
 vaulted or pointed section by `construction/elements/tunnel.ts`. **Only a place that would really have a tunnel gets
 one.** Most zones have none.
 
-- **Fully round, as wide as a metro's**: the concrete halls' bore, ribbed and lit by failing tubes; the
+- **Fully round, as wide as a metro's**: the metro's own (`metro.ts`), the concrete halls' bore, ribbed and lit by failing tubes; the
   megastructure's, ringed with ribs and hoops of cold light; the neon rain's, under the megablocks, ringed with
   pink and cyan neon.
 - **Vaulted**: a service tunnel full of pipes, the car park's road tunnel with jet fans under its crown, a brick
-  railway arch off the alleys, and the catacombs' burial passage.
+  railway arch off the alleys, the metro's tiled passage, and the catacombs' burial passage.
 - **Egg-shaped or round and narrower**: the brick sewer with water down its middle, a tiled subway under the street,
   and a white tunnel in the poolrooms.
 - **Pointed**: the cathedral's ribbed passage.
@@ -1640,6 +1652,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
       (`officeSteps.ts`), the car park's **ramp with a car stopped on it** (`parkingRamp.ts`), the service corridors'
       **throat of pipes** (`serviceSteps.ts`) and the fair hall's **steps up and slides down** (`fairSteps.ts`). A new one
       takes its idea from its zone, and nothing else stands in the room;
+    - the metro's **escalators** (`metroRooms.ts`): one bank to a doorway a storey up, or two that double back at a landing to one two
+      storeys up (`findDoubled`); and its **escape shaft**, a spiral hall in iron. Its stair hall is shared with every other place;
     - the school's **sitting steps** (`sittingSteps` in `schoolStairs.ts`): one broad flight, more than half of it oak tiers as tall as
       a seat, a cushion in every place, for the whole school to be told something;
     - the **lane of steps** of the alleys, the streets and the megablock (`stepLane.ts`): steep steps between two houses, a lamp on a

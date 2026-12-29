@@ -68,6 +68,7 @@ const furniture = {
     parking: { ...institutional, bench: { slab: 2, mesh: 1 } },
     megablock: institutional,
     sewer: { ...rustic, bench: { slab: 2, park: 1 }, woods: ['plankOld'] },
+    metro: { ...institutional, bench: { slats: 2, park: 1.5 }, woods: ['teak', 'plankOld'] },
     hotel: {
         ...homely,
         bench: { slats: 2, slab: 1 },
