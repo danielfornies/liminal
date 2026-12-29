@@ -12,6 +12,27 @@ This applies to the railway and the metro, including the parts you have seen.
 - The reeds have leaves.
 - All of this together costs your machine slightly less than it did.
 
+## 29 December 2026, nobody has moved the chairs
+
+This applies to every dream, in the places where you have not been yet.
+
+- Where a mood has settled in, it has started on the building. Dreamy rooms are taller than they have any use for. So are the houses in some of the streets.
+- Some of the furniture has left the floor. Some of it is going the other way. It is not happening while you watch.
+- In the caves, the canyons and the tunnels there was very little to move, so other arrangements have been made. If it has been raining indoors and the rain has stopped, please walk round it.
+- There is a chair out on the hills. It is not for you, but nobody will say anything.
+- The footprints go up the wall. We have checked, and they do not come down.
+- What turns up where it should not be now suits the place it turns up in. The creepy places are very pleased.
+- The green in the eerie places has been turned down a little. It was enjoying itself.
+
+## 29 December 2026, heavy going
+
+This applies to every dream, including the one you are in, but for the first line, which applies to places you have not been.
+
+- There are far fewer people in the Swamps of Sadness still pulling on a horse. There were so many that it had begun to look organised. You may meet one.
+- You can walk over the low banks of mud now. They used to stop you at the top, for no reason they would give. The ones that mean it have been made taller, so you can tell.
+- In a few places the ground at the edge of the swamp stepped up to your chest without mentioning it. It slopes now.
+- The water is black. Nothing has been added to it.
+
 ## 29 December 2026, spray
 
 This applies to every dream with a sea in it, including the one you are in.

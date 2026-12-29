@@ -9,7 +9,7 @@ import type { ParticleKind } from '../types/zones';
  * look, where 1 leaves it as it is, so that a cave goes on being a cave.
  *
  * - `fill` scales the light no lamp gives, `sun` the sun or the moon, and `zenith` colours the sky straight up.
- * - `haze` scales how thick the haze lies, and `hazeTint` colours it.
+ * - `haze` scales how thick the haze lies, and `hazeTint` colours it. A fog in the weather thickens it again, so keep it low.
  * - `tint` colours the final picture and `shade` its shadows and middle tones.
  * - `darkness` goes that share of the way to a place only its lamps light.
  * - `wind` scales the wind that reaches it, and `motes` what drifts in it. No mood thickens the motes, as each costs a frame.
@@ -84,7 +84,7 @@ export const moodAirs: Record<Mood, MoodAir> = {
         fill: 1.12,
         sun: 0.95,
         zenith: [1.2, 0.82, 1.25],
-        haze: 1.8,
+        haze: 1.4,
         hazeTint: [1.2, 0.93, 1.22],
         tint: [1.05, 0.97, 1.06],
         shade: [1.1, 0.86, 1.32],
@@ -97,16 +97,16 @@ export const moodAirs: Record<Mood, MoodAir> = {
         ...untouched,
         fill: 0.78,
         sun: 0.62,
-        zenith: [0.75, 0.98, 0.88],
-        haze: 2,
-        hazeTint: [0.76, 1.04, 0.9],
-        tint: [0.92, 1.03, 0.95],
-        shade: [0.7, 1.1, 0.96],
+        zenith: [0.78, 0.92, 0.88],
+        haze: 1.6,
+        hazeTint: [0.87, 1, 0.94],
+        tint: [0.96, 1.01, 0.98],
+        shade: [0.84, 1.03, 0.98],
         darkness: 0.25,
         wind: 0.12,
         motes: nothingStirs,
         clouds: 0.3,
-        lamps: '#a8ffd0',
+        lamps: '#d2f2e0',
     },
     // Dark between the lamps, and the lamps the yellow of a bad tooth.
     creepy: {
@@ -130,7 +130,7 @@ export const moodAirs: Record<Mood, MoodAir> = {
         fill: 0.7,
         sun: 0.72,
         zenith: [1.05, 0.62, 0.6],
-        haze: 1.55,
+        haze: 1.4,
         hazeTint: [1.12, 0.8, 0.73],
         tint: [1.03, 0.96, 0.93],
         shade: [1.2, 0.84, 0.8],

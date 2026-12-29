@@ -24,18 +24,29 @@ export const propDecayKinds: readonly PropDecayKind[] = [
 ];
 
 /**
+ * How a thing may stand where its mood has hold of the room (`design/moodBends.ts`), whole but not where it was put: `adrift`
+ * a little off the floor, `sunken` part of the way into it, or `leaning`, gone down at one corner.
+ */
+export const postures = ['adrift', 'sunken', 'leaning'] as const;
+export type Posture = (typeof postures)[number];
+
+export const isPosture = (kind: PropDecay['kind']): kind is Posture => postures.some((posture) => posture === kind);
+
+/**
  * A decay running along the prop's `axis` (0 x, 1 up, 2 z; the other way when `flip`): untouched up to
  * `from` of the way along it, wholly changed from `to`. `ceiling` is the highest, in the prop's own frame,
- * that it may reach when it grows. `seed` sets everything else.
+ * that it may reach when it grows, and `inward` the way to the middle of the room, which whatever leans leans, not through
+ * the wall behind it. `seed` sets everything else.
  */
 export type PropDecay = {
-    kind: PropDecayKind;
+    kind: PropDecayKind | Posture;
     seed: number;
     from: number;
     to: number;
     axis: 0 | 1 | 2;
     flip?: boolean;
     ceiling?: number;
+    inward?: Vec2;
 };
 
 /** A decay drawn from `random`, mostly upwards as gravity would have it. */
@@ -530,6 +541,48 @@ const doubled = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup
     });
 };
 
+/**
+ * The whole of it moved, tipped about a level axis through the middle of its foot: up off the floor, down into it, or down at
+ * one side. What has gone under the floor for good is left out, so it never has more triangles than it had.
+ */
+const outOfPlace = (soups: readonly Soup[], bounds: Bounds, { kind, seed, ceiling, inward }: PropDecay): Soup[] => {
+    const random = new SeededRandom(seed);
+    const { min, max } = bounds;
+    const height = max[1] - min[1];
+    const [inwardX, inwardZ] = inward ?? [random.range(-1, 1), random.range(-1, 1)];
+    const axis = Math.abs(inwardX) > Math.abs(inwardZ) ? 2 : 0;
+    const sense = axis === 2 ? -Math.sign(inwardX) : Math.sign(inwardZ) || 1;
+    const [mx, , mz] = centerOf(bounds);
+    const foot: Vec3 = [mx, min[1], mz];
+    const halfWidth = (axis === 0 ? max[2] - min[2] : max[0] - min[0]) / 2;
+    let tip = random.range(0.02, 0.1);
+    let rise: number;
+    if (kind === 'adrift') {
+        const room = (ceiling ?? Number.POSITIVE_INFINITY) - max[1] - halfWidth * Math.sin(tip) - 0.1;
+        rise = Math.max(0, Math.min(halfWidth * Math.sin(tip) + random.range(0.12, 0.65), room));
+    } else if (kind === 'sunken') {
+        rise = -Math.min(height * random.range(0.2, 0.55), 1.2);
+    } else {
+        tip = random.range(0.1, 0.24);
+        rise = -halfWidth * Math.sin(tip) * 0.85;
+    }
+    const lowest = min[1] - 0.05;
+    return soups.map((soup) => {
+        const moved: Soup = { positions: [], normals: [], uvs: [] };
+        for (const triangle of trianglesOf(soup)) {
+            const vertices = triangle.map((vertex) => {
+                const p = turned(vertex.p, axis, tip * sense, foot);
+                p[1] += rise;
+                return { ...vertex, p, n: turned(vertex.n, axis, tip * sense) };
+            });
+            if (kind !== 'adrift' && vertices.every(({ p }) => p[1] < lowest)) continue;
+
+            for (const vertex of vertices) push(moved, vertex);
+        }
+        return moved;
+    });
+};
+
 /** The soups of a prop with `decay` worked into them, one for each it was given and in the same order. */
 export const decaySoups = (soups: readonly Soup[], decay: PropDecay): Soup[] => {
     if (!soups.some((soup) => soup.positions.length)) return [...soups];
@@ -551,6 +604,10 @@ export const decaySoups = (soups: readonly Soup[], decay: PropDecay): Soup[] => 
             return hollow(soups, bounds, decay);
         case 'doubled':
             return doubled(soups, bounds, decay);
+        case 'adrift':
+        case 'sunken':
+        case 'leaning':
+            return outOfPlace(soups, bounds, decay);
     }
 };
 

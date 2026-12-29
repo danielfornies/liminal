@@ -1,6 +1,7 @@
 import type { ChunkInfo } from '../types/chunk';
 import { sides } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { tallnessOf } from './moodBends';
 
 /**
  * How high the walls round a court stand, in metres, by the kind of building it lies in the middle of; the rest stand as high
@@ -234,9 +235,12 @@ const leastStorey = 3.2;
 /** The rooms that rise less over the highest way out than their zone's ceiling, by how much they do. */
 const lowOverWays: Partial<Record<ArchetypeId, number>> = { rockfall: 4, slagFall: 4 };
 
-/** How high a room stands over its floor before its recipe raises it: its zone's ceiling, or under the sky the fronts round it. */
+/**
+ * How high a room stands over its floor before its recipe raises it: its zone's ceiling, or under the sky the fronts round it,
+ * and more where its mood has hold of it (`moodBends.ts`). Openings go by the zone's own, as both rooms beside one know that.
+ */
 export const standingHeight = ({ record, zone }: Pick<ChunkInfo, 'record' | 'zone'>): number =>
-    courtWalls[record.archetype] ?? zone.ceilingHeight;
+    (courtWalls[record.archetype] ?? zone.ceilingHeight) * tallnessOf(record, zone.enclosure === 'outdoor');
 
 /**
  * How high a room stands as seen from afar: as its recipe raises it, and a storey over the highest floor it climbs to. What the

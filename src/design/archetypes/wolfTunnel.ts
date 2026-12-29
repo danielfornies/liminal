@@ -45,6 +45,12 @@ const bank = {
 /** The ground trodden dry before the mouth: how far out its middle lies, how far it reaches, and how high over the water. */
 const trodden = { out: 2.4, reach: 2.3, slopes: 1.9, over: 0.14 } as const;
 
+/**
+ * Where a preview of this room alone begins (`?archetype=wolfTunnel`): how far out from the mouth, how far to one side of it, the
+ * best first, and how far turned from it, in radians, so that nothing in there has seen them yet.
+ */
+const begins = { out: 6, aside: [0, 1.4, -1.4, 2.8, -2.8], turned: 0.75 } as const;
+
 /** The way `u` metres along the side `side` and `v` metres in from it. */
 const from =
     (side: Side) =>
@@ -258,6 +264,12 @@ const wolfTunnel: Archetype = {
             addAnimalSkull(context, { ...placement, elevation: y - 0.07 });
         }
         standTrees(context, 3, [4, 7], 0.8);
+        const starts = begins.aside.map((aside): Vec2 => {
+            const [x, , z] = beside(begins.out, aside);
+            return [x, z];
+        });
+        const start = starts.find((point) => context.placement.isFree(rectAround(point, 0.4))) ?? before;
+        context.setSpawn(start, Math.atan2(out[0], out[1]) + hand * begins.turned);
         context.addSight(mouth, 1.6, 'dreadful');
     },
 };

@@ -196,6 +196,18 @@ describe('rooms a world holds once', () => {
     });
 });
 
+/** The closed edges between two rooms of the swamp that were built, as the first of the two sees them. */
+const banksOf = (layout: WorldLayout) =>
+    Object.keys(layout.save.chunks).flatMap((key) => {
+        const room = chunkOfKey(key);
+        if (layout.zoneOf(room) !== 'swamp') return [];
+
+        const { edges } = layout.commitInfo(room);
+        return (['e', 's'] as const)
+            .filter((side) => edges[side].shape.kind === 'wall' && edges[side].neighbor.zone === 'swamp')
+            .map((side) => ({ room, side, beyond: neighborOf(room, side), isSheer: !!edges[side].isSheer }));
+    });
+
 describe('the tunnel out of the swamp', () => {
     const walks = [1, 2, 3, 4, 5, 6, 7, 11].map((seed) => {
         const layout = new WorldLayout(seed, { ...emptySave(), steps: swamps });
@@ -237,6 +249,18 @@ describe('the tunnel out of the swamp', () => {
             const standing = flood(upright, openingCells(context, upright)[0].cells);
             const ways = openingCells(context, upright).filter(({ cells }) => isEntered(upright, standing, cells));
             expect(ways.length, `seed ${layout.seed}`).toBeLessThanOrEqual(others.length);
+        }
+    });
+
+    it('is not got round over a bank of mud: whoever climbs one could have walked round it, short of the tunnel', () => {
+        const banks = walks.flatMap(({ layout }) => banksOf(layout).map((bank) => ({ layout, ...bank })));
+        const low = banks.filter(({ isSheer }) => !isSheer);
+        expect(low.length).toBeGreaterThan(0);
+        expect(low.length).toBeLessThan(banks.length);
+        for (const { layout, room, side } of low) {
+            const tunnel = tunnelOf(layout);
+            const shut = sides.map((each) => edgeKey(tunnel, each));
+            expect(layout.meetsWithout(edgeKey(room, side), shut), `seed ${layout.seed}`).toBe(true);
         }
     });
 

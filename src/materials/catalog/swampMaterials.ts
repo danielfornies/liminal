@@ -47,8 +47,8 @@ export const swampMaterials = {
     swampMud,
     /** Mud that climbed something and dried on it. */
     driedMud: { kind: 'standard', ...textures.driedMud, normalScale: 1.2, footstep: 'mud' },
-    /** Mud with so much water in it that it lies level: nothing under its surface shows. */
-    mireWater: { kind: 'water', color: '#3a3529', clarity: -2.2, sky: '#38424a' },
+    /** Black water, thick with mud: nothing under its surface shows, and hardly any of the sky on it. */
+    mireWater: { kind: 'water', color: '#0a0906', clarity: -2.2, sky: '#11161a' },
     /** The bark of trees drowned standing, grey and wet through. */
     mireBark: { kind: 'standard', ...textures.mireBark, normalScale: 1.6 },
     /** Pale stone the mud has run down. */

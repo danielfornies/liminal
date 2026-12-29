@@ -757,8 +757,9 @@ their own edges with rock, so between two of them only the collider stands, and 
 the ground itself** (`bankLift` in `design/groundBanks.ts`), never a thing two chunks each draw half of: one slope for both
 chunks beside it, for their stand-ins and for the feet on it, slumping where a way goes through. Only before land that is no
 swamp, whose own border stands there, is a bank of mud drawn on the swamp's side alone (`drawMireBank`). A new kind of bank
-is an entry in `bankForms`.
-`corn` is a stand of corn. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
+is an entry in `bankForms`. **Anyone walks over a bank between two swamps**, which has no collider, unless it is all that keeps the
+two apart (`ChunkEdge.isSheer`): that one stands higher than anyone and as steep as a wall (`sheerMire`).
+`corn` is a stand of corn. All the others stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
 plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
 way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set
 turned, leant and scaled. They show only from near by (`mesh.within`), since the haze and the painted rank stand for them
