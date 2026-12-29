@@ -20,6 +20,7 @@ import type { Tone } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
 import { isSolidAt } from './archetypes/recipes';
+import { crookednessOf } from './moodBends';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -71,8 +72,8 @@ const markHanging = (context: ChunkContext, side: Side, hanging: Hanging): void 
     context.addLesserSight([x, z], Math.max(hanging.width, hanging.height) / 2, tone);
 };
 
-/** What one kind of place hangs on its walls, by odds, and how often a piece hangs askew there. */
-export type HangingSet = { kinds: Partial<Record<WallDecor, number>>; askew: number };
+/** What one kind of place hangs on its walls, by odds, how often a piece hangs askew there, and how many times as far as most. */
+export type HangingSet = { kinds: Partial<Record<WallDecor, number>>; askew: number; far?: number };
 
 /** Odds of things hung on a room's solid walls, how many arrangements of them at most, and from which set. */
 export type WallDressing = { chance: number; most: number; set: HangingSet };
@@ -498,7 +499,7 @@ const tiltOf = (random: SeededRandom, set: HangingSet, kind: WallDecor): number 
     if (!swingsOnNail(kind)) return 0;
 
     const askew = random.chance(set.askew);
-    return (askew ? random.range(0.04, 0.14) : random.range(0, 0.012)) * (random.chance(0.5) ? 1 : -1);
+    return (askew ? random.range(0.04, 0.14) * (set.far ?? 1) : random.range(0, 0.012)) * (random.chance(0.5) ? 1 : -1);
 };
 
 /** Whether the edge wall at `side` is solid for `width` round `along`, with room to spare either side. */
@@ -812,7 +813,8 @@ const arrangements = { single, overFurniture, cluster, vignette, flanked, row, l
 /** Up to `wall.most` arrangements on the solid stretches of the room's edge walls, each of its own kind. */
 export const hangOnWalls = (context: ChunkContext, random: SeededRandom, wall: WallDressing): void => {
     if (context.isOutdoor) return;
-    const { set } = wall;
+    const { odds: likelier, far } = crookednessOf(context.info.record);
+    const set = { ...wall.set, askew: Math.min(1, wall.set.askew + likelier), far };
     // A neglected place has more put down against the wall and never hung.
     const odds = {
         single: 3,

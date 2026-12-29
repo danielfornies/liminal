@@ -1,5 +1,6 @@
 import { dealt } from '../../../scripts/tests/dealt';
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
+import { leaveMark } from '../../design/moodMarks';
 import { addOddities } from '../../design/oddities';
 import { overgrowthConfig } from '../../design/overgrowth';
 import { workWalls } from '../../design/wallWorks';
@@ -9,7 +10,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
 import { buildShell } from '../shell';
-import { roomsUnderTest, testedAt } from './roomsUnderTest';
+import { heldByTurns, roomsUnderTest, testedAt } from './roomsUnderTest';
 
 /**
  * About 30 chunks are in view at once, so what one chunk costs the GPU decides the frame rate. Drawn at the
@@ -35,9 +36,13 @@ const countsOf = (id: ArchetypeId, overgrowth?: number) =>
     seeds.flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id, overgrowth });
         return Array.from({ length: chunksPerSeed }, (_, index) => {
-            const context = new ChunkContext(layout.commitInfo(testedAt(id, { x: 2 + index * 2, z: 3 })), detail);
+            const context = new ChunkContext(
+                heldByTurns(layout.commitInfo(testedAt(id, { x: 2 + index * 2, z: 3 })), index),
+                detail,
+            );
             archetypes[id].build(context);
             addOddities(context, { always: true });
+            leaveMark(context);
             workWalls(context);
             buildShell(context);
             lightTheDark(context);

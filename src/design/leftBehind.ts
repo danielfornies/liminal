@@ -1,10 +1,12 @@
 import type { ChunkContext, Surface, SurfaceKind } from '../construction/ChunkContext';
 import { addSmallThing, type SmallThing, smallThingReach } from '../construction/props/smallThings';
+import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import type { Tone } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 import type { ZoneId } from '../types/world';
 import { evenedOdds, fullnessTraitsOf } from './fullness';
+import { toneLean } from './moodBends';
 import { wingRandom, wingStrangeness } from './moods';
 
 /**
@@ -1023,7 +1025,10 @@ const leaveOn = (
  */
 const handful = (context: ChunkContext, things: Things, kinds: number, kind: SurfaceKind): Things => {
     const random = wingRandom(context.info, `leftBehind ${kind}`);
+    const tones: Partial<Record<SmallThing, Tone>> = thingTones;
     const odds = evenedOdds<SmallThing>(things, wingStrangeness(context.info));
+    for (const [thing, weight = 0] of typedEntries(odds))
+        odds[thing] = weight * toneLean(context.info.record, tones[thing]);
     const chosen: Things = {};
     for (let index = 0; index < kinds && Object.keys(odds).length; index++) {
         const thing = random.weighted<SmallThing>(odds);

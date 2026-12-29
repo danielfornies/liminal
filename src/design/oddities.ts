@@ -111,6 +111,7 @@ import { indoorStyle } from './doors';
 import { dreamerConfig } from './dreamer';
 import { fullnessTraitsOf } from './fullness';
 import { isEstateRoom } from './hillEstate';
+import { toneLean } from './moodBends';
 import { moodConfig } from './moods';
 import { stairLookFor } from './stairLooks';
 import { chunkStrangeness } from './strangeness';
@@ -125,6 +126,8 @@ export const oddityConfig = {
     chance: [0.03, 0.6] as Vec2,
     /** How often one comes under the sky, against indoors: it is seen from far off there, and from many rooms at once. */
     underSky: 0.4,
+    /** How firm a hold a mood needs on a place that is kept empty (`moodHold.ts`) to let something strange into it. */
+    fillsFrom: 0.45,
     /** Odds of a second oddity in a room that has one. */
     another: 0.3,
     /** Rooms of the tiled dream are strange more often still. */
@@ -1914,7 +1917,10 @@ const tryOddities = (
 /** Rooms nothing strange is let into: the way out, and the abyss, whose floor nobody ever sees. */
 const keptPlain: ReadonlySet<ArchetypeId> = new Set(['exitDoor', 'seaAbyss']);
 
-/** Places whose emptiness is what they are, or whose strangeness is all their own, but at the end of a dead end. */
+/**
+ * Places whose emptiness is what they are, or whose strangeness is all their own, but at the end of a dead end, or where a
+ * mood has a firm hold of them.
+ */
 const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea', 'downs', 'swamp', 'desert']);
 
 /**
@@ -1938,15 +1944,17 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
         moodFactor *
         stranger *
         fullness.oddities *
-        (context.isOutdoor ? oddityConfig.underSky : 1);
+        (context.isOutdoor ? lerp(oddityConfig.underSky, 1, (record.hold ?? 0) ** 2) : 1);
     // A fear returned is built as strange as the last room of a dead end.
     const deadEnd = record.deadEnd === true || record.fear !== undefined;
     // Under the sky a room that has something of its own keeps to it: a second strange thing beside it is only clutter.
-    const isSpokenFor = keptEmpty.has(record.zone) || context.isSpokenFor;
+    const isKeptEmpty = keptEmpty.has(record.zone) && (record.hold ?? 0) < oddityConfig.fillsFrom;
+    const isSpokenFor = isKeptEmpty || context.isSpokenFor;
     if (!options.always && !deadEnd && (isSpokenFor || !random.chance(chance))) return [];
 
     const odds: Partial<Record<OddityId, number>> = {};
-    const held = (id: OddityId) => (oddityTones[id] === record.held ? dreamerConfig.strangening.held.more : 1);
+    const held = (id: OddityId) =>
+        (oddityTones[id] === record.held ? dreamerConfig.strangening.held.more : 1) * toneLean(record, oddityTones[id]);
     context.underLining(() => {
         for (const id of oddityIds)
             odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context) * held(id);

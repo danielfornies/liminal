@@ -1,6 +1,7 @@
 import { Color, Matrix4, Vector3 } from 'three';
 import { wakingStone } from '../design/huntingBeasts';
 import { moodAirs } from '../design/moodAir';
+import { posturesOf } from '../design/moodBends';
 import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
 import { standingHeight } from '../design/standingHeights';
@@ -64,7 +65,7 @@ import { floodOf } from './flooding';
 import { type DrawnPart, MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
 import type { WallBand } from './perimeter';
-import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
+import { isPosture, type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
 import { liftedPieces } from './swellColliders';
 import {
@@ -992,14 +993,17 @@ export class ChunkContext {
         this.comingApart = true;
         this.mesh.withFrame(
             placement,
-            () =>
-                this.mesh.withDecay(decay, draw, ([width, height, depth]) => {
+            () => {
+                const [inwardX, , inwardZ] = this.mesh.fromChunk([this.size / 2, 0, this.size / 2]);
+                this.mesh.withDecay({ ...decay, inward: [inwardX, inwardZ] }, draw, ([width, height, depth]) => {
                     // Only a thing standing on its own: nothing walked on, no door, nothing the size of a room.
                     const prop =
                         this.floorRegions.length === before.floors &&
                         this.doors.length === before.doors &&
                         Math.max(width, depth) < (forced ? 9 : 5) &&
                         height < (forced ? 14 : 6) &&
+                        // A column or a cupboard up to the ceiling holds the room up as far as anyone knows.
+                        (!isPosture(decay.kind) || height < this.reachAbove(elevation) * 0.75) &&
                         Math.max(width, height, depth) > 0.2;
                     if (!prop) return false;
                     // What has come apart is no place to sit or to leave anything.
@@ -1008,7 +1012,8 @@ export class ChunkContext {
                         if (decay.kind !== 'twisted') this.seats.length = before.seats;
                     }
                     return true;
-                }),
+                });
+            },
             elevation,
         );
         this.comingApart = false;
@@ -1020,7 +1025,8 @@ export class ChunkContext {
     /**
      * How the dream has got at a prop set down at `placement`: as the placement says, or, where the world
      * frays (see `design/strangeness.ts`), now and then any way it likes, more often at the end of a dead
-     * end. Seeded by where the prop stands, so the room's own random stream is left alone. Never at home.
+     * end, or, where its mood has hold of the room, out of its place (`design/moodBends.ts`), if it stood on the
+     * floor. Seeded by where the prop stands, so the room's own random stream is left alone. Never at home.
      */
     private decayOf(placement: PropPlacement, elevation: number): PropDecay | undefined {
         if (placement.decay === 'whole') return undefined;
@@ -1028,15 +1034,24 @@ export class ChunkContext {
         if (placement.decay) return { ...placement.decay, ceiling: placement.decay.ceiling ?? ceiling };
         if (this.isHome) return undefined;
         const odds = this.dreamOdds;
-        if (odds <= 0) return undefined;
+        const { odds: likelier, kinds } = posturesOf(this.info.record);
+        const bends = placement.elevation ? 0 : likelier;
+        if (odds + bends <= 0) return undefined;
         const { coordinates, worldSeed } = this.info;
         const [x, , z] = this.mesh.toChunk([placement.position[0], 0, placement.position[1]]);
         const roll = hashUnit(hash(worldSeed, coordinates.x, coordinates.z, 'decay'), x * 31, z * 17);
-        if (roll >= odds) return undefined;
-        return randomPropDecay(
-            new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, x * 977, z * 131)),
-            ceiling,
-        );
+        if (roll >= odds + bends) return undefined;
+        const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, x * 977, z * 131));
+        if (roll >= odds)
+            return {
+                kind: random.weighted(kinds),
+                seed: random.integer(0, 1_000_000),
+                from: 0,
+                to: 1,
+                axis: 1,
+                ceiling,
+            };
+        return randomPropDecay(random, ceiling);
     }
 
     /**

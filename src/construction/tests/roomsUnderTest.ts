@@ -5,6 +5,8 @@
  */
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { typedKeys } from '../../shared/objects';
+import type { ChunkInfo } from '../../types/chunk';
+import type { Mood } from '../../types/moods';
 import type { ChunkCoordinates } from '../../types/world';
 
 const recipeFiles = import.meta.glob<Record<string, unknown>>('../../design/archetypes/*.ts', { eager: true });
@@ -34,3 +36,10 @@ export const roomsUnderTest: ArchetypeId[] = named
  */
 export const testedAt = (id: ArchetypeId, at: ChunkCoordinates): ChunkCoordinates =>
     archetypes[id].seafront ? { x: at.x + at.z * 40, z: 0 } : at;
+
+/** The moods that bend a room furthest (`design/moodBends.ts`), and one that hardly does. */
+const holding: readonly Mood[] = ['dreamy', 'eerie', 'menacing', 'creepy', 'lonely'];
+
+/** Every other room of a run, the `index`th of it, as a mood has it that has all the hold there is, each mood in turn. */
+export const heldByTurns = (info: ChunkInfo, index: number): ChunkInfo =>
+    index % 2 ? { ...info, record: { ...info.record, mood: holding[(index >> 1) % holding.length], hold: 1 } } : info;
