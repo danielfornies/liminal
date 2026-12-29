@@ -119,6 +119,10 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - rooms take in a little of the air beyond their doorways;
 - walls keep each side to itself.
 
+**A mood with hold of a place changes its air** (`mooded` in `atmosphere/atmosphereBlend.ts`, `design/moodAir.ts`), as factors on
+its zone's own. It is worked out once for each place, mood and hold and goes into the map like any other air, so it costs a
+frame nothing and blends across borders.
+
 Every surface is lit by the air of its own place. **The haze of a view is marched once** into a coarse grid of it
 (`HazeGrid.ts`), 160 by 90 rays in 56 layers, and every surface reads it once. It takes 0.1 ms, where a march at every pixel
 took a third of an open view. The layers begin where a cabin's shelter ends, so its edge stays sharp. **Whatever draws the

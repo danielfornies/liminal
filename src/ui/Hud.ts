@@ -134,7 +134,7 @@ export class Hud {
             ? [
                   zone.label,
                   `chunk ${coordinates.x}, ${coordinates.z} · ${archetypes[record.archetype].label} · variant ${record.variant}`,
-                  `${moodOf(record)} · ${weather}`,
+                  `${moodOf(record)}${record.hold ? `, hold ${record.hold.toFixed(2)}` : ''} · ${weather}`,
                   `${dreamName(dream)} · seed ${seed}`,
                   ...dreamerLines(dreamer, record),
                   reactionsLine(reactions),

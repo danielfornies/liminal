@@ -68,6 +68,10 @@ const curated = parameters.get('world') === 'curated';
 const overgrowthParameter = parameters.has('overgrowth')
     ? Math.min(1, Math.max(0, Number(parameters.get('overgrowth')) || 0))
     : undefined;
+/** How firmly every room's mood has hold of it, from 0 to 1, to look at it. */
+const holdParameter = parameters.has('hold')
+    ? Math.min(1, Math.max(0, Number(parameters.get('hold')) || 0))
+    : undefined;
 /** How near the great wave stands, from 0 to 1, to look at it. */
 const waveParameter = parameters.has('wave')
     ? Math.min(1, Math.max(0, Number(parameters.get('wave')) || 0))
@@ -128,6 +132,7 @@ export const openGame = (installOffer?: Event): void => {
                 archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
                 mood: moods.find((mood) => mood === parameters.get('mood')),
                 overgrowth: overgrowthParameter,
+                hold: holdParameter,
                 turned: turnings.find((turning) => turning === parameters.get('turned')),
                 highWater: highWaters.find((mark) => mark === parameters.get('highWater')),
                 stars: hotelStars.find((stars) => String(stars) === parameters.get('stars')),

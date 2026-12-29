@@ -46,6 +46,15 @@ describe('atmosphere blend', () => {
         sample(grid, 40, 8).forEach((value, index) => expect(value).toBeCloseTo(own[index], 6));
     });
 
+    test('a mood with hold of a place changes its air, by degrees across a border, and a place it has none of keeps its own', () => {
+        const held: Place = { zone: 'desert', mood: 'eerie', hold: 1 };
+        const grid = new AtmosphereGrid(world('desert', held, { kind: 'open' }), { x: 0, z: 0 }, 2);
+        expect(fogDensity(sample(grid, 40, 8))).toBeGreaterThan(densityOf('desert') * 1.5);
+        expect(fogDensity(sample(grid, 0.01, 8))).toBeCloseTo(fogDensity(sample(grid, -0.01, 8)), 3);
+        const own = atmosphereVector('desert');
+        sample(grid, -30, 8).forEach((value, index) => expect(value).toBeCloseTo(own[index], 6));
+    });
+
     test('two open-air places melt into one another without a jump at the border', () => {
         const grid = new AtmosphereGrid(world('desert', 'street', { kind: 'open' }), { x: 0, z: 0 }, 2);
         const west = fogDensity(sample(grid, -0.01, 8));
