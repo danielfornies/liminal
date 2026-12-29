@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, a better lion
+
+This applies to every dream with a palace in it, including the one you are in.
+
+- The lion in the dark hall has been replaced by a real one, or as near as marble gets. Bertel Thorvaldsen carved it to guard a tomb that was never built, and the museum in Copenhagen that keeps it has let us copy it.
+- It lies with its paws over the edge of its slab. It has turned its head to see who it is.
+- The mane has been done properly.
+
 ## 29 December 2026, eyes shut
 
 This applies to every dream, including the forests and the snow you have already been through.
