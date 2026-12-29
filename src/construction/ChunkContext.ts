@@ -22,7 +22,16 @@ import {
 } from '../shared/rect';
 import { offsetSwell, swellAt } from '../shared/swell';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
-import type { Beam, ChunkContents, ChunkInfo, ExitPortal, LockPlace, Refuge, StandingBeast } from '../types/chunk';
+import type {
+    Beam,
+    ChunkContents,
+    ChunkInfo,
+    ExitPortal,
+    Lair,
+    LockPlace,
+    Refuge,
+    StandingBeast,
+} from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
@@ -113,6 +122,16 @@ const liftGlass = (glass: GlassPlace, origin: Vec2, elevation: number): GlassPla
     ...glass,
     middle: liftPoint(glass.middle, origin, elevation),
     stands: { ...glass.stands, feet: liftPoint(glass.stands.feet, origin, elevation) },
+});
+
+/** The tunnel a wolf waits in, moved to world coordinates and lifted to the chunk's elevation. */
+const liftLair = (lair: Lair, origin: Vec2, elevation: number): Lair => ({
+    ...lair,
+    lies: liftPoint(lair.lies, origin, elevation),
+    mouth: liftPoint(lair.mouth, origin, elevation),
+    dead: { ...lair.dead, feet: liftPoint(lair.dead.feet, origin, elevation) },
+    wakes: liftPoint(lair.wakes, origin, elevation),
+    dark: { ...lair.dark, middle: offsetPoint(lair.dark.middle, origin), top: lair.dark.top + elevation },
 });
 
 /** A spot moved to world coordinates and lifted to the chunk's elevation. */
@@ -423,6 +442,8 @@ export class ChunkContext {
     private toShore?: ExitPortal;
     private lock?: LockPlace;
     private inGlass?: GlassPlace;
+    /** The tunnel a wolf lies in wait in, in chunk coordinates. */
+    lair?: Lair;
     private raisedCeiling?: number;
     private soffitHeight?: number;
     private droppedCeiling?: number;
@@ -1855,6 +1876,7 @@ export class ChunkContext {
             ...(this.toShore ? { toShore: offsetPortal(this.toShore, origin) } : {}),
             ...(this.lock ? { lock: { ...this.lock, middle: liftPoint(this.lock.middle, origin, elevation) } } : {}),
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
+            ...(this.lair ? { lair: liftLair(this.lair, origin, elevation) } : {}),
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats
                 .filter((seat) => !this.taken.some((point) => takes(point, seat)))

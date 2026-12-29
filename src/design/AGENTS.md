@@ -74,6 +74,7 @@ the save, physics, doors and unease.
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
+| `lurkingWolf.ts` | The wolf in the tunnel out of the swamp: who it sees looking in, how long it only looks back, and how it comes |
 | `takenByDark.ts` | The dark taking the statue of the dreamer before their eyes: when, down what hall, and what each way of meeting it leaves |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
@@ -1275,14 +1276,14 @@ side by side belongs together, and another part of the place begins round a corn
 
 ## Rooms a world holds once
 
-Some rooms are too much to meet twice. `onceOnlyRooms` in `onceOnly.ts` lists them: the palace's hall of the lion. The
-rules never deal them (`weight` 0), and a custom dream cannot ask for one.
+Some rooms are too much to meet twice. `onceOnlyRooms` in `onceOnly.ts` lists them: the palace's hall of the lion and the
+wolf's tunnel at the end of the swamp (§ The wolf in the tunnel). The rules never deal them (`weight` 0), and a custom dream cannot ask for one.
 
 - **Every walk with its place in it has one.** As the walk first nears that place, before its first room is saved,
   `settleOnceOnly` in `world/WorldLayout.ts` lays it on the way on, a room in from the first where it can. Where nothing on
   the way will do, it goes to the nearest room on foot that will. The save keeps where (`once`).
-- **It goes only where it fits** (`mayHoldOnceOnly`): a room nobody has been near, with no stair to climb and no side thrown
-  open already. Where a place has none yet, it is looked for again as each new room is built.
+- **It goes only where it fits** (`mayHoldOnceOnly`): a room nobody has been near, with no stair to climb, and for the lion
+  no side thrown open already. Where a place has none yet, it is looked for again as each new room is built.
 - **The curated world pins its own.** Previews have none, but for `?archetype=`.
 
 **A hall kept in the dark** (`darkHalls.ts`) has an air of its own, in which hardly anything shows but what a lamp falls on.
@@ -1494,10 +1495,39 @@ move. One that is whole wakes as a wolf does, behind someone who has walked righ
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the
   works. Left behind, it is back where it lay. One that caught them is gone for good, as a wolf is.
 
+**A wolf's eyes are eyes**, never two dots (`construction/props/wolfEyes.ts`): long and slanted under the brow, and blank. They have
+no pupil and no iris, only the burning, molten down the middle and
+dark red at the lids. The same shape is on the stone wolves, on those that walk and on the one
+at the edge of sight. From afar they are drawn a little longer than they are, so that they still read as eyes.
+
 **Caught by any of them**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
 They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for
 the others, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).
 The map, the discoveries and everything else in the save stay as they were.
+
+### The wolf in the tunnel
+
+The swamp ends in a bank from one side to the other, and the only way out is a hole in it too low to stand up in
+(`wolfTunnel` in `archetypes/wolfTunnel.ts`). A wolf is lying in there, as Gmork lies in his in *The Neverending Story*. It is no
+uneasy moment that may or may not come: every walk out of a swamp has it, once (`lurkingWolf.ts`, played out by
+`world/LurkingWolf.ts`).
+
+- **The hole is pitch dark**, though it stands under the open sky (`rendering/AGENTS.md` § Weather). Nothing in it is heard.
+- **Look in from outside, and two eyes open** (`looksIn`): straight in under the bank, from within a few metres. Someone upright
+  right before the hole sees nothing until they crouch.
+- **It looks back** for a second or two, its growl beginning (`wakes`).
+- **It comes**, on its belly as far as the mouth, and on its feet from there, faster than anyone runs (`comes`). No stare stops
+  it. Out of its reach, it is back in its hole once nobody sees it.
+- **It leaps, and all goes dark.** A bough breaks. They come round on the ground before the hole, hurt, with the wolf dead
+  beside them, run through on a broken stake. It lies there for good, and the tunnel is empty. The save keeps that (`wolfSlain`).
+
+**Nothing else leads on.** `tunnelOut` in `world/WorldLayout.ts` stands it in the last room of the swamp on the way on, where
+that comes out on open land, or as near to it as it can. `onlyWay` then walls off every other way over that line, right across the
+walk (`world/onlyWay.ts`), in rooms nobody has been near. A room that only the far side reached goes over to the far side, so none is
+cut off. Where both sides open onto one beach, whoever will may wade round. A walk whose every swamp room lies by the sea, or
+comes out under a roof, has none.
+
+`?archetype=wolfTunnel` has one in every room, and the wolf alive again on each reload.
 
 ### The statue behind you
 

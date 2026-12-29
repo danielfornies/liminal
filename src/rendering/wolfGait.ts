@@ -19,6 +19,8 @@ export const wolfGait = {
     fold: 0.75,
     /** How much lower it carries itself than it is cut, how its body rises and rolls, and how its shoulder blades do. */
     crouch: 0.065,
+    /** Down on its belly: how much lower still it carries itself, and how far its head sinks under its shoulders and reaches out. */
+    crawl: { sinks: 0.25, head: [-0.1, 0.05] },
     bob: 0.012,
     roll: 0.03,
     blades: 0.028,
@@ -81,10 +83,10 @@ const legStance = (
 
 /** How every piece of the wolf stands in `pose`, from the ground under it, facing +z. */
 export const wolfStance = (pose: BeastPose, head: Vec3, jaw: Vec3): Map<WolfPiece, PieceStance> => {
-    const { stride, crouch, bob, roll, blades } = wolfGait;
-    const { walked, leap } = pose;
+    const { stride, crouch, bob, roll, blades, crawl } = wolfGait;
+    const { walked, leap, low } = pose;
     const turn = (walked / stride) * Math.PI * 2;
-    const sinks = -crouch + bob * Math.sin(turn * 2) + 0.22 * leap;
+    const sinks = -crouch - crawl.sinks * low + bob * Math.sin(turn * 2) + 0.22 * leap;
     // About its hips: a leap throws its front up.
     const pitch = -0.42 * leap;
     const [cosine, sine] = [Math.cos(pitch), Math.sin(pitch)];
@@ -103,13 +105,18 @@ export const wolfStance = (pose: BeastPose, head: Vec3, jaw: Vec3): Map<WolfPiec
     const steady = onBody(head);
     return new Map<WolfPiece, PieceStance>([
         ['body', body],
+        ['stake', body],
         ['blade:0', blade(0)],
         ['blade:1', blade(1)],
         // Its head hardly moves as it walks: it is watching.
         [
             'head',
             {
-                at: [steady[0], steady[1] - bob * 0.7 * Math.sin(turn * 2), steady[2]],
+                at: [
+                    steady[0],
+                    steady[1] + crawl.head[0] * low - bob * 0.7 * Math.sin(turn * 2),
+                    steady[2] + crawl.head[1] * low,
+                ],
                 pitch: pose.headPitch,
                 yaw: pose.headYaw,
             },

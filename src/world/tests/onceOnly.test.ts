@@ -1,7 +1,10 @@
+import { build, walkGraph } from '../../construction/tests/archetypeChecks';
+import { buildWalkGraph, flood, isEntered, openingCells } from '../../construction/walkGraph';
 import { onceOnlyRooms } from '../../design/onceOnly';
 import type { DreamStep } from '../../design/presets';
+import { worldConfig } from '../../design/worldConfig';
 import { type ChunkCoordinates, sides } from '../../types/world';
-import { chunkOfKey, neighborOf } from '../chunkKeys';
+import { chunkOfKey, edgeKey, neighborOf, sideToward } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
@@ -23,6 +26,8 @@ const walkedOut = (layout: WorldLayout, most = 400): ChunkCoordinates[] => {
     }
     return way;
 };
+
+const swamps: DreamStep[] = [{ zone: 'forest' }, { zone: 'swamp' }, { zone: 'field' }];
 
 const lionHallsOf = ({ save }: WorldLayout) =>
     Object.entries(save.chunks).flatMap(([key, { archetype }]) => (archetype === 'lionHall' ? [chunkOfKey(key)] : []));
@@ -71,5 +76,60 @@ describe('rooms a world holds once', () => {
         expect(again.save.once).toEqual(layout.save.once);
         walkedOut(again);
         expect(lionHallsOf(again)).toEqual(lionHallsOf(layout));
+    });
+});
+
+describe('the tunnel out of the swamp', () => {
+    const walks = [1, 2, 3, 4, 5, 6, 7, 11].map((seed) => {
+        const layout = new WorldLayout(seed, { ...emptySave(), steps: swamps });
+        return { layout, way: walkedOut(layout) };
+    });
+    const tunnelOf = ({ save }: WorldLayout) => save.once?.wolfTunnel as ChunkCoordinates;
+    const standsAt = (tunnel: ChunkCoordinates) => (room: ChunkCoordinates) =>
+        room.x === tunnel.x && room.z === tunnel.z;
+
+    it('is come through by everyone on the way to the exit', () => {
+        for (const { layout, way } of walks) {
+            const tunnel = tunnelOf(layout);
+            expect(tunnel, `seed ${layout.seed}`).toBeDefined();
+            expect(way.some(standsAt(tunnel)), `seed ${layout.seed}`).toBe(true);
+            expect(layout.isExit(way[way.length - 1])).toBe(true);
+            expect(layout.chunk(tunnel).archetype).toBe('wolfTunnel');
+        }
+    });
+
+    it('stands late in the swamp, and leads out by the side the way does', () => {
+        for (const { layout, way } of walks) {
+            const at = way.findIndex(standsAt(tunnelOf(layout)));
+            const { onward, edges } = layout.commitInfo(way[at]);
+            expect(onward && neighborOf(way[at], onward)).toEqual(way[at + 1]);
+            expect(onward && edges[onward].shape.kind).toBe('wide');
+        }
+    });
+
+    it('can be crawled through from every way in, whatever land it stands on', () => {
+        for (const { layout } of walks) {
+            const context = build(layout.commitInfo(tunnelOf(layout)));
+            const graph = walkGraph(context);
+            const [first, ...others] = openingCells(context, graph);
+            const reached = flood(graph, first.cells);
+            for (const { side, cells } of others)
+                expect(isEntered(graph, reached, cells), `seed ${layout.seed}, ${side}`).toBe(true);
+            // Nobody walks through it upright.
+            const upright = buildWalkGraph(context, worldConfig.bodyHeight);
+            const standing = flood(upright, openingCells(context, upright)[0].cells);
+            const ways = openingCells(context, upright).filter(({ cells }) => isEntered(upright, standing, cells));
+            expect(ways.length, `seed ${layout.seed}`).toBeLessThanOrEqual(others.length);
+        }
+    });
+
+    it('is the only way on: with it shut, nobody comes to the far side of it', () => {
+        for (const { layout, way } of walks) {
+            const at = way.findIndex(standsAt(tunnelOf(layout)));
+            const [room, next] = [way[at], way[at + 1]];
+            expect(layout.meetsWithout(edgeKey(room, sideToward(room, next)), [], 14), `seed ${layout.seed}`).toBe(
+                false,
+            );
+        }
     });
 });

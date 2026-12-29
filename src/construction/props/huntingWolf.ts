@@ -15,7 +15,8 @@ import {
     wolfHaunches,
     wolfHead,
 } from './cubistBeasts';
-import type { Stone } from './dreamer/stone';
+import { type Stone, stoneOf } from './dreamer/stone';
+import { eyeFrom, type WolfEye } from './wolfEyes';
 
 /**
  * The cut wolf that comes after the player: the same stones as those that stand in the forest and the snow
@@ -30,7 +31,7 @@ type WolfLeg = (typeof wolfLegs)[number];
 type LegBone = 'upper' | 'lower' | 'shank';
 
 /** A piece that moves as one. */
-export type WolfPiece = 'body' | 'head' | 'jaw' | `blade:${0 | 1}` | `${LegBone}:${WolfLeg}`;
+export type WolfPiece = 'body' | 'head' | 'jaw' | 'stake' | `blade:${0 | 1}` | `${LegBone}:${WolfLeg}`;
 
 /** How it is cut: creeping up, its legs under it, and its mouth a little open. */
 export const huntingFrame: Frame = {
@@ -67,9 +68,26 @@ export const pieceJoints: { head: Vec3; jaw: Vec3 } = {
 };
 
 /** Where its eyes are, from the joint of its head. */
-export const huntingWolfEyes: readonly Vec3[] = cutWolfEyes(huntingFrame, slip).map((eye) =>
-    plus(eye, [-head.at[0], -head.at[1], -head.at[2]]),
-);
+export const huntingWolfEyes: readonly WolfEye[] = cutWolfEyes(huntingFrame, slip).map((eye) => eyeFrom(eye, head.at));
+
+/** The broken bough one of them leapt onto (`design/lurkingWolf.ts`): in at the breast, and splintered where it snapped off. */
+const stake = (): Stone[] => [
+    stoneOf('trunk', [
+        [-0.012, 0.64, 0.12],
+        [-0.03, 0.56, 0.5],
+        [0.034, 0.55, 0.5],
+        [0.004, 0.6, 0.5],
+        [-0.036, 0.43, 0.84],
+        [0.03, 0.42, 0.8],
+        [0.004, 0.5, 0.94],
+    ]),
+    stoneOf('trunk', [
+        [0.01, 0.52, 0.66],
+        [0.03, 0.5, 0.72],
+        [0.012, 0.48, 0.7],
+        [0.05, 0.42, 1.02],
+    ]),
+];
 
 /** The wolf in pieces, cut from `stone`, as plain data, so a worker can make it and hand it over. */
 export const drawHuntingWolf = (stone: BeastStone): BeastDraw[] => {
@@ -87,6 +105,7 @@ export const drawHuntingWolf = (stone: BeastStone): BeastDraw[] => {
             stone,
         ),
         ...([0, 1] as const).map((side) => draw(`blade:${side}`, [0, 0, 0], [blades[side]], stone)),
+        drawPiece('stake', stake(), 'deadwood'),
         draw('head', head.at, ofHead(skull.stones), stone),
         draw('head', head.at, ofHead(skull.teeth), 'bone'),
         draw('jaw', hinge, ofJaw(skull.stones), stone),

@@ -208,6 +208,7 @@ import { wedgedCarriageArchetypes } from './wedgedCarriage';
 import { winterArchetypes } from './winter';
 import { winterGardenArchetypes } from './winterGarden';
 import { winterWildArchetypes } from './winterWilds';
+import { wolfTunnelArchetypes } from './wolfTunnel';
 import { worksDepthArchetypes } from './worksDepths';
 import { worksHallArchetypes } from './worksHalls';
 import { worksRoomArchetypes } from './worksRooms';
@@ -457,6 +458,7 @@ export const archetypes = dressed({
     ...downsLandformArchetypes,
     ...bareHouseArchetypes,
     ...swampWildArchetypes,
+    ...wolfTunnelArchetypes,
     ...cutGroundArchetypes,
     ...lightSeamArchetypes,
     ...leftGroundArchetypes,

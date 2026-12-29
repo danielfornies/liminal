@@ -20,4 +20,5 @@ export const drawHuntingBeast = (stone: BeastStone): BeastDraw[] => {
 export const beastMaterials = (stone: BeastStone): readonly MaterialKey[] => [
     stone,
     isWreckPlate(stone) ? wreckPatches[stone] : 'bone',
+    ...(beastOf(stone) === 'wolf' ? (['deadwood'] as const) : []),
 ];

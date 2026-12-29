@@ -77,7 +77,7 @@ export const beasts: Record<Beast, BeastKind> = {
         climbs: 0.3,
         head: 0.6,
         leap: { stops: 1.4, height: 1.3 },
-        glow: 7,
+        glow: 1,
         wakes: { seen: 9, passed: 9, from: 5, to: 20 },
     },
     goat: {
@@ -189,8 +189,20 @@ export const huntConfig = {
      * again. Its snarl breaks off `silenced` seconds after it leapt.
      */
     caught: { leaps: 0.38, shuts: 0.12, dark: 1.5, opens: 1.8, silenced: 0.95 },
-    /** A wolf's eyes: how big they are, and the least they look from afar as a share of the distance. All eyes burn in `color`. */
-    eyes: { radius: 0.0105, least: 0.0011, color: 0xff1c10 },
+    /**
+     * All eyes burn in `color`, and a wolf's (`props/wolfEyes.ts`) each part in a colour of its own, `glow` as bright. From afar half an eye looks no less long than `least` as a share of the distance, though never `most`
+     * times as long as it is, or the two would run into one.
+     */
+    eyes: {
+        least: 0.0055,
+        most: 2.05,
+        color: 0xff0e06,
+        wolf: {
+            heart: { color: 0xff4a0c, glow: 1 },
+            embers: { color: 0xff0e06, glow: 0.36 },
+            rim: { color: 0xff0e06, glow: 0.1 },
+        },
+    },
 } as const;
 
 /**

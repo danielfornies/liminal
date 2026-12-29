@@ -58,8 +58,11 @@ export type UneaseState = {
     roofed: boolean;
     /** The stone wolves and the wrecks they have walked past that stand behind them, by key, nearest first (`StandingBeasts.ts`). */
     beastsBehind: readonly Pick<PassedBeast, 'key' | 'beast'>[];
-    /** The goat, where it has come near them of itself, or has them (`Stalker.ts`). */
-    stalked?: 'near' | 'caught';
+    /**
+     * The beast that has come near them of itself, or has them: the goat (`Stalker.ts`), or the wolf in the tunnel
+     * (`LurkingWolf.ts`).
+     */
+    stalked?: { by: Beast; how: 'near' | 'caught' };
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
     fleeing: number;
     /** Whether the dark is not to come of itself yet: it is first seen taking the statue (`design/takenByDark.ts`). */
@@ -247,14 +250,14 @@ export class Unease {
         this.nextAllowed = this.played + anyBetween(...uneaseConfig.cooldown);
     }
 
-    /** Has the goat be the moment: `near` once whatever plays is over, and at once where it has `caught` them. */
-    private beStalked(stalked: 'near' | 'caught'): void {
-        if (this.playing === 'goat' || (this.episode && stalked === 'near')) return;
+    /** Has a beast that comes of itself be the moment: `near` once whatever plays is over, and at once where it has `caught` them. */
+    private beStalked({ by, how }: NonNullable<UneaseState['stalked']>): void {
+        if (this.playing === by || (this.episode && how === 'near')) return;
 
         this.episode?.finish();
         this.reading = undefined;
-        this.episode = hunted(this.stage, 'goat');
-        this.last = 'goat';
+        this.episode = hunted(this.stage, by);
+        this.last = by;
         this.wary = 0;
         this.nextAllowed = this.played + anyBetween(...uneaseConfig.cooldown);
     }

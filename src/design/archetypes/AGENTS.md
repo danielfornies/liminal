@@ -127,6 +127,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     through it, the one dry place in the swamp with nothing on it, and a farmhouse gone down to its eaves with a light still in
     its gable. Reeds are drawn on two cards beside the water and on one behind that, since cards over cards are what they cost.
     They fold away from whoever leaves the lanes and wades in (`givesWay`), and close again behind them.
+  - Its end (`wolfTunnel.ts`): a bank of earth and roots from side to side, higher than anyone can climb, over a tunnel
+    to be crawled through that bends before any light comes down it, and skulls trodden into the ground before its mouth. Its weight is 0,
+    since a world holds it once and lays it itself (`../AGENTS.md` § The wolf in the tunnel). Its floor is level as far in as the wolf
+    lies, and from there runs up or down to where the land lies on the far side. `ChunkContext.lair` says where everything in it is.
   - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
     `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and

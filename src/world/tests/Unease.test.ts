@@ -489,11 +489,11 @@ describe('the beasts that hunt', () => {
         run(unease, 8);
         expect(unease.playing).toBe('hush');
         log.wolf = hunting(6);
-        unease.update(frame({ stalked: 'near' }));
+        unease.update(frame({ stalked: { by: 'goat', how: 'near' } }));
         expect(unease.playing).toBe('hush');
         log.wolf = { hunt: { ...huntBegun(), state: 'caught', seconds: leaps + shuts }, distance: 1 };
-        unease.update(frame({ stalked: 'caught' }));
-        expect(unease.update(frame({ stalked: 'caught' })).eyesOpen).toBe(0);
+        unease.update(frame({ stalked: { by: 'goat', how: 'caught' } }));
+        expect(unease.update(frame({ stalked: { by: 'goat', how: 'caught' } })).eyesOpen).toBe(0);
         expect(unease.playing).toBe('goat');
         log.wolf = undefined;
         unease.update(frame());

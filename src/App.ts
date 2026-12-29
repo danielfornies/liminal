@@ -39,6 +39,7 @@ import { placeOf } from './design/journey';
 import { knockConfig } from './design/knocking';
 import { leadingLightConfig } from './design/leadingLight';
 import { rememberStared } from './design/lookedAt';
+import { lurkingConfig } from './design/lurkingWolf';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
@@ -140,8 +141,9 @@ import { recordOf, typedKeys } from './shared/objects';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
+import { toPlan } from './shared/vectors';
 import { WorldClock } from './shared/WorldClock';
-import type { Beast } from './types/chunk';
+import type { Beast, Lair } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -193,6 +195,7 @@ import { LeadingLight } from './world/LeadingLight';
 import { LockPassage } from './world/LockPassage';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
+import { LurkingWolf } from './world/LurkingWolf';
 import { showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
 import { Playthrough, playthroughPace, type WalkPlace } from './world/Playthrough';
@@ -403,6 +406,7 @@ export class App {
             ...this.statueColliders(),
             ...this.pieceColliders(),
             ...(this.beastHunt?.colliders() ?? []),
+            ...(this.lurkingWolf?.colliders() ?? []),
         ],
     });
     /** Brings the player away from anywhere no way leads out of, every door of the world taken as open. */
@@ -487,6 +491,8 @@ export class App {
     private readonly standingBeasts: StandingBeasts;
     private readonly beastFigures: readonly BeastFigure[];
     private readonly beastHunt: BeastPack;
+    /** The wolf that waits in the tunnel out of the swamp. */
+    private readonly lurkingWolf: LurkingWolf;
     /** The wreck that last drew on the lamps round it: where, when and for how many seconds. */
     private draws: { at: Vec2; since: number; seconds: number } = { at: [0, 0], since: 0, seconds: 0 };
     /** The goat of hell, coming from far off, and the rooms a beast may drag the player back to. */
@@ -753,7 +759,8 @@ export class App {
         this.architect = this.createArchitect(root);
         this.glimpse = new Glimpse(this.scene);
         this.beastFigures = Array.from(
-            { length: packSize },
+            // One more than hunt together, for the wolf in the tunnel.
+            { length: packSize + 1 },
             () =>
                 new BeastFigure(
                     this.scene,
@@ -779,6 +786,7 @@ export class App {
             (index, place) => this.createBeastHunt(this.beastFigures[index], place),
             () => this.standingBeasts.behind,
         );
+        this.lurkingWolf = this.createLurkingWolf(this.beastFigures[packSize], passing ? {} : save);
         this.stalker = this.createStalker(options.unease === 'goat');
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
@@ -919,7 +927,7 @@ export class App {
                 glimpse: (variation) => this.placeGlimpse(variation),
                 glimpseLookedAt: () => this.glimpse.wasLookedAt,
                 hunt: (variation, key) => this.beastHunt.begin(variation, key, this.feet),
-                hunting: () => this.beastHunt.now,
+                hunting: () => this.lurkingWolf.now ?? this.beastHunt.now,
                 callOff: () => this.beastHunt.abandon(),
             },
             { counts, reactions: this.reactions, only },
@@ -975,6 +983,54 @@ export class App {
             doorBefore: (kind, at, towards) => this.doorBefore(kind, at, towards),
             dragOff: (kind) => this.dragOff(kind),
             over: (how, at) => this.stalker.over(how, at),
+        });
+    }
+
+    /** The wolf in the tunnel out of the swamp, that comes for whoever looks in. */
+    private createLurkingWolf(figure: BeastFigure, memory: { wolfSlain?: true }): LurkingWolf {
+        const { stone } = lurkingConfig;
+        return new LurkingWolf(
+            {
+                physics: this.physics,
+                figure: {
+                    prepare: () => figure.prepare(stone),
+                    show: () => figure.show(stone),
+                    hide: () => figure.hide(),
+                    pose: ({ standing, pose, burning, lids }) =>
+                        figure.pose(standing, pose, { burning, lids, isSeen: true, eye: this.camera.position }),
+                },
+                couldBeSeen: (standing) => this.couldBeSeen(standing),
+                growl: (from) => {
+                    if (!from) {
+                        this.audio.growl(undefined);
+                        return;
+                    }
+                    const at: Vec2 = [from.feet[0], from.feet[2]];
+                    const metres = this.metresTo(at);
+                    const carried = { at: this.heardOff(at, metres), metres, far: farness(metres) };
+                    this.audio.growl({ ...from, kind: 'wolf', slowing: 0, at: this.placeSound(at), carried });
+                },
+                maul: ([x, , z], seconds) => this.audio.maul('wolf', this.placeSound([x, z]), seconds),
+                slain: (lair) => this.comeRoundBeside(lair),
+            },
+            memory,
+        );
+    }
+
+    /** In the dark the wolf dies on a broken bough, and the player comes round on the ground beside it, looking at it. */
+    private comeRoundBeside({ wakes, dead }: Lair): void {
+        const { dark, hurts } = lurkingConfig.after;
+        const { feet } = dead;
+        const yaw = yawToward([feet[0] - wakes[0], feet[2] - wakes[2]]);
+        this.repose = undefined;
+        this.lastFooting = undefined;
+        this.player.teleport(wakes, yaw);
+        this.player.stamina.hurt(hurts);
+        this.audio.cry('wolf', 'falls', { ...this.placeSound([feet[0], feet[2]]), level: 1 }, 0);
+        this.playScene(comingRound(wakes, yaw, dark), ({ yaw: looks, pitch }) => {
+            this.player.teleport(wakes, looks, pitch);
+            this.eyes.opennessAfterBlow = 1;
+            this.save();
         });
     }
 
@@ -3134,6 +3190,7 @@ export class App {
             eyeHeight: this.camera.position.y - this.player.position.y,
             speed: Math.hypot(...velocity),
         });
+        this.watchTunnel(deltaSeconds, position);
         const { eyesOpen: eyesBefore } = this.uneaseEffects;
         const roofed = zones[record.zone].enclosure === 'indoor' && this.atmosphere.open < 0.3;
         this.uneaseEffects = this.unease.update({
@@ -3169,12 +3226,38 @@ export class App {
         this.glimpse.update(deltaSeconds, this.camera);
     }
 
-    /** Whether the goat is near enough to be all that is going on, or has them. */
-    private stalkedNow(): 'near' | 'caught' | undefined {
-        const { now } = this.beastHunt;
-        if (!now || !isFromAfar(now.kind)) return undefined;
-        if (now.hunt.state === 'caught') return 'caught';
-        return now.distance <= huntConfig.heard ? 'near' : undefined;
+    /** The beast that has come of itself and is near enough to be all that is going on, or has them. */
+    private stalkedNow(): { by: Beast; how: 'near' | 'caught' } | undefined {
+        const lurking = this.lurkingWolf.now;
+        const now = lurking ? { ...lurking, kind: 'wolf' as const } : this.beastHunt.now;
+        if (!now || (!lurking && !isFromAfar(now.kind))) return undefined;
+        if (now.hunt.state === 'caught') return { by: now.kind, how: 'caught' };
+        return now.distance <= huntConfig.heard ? { by: now.kind, how: 'near' } : undefined;
+    }
+
+    /** Has the wolf in the nearest tunnel see who looks in, and that tunnel keep its dark. */
+    private watchTunnel(deltaSeconds: number, position: Vec2): void {
+        const found = this.streamer
+            .around(position, 2)
+            .flatMap(({ lair, coordinates }) => (lair ? [{ key: chunkKey(coordinates), lair }] : []))
+            .sort((one, other) => this.metresTo(toPlan(one.lair.mouth)) - this.metresTo(toPlan(other.lair.mouth)))[0];
+        const { x, y, z } = this.camera.position;
+        const [ahead, up] = [Math.cos(this.camera.rotation.x), Math.sin(this.camera.rotation.x)];
+        const { y: yaw } = this.camera.rotation;
+        this.lurkingWolf.update(found, {
+            deltaSeconds: this.outInTheDream ? deltaSeconds : 0,
+            feet: this.feet,
+            eyeHeight: y - this.player.position.y,
+            look: { eye: [x, y, z], along: [-Math.sin(yaw) * ahead, up, -Math.cos(yaw) * ahead] },
+        });
+        const { u_lairDark: dark, u_lairReach: reach } = this.shared;
+        reach.value.w = found ? 1 : 0;
+        if (!found) return;
+
+        const { middle, outward, across, along, top, rise } = found.lair.dark;
+        dark.value.set(...middle, ...outward);
+        reach.value.set(across, along, top + rise * along, 1);
+        this.shared.u_lairRise.value = rise;
     }
 
     /** Lets the dark take the statue down a hall, and shows what that does to the picture. */

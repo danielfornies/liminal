@@ -51,6 +51,13 @@ const voices: Record<Beast, Voice> = {
     /** Dogs, slowed until they are something bigger. */
     wolf: {
         keeps: { layers: [{ id: 'growl-wolf', rate: [0.5, 0.78] }], level: [0.1, 1.5], nearing: 1 },
+        cries: {
+            // A bough breaking under the weight of it, and the last of its breath.
+            falls: [
+                { id: 'crack-branches', rate: 0.55, level: 1.6 },
+                { id: 'snarl-wolf', rate: 0.42, level: 0.7 },
+            ],
+        },
         leaps: [
             { id: 'attack-wolf', rate: 0.82, level: 1.25 },
             { id: 'snarl-wolf', rate: 0.68, level: 1.1 },

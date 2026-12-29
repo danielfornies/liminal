@@ -28,8 +28,11 @@ import { clearanceFrom, type Keepout } from './rock';
  * chunks either side of a border raise the same rock and each draws its own half.
  */
 
-/** A way under the rock: `half` metres either side of `points` at the ground, `roof` high over its middle. */
-export type Tunnel = { points: readonly Vec2[]; half: number; roof: number };
+/**
+ * A way under the rock: `half` metres either side of `points` at the ground, `roof` high over its middle. A `low` one is
+ * passed crouched: it stops only whoever stands upright.
+ */
+export type Tunnel = { points: readonly Vec2[]; half: number; roof: number; low?: true };
 
 /** A stack of rock of its own, `radius` round at the ground. */
 export type Stack = { center: Vec2; radius: number; height: number };
@@ -46,9 +49,17 @@ export type CragMass = {
     joins?: (neighbor: ChunkRecord) => boolean;
     /** Where the way crosses a joined side, `along` it, and how far the rock stands back either side. */
     crossing?: (side: Side) => number;
+    /** The sides the rock runs right up against, broken off before an open one, so that nobody gets by behind it. */
+    against?: readonly Side[];
 };
 
-export type CragOptions = { mass?: CragMass; tunnels?: readonly Tunnel[]; stacks?: readonly Stack[] };
+export type CragOptions = {
+    mass?: CragMass;
+    tunnels?: readonly Tunnel[];
+    stacks?: readonly Stack[];
+    /** How many cells of the lattice the rock is meshed on lie across the chunk, where the usual number is too coarse for it. */
+    across?: number;
+};
 
 /** The rock raised in a chunk, for whatever stands on it. */
 export type Crags = {
@@ -312,10 +323,11 @@ const ridgeFade = 1.9;
  * is filled alike, both sides close in on the way crossing between them, as the edge alone says, and at a corner
  * they leave rock only where all four rooms round it are.
  */
-const seamsOf = ({ joins, crossing }: CragMass, info: ChunkInfo, edges: readonly NearEdge[]): Seam[] => {
+const seamsOf = ({ joins, crossing, against = [] }: CragMass, info: ChunkInfo, edges: readonly NearEdge[]): Seam[] => {
     const filledAt = (corner: Vec2): boolean =>
         edges.filter((edge) => touches(edge, corner)).every(({ between }) => between.every((room) => joins?.(room)));
-    return sides.map((side): Seam => {
+    const ending = sides.filter((side) => !against.includes(side));
+    return ending.map((side): Seam => {
         const { shape, neighbor } = info.edges[side];
         const runsOn = shape.kind === 'open' && joins?.(neighbor) ? crossing?.(side) : undefined;
         const [start, end] = sideEnds[side].map((corner) => (filledAt(corner) ? filled : gone));
@@ -462,6 +474,7 @@ const rockField = (
     columns: Columns,
     { count, cell }: { count: number; cell: number },
     capped: readonly Side[],
+    broken: readonly Side[],
 ): Field => {
     const [ox, oz] = context.origin;
     const { elevation, worldSeed } = context.info;
@@ -503,7 +516,9 @@ const rockField = (
         }
         for (const side of capped) {
             const inset = side === 'n' ? z : side === 's' ? size - z : side === 'w' ? x : size - x;
-            solid = Math.max(solid, cap - inset);
+            // Broken off, its face is as rough as any other.
+            const back = broken.includes(side) ? 0.45 + 0.9 * coarse + 0.45 * middle + splitAt(wx, wy, wz) : 0;
+            solid = Math.max(solid, cap + Math.max(0, back) - inset);
         }
         return solid * caution;
     };
@@ -599,16 +614,33 @@ const besideCell: readonly Vec2[] = [
     [-1, 1],
 ];
 
+/** How high over the ground the roof of a low tunnel stops a body: over the head of one crouched, under that of one upright. */
+const lowHeadroom = worldConfig.crouch.bodyHeight + 0.1;
+
+/** How far round a cell of a low tunnel the ground is looked at for how high its roof must hang, in metres. */
+const lowBeside = 0.35;
+
+/** How coarsely the heights of the boxes over a low tunnel are rounded up, in metres, so that those alike are joined. */
+const lowStep = 0.05;
+
 /** Stops bodies wherever the rock stands at their height, and keeps things off the ground there. */
-const stopAtCrags = (context: ChunkContext, field: Field, { foot, ground }: Survey) => {
+const stopAtCrags = (
+    context: ChunkContext,
+    field: Field,
+    { foot, ground }: Survey,
+    lowTunnels: readonly Tunnel[] = [],
+) => {
     const step = 0.25;
     const count = Math.round(size / step);
-    const blocksAt = ([x, z]: Vec2): boolean => {
+    const standsAt = ([x, z]: Vec2, heights: readonly number[]): boolean => {
         if (foot(x, z) > overhang) return false;
 
         const floor = ground(x, z);
-        return [0.25, 0.8, 1.3, 1.75].some((up) => field(x, floor + up, z) < 0.03);
+        return heights.some((up) => field(x, floor + up, z) < 0.03);
     };
+    const isLow = ([x, z]: Vec2) => lowTunnels.some(({ points, half }) => distanceToPath(points, x, z) < half);
+    const blocksAt = (point: Vec2): boolean =>
+        standsAt(point, isLow(point) ? [0.25, 0.7, lowHeadroom - 0.06] : [0.25, 0.8, 1.3, 1.75]);
     const middleOf = (index: number): Vec2 => [
         ((index % count) + 0.5) * step,
         (Math.floor(index / count) + 0.5) * step,
@@ -632,8 +664,39 @@ const stopAtCrags = (context: ChunkContext, field: Field, { foot, ground }: Surv
         context.addBoxCollider(rect);
         context.placement.reserve(rect);
     }
+    if (lowTunnels.length) roofLow(context, runsOf, (index) => !solid[index] && isLow(middleOf(index)), middleOf);
     blockSun(context, runsOf(heart));
     return blocksAt;
+};
+
+/** Stops whoever stands upright in the cells of a low tunnel, and keeps things off the ground there. */
+const roofLow = (
+    context: ChunkContext,
+    runsOf: (cells: readonly boolean[]) => Rect[],
+    isUnder: (index: number) => boolean,
+    middleOf: (index: number) => Vec2,
+): void => {
+    const count = Math.round(size / 0.25);
+    // On a slope a body's head comes under what hangs over the ground further down.
+    const highestBy = ([x, z]: Vec2) =>
+        Math.max(
+            ...[0, 0.5, 1].flatMap((share) =>
+                besideCell.map(([dx, dz]) =>
+                    context.groundHeight([x + dx * lowBeside * share, z + dz * lowBeside * share]),
+                ),
+            ),
+        );
+    const roofs = Array.from({ length: count * count }, (_, index) =>
+        isUnder(index) ? Math.ceil((highestBy(middleOf(index)) + lowHeadroom) / lowStep) * lowStep : undefined,
+    );
+    for (const bottom of new Set(roofs)) {
+        if (bottom === undefined) continue;
+
+        for (const rect of runsOf(roofs.map((roof) => roof === bottom))) {
+            context.addBoxCollider(rect, { bottom });
+            context.placement.reserve(rect);
+        }
+    }
 };
 
 /** How high over the ground the boxes in the heart of the rock reach. */
@@ -675,15 +738,21 @@ export const raiseCrags = (context: ChunkContext, options: CragOptions = {}): Cr
     if (!ridges.length && !options.mass && !options.stacks?.length)
         return { blocksAt: () => false, topAt: () => undefined, roofAt: () => undefined };
 
-    const across = Math.max(16, Math.round(36 * Math.min(1, mesh.detail)));
+    const across = Math.max(16, Math.round((options.across ?? 36) * Math.min(1, mesh.detail)));
     const cell = size / across;
     const grid = { count: across + 4, cell };
     const capped = sides.filter((side) => !standsInCrags(info.edges[side].neighbor));
     const seams = options.mass ? seamsOf(options.mass, info, edges) : [];
     const columns = sampleColumns(context, grid, ridges, tunnels, options, seams);
-    const field = rockField(context, columns, grid, capped);
+    const broken = (options.mass?.against ?? []).filter((side) => info.edges[side].shape.kind === 'open');
+    const field = rockField(context, columns, grid, capped, broken);
     drawRock(context, field, { across, cell, highest: Math.max(...columns.crown) + 2 }, capped);
-    const blocksAt = stopAtCrags(context, field, surveyOf(columns, grid));
+    const blocksAt = stopAtCrags(
+        context,
+        field,
+        surveyOf(columns, grid),
+        tunnels.filter(({ low }) => low),
+    );
     const search = ([x, z]: Vec2, from: number, step: number, until: (inside: boolean) => boolean, limit: number) => {
         for (let y = from; Math.abs(y - from) < limit; y += step) if (until(field(x, y, z) < 0)) return y;
         return undefined;

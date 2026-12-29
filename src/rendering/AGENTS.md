@@ -39,7 +39,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
-| `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
+| `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the wolf's creeping, down on its belly or dead on its side, the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
 | `StatueEyes.ts` | The two points of light where the statue's eyes would be, and how brightly it is lit: by its place, and by each lamp near it as it burns now |
 | `DoorwayLight.ts` | The light of the dream falling through the open door of a hallway of home |
 | `TiredLamp.ts` | The one lamp turned down near the bench where the statue keeps a place, and how it comes on again |
@@ -723,6 +723,9 @@ and showers come and go with it:
   are none.
 - **Shelter**: in a refuge `u_shelteredReach` keeps the haze off for the few metres round the eye, so a cabin is clear
   inside and the weather stands at its windows (`world/Shelter.ts`).
+- **The wolf's tunnel** (`Lair`) keeps a dark of its own under the open sky: a box round it in which every surface and all the haze
+  go black but for what `shinesInTheDark` (`leftInLair` in `materials/nodes/followingDark.ts`). The haze also stands off a few metres from
+  its mouth (`clearedByLair`), or nobody would see the hole in the swamp's fog. Only the nearest tunnel has them.
 - **Cover**: rain, snow and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a

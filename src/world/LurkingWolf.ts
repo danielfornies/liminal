@@ -1,0 +1,261 @@
+import { goneAfter, type Hunt, huntBegun, huntConfig } from '../design/huntingBeasts';
+import { fromMouth, type Look, lidsOpen, looksIn, lurkingConfig } from '../design/lurkingWolf';
+import type { BeastStanding } from '../rendering/BeastFigure';
+import type { BeastPose } from '../rendering/beastPose';
+import { groundDistance } from '../shared/geometry';
+import { clamp, dampFactor, lerp, turnTo } from '../shared/math';
+import type { Lair } from '../types/chunk';
+import type { Vec2, Vec3 } from '../types/geometry';
+import type { Collider } from '../types/world';
+import { leapAt, nearnessOf } from './BeastHunt';
+import type { WorldPhysics } from './WorldPhysics';
+
+/** How the wolf is drawn now: how it stands, how brightly its eyes burn and how far their lids are open. */
+export type LurkingLook = { standing: BeastStanding; pose: BeastPose; burning: number; lids: number };
+
+export type LurkingHooks = {
+    physics: Pick<WorldPhysics, 'floorAt' | 'resolveCircle'>;
+    figure: {
+        /** Gets it ready to stand, a little more each time it is asked, and says whether it is. */
+        prepare: () => boolean;
+        show: () => void;
+        hide: () => void;
+        pose: (look: LurkingLook) => void;
+    };
+    /** Whether any of it, standing there, might be seen now. */
+    couldBeSeen: (standing: BeastStanding) => boolean;
+    /** Growls from where it is, `effort` from 0 still to 1 at its fastest; without it, it is silent. */
+    growl: (from: { feet: Vec3; effort: number; nearness: number } | undefined) => void;
+    /** It has the player: its snarl, broken off after `seconds`. */
+    maul: (at: Vec3, seconds: number) => void;
+    /** In the dark, it is dead, and the player lies beside it. */
+    slain: (lair: Lair) => void;
+};
+
+/** What the player does this frame. */
+export type LurkedFor = {
+    deltaSeconds: number;
+    feet: Vec3;
+    eyeHeight: number;
+    look: Look;
+};
+
+/** Where it has come to: lying in the dark, looking out of it, coming, at their throat, or dead. */
+type Phase =
+    | { kind: 'waits' }
+    | { kind: 'wakes'; seconds: number }
+    | { kind: 'comes'; nearest: number; heldFor: number }
+    | { kind: 'caught' }
+    | { kind: 'dead' };
+
+type Wolf = BeastStanding & { kind: 'wolf'; key: string; lair: Lair; hunt: Hunt; pose: BeastPose; phase: Phase };
+
+/** How it lies dead: on its side, its legs drawn up and its jaws open. */
+const deadPose: BeastPose = {
+    walked: 0.2,
+    headYaw: 0.35,
+    headPitch: -0.3,
+    gape: 0.5,
+    leap: 0,
+    rear: 0,
+    low: 0.55,
+    bend: 0,
+};
+
+/** How it lies waiting, its head on its paws. */
+const lyingPose: BeastPose = { ...deadPose, walked: 0, headYaw: 0, headPitch: 0, gape: 0.04, low: 1 };
+
+const facingOut = ({ outward }: Lair): number => Math.atan2(outward[0], outward[1]);
+
+/** The wolf in the tunnel at the end of the swamp (`design/lurkingWolf.ts`). */
+export class LurkingWolf {
+    private wolf?: Wolf;
+    /** Metres from it to the player. */
+    private distance = Number.POSITIVE_INFINITY;
+
+    /** @param memory Whether it is dead in this world, set once it is. */
+    constructor(
+        private readonly hooks: LurkingHooks,
+        private readonly memory: { wolfSlain?: true },
+    ) {}
+
+    /** The hunt as it goes, and how far off it is, while it comes for the player or has them. */
+    get now(): { hunt: Hunt; distance: number } | undefined {
+        const { wolf } = this;
+        return wolf && (wolf.phase.kind === 'comes' || wolf.phase.kind === 'caught')
+            ? { hunt: wolf.hunt, distance: this.distance }
+            : undefined;
+    }
+
+    /** Dead, it lies in the way. */
+    colliders(): Collider[] {
+        const { wolf } = this;
+        if (wolf?.phase.kind !== 'dead') return [];
+
+        const [x, bottom, z] = wolf.feet;
+        const [ahead, across] = [Math.sin(wolf.turn) * 0.35, Math.cos(wolf.turn) * 0.35];
+        return [-1, 1].map((end) => ({
+            shape: 'circle',
+            center: [x + ahead * end, z + across * end],
+            radius: 0.24,
+            bottom,
+            top: bottom + 0.6,
+        }));
+    }
+
+    /** @param found The tunnel nearest the player that stands built, by the key of its room. */
+    update(found: { key: string; lair: Lair } | undefined, player: LurkedFor): void {
+        const { figure, growl } = this.hooks;
+        if (!found) {
+            if (this.wolf) {
+                figure.hide();
+                growl(undefined);
+            }
+            this.wolf = undefined;
+            return;
+        }
+        if (this.wolf?.key !== found.key) {
+            if (!figure.prepare()) return;
+
+            this.wolf = this.laidIn(found.key, found.lair);
+            figure.show();
+        }
+        const { wolf } = this;
+        if (!wolf) return;
+
+        this.distance = groundDistance(wolf.feet, player.feet);
+        if (player.deltaSeconds > 0) this.advance(wolf, player);
+        // By now it may lie elsewhere.
+        this.show(this.wolf);
+    }
+
+    /** The wolf as it is found in `lair`: lying there, or dead before it. */
+    private laidIn(key: string, lair: Lair): Wolf {
+        const { wolfSlain } = this.memory;
+        const own = { kind: 'wolf', key, lair, hunt: huntBegun(), tilt: 0 } as const;
+        return wolfSlain
+            ? { ...own, ...lair.dead, roll: 1, pose: deadPose, phase: { kind: 'dead' } }
+            : { ...own, feet: lair.lies, turn: facingOut(lair), pose: lyingPose, phase: { kind: 'waits' } };
+    }
+
+    private advance(wolf: Wolf, player: LurkedFor): void {
+        const { phase, lair } = wolf;
+        const { wakes, looksIn: looked } = lurkingConfig;
+        if (phase.kind === 'waits') {
+            if (this.distance < looked.near || looksIn(lair, player.look)) wolf.phase = { kind: 'wakes', seconds: 0 };
+        } else if (phase.kind === 'wakes') {
+            phase.seconds += player.deltaSeconds;
+            // Low and slow to begin with: it is only looking.
+            this.growl(wolf, 0.35 * clamp((phase.seconds - wakes.opens) / wakes.looks, 0, 1));
+            this.watch(wolf, player);
+            if (phase.seconds > wakes.opens + wakes.looks || this.distance < looked.near)
+                wolf.phase = { kind: 'comes', nearest: this.distance, heldFor: 0 };
+        } else if (phase.kind === 'comes') this.come(wolf, phase, player);
+        else if (phase.kind === 'caught') this.fall(wolf, player);
+    }
+
+    /** Turns its head to the player, as far as it goes. */
+    private watch(wolf: Wolf, { deltaSeconds, feet, eyeHeight }: LurkedFor): void {
+        const { pose } = wolf;
+        const [dx, dz] = [feet[0] - wolf.feet[0], feet[2] - wolf.feet[2]];
+        const up = Math.atan2(
+            feet[1] + eyeHeight - (wolf.feet[1] + lurkingConfig.eyes.up),
+            Math.max(this.distance, 0.8),
+        );
+        const ease = dampFactor(6, deltaSeconds);
+        wolf.pose = {
+            ...pose,
+            headYaw: lerp(pose.headYaw, clamp(turnTo(wolf.turn, Math.atan2(dx, dz)), -0.6, 0.6), ease),
+            headPitch: lerp(pose.headPitch, clamp(-up * 0.8, -0.6, 0.3), ease),
+            gape: lerp(pose.gape, 0.12 + 0.45 * nearnessOf(this.distance), ease),
+        };
+    }
+
+    /** Crawls out of its hole after the player, and runs them down. */
+    private come(wolf: Wolf, phase: Extract<Phase, { kind: 'comes' }>, player: LurkedFor): void {
+        const { comes, reach, lost, patience } = lurkingConfig;
+        const { deltaSeconds, feet } = player;
+        const { out, aside } = fromMouth(wolf.lair, wolf.feet);
+        const isOut = out > comes.rises.from;
+        const speed = Math.min(
+            wolf.hunt.speed + comes.gathers * deltaSeconds,
+            lerp(comes.running, comes.crawling, wolf.pose.low),
+        );
+        wolf.hunt = { ...wolf.hunt, speed, seconds: wolf.hunt.seconds + deltaSeconds };
+        const low = clamp(wolf.pose.low + ((isOut ? -1 : 1) * deltaSeconds) / comes.rises.seconds, 0, 1);
+        this.step(wolf, this.heading(wolf, feet, { out, aside }), speed * deltaSeconds, deltaSeconds);
+        wolf.pose = { ...wolf.pose, low, walked: wolf.pose.walked + speed * deltaSeconds };
+        this.watch(wolf, player);
+        this.growl(wolf, clamp(0.55 + speed / comes.running, 0, 1));
+
+        this.distance = groundDistance(wolf.feet, feet);
+        if (this.distance <= reach && Math.abs(wolf.feet[1] - feet[1]) < 1.2) {
+            wolf.hunt = { ...wolf.hunt, state: 'caught', seconds: 0 };
+            wolf.phase = { kind: 'caught' };
+            this.hooks.maul(wolf.feet, huntConfig.caught.silenced);
+            this.hooks.growl(undefined);
+            return;
+        }
+        const isNearer = this.distance < phase.nearest - 0.1;
+        if (isNearer) phase.nearest = this.distance;
+        phase.heldFor = isNearer ? 0 : phase.heldFor + deltaSeconds;
+        const isLost = groundDistance(wolf.lair.mouth, feet) > lost || phase.heldFor > patience;
+        if (!isLost || this.hooks.couldBeSeen(wolf)) return;
+
+        this.hooks.growl(undefined);
+        this.wolf = this.laidIn(wolf.key, wolf.lair);
+    }
+
+    /** Where it makes for next: straight for the player once out of its hole or in line with them, or else for the mouth. */
+    private heading({ lair, feet }: Wolf, player: Vec3, at: ReturnType<typeof fromMouth>): Vec2 {
+        const theirs = fromMouth(lair, player);
+        const { mouth, outward, half } = lair;
+        if (at.out > 0.4 || (Math.abs(theirs.aside) < half && theirs.out > at.out)) return [player[0], player[2]];
+        // They have crept in behind it.
+        if (theirs.out < at.out && this.distance < 3) return [player[0], player[2]];
+
+        const next = Math.min(0.9, at.out + 1);
+        const floor: Vec2 = [mouth[0] + outward[0] * next, mouth[2] + outward[1] * next];
+        return groundDistance(feet, [floor[0], 0, floor[1]]) < 0.05 ? [player[0], player[2]] : floor;
+    }
+
+    /** Takes it `metres` towards a point over the ground, round what stands there. */
+    private step(wolf: Wolf, [toX, toZ]: Vec2, metres: number, deltaSeconds: number): void {
+        const { physics } = this.hooks;
+        const { radius, height } = lurkingConfig.body;
+        const [x, y, z] = wolf.feet;
+        const [dx, dz] = [toX - x, toZ - z];
+        const length = Math.max(Math.hypot(dx, dz), 1e-6);
+        const share = Math.min(metres, length) / length;
+        const [nextX, nextZ] = physics.resolveCircle([x + dx * share, z + dz * share], radius, y, height);
+        const under = physics.floorAt([nextX, nextZ], y).height;
+        wolf.feet = [nextX, lerp(y, under, dampFactor(10, deltaSeconds)), nextZ];
+        wolf.turn += clamp(turnTo(wolf.turn, Math.atan2(dx, dz)), -4.5 * deltaSeconds, 4.5 * deltaSeconds);
+        const [ahead, across] = [Math.sin(wolf.turn) * 0.45, Math.cos(wolf.turn) * 0.45];
+        const fore = physics.floorAt([nextX + ahead, nextZ + across], under).height;
+        const hind = physics.floorAt([nextX - ahead, nextZ - across], under).height;
+        const slope = Math.atan2(clamp(hind - fore, -0.6, 0.6), 0.9);
+        wolf.tilt = lerp(wolf.tilt, slope, dampFactor(8, deltaSeconds));
+    }
+
+    /** Leaps, and in the dark that follows it is dead. */
+    private fall(wolf: Wolf, player: LurkedFor): void {
+        wolf.hunt = { ...wolf.hunt, seconds: wolf.hunt.seconds + player.deltaSeconds };
+        leapAt(wolf, player);
+        if (wolf.hunt.seconds < goneAfter) return;
+
+        this.memory.wolfSlain = true;
+        this.wolf = this.laidIn(wolf.key, wolf.lair);
+        this.hooks.slain(wolf.lair);
+    }
+
+    private growl({ feet }: Wolf, effort: number): void {
+        this.hooks.growl({ feet, effort, nearness: nearnessOf(this.distance) });
+    }
+
+    private show({ phase, pose, feet, turn, tilt, roll }: Wolf): void {
+        const isLit = phase.kind === 'comes' || phase.kind === 'caught';
+        const lids = isLit ? 1 : phase.kind === 'wakes' ? lidsOpen(phase.seconds) : 0;
+        this.hooks.figure.pose({ standing: { feet, turn, tilt, roll }, pose, burning: lids > 0 ? 1 : 0, lids });
+    }
+}

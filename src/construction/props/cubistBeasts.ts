@@ -2,11 +2,12 @@ import { Euler, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { lerp3, plus, times } from '../../shared/vectors';
+import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { bar } from './dreamer/frames';
 import { meshStones, type Part, type Plane, type Stone, slipped, stoneOf } from './dreamer/stone';
+import { drawWolfEye, type WolfEye } from './wolfEyes';
 
 /**
  * Beasts cut from the same hard stones as the statue of the dreamer (`dreamer/stone.ts`): wolves all blades and
@@ -152,7 +153,13 @@ const sides = [-1, 1] as const;
 export const jawHinge: Vec3 = [0, -0.035, -0.02];
 
 /** A wolf's head: its stones and teeth, those of them in its lower `jaw`, and where its eyes are. */
-type WolfHead = { stones: Stone[]; teeth: Stone[]; jaw: ReadonlySet<Stone>; eyes: [Vec3, Vec3] };
+type WolfHead = { stones: Stone[]; teeth: Stone[]; jaw: ReadonlySet<Stone>; eyes: [WolfEye, WolfEye] };
+
+/** Where the eye on a wolf's right is in the head's own frame, under the brow, and the way it looks: ahead, a little out and up. */
+const eyeSet = { at: [0.05, 0.036, 0.097] as Vec3, facing: [0.5, 0.16, 1] as Vec3 };
+
+/** `vector` as it is on one `side` of the head or the other. */
+const scaled = ([x, y, z]: Vec3, side: -1 | 1): Vec3 => [x * side, y, z];
 
 /** A wolf's head: a long wedge under two brows that meet in a scowl, ears like blades, jaws of splinters. */
 export const wolfHead = (head: HeadTurn, gape: number): WolfHead => {
@@ -236,7 +243,13 @@ export const wolfHead = (head: HeadTurn, gape: number): WolfHead => {
                       ofJaw(spike(jaw, side, z - 0.02, 0.022 + index * 0.006, -0.044, 0.022, 0.011)),
                   ]),
               ]);
-    return { stones, teeth, jaw: inJaw, eyes: [at(-0.05, 0.04, 0.088), at(0.05, 0.04, 0.088)] };
+    const eye = (side: -1 | 1): WolfEye => {
+        const [middle, facing] = [scaled(eyeSet.at, side), unit(scaled(eyeSet.facing, side))];
+        const toTemple = unit(cross(times([0, 1, 0], side), facing));
+        const turned = (way: Vec3): Vec3 => minus(at(...plus(middle, way)), at(...middle));
+        return { at: at(...middle), facing: turned(facing), toTemple: turned(toTemple) };
+    };
+    return { stones, teeth, jaw: inJaw, eyes: [eye(-1), eye(1)] };
 };
 
 /** The two joints a dog's leg bends at between `root` and `foot`, and where it meets the paw. */
@@ -424,10 +437,10 @@ export const cutApart = (stones: readonly Stone[], { hips, withers, head }: Fram
 export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; eyes?: 'red'; material?: MaterialKey };
 
 /** Both eyes of a cut wolf in `frame`, come `slip` apart: the half of the face that has slid takes its eye with it. */
-export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [Vec3, Vec3] => {
+export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [WolfEye, WolfEye] => {
     const [still, slid] = wolfHead(head, gape).eyes;
     const far = slipReach[slip];
-    return [still, plus(slid, [0, far * 0.42, far * -0.5])];
+    return [still, { ...slid, at: plus(slid.at, [0, far * 0.42, far * -0.5]) }];
 };
 
 /** A cut wolf at life size, its feet at the origin, facing +z. */
@@ -444,7 +457,7 @@ export const drawCutWolf = (mesh: MeshBatcher, { pose, slip = 0, eyes, material 
         );
     if (!eyes) return;
 
-    for (const eye of cutWolfEyes(frame, slip)) mesh.sphere('emberEye', eye, 0.0095, 6);
+    for (const eye of cutWolfEyes(frame, slip)) drawWolfEye(mesh, eye);
 };
 
 /** How a cut stag lies or stands: brought down on its side, or stopped with its head up, having heard something. */

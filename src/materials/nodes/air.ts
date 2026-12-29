@@ -29,7 +29,7 @@ import { channels, gpuChannel, particleChannels } from '../../rendering/atmosphe
 import { lightFieldConfig } from '../../rendering/lightField/bake';
 import { fogLyingAt, groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rendering/weather/weatherAir';
 import type { SharedUniforms } from '../sharedUniforms';
-import { leftByDark } from './followingDark';
+import { clearedByLair, leftByDark, leftInLair } from './followingDark';
 import { namedLoop } from './namedLoop';
 import { seaOver, throughSea, underSeaOr } from './sea';
 import { throughSmog } from './smog';
@@ -181,7 +181,7 @@ export const applyAtmosphericFog = (
     position: Node<'vec3'>,
     { shinesInTheDark = false, fromSea = true }: { shinesInTheDark?: boolean; fromSea?: boolean } = {},
 ): Node<'vec3'> => {
-    const left = () => (shinesInTheDark ? 1 : leftByDark(shared, position.xz));
+    const left = () => (shinesInTheDark ? 1 : leftByDark(shared, position.xz).mul(leftInLair(shared, position)));
     const dry = () => throughAir(shared, color, position, left());
     if (!fromSea) return dry();
 
@@ -234,7 +234,7 @@ export const hazeOver = (
         mist.assign(groundMistAt(shared, point, open, lies));
     });
     const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
-    const density = fog.a.mul(thinning).add(mist);
+    const density = fog.a.mul(thinning).add(mist).mul(clearedByLair(shared, point));
     // In a cabin the haze begins outside its walls: only what of this stretch lies past them has any in it.
     const past = clamp(to.sub(shared.u_shelteredReach), 0, to.sub(from));
     opticalDepth.addAssign(density.mul(past));
@@ -244,7 +244,11 @@ export const hazeOver = (
     const lit = mix(hazeLight(field, beyond), 1, shared.u_weatherGlow.mul(open));
     const lamps = lampsInMist(shared, field.rgb, open).mul(beyond.oneMinus());
     scattered.addAssign(
-        transmittance.sub(remaining).mul(fog.rgb.mul(lit).add(lamps)).mul(leftByDark(shared, point.xz)),
+        transmittance
+            .sub(remaining)
+            .mul(fog.rgb.mul(lit).add(lamps))
+            .mul(leftByDark(shared, point.xz))
+            .mul(leftInLair(shared, point)),
     );
     transmittance.assign(remaining);
 };

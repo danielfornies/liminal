@@ -26,7 +26,7 @@ import { layTrails, nearMiddle } from './recipes';
  */
 
 /** Trees standing apart in the mud, each leaning its own way, as many as there is room for up to `count`. */
-const standTrees = (context: ChunkContext, count: number, height: Vec2, spacing = 1): void => {
+export const standTrees = (context: ChunkContext, count: number, height: Vec2, spacing = 1): void => {
     const { random } = context;
     for (let tree = 0; tree < count; tree++) {
         const tall = random.range(...height);

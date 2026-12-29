@@ -166,8 +166,10 @@ export const winterMaterials = {
     snowShade: { ...plain('#8fa3bd', 0.9), snow: 'never' },
     hotSpringWater: { kind: 'water', color: '#3f9c98', clarity: 0.55 },
     charBlack: plain('#17140f', 0.97),
-    /** The eyes of a wolf cut from stone, small and red, as a coal shows through ash. */
-    emberEye: glow('#ff1c10', 7),
+    /** The eyes of a wolf cut from stone (`props/wolfEyes.ts`), from the hot heart of them out to their rims, as a coal shows through ash. */
+    emberHeart: glow('#ff4a0c', 1.7),
+    emberEye: glow('#ff0e06', 0.6),
+    emberRim: glow('#ff0e06', 0.18),
     crowBlack: plain('#0d0e12', 0.55),
     bootLeather: plain('#3a2a1c', 0.7),
     woolRed: plain('#7e2a26', 0.98),

@@ -120,7 +120,7 @@ import {
     sameWing,
     wingMood,
 } from '../design/moods';
-import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms } from '../design/onceOnly';
+import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms, onlyWayConfig } from '../design/onceOnly';
 import { zoneUnderSky } from '../design/openYards';
 import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
@@ -218,6 +218,7 @@ import {
     offsetsWithin,
     sideToward,
 } from './chunkKeys';
+import { onlyWayBetween } from './onlyWay';
 import { pocketsOf } from './pockets';
 import { layoutSkyWalk, type SkyWalk } from './skyWalk';
 import { type LockRoom, planVersion, type Rise, savedDream, type WayOut, type WorldSave } from './worldSave';
@@ -1043,9 +1044,13 @@ export class WorldLayout {
                 const chunk = { x: here.x + dx, z: here.z + dz };
                 return !this.isCommitted(chunk) && this.zoneOf(chunk) === zone;
             });
-            const place = isNear && this.placeOnTheWay(plan, here, zone);
+            if (!isNear) continue;
+
+            const tunnel = room === 'wolfTunnel' ? this.tunnelOut(plan, here) : undefined;
+            const place = room === 'wolfTunnel' ? tunnel?.room : this.placeOnTheWay(plan, here, zone);
             if (!place) continue;
 
+            Object.assign(this.save.edges, tunnel?.edges);
             this.save.once = { ...this.save.once, [room]: place };
             this.dirty = true;
         }
@@ -1058,31 +1063,119 @@ export class WorldLayout {
     private placeOnTheWay(plan: JourneyPlan, here: ChunkCoordinates, zone: ZoneId): ChunkCoordinates | undefined {
         return this.memoised(() => {
             const mayHold = (chunk: ChunkCoordinates) =>
-                this.zoneOf(chunk) === zone && this.mayHoldOnceOnly(plan, chunk, zone);
-            const way = [here];
-            while (way.length < onceOnlyAhead) {
-                const last = way[way.length - 1];
-                const onward = this.onwardFrom(last, false);
-                if (!onward) break;
-
-                way.push(neighborOf(last, onward));
-            }
-            const [first, second] = way.filter(mayHold);
+                this.zoneOf(chunk) === zone &&
+                this.mayHoldOnceOnly(plan, chunk, zone) &&
+                sides.every((side) => this.save.edges[edgeKey(chunk, side)]?.kind !== 'open');
+            const [first, second] = this.wayAhead(here).filter(mayHold);
             return second ?? first ?? this.roomsWithin(here, (chunk) => this.onBand(chunk)).find(mayHold);
         });
     }
 
+    /** The rooms of the way on from `here`, itself the first, as far as they are foreseen. */
+    private wayAhead(here: ChunkCoordinates): ChunkCoordinates[] {
+        const way = [here];
+        while (way.length < onceOnlyAhead) {
+            const last = way[way.length - 1];
+            const onward = this.onwardFrom(last, false);
+            if (!onward) break;
+
+            way.push(neighborOf(last, onward));
+        }
+        return way;
+    }
+
+    /**
+     * The room of the way on from `here` that the wolf's tunnel stands in (`design/archetypes/wolfTunnel.ts`), and the edges
+     * to settle for it to be the only way on: the last room of the swamp where that can be, or else one as near to it as can.
+     */
+    private tunnelOut(
+        plan: JourneyPlan,
+        here: ChunkCoordinates,
+    ): { room: ChunkCoordinates; edges: Record<string, EdgeShape> } | undefined {
+        const { zone } = archetypes.wolfTunnel;
+        return this.memoised(() => {
+            const way = this.wayAhead(here);
+            const isSwamp = (chunk: ChunkCoordinates | undefined) => !!chunk && this.zoneOf(chunk) === zone;
+            const first = way.findIndex(isSwamp);
+            const past = way.findIndex((chunk, index) => index > first && !isSwamp(chunk));
+            // Where the shore runs beside it all, whoever will may wade round it.
+            let besideSea: ReturnType<WorldLayout['tunnelOut']>;
+            for (let index = (past < 0 ? way.length : past) - 1; first >= 0 && index >= first; index--) {
+                const [room, next] = [way[index], way[index + 1]];
+                if (index === 0 || !next || !this.leadsOut(plan, room, next)) continue;
+
+                const only = this.onlyWay(plan, here, room, next);
+                if (only && !only.byShore) return { room, edges: only.edges };
+                if (only) besideSea ??= { room, edges: only.edges };
+            }
+            return besideSea;
+        });
+    }
+
+    /** Whether the wolf's tunnel may stand in `room` and come out in `next`: on open land that nobody has been near. */
+    private leadsOut(plan: JourneyPlan, room: ChunkCoordinates, next: ChunkCoordinates): boolean {
+        if (!this.mayHoldOnceOnly(plan, room, archetypes.wolfTunnel.zone)) return false;
+        if (!isLand(this.zoneOf(next)) || this.isCommitted(next) || this.isExit(next)) return false;
+
+        return !this.isBySea(room) && !this.isBySea(next) && this.crossing(room, next)?.raised === false;
+    }
+
+    /**
+     * The edges round the way from `room` to `next` as they must be for nobody on their way from `here` to get past but by
+     * it: that way itself, and walls right across the walk. None where a room already built stands in the way of one.
+     * `byShore`, both sides of it still open onto the beach.
+     */
+    private onlyWay(
+        plan: JourneyPlan,
+        here: ChunkCoordinates,
+        room: ChunkCoordinates,
+        next: ChunkCoordinates,
+    ): { edges: Record<string, EdgeShape>; byShore: boolean } | undefined {
+        const alongOf = (chunk: ChunkCoordinates) => placeOf(plan, chunk)?.along ?? 0;
+        const line = (alongOf(room) + alongOf(next)) / 2;
+        const { past, wide, opening, ways } = onlyWayConfig;
+        const rooms = new Map<string, ChunkCoordinates>();
+        const back = Math.min(line - past, alongOf(here) - 2);
+        const reach = Math.ceil(line - back) + wide;
+        for (let x = room.x - reach; x <= room.x + reach; x++)
+            for (let z = room.z - reach; z <= room.z + reach; z++) {
+                const chunk = { x, z };
+                const along = alongOf(chunk);
+                if (along >= back && along <= line + past && this.onBand(chunk)) rooms.set(chunkKey(chunk), chunk);
+            }
+        const crossed = {
+            rooms,
+            isBefore: (chunk: ChunkCoordinates) => alongOf(chunk) < line,
+            isOpen: (edge: string) => this.edge(edge).kind !== 'wall',
+        };
+        const { before, after, walls } = onlyWayBetween(room, next, crossed);
+        const leadsOn = [...after].some((key) => alongOf(chunkOfKey(key)) > line + past - 2);
+        if (!before.has(chunkKey(here)) || !leadsOn) return undefined;
+        if (walls.some((edge) => chunksOfEdge(edge).some((chunk) => this.isCommitted(chunk)))) return undefined;
+
+        const meetsSea = (keys: ReadonlySet<string>) =>
+            [...keys].some((key) => {
+                const chunk = chunkOfKey(key);
+                return sides.some(
+                    (each) => this.isSea(neighborOf(chunk, each)) && crossed.isOpen(edgeKey(chunk, each)),
+                );
+            });
+        const side = sideToward(room, next);
+        const middle = ways[hash(this.seed, room.x, room.z, 'tunnel') % ways.length];
+        const edges: Record<string, EdgeShape> = Object.fromEntries(walls.map((edge) => [edge, { kind: 'wall' }]));
+        edges[edgeKey(room, side)] = { kind: 'wide', start: middle - opening / 2, end: middle + opening / 2 };
+        return { edges, byShore: meetsSea(before) && meetsSea(after) };
+    }
+
     /**
      * Whether a room met but once may stand in a chunk of `zone`: one nobody has been near, which no dreamer asked another
-     * room for, that neither climbs nor falls to a neighbour, and with no side already thrown open.
+     * room for, and that neither climbs nor falls to a neighbour.
      */
     private mayHoldOnceOnly(plan: JourneyPlan, chunk: ChunkCoordinates, zone: ZoneId): boolean {
         if (this.isCommitted(chunk) || this.isExit(chunk) || this.isLanding(chunk) || !this.onBand(chunk)) return false;
         if (this.planned(chunk) || askedArchetype(this.seed, chunk, zone)) return false;
         if (this.mayBeReshaped(plan, placeOf(plan, chunk)?.along ?? 0)) return false;
-        if (this.liesBelowNeighbor(chunk, this.elevation(chunk)) || this.descentSide(chunk)) return false;
-
-        return sides.every((side) => this.save.edges[edgeKey(chunk, side)]?.kind !== 'open');
+        return !this.liesBelowNeighbor(chunk, this.elevation(chunk)) && !this.descentSide(chunk);
     }
 
     /** Whether a chunk is the first room of the dream, where the hallway out of the home ends. */

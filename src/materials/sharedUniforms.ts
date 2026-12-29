@@ -249,6 +249,15 @@ export const createSharedUniforms = () => ({
      * front stands in the world, and how dark it is behind it, 0 while there is none.
      */
     u_followingDark: sharedVector4(new Vector4(1, 0, 0, 0)),
+    /**
+     * The dark that stands in the tunnel a wolf waits in (`Lair`): the middle of it on the floor plane, and the unit vector
+     * out of its mouth; then how far it reaches to either side and along the tunnel from there, the world height it lies
+     * under in its middle, and 1 while there is such a tunnel near, or 0.
+     */
+    u_lairDark: sharedVector4(new Vector4(0, 0, 0, 1)),
+    u_lairReach: sharedVector4(new Vector4(1, 1, 0, 0)),
+    /** How much higher it reaches for every metre further in. */
+    u_lairRise: sharedNumber(0),
     /** The one lamp gone dim (see `nodes/tiredLamp.ts`): where its light is, and how much of its glow is left. */
     u_tiredLamp: sharedVector4(new Vector4(0, 1e6, 0, 1)),
     /** The colours of the great windows' glass, linear, six a palette: see `nodes/stainedLight.ts`. */

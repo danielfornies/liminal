@@ -1,13 +1,34 @@
-import { Euler, Group, Mesh, type Object3D, Quaternion, type Scene, SphereGeometry, type Vector3 } from 'three';
+import {
+    BufferGeometry,
+    DoubleSide,
+    Euler,
+    Float32BufferAttribute,
+    Group,
+    Matrix4,
+    Mesh,
+    type Object3D,
+    Quaternion,
+    type Scene,
+    Vector3,
+} from 'three';
 import { meshFrom } from '../construction/buildChunk';
 import type { BeastDraw, BeastPiece } from '../construction/props/beastPieces';
 import { beastMaterials } from '../construction/props/huntingBeast';
 import { huntingWolfEyes, pieceJoints } from '../construction/props/huntingWolf';
 import { fromPiece, type PieceStance } from '../construction/props/jointed';
+import {
+    type WolfEye,
+    type WolfEyePart,
+    wolfEyeLong,
+    wolfEyeParts,
+    wolfEyeTriangles,
+} from '../construction/props/wolfEyes';
 import { beastOf, beasts, huntConfig } from '../design/huntingBeasts';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { HazedMaterial } from '../materials/surfaceMaterial';
+import { clamp } from '../shared/math';
+import { recordOf } from '../shared/objects';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec3 } from '../types/geometry';
 import type { BeastPose } from './beastPose';
@@ -15,8 +36,14 @@ import { goatStanceIn } from './goatGait';
 import { machineStanceIn } from './machineGait';
 import { wolfStance } from './wolfGait';
 
-/** Where the beast stands: its feet, how far it is turned from +z, and how far it tips with the ground, nose down. */
-export type BeastStanding = { feet: Vec3; turn: number; tilt: number };
+/**
+ * Where the beast stands: its feet, how far it is turned from +z, how far it tips with the ground, nose down, and how far
+ * it has gone over on its side, from 0 to 1.
+ */
+export type BeastStanding = { feet: Vec3; turn: number; tilt: number; roll?: number };
+
+/** How a beast on its side lies: how high its middle is, and how far its feet are from it, in metres. */
+const fallen = { up: 0.17, aside: 0.42 } as const;
 
 /** How far it walks, in metres, before the sun's shadows are drawn again. */
 const shadowEvery = 0.14;
@@ -42,7 +69,7 @@ type CarvedBeast = {
     kind: Beast;
     beast: Group;
     pieces: Map<BeastPiece, Group>;
-    eyes: readonly Mesh[];
+    eyes: readonly Group[];
     state: 'carving' | 'carved' | 'compiling' | 'ready';
 };
 
@@ -55,8 +82,10 @@ export class BeastFigure {
     version = 0;
     private readonly beasts = new Map<BeastStone, CarvedBeast>();
     private shown?: CarvedBeast;
-    private readonly sphere = new SphereGeometry(1, 8, 6);
+    /** The parts of a wolf's eye, and what each burns in. */
+    private readonly eyeShapes: Record<WolfEyePart, BufferGeometry>;
     private readonly glow: HazedMaterial;
+    private readonly eyeGlows: Record<WolfEyePart, HazedMaterial>;
     private walkedShown = 0;
 
     constructor(
@@ -66,7 +95,12 @@ export class BeastFigure {
         private readonly carve: (stone: BeastStone) => Promise<BeastDraw[]>,
         private readonly warm: (mesh: Object3D) => Promise<void>,
     ) {
-        this.glow = new HazedMaterial(shared, { color: huntConfig.eyes.color });
+        const { color, wolf } = huntConfig.eyes;
+        const glowing = (each: number) =>
+            new HazedMaterial(shared, { color: each, side: DoubleSide }, { shinesInTheDark: true });
+        this.glow = new HazedMaterial(shared, { color });
+        this.eyeGlows = recordOf(wolfEyeParts, (part) => glowing(wolf[part].color));
+        this.eyeShapes = recordOf(wolfEyeParts, (part) => shapeOf(wolfEyeTriangles()[part]));
     }
 
     /** Gets one of `stone` ready to stand, a little more each time it is asked, and says whether it is. */
@@ -99,28 +133,38 @@ export class BeastFigure {
         this.version++;
     }
 
-    /** Stands it where and as it is now, its eyes `burning` from 0 to 1, for someone looking from `eye`. */
+    /** Stands it where and as it is now, its eyes `burning` from 0 to 1 and their `lids` as far open, for someone looking from `eye`. */
     pose(
-        { feet, turn, tilt }: BeastStanding,
+        { feet, turn, tilt, roll = 0 }: BeastStanding,
         pose: BeastPose,
-        { burning, isSeen, eye }: { burning: number; isSeen: boolean; eye: Vector3 },
+        { burning, isSeen, eye, lids = 1 }: { burning: number; isSeen: boolean; eye: Vector3; lids?: number },
     ): void {
         if (!this.shown) return;
 
         const { kind, beast, pieces, eyes } = this.shown;
-        beast.position.set(...feet);
-        beast.rotation.set(tilt, turn, 0);
+        const aside = roll * fallen.aside;
+        beast.position.set(
+            feet[0] + Math.cos(turn) * aside,
+            feet[1] + roll * fallen.up,
+            feet[2] - Math.sin(turn) * aside,
+        );
+        beast.rotation.set(tilt, turn, (roll * Math.PI) / 2);
         for (const [piece, { at, turn: turned }] of stances[kind](pose)) {
             const group = pieces.get(piece);
             group?.position.set(...at);
             group?.quaternion.copy(turned);
         }
-        const { radius, least, color } = huntConfig.eyes;
-        this.glow.color.setHex(color).multiplyScalar(beasts[kind].glow * burning);
-        const size = Math.max(radius, eye.distanceTo(beast.position) * least);
+        const stake = pieces.get('stake');
+        if (stake) stake.visible = roll > 0;
+        const { least, most, color, wolf } = huntConfig.eyes;
+        const glow = beasts[kind].glow * burning;
+        this.glow.color.setHex(color).multiplyScalar(glow);
+        for (const part of wolfEyeParts)
+            this.eyeGlows[part].color.setHex(wolf[part].color).multiplyScalar(wolf[part].glow * glow);
+        const size = clamp((eye.distanceTo(beast.position) * least) / wolfEyeLong, 1, most);
         for (const each of eyes) {
-            each.visible = burning > 0;
-            each.scale.setScalar(size);
+            each.visible = burning > 0 && lids > 0.02;
+            each.scale.set(Math.sign(each.position.x) * size, size * lids, size);
         }
         beast.updateMatrixWorld(true);
         if (!isSeen || Math.abs(pose.walked - this.walkedShown) < shadowEvery) return;
@@ -137,16 +181,25 @@ export class BeastFigure {
         if (shown) shown.beast.visible = true;
     }
 
+    /** One eye of a wolf, turned the way it looks, x to the temple of a right one and away from it in a left. */
+    private eyeOf({ at, facing }: WolfEye): Group {
+        const ahead = new Vector3(...facing);
+        const across = new Vector3(0, 1, 0).cross(ahead).normalize();
+        const eye = new Group();
+        eye.position.set(...at);
+        eye.quaternion.setFromRotationMatrix(
+            new Matrix4().makeBasis(across, new Vector3().crossVectors(ahead, across), ahead),
+        );
+        for (const part of wolfEyeParts) eye.add(new Mesh(this.eyeShapes[part], this.eyeGlows[part]));
+        return eye;
+    }
+
     private begin(stone: BeastStone): CarvedBeast {
         const beast = new Group();
         beast.rotation.order = 'YXZ';
         const kind = beastOf(stone);
         // Those of the others are cut with their heads.
-        const eyes = (kind === 'wolf' ? huntingWolfEyes : []).map((at) => {
-            const eye = new Mesh(this.sphere, this.glow);
-            eye.position.set(...at);
-            return eye;
-        });
+        const eyes = kind === 'wolf' ? huntingWolfEyes.map((eye) => this.eyeOf(eye)) : [];
         const carved: CarvedBeast = { kind, beast, pieces: new Map(), eyes, state: 'carving' };
         for (const eye of eyes) pieceOf(carved, 'head').add(eye);
         this.beasts.set(stone, carved);
@@ -164,6 +217,9 @@ export class BeastFigure {
         return carved;
     }
 }
+
+const shapeOf = (triangles: readonly (readonly Vec3[])[]): BufferGeometry =>
+    new BufferGeometry().setAttribute('position', new Float32BufferAttribute(triangles.flat(2), 3));
 
 /** What a piece's meshes hang from, turned about its joint. */
 const pieceOf = (carved: CarvedBeast, piece: BeastPiece): Group => {

@@ -117,7 +117,7 @@ const seeks = { every: 3, barred: 0.6, milliseconds: 0.7, shorter: 1.5 };
 const turning = { walking: 1.6, crawling: 2.6 };
 
 /** How near the player it is, from 0 far off to 1 right before them. */
-const nearnessOf = (distance: number): number => clamp(1 - (distance - 1.5) / 6, 0, 1);
+export const nearnessOf = (distance: number): number => clamp(1 - (distance - 1.5) / 6, 0, 1);
 
 /** One beast, from where it sets out to where it stands as stone. */
 type Hunter = BeastStanding & {
@@ -187,6 +187,32 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     stumblesIn: untilItStumbles(kind),
     roof: 'high',
 });
+
+/** Throws a beast that has caught the player, `hunt.seconds` ago, at their face, wherever they are now. */
+export const leapAt = (
+    beast: Pick<Hunter, 'kind' | 'hunt' | 'feet' | 'turn' | 'pose'>,
+    { feet, eyeHeight, deltaSeconds }: Omit<Hunted, 'speed'>,
+): void => {
+    const leap = clamp(beast.hunt.seconds / huntConfig.caught.leaps, 0, 1);
+    const [dx, dz] = [feet[0] - beast.feet[0], feet[2] - beast.feet[2]];
+    const length = Math.max(Math.hypot(dx, dz), 1e-6);
+    const { stops, height } = beasts[beast.kind].leap;
+    const step = clamp(length - stops, -5 * deltaSeconds, 5 * deltaSeconds);
+    beast.feet = [
+        beast.feet[0] + (dx / length) * step,
+        // Under a low roof it lunges along the ground.
+        Math.max(beast.feet[1], feet[1] + (eyeHeight - height) * leap * (1 - beast.pose.low)),
+        beast.feet[2] + (dz / length) * step,
+    ];
+    beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(14, deltaSeconds);
+    beast.pose = {
+        ...beast.pose,
+        headYaw: 0,
+        headPitch: lerp(beast.pose.headPitch, 0.1, leap),
+        gape: 0.75 * leap,
+        leap,
+    };
+};
 
 const isOnStairs = ({ onStairs }: Hunter): boolean => onStairs > 0.5;
 
@@ -401,7 +427,7 @@ export class BeastHunt {
                     return;
                 }
             }
-            this.leapAt(beast, player);
+            leapAt(beast, player);
         } else {
             this.walk(beast, player);
             if (hunt.speed === 0 && before.speed > 0) this.settle(beast);
@@ -752,29 +778,6 @@ export class BeastHunt {
         const within = rears.within + (rear > 0.5 ? staysUp : 0);
         const wants = direct && roof === 'high' && distance < within && this.hooks.mayRear(feet);
         return clamp(rear + ((wants ? 1 : -1) * seconds) / rears.seconds, 0, 1);
-    }
-
-    /** Throws it at the player's face, wherever they are now. */
-    private leapAt(beast: Hunter, { feet, eyeHeight, deltaSeconds }: Hunted): void {
-        const leap = clamp(beast.hunt.seconds / huntConfig.caught.leaps, 0, 1);
-        const [dx, dz] = [feet[0] - beast.feet[0], feet[2] - beast.feet[2]];
-        const length = Math.max(Math.hypot(dx, dz), 1e-6);
-        const { stops, height } = beasts[beast.kind].leap;
-        const step = clamp(length - stops, -5 * deltaSeconds, 5 * deltaSeconds);
-        beast.feet = [
-            beast.feet[0] + (dx / length) * step,
-            // Under a low roof it lunges along the ground.
-            Math.max(beast.feet[1], feet[1] + (eyeHeight - height) * leap * (1 - beast.pose.low)),
-            beast.feet[2] + (dz / length) * step,
-        ];
-        beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(14, deltaSeconds);
-        beast.pose = {
-            ...beast.pose,
-            headYaw: 0,
-            headPitch: lerp(beast.pose.headPitch, 0.1, leap),
-            gape: 0.75 * leap,
-            leap,
-        };
     }
 
     /**

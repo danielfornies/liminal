@@ -134,6 +134,7 @@ export const moodConfig = {
     /** Rooms that bring their own mood, whatever the wing's: crawls and secret ways, rooms gone wrong. */
     rooms: {
         lionHall: 'solitary',
+        wolfTunnel: 'menacing',
         crawlDucts: 'creepy',
         crawlway: 'creepy',
         caveCrawlway: 'creepy',

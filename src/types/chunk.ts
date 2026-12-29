@@ -230,6 +230,8 @@ export type ChunkContents = {
     lock?: LockPlace;
     /** The looking-glass someone may be seen in who is not in the room, if this chunk holds it. */
     inGlass?: GlassPlace;
+    /** The tunnel a wolf lies in wait in, if this chunk holds it. */
+    lair?: Lair;
     /** The hinged doors this chunk hangs: their leaves swing into it, and stop whoever they meet. */
     doors: Door[];
     /** Chairs, benches and loungers nobody sits on, where the player may. */
@@ -299,6 +301,23 @@ export type LockPlace = {
     middle: Vec3;
     turns: QuarterTurns;
     doors: Record<'sea' | 'land', string>;
+};
+
+/**
+ * The low tunnel a wolf waits in (`design/lurkingWolf.ts`): where it lies, and the `mouth` it looks out of, `outward` from
+ * it, `half` metres either side of its middle and `roof` high. Before the mouth, where it is found dead, and where the
+ * player comes round beside it. Its `dark` lies round a `middle`, `across` metres to either side and `along` the way
+ * `outward`, under the height `top` at the mouth, and higher by `rise` for every metre further in.
+ */
+export type Lair = {
+    lies: Vec3;
+    mouth: Vec3;
+    outward: Vec2;
+    half: number;
+    roof: number;
+    dead: { feet: Vec3; turn: number };
+    wakes: Vec3;
+    dark: { middle: Vec2; outward: Vec2; across: number; along: number; top: number; rise: number };
 };
 
 /** A doorway out of where it stands. `through` is square to the doorway, one of the two ways one can walk into it. */

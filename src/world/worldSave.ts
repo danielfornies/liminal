@@ -166,6 +166,8 @@ export type WorldSave = {
     reactions?: LearntReactions;
     /** The stone wolves that caught the player and are gone from where they stood, by key (`world/StandingBeasts.ts`). */
     wolvesGone?: string[];
+    /** Set once the wolf in the tunnel out of the swamp is dead (`design/lurkingWolf.ts`): it lies where it fell. */
+    wolfSlain?: true;
     /** What the statue of the dreamer remembers of how it was met (see `design/dreamerStatue.ts`). */
     statue?: StatueMemory;
     /** What the dream remembers of how it has been walked: doors that knocked, pace, and what held the eye. */
@@ -596,6 +598,7 @@ const readSave = (value: unknown): WorldSave => {
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
         reactions: parseReactions(value.reactions),
         wolvesGone: strings(value.wolvesGone),
+        ...(value.wolfSlain === true ? { wolfSlain: true as const } : {}),
         statue: parseStatue(value.statue),
         dreamer: parseDreamer(value.dreamer),
         echo: parseEcho(value.echo),

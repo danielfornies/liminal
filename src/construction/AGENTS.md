@@ -771,6 +771,8 @@ Open land of a zone with `form.crags`, as the forest is, has living rock where i
 - a ridge runs along each closed edge, split by a cleft or pierced by an arch at its gap, and now and then a stack
   stands at a corner where all four edges are open;
 - a room may fill itself with rock round its ways (`mass`), tunnel through it (`tunnels`) and stand stacks of its own;
+- A room may fill itself with rock (`CragMass`) and bore ways through it (`Tunnel`). A `low` one is passed crouched. `against`
+  names the sides the rock runs right up to, broken off rough before an open one, so that nobody gets by behind it.
 - `plantCrags` roots conifers and ferns on the crowns, out of reach, and in the winter dead trees and bare birches.
 
 **Rock near a border is made from the edges alone**, never from the room, so the chunks either side raise the same
@@ -1027,7 +1029,7 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
 `rendering/BeastFigure.ts` walks it.
 
 - **The wolf** (`props/huntingWolf.ts`) is the standing wolf of `cubistBeasts.ts` cut at its joints, so a change to that
-  wolf changes this one too.
+  wolf changes this one too. The `stake` it carries is drawn only once it lies dead of it (`design/lurkingWolf.ts`).
 - **The goat** (`props/cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
   claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
   `rendering/goatGait.ts`. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
