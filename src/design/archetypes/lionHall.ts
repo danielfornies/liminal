@@ -9,7 +9,7 @@ import type { ScanId } from '../scans';
 import type { Archetype } from './archetype';
 import { axisFrameTowards } from './recipes';
 
-/** The lion: Thorvaldsen's, scanned in his museum. It lies across the way in, its head turned to look down it. */
+/** The lion: Thorvaldsen's, scanned in his museum. It lies along the way in, looking down it. */
 const lion = 'recumbentLion' satisfies ScanId;
 
 /** The block it lies on: how high it stands over its two steps, and how far it reaches past the lion. */
@@ -18,9 +18,9 @@ const block = { height: 0.95, past: 0.14 } as const;
 /** The lamps on it, up in the dark, in metres from the middle of the lion's slab, where +z is the way it looks. */
 const lamps = [
     // Ahead of it and a little to one side, for its face and its forepaws.
-    { from: [1.8, 3.9, 4.6], at: [-0.35, -0.55, -1.95], light: { spread: 0.2, color: 0xfff0d8, candela: 45 } },
+    { from: [1.9, 3.4, 5.2], at: [-0.6, -0.5, -2], light: { spread: 0.2, color: 0xfff0d8, candela: 45 } },
     // Behind it and fainter, for the line of its back.
-    { from: [-2.6, 6.1, -3.6], at: [-0.3, 0.6, 0], light: { spread: 0.25, color: 0xd6e2f2, candela: 40 } },
+    { from: [-2.4, 6.1, -4], at: [0, 0.6, -0.3], light: { spread: 0.25, color: 0xd6e2f2, candela: 40 } },
 ] as const satisfies readonly {
     from: Vec3;
     at: Vec3;
@@ -28,7 +28,7 @@ const lamps = [
 }[];
 
 /** The bare light over its forepaws that glints along the locks of its mane, which the lamps' soft light would leave flat. */
-const glint = { at: [1.5, 2.5, 2.1], color: 0xfff0d8, candela: 15 } as const satisfies {
+const glint = { at: [0.4, 2.5, 3.3], color: 0xfff0d8, candela: 20 } as const satisfies {
     at: Vec3;
     color: number;
     candela: number;
@@ -45,7 +45,7 @@ const lookedTowards = ({ info, random }: ChunkContext): Side => {
 /**
  * The hall of the lion: a floor of black and white squares under a roof too dark to see, and in the middle of it, raised over
  * your head on a block of black stone, a lion of black marble as large as life, lying with its forepaws over the edge of its
- * slab and its head turned to whoever comes in. The only light is on it, and is faint. A world holds this hall once
+ * slab and looking straight at whoever comes in. The only light is on it, and is faint. A world holds this hall once
  * (`design/onceOnly.ts`).
  */
 const lionHall: Archetype = {
@@ -69,8 +69,8 @@ const lionHall: Archetype = {
         const middle: Vec2 = [size / 2, size / 2];
         const ahead = lookedTowards(context);
         const frame = axisFrameTowards(ahead);
-        const [, [halfLong, , halfDeep]] = scanBounds(lion);
-        const [along, across] = [halfDeep + block.past, halfLong + block.past];
+        const [, [halfAcross, , halfAlong]] = scanBounds(lion);
+        const [along, across] = [halfAlong + block.past, halfAcross + block.past];
         const foot = rectAround(
             middle,
             ...(frame.axis === 'x' ? ([along, across] as const) : ([across, along] as const)),
@@ -104,7 +104,7 @@ const lionHall: Archetype = {
                 context.addFloodlight(from, at, { ...light, behavior: steadyLight, hooded: true });
             context.addLight(glint.at, { color: glint.color, candela: glint.candela, behavior: steadyLight });
         });
-        context.addSight(middle, across, 'wondrous', { kind: 'animal', species: 'lion' });
+        context.addSight(middle, along, 'wondrous', { kind: 'animal', species: 'lion' });
     },
 };
 

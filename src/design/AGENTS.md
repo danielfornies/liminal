@@ -1073,6 +1073,8 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
 - **Kept apart.** A scan marked `apart` stands in one room alone and never among the art, as the palace's lion does.
+- **Looking ahead.** Thorvaldsen carved his lion with its head turned aside. A scan marked `looksAhead` has it turned to the
+  front as it is imported (`scripts/scans/lookingAhead.ts`), which is made to that lion's measure and fits no other.
 - **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans, Poly Haven or SMK Open, then run
   `node scripts/scans/import.ts --look <id>`. Set `upright` until its look stands it on its feet facing
   front, and run `node scripts/scans/import.ts <id>` to write its file. Give an animal its `legs`, if it

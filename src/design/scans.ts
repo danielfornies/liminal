@@ -39,6 +39,8 @@ export type Scan = {
     height: number;
     /** Turns, in radians about x, y and z in that order, that stand it upright facing +z from how it was scanned. */
     upright?: Vec3;
+    /** Whether its head, carved turned aside, is turned to look ahead as it is imported (`scripts/scans/lookingAhead.ts`). */
+    looksAhead?: true;
     /** Between which heights it stands on its legs alone, for the dream to draw them out. */
     legs?: Vec2;
     /** Whether parts of it are too thin for its distance field to hold, so that the dream leaves it whole. */
@@ -804,10 +806,11 @@ export const scans = {
         page: 'https://www.myminifactory.com/object/3d-print-recumbent-lion-107911',
         archive: 'a121-lion_1.stl',
         kind: 'animal',
-        height: 1.26,
-        upright: [-Math.PI / 2, 0, 0],
+        height: 1.2,
+        upright: [-Math.PI / 2, -Math.PI / 2, 0],
+        looksAhead: true,
         apart: true,
-        triangles: 26000,
+        triangles: 30000,
     },
 } as const satisfies Record<string, Scan>;
 

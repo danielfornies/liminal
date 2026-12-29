@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, dirname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createServer, createServerModuleRunner } from 'vite';
+import { lookingAhead } from './lookingAhead.ts';
 import { boundsOf, distanceGrid, drawLook, facingOut, levels, readMesh, reduced, stoodUp, welded } from './meshes.ts';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -40,7 +41,7 @@ const { encodeScan, scanFile } = await runner.import('/src/construction/sculpt/s
 
 type Vec3 = [number, number, number];
 type Scan = { title: string; artist?: string; made: string; museum: string; page: string; archive: string };
-type Imported = Scan & { height: number; upright?: Vec3; triangles: number };
+type Imported = Scan & { height: number; upright?: Vec3; looksAhead?: true; triangles: number };
 
 /** Fetches `url` into `file`, unless an earlier run left it there. */
 const downloaded = (url: string, file: string): void => {
@@ -90,7 +91,8 @@ const meshFileOf = (id: string, { archive, page }: Scan): string => {
 
 const standing = async (id: string, scan: Imported) => {
     const mesh = await reduced(await welded(await readMesh(meshFileOf(id, scan))), workingTriangles);
-    return facingOut(stoodUp(mesh, scan.upright ?? [0, 0, 0], scan.height));
+    const stood = facingOut(stoodUp(mesh, scan.upright ?? [0, 0, 0], scan.height));
+    return scan.looksAhead ? stoodUp(lookingAhead(stood), [0, 0, 0], scan.height) : stood;
 };
 
 const look = async (id: string, scan: Imported) => {

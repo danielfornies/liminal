@@ -1302,8 +1302,8 @@ its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each r
 - **State bedroom**: a bed railed off under a lowered ceiling, and nothing else.
 - **Hall of the lion** (`lionHall.ts`): a floor of black and white squares under a roof too dark to see, and raised in the
   middle of it Thorvaldsen's lion in black marble, as large as life (`recumbentLion` in `../scans.ts`), in a faint light. It
-  lies across the way with its head turned, so whoever comes in by the way meets its face. Its weight is 0, since a world
-  holds it once and lays it itself (`../AGENTS.md` § Rooms a world holds once).
+  lies along the way and looks straight down it, so whoever comes in by the way meets its face. Its weight is 0, since a
+  world holds it once and lays it itself (`../AGENTS.md` § Rooms a world holds once).
 - **Crown of light**: a hundred lamps over green marble under a painted sky, thirteen metres high. As bright as day.
 - **Crystal falls**: three falls of cut glass in a pale hall. Small rainbows wander over everything.
 - **Room of lace**: one lamp in a globe of pierced gilt, which covers a bare room in stars.
