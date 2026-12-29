@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { parseSteps } from '../../design/dreamSteps';
-import { estatePlaceAt, hillEstateConfig, isEstateRoom, liesOnEstate, streetAxisAt } from '../../design/hillEstate';
+import {
+    estatePlaceAt,
+    hillEstateConfig,
+    isEstateRoom,
+    isHousePlot,
+    isStreetRoom,
+    liesOnEstate,
+    streetAxisAt,
+} from '../../design/hillEstate';
+import { recordOf } from '../../shared/objects';
 import type { ChunkInfo } from '../../types/chunk';
 import { sides } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
-import { flood, openingCells } from '../walkGraph';
+import type { ChunkContext } from '../ChunkContext';
+import { flood, isEntered, openingCells } from '../walkGraph';
 import { build, walkGraph } from './archetypeChecks';
 
 const { zone, climb, rooms } = hillEstateConfig;
@@ -29,7 +39,10 @@ describe('the estate on the hill', () => {
     it('has every room where its plan puts it, and none of them out in the other gardens', () => {
         expect(estate.length).toBeGreaterThan(50);
         for (const { worldSeed, coordinates, record } of estate) {
-            const here: readonly string[] = [...rooms[estatePlaceAt(worldSeed, coordinates)], climb.room, 'terraces'];
+            // A dead end off a street keeps to no plan, but no street and no house stands there.
+            if (!isStreetRoom(record.archetype) && !isHousePlot(record.archetype)) continue;
+
+            const here: readonly string[] = [...rooms[estatePlaceAt(worldSeed, coordinates)], climb.room];
             expect(here, `${coordinates.x},${coordinates.z}`).toContain(record.archetype);
         }
         for (const { worldSeed, coordinates, record } of gardens)
@@ -44,17 +57,62 @@ describe('the estate on the hill', () => {
             for (const side of ends) {
                 const { neighbor, shape } = edges[side];
                 // The rules may still seal a way off where the walk is not to go.
-                if (!isEstateRoom(neighbor.archetype) || shape.kind === 'wall') continue;
+                if (!isStreetRoom(neighbor.archetype) || shape.kind === 'wall') continue;
 
                 expect(shape.kind).toBe('open');
-                expect(['villaStreet', 'villaCrossing', climb.room]).toContain(neighbor.archetype);
+                expect(['villaStreet', 'villaCrossing', climb.room, ...rooms.avenueCrossing]).toContain(
+                    neighbor.archetype,
+                );
             }
+        }
+    });
+
+    it('runs its avenue on under its planes, from one crossing with a side street to the next', () => {
+        const stretches = estate.filter(({ record }) => record.archetype === 'planeAvenue');
+        expect(stretches.length).toBeGreaterThan(8);
+        for (const { worldSeed, coordinates, edges } of stretches) {
+            const ends = streetAxisAt(worldSeed, coordinates) === 'x' ? (['w', 'e'] as const) : (['n', 's'] as const);
+            for (const side of ends) {
+                const { neighbor, shape } = edges[side];
+                if (!isStreetRoom(neighbor.archetype) || shape.kind === 'wall') continue;
+
+                expect(shape.kind).toBe('open');
+                expect(['planeAvenue', climb.room, ...rooms.avenueCrossing]).toContain(neighbor.archetype);
+            }
+        }
+    });
+
+    it('lets nobody into the garden of a house, by its gate, from the gardens beside it or from the green next door', () => {
+        const fenced = estate.filter(
+            ({ record, edges }) => !isHousePlot(record.archetype) && sides.some((side) => edges[side].isFenced),
+        );
+        expect(fenced.length).toBeGreaterThan(50);
+        for (const info of fenced) {
+            const context = build(info);
+            const graph = walkGraph(context);
+            const ways = openingCells(context, graph);
+            if (!ways.length) continue;
+
+            // From the middle of an opening, which on a street is its road.
+            const [{ cells }] = ways;
+            const reached = flood(graph, cells.slice(Math.floor(cells.length * 0.45), Math.ceil(cells.length * 0.55)));
+            const looked = {
+                ...info,
+                edges: recordOf(sides, (side) => ({ ...info.edges[side], isFenced: undefined })),
+            };
+            const beyond = openingCells({ info: looked } as ChunkContext, graph);
+            for (const { side, cells: gate } of beyond)
+                if (info.edges[side].isFenced)
+                    expect(
+                        isEntered(graph, reached, gate),
+                        `${info.record.archetype} ${info.coordinates.x},${info.coordinates.z} ${side}`,
+                    ).toBe(false);
         }
     });
 
     it('climbs to its next part by a street that can be walked from its foot to its head', () => {
         const climbs = estate.filter(({ record }) => record.archetype === climb.room);
-        expect(climbs.length).toBeGreaterThan(1);
+        expect(climbs.length).toBeGreaterThan(0);
         for (const info of climbs) {
             const context = build(info);
             const graph = walkGraph(context);

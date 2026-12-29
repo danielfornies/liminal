@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { archetypes } from '../design/archetypes';
+import { fenceGreen } from '../design/archetypes/hillEstate';
 import { leaveHighWater } from '../design/highWater';
 import { mingle } from '../design/minglings';
 import { addOddities, type OddityOptions } from '../design/oddities';
@@ -387,6 +388,7 @@ const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbs
     const context = new ChunkContext(info, detail, climbsFailed);
     try {
         archetypes[info.record.archetype].build(context);
+        fenceGreen(context);
     } catch (error) {
         console.error(
             `Archetype ${info.record.archetype} failed at ${info.coordinates.x},${info.coordinates.z}`,

@@ -83,6 +83,84 @@ export const addYucca = (context: ChunkContext, placement: PropPlacement, height
         context.addCircleCollider([0, 0], 0.4, { top: height });
     });
 
+/**
+ * A plane tree of the avenue, cut to a fork long ago and let go since: a mottled trunk, great bare boughs thrown up and out
+ * from head height, and over them one wide roof of leaves, `height` to its top.
+ */
+export const addAvenuePlane = (context: ChunkContext, placement: PropPlacement, height: number): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { random } = context;
+        const fork = random.range(2.5, 3);
+        const heart: Vec3 = [0, height * 0.55, 0];
+        addLimb(
+            context,
+            'planeBark',
+            [
+                [0, -0.1, 0],
+                [random.range(-0.08, 0.08), fork * 0.5, 0],
+                [0, fork, 0],
+            ],
+            {
+                radii: [0.3, 0.27],
+                flare: 0.3,
+                gnarl: 0.08,
+                sides: 11,
+            },
+        );
+        const boughs = 5;
+        const start = random.range(0, Math.PI * 2);
+        for (let bough = 0; bough < boughs; bough++) {
+            const angle = start + ((bough + random.range(-0.2, 0.2)) / boughs) * Math.PI * 2;
+            const [c, s] = [Math.cos(angle), Math.sin(angle)];
+            const out = random.range(2, 2.7);
+            const top = height * random.range(0.68, 0.82);
+            const knee: Vec3 = [c * out * 0.5, fork + (top - fork) * 0.42, s * out * 0.5];
+            const tip: Vec3 = [c * out, top, s * out];
+            addLimb(context, 'planeBark', [[0, fork - 0.25, 0], knee, tip], {
+                radii: [0.17, 0.05],
+                gnarl: 0.12,
+                sides: 7,
+            });
+            for (const [reach, up, wide] of [
+                [1.1, 0.02, 1.2],
+                [1.38, -0.12, 1],
+                [0.62, 0.12, 1.2],
+                [0.95, -0.19, 0.95],
+                [0.45, -0.04, 1],
+            ]) {
+                const swing = angle + random.range(-0.3, 0.3);
+                addLeafClump(
+                    context,
+                    'leaf',
+                    [Math.cos(swing) * out * reach, top + up * height, Math.sin(swing) * out * reach],
+                    { radii: [wide, wide * 0.66, wide], cover: 1.45 },
+                    heart,
+                );
+            }
+        }
+        addLeafClump(context, 'leaf', [0, height * 0.92, 0], { radii: [1.3, 0.8, 1.3], cover: 1.3 }, heart);
+        context.addCircleCollider([0, 0], 0.36);
+    });
+
+/** A bush clipped into a block, `size` along each side and very nearly square. */
+export const addHedgeBlock = (context: ChunkContext, placement: PropPlacement, [wide, deep, tall]: Vec3): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [x, z] = [wide / 2, deep / 2];
+        mesh.roundedBox('clippedHedge', [-x, 0, -z], [x, tall, z], 0.09);
+        for (let sprig = 0; sprig < 9; sprig++) {
+            const [sx, sz] = [random.range(-x, x) * 0.85, random.pick([-1, 1]) * z * 0.86];
+            addLeafClump(
+                context,
+                'clippedHedge',
+                [sx, tall * random.range(0.4, 0.94), sz],
+                { radii: [0.26, 0.18, 0.14], cover: 0.6 },
+                [0, tall / 2, 0],
+            );
+        }
+        context.addBoxCollider({ x0: -x, z0: -z, x1: x, z1: z }, { top: tall });
+    });
+
 /** What spills over a garden wall along x from `from` to `to`, heaped on its top at `top` and hanging down its street side. */
 export const drapeOver = (
     context: ChunkContext,

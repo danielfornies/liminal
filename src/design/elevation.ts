@@ -3,6 +3,7 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
+import { estateHeart, hillEstateConfig } from './hillEstate';
 import { type JourneyEdition, journeyEditionOf, keepsLevels, laysFactories, laysLongAisles, worldKey } from './journey';
 import { formedLand, type LandForm, landFormOf, landKey, layLandForm } from './landForm';
 import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
@@ -383,6 +384,9 @@ const openFloorLevel = (seed: number, coordinates: ChunkCoordinates, zone: ZoneI
         const block = standsInBlock(seed, coordinates, zone, precincts);
         if (block) return storeyOfLand(seed, block);
     }
+    const heart = zone === hillEstateConfig.zone ? estateHeart(seed, coordinates) : undefined;
+    if (heart) return storeyOfLand(seed, heart);
+
     const { wing = elevationConfig.wingCellSize, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
     // The alleys run between the streets, on the same shelves.
     return shelfLevel(seed, coordinates, { wing, follow: 1, of: shelvesOf ?? (zone === 'alley' ? 'street' : zone) });

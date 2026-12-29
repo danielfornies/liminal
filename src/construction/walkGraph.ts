@@ -150,7 +150,7 @@ export const openingCells = (context: ChunkContext, graph: WalkGraph) =>
     sides.flatMap((side) => {
         const edge = context.info.edges[side];
         const span = openSpanOf(edge.shape);
-        if (!span) return [];
+        if (!span || edge.isFenced) return [];
         const { count, grounds } = graph;
         const cells: [number, number][] = [];
         const depth = Math.ceil(0.6 / cellMeters);

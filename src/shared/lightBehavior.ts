@@ -10,6 +10,17 @@ const wander = (seconds: number, seed: number): number => {
     return hashUnit(seed, whole) * (1 - eased) + hashUnit(seed, whole + 1) * eased;
 };
 
+/** How dark the hour has made the open air, from 0 by day to 1 in the dead of night: see {@link nightFalls}. */
+let darkness = 0;
+
+/** Says how dark the hour is, for the lamps that wait for it. The one clock of the dream says so (`rendering/DayClock.ts`). */
+export const nightFalls = (level: number): void => {
+    darkness = level;
+};
+
+/** How dark it is when the first lamps come on and when the last do, and how much darker it grows while one warms up. */
+const lampsLit = { first: 0.36, last: 0.62, warms: 0.05 } as const;
+
 /**
  * Brightness factor of a light at `seconds`, from 0 (dark) to about 1. Lights sharing a `seed` stay in step,
  * as the tubes and panels of one chunk do.
@@ -19,6 +30,11 @@ export const lightLevel = (behavior: LightBehavior, seconds: number, seed: numbe
         case 'steady':
         case 'cycle':
             return 1;
+        case 'dusk': {
+            const { first, last, warms } = lampsLit;
+            const at = first + (last - first) * behavior.after;
+            return smoothstep(at, at + warms, darkness);
+        }
         case 'flicker': {
             const inBurst = hashUnit(seed, Math.floor(seconds * 0.7)) < 0.35;
             if (!inBurst) return 1;

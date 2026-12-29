@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, down the avenue
+
+The estate on the hill has been let out. The long streets and the shut gates are only in a dream you begin from now on, because in an older one the way out may go through somebody's garden. The rest applies to every dream, where you have not been yet.
+
+- The streets are long now. They run dead straight for hundreds of metres, with a turning every so often, and you can see where you are going well before you get there. It looks the same as here.
+- You are not allowed in the gardens. The gates are shut and the walls are the height that says so. You may look.
+- There is an avenue, with a promenade down the middle under two rows of plane trees, and red carpets of tile for nobody in particular. It comes to a roundabout now and then. There is still not one car to go round it.
+- Three more kinds of house: one in steps, one under slate, and one of brick with fins. Each has every blind down.
+- It is no longer always the same afternoon. The sun goes down, the lamps come on, and a few of the windows do as well. The weather turns more often than it does elsewhere, usually to a storm a long way off.
+- The pavements, the roofs, the blinds and the garden walls have been done again, and the road has cracked in the sun. There are lemons.
+
 ## 29 December 2026, lights on
 
 This applies to every dream. The four new halls stand in palaces where you have not been yet. The halls of mirrors, the gilded rings and the grand staircases you know have been done up while you were out.

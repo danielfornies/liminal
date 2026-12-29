@@ -283,19 +283,28 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   Two gardens are made of nothing but how they are cut and fenced (`cutGrounds.ts`): one lawn still mown in stripes with nothing on
   it, and a garden fenced round inside another, inside another, with a chair in the last.
 - **The estate on the hill** (`hillEstate.ts`, among the back gardens; its plan in `design/hillEstate.ts`), after the
-  hillside estates of a Mediterranean town: straight streets of villas on a summer afternoon, every blind down, and **not one car**.
-  - Each length of garden wall is one of eight kinds (`GardenWallKind` in `props/estateProps.ts`): lattice blocks on
+  hillside estates of a Mediterranean town: long straight streets of villas in summer, every blind down, and **not one car**.
+  - Each length of garden wall is one of eleven kinds (`GardenWallKind` in `props/estateProps.ts`): lattice blocks on
     brick, clay ones on stone, boards on grey blocks, white plaster rising in curves between posts with a pyramid on each,
-    slats, a clipped hedge on brick, green netting over a low white wall, or panels of concrete. In each wall one gate stands
-    open, a letterbox on its post, clear of the pole and the lamp, and all of the gardens can be walked. Bougainvillea or ivy
+    slats, a clipped hedge on brick, green netting over a low white wall, panels of concrete, or pierced blocks with eyes, rings or flowers
+    in them (`props/breezeBlocks.ts`). Some of the drives have a little roof of tiles or slate over their gates. In each wall
+    there is one gate, a letterbox on its post, clear of the pole and the lamp. **The gate of a house is shut**, and that of a green
+    stands open (`isGardenEntered`), in worlds that shut their gardens. Bougainvillea or ivy
     hangs over the walls low enough for it (`drapeOver` in `props/estateTrees.ts`).
-  - A **street** (`villaStreet`) has timber poles in step from room to room, so its wires run on, and lamps that are out by
-    day. The road has been dug up and mended, and the town's own things stand along the kerb
+  - A **street** (`villaStreet`) has timber poles in step from room to room, so its wires run on, and lamps that come
+    on at dusk, as a few of the windows do. The road has been dug up and mended, and the town's own things stand along the kerb
     (`props/estateStreetProps.ts`): a litter bin on a lamp, a sign by a drive that nobody may stop here, a cabinet of wires.
     A **crossing** (`villaCrossing`) has signs with a bar in place of a word, and a round mirror.
   - Between the streets stand **villas** (`villaPlot`, `elements/villas.ts`), the **ochre house** that was there first
     (`ochreVilla`), the **white wall** with planes cut to their knuckles (`whiteWallGarden`), and a **lot of umbrella pines**
     nobody built on (`pineLot`).
+  - One street in three is the **avenue** (`estateAvenue.ts`, `avenueEvery` in the plan): a promenade under two rows of planes,
+    red carpets of tile down the middle of it, with a narrow road on either side. Where a side street comes to it there is a
+    crossing (`avenueCrossing`), a roundabout (`estateRoundabout`) or a round square with a rail about it (`roundSquare`). It has
+    no poles, so no wires cross it. Its gardens are too narrow for a gate to stand open into, so one that is not shut folds back along
+    the wall (`isFolded`).
+  - Three houses were built last (`estateHouses.ts`, `elements/estateLateHouses.ts`): one in **steps**, each floor set back behind
+    a terrace (`steppedHouse`), one under **slate** (`slateHouse`), and one of brick with **fins** before its windows (`finHouse`).
   - Four more houses stand on plots of their own (`elements/estateHouses.ts`): a **pink cottage** under a wind pump
     (`pinkCottage`), one behind a **round terrace** of brick (`terraceHouse`), one of three floors with a **terrace for a roof**
     (`roofTerraceHouse`), and a **row of three** (`rowOfHouses`). One corner is a **park of Aleppo pines** (`pinePark`).

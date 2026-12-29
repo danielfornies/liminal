@@ -258,6 +258,8 @@ export const cityMaterials = {
     outerWindow: { ...plain('#171b21', 0.1, 0.3), outside: true },
     outerGlass: { ...plain('#6f7d88', 0.1, 0.3), outside: true },
     litWindow: glow('#ffc98a', 1.6),
+    /** The flat head of a street lamp of the estate on the hill, once it is dark. */
+    estateLampLight: glow('#ffe3b8', 7),
     /** The inside of a car park seen from outside it: what its lamps make of the back wall and of the slab overhead. */
     deckDepth: glow('#8a5a2a', 0.2),
     deckSoffit: glow('#b47a3a', 0.34),

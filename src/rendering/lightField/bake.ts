@@ -105,6 +105,9 @@ export const averageLevel = (behavior: LightBehavior): number => {
         case 'steady':
         case 'cycle':
             return 1;
+        // The field is baked once for every hour, and by day such a lamp would light a street in the sun.
+        case 'dusk':
+            return 0;
         case 'flicker':
             return 0.8;
         case 'buzz':

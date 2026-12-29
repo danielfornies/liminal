@@ -197,6 +197,8 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   the highest floor it climbs to, or as high as its recipe raises it, by a table there. Pool halls, galleries and spas are lit by
   a `lantern`, a row of tall windows under their eaves, or a tall one stands over a court as a blank block;
 - **a glasshouse** keeps its brick, the evening in its arched windows and the iron over it (`elements/farGlasshouse.ts`);
+- **a street of the estate on the hill** goes on to where the haze takes it: its road, its garden walls, poles, lamps and planes, and
+  a house on each plot (`elements/farEstate.ts`), on the lines the built street keeps (`streetSections` in `design/hillEstate.ts`);
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`);
 - **houses have another side**, rows of windows over open land that raises no wall of its own there, by the style of their front
@@ -475,7 +477,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
   The villas of the estate among them are whole houses of their own, not fronts on a wall (`villas.ts`, and
-  `estateHouses.ts` for those that are not villas).
+  `estateHouses.ts` and `estateLateHouses.ts` for those that are not villas).
 - `garden` (the Japanese gardens): a white plaster wall between dark posts under a little roof of tiles
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's

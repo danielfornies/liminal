@@ -1,7 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import type { MeshBatcher } from '../MeshBatcher';
+import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 
 /** The villas of the estate on the hill: houses of two floors under red tiles, shut up for the summer. */
 
@@ -26,11 +26,18 @@ export type VillaLook = {
     shutters?: MaterialKey;
 };
 
+/** What a roof is laid with: the red tiles of most of the estate, or slate. */
+export type RoofTiles = Extract<MaterialKey, 'pantile' | 'slate'>;
+
 /**
  * One slope of a roof, from its eaves `a` to `b` up to its ridge `d` to `c`, the tiles laid up it. Where it is only the upper
  * part of a slope, `below` is how many metres of tiles lie under it.
  */
-export const drawSlope = ({ mesh }: ChunkContext, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], below = 0): void => {
+export const drawSlope = (
+    { mesh }: ChunkContext,
+    [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3],
+    { below = 0, tiles = 'pantile' }: { below?: number; tiles?: RoofTiles } = {},
+): void => {
     const [ux, uz] = [b[0] - a[0], b[2] - a[2]];
     const along = Math.hypot(ux, uz);
     const [ex, ez] = [ux / along, uz / along];
@@ -44,7 +51,7 @@ export const drawSlope = ({ mesh }: ChunkContext, [a, b, c, d]: readonly [Vec3, 
     const sign = cross[1] < 0 ? -1 : 1;
     const length = Math.hypot(...cross) * sign;
     const normal: Vec3 = [cross[0] / length, cross[1] / length, cross[2] / length];
-    mesh.quad('pantile', [a, b, c, d], normal, [uvOf(a), uvOf(b), uvOf(c), uvOf(d)]);
+    mesh.quad(tiles, [a, b, c, d], normal, [uvOf(a), uvOf(b), uvOf(c), uvOf(d)]);
 };
 
 /** A hipped roof over a house `width` by `depth`: four slopes to a ridge, the soffit under them and a lip of tiles round it. */
@@ -85,6 +92,12 @@ const drawShutters = (mesh: MeshBatcher, paint: MaterialKey, z: number, [x0, x1]
     }
 };
 
+/** The share of the windows of the estate with a lamp behind them that comes on by itself late in the dusk. Nobody is in. */
+const lateWindow = {
+    share: 0.16,
+    pane: { material: 'litWindow', animation: { kind: 'dusk', after: 0.7 } },
+} as const satisfies { share: number; pane: SlotInput };
+
 /** A window on the face a frame's +z looks out of, `z` out: glass and its frame, and a roller blind let down over part of it, with `shutters` beside it on some houses. */
 export const drawWindow = (
     { mesh, random }: ChunkContext,
@@ -94,12 +107,12 @@ export const drawWindow = (
     shutters?: MaterialKey,
 ): void => {
     const blind = head - (head - sill) * random.pick([0.25, 0.6, 1, 1]);
-    mesh.box('darkWindow', [x0, sill, z - 0.02], [x1, head, z + 0.01], ['n']);
+    const pane = random.chance(lateWindow.share) ? lateWindow.pane : 'darkWindow';
+    mesh.box(pane, [x0, sill, z - 0.02], [x1, head, z + 0.01], ['n']);
     for (const x of [x0, (x0 + x1) / 2 - 0.025, x1 - 0.05])
         mesh.box('plasticWhite', [x, sill, z], [x + 0.05, head, z + 0.03], ['n']);
     mesh.box('plasticWhite', [x0, head - 0.05, z], [x1, head, z + 0.03], ['n']);
-    for (let y = head - 0.09; y >= blind - 0.01; y -= 0.09)
-        mesh.box('plasticBeige', [x0 + 0.02, y, z], [x1 - 0.02, y + 0.08, z + 0.045], ['n']);
+    mesh.box('estateBlind', [x0 + 0.02, blind, z], [x1 - 0.02, head, z + 0.045], ['n', 'top']);
     if (shutters) drawShutters(mesh, shutters, z, [x0, x1], [sill, head]);
     mesh.box('terracotta', [x0 - 0.1, sill - 0.07, z - 0.02], [x1 + 0.1, sill, z + 0.12], ['n']);
 };

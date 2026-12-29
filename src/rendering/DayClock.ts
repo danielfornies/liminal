@@ -13,6 +13,7 @@ import {
 } from '../design/hours';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { nightFalls } from '../shared/lightBehavior';
 import { clamp, dampFactor } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 
@@ -113,6 +114,7 @@ export class DayClock {
 
     private show(rising: boolean): void {
         const { sun, fill, haze, zenith, glow, stars, clears } = this.light;
+        nightFalls(1 - Math.max(...fill));
         const { u_hourSun, u_hourFill, u_hourHaze, u_hourZenith, u_hourGlow, u_sunsetWay } = this.shared;
         u_hourSun.value.set(...sun).multiplyScalar(this.unveiled);
         u_hourFill.value.set(...fill);

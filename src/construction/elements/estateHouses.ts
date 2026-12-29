@@ -4,7 +4,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { plateOutline } from '../props/estateStreetProps';
 import { drapeOver } from '../props/estateTrees';
 import { extrudeOutline } from './facadeSite';
-import { drawAerial, drawFrontDoor, drawSlope, drawWindow, groundFloor, upperFloor } from './villas';
+import { drawAerial, drawFrontDoor, drawSlope, drawWindow, groundFloor, type RoofTiles, upperFloor } from './villas';
 
 /**
  * The houses of the estate on the hill that are not its villas (`villas.ts`): a pink cottage, a house behind a round terrace of
@@ -12,7 +12,7 @@ import { drawAerial, drawFrontDoor, drawSlope, drawWindow, groundFloor, upperFlo
  */
 
 /** A roof of two slopes whose ridge runs along z, over walls from `-half` to `half` that end at `top`. */
-type Gable = {
+export type Gable = {
     half: number;
     /** Where its walls stand, along z. */
     along: Vec2;
@@ -24,6 +24,7 @@ type Gable = {
     /** How far down from the ridge its ends are cut back into a little hip, in metres. */
     clip: number;
     walls: MaterialKey;
+    tiles?: RoofTiles;
 };
 
 /** The little hip an end of a gable at `z` is cut back into, `cut` out to either side of its ridge. */
@@ -56,8 +57,12 @@ const drawClippedEnd = (
 };
 
 /** Draws a gable and the walls under it, and returns how high its ridge is. */
-const drawGable = (context: ChunkContext, { half, along, top, pitch, overhang, clip, walls }: Gable): number => {
+export const drawGable = (
+    context: ChunkContext,
+    { half, along, top, pitch, overhang, clip, walls, tiles = 'pantile' }: Gable,
+): number => {
     const { mesh } = context;
+    const edging = tiles === 'slate' ? 'metalDark' : 'terracotta';
     const reach = half + overhang;
     const ridge = top + 0.1 + half * pitch;
     const heightAt = (x: number) => ridge - Math.abs(x) * pitch;
@@ -66,13 +71,12 @@ const drawGable = (context: ChunkContext, { half, along, top, pitch, overhang, c
     const steep = Math.hypot(1, pitch);
     for (const side of [-1, 1]) {
         const at = (x: number, z: number, under = 0): Vec3 => [side * x, heightAt(x) - under, z];
-        drawSlope(context, [at(reach, front), at(reach, back), at(cut, back), at(cut, front)]);
+        drawSlope(context, [at(reach, front), at(reach, back), at(cut, back), at(cut, front)], { tiles });
         if (cut)
-            drawSlope(
-                context,
-                [at(cut, front), at(cut, back), at(0, back + cut), at(0, front - cut)],
-                (reach - cut) * steep,
-            );
+            drawSlope(context, [at(cut, front), at(cut, back), at(0, back + cut), at(0, front - cut)], {
+                below: (reach - cut) * steep,
+                tiles,
+            });
         // The boards seen from under the eaves, and a lip of tiles all round.
         const under: Vec3 = [-side * pitch, -1, 0];
         const length = Math.hypot(...under);
@@ -81,14 +85,14 @@ const drawGable = (context: ChunkContext, { half, along, top, pitch, overhang, c
             [at(reach, front, 0.09), at(reach, back, 0.09), at(cut, back, 0.09), at(cut, front, 0.09)],
             [under[0] / length, under[1] / length, 0],
         );
-        mesh.tube('terracotta', at(reach, back, 0.04), at(reach, front, 0.04), 0.06, 6);
-        for (const z of [back, front]) mesh.tube('terracotta', at(reach, z, 0.03), at(cut, z, 0.03), 0.07, 6);
+        mesh.tube(edging, at(reach, back, 0.04), at(reach, front, 0.04), 0.06, 6);
+        for (const z of [back, front]) mesh.tube(edging, at(reach, z, 0.03), at(cut, z, 0.03), 0.07, 6);
     }
     if (cut) {
         drawClippedEnd(context, { cut, ridge, pitch }, front, -1);
         drawClippedEnd(context, { cut, ridge, pitch }, back, 1);
     }
-    mesh.tube('terracotta', [0, ridge, back + cut], [0, ridge, front - cut], 0.1, 6);
+    mesh.tube(edging, [0, ridge, back + cut], [0, ridge, front - cut], 0.1, 6);
     // Over the walls a hip has already climbed as far as it reaches out, so they end in a short level edge under it.
     const crest = Math.max(0, cut - overhang);
     const outline: Vec2[] = [
@@ -319,8 +323,7 @@ export const addFlatHouse = (context: ChunkContext, placement: PropPlacement, wa
             drapeOver(context, [-x + 0.5, x - 1.9], { top: groundFloor + 0.9, leaves: 'leaf' }),
         );
         drawFrontDoor(context, x - 1.5, front + 0.03, false);
-        for (let y = 0.05; y < 2.3; y += 0.24)
-            mesh.box('metalPaint', [-x + 0.7, y, front], [-x + 3.6, y + 0.22, front + 0.06], ['n']);
+        mesh.box('estateBlind', [-x + 0.7, 0.03, front], [-x + 3.6, 2.35, front + 0.06], ['n']);
         for (const floor of floors.slice(1))
             for (const at of [-1.8, 1.7])
                 drawWindow(context, front, [at - 0.55, at + 0.55], [floor + (floor > 3 ? 0.9 : 0.08), floor + 2.15]);
@@ -338,6 +341,37 @@ export const addFlatHouse = (context: ChunkContext, placement: PropPlacement, wa
 const rowHouse: Vec2 = [4.5, 7];
 const rowCount = 3;
 export const rowHousesSize: Vec2 = [rowHouse[0] * rowCount, rowHouse[1] + 1.6];
+
+/** An awning let down over a window from `x0` to `x1`, its edge cut in scallops. */
+const drawAwning = ({ mesh }: ChunkContext, z: number, [x0, x1]: Vec2, y: number): void => {
+    const [out, drop] = [1, 0.42];
+    const length = Math.hypot(out, drop);
+    for (const [face, under] of [
+        [1, 0],
+        [-1, 0.012],
+    ])
+        mesh.quad(
+            'awningTeal',
+            [
+                [x0, y - drop - under, z + out],
+                [x1, y - drop - under, z + out],
+                [x1, y - under, z],
+                [x0, y - under, z],
+            ],
+            [0, (face * out) / length, (face * drop) / length],
+        );
+    const scallops = Math.round((x1 - x0) / 0.2);
+    const wide = (x1 - x0) / scallops;
+    for (let scallop = 0; scallop < scallops; scallop++) {
+        const middle: Vec2 = [x0 + (scallop + 0.5) * wide, y - drop];
+        const edge = Array.from({ length: 7 }, (_, step): Vec2 => {
+            const angle = Math.PI + (step / 6) * Math.PI;
+            return [middle[0] + (Math.cos(angle) * wide) / 2, middle[1] + Math.sin(angle) * 0.13];
+        });
+        extrudeOutline(mesh, 'awningTeal', edge, [z + out - 0.006, z + out + 0.006]);
+    }
+    mesh.tube('plasticWhite', [x0, y, z + 0.04], [x1, y, z + 0.04], 0.035, 6);
+};
 
 /** A row of three narrow houses under one roof, each a door, a balcony and the colour it was last painted. */
 export const addRowHouses = (context: ChunkContext, placement: PropPlacement): void =>
@@ -370,6 +404,7 @@ export const addRowHouses = (context: ChunkContext, placement: PropPlacement): v
             const middle = start + wide / 2;
             drawFrontDoor(context, middle + 1.1, z + 0.03, true);
             drawWindow(context, z + 0.03, [middle - 1.6, middle - 0.4], [0.95, 2.15]);
+            if (random.chance(0.5)) drawAwning(context, z + 0.03, [middle - 1.75, middle - 0.15], 2.52);
             const out = z + 0.75;
             mesh.box(
                 'plasterWall',

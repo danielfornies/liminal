@@ -126,6 +126,8 @@ type JourneyShape = {
     machineHalls?: true;
     /** Whether wings of the mainframe are one hall of machines from end to end (`longAisles.ts`). */
     longAisles?: true;
+    /** Whether nobody is let into the gardens of the estate on the hill (`hillEstate.ts`). */
+    shutGardens?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /**
@@ -990,6 +992,44 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the thirty-sixth, the gardens of the estate on the hill shut, and its streets long: whoever comes through it keeps to them. */
+    37: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1031,6 +1071,12 @@ export const laysKindredBands = (edition: JourneyEdition): boolean => {
 export const hallwaysFrom = (edition: JourneyEdition): HomeDoor | undefined => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.hallways;
+};
+
+/** Whether nobody is let into the gardens of the estate on the hill in worlds planned by `edition` (`hillEstate.ts`). */
+export const shutsGardens = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.shutGardens === true;
 };
 
 /** Whether the fairs of worlds planned by `edition` have halls standing in them. */
@@ -1157,7 +1203,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 36;
+export const latestJourney: JourneyEdition = 37;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

@@ -4,6 +4,7 @@ import type { WeatherState, WeatherTraits } from '../types/weather';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 import { evenedOdds } from './fullness';
+import { hillEstateConfig, isEstateRoom } from './hillEstate';
 import { tintedTraits } from './moods';
 
 export type WeatherOdds = Partial<Record<WeatherState, number>>;
@@ -600,7 +601,8 @@ export const weatherOdds = ({
     const odds = weatherConfig.zones[weatherConfig.underGlass[zone] ?? zone];
     if (!odds) return undefined;
 
-    const room = weatherConfig.rooms[archetype] ?? {};
+    const rooms: Partial<Record<ArchetypeId, WeatherOdds>> = weatherConfig.rooms;
+    const room: WeatherOdds = rooms[archetype] ?? (isEstateRoom(archetype) ? hillEstateConfig.weather.leans : {});
     const leaning: WeatherOdds = tintedTraits(mood, tint).weather;
     return Object.fromEntries(
         typedEntries(evenedOdds(odds, strangeness)).map(([state, weight = 0]) => [
@@ -611,4 +613,5 @@ export const weatherOdds = ({
 };
 
 /** How quickly the weather turns over `place`, by its mood as the dream coloured it, 1 as usual. */
-export const weatherPace = ({ mood, tint }: WeatherPlace): number => tintedTraits(mood, tint).weatherPace;
+export const weatherPace = ({ mood, tint, archetype }: WeatherPlace): number =>
+    tintedTraits(mood, tint).weatherPace * (isEstateRoom(archetype) ? hillEstateConfig.weather.pace : 1);

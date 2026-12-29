@@ -1,10 +1,12 @@
 import { hash, SeededRandom } from '../shared/random';
-import type { Axis } from '../types/geometry';
-import type { ChunkCoordinates, Side, ZoneId } from '../types/world';
+import type { Axis, Vec2 } from '../types/geometry';
+import { type ChunkCoordinates, oppositeSide, type Side, type ZoneId } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
 import { neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
+import { journeyEditionOf, shutsGardens } from './journey';
+import type { WeatherOdds } from './weather';
 import type { EdgeOdds } from './worldConfig';
 
 /**
@@ -13,37 +15,77 @@ import type { EdgeOdds } from './worldConfig';
  * streets run on from room to room, and two estates side by side are one.
  */
 
-/** Where a chunk lies on the plan: on a street, on the shorter street that joins two of them, where they cross, or on the land between. */
-export type EstatePlace = 'street' | 'side' | 'crossing' | 'plot';
+/**
+ * Where a chunk lies on the plan: on a street, on the shorter street that joins two of them, where they cross, on the avenue or
+ * where a side street crosses that, or on the land between: a `plot` with a house on it, shut to everyone, or a `green` anyone may
+ * walk on.
+ */
+export type EstatePlace = 'street' | 'side' | 'crossing' | 'avenue' | 'avenueCrossing' | 'plot' | 'green';
+
+type EstateLayout = { ground: { cellSize: number; share: number }; blocks: { across: number; along: number } };
 
 export const hillEstateConfig = {
     zone: 'backyards',
-    /** The ground the back gardens are parted into for it, in cells of so many chunks, and the share of them that are an estate. */
-    ground: { cellSize: 8, share: 0.45 },
-    /** Chunks from one street to the next, and from one side street to the next. */
-    blocks: { across: 2, along: 3 },
+    /**
+     * How it is laid out, by the edition of a world: the ground the back gardens are parted into for it, in cells of so many
+     * chunks, and the share of them that are an estate; then the chunks from one street to the next, and from one side street to
+     * the next. Worlds that shut its gardens have it large, each estate on one shelf of the hill, so that its streets run long.
+     */
+    layouts: {
+        first: { ground: { cellSize: 8, share: 0.45 }, blocks: { across: 2, along: 3 } },
+        long: { ground: { cellSize: 16, share: 0.6 }, blocks: { across: 2, along: 6 } },
+    },
+    /** How wide the way out is where a street comes to the border of the estate, in metres. */
+    roadWidth: 4.6,
+    /** One street in so many is the avenue, with a promenade under planes down the middle of it. */
+    avenueEvery: 3,
+    /** The share of the land between its streets that nobody has built on. */
+    greens: 0.2,
     /** The rooms of each place, which come up nowhere else in the gardens. */
     rooms: {
         street: ['villaStreet'],
         side: ['villaStreet'],
         crossing: ['villaCrossing'],
+        avenue: ['planeAvenue'],
+        avenueCrossing: ['avenueCrossing', 'estateRoundabout', 'roundSquare'],
         plot: [
             'villaPlot',
             'ochreVilla',
             'whiteWallGarden',
-            'pineLot',
             'pinkCottage',
             'terraceHouse',
             'roofTerraceHouse',
             'rowOfHouses',
-            'pinePark',
+            'steppedHouse',
+            'slateHouse',
+            'finHouse',
         ],
+        green: ['pinePark', 'pineLot'],
     },
     /** The street that climbs to a higher part of the estate, in place of a flat one, and the most it climbs, in metres. */
     climb: { room: 'climbingStreet', most: 4.6 },
-    /** The light over it: a clear sky, a high sun and very little haze. */
+    /**
+     * How much likelier each weather is over it than over the other gardens, and how much sooner one gives way to the next: a
+     * summer on a hill, mostly blue, with a storm out of it most afternoons.
+     */
+    weather: {
+        leans: {
+            clear: 3.2,
+            overcast: 0.45,
+            fog: 0.35,
+            drizzle: 0.5,
+            rain: 0.9,
+            gale: 2,
+            distantStorm: 3,
+            storm: 1.2,
+            thunderhead: 6,
+        },
+        pace: 1.5,
+    },
+    /** The light over it by day: a clear sky, a high sun and very little haze. It keeps the hours, so evening comes, and night. */
     summer: {
-        fog: { color: '#c4d3e2', densityPerMeter: 0.0125 },
+        hours: true,
+        fog: { color: '#c4d3e2', densityPerMeter: 0.0085 },
         sky: { zenithColor: '#3b78c8', stars: 0, clouds: 0.4 },
         hemisphere: { skyColor: '#cddfff', groundColor: '#8f8062', intensity: 1.15 },
         sun: { intensity: 4.6, color: '#fff0d6' },
@@ -53,10 +95,13 @@ export const hillEstateConfig = {
     },
 } as const satisfies {
     zone: ZoneId;
-    ground: { cellSize: number; share: number };
-    blocks: { across: number; along: number };
+    layouts: Record<'first' | 'long', EstateLayout>;
+    avenueEvery: number;
+    greens: number;
+    roadWidth: number;
     rooms: Record<EstatePlace, readonly ArchetypeId[]>;
     climb: { room: ArchetypeId; most: number };
+    weather: { leans: WeatherOdds; pace: number };
     summer: Partial<ZoneDefinition['atmosphere']>;
 };
 
@@ -65,26 +110,142 @@ const estateRooms: ReadonlySet<ArchetypeId> = new Set([
     hillEstateConfig.climb.room,
 ]);
 
+const avenueRooms: ReadonlySet<ArchetypeId> = new Set([
+    ...hillEstateConfig.rooms.avenue,
+    ...hillEstateConfig.rooms.avenueCrossing,
+]);
+
+/** A street of the estate from side to side, in metres: its garden walls, its pavements, its roads and what lies down the middle. */
+export type StreetSection = {
+    walls: Vec2;
+    pavements: readonly [Vec2, Vec2];
+    roads: readonly Vec2[];
+    /** The promenade of the avenue, where its planes stand across it, and where along each stretch. */
+    promenade?: { across: Vec2; rows: Vec2; along: Vec2 };
+};
+
+export const streetSections = {
+    street: {
+        walls: [3.72, 12.28],
+        pavements: [
+            [3.9, 5.1],
+            [10.9, 12.1],
+        ],
+        roads: [[5.1, 10.9]],
+    },
+    avenue: {
+        walls: [1.55, 14.45],
+        pavements: [
+            [1.73, 2.9],
+            [13.1, 14.27],
+        ],
+        roads: [
+            [2.9, 5.3],
+            [10.7, 13.1],
+        ],
+        promenade: { across: [5.3, 10.7], rows: [6.05, 9.95], along: [4, 12] },
+    },
+} as const satisfies Record<string, StreetSection>;
+
+/** Where the pole and the lamp of a stretch of street stand, along it and across. */
+export const streetPosts = { pole: [4.8, 4.8], lamp: [12.4, 11.2] } as const satisfies Record<string, Vec2>;
+
+/** Whether a room is of the avenue, which has its wires underground. */
+export const isAvenueRoom = (archetype: ArchetypeId | undefined): boolean =>
+    archetype !== undefined && avenueRooms.has(archetype);
+
 export const isEstateRoom = (archetype: ArchetypeId | undefined): boolean =>
     archetype !== undefined && estateRooms.has(archetype);
 
+const layoutOf = (seed: number): EstateLayout =>
+    hillEstateConfig.layouts[shutsGardens(journeyEditionOf(seed)) ? 'long' : 'first'];
+
 /** Whether a chunk of the back gardens lies on an estate. */
 export const liesOnEstate = (seed: number, { x, z }: ChunkCoordinates): boolean => {
-    const { cellSize, share } = hillEstateConfig.ground;
+    const { cellSize, share } = layoutOf(seed).ground;
     const { cell } = voronoiCell(x + 0.5, z + 0.5, cellSize, hash(seed, 'estate ground'));
     return new SeededRandom(hash(seed, 'hill estate', cell.x, cell.z)).chance(share);
+};
+
+/** Whether a chunk stands on an estate that keeps all its ground, so no pocket or row of empty houses cuts a street short. */
+export const keepsItsGround = (seed: number, chunk: ChunkCoordinates, zone: ZoneId): boolean =>
+    zone === 'backyards' && shutsGardens(journeyEditionOf(seed)) && liesOnEstate(seed, chunk);
+
+/** The chunk at the heart of the estate that `chunk` lies on, by whose ground the whole of it stands, in worlds where each is one shelf. */
+export const estateHeart = (seed: number, chunk: ChunkCoordinates): ChunkCoordinates | undefined => {
+    if (!shutsGardens(journeyEditionOf(seed)) || !liesOnEstate(seed, chunk)) return undefined;
+
+    const { cellSize } = layoutOf(seed).ground;
+    const { point } = voronoiCell(chunk.x + 0.5, chunk.z + 0.5, cellSize, hash(seed, 'estate ground'));
+    return { x: Math.floor(point.x), z: Math.floor(point.z) };
 };
 
 /** The axis the streets of a world's estates run along. */
 export const estateAxis = (seed: number): Axis => (hash(seed, 'estate streets') % 2 ? 'x' : 'z');
 
 export const estatePlaceAt = (seed: number, { x, z }: ChunkCoordinates): EstatePlace => {
-    const { across, along } = hillEstateConfig.blocks;
+    const { across, along } = layoutOf(seed).blocks;
     const [a, c] = estateAxis(seed) === 'x' ? [x, z] : [z, x];
     const isOnStreet = c % across === 0;
     const isOnSide = a % along === 0;
+    if (isOnStreet && c % (across * hillEstateConfig.avenueEvery) === 0) return isOnSide ? 'avenueCrossing' : 'avenue';
     if (isOnStreet) return isOnSide ? 'crossing' : 'street';
-    return isOnSide ? 'side' : 'plot';
+    if (isOnSide) return 'side';
+    // Whoever gets out of bed beside an estate comes out onto ground they can leave.
+    if (Math.abs(x) + Math.abs(z) <= 1) return 'green';
+
+    return new SeededRandom(hash(seed, 'estate green', x, z)).chance(hillEstateConfig.greens) ? 'green' : 'plot';
+};
+
+const houseRooms: ReadonlySet<ArchetypeId> = new Set(hillEstateConfig.rooms.plot);
+
+/** Whether a room is a house of the estate in its garden, which nobody is let into. */
+export const isHousePlot = (archetype: ArchetypeId | undefined): boolean =>
+    archetype !== undefined && houseRooms.has(archetype);
+
+const greenRooms: ReadonlySet<ArchetypeId> = new Set(hillEstateConfig.rooms.green);
+
+/** Whether a room is one of the greens of the estate, which anyone may walk on. */
+export const isGreen = (archetype: ArchetypeId | undefined): boolean =>
+    archetype !== undefined && greenRooms.has(archetype);
+
+const ways: ReadonlySet<EstatePlace> = new Set(['street', 'side', 'crossing', 'avenue', 'avenueCrossing']);
+const wayRooms: ReadonlySet<ArchetypeId> = new Set([
+    ...[...ways].flatMap((place) => hillEstateConfig.rooms[place]),
+    hillEstateConfig.climb.room,
+]);
+
+/** Whether a room is a stretch of the estate's streets or a crossing of them, with garden walls of its own. */
+export const isStreetRoom = (archetype: ArchetypeId | undefined): boolean =>
+    archetype !== undefined && wayRooms.has(archetype);
+
+/** Whether the street of a chunk goes on over the edge to its neighbour on `side`: every edge of a crossing, and both ends of a street. */
+const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): boolean => {
+    const place = estatePlaceAt(seed, chunk);
+    if (place === 'crossing' || place === 'avenueCrossing') return true;
+
+    return ways.has(place) && (streetAxisAt(seed, chunk) === 'x') === (side === 'w' || side === 'e');
+};
+
+/**
+ * What the estate has to say of the edge on `side` of `chunk`, by which of the two chunks it parts lie on it: `shut` round the
+ * garden of a house, and along the garden walls of a street that runs along the border; `road` where a street comes to that
+ * border, so that a way out of the estate leaves by the road and never by a garden. Undefined for any other edge.
+ */
+export const estateEdge = (
+    seed: number,
+    chunk: ChunkCoordinates,
+    side: Side,
+    [isOn, isBesideOn]: readonly [boolean, boolean],
+): 'shut' | 'road' | undefined => {
+    const beside = neighborOf(chunk, side);
+    const isPlot = (each: ChunkCoordinates) => estatePlaceAt(seed, each) === 'plot';
+    if ((isOn && isPlot(chunk)) || (isBesideOn && isPlot(beside))) return 'shut';
+    if (isOn === isBesideOn) return undefined;
+
+    const [inside, way]: [ChunkCoordinates, Side] = isOn ? [chunk, side] : [beside, oppositeSide[side]];
+    if (!ways.has(estatePlaceAt(seed, inside))) return undefined;
+    return goesOnOver(seed, inside, way) ? 'road' : 'shut';
 };
 
 /** The axis the street of a chunk runs along: the estate's own, or across it on a street that joins two others. */
@@ -104,7 +265,7 @@ export const climbsAsStreet = (
     raised: readonly { side: Side; rise: number }[],
 ): boolean => {
     if (zone !== hillEstateConfig.zone || !liesOnEstate(seed, coordinates) || raised.length !== 1) return false;
-    if (!['street', 'side'].includes(estatePlaceAt(seed, coordinates))) return false;
+    if (!['street', 'side', 'avenue'].includes(estatePlaceAt(seed, coordinates))) return false;
 
     const [{ side, rise }] = raised;
     const ends: readonly Side[] = streetAxisAt(seed, coordinates) === 'x' ? ['w', 'e'] : ['n', 's'];
@@ -131,6 +292,17 @@ export const estateOdds = (
         isEstate: false,
         odds: Object.fromEntries(Object.entries(odds).filter(([id]) => !isEstateRoom(id as ArchetypeId))),
     };
+};
+
+/** `odds` for a room of a dead end, which keeps to no plan: in worlds that shut their gardens, no street or house stands there with a way in. */
+export const oddsOffStreet = (
+    seed: number,
+    odds: Partial<Record<ArchetypeId, number>>,
+): Partial<Record<ArchetypeId, number>> => {
+    if (!shutsGardens(journeyEditionOf(seed))) return odds;
+
+    const isOffStreet = (id: string) => !isEstateRoom(id as ArchetypeId) || isGreen(id as ArchetypeId);
+    return Object.fromEntries(Object.entries(odds).filter(([id]) => isOffStreet(id)));
 };
 
 /** Nothing parts two rooms of an estate but what they build themselves: the streets run on, and so do the gardens. */

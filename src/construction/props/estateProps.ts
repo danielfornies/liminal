@@ -3,22 +3,44 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from '../elements/facadeSite';
 import { addLeafClump, addLimb, type Foliage } from '../elements/nature';
+import { drawSlope, type RoofTiles } from '../elements/villas';
 import type { MeshBatcher } from '../MeshBatcher';
+import { drawEyeBlocks, drawPetalBlocks, drawRingBlocks } from './breezeBlocks';
 import { drapeOver } from './estateTrees';
 
 /** What stands along the streets of the estate on the hill: garden walls, umbrella pines, timber poles, signs and bins. */
 
-export const gardenWallKinds = ['lattice', 'clay', 'boards', 'scallop', 'slats', 'hedge', 'netting', 'panels'] as const;
+export const gardenWallKinds = [
+    'lattice',
+    'clay',
+    'boards',
+    'scallop',
+    'slats',
+    'hedge',
+    'netting',
+    'panels',
+    'eyes',
+    'rings',
+    'petals',
+] as const;
 /**
  * How a garden is walled off from its street: brick with pale lattice blocks along the top, stone under a band of clay
  * ones, grey blocks with weathered boards over them, white plaster rising in a curve between posts with a pyramid on each,
  * stone under grey slats, brick on a stone foot under a clipped hedge of ivy, a low white wall with green netting strung over
- * it, or panels of bare concrete with a narrow band of lattice along their top.
+ * it, panels of bare concrete with a narrow band of lattice along their top, or one of the pierced blocks of `breezeBlocks.ts`:
+ * eyes over crazy paving between posts of pink granite, rings over roughcast, and grey flowers framed in brick.
  */
 export type GardenWallKind = (typeof gardenWallKinds)[number];
 
 /** A way through a garden wall, in metres along it: its gate left open, or shut for good. */
-export type GardenGate = { span: Vec2; isOpen: boolean };
+export type GardenGate = {
+    span: Vec2;
+    isOpen: boolean;
+    /** The tiles of the little roof over it, on the gates that have one. */
+    roof?: RoofTiles;
+    /** Whether an open gate is folded right back along its wall, where the garden behind is too narrow for it to stand out. */
+    isFolded?: boolean;
+};
 
 /** Half the thickness of a wall and of its posts, and how high the solid part and the whole of it stand. */
 const wallHalf = 0.1;
@@ -166,10 +188,10 @@ const wallLooks: Record<
         },
     },
     slats: {
-        base: 'estateStone',
-        post: 'estateStone',
+        base: 'greyRubble',
+        post: 'greyRubble',
         postTop: wallTop + 0.08,
-        cap: 'terracotta',
+        cap: 'concrete',
         panel: ({ mesh }, [x0, x1]) => {
             for (let y = solidTop + 0.04; y < wallTop - 0.05; y += 0.14)
                 mesh.box('metalPaint', [x0, y, -0.02], [x1, y + 0.11, 0.02], ['e', 'w']);
@@ -222,6 +244,44 @@ const wallLooks: Record<
             mesh.box('terracotta', [span[0], wallTop, -wallHalf], [span[1], wallTop + 0.06, wallHalf], ['e', 'w']);
         },
     },
+    eyes: {
+        base: 'crazyPaving',
+        post: 'estateGranite',
+        postTop: wallTop + 0.24,
+        cap: 'limestone',
+        panel: ({ mesh, random }, [x0, x1]) => {
+            const over = wallHalf + 0.04;
+            mesh.box('limestone', [x0, solidTop - 0.02, -over], [x1, solidTop + 0.05, over], ['e', 'w']);
+            drawEyeBlocks(mesh, 'schoolPlasterWhite', [x0, x1], [solidTop + 0.05, wallTop - 0.04]);
+            mesh.box('limestone', [x0, wallTop - 0.04, -over], [x1, wallTop + 0.03, over], ['e', 'w']);
+            // A strip of hedge that came in a roll, and has never had to be watered.
+            if (random.chance(0.4))
+                mesh.box('clippedHedge', [x0, wallTop + 0.03, -0.09], [x1, wallTop + 0.15, 0.09], ['bottom']);
+        },
+    },
+    rings: {
+        base: 'estateRoughcast',
+        post: 'estateRoughcast',
+        postTop: wallTop + 0.1,
+        cap: 'limestone',
+        panel: ({ mesh }, [x0, x1]) => {
+            const over = wallHalf + 0.03;
+            mesh.box('limestone', [x0, solidTop - 0.01, -over], [x1, solidTop + 0.05, over], ['e', 'w']);
+            drawRingBlocks(mesh, 'limestone', [x0, x1], [solidTop + 0.05, wallTop - 0.05]);
+            mesh.box('limestone', [x0, wallTop - 0.05, -over], [x1, wallTop + 0.02, over], ['e', 'w']);
+        },
+    },
+    petals: {
+        base: 'concrete',
+        post: 'estateBrick',
+        postTop: wallTop + 0.16,
+        cap: 'concrete',
+        panel: ({ mesh }, [x0, x1]) => {
+            for (const y of [solidTop, wallTop - 0.05])
+                mesh.box('estateBrick', [x0, y, -wallHalf - 0.02], [x1, y + 0.09, wallHalf + 0.02], ['e', 'w']);
+            drawPetalBlocks(mesh, 'concrete', [x0, x1], [solidTop + 0.09, wallTop - 0.05]);
+        },
+    },
 };
 
 /** A post at `x`, `lift` up a climbing wall, reaching down to the ground. */
@@ -237,30 +297,118 @@ const drawPost = ({ mesh }: ChunkContext, x: number, kind: GardenWallKind, lift:
     drawPyramid(mesh, 'limestone', x, top + 0.17, postHalf, 0.42);
 };
 
-/** Two leaves of steel sheet across a drive, shut for good: painted grey, or gone to rust under what is left of their paint. */
+/** The crest of a pair of drive gates from `x0` to `x1`: a low gable of bars over them, a scroll on either side of its middle. */
+const drawGateCrest = ({ mesh }: ChunkContext, sheet: MaterialKey, [x0, x1]: Vec2): void => {
+    const [middle, rise] = [(x0 + x1) / 2, 0.34];
+    for (const [end, side] of [
+        [x0, 1],
+        [x1, -1],
+    ]) {
+        mesh.tube(sheet, [end, wallTop, 0], [middle, wallTop + rise, 0], 0.022, 5);
+        mesh.torus(sheet, [middle - side * 0.2, wallTop + 0.13, 0], 0.085, 0.01, { axis: 'z' });
+        mesh.torus(sheet, [middle - side * 0.42, wallTop + 0.09, 0], 0.055, 0.01, { axis: 'z' });
+    }
+    mesh.tube(sheet, [middle, wallTop, 0], [middle, wallTop + rise + 0.05, 0], 0.022, 5);
+};
+
+/** Two leaves of steel sheet across a drive, shut for good: painted, or gone to rust under what is left of their paint. */
 const drawShutGate = (context: ChunkContext, [x0, x1]: Vec2): void => {
     const { mesh, random } = context;
-    const sheet = random.pick(['metalPaint', 'wreckBone'] as const);
+    const sheet = random.pick(['metalPaint', 'wreckBone', 'plasticWhite'] as const);
     const middle = (x0 + x1) / 2;
+    const isCrested = sheet !== 'wreckBone' && random.chance(0.6);
     for (const [from, to] of [
         [x0, middle - 0.01],
         [middle + 0.01, x1],
     ]) {
         mesh.box(sheet, [from, 0.06, -0.025], [to, wallTop, 0.025]);
+        if (isCrested) {
+            for (let x = from + 0.1; x < to - 0.05; x += 0.2)
+                mesh.box(sheet, [x, 0.1, 0.025], [x + 0.03, wallTop - 0.04, 0.045], ['n']);
+            continue;
+        }
         for (const y of [0.12, 0.8, wallTop - 0.08]) mesh.box(sheet, [from, y, 0.025], [to, y + 0.05, 0.045], ['n']);
         for (let x = from + 0.12; x < to - 0.05; x += 0.16)
             mesh.tube('railIron', [x, wallTop, 0], [x, wallTop + 0.13, 0], 0.008, 4);
     }
+    if (isCrested) drawGateCrest(context, sheet, [x0, x1]);
+    mesh.box('metalDark', [middle + 0.05, 0.92, 0.025], [middle + 0.09, 1.08, 0.05], ['n']);
     context.addBoxCollider({ x0, z0: -0.05, x1, z1: 0.05 });
 };
 
-/** A gate of iron bars under an arched rail, scrolls between them, hung on the post at `x0` and pushed open into the garden. */
-const drawOpenGate = (context: ChunkContext, [x0, x1]: Vec2): void => {
+/** A little roof over a drive gate, on two pillars and a beam, a lantern hung under the middle of it. */
+const drawGateRoof = (context: ChunkContext, [x0, x1]: Vec2, pillar: MaterialKey, tiles: RoofTiles): void => {
+    const { mesh } = context;
+    const [beam, half, rise] = [2.36, 0.62, 0.36];
+    const [from, to] = [x0 - 0.5, x1 + 0.5];
+    for (const x of [x0 - 0.38, x1 + 0.02]) mesh.box(pillar, [x, -0.1, -0.2], [x + 0.36, beam, 0.2], ['bottom', 'top']);
+    mesh.box('estateGranite', [from + 0.08, beam, -0.24], [to - 0.08, beam + 0.2, 0.24]);
+    const top = beam + 0.2;
+    for (const side of [1, -1]) {
+        const eave = side * half;
+        drawSlope(
+            context,
+            [
+                [from, top - 0.06, eave],
+                [to, top - 0.06, eave],
+                [to, top + rise, 0],
+                [from, top + rise, 0],
+            ],
+            { tiles },
+        );
+        // The ends of the tiles, one hollow and one crown after another all along the eaves.
+        if (tiles === 'pantile')
+            for (let x = from + 0.11; x < to; x += 0.225)
+                mesh.tube('pantile', [x, top - 0.05, eave + side * 0.03], [x, top + rise - 0.02, side * 0.03], 0.06, 5);
+    }
+    mesh.level('plasterWall', { x0: from, z0: -half, x1: to, z1: half }, top - 0.065, 'down');
+    for (const [x, facing] of [
+        [from, -1],
+        [to, 1],
+    ])
+        mesh.triangle(
+            'plasterWall',
+            [
+                [x, top - 0.065, -half],
+                [x, top - 0.065, half],
+                [x, top + rise, 0],
+            ],
+            [facing, 0, 0],
+        );
+    mesh.tube(
+        tiles === 'slate' ? 'metalPaint' : 'terracotta',
+        [from, top + rise, 0],
+        [to, top + rise, 0],
+        0.075,
+        6,
+        true,
+    );
+    const middle = (x0 + x1) / 2;
+    mesh.tube('railIron', [middle, beam, 0], [middle, beam - 0.12, 0], 0.012, 4);
+    mesh.cylinder('railIron', [middle, 0], 0.1, [beam - 0.18, beam - 0.12], { segments: 6, topRadius: 0.02 });
+    mesh.cylinder('frostedGlass', [middle, 0], 0.055, [beam - 0.4, beam - 0.18], { segments: 6, topRadius: 0.085 });
+    mesh.cylinder('railIron', [middle, 0], 0.03, [beam - 0.45, beam - 0.4], { segments: 6, topRadius: 0.06 });
+};
+
+/** How a gate for people hangs: how far back its hinge lies, and how far round it is pushed into the garden, in radians. */
+const gateSwings = {
+    shut: { back: 0, yaw: 0 },
+    open: { back: -0.05, yaw: 1.42 },
+    folded: { back: -0.26, yaw: 3.09 },
+} as const;
+type GateSwing = keyof typeof gateSwings;
+
+/** The least a gate is wide that a car goes in by, in metres. */
+const driveFrom = 2;
+
+/** A gate of iron bars under an arched rail, scrolls between them, hung on the post at `x0`. */
+const drawIronGate = (context: ChunkContext, [x0, x1]: Vec2, swing: GateSwing): void => {
     const { mesh, random } = context;
     const iron = random.pick(['railIron', 'plasticWhite', 'metalPaint'] as const);
     const wide = x1 - x0 - 0.06;
     const crestAt = (x: number) => 1.32 + 0.24 * Math.sin((Math.PI * x) / wide);
-    context.withFrame({ position: [x0 + 0.03, -0.05], turns: 0, pose: { yaw: 1.42 } }, () => {
+    const { back, yaw } = gateSwings[swing];
+    context.withFrame({ position: [x0 + 0.03, back], turns: 0, pose: { yaw } }, () => {
         for (const y of [0.12, 0.75]) mesh.box(iron, [0, y, -0.015], [wide, y + 0.04, 0.015]);
         mesh.box(iron, [0.02, 0.16, -0.006], [wide - 0.02, 0.42, 0.006]);
         const bars = 8;
@@ -283,18 +431,19 @@ const drawOpenGate = (context: ChunkContext, [x0, x1]: Vec2): void => {
 
 /** The letterbox on the post beside a gate, its flap down. */
 const drawLetterbox = ({ mesh, random }: ChunkContext, x: number): void => {
-    const paint = random.pick(['paintGreen', 'paintGreen', 'metalDark', 'plasticRed'] as const);
+    const paint = random.pick(['paintGreen', 'paintGreen', 'metalPaint', 'plasticRed'] as const);
     mesh.box(paint, [x - 0.11, 0.98, postHalf], [x + 0.11, 1.24, postHalf + 0.09], ['n']);
     mesh.box(paint, [x - 0.125, 1.24, postHalf], [x + 0.125, 1.265, postHalf + 0.115]);
     mesh.box('chrome', [x - 0.08, 1.16, postHalf + 0.09], [x + 0.08, 1.18, postHalf + 0.094], ['n']);
 };
 
-const drawGate = (context: ChunkContext, { span, isOpen }: GardenGate): void => {
-    if (!isOpen) {
+const drawGate = (context: ChunkContext, { span, isOpen, roof, isFolded }: GardenGate, kind: GardenWallKind): void => {
+    if (span[1] - span[0] > driveFrom) {
         drawShutGate(context, span);
+        if (roof) drawGateRoof(context, span, wallLooks[kind].post, roof);
         return;
     }
-    drawOpenGate(context, span);
+    drawIronGate(context, span, isOpen ? (isFolded ? 'folded' : 'open') : 'shut');
     drawLetterbox(context, span[0] - postHalf);
 };
 
@@ -357,7 +506,7 @@ export const addGardenWall = (
             }
             context.addBoxCollider({ x0: stops[index], z0: -postHalf, x1: stops[index + 1], z1: postHalf });
         }
-        for (const gate of gates) drawGate(context, gate);
+        for (const gate of gates) drawGate(context, gate, kind);
         if (drape) drapeOver(context, drape.span, { top: wallTop + 0.05, leaves: drape.leaves });
     });
 
@@ -488,6 +637,26 @@ export const addGardenTree = (context: ChunkContext, placement: PropPlacement, h
         context.addCircleCollider([0, 0], 0.2);
     });
 
+/** A lemon tree against a wall, more lemons on it than one family could want. */
+export const addLemonTree = (context: ChunkContext, placement: PropPlacement, height: number): void => {
+    addGardenTree(context, placement, height, 'leaf');
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (let lemon = 0; lemon < 16; lemon++) {
+            const angle = random.range(0, Math.PI * 2);
+            const out = height * random.range(0.34, 0.46);
+            mesh.ellipsoid(
+                'lemonSkin',
+                [Math.cos(angle) * out, height * random.range(0.46, 0.8), Math.sin(angle) * out],
+                [0.045, 0.062, 0.045],
+                [0, 1, 0],
+                0,
+                6,
+            );
+        }
+    });
+};
+
 /** A plane tree cut back to its knuckles every winter: a pale trunk, bare limbs thrown up from it, and a fist of leaves on each. */
 export const addPollardedPlane = (context: ChunkContext, placement: PropPlacement, height: number): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
@@ -548,6 +717,15 @@ export const addTimberPole = (context: ChunkContext, placement: PropPlacement): 
                 mesh.sphere('plasticWhite', [x, height, z], 0.035, 6);
         }
         mesh.box('plasticYellow', [-0.05, 2.1, 0.115], [0.05, 2.25, 0.13], ['n']);
+        context.addCircleCollider([0, 0], 0.16);
+    });
+
+/** A second pole stood up against an old one that is not to be trusted any more, and leaning worse than it does. */
+export const addPropPole = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh } = context;
+        mesh.taperedTube('deadwood', [0, -0.1, 0], [-0.22, 6.7, 0.05], [0.125, 0.09], 10);
+        mesh.box('metalDark', [-0.3, 5.85, -0.15], [0.02, 5.9, 0.2]);
         context.addCircleCollider([0, 0], 0.16);
     });
 

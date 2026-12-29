@@ -6,7 +6,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import type { WindowLight } from '../shared/windowDesign';
 import type { Door } from './doors';
 import type { DreamEcho, Sight } from './dreamer';
-import type { QuarterTurns, Rect, Vec2, Vec3 } from './geometry';
+import type { Axis, QuarterTurns, Rect, Vec2, Vec3 } from './geometry';
 import type { Spot } from './lights';
 import type { Jolt } from './machinery';
 import type { SoundEmitter } from './samples';
@@ -49,6 +49,8 @@ export type ChunkEdge = {
     neighbor: ChunkRecord;
     rise: number;
     level: number;
+    /** Whether the edge lies open to the eye and is still no way through: a garden wall one of the two rooms builds closes it. */
+    isFenced?: true;
     /** Where the way over the clouds crosses it, in the worlds that lay those in lanes. */
     crossing?: SkyCrossing;
     /** Which of the two chunks the edge separates a door in it opens into, in the edge's order, where that is settled. */
@@ -133,6 +135,10 @@ export type ChunkInfo = {
     record: ChunkRecord;
     zone: ZoneDefinition;
     edges: Record<Side, ChunkEdge>;
+    /** The axis the street runs along that a room of the estate on the hill holds a stretch of (`design/hillEstate.ts`). */
+    streetAxis?: Axis;
+    /** Whether nobody is let into the gardens of the estate on the hill, in the worlds that shut them (`design/hillEstate.ts`). */
+    shutsGardens?: true;
     /** World height of the chunk's floor plane: everything it builds stands this far up. */
     elevation: number;
     /** Open ground, for zones whose floor is the land itself; built floors have none. */

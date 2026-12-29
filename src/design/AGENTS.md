@@ -238,7 +238,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     offices all of glass on a green hill, the hill and the sky in its windows.
   - **homes**, from the nineteenth edition. Old flats stand behind the night streets, among the alleys and in the neon rain
     (`streetHomes`, `alleyHomes`, `rainHomes`), more often than anything else there, and as panel blocks by themselves in the
-    waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`), so a walk goes in at a
+    waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`) but for the estate on the hill, so a walk goes in at a
     kitchen door and out into the next garden. Neither is ever a district or a pocket of its own.
     **Homes are built as the place round them is**: from the twenty-third edition the neon rain has no such flats
     (`laysTenementsInTheRain`), only those of its own blocks, as the megastructure has its own cells.
@@ -619,6 +619,8 @@ gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morni
   streets, shows the moon at all hours.
 - The heat that shakes the air over the desert goes with the light, and by night it is still.
 - An hour is a set of factors on a place's own light, so a grey field has a grey evening and a desert a burning one.
+- **A lamp may wait for the evening** (`dusk` in `types/lights.ts`): it comes on once the light has gone far enough, and out again in
+  the morning (`shared/lightBehavior.ts`).
 - Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon
   rain or the canyon with its cut beams, keeps no hours: leave `hours` out.
 - **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
@@ -1246,11 +1248,19 @@ side by side belongs together, and another part of the place begins round a corn
 - **A room gives way to another beside its like.** Where the room drawn already stands next door, it is drawn again with
   its odds cut to `repeats.leaves` (`variedOdds`), among the rooms that climb and descend as it does. A wing that is one
   room over and over by design keeps to it: there no other room is `atHome`.
-- **The estate on the hill has a plan instead** (`hillEstate.ts`). Under half of the ground of the back gardens is an estate, in
-  cells of its own rather than in wings. A room there is a street, a side street, a crossing or a plot by where it lies
-  (`estatePlaceAt`), one plan to a world, and none of its rooms comes up in the other gardens but at a dead end. Every edge
-  inside it is open, so its streets run on. Where only the next stretch of a street lies higher, the street climbs to it
-  (`climbsAsStreet`). It lies under a summer sky of its own (`inSummer`), and no car ever strays onto it.
+- **The estate on the hill has a plan instead** (`hillEstate.ts`). Over half of the ground of the back gardens is an estate, in
+  cells of its own rather than in wings. A room there is a street, a side street, a crossing, the avenue, a plot or a green by
+  where it lies (`estatePlaceAt`), one plan to a world. Where only the next stretch of a street lies higher, the street climbs
+  to it (`climbsAsStreet`). No car ever strays onto it.
+  - **From edition 37 on nobody gets into a garden** (`shutGardens`). The edges round a plot are shut to the walk (`estateEdge`)
+    and open to the eye (`ChunkEdge.isFenced`): its builders raise no wall there but the garden's own. A way out of the estate
+    leaves by the road. A dead end holds no street and no house (`oddsOffStreet`). Older worlds keep their open gates, or the
+    way to their exit might be cut.
+  - **From the same edition its streets are long** (`layouts.long`): a side street comes only every 96 m, each estate lies on one
+    level (`estateHeart`), and it keeps all its ground, with no pocket and no row of empty houses in it (`keepsItsGround`). A
+    street may end, but no wall is laid across one halfway.
+  - **It has a summer of its own** (`inSummer`), mostly blue, that keeps the hours and turns sooner than elsewhere, often to a
+    storm seen from far off (`weather`).
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
   (`desertRoomAt` in `desertland.ts`).
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run

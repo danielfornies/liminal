@@ -1,4 +1,5 @@
 import type { ArchetypeId } from '../design/archetypes';
+import { keepsItsGround } from '../design/hillEstate';
 import {
     bandRoomBeside,
     drawTheme,
@@ -235,6 +236,8 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     }
 
     const { stretch, zone } = districtAt(seed, point);
+    if (keepsItsGround(seed, coordinates, zone)) return zone;
+
     const pocket = pocketAt(seed, point, stretch.pockets);
     const own = fallen(seed, coordinates, pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone);
     return blockHeldAt(seed, coordinates, own, distance) ?? own;

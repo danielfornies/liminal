@@ -67,6 +67,8 @@ import { downsLandformArchetypes } from './downsLandforms';
 import { drownedVillageArchetypes } from './drownedVillage';
 import { emberMoundArchetypes } from './emberMound';
 import { emptyHouseArchetypes } from './emptyHouses';
+import { estateAvenueArchetypes } from './estateAvenue';
+import { estateHouseArchetypes } from './estateHouses';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { addCoasterLine, fairWonderArchetypes } from './fairWonders';
@@ -457,6 +459,8 @@ export const archetypes = dressed({
     ...leftGroundArchetypes,
     ...openYardArchetypes,
     ...hillEstateArchetypes,
+    ...estateAvenueArchetypes,
+    ...estateHouseArchetypes,
     ...hotelFloorArchetypes,
     ...hotelWayArchetypes,
     ...cathedralFallenArchetypes,

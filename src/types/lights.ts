@@ -21,6 +21,8 @@ export type LightBehavior =
     | { kind: 'burst'; periodSeconds: number; phase: number }
     /** Electricity jumping a gap: dark, but for crackling spells of about a second. */
     | { kind: 'arc' }
+    /** Out by day, and on once it grows dark over the places that keep the hours: `after` is how late in the dusk, from 0 to 1. */
+    | { kind: 'dusk'; after: number }
     /** Steps through `colors`, holding each for one period. */
     | { kind: 'cycle'; periodSeconds: number; colors: readonly number[] };
 

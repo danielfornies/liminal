@@ -1,4 +1,5 @@
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from '../elements/facadeSite';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -30,10 +31,13 @@ const drawLitterBin = (mesh: MeshBatcher): void => {
     for (const y of [0.72, 1]) mesh.box('metalDark', [-0.07, y, -0.06], [0.07, y + 0.03, 0.1]);
 };
 
-/** What hangs on a lamp of the estate, besides its light: a bin for litter, or the back of a round sign. */
-export type EstateLampExtra = 'bin' | 'signBack';
+/** What hangs on a lamp of the estate, besides its light: a bin for litter, the back of a round sign, or the front of one. */
+export type EstateLampExtra = 'bin' | 'signBack' | 'noEntry';
 
-/** A slim street lamp, a flat head on one plain tapering post, reaching out over +z. It is out: it is the middle of the day. */
+/** The lamps of the estate come on among the first, when the sun is on the horizon. */
+const lampBehavior = { kind: 'dusk', after: 0.1 } as const satisfies LightBehavior;
+
+/** A slim street lamp, a flat head on one plain tapering post, reaching out over +z. It comes on at dusk. */
 export const addEstateLamp = (
     context: ChunkContext,
     placement: PropPlacement,
@@ -48,11 +52,22 @@ export const addEstateLamp = (
         mesh.withFrame({ position: [0, 0.2], turns: 0, pose: { pitch: -0.1 } }, () => {
             mesh.roundedBox('metalPaint', [-0.13, height + 0.03, -0.04], [0.13, height + 0.1, 0.56], 0.03);
             mesh.box('frostedGlass', [-0.09, height + 0.022, 0.14], [0.09, height + 0.032, 0.5], ['top']);
+            mesh.box(
+                { material: 'estateLampLight', animation: lampBehavior },
+                [-0.075, height + 0.018, 0.18],
+                [0.075, height + 0.021, 0.46],
+                ['top'],
+            );
         });
+        context.addLight([0, height - 0.12, 0.45], { color: 0xffdcae, candela: 46, behavior: lampBehavior });
         if (extras.includes('bin')) drawLitterBin(mesh);
         if (extras.includes('signBack')) {
             extrudeOutline(mesh, 'metalPaint', plateOutline([0, 2.55], 0.3, 24), [0.07, 0.085]);
             for (const y of [2.4, 2.66]) mesh.box('metalDark', [-0.2, y, 0.05], [0.2, y + 0.04, 0.07]);
+        }
+        if (extras.includes('noEntry')) {
+            extrudeOutline(mesh, 'plasticRed', plateOutline([0, 2.5], 0.31, 24), [0.07, 0.088]);
+            mesh.box('plasticWhite', [-0.21, 2.45, 0.088], [0.21, 2.55, 0.092], ['n']);
         }
         context.addCircleCollider([0, 0], 0.12);
     });
@@ -87,3 +102,93 @@ export const layManhole = ({ mesh }: ChunkContext, at: Vec2, height: number): vo
     mesh.disc('metalDark', at, [0.27, 0.36], height);
     mesh.disc('metalRust', at, [0, 0.265], height + 0.002);
 };
+
+/** The blue disc of a roundabout on a short post, three white arrows chasing one another round it. */
+export const addRoundaboutSign = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const middle: Vec2 = [0, 1.15];
+        mesh.tube('metalPaint', [0, 0, 0], [0, 1.3, 0], 0.035, 8);
+        extrudeOutline(mesh, 'plasticWhite', plateOutline(middle, 0.34, 26), [0.035, 0.048]);
+        extrudeOutline(mesh, 'paintBlue', plateOutline(middle, 0.32, 26), [0.048, 0.052]);
+        for (let arrow = 0; arrow < 3; arrow++) {
+            const start = (arrow / 3) * Math.PI * 2;
+            mesh.torus('plasticWhite', [0, middle[1], 0.052], 0.18, 0.022, { axis: 'z', arc: 1.3, turn: start });
+            const tip = start + 1.36;
+            const at = (out: number, angle: number): Vec3 => [
+                Math.cos(angle) * out,
+                middle[1] + Math.sin(angle) * out,
+                0.076,
+            ];
+            mesh.triangle('plasticWhite', [at(0.115, tip), at(0.245, tip), at(0.18, tip + 0.42)], [0, 0, 1]);
+        }
+        context.addCircleCollider([0, 0], 0.08);
+    });
+
+/** The blue square over a crossing on foot: a white triangle in it, and in that somebody walking. */
+export const addCrossingSign = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.box('metalPaint', [-0.05, 0, -0.04], [0.05, 3, 0.04], ['bottom']);
+        mesh.box('plasticWhite', [-0.34, 2.24, 0.04], [0.34, 2.92, 0.09]);
+        mesh.box('paintBlue', [-0.32, 2.26, 0.09], [0.32, 2.9, 0.094], ['n']);
+        mesh.triangle(
+            'plasticWhite',
+            [
+                [-0.28, 2.32, 0.096],
+                [0.28, 2.32, 0.096],
+                [0, 2.84, 0.096],
+            ],
+            [0, 0, 1],
+        );
+        // Head, body, and the two legs and arms of a stride.
+        extrudeOutline(mesh, 'metalDark', plateOutline([0.005, 2.655], 0.028, 8), [0.096, 0.099]);
+        for (const [from, to] of [
+            [
+                [0, 2.62],
+                [-0.01, 2.49],
+            ],
+            [
+                [-0.01, 2.49],
+                [0.07, 2.36],
+            ],
+            [
+                [-0.01, 2.49],
+                [-0.08, 2.37],
+            ],
+            [
+                [0, 2.59],
+                [0.075, 2.51],
+            ],
+            [
+                [0, 2.59],
+                [-0.065, 2.52],
+            ],
+        ])
+            mesh.tube('metalDark', [from[0], from[1], 0.098], [to[0], to[1], 0.098], 0.013, 4);
+        context.addCircleCollider([0, 0], 0.1);
+    });
+
+/** A bench of the avenue facing +z: brown slats on legs of cast iron, an arm curling over at either end. */
+export const addAvenueBench = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = 0.95;
+        for (const x of [-half + 0.12, half - 0.12]) {
+            mesh.tube('metalDark', [x, 0, 0.24], [x, 0.42, 0.2], 0.022, 6);
+            mesh.tube('metalDark', [x, 0, -0.26], [x, 0.44, -0.17], 0.022, 6);
+            mesh.tube('metalDark', [x, 0.44, -0.17], [x, 0.86, -0.3], 0.02, 6);
+            mesh.tube('metalDark', [x, 0.41, -0.18], [x, 0.41, 0.22], 0.02, 6);
+            mesh.tube('metalDark', [x, 0.42, 0.21], [x, 0.63, 0.17], 0.016, 6);
+            mesh.tube('metalDark', [x, 0.63, 0.17], [x, 0.66, -0.23], 0.016, 6);
+        }
+        for (const z of [-0.12, 0, 0.12]) mesh.box('walnut', [-half, 0.43, z - 0.05], [half, 0.465, z + 0.05]);
+        for (const [y, z] of [
+            [0.6, -0.2],
+            [0.74, -0.245],
+        ])
+            mesh.orientedBox('walnut', [0, y, z], [half * 2, 0.11, 0.03], [-0.3, 0, 0]);
+        context.addSeat([0, 0.465, 0], { span: half - 0.3 });
+        context.addSurface({ x0: -half + 0.2, z0: -0.1, x1: half - 0.2, z1: 0.15 }, 0.465, 'seat');
+        context.addBoxCollider({ x0: -half, z0: -0.3, x1: half, z1: 0.26 }, { top: 0.86 });
+    });

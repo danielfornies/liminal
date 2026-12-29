@@ -40,7 +40,8 @@ export const asphaltTexture = ({
 };
 
 /**
- * Ground from a photograph of the real thing, toned to `color` and laid in patches (see {@link scatteredPhoto}).
+ * Ground from a photograph of the real thing, toned to `color` and laid in patches (see {@link scatteredPhoto}). `cracks` is how
+ * dark the cracks stand in it that years of sun have opened, from 0, none, to 1.
  */
 export const photoGroundTexture = ({
     seed,
@@ -51,19 +52,33 @@ export const photoGroundTexture = ({
     roughness = 0.9,
     contrast = 1,
     turned,
+    cracks = 0,
     size = 1024,
 }: TextureOptions &
     Omit<ScatterOptions, 'photo' | 'canvas'> & {
         ground: PhotoName;
         roughness?: number;
         contrast?: number;
+        cracks?: number;
     }) => {
     const canvas = new TexelCanvas(size);
+    const noise = new PeriodicNoise(seed);
     const scattered = scatteredPhoto({ seed, meters, photo: ground, patch, turned, canvas });
     return canvas
         .paint((texel, { u, v }) => {
             paintPhoto(texel, scattered.photo, scattered.at(u, v), { color, roughness, contrast });
             texel.relief = 0.5;
+            if (!cracks) return;
+
+            // Hairlines that wander and give out, a web of finer ones where the ground has given most, and grime along both.
+            const given = noise.fractal(v, u, 2, 3);
+            const long =
+                smoothstep(0.0055, 0.001, Math.abs(noise.fractal(u, v, 3, 7) - 0.5)) * smoothstep(0.4, 0.56, given);
+            const web = smoothstep(0.013, 0.003, Math.abs(noise.fractal(u, v, 11, 4) - 0.5));
+            const crack = Math.max(long, web * smoothstep(0.56, 0.68, given) * 0.75) * cracks;
+            const worn = 1 + (noise.fractal(u, v, 3, 4) - 0.5) * 0.3;
+            for (let channel = 0; channel < 3; channel++) texel.color[channel] *= (1 - crack * 0.5) * worn;
+            texel.relief = 0.5 - crack * 0.35;
         })
         .toTextureSet(1);
 };

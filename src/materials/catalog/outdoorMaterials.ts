@@ -1,6 +1,13 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { cornLeafTexture, cornStandSize, cornStandTexture } from '../textures/cornTextures';
+import {
+    crazyPavingTexture,
+    panotTexture,
+    pantileTexture,
+    planeBarkTexture,
+    ribbedPavingTexture,
+} from '../textures/estateTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { dryStoneTexture } from '../textures/rockTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
@@ -104,39 +111,68 @@ const textures = {
         brightnessJitter: 0.18,
         grime: 0.6,
     }),
-    estateAsphalt: laidAt([3.1, 3.1], (meters) =>
-        photoGroundTexture({ seed: 8241, color: hex('#64635f'), meters, ground: 'asphalt', contrast: 1.1 }),
+    estateAsphalt: laidAt([4.4, 4.4], (meters) =>
+        photoGroundTexture({ seed: 8241, color: hex('#6b6963'), meters, ground: 'asphalt', contrast: 1.1, cracks: 1 }),
     ),
     estatePatch: laidAt([3.1, 3.1], (meters) =>
         photoGroundTexture({ seed: 8244, color: hex('#4b4a47'), meters, ground: 'asphalt', contrast: 1 }),
     ),
     estateCream: recipe(() => plasterTexture({ seed: 8249, color: hex('#e6dcc2') })),
     estateRose: recipe(() => plasterTexture({ seed: 8248, color: hex('#d9a090') })),
-    estatePaving: tiles({
-        seed: 8245,
+    estateRoughcast: recipe(() => pebbledashTexture({ seed: 8250, color: hex('#b7a78f') })),
+    estateGranite: recipe(() => pebbledashTexture({ seed: 8251, color: hex('#ad8578'), size: 256 })),
+    crazyPaving: recipe(() =>
+        crazyPavingTexture({
+            seed: 8252,
+            color: hex('#b9ad94'),
+            stones: [hex('#7d4a2c'), hex('#5f5a48'), hex('#8a6a45'), hex('#6d6350'), hex('#96603a'), hex('#4f4d43')],
+        }),
+    ),
+    planeBark: recipe(() => planeBarkTexture({ seed: 8253, color: hex('#837c69') })),
+    ribbedPaving: recipe(() => ribbedPavingTexture({ seed: 8254, color: hex('#a9a497'), slabs: [4, 4] })),
+    archedPaving: recipe(() => ribbedPavingTexture({ seed: 8255, color: hex('#7d5147'), slabs: [4, 6], arched: true })),
+    estateBrick: tiles({
+        seed: 8256,
         size: 512,
         columns: 4,
-        swatches: swatches(['#a8a294', 5], ['#b2ac9e', 3], ['#9b9587', 2]),
-        groutWidth: 0.05,
-        bevelWidth: 0.1,
-        grout: grout('#7d786c', 0.95),
-        roughnessRange: [0.8, 0.95],
-        brightnessJitter: 0.08,
-        grime: 0.5,
+        rows: 16,
+        staggered: true,
+        swatches: swatches(['#bd7450', 5], ['#b06745', 3], ['#c98560', 3], ['#9f5a3c', 1]),
+        groutWidth: 0.1,
+        bevelWidth: 0.05,
+        grout: grout('#a3917d', 0.95),
+        roughnessRange: [0.78, 0.95],
+        grime: 0.35,
     }),
+    estatePaving: recipe(() => panotTexture({ seed: 8245, color: hex('#aba596') })),
     estateStone: laidAt([2.2, 2.2], (meters) => dryStoneTexture({ seed: 8242, color: hex('#a8987c'), meters })),
-    pantile: tiles({
-        seed: 8243,
-        size: 512,
-        columns: 8,
-        rows: 5,
-        swatches: swatches(['#a8543a', 4], ['#964630', 3], ['#b9674a', 2], ['#7f3d2c', 1]),
-        groutWidth: 0.05,
-        bevelWidth: 0.42,
-        grout: grout('#4d2a20', 0.95),
-        roughnessRange: [0.75, 0.95],
-        brightnessJitter: 0.16,
-        grime: 0.5,
+    pantile: recipe(() =>
+        pantileTexture({
+            seed: 8243,
+            clays: [hex('#b4603f'), hex('#a65237'), hex('#c4744d'), hex('#94482f'), hex('#b96a4a')],
+            across: 8,
+            rows: 5,
+        }),
+    ),
+    greyRubble: recipe(() =>
+        crazyPavingTexture({
+            seed: 8257,
+            color: hex('#8f8b82'),
+            stones: [hex('#6f6e6a'), hex('#83807a'), hex('#5d5e5e'), hex('#98938a'), hex('#77706a')],
+            cells: 9,
+        }),
+    ),
+    estateBlind: tiles({
+        seed: 8258,
+        size: 256,
+        columns: 1,
+        rows: 10,
+        swatches: swatches(['#e4dfd0', 5], ['#ddd7c6', 3]),
+        groutWidth: 0.1,
+        bevelWidth: 0.3,
+        grout: grout('#7c776b', 0.7),
+        roughnessRange: [0.45, 0.6],
+        grime: 0.25,
     }),
     adobe: recipe(() => adobeTexture({ seed: 8203, color: hex('#b98d62') })),
     adobeWhite: recipe(() => adobeTexture({ seed: 8204, color: hex('#d9cdb4') })),
@@ -322,6 +358,36 @@ export const outdoorMaterials = {
         patches: { cover: 0.05, meters: 1.2, amount: 0.16 },
         repeatMeters: [2.5, 2.5],
     },
+    /** Pebbles thrown at a wall while its render was wet, and the pink granite some of the garden posts are cased in. */
+    estateRoughcast: { kind: 'standard', textures: textures.estateRoughcast, repeatMeters: [1.6, 1.6] },
+    estateGranite: { kind: 'standard', textures: textures.estateGranite, repeatMeters: [0.9, 0.9], normalScale: 0.4 },
+    /** Rust and olive stones fitted together like a puzzle, round the foot of a house and along a garden wall. */
+    crazyPaving: { kind: 'standard', textures: textures.crazyPaving, repeatMeters: [1.7, 1.7], normalScale: 1.2 },
+    /** Grey stones no two alike, faced and fitted, under the gardens of the later houses. */
+    greyRubble: { kind: 'standard', textures: textures.greyRubble, repeatMeters: [1.7, 1.7], normalScale: 1.1 },
+    /** The slats of a roller blind, and of the door of a garage. */
+    estateBlind: { kind: 'standard', textures: textures.estateBlind, repeatMeters: [0.8, 0.8] },
+    /** The orange brick of the houses from the estate's later years. */
+    estateBrick: { kind: 'standard', textures: textures.estateBrick, repeatMeters: [1, 1.2] },
+    planeBark: { kind: 'standard', textures: textures.planeBark, repeatMeters: [1.3, 1.3] },
+    /** The avenue's pavement of grooved slabs, and the red carpets of them laid down its middle, each laid once whole. */
+    ribbedPaving: {
+        kind: 'standard',
+        textures: textures.ribbedPaving,
+        repeatMeters: [1.6, 1.6],
+        footstep: 'concrete',
+    },
+    archedPaving: {
+        kind: 'standard',
+        textures: textures.archedPaving,
+        repeatMeters: [1.6, 2.4],
+        footstep: 'concrete',
+    },
+    lemonSkin: plain('#e2b51e', 0.55),
+    /** The yellow a kerb is painted where nobody may stop, most of it worn off by those who did. */
+    kerbYellow: plain('#b99a48', 0.9),
+    /** The canvas of an awning let down over a window in the sun. */
+    awningTeal: plain('#2f8f76', 0.85),
     /** The green cloth strung up over a low garden wall, so nobody sees in. */
     gardenNetting: plain('#1f4a38', 0.95),
     pantile: { kind: 'standard', textures: textures.pantile, repeatMeters: [1.8, 1.7], normalScale: 1.5 },

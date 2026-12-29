@@ -4,13 +4,14 @@
  */
 const mostOff = { taller: 5.6, lower: 7.1, share: 0.2 } as const;
 
+import { dealt } from '../../../scripts/tests/dealt';
+import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 /**
  * The checks every built room must pass, shared by the files that run them: `archetypes.N.test.ts` deal out
  * every archetype, climbing and descending room, oddity and overgrown zone, and `house.test.ts` checks the
  * house and bedroom.
  */
-import { dealt } from '../../../scripts/tests/dealt';
-import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
+import { fenceGreen } from '../../design/archetypes/hillEstate';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
 import { heightFromAfar } from '../../design/standingHeights';
 import { zones } from '../../design/zones';
@@ -47,6 +48,7 @@ export const build = (info: ChunkInfo, oddity?: OddityId) =>
     joinedUp(info, (climbsFailed) => {
         const context = new ChunkContext(info, 1, climbsFailed);
         archetypes[info.record.archetype].build(context);
+        fenceGreen(context);
         const oddities = addOddities(context, { always: true, only: oddity });
         placedOddities.set(context, oddities);
         buildShell(context);
