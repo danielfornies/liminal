@@ -696,10 +696,15 @@ export class App {
         this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lamps);
         this.contactShadows.enabled = preset.contactShadows;
         const haze = hazeOf(this.renderer, this.shared);
-        this.reflection = new PlanarReflection(this.renderer, this.shared, haze, preset.reflectionScale, 0, [
-            airLayer,
-            mirrorLayer,
-        ]);
+        this.reflection = new PlanarReflection(
+            this.renderer,
+            this.shared,
+            haze,
+            preset.reflectionScale,
+            this.atmosphere.sky,
+            0,
+            [airLayer, mirrorLayer],
+        );
         this.mirrors = preset.mirrorTexels
             ? new MirrorProbe(
                   this.renderer,
@@ -1525,6 +1530,7 @@ export class App {
             placeOf: (coordinates) => ({
                 ...this.layout.chunk(coordinates),
                 litBy: this.layout.lightAshore(coordinates),
+                isFlooded: this.layout.isFlooded(coordinates),
             }),
             edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
         };
@@ -2523,6 +2529,8 @@ export class App {
             : 0;
         if (plane !== undefined && this.mirrorPresence === 0) this.reflection.height = plane;
         if (!this.hazeSettled) this.mirrorPresence = 1;
+        const { x, z } = this.player.position;
+        this.reflection.isWater = this.streamer.chunkAt([x, z])?.mirrorLevel !== undefined;
         const haze = this.shared.u_hazeBase;
         haze.value += (feet - haze.value) * (this.hazeSettled ? dampFactor(0.4, deltaSeconds) : 1);
         this.hazeSettled = true;
@@ -2531,7 +2539,10 @@ export class App {
     /** The height of the floor to mirror for a player whose feet are at `feet`: see {@link followLevel}. */
     private floorPlane(feet: number): number | undefined {
         const here: Vec2 = [this.player.position.x, this.player.position.z];
-        const own = this.streamer.chunkAt(here)?.elevation;
+        const chunk = this.streamer.chunkAt(here);
+        if (chunk?.mirrorLevel !== undefined) return chunk.mirrorLevel;
+
+        const own = chunk?.elevation;
         if (own !== undefined && own <= feet + 0.3) return own;
 
         const planes = this.streamer.around(here).map((chunk) => chunk.elevation);

@@ -41,6 +41,7 @@ the save, physics, doors and unease.
 | `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
+| `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -262,6 +263,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **Dark water has come up in the lowest places** (`floods.ts`): a stretch of a line given up, a few rooms of sewer or a few
     caves lie under black water to wade through, waist deep at the most. How deep a room is flooded stays in its record
     (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
+  - **Most of the water in the metro lies in a dip** (`dips.ts`): on a stretch of a given-up line, up to five tunnels between two
+    stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
+    stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
+    so no room of it ever meets the next at another height.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
@@ -1082,6 +1087,8 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
 - **Kept apart.** A scan marked `apart` stands in one room alone and never among the art, as the palace's lion does.
+- **Looking ahead.** Thorvaldsen carved his lion with its head turned aside. A scan marked `looksAhead` has it turned to the
+  front as it is imported (`scripts/scans/lookingAhead.ts`), which is made to that lion's measure and fits no other.
 - **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans, Poly Haven or SMK Open, then run
   `node scripts/scans/import.ts --look <id>`. Set `upright` until its look stands it on its feet facing
   front, and run `node scripts/scans/import.ts <id>` to write its file. Give an animal its `legs`, if it
@@ -1307,12 +1314,17 @@ wolf's tunnel at the end of the swamp (§ The wolf in the tunnel). The rules nev
 - **Every walk with its place in it has one.** As the walk first nears that place, before its first room is saved,
   `settleOnceOnly` in `world/WorldLayout.ts` lays it on the way on, a room in from the first where it can. Where nothing on
   the way will do, it goes to the nearest room on foot that will. The save keeps where (`once`).
+- **The lion's hall takes several rooms** (`hallOnTheWay`): four in a square on one floor on the way on, or else two in a row. All
+  are saved at once, with nothing between them, and the door on the way in is set by the middle of its wall, so the lion is
+  as good as straight ahead (`wideHallConfig`). It has one room only where not even two will do.
 - **It goes only where it fits** (`mayHoldOnceOnly`): a room nobody has been near, with no stair to climb, and for the lion
   no side thrown open already. Where a place has none yet, it is looked for again as each new room is built.
 - **The curated world pins its own.** Previews have none, but for `?archetype=`.
 
 **A hall kept in the dark** (`darkHalls.ts`) has an air of its own, in which hardly anything shows but what a lamp falls on.
-It meets the rooms beside it by doors alone, or their light would fill it, and nothing is hung on its walls.
+It meets the rooms beside it by doors alone, or their light would fill it, and nothing is hung on its walls. No small lights
+go up in it either (`wayLights.ts`): what stands in the middle is lit from above, and a glow no brighter than a night light
+finds each door.
 
 ## Moods
 

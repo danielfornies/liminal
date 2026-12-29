@@ -35,6 +35,9 @@ const clipBias = 0.003;
  */
 const reflectionCut = { reachMeters: 32, smallestShare: 0.025 } as const;
 
+/** How far still water mirrors, which blurs nothing: from one end of a flooded tunnel to the station past the other, in metres. */
+const waterReachMeters = 112;
+
 /** How far a mirror of full strength would reach: a faint one, as in a yard's puddles, shows only what is near. */
 const reachAtFullStrength = 36;
 
@@ -65,6 +68,8 @@ export class PlanarReflection {
     private readonly clipVector = new Vector4();
     private readonly corner = new Vector4();
     private readonly bounds = new Sphere();
+    /** Whether the plane is that of still water standing in a room, rather than a floor's. */
+    isWater = false;
     /** What the mirror's pass leaves out (see {@link reflectionCut}), to show again once it is drawn. */
     private readonly leftOut: Object3D[] = [];
 
@@ -73,6 +78,7 @@ export class PlanarReflection {
         private readonly shared: SharedUniforms,
         private readonly haze: Haze,
         private scale: number,
+        private readonly sky: Object3D,
         /** World height of the mirror plane; it follows the floor the player stands on. */
         public height = 0,
         /** Layers the mirror shows besides the default, such as the sky and glowing air. */
@@ -176,7 +182,11 @@ export class PlanarReflection {
     private leaveOutDistant(scene: Scene): void {
         const eye = this.mirrorCamera.position;
         const { reachMeters, smallestShare } = reflectionCut;
-        const farthest = Math.min(reachMeters, reachAtFullStrength * this.shared.u_reflectionIntensity.value);
+        const farthest = this.isWater
+            ? waterReachMeters
+            : Math.min(reachMeters, reachAtFullStrength * this.shared.u_reflectionIntensity.value);
+        // Dark water lies under a roof, and the sky would only show through the floors a mirror cannot draw.
+        if (this.isWater) this.leaveOut(this.sky);
         scene.traverseVisible((object) => {
             if (!(object instanceof Mesh) || !object.frustumCulled || object instanceof InstancedMesh) return;
 
@@ -191,8 +201,12 @@ export class PlanarReflection {
             const tooSmall = radius < distance * smallestShare && mayGoWhenSmall(object);
             if (distance <= farthest && !tooSmall) return;
 
-            object.visible = false;
-            this.leftOut.push(object);
+            this.leaveOut(object);
         });
+    }
+
+    private leaveOut(object: Object3D): void {
+        object.visible = false;
+        this.leftOut.push(object);
     }
 }

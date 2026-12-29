@@ -4,7 +4,8 @@ import { onceOnlyRooms } from '../../design/onceOnly';
 import type { DreamStep } from '../../design/presets';
 import { worldConfig } from '../../design/worldConfig';
 import { type ChunkCoordinates, sides } from '../../types/world';
-import { chunkOfKey, edgeKey, neighborOf, sideToward } from '../chunkKeys';
+import { chunkKey, chunkOfKey, edgeKey, neighborOf, sideToward } from '../chunkKeys';
+import { pairsRound, squaresRound } from '../roomBlocks';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
@@ -32,35 +33,106 @@ const swamps: DreamStep[] = [{ zone: 'forest' }, { zone: 'swamp' }, { zone: 'fie
 const lionHallsOf = ({ save }: WorldLayout) =>
     Object.entries(save.chunks).flatMap(([key, { archetype }]) => (archetype === 'lionHall' ? [chunkOfKey(key)] : []));
 
+/** The hall of the lion: four rooms in a square or two in a row, the first of them where the save says it stands. */
+const hallOf = (layout: WorldLayout) => {
+    const first = layout.save.once?.lionHall as ChunkCoordinates;
+    const hall = [...squaresRound(first), ...pairsRound(first)].find(
+        ({ rooms }) =>
+            chunkKey(rooms[0]) === chunkKey(first) &&
+            rooms.every((room) => layout.chunk(room).archetype === 'lionHall'),
+    );
+    if (!hall) throw new Error(`seed ${layout.seed} has no wide hall`);
+    return hall;
+};
+
+const lionsIn = (context: ReturnType<typeof build>) =>
+    context.contents().sights.filter(({ motif }) => motif?.kind === 'animal' && motif.species === 'lion');
+
 describe('rooms a world holds once', () => {
     const palaces = [3, 5, 8, 21, 40, 77].map((seed) => {
         const layout = new WorldLayout(seed, { ...emptySave(), steps });
         return { layout, way: walkedOut(layout) };
     });
 
-    it('stand once in every dream with their place in it, in that place', () => {
+    it('stand once in every dream with their place in it, in that place, over several rooms of one floor', () => {
         for (const { layout } of palaces) {
-            const [hall, ...others] = lionHallsOf(layout);
-            expect(others).toEqual([]);
-            expect(layout.save.once?.lionHall).toEqual(hall);
-            expect(layout.zoneOf(hall)).toBe('palace');
+            const { rooms, within } = hallOf(layout);
+            expect(lionHallsOf(layout).map(chunkKey).sort(), `seed ${layout.seed}`).toEqual(rooms.map(chunkKey).sort());
+            for (const room of rooms) {
+                expect(layout.zoneOf(room)).toBe('palace');
+                expect(layout.elevation(room)).toBe(layout.elevation(rooms[0]));
+            }
+            for (const edge of within) expect(layout.edge(edge)).toEqual({ kind: 'open' });
         }
+        const inSquares = palaces.filter(({ layout }) => hallOf(layout).rooms.length === 4);
+        expect(inSquares.length).toBeGreaterThanOrEqual(palaces.length / 2);
     });
 
     it('are walked through by nearly everyone who keeps to the way on', () => {
         const met = palaces.filter(({ layout, way }) => {
-            const [hall] = lionHallsOf(layout);
-            return way.some(({ x, z }) => x === hall.x && z === hall.z);
+            const rooms = hallOf(layout).rooms.map(chunkKey);
+            return way.some((room) => rooms.includes(chunkKey(room)));
         });
         expect(met.length).toBeGreaterThanOrEqual(palaces.length - 1);
     });
 
-    it('open by doors alone where they are dark, and can be walked into', () => {
+    it('open by doors alone where they are dark, and can be walked through from any to any other', () => {
         for (const { layout } of palaces) {
-            const kinds = Object.values(layout.commitInfo(lionHallsOf(layout)[0]).edges).map(({ shape }) => shape.kind);
+            const { rooms, within } = hallOf(layout);
+            const doors = rooms.flatMap((room) => {
+                const context = build(layout.commitInfo(room));
+                const graph = walkGraph(context);
+                const [first, ...others] = openingCells(context, graph);
+                const reached = flood(graph, first.cells);
+                for (const { side, cells } of others)
+                    expect(isEntered(graph, reached, cells), `seed ${layout.seed}, ${side}`).toBe(true);
+                return sides.filter((side) => !within.includes(edgeKey(room, side))).map((side) => edgeKey(room, side));
+            });
+            const kinds = doors.map((edge) => layout.edge(edge).kind);
             expect(kinds.filter((kind) => kind !== 'wall' && kind !== 'door')).toEqual([]);
             expect(kinds).toContain('door');
         }
+    });
+
+    it('hold one lion, which looks towards a side with a door in it', () => {
+        for (const { layout } of palaces) {
+            const { rooms } = hallOf(layout);
+            const looks = new Set(rooms.map((room) => layout.chunk(room).variant));
+            expect(looks.size).toBe(1);
+            const [towards] = [...looks].map((variant) => sides[variant]);
+            const isDoor = rooms.some((room) => layout.edge(edgeKey(room, towards)).kind === 'door');
+            expect(isDoor, `seed ${layout.seed}`).toBe(true);
+            expect(rooms.flatMap((room) => lionsIn(build(layout.commitInfo(room)))).length).toBe(1);
+        }
+    });
+
+    it('keep every light in the room it burns in, whichever way the lion looks', () => {
+        const { rooms, layout } = palaces.map((palace) => ({ ...hallOf(palace.layout), ...palace }))[1];
+        for (const room of rooms)
+            for (const variant of sides.keys()) {
+                const info = layout.commitInfo(room);
+                const { fixtures } = build({ ...info, record: { ...info.record, variant } }).contents();
+                for (const { position } of fixtures) {
+                    const at = [position[0], position[2]].map((value) => Math.floor(value / worldConfig.chunkSize));
+                    expect(at).toEqual([room.x, room.z]);
+                }
+            }
+    });
+
+    it('keep to the one room they were built in, in a save from before the hall grew', () => {
+        const [{ layout }] = palaces;
+        const alone = layout.commitInfo(hallOf(layout).rooms[0]);
+        const library = { zone: 'palace', archetype: 'library', variant: 0 } as const;
+        const doorway = { shape: { kind: 'door', start: 7, end: 9 }, neighbor: library } as const;
+        const shut = Object.fromEntries(
+            sides.map((side) => [side, { ...alone.edges[side], ...doorway }]),
+        ) as typeof alone.edges;
+        const context = build({ ...alone, edges: shut });
+        const graph = walkGraph(context);
+        const [first, ...others] = openingCells(context, graph);
+        const reached = flood(graph, first.cells);
+        for (const { cells } of others) expect(isEntered(graph, reached, cells)).toBe(true);
+        expect(lionsIn(context).length).toBe(1);
     });
 
     it('stand nowhere in a dream without their place', () => {

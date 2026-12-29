@@ -217,6 +217,13 @@ export type FloorRegion = Rect & {
 export type Swell = { corner: Vec2; cell: number; cells: number; heights: readonly number[] };
 
 /**
+ * A room of a tunnel that goes down under dark water and up again (`design/dips.ts`): the `sides` its way comes in and goes out
+ * by, how far under its floor plane it lies at each, how steeply it runs there, in metres for a whole room, and how far over the
+ * plane the water stands, all of them negative going down.
+ */
+export type Dip = { sides: [Side, Side]; heights: Vec2; slopes: Vec2; waterline: number };
+
+/**
  * A point light source. `candela` is its three.js intensity; its reach grows with it. A `fill` light only
  * spreads soft light through the light field, as daylight pouring through an opening does; no point light
  * follows it. A light that `hang`s swings with its lamp in the wind.

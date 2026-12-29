@@ -45,6 +45,7 @@ import { type StatueMemory, statueAnswers } from '../types/statue';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
+    type Dip,
     type EdgeShape,
     edgeKinds,
     type Side,
@@ -159,6 +160,8 @@ export type WorldSave = {
      * and hangs as it always did.
      */
     opensInto?: Record<string, 0 | 1>;
+    /** The rooms of the tunnels that dip under water (`design/dips.ts`), by key: a whole run settled as the first of it is built. */
+    dips?: Record<string, Dip>;
     /** Doors the dream shut behind someone fleeing and will not let open, by key, until a knocking door is opened. */
     locked?: string[];
     /** The chunks the player has stood in, by key: all the map shows. */
@@ -510,6 +513,15 @@ const parseEdits = (value: unknown): WorldSave['edits'] =>
 
 const isOpenness = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
 
+const isDip = (value: unknown): value is Dip =>
+    isRecord(value) &&
+    Array.isArray(value.sides) &&
+    value.sides.length === 2 &&
+    value.sides.every((side) => sides.includes(side)) &&
+    isPlace(value.heights, 2) &&
+    isPlace(value.slopes, 2) &&
+    Number.isFinite(value.waterline);
+
 const isFirstOrSecond = (value: unknown): value is 0 | 1 => value === 0 || value === 1;
 
 const parseEscape = (value: unknown): WorldSave['escaped'] => {
@@ -599,6 +611,7 @@ const readSave = (value: unknown): WorldSave => {
         edits: parseEdits(value.edits),
         doors: validEntries(value.doors, isOpenness),
         ...(isRecord(value.opensInto) ? { opensInto: validEntries(value.opensInto, isFirstOrSecond) } : {}),
+        ...(isRecord(value.dips) ? { dips: validEntries(value.dips, isDip) } : {}),
         locked: strings(value.locked),
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,

@@ -2,6 +2,23 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, room for a lion
+
+This applies to dreams with a palace in them, where you have not met its lion yet. If you have, its hall stays the size you found it, and the lion is changed all the same.
+
+- The dark hall has grown. It is now four rooms with nothing between them, or two where the palace would not give us four. The lion lies in the middle of it, up four steps.
+- It no longer looks over its shoulder. It looks straight at the door you come in by.
+- The marble is blacker. You will still be able to see its face.
+- There is a little light over each door. It is there for you, not for the lion.
+
+## 29 December 2026, downhill
+
+This applies to dreams with a metro in them, where you have not been yet.
+
+- Some of the abandoned tunnels go down now. It is so gradual that you may not notice until the rails are under water. Then they go up again, on the far side, if you keep walking.
+- There are no doors along the way. Nobody wanted to be the one to open them.
+- The water in the sewers and caves gets deep a little more slowly than it did. You will have longer to think about it.
+
 ## 29 December 2026, the end of the day
 
 This applies to every dream, including the one you are in, wherever the sun goes down.

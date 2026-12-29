@@ -272,7 +272,8 @@ A stand-in draws all three as its chunk does, so nothing changes as the real one
 
 ## Rooms on a long slope
 
-The ways over the clouds climb and fall by a few metres over a hundred (`ChunkInfo.swell`, `design/skySwells.ts`). A recipe
+The ways over the clouds climb and fall by a few metres over a hundred (`ChunkInfo.swell`, `design/skySwells.ts`), and a tunnel of
+the metro goes down under dark water and up again (`design/dips.ts`). A recipe
 still builds on a level floor at 0, and the slope is laid over the whole room at the end:
 
 - **What is drawn** is lifted corner by corner, long faces first cut along the creases of the slope (`swellFaces.ts`), so a
@@ -280,7 +281,8 @@ still builds on a level floor at 0, and the slope is laid over the whole room at
 - **What is solid** is cut into pieces of two metres, each lifted by its own amount (`swellColliders.ts`).
 - **The floor** is lifted where it is asked for: `regionHeight` for a patch of floor, `worldGroundHeight` for the ground.
 - Lamps, spots, seats, rails and whatever sounds are lifted whole, by the slope beneath them.
-- **`context.steadily` keeps what it builds where it says**: the shell, the land far below, a slide through several rooms.
+- **A tunnel that dips takes its shell down with it**, and only its water stands level, at `ChunkInfo.waterline`.
+- **`context.steadily` keeps what it builds where it says**: the shell of a room over the clouds, the land far below, a slide through several rooms.
 - An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
 
 ## Only what the eye can see

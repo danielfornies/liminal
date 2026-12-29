@@ -7,6 +7,7 @@ import { defaultDarkness } from '../rendering/lightField/bake';
 import { hash, SeededRandom } from '../shared/random';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { burrowArchetypes } from './archetypes/burrows';
+import { isDarkHall } from './darkHalls';
 
 /**
  * The dark is never whole. Lamps fail at random, and in a wing whose power is failing nearly all of them do,
@@ -41,7 +42,8 @@ type Cut = { from: Vec2; to: Vec2; material: MaterialKey };
 
 const isDark = (context: ChunkContext): boolean => {
     const { record, zone } = context.info;
-    if (context.isHome) return false;
+    // What stands in the middle of a dark hall is lit from above, and seen from everywhere in it.
+    if (context.isHome || isDarkHall(record.archetype)) return false;
 
     // A burrow is roofed over, even in a place out of doors.
     if (record.archetype in burrowArchetypes) return true;

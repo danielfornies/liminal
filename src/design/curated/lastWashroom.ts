@@ -14,6 +14,7 @@ export const lastWashroom: Act = {
         '1,-9': { zone: 'bedroom', elevation: 0, finish: 1 },
     },
     edges: {
+        'v:1:-6': 'wall',
         'h:1:-5': { kind: 'door', start: 11.06, end: 12.95 },
         'h:1:-6': { kind: 'door', start: 7.3, end: 8.7 },
         'h:1:-7': 'open',
