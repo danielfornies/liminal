@@ -57,7 +57,7 @@ import { floodAt } from '../design/floods';
 import { isOutcrop } from '../design/fronts';
 import { greatHallRooms, hallVariantOf } from '../design/greatHall';
 import { type WaveAshore, waveMannerOf, waveSpan, waveWonder } from '../design/greatWave';
-import { bankCrests } from '../design/groundBanks';
+import { bankBetween, bankCrests } from '../design/groundBanks';
 import {
     type Hallway,
     type HallwayMouth,
@@ -1548,6 +1548,22 @@ export class WorldLayout {
         });
     }
 
+    /**
+     * Whether the bank of mud along edge `key` stands too steep to climb, as it is all that keeps its two rooms apart: they
+     * meet no other way close by, or none but the wolf's tunnel. Anyone may walk over the others.
+     */
+    private isSheer(key: string): boolean {
+        const rooms = chunksOfEdge(key);
+        const [here, beyond] = rooms.map((room) => this.chunk(room));
+        const { kind } = this.edge(key);
+        if (kind === 'open' || bankBetween(here, beyond) !== 'mire') return false;
+        if ([here, beyond].some(({ archetype }) => archetype === 'wolfTunnel')) return true;
+        if (kind === 'wide') return false;
+
+        const tunnel = this.save.once?.wolfTunnel;
+        return !this.meetsWithout(key, tunnel ? sides.map((side) => edgeKey(tunnel, side)) : []);
+    }
+
     /** Whether the edge is the door of one of the journey's dead ends. */
     isDeadEndDoor(key: string): boolean {
         return this.journey?.entrances.has(key) ?? false;
@@ -1806,6 +1822,7 @@ export class WorldLayout {
                 key,
                 shape: isFenced ? { kind: 'open' } : shape,
                 ...(isFenced ? { isFenced } : {}),
+                ...(this.isSheer(key) ? { isSheer: true as const } : {}),
                 neighbor: this.chunk(neighbor),
                 rise,
                 level: crossing ? crossing.level - elevation : 0,
@@ -2392,7 +2409,14 @@ export class WorldLayout {
         const beyond = neighborOf(chunk, side);
         const [from, to] = edgeSegment(chunk, beyond);
         const key = edgeKey(chunk, side);
-        return { key, from, to, shape: this.edge(key), between: [this.chunk(chunk), this.chunk(beyond)] };
+        return {
+            key,
+            from,
+            to,
+            shape: this.edge(key),
+            between: [this.chunk(chunk), this.chunk(beyond)],
+            ...(this.isSheer(key) ? { isSheer: true as const } : {}),
+        };
     }
 
     /**

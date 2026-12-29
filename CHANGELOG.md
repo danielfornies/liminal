@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, heavy going
+
+This applies to every dream, including the one you are in, but for the first line, which applies to places you have not been.
+
+- There are far fewer people in the Swamps of Sadness still pulling on a horse. There were so many that it had begun to look organised. You may meet one.
+- You can walk over the low banks of mud now. They used to stop you at the top, for no reason they would give. The ones that mean it have been made taller, so you can tell.
+- In a few places the ground at the edge of the swamp stepped up to your chest without mentioning it. It slopes now.
+- The water is black. Nothing has been added to it.
+
 ## 29 December 2026, the stairs are gone
 
 This applies to every dream with a palace in it, including the one you are in.

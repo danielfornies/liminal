@@ -691,7 +691,8 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
 - **The swamps are one ground of their own** (`mire.ts`), worked out from the world point alone as the downs are.
   Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
   lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
-  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is. A closed edge between two of its rooms is a bank
+  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is. The land is banked up to that water by degrees
+  (`bankedUp`): **no ledge may stand in the ground**, for it stops whoever walks there. A closed edge between two of its rooms is a bank
   heaped out of the same mud (`groundBanks.ts`).
 - **Grounds run into one another, and nowhere along a line.** Where the sand of the desert meets the leaf litter of a
   wood, the border between them wanders a few metres either side of the chunk's own, and the two chunks agree on it

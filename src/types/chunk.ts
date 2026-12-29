@@ -51,6 +51,8 @@ export type ChunkEdge = {
     level: number;
     /** Whether the edge lies open to the eye and is still no way through: a garden wall one of the two rooms builds closes it. */
     isFenced?: true;
+    /** Whether the bank of mud heaped along it is too steep to climb, for nothing else keeps its two rooms apart. */
+    isSheer?: true;
     /** Where the way over the clouds crosses it, in the worlds that lay those in lanes. */
     crossing?: SkyCrossing;
     /** Which of the two chunks the edge separates a door in it opens into, in the edge's order, where that is settled. */
@@ -103,7 +105,7 @@ export type CoastGround = {
 };
 
 /** What a bank that is part of the ground is heaped of (`design/groundBanks.ts`). */
-export type BankKind = 'slag' | 'mire';
+export type BankKind = 'slag' | 'mire' | 'sheerMire';
 
 /** The crest of such a bank, from one end to the other in world metres. */
 export type BankCrest = { kind: BankKind; from: Vec2; to: Vec2 };
@@ -115,6 +117,8 @@ export type CornerEdge = {
     to: Vec2;
     shape: EdgeShape;
     between: readonly [ChunkRecord, ChunkRecord];
+    /** As {@link ChunkEdge.isSheer}. */
+    isSheer?: true;
 };
 
 /** Nine grounds round a chunk, its own in the middle: see {@link ChunkInfo.soils}. */

@@ -80,7 +80,7 @@ export const quarterConfig = {
             ['icefall', 'iceDen', 'crevasse', 'wolfRidge'],
         ],
         swamp: [
-            ['openMire', 'sinkingCrowd', 'sinkingHerd', 'lastHaul'],
+            ['openMire', 'sinkingCrowd', 'sinkingHerd'],
             ['drownedWood', 'openMire', 'reedBed'],
             ['openMire', 'sunkenCauseway', 'markedDead'],
         ],
@@ -262,6 +262,7 @@ export const greatSights = [
     'crowTree',
     'greatTree',
     'ancientOne',
+    'lastHaul',
     'weldedTitan',
     'boringMachine',
     'frameTunnel',

@@ -21,6 +21,8 @@ export const mireConfig = {
     mud: { backs: 0.42, lumps: 0.1, lumpsAcross: 1.5 },
     /** How far out of the land beside it the ground must have given way to swamp before water lies on it. */
     watersFrom: 0.9,
+    /** Between which shares of swamp the land beside it is banked up to the height of that water, for none to stand over a drop. */
+    bankedUp: [0.3, 0.85],
 } as const;
 
 /** The middle of a flat, and the height of its water. */
@@ -47,6 +49,8 @@ const flatOf = (seed: number, column: number, row: number): Flat => {
 type Mire = {
     /** The height of the water of the flat the point lies on, whether or not any covers it. */
     level: number;
+    /** The height the mud there lies at before its backs and hollows: its flat's, or that of the slope a higher one comes down by. */
+    base: number;
     /** The world height of the mud. */
     ground: number;
     /** How far under its water the mud is sunk there, before its lumps: 0 on dry ground. */
@@ -117,7 +121,12 @@ export const mireAt = (seed: number, point: Vec2): Mire => {
     const lump = mud.lumps * valueNoise(x / mud.lumpsAcross, z / mud.lumpsAcross, own.lumps);
     const lip = bank.lip * (1 - smoothstep(0, bank.lipWidth, inside));
     const sunk = water.depth * wet * held;
-    return { level, ground: base + Math.max(lip, 0.07 + mud.backs * back) * (1 - wet * held) - sunk + lump, sunk };
+    return {
+        level,
+        base,
+        ground: base + Math.max(lip, 0.07 + mud.backs * back) * (1 - wet * held) - sunk + lump,
+        sunk,
+    };
 };
 
 /** How much of the swamp's water a point keeps, `share` of the way out of the land beside it: none until near all the way. */
@@ -125,11 +134,13 @@ const watered = (share: number): number => smoothstep(mireConfig.watersFrom, 1, 
 
 /** The ground at a world point where `share` of it is swamp, from 0 to 1, and the rest `land`, the world height it had. */
 export const mireGround = (seed: number, point: Vec2, land: number, share: number): number => {
-    const { level, ground, sunk } = mireAt(seed, point);
+    const { base, ground, sunk } = mireAt(seed, point);
     const settled = ground + sunk * (1 - watered(share));
     const between = land + (settled - land) * clamp(share, 0, 1);
-    // By the edge of the water that is let lie, the land may still come up from below it: it is banked over it.
-    return share > 0.6 && watered(share) <= 0 ? Math.max(between, level + 0.05 - (1 - share)) : between;
+    // By the edge of the water that is let lie, the land may still come up from below it: it is banked over it, and by
+    // degrees, since a ledge in the ground stops whoever walks there.
+    const banked = smoothstep(...mireConfig.bankedUp, share) * (1 - watered(share));
+    return between + Math.max(0, base + 0.05 - (1 - share) - between) * banked;
 };
 
 /** The world height of the water over a world point where `share` of the ground is swamp; none where none is let lie. */
