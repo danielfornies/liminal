@@ -1574,6 +1574,7 @@ export class App {
                 waveNear: this.options.wave ?? this.layout.save.wave ?? 0,
             },
             airLayer,
+            this.preset.particles,
         );
     }
 

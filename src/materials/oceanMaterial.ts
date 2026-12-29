@@ -48,7 +48,12 @@ const oceanLook = {
         { meters: 23, drift: [-0.011, 0.017], steepness: 0.3 },
         { meters: 97, drift: [0.004, -0.003], steepness: 0.22 },
     ],
-    foam: { meters: 5.2, coarse: 17 },
+    foam: { meters: 5.2, coarse: 17, bends: 0.42 },
+    /**
+     * What the wind does to the open sea, from how hard it swells (`u_sea.w`) at the least to where it does the most: its
+     * crests turn white from `caps` metres out, and past `spindrift` metres off what is torn from them lies over it as haze.
+     */
+    wind: { least: 0.85, most: 1.75, caps: [26, 60], spindrift: [70, 420] },
 } as const;
 
 /** How much of the sea, and of what floats on it, the haze has `distance` metres off, where it lies `thick` to the metre. */
@@ -61,13 +66,13 @@ export const seaVeil = (distance: Node<'float'>, thick: Node<'float'>): Node<'fl
  */
 const nearHaze = { within: 40, mist: 0.05 } as const;
 
-const nearVeil = (shared: SharedUniforms, distance: Node<'float'>, thick: Node<'float'>): Node<'float'> => {
+export const nearVeil = (shared: SharedUniforms, distance: Node<'float'>, thick: Node<'float'>): Node<'float'> => {
     const density = thick.add(shared.u_groundMist.mul(nearHaze.mist));
     return throughHaze(shared, min(distance, nearHaze.within).mul(density)).oneMinus();
 };
 
 /** What the chart says of the sea at a world point, as the tide has it. */
-const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
+export const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
     const { u_seaWindow, u_seaChart, u_seaTide } = shared;
     const texel = u_seaChart.sample(at.sub(u_seaWindow.xy).mul(u_seaWindow.z)).level(float(0)).toVar();
     return {
@@ -100,11 +105,14 @@ export const skyIn = (
     return mix(clouded, clear, open.mul(0.8).add(0.2)).add(sun.rgb.mul(glitter).mul(open.mul(0.9).add(0.1)));
 };
 
-/** The slope of the fine ripples at a point, each size drifting its own way; the finest are lost with distance. */
-const ripplesAt = (shared: SharedUniforms, at: Node<'vec2'>, distance: Node<'float'>): Node<'vec2'> => {
+/** The fine ripples at a point: their slope, and the pattern as it was read for each size of them, for the foam to share. */
+type Ripples = { slope: Node<'vec2'>; reads: Node<'vec4'>[] };
+
+/** The fine ripples at a point, each size drifting its own way; the finest are lost with distance. */
+const ripplesAt = (shared: SharedUniforms, at: Node<'vec2'>, distance: Node<'float'>): Ripples => {
     const slope = vec2(0).toVar();
-    for (const { meters, drift, steepness } of oceanLook.ripples) {
-        const read = shared.u_seaPattern.sample(at.div(meters).add(shared.u_time.mul(vec2(...drift))));
+    const reads = oceanLook.ripples.map(({ meters, drift, steepness }) => {
+        const read = shared.u_seaPattern.sample(at.div(meters).add(shared.u_time.mul(vec2(...drift)))).toVar();
         const near = smoothstep(meters * 5, meters * 26, distance).oneMinus();
         slope.addAssign(
             read.zw
@@ -112,35 +120,101 @@ const ripplesAt = (shared: SharedUniforms, at: Node<'vec2'>, distance: Node<'flo
                 .mul(steepness * 2)
                 .mul(near),
         );
-    }
-    return slope;
+        return read;
+    });
+    return { slope, reads };
 };
 
-/** How thick foam lies at a point, from 0 to 1: tumbling at the breakers' crests, trailing behind, and at the edge. */
-const foamAt = (shared: SharedUniforms, at: Node<'vec2'>, { depth, out }: SeaPoint, surge: Surge): Node<'float'> => {
+/** Where the pattern is read for how unevenly the breakers break. */
+const unevennessAt = (at: Node<'vec2'>, seconds: Node<'float'>): Node<'vec2'> => {
+    const drift = seconds.mul(0.012);
+    return at.div(oceanLook.foam.coarse).sub(vec2(drift.mul(0.4), drift.mul(0.3)));
+};
+
+/** How far a breaker's crest tumbles where the pattern reads `broad`, from 0 to 1. */
+const tumblesAt = (broad: Node<'vec4'>): Node<'float'> => smoothstep(0.3, 0.7, broad.y);
+
+/** {@link tumblesAt} at a point at so many `seconds`, for a shader's vertices. */
+export const tumbling = (shared: SharedUniforms, at: Node<'vec2'>, seconds: Node<'float'>): Node<'float'> =>
+    tumblesAt(shared.u_seaPattern.sample(unevennessAt(at, seconds)).level(float(0)));
+
+/** The light that foam and spray at a point send back of the day. */
+export const frothLight = (shared: SharedUniforms, at: Node<'vec2'>): Node<'vec3'> =>
+    atmosphereLayer(shared, at, 0)
+        .rgb.add(atmosphereLayer(shared, at, 2).rgb.mul(0.35))
+        .mul(0.27);
+
+/**
+ * The foam at a point: how `white` it lies, from 0 to 1, how brightly each part of it is `lit` for its thickness, about 1,
+ * how `milky` the water under it is with bubbles, and how much `spray` hangs over it.
+ */
+type Foam = Record<'white' | 'lit' | 'milky' | 'spray', Node<'float'>>;
+
+/**
+ * The foam at a point: tumbling in one white roll at the breakers' crests, tearing into lace behind them, along the edge,
+ * and on the open sea wherever the wind breaks a crest. Its lace is bent by the unevenness, or it shows as a honeycomb.
+ */
+const foamAt = (
+    shared: SharedUniforms,
+    { at, point: { depth, out }, wave: surge, distance, ripples: { reads } }: Omit<Seen, 'look' | 'slope' | 'haze'>,
+): Foam => {
     const { u_seaPattern, u_time } = shared;
-    const { meters, coarse } = oceanLook.foam;
+    const { foam, wind } = oceanLook;
+    const [small, , wide] = reads;
     const drift = u_time.mul(0.012);
-    const fine = u_seaPattern.sample(at.div(meters).add(vec2(drift, drift.mul(-0.7)))).toVar();
-    const broad = u_seaPattern.sample(at.div(coarse).sub(vec2(drift.mul(0.4), drift.mul(0.3)))).toVar();
+    const broad = u_seaPattern.sample(unevennessAt(at, u_time)).toVar();
+    const bent = broad.zw.sub(0.5).mul(foam.bends);
+    const fine = u_seaPattern
+        .sample(
+            at
+                .div(foam.meters)
+                .add(vec2(drift, drift.mul(-0.7)))
+                .add(bent),
+        )
+        .toVar();
     const breaking = smoothstep(0.1, 0.3, surge.rise).toVar();
     // A crest tumbles where the unevenness lets it, and leaves its lace behind until the next.
-    const tumbling = exp(surge.behind.mul(-9)).add(smoothstep(0.94, 1, surge.behind));
-    const uneven = smoothstep(0.3, 0.7, broad.y).toVar();
-    const crest = tumbling.mul(breaking).mul(uneven.mul(0.7).add(0.45));
-    const trail = exp(surge.behind.mul(-2.4)).mul(breaking).mul(0.62).mul(uneven.mul(0.6).add(0.5));
+    const rolls = exp(surge.behind.mul(-9)).add(smoothstep(0.94, 1, surge.behind));
+    const uneven = tumblesAt(broad).toVar();
+    const crest = rolls.mul(breaking).mul(uneven.mul(0.7).add(0.45)).toVar();
+    const trail = exp(surge.behind.mul(-2.4)).mul(breaking).mul(0.62).mul(uneven.mul(0.6).add(0.5)).toVar();
     const surfZone = smoothstep(-1, 3, out).mul(smoothstep(12, 26, out).oneMinus());
-    const wash = surfZone.mul(0.42).mul(uneven.mul(0.7).add(0.4));
+    const wash = surfZone.mul(0.42).mul(uneven.mul(0.7).add(0.4)).toVar();
     const edge = smoothstep(0.02, 0.3, depth.add(surge.height)).oneMinus().mul(0.8);
-    const caps = smoothstep(0.62, 0.95, surge.swell.add(broad.y.sub(0.5).mul(0.7)))
-        .mul(smoothstep(30, 60, out))
-        .mul(0.55)
-        .mul(shared.u_sea.w);
-    const amount = clamp(max(max(crest, trail), max(max(wash, edge), caps)), 0, 1).toVar();
-    const lace = fine.x.mul(0.75).add(broad.x.mul(0.35));
-    return smoothstep(amount.oneMinus(), amount.oneMinus().add(0.35), lace.add(crest.mul(0.45)))
+    const amount = clamp(max(max(crest, trail), max(wash, edge)), 0, 1).toVar();
+    // The small bubbles eat into the large, and where it is fresh there are no holes in it yet.
+    const lace = fine.x.mul(0.62).add(broad.x.mul(0.3)).add(small.x.mul(0.22)).toVar();
+    const laid = smoothstep(amount.oneMinus(), amount.oneMinus().add(0.35), lace.add(crest.mul(0.6)))
         .mul(smoothstep(0, 0.12, amount))
         .toVar();
+
+    const blows = smoothstep(wind.least, wind.most, shared.u_sea.w).toVar();
+    // Whitecaps come where a swell stands highest, in the gusts' own patches, and leave a torn streak.
+    const gusts = wide.y.sub(0.5).mul(0.9).add(broad.y.sub(0.5).mul(0.55));
+    const caps = smoothstep(0.42, 0.92, surge.swell.add(gusts).add(blows.mul(0.24)))
+        .mul(smoothstep(...wind.caps, out))
+        .mul(blows.mul(0.8).add(0.2))
+        .toVar();
+    // Far off, the holes in the lace are too small to be told apart.
+    const torn = mix(smoothstep(0.35, 0.75, lace.add(caps.mul(0.3))), 0.62, smoothstep(50, 170, distance));
+    const white = max(laid, caps.mul(torn)).toVar();
+
+    const over = breaking
+        .mul(uneven)
+        .mul(smoothstep(24, 90, distance))
+        .mul(0.3);
+    const spindrift = smoothstep(...wind.spindrift, distance)
+        .mul(blows)
+        .mul(smoothstep(0.3, 0.8, wide.y))
+        .mul(0.34);
+    return {
+        white,
+        lit: mix(0.8, 1.12, clamp(lace.mul(0.7).add(crest.mul(0.5)), 0, 1)).toVar(),
+        milky: clamp(trail.add(wash.mul(0.7)), 0, 1)
+            .mul(broad.y.mul(0.8).add(0.3))
+            .toVar(),
+        spray: max(over, spindrift).toVar(),
+    };
 };
 
 /** The surface from under the sea: the day through a window overhead, the deep mirrored past it. */
@@ -163,13 +237,15 @@ type Seen = {
     distance: Node<'float'>;
     look: Node<'vec3'>;
     slope: Node<'vec2'>;
+    ripples: Ripples;
     at: Node<'vec2'>;
     /** The air its far reaches are lost in: see `horizonAir`. */
     haze: Node<'vec4'>;
 };
 
 /** The surface from over it, `rgb` its light and `a` how much it hides of the bed. */
-const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, at, haze }: Seen): Node<'vec4'> => {
+const fromOver = (shared: SharedUniforms, seen: Seen): Node<'vec4'> => {
+    const { point, wave, distance, look, slope, at, haze } = seen;
     const normal = normalOf(slope).toVar();
     // At a glancing look only the faces turned to the eye are seen, which mirror less than level water would.
     const facing = max(dot(normal, look.negate()), 0).add(0.055).toVar();
@@ -196,23 +272,29 @@ const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, 
     const thin = smoothstep(0.02, 0.34, wave.height)
         .mul(smoothstep(4, 10, point.out))
         .mul(0.8);
+    const { white, lit, milky, spray } = foamAt(shared, seen);
+    // Far off it is never darker than the sky over it, or foam by a darker shore would lie on the sea as holes.
+    const froth = max(frothLight(shared, at), sky.mul(smoothstep(16, 56, distance).mul(0.45)))
+        .add(lamps.mul(0.3))
+        .toVar();
+    // Bubbles beaten into the water make it pale, and hide the bed.
+    shown.mulAssign(milky.mul(-0.45).add(1));
     const body = shared.u_seaLight
         .mul(smoothstep(0.2, 14, water).mul(-0.55).add(1).add(thin))
         .add(lamps.mul(0.05))
+        .add(froth.mul(milky.mul(0.24)))
         .mul(shown.oneMinus());
-    const fill = atmosphereLayer(shared, at, 0).rgb.add(atmosphereLayer(shared, at, 2).rgb.mul(0.35));
-    const white = foamAt(shared, at, point, wave);
-    // Far off it is never darker than the sky over it, or foam by a darker shore would lie on the sea as holes.
-    const froth = max(fill.mul(0.27), sky.mul(smoothstep(16, 56, distance).mul(0.45))).add(lamps.mul(0.3));
     const covered = mix(mirrored.add(shown.oneMinus().mul(mirrored.oneMinus())), 1, white.mul(0.92)).toVar();
     const added = mix(
         body.mul(mirrored.oneMinus()).add(sky.mul(mirrored)).add(lamps.mul(mirrored).mul(0.15)),
-        froth,
+        froth.mul(lit),
         white.mul(0.92),
     );
     const veil = max(seaVeil(distance, haze.a), nearVeil(shared, distance, haze.a)).toVar();
-    const alpha = mix(covered, 1, veil).toVar();
-    const colour = mix(added.div(max(covered, 0.02)), haze.rgb, veil);
+    // The spray over it is lit as foam is, and lost in the haze with the rest.
+    const alpha = mix(mix(covered, 1, spray), 1, veil).toVar();
+    const misted = mix(added.div(max(covered, 0.02)), max(froth, haze.rgb), spray);
+    const colour = mix(misted, haze.rgb, veil);
     // Where the last of a wave runs out, it thins to nothing.
     return vec4(colour, alpha.mul(smoothstep(-0.02, 0.05, water)));
 };
@@ -288,7 +370,8 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
         const wave = surgeAt(rest, point, u_time, u_sea.w);
         const distance = length(ray).toVar();
         const look = ray.div(distance).toVar();
-        const slope = wave.slope.add(ripplesAt(shared, rest, distance).mul(u_sea.w)).toVar();
+        const ripples = ripplesAt(shared, rest, distance);
+        const slope = wave.slope.add(ripples.slope.mul(u_sea.w)).toVar();
         const seen = vec4(0).toVar();
         If(isEyeUnderSea(shared), () => {
             seen.assign(fromUnder(shared, look, normalOf(slope, 0.7)));
@@ -297,7 +380,7 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
                 seen.assign(landFarOff(shared, rest, distance, horizon));
             })
             .Else(() => {
-                seen.assign(fromOver(shared, { point, wave, distance, look, slope, at: rest, haze: horizon }));
+                seen.assign(fromOver(shared, { point, wave, distance, look, slope, ripples, at: rest, haze: horizon }));
             });
         return vec4(seen.rgb.mul(leftByDark(shared, rest)), seen.a.mul(u_sea.y));
     })();
