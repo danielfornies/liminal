@@ -298,9 +298,10 @@ const workingForms = {
     /** An escalator's steps, cleats running up every tread and a yellow line along its edge, whether or not they ever moved. */
     combed: {
         body: 'solid',
-        step: (context, { half, trim, tread }, place) => {
+        step: (context, { half, trim, tread, rise }, place) => {
             if (!place.marked) return;
 
+            onRiser(context, 'metalDark', place, [-half + 0.01, half - 0.01], [0.002, Math.abs(rise)], 0.008);
             const wide = half * 2 - 0.12;
             const cleats = Math.min(12, Math.round(wide / 0.13));
             for (let cleat = 0; cleat < cleats; cleat++) {
