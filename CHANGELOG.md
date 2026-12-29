@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, serviced
+
+This applies to every dream, including the parts of the one you are in that you know. Nothing has been moved. It has been looked after.
+
+- The works have had their machines seen to. Gears have proper teeth, cranks have weights, and the big fans have curved blades, so you can see what is turning before it turns you.
+- The pumps in the oil field nod like the real thing. There is a ladder up each of them. There is no reason to use it.
+- The buckets in the deep shaft now climb on a chain. Before this they were climbing on nothing, and nobody had complained.
+- Washing hangs in folds, and some of it is recognisably somebody's shirt. In the back gardens it stirs. In the launderette the last load is still going round.
+- The great fan at the foot of the air shaft has been given bolts. It would be better not to ask what held it before.
+- The worlds in the orrery are held at both poles, and the whirl of chairs is made of better chairs.
+- The lift that is waiting for you has been panelled, and has buttons. One of them is lit. The scoreboard has a score.
+- None of this should make the dream any slower.
+
 ## 29 December 2026, further in
 
 This applies to every dream, where you have not been yet. The aisles that run on from room to room need a new dream, as they take some laying.
