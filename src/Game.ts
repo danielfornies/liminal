@@ -1,7 +1,6 @@
 import { App, type AppOptions, storedMusicOn } from './App';
 import { TitleMusic } from './audio/TitleMusic';
 import { type Dream, defaultDream } from './design/presets';
-import { isHandheld } from './player/touch';
 import type { KeptSharpness } from './rendering/KeptSharpness';
 import type { OpeningWatch } from './rendering/OpeningWatch';
 import { keepPicture, type PictureSettings } from './rendering/picture';
@@ -167,10 +166,11 @@ export class Game {
 
     /**
      * Begins the page again once its picture is gone, drawn a lighter way if there is one and it went before the player's
-     * eyes. Out of sight a phone takes it from any page, and the page waits to be looked at.
+     * eyes. Out of sight it may be taken from any page, and the page waits to be looked at.
      */
     private lostPicture(reason: string): void {
-        if (!isHandheld) return;
+        // Whatever photographs or plays the dream hears of it from the page, which must stay to say so.
+        if (this.settings.debugView || this.settings.playthrough) return;
 
         if (document.hidden) {
             document.addEventListener('visibilitychange', () => location.reload(), { once: true });

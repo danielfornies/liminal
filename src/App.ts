@@ -184,7 +184,7 @@ import { LeadingLight } from './world/LeadingLight';
 import { LockPassage } from './world/LockPassage';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
-import { showNearby } from './world/nearby';
+import { leafShadowReach, shadeNearby, showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
 import { Playthrough, playthroughPace, type WalkPlace } from './world/Playthrough';
 import {
@@ -544,6 +544,10 @@ export class App {
     private zone: ZoneId = 'spa';
     /** How often what stands in a cabin has come into sight or gone out of it. */
     private indoorsShown = 0;
+    /** Counts the times leaves began or stopped throwing their shadows (`world/nearby.ts`). */
+    private leavesShaded = 0;
+    /** Whether the graphics card is gone, and the view with it. */
+    private hasLostPicture = false;
     /** The versions of the streamer and the statue when the sun's shadows last heard of them. */
     private castersVersion = '';
     /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
@@ -1573,7 +1577,10 @@ export class App {
     private watchPicture(): void {
         const { renderer, host } = this;
         const note = (reason: string) => {
-            if (!this.disposed) host.lostPicture(reason);
+            if (this.disposed || this.hasLostPicture) return;
+
+            this.hasLostPicture = true;
+            host.lostPicture(reason);
         };
         const { onDeviceLost } = renderer;
         renderer.onDeviceLost = (info) => {
@@ -1767,7 +1774,8 @@ export class App {
             },
             { signal },
         );
-        window.addEventListener('beforeunload', () => (this.input.locked ? this.leaveOff() : this.save()), { signal });
+        const hasView = () => this.input.locked && !this.hasLostPicture;
+        window.addEventListener('beforeunload', () => (hasView() ? this.leaveOff() : this.save()), { signal });
     }
 
     /** Steps into the world from the title card, or back in from a pause. */
@@ -2209,7 +2217,7 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.beastFigures.map(({ version }) => version)}:${this.indoorsShown}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.beastFigures.map(({ version }) => version)}:${this.indoorsShown}:${this.leavesShaded}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
@@ -2230,6 +2238,10 @@ export class App {
         );
         if (showIndoors(chunks, position, openness)) this.indoorsShown++;
         showNearby(this.streamer.chunks, position);
+        if (shadeNearby(this.streamer.chunks, position)) {
+            this.leavesShaded++;
+            this.strokes.note(leafShadowReach.from);
+        }
         this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
     }
 

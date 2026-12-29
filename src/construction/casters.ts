@@ -11,7 +11,15 @@ const castsItsShape = (key: MaterialKey): boolean => {
     const spec: MaterialSpec = materialCatalog[key];
     if (spec.kind !== 'standard') return false;
 
-    return spec.castShadow !== false && !spec.cutout && !spec.thin && !spec.sway && !spec.wave && !spec.afloat;
+    return (
+        spec.castShadow !== false &&
+        spec.castShadow !== 'near' &&
+        !spec.cutout &&
+        !spec.thin &&
+        !spec.sway &&
+        !spec.wave &&
+        !spec.afloat
+    );
 };
 
 /**

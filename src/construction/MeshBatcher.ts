@@ -960,10 +960,10 @@ export class MeshBatcher {
     }
 
     /**
-     * A round bar from `from` to `to` whose radius runs from `radii[0]` to `radii[1]`, capped: limbs, horns,
-     * tapering struts.
+     * A round bar from `from` to `to` whose radius runs from `radii[0]` to `radii[1]`, capped unless it `isOpen`:
+     * limbs, horns, tapering struts.
      */
-    taperedTube(input: SlotInput, from: Vec3, to: Vec3, radii: Vec2, segments = 10): void {
+    taperedTube(input: SlotInput, from: Vec3, to: Vec3, radii: Vec2, segments = 10, isOpen = false): void {
         const start = new Vector3(...from);
         const direction = new Vector3(...to).sub(start);
         const length = direction.length();
@@ -976,8 +976,8 @@ export class MeshBatcher {
         // Rounded to a tenth of a millimetre, so tubes alike to that share one mesh, whichever is drawn first.
         const [bottom, top, rounded] = [...radii, length].map((value) => Math.round(value * 1e4) / 1e4);
         const shape = cachedShape(
-            `taper:${bottom}:${top}:${rounded}:${around}`,
-            () => new CylinderGeometry(top, bottom, rounded, around, 1, false),
+            `taper:${bottom}:${top}:${rounded}:${around}:${isOpen}`,
+            () => new CylinderGeometry(top, bottom, rounded, around, 1, isOpen),
         );
         this.appendShape(input, shape, matrix, 'planar', 1);
     }

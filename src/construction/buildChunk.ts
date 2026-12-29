@@ -105,6 +105,8 @@ export type BuiltChunk = ChunkContents & {
     indoors: Mesh[];
     /** What is drawn only while the chunk is within so many metres of the eye. */
     nearby: { mesh: Mesh; within: number }[];
+    /** What throws a shadow only while the chunk is near the eye: the leaves of the gardens. */
+    nearCasters: Mesh[];
 };
 
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
@@ -296,7 +298,7 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     // What its shader moves may leave the box it is at rest in.
     if (!('positionNode' in material && material.positionNode)) geometry.computeBoundingBox();
     const mesh = new BoxedMesh(geometry, material);
-    mesh.castShadow = role.castShadow && !slot.laid;
+    mesh.castShadow = role.castShadow === true && !slot.laid;
     mesh.receiveShadow = true;
     if (role.reflective) mesh.layers.set(reflectiveLayer);
     if (role.air) mesh.layers.set(airLayer);
@@ -318,7 +320,7 @@ const addMeshes = (
     meshes: DrawnMesh[],
     making: MeshMaking,
     castsAsOne: boolean,
-): { animated: AnimatedGlow[] } & Pick<BuiltChunk, 'indoors' | 'nearby'> => {
+): { animated: AnimatedGlow[] } & Pick<BuiltChunk, 'indoors' | 'nearby' | 'nearCasters'> => {
     const built = [...meshes]
         .sort((a, b) => laidOver(b) - laidOver(a))
         .map((drawn) => ({ drawn, ...meshFrom(drawn, making) }));
@@ -333,6 +335,9 @@ const addMeshes = (
             const { within } = drawn.parts[0].slot;
             return within ? [{ mesh, within }] : [];
         }),
+        nearCasters: built
+            .filter(({ drawn }) => making.library.roleOf(drawn.parts[0].slot.material).castShadow === 'near')
+            .map(({ mesh }) => mesh),
     };
 };
 
@@ -548,7 +553,8 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
     const making = { library, flickerSeed, bySea };
     const group = new Group();
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
-    const { animated: animatedGlows, indoors, nearby } = addMeshes(group, drawn.meshes, making, !!drawn.casters);
+    const built = addMeshes(group, drawn.meshes, making, !!drawn.casters);
+    const { animated: animatedGlows, indoors, nearby, nearCasters } = built;
     if (drawn.casters) group.add(casterMesh(drawn.casters));
     const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, making);
     const { statues: beastStatues, animated: beastGlows } = addBeasts(group, drawn, making);
@@ -568,6 +574,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         doorLeaves: doors.leaves,
         indoors,
         nearby,
+        nearCasters,
         beastStatues,
         ...contents,
         ground: (position) => worldGroundHeight(terrain, position),

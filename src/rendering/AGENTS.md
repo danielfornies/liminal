@@ -46,7 +46,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `drawOrder.ts` | The order solid things are drawn in: leaves last, near bands first, one material after another |
 | `picture.ts` | How the player has the picture drawn, as the graphics menu sets it, and what of it is remembered |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest; how a phone or a tablet draws them, and how wide the view is on a narrow screen |
-| `OpeningWatch.ts` | Remembers the dream open on a phone, so one the browser closed is noticed and the next is drawn a lighter way |
+| `OpeningWatch.ts` | Remembers the dream open, so one the browser closed or whose picture was lost is noticed and told of on the card. On a phone the next is drawn a lighter way |
 | `FramePace.ts` | Fits each frame to the machine by how long its frames take: how much of the work that can wait it has time for, and how sharp a picture it keeps up with |
 | `KeptSharpness.ts` | Remembers that sharpness from one dream to the next |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
@@ -140,6 +140,10 @@ their skylights. How low the haze lies before the sky goes by the air at the eye
 `DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
 under until the next. Where the light has to come from elsewhere altogether, as on the way from a desert at night into a
 canyon that keeps no hours, it dims for a moment as behind a cloud and moves while it is out (`follow`).
+
+**Leaves throw their shadows only near the player** (`shadeNearby` in `world/nearby.ts`, `castShadow: 'near'` on a material).
+Only those of the gardens and glasshouses throw any: thousands of cards with holes in them, which the sun's shadows would
+otherwise draw for every room there is.
 
 Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
 (`structureBeyond.ts`):
@@ -240,7 +244,8 @@ Floors share one planar reflection, and only the nearest ceiling fixtures get po
 its point light until another clearly outranks it, and fades as it gains or loses one (`lampHandover` in
 `FixtureLights.ts`, `shared/heldSlots.ts`), so a room never turns lit or dark at a stroke as you walk. The mirror
 shows the next room or two and nothing too small for its distance, with the hazed sky beyond, but every lamp
-(`reflectionCut` in `PlanarReflection.ts`). So it costs a fraction of the view rather than a second one.
+(`reflectionCut` in `PlanarReflection.ts`), and none of the ferns, which are too
+small and low (`unmirrored` on a material). So it costs a fraction of the view rather than a second one.
 
 Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them, but once (`design/AGENTS.md` § The one in the looking-glass). A material
 with `mirror` shows the room round the nearest mirror, seen from a point out in front of it in six small views

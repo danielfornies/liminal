@@ -39,6 +39,9 @@ const lighterThan = (drawing: Drawing): Drawing =>
  * of memory closes the page, or the process that draws for it, without a word to either. Whatever is still written down
  * when the page next opens ended that way, and the next dream is drawn a lighter way, for a month.
  *
+ * A computer has the memory for a dream, and may lose its graphics card for want of time or for reasons of its own. It
+ * `isSteady`: the loss is told, and the next dream drawn the same way.
+ *
  * A page put out of sight is written off as it goes, since a phone may close it there for reasons of its own.
  */
 export class OpeningWatch {
@@ -57,20 +60,22 @@ export class OpeningWatch {
         first: Drawing,
         asked?: Drawing,
         now = Date.now(),
+        private readonly isSteady = false,
     ) {
         const lost = this.read(openingKey);
         this.lost = isOpening(lost) ? lost : undefined;
         storage.removeItem(openingKey);
         const kept = this.read(drawingKey);
         const isKept = isRecord(kept) && isDrawing(kept.drawing) && now < Number(kept.until);
-        const needed = this.lost ? lighterThan(this.lost.drawing) : isKept ? (kept.drawing as Drawing) : first;
-        if (this.lost) storage.setItem(drawingKey, JSON.stringify({ drawing: needed, until: now + keptFor }));
+        const needed = this.lost ? this.after(this.lost.drawing) : isKept ? (kept.drawing as Drawing) : first;
+        if (this.lost && !isSteady)
+            storage.setItem(drawingKey, JSON.stringify({ drawing: needed, until: now + keptFor }));
         this.drawing = asked ?? needed;
     }
 
     /** Whether there is a lighter way left to draw. */
     get hasLighter(): boolean {
-        return this.drawing !== lighterThan(this.drawing);
+        return this.drawing !== this.after(this.drawing);
     }
 
     /** Notes how far the dream in front of the player has come. */
@@ -94,6 +99,11 @@ export class OpeningWatch {
         this.stage = `${this.stage ?? 'opening'}, ${reason}`;
         this.write();
         this.isLost = true;
+    }
+
+    /** How the next dream is drawn once one drawn to `drawing` is lost. */
+    private after(drawing: Drawing): Drawing {
+        return this.isSteady ? drawing : lighterThan(drawing);
     }
 
     private write(): void {

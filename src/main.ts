@@ -51,9 +51,6 @@ const showFatal = (root: HTMLElement, error: unknown) => {
     root.classList.add('fatal');
 };
 
-/** For a desktop, which has the memory for a dream and is always drawn to the same way. */
-const unremembered = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-
 const isZoneId = (value: string | null): value is ZoneId => zoneIds.some((zone) => zone === value);
 
 const parameters = new URLSearchParams(location.search);
@@ -150,9 +147,12 @@ export const openGame = (installOffer?: Event): void => {
             dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
         },
         new OpeningWatch(
-            isHandheld ? localStorage : unremembered,
+            // Two tabs of a computer may each have a dream open, and neither is the other's loss.
+            isHandheld ? localStorage : sessionStorage,
             firstDrawing,
             isDrawing(drawingParameter) ? drawingParameter : undefined,
+            Date.now(),
+            !isHandheld,
         ),
         new KeptSharpness(localStorage, sharpest),
         (error) => showFatal(root, error),

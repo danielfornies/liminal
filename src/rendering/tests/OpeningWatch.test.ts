@@ -64,6 +64,25 @@ describe('a dream open on a phone', () => {
     });
 });
 
+describe('a dream open on a computer', () => {
+    const steady = (storage: ReturnType<typeof browser>, asked?: Drawing) =>
+        new OpeningWatch(storage, 'webgpu', asked, 0, true);
+
+    it('is told of once its picture is lost, and the next drawn the same way', () => {
+        const storage = browser();
+        const watch = steady(storage);
+        expect(watch.hasLighter).toBe(false);
+        watch.reached('ready');
+        watch.lose('hung');
+        watch.left();
+        expect(steady(storage)).toMatchObject({
+            drawing: 'webgpu',
+            lost: { drawing: 'webgpu', stage: 'ready, hung' },
+        });
+        expect(steady(storage)).toMatchObject({ drawing: 'webgpu', lost: undefined });
+    });
+});
+
 it('first draws the lightest way where a browser says it has little memory, or will not say', () => {
     expect([undefined, 2, 4, 8].map(firstDrawingFor)).toEqual(['plain', 'plain', 'webgl', 'webgpu']);
 });

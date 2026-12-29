@@ -118,7 +118,7 @@ const hothouseWall = {
 } satisfies MaterialSpec;
 
 /** A leaf big enough to stand in the sun's way: it throws a shadow, and cuts the light in the air behind it. */
-const houseLeaf = { ...leafCard, castShadow: true } satisfies MaterialSpec;
+const houseLeaf = { ...leafCard, castShadow: 'near' } satisfies MaterialSpec;
 
 /**
  * The botanical gardens: glass running with wet, the stone their paths are laid in, and leaves painted whole, each on a
@@ -147,7 +147,12 @@ export const gardenMaterials = {
     /** The same gravel drawn up in ridges round a stone, too narrow for furrows of its own. */
     rakedGravelLoose: { ...plain('#c4b592', 0.95), footstep: 'gravel' },
     palmLeaf: { ...houseLeaf, textures: textures.palmLeaf, translucency: { color: '#7ea02c', wrap: 0.7 } },
-    fernFrond: { ...houseLeaf, textures: textures.fernFrond, translucency: { color: '#78a828', wrap: 0.7 } },
+    fernFrond: {
+        ...houseLeaf,
+        unmirrored: true,
+        textures: textures.fernFrond,
+        translucency: { color: '#78a828', wrap: 0.7 },
+    },
     bananaLeaf: { ...houseLeaf, textures: textures.bananaLeaf, translucency: { color: '#9cc23a', wrap: 0.8 } },
     fanLeaf: { ...houseLeaf, textures: textures.fanLeaf, translucency: { color: '#6a9430', wrap: 0.6 } },
     splitLeaf: { ...houseLeaf, textures: textures.splitLeaf, translucency: { color: '#5c8a2c', wrap: 0.5 } },
