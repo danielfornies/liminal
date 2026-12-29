@@ -573,6 +573,14 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   texels round the player. Only the ocean's own material reads it.
 - **The swell** (`swell.ts`) is worked out alike on the GPU, which draws it, and the CPU, which asks whether the sea has
   closed over the eye. Change both halves together.
+- **Foam, spray and haze** share the reads of the pattern that the ripples already make (`foamAt` in
+  `materials/oceanMaterial.ts`), so none of them costs a read of its own. The unevenness bends the lace of the foam, or it
+  shows as a honeycomb. The harder the wind blows, the more crests turn white out on the open sea, and past
+  `spindrift` metres off what it tears from them lies over the water as haze.
+- **The breakers throw up spray** (`SurfSpray.ts`, `materials/surfSprayMaterial.ts`): one draw of quads, over half of them water that
+  falls back at once and the rest mist that goes with the wind. Each finds a crest in the chart, in its vertices, as it was
+  when the quad was thrown (`crestBy`), so whatever that asks must be asked of that moment and not of now, or spray jumps in
+  the air. On a quiet day little leaves the water. It is not drawn from under the sea, or further from the surf than `reach`.
 - **Under the sea** every surface and the sky are seen through `throughSea` in place of the haze: the daylight is
   swallowed with depth, red first, shafts of sun lean through it, lamps glow in it, and past the lip the bed's own
   light goes. The water also lights the bed itself, mostly from above (`litByWater`), so its shapes show under any sky,
@@ -618,6 +626,9 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **It is always coming.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
   `materials/tsunamiMaterial.ts`), and swells swallowed at its foot climb with it and lift the crest as they arrive. The crest
   gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.
+- **Its crest smokes.** The spray blown off it stands over the crest and hardly behind it: any further back, and the crest
+  hides it from a shore so low down. It shines before the sun. At the foot the mist stands up in heads that climb with the
+  water. All of it goes by the bay's `foam` and `ragged`, and the silent wave has none.
 - **It must look as big as it is.** Keep what is drawn on it under a few hundred metres across, low in contrast and behind
   haze, the thickest along its foot. The haze thins as it comes, and small ripples and threads show from `fineFrom` metres.
   Close by, bend each pattern by its own share of noise: straight threads show as a comb, and the lace of foam as a leopard's coat.

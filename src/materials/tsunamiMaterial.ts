@@ -349,17 +349,30 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
 
     // The wind takes the top of it back as smoke, the most where a swell has just come up.
     const thrown = liftOf(swell).mul(0.5).add(fallen.mul(0.5)).add(near.mul(0.35)).mul(manner.ragged).toVar();
-    const plume = u_seaPattern.sample(vec2(along.sub(time.mul(5)).div(390), up.mul(1.1).add(time.mul(0.016)))).y;
-    const puff = u_seaPattern.sample(vec2(along.add(time.mul(2)).div(113), up.mul(2.3).add(time.mul(0.031)))).y;
     const blown = clamp(up.sub(lipAt).div(1 - lipAt), 0, 1).toVar();
-    const smoke = smoothstep(blown.mul(0.4).add(0.12), blown.mul(0.4).add(0.6), plume.mul(0.6).add(puff.mul(0.45)))
-        .mul(blown.oneMinus().pow(1.7))
-        .mul(thrown.mul(0.7).add(0.3));
+    const plume = u_seaPattern.sample(
+        vec2(along.sub(time.mul(5)).add(blown.mul(130)).div(390), up.mul(1.1).add(time.mul(0.016))),
+    ).y;
+    // It streams off the crest, torn finer the further it is blown.
+    const smoke = smoothstep(blown.mul(0.4).add(0.12), blown.mul(0.4).add(0.6), plume.mul(0.7).add(shred.y.mul(0.35)))
+        .mul(blown.oneMinus().pow(1.3))
+        .mul(thrown.mul(0.7).add(0.3))
+        .mul(smoothstep(0, 0.1, manner.foam));
 
-    const color = mix(water, froth.mul(manner.shade.mul(0.7).add(0.3).min(1)), white.mul(0.85)).toVar();
+    // Spray before the sun shines with it, the more the nearer the eye looks to it.
+    const shone = day
+        .mul(pow(max(dot(look, u_sunDirection), 0), 7))
+        .mul(smoothstep(0, 0.3, blown).mul(0.6).add(sheet.mul(0.22)));
+    const color = mix(water, froth.mul(manner.shade.mul(0.7).add(0.3).min(1)).add(shone), white.mul(0.85)).toVar();
     const drained = color.dot(vec3(0.3, 0.45, 0.25));
     color.assign(mix(color, vec3(drained).mul(1.12), manner.grey));
-    return { color, shows: mix(1, smoke, spray), face };
+    // What the water throws up at its foot, and lets fall from its crest, in heads that climb with it.
+    const heads = broad.y.mul(0.4).add(waves.y.mul(0.42)).add(chop.y.mul(0.18)).sub(0.5).mul(2).toVar();
+    const falls = fallen
+        .mul(smoothstep(0.5, 0.97, face))
+        .mul(spray.oneMinus())
+        .mul(manner.ragged.min(1));
+    return { color, shows: mix(1, smoke, spray), face, heads, falls };
 };
 
 /** The wave's material: laid by its `profile` (how far forward, how high, how long up, each to its height) and `turned`. */
@@ -401,11 +414,15 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
             .mul(apron)
             .add(sin(over.mul(Math.PI * 0.62)).mul(fallen.mul(0.06).add(hangs)))
             .mul(blown.oneMinus())
-            .sub(blown.mul(0.3));
+            .sub(blown.mul(0.06));
         const rise = profile.y
             .add(sin(over.mul(Math.PI)).mul(0.012))
             .sub(over.pow(2).mul(fallen.mul(0.03).add(hangs.mul(0.4))))
-            .add(blown.mul(lift.mul(0.1).add(fallen.mul(0.09)).add(hangs.mul(0.5)).add(0.04)));
+            .add(
+                blown.mul(
+                    lift.mul(0.1).add(fallen.mul(0.09)).add(hangs.mul(0.5)).add(manner.ragged.mul(0.1)).add(0.04),
+                ),
+            );
         const spot = laid(away.sub(forward.mul(tall)), line).toVar();
         return vec3(spot.x, rise.mul(tall), spot.y);
     })();
@@ -433,15 +450,28 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const ray = positionWorld.sub(cameraPosition).toVar();
         const distance = length(ray).toVar();
         const look = ray.div(distance).toVar();
-        const { color, shows, face } = waterOf({ shared, state, along, up, turned, travelled, look, haze });
+        const { color, shows, face, heads, falls } = waterOf({
+            shared,
+            state,
+            along,
+            up,
+            turned,
+            travelled,
+            look,
+            haze,
+        });
         // It is lost off to either side, and not for standing high.
         const straight = clamp(length(ray.xz).sub(away).div(away.mul(1.7)), 0, 1).toVar();
         // A mist of its own lies along its foot, in banks that drift by.
         const bank = u_seaPattern.sample(vec2(along.add(u_time.mul(7)).div(2300), u_time.mul(0.002))).y;
-        const wisp = u_seaPattern.sample(
-            vec2(along.add(u_time.mul(11)).div(610), face.mul(height).div(330).sub(u_time.mul(0.01))),
-        ).y;
-        const low = smoothstep(0.62, 0, face.add(bank.sub(0.5).mul(0.45)).add(wisp.sub(0.5).mul(0.22)));
+        // Where the wave foams, that mist is spray: it stands up in heads, each lit on top and dark beneath.
+        const boils = manner.foam.min(1).toVar();
+        const low = smoothstep(0.62, 0, face.add(bank.sub(0.5).mul(0.45)).sub(heads.mul(boils.mul(0.16).add(0.05))));
+        const billow = heads
+            .mul(smoothstep(0.02, 0.1, face))
+            .mul(smoothstep(0.5, 0.15, face))
+            .mul(boils)
+            .toVar();
         const usual = mix(veiled.x, veiled.y, low).toVar();
         // However clear it stands, its foot comes up out of mist, or a dark one meets the bright sea along a cut.
         const plain = mix(
@@ -462,13 +492,14 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
             .oneMinus();
         const thick = exp(pow(distance.mul(haze.a).div(5.2), 0.9).negate())
             .oneMinus()
-            .min(mix(veil, 0.97, straight));
+            .min(mix(veil, 0.97, straight))
+            .add(falls.mul(0.22));
         const solid = smoothstep(0, 0.02, face)
             .mul(smoothstep(1, 0.92, side))
             .mul(max(exp(pow(deep.div(waveAir.gone), 1.3).negate()), waveAir.trace).mul(isInSight))
             .mul(belowCloud(face.mul(crestAt).max(up), sheet));
         return vec4(
-            mix(color, haze.rgb, clamp(thick, 0, 1)),
+            mix(color, haze.rgb.mul(billow.mul(0.3).add(1)), clamp(thick, 0, 1)),
             solid.mul(shows).mul(u_greatWave.z).mul(step(0.001, height)),
         );
     })();

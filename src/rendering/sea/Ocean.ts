@@ -13,6 +13,7 @@ import { DeepShapes } from './DeepShapes';
 import { Lures } from './Lures';
 import { MarineSnow } from './MarineSnow';
 import { SeaChart, type SeaWorld } from './SeaChart';
+import { SurfSpray } from './SurfSpray';
 import { SeaPattern } from './seaPattern';
 import { seaHeight } from './swell';
 import { Tide } from './Tide';
@@ -102,6 +103,7 @@ export class Ocean {
     /** How far off the surf breaks from where the eye is, in metres; none where no sea is near. */
     surfOff?: number;
     private readonly snow: MarineSnow;
+    private readonly spray: SurfSpray;
     private readonly lures: Lures;
     private readonly glow: AbyssGlow;
     /** What goes on at the lip of the abyss (`world/Abyss.ts`), to be drawn. */
@@ -116,22 +118,27 @@ export class Ocean {
     private readonly light = new Vector3();
     private readonly lit = new Vector3();
 
-    /** `layer` keeps the sea out of passes that take it for a solid surface, such as the floor's mirror. */
+    /**
+     * `layer` keeps the sea out of passes that take it for a solid surface, such as the floor's mirror, and `particles` is the
+     * share of its spray that is drawn.
+     */
     constructor(
         scene: Scene,
         private readonly shared: SharedUniforms,
         private readonly world: SeaWorld,
         layer: number,
+        particles: number,
     ) {
         this.chart = new SeaChart(shared, world);
         this.tsunami = new Tsunami(scene, shared, layer, world.outToSea, world.waveNear);
         this.tide = new Tide(shared);
         shared.u_seaTide.value.z = this.lip;
         this.snow = new MarineSnow(shared, layer);
+        this.spray = new SurfSpray(shared, layer, particles);
         this.lures = new Lures(shared, layer);
         this.glow = new AbyssGlow(shared, layer);
         this.shapes = new DeepShapes(scene, shared, layer, this.glow);
-        scene.add(this.snow.mesh, this.lures.mesh, this.glow.mesh);
+        scene.add(this.snow.mesh, this.spray.mesh, this.lures.mesh, this.glow.mesh);
         this.mesh = new Mesh(discGeometry(), createOceanMaterial(shared));
         this.mesh.frustumCulled = false;
         this.mesh.visible = false;
@@ -146,6 +153,7 @@ export class Ocean {
         return [
             this.mesh,
             this.snow.mesh,
+            this.spray.mesh,
             this.lures.mesh,
             this.glow.mesh,
             ...this.tsunami.meshes,
@@ -251,6 +259,7 @@ export class Ocean {
             this.tsunami.hide();
             this.lures.hide();
             this.glow.hide();
+            this.spray.hide();
             this.snow.mesh.visible = false;
             return;
         }
@@ -281,6 +290,7 @@ export class Ocean {
             outward.z = here.out + this.tide.out;
         }
         if (here) this.surfOff = sea.z > 0 ? 0 : Math.hypot(Math.min(0, here.out + this.tide.out), y - level);
+        this.spray.update(this.surfOff, sea.z > 0);
         if (here && sea.z > 0) {
             this.under = here.out;
             this.lures.update(deltaSeconds, this.eye, here, this.lip);
@@ -298,6 +308,7 @@ export class Ocean {
         // Its walls were under the sea a moment ago, and are as wet as whatever the tide bares.
         this.shared.u_seaTide.value.x = rest - level;
         this.mesh.visible = false;
+        this.spray.hide();
         this.snow.mesh.visible = false;
         this.shapes.hide();
         this.tsunami.hide();
