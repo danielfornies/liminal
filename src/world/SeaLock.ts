@@ -1,4 +1,6 @@
+import { deepLiftConfig, deepLiftTiming } from '../design/deepLift';
 import { seaLockConfig, seaLockTiming } from '../design/seaLock';
+import { clamp } from '../shared/math';
 import type { LockPlace } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import { type BasinFlow, LockBasin, type Stirred } from './LockBasin';
@@ -9,10 +11,20 @@ type End = LockPlace['end'];
  * What a lock is about. `open`, it waits with the door of the end it is at standing open. From the sea its door closes
  * (`shutting`), its bolts go home (`bolting`), it is pumped dry (`draining`, `dripping`), and its lamps fail (`dimming`) and
  * come back (`lighting`) with the dry end round whoever is in it; then its other door lets go (`releasing`). Back from the
- * dry the lamps fail first, and it fills (`filling`) at the sea's end.
+ * dry the lamps fail first, and it fills (`filling`) at the sea's end. A lift of the metro (`design/deepLift.ts`) shuts and bolts
+ * the same way, its lamp fails, and it goes on for a while with whoever is in it (`riding`).
  */
 export type LockPhase =
-    'open' | 'shutting' | 'bolting' | 'draining' | 'dripping' | 'dimming' | 'lighting' | 'filling' | 'releasing';
+    | 'open'
+    | 'shutting'
+    | 'bolting'
+    | 'draining'
+    | 'dripping'
+    | 'dimming'
+    | 'lighting'
+    | 'riding'
+    | 'filling'
+    | 'releasing';
 
 /** What the lock is told of whoever stands in its chamber, or that nobody does. */
 export type LockVisit = {
@@ -55,12 +67,23 @@ const failing = [
 const darkAt = (share: number): number => failing.find(([until]) => share < until)?.[1] ?? 1;
 
 /** Whether a body in the chamber's frame is in it, `spare` metres over its threshold. */
-const isWithin = ([x, z]: Vec2, spare: number): boolean =>
-    Math.abs(x) < seaLockConfig.half[0] + 0.1 && Math.abs(z) < seaLockConfig.half[1] + spare;
+const isWithin = ([x, z]: Vec2, end: End, spare: number): boolean => {
+    const { half } = end === 'lift' ? deepLiftConfig : seaLockConfig;
+    return Math.abs(x) < half[0] + 0.1 && Math.abs(z) < half[1] + spare;
+};
+
+const timingOf = (end: End) => (end === 'lift' ? deepLiftTiming : seaLockTiming);
+
+/** How dark the lamp of a lift goes as it passes from one floor to the next, `seconds` after it started. */
+const passingDark = (seconds: number): number => {
+    const { passes, rides } = deepLiftTiming;
+    const since = seconds % passes;
+    return seconds > passes && seconds < rides - 0.4 && since < 0.14 ? 0.55 : 0;
+};
 
 /**
  * A lock between the sea and the dry (`design/seaLock.ts`) as it takes someone through: whatever it does it does by itself,
- * once they have stepped into it from the sea, or shut its door on themselves at the dry end.
+ * once they have stepped into it from the sea or into a lift, or shut its door on themselves at the dry end.
  */
 export class SeaLock {
     phase: LockPhase = 'open';
@@ -74,7 +97,7 @@ export class SeaLock {
         open: ({ end, openness }) => {
             // Shut by hand from inside, or left shut on someone when the dream was last left.
             if (openness === 0) this.begin('bolting');
-            else if (end === 'sea' && this.isArmed && this.stood > seaLockTiming.enters) {
+            else if (end !== 'land' && this.isArmed && this.stood > timingOf(end).enters) {
                 this.begin('shutting');
                 this.deeds.work(false);
             }
@@ -83,8 +106,8 @@ export class SeaLock {
             if (openness === 0) this.begin('bolting');
         },
         bolting: (visit) => {
-            if (this.seconds < seaLockTiming.bolts) return;
-            if (visit.end === 'land') {
+            if (this.seconds < timingOf(visit.end).bolts) return;
+            if (visit.end !== 'sea') {
                 if (this.mayGo(visit)) this.begin(visit.leads ? 'dimming' : 'releasing');
                 return;
             }
@@ -106,13 +129,17 @@ export class SeaLock {
             this.begin('lighting');
         },
         lighting: ({ end }) => {
-            if (this.seconds > seaLockTiming.dark / 2) this.begin(end === 'sea' ? 'filling' : 'releasing');
+            if (this.seconds > seaLockTiming.dark / 2)
+                this.begin(({ sea: 'filling', land: 'releasing', lift: 'riding' } as const)[end]);
+        },
+        riding: () => {
+            if (this.seconds > deepLiftTiming.rides) this.begin('releasing');
         },
         filling: () => {
             if (this.basin.level > filled) this.begin('releasing');
         },
-        releasing: ({ openness }) => {
-            if (this.seconds < seaLockTiming.release) return;
+        releasing: ({ end, openness }) => {
+            if (this.seconds < timingOf(end).release) return;
 
             // Its door stands shut a moment longer, until its latch has been worked.
             this.deeds.work(true);
@@ -154,19 +181,27 @@ export class SeaLock {
     get dark(): number {
         const half = seaLockTiming.dark / 2;
         if (this.phase === 'dimming') return darkAt(this.seconds / half);
+        if (this.phase === 'riding') return passingDark(this.seconds);
         return this.phase === 'lighting' ? darkAt(1 - this.seconds / half) : 0;
     }
 
-    /** How deep its water stands at `end` on its own account, in metres; undefined while it is one with the sea, or at the dry end. */
+    /** How hard a lift shudders as it goes, from 0 to 1: it starts and stops softly. */
+    get shudder(): number {
+        if (this.phase !== 'riding') return 0;
+        return clamp(Math.min(this.seconds / 0.8, (deepLiftTiming.rides - this.seconds) / 1.2), 0, 1);
+    }
+
+    /** How deep its water stands at `end` on its own account, in metres; undefined while it is one with the sea, or where it is dry. */
     depthAt(end: End): number | undefined {
-        if (end === 'land' || this.phase === 'open' || this.phase === 'shutting' || this.phase === 'bolting')
+        if (end !== 'sea' || this.phase === 'open' || this.phase === 'shutting' || this.phase === 'bolting')
             return undefined;
         return this.phase === 'releasing' && this.basin.level >= filled ? undefined : this.basin.level;
     }
 
     /** Takes it on by `deltaSeconds` with whoever is in it. */
     update(deltaSeconds: number, visit?: LockVisit): void {
-        const isIn = !!visit && isWithin(visit.body.at, this.phase === 'open' && !this.stood ? -enters : leaves);
+        const isIn =
+            !!visit && isWithin(visit.body.at, visit.end, this.phase === 'open' && !this.stood ? -enters : leaves);
         if (!visit || !isIn) {
             this.leave(visit);
             return;

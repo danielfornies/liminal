@@ -1,0 +1,41 @@
+import type { Vec2 } from '../types/geometry';
+import type { ZoneId } from '../types/world';
+
+/**
+ * The lift out of the metro for when nothing else runs: a car behind an iron door off the side of a line, and the same car in a
+ * brick hut far away, out in the open. Lengths are in metres, in the car's own frame: its floor at 0, its middle at the
+ * origin, its one door along +z.
+ */
+export const deepLiftConfig = {
+    /** Half its inner width and depth, and how high it is inside. */
+    half: [1.05, 1.25] as Vec2,
+    height: 2.36,
+    /** How thick its walls are, and its doorway: half the width of it, and how high it is. */
+    wall: 0.14,
+    doorway: { half: 0.5, high: 2.06 },
+} as const;
+
+/** How long each part of the way in a lift takes, in seconds. */
+export const deepLiftTiming = {
+    /** Someone stands this long inside before the door shuts on them. */
+    enters: 0.8,
+    /** Between the door going home and the car starting. */
+    bolts: 0.8,
+    /** It goes on for this long, a floor passing this often. */
+    rides: 6.5,
+    passes: 1.15,
+    /** From its coming to a stand to its door letting go. */
+    release: 0.9,
+} as const;
+
+/** The open country a lift comes up in, and the room its hut stands in there. */
+export const liftHeads = {
+    forest: 'forestLiftHead',
+    winter: 'winterLiftHead',
+    cornfield: 'cornLiftHead',
+    field: 'fieldLiftHead',
+} as const satisfies Partial<Record<ZoneId, string>>;
+
+type LiftCountry = keyof typeof liftHeads;
+
+export const hasLiftHeads = (zone: ZoneId): zone is LiftCountry => zone in liftHeads;

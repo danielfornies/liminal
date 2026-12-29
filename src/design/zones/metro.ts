@@ -35,6 +35,14 @@ export const metroZones = {
                 wallUpper: 'metroTileBlack',
                 grade: { tint: [1.04, 0.99, 0.86], shade: [0.88, 0.94, 0.8] },
             },
+            // After a city by the sea: white tile, terrazzo, bare concrete, and a dado of broken mosaic.
+            {
+                floor: 'schoolTerrazzo',
+                ceiling: 'panelConcrete',
+                wallLower: 'metroShards',
+                wallUpper: 'metroTileWhite',
+                grade: { tint: [1.03, 1, 0.95], shade: [0.93, 0.97, 1] },
+            },
         ],
         // Between lines a door, or a wall. What runs on open is laid by the lines themselves (`metroLines.ts`).
         edges: { door: 0.74, wall: 0.26 },

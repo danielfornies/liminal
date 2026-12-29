@@ -18,7 +18,7 @@ type Surroundings = {
     /** Whether a chunk stands built, with all that is near it. */
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
     doors: DoorSystem;
-    layout: Pick<WorldLayout, 'lockRoomOf' | 'lockSeaOf'>;
+    layout: Pick<WorldLayout, 'lockRoomOf' | 'lockSeaOf' | 'liftFarEnd'>;
     /** Stands the player somewhere else, `turned` by so much about the vertical. */
     arrive: (position: Vec3, turned: number) => void;
 };
@@ -42,8 +42,11 @@ const turned = ([x, z]: Vec2, turns: number): Vec2 => {
     return [x * cos + z * sin, z * cos - x * sin];
 };
 
+/** The door of the end a lock or a lift stands at. */
+const doorOf = (place: LockPlace): string => (place.end === 'lift' ? place.doors.lift : place.doors[place.end]);
+
 /**
- * The way through the locks between the sea and the dry: works the one the player is in (`SeaLock.ts`), its doors, and
+ * The way through the locks between the sea and the dry, and the lifts of the metro: works the one the player is in (`SeaLock.ts`), its doors, and
  * the crossing from one of its ends to the other in the dark.
  */
 export class LockPassage {
@@ -81,9 +84,9 @@ export class LockPassage {
     /** The chunk its other end is in, while the player may be on their way there. */
     get ahead(): ChunkCoordinates | undefined {
         const { phase } = this.lock;
-        const isThrough = phase === 'filling' || phase === 'lighting' || phase === 'releasing';
+        const isThrough = ['filling', 'lighting', 'riding', 'releasing'].includes(phase);
         // From the dry end there is hardly a moment between its door going home and the dark.
-        const mayGo = this.isWorking || (this.isOccupied && this.place?.end === 'land');
+        const mayGo = this.isWorking || (this.isOccupied && this.place?.end !== 'sea');
         return mayGo && !isThrough ? this.farEnd() : undefined;
     }
 
@@ -103,7 +106,7 @@ export class LockPassage {
         this.lock.update(deltaSeconds, {
             end: place.end,
             body: { at: this.at, velocity: turned(velocity, -place.turns) },
-            openness: this.opennessOf(here, place.doors[place.end]),
+            openness: this.opennessOf(here, doorOf(place)),
             leads: farEnd !== undefined,
             isReady: !farEnd || this.around.isBuilt(farEnd),
         });
@@ -121,6 +124,7 @@ export class LockPassage {
         if (!here || !place) return undefined;
 
         const { layout } = this.around;
+        if (place.end === 'lift') return layout.liftFarEnd(here.coordinates);
         return place.end === 'sea' ? layout.lockRoomOf(here.coordinates) : layout.lockSeaOf(here.coordinates);
     }
 
@@ -132,7 +136,7 @@ export class LockPassage {
 
     private work(open: boolean): void {
         const { here, place } = this;
-        const door = place && here?.doors.find(({ key }) => key === place.doors[place.end]);
+        const door = place && here?.doors.find(({ key }) => key === doorOf(place));
         if (door && this.around.doors.isOpening(door) !== open) this.around.doors.toggle(door);
     }
 
@@ -148,8 +152,8 @@ export class LockPassage {
         if (!to) return;
 
         this.hold(false);
-        doors.stand(from.doors[from.end], 1);
-        doors.stand(to.doors[to.end], 0);
+        doors.stand(doorOf(from), 1);
+        doors.stand(doorOf(to), 0);
         const [x, z] = turned(this.at, to.turns);
         [this.here, this.place] = [there, to];
         this.hold(true);

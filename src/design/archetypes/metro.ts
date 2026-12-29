@@ -10,9 +10,11 @@ import { addFirePit } from '../../construction/props/hellProps';
 import {
     addBufferStop,
     addEscapeLamp,
+    addFloodgate,
     addPlatformLamp,
     addPosterFrame,
     addSandbagWall,
+    addShardBench,
     addShelterBunk,
     addStationSign,
     addTrack,
@@ -47,6 +49,10 @@ const lineOf = ({ info: { worldSeed, coordinates }, size }: ChunkContext): Line 
 /** Whether a room of the metro lies on lines that were given up and lived in. */
 export const isGivenUp = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
     info.record.finish === metroLineConfig.finishes.dark;
+
+/** Whether a room of the metro is of the city by the sea, in white tile, concrete and broken mosaic. */
+export const isMosaic = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
+    info.record.finish === metroLineConfig.finishes.mosaic;
 
 /** The iron a tunnel is lined with: rusted where nobody has painted it for as long as anyone lived there. */
 export const metroIronOf = (context: ChunkContext): MaterialKey => (isGivenUp(context) ? 'metroIronRust' : 'metroIron');
@@ -88,8 +94,15 @@ const passageTo = ({ frame, middleAt }: Line, { mouth, along }: WayOut): { field
     return { field: tubeField(spine, [half, half, half]), spine };
 };
 
-const tunnelShape: SectionShape = { kind: 'metro', floor: 0.5 };
+/** A tunnel's section: bored round through clay and ringed in iron, or an arch of concrete where the city is by the sea. */
+const tunnelShapes = {
+    bored: { kind: 'metro', floor: 0.5 },
+    arched: { kind: 'vaulted', spring: 1.7, rise: 2.2 },
+} as const satisfies Record<string, SectionShape>;
 const tunnelHalf = 2.55;
+
+/** The odds that a room of a tunnel has a floodgate over the line. */
+const floodgateOdds = 0.07;
 
 /** The middle of the line every so often, from where it comes into the room to where it leaves it or stops. */
 const spineOf = (context: ChunkContext, { frame, middleAt }: Line): Vec2[] => {
@@ -138,6 +151,24 @@ const markWaysOut = (context: ChunkContext, line: Line, ways: readonly WayOut[],
             turns: frame.facingAcross(towards === 1 ? -1 : 1),
         });
     }
+};
+
+/** Now and then a gate against the river hangs over the line, never where a door out of its side would be behind it. */
+const hangFloodgate = (
+    context: ChunkContext,
+    { frame, middleAt }: Line,
+    ways: readonly WayOut[],
+    crown: number,
+): void => {
+    const { info, size } = context;
+    const { x, z } = info.coordinates;
+    if (hashUnit(info.worldSeed, 'floodgate', x, z) >= floodgateOdds) return;
+
+    const along = [size / 2, 5.4, size - 5.4].find((spot) => ways.every((way) => Math.abs(way.along - spot) > 2.6));
+    if (along === undefined) return;
+
+    const position = frame.point(along, middleAt(along));
+    addFloodgate(context, { position, turns: frame.axis === 'x' ? 1 : 0 }, { half: tunnelHalf, crown });
 };
 
 /** What somebody has left in a tunnel that was lived in, at one side of the track. */
@@ -215,11 +246,12 @@ const metroTunnel: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { random } = context;
-        const iron = metroIronOf(context);
+        const isArched = isMosaic(context);
+        const lining = isArched ? 'panelConcrete' : metroIronOf(context);
         const face = context.info.zone.materials.wallUpper;
         const line = lineOf(context);
         const ways = waysOut(context, line);
-        const section = tunnelSection(tunnelShape, tunnelHalf);
+        const section = tunnelSection(tunnelShapes[isArched ? 'arched' : 'bored'], tunnelHalf);
         context.finishIn({ floor: 'grimeConcrete' });
         context.raiseCeiling(section.crown + 0.5);
         context.fitsItsCeiling = true;
@@ -240,7 +272,7 @@ const metroTunnel: Archetype = {
         const tunnel = buildTunnel(context, {
             field,
             section,
-            finish: { lower: iron, upper: iron, wainscot: 0 },
+            finish: { lower: lining, upper: lining, wainscot: 0 },
             face,
         });
         keepWayClear(context, { field, spines: [spine, ...passages.map((passage) => passage.spine)] });
@@ -258,6 +290,7 @@ const metroTunnel: Archetype = {
                 state: fixtureState(random, metroLamps(context), context.blackoutAt([at[0], at[2]])),
             });
         markWaysOut(context, line, ways, 2.05);
+        hangFloodgate(context, line, ways, section.crown);
         if (isGivenUp(context))
             leavings[random.weighted({ nothing: 3.4, barricade: 1.6, camp: 1.4, roots: 2 })](context, line, tunnel);
     },
@@ -268,7 +301,8 @@ const platform = { height: 0.9, edge: 1.55, clear: 2.4, tread: 0.3 } as const;
 const stepsRun = flightLength(platform.height, platform.tread);
 
 /**
- * The two kinds of station: a round tube with one platform beside the track, and a wide vault over a track between two.
+ * The kinds of station: a round tube with one platform beside the track, a wide vault over a track between two, and, in the city by
+ * the sea, a low broad `hall` over the same with a row of columns down each.
  * `half` is half the tube, `off` how far its middle stands from the track's, towards the platform, and `signsOff` how far off the
  * wall's foot what hangs on it stands, clear of the curve.
  */
@@ -284,6 +318,12 @@ const stations = {
         off: 0,
         shape: { kind: 'vaulted', spring: 1.5, rise: 4.6 },
         signsOff: { sign: 0.56, hoarding: 0.48 },
+    },
+    hall: {
+        half: 6.7,
+        off: 0,
+        shape: { kind: 'vaulted', spring: 3.3, rise: 1 },
+        signsOff: { sign: 0.2, hoarding: 0.16 },
     },
 } as const satisfies Record<
     string,
@@ -317,9 +357,10 @@ const stretchesOf = (whole: Stretch, cuts: readonly Vec2[]): Stretch[] => {
 const layStretch = (context: ChunkContext, frame: AxisFrame, { from, to, steps }: Stretch, [near, far]: Vec2): void => {
     const { mesh, placement } = context;
     const { height, tread } = platform;
+    const paving = isMosaic(context) ? 'schoolTerrazzo' : 'metroPaving';
     const rect = frame.rect([from, to], [Math.min(near, far), Math.max(near, far)]);
     mesh.box('grimeConcrete', [rect.x0, 0, rect.z0], [rect.x1, height - 0.06, rect.z1], ['top', 'bottom']);
-    mesh.box('metroPaving', [rect.x0, height - 0.06, rect.z0], [rect.x1, height, rect.z1], ['bottom']);
+    mesh.box(paving, [rect.x0, height - 0.06, rect.z0], [rect.x1, height, rect.z1], ['bottom']);
     const inward = far > near ? 1 : -1;
     for (const [material, a, b] of [
         ['platformEdge', 0, 0.16],
@@ -346,7 +387,7 @@ const layStretch = (context: ChunkContext, frame: AxisFrame, { from, to, steps }
             from: 0,
             to: height,
             tread,
-            material: 'metroPaving',
+            material: paving,
             sideMaterial: 'grimeConcrete',
             support: { kind: 'solid', base: 0 },
             left: false,
@@ -356,8 +397,30 @@ const layStretch = (context: ChunkContext, frame: AxisFrame, { from, to, steps }
 };
 
 /** What a station's enamel and hoardings are, one paint all along its floor. */
-const stationPaintOf = ({ info }: ChunkContext): MaterialKey =>
-    info.record.finish === metroLineConfig.finishes.green ? 'paintGreen' : 'paintRed';
+const stationPaintOf = (context: ChunkContext): MaterialKey => {
+    if (isMosaic(context)) return 'paintBlue';
+    return context.info.record.finish === metroLineConfig.finishes.green ? 'paintGreen' : 'paintRed';
+};
+
+/** The columns down the middle of a length of platform in the hall of a station by the sea, in broken mosaic to over a head. */
+const standColumns = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { from, to }: Stretch,
+    { across, roof }: { across: number; roof: (at: Vec2) => number },
+): void => {
+    const { mesh } = context;
+    const { height } = platform;
+    for (const along of [4, 8, 12]) {
+        if (along < from + 0.9 || along > to - 0.9) continue;
+
+        const at = frame.point(along, across);
+        mesh.cylinder('metroShards', at, 0.3, [height, height + 2.1], { segments: 18 });
+        mesh.cylinder('brass', at, 0.315, [height + 2.1, height + 2.15], { segments: 18 });
+        mesh.cylinder('panelConcrete', at, 0.28, [height + 2.15, roof(at) + 0.05], { segments: 18 });
+        context.addCircleCollider(at, 0.32);
+    }
+};
 
 /** Benches, signs and hoardings along the wall behind a length of platform, `wall` metres across the room, facing `turns`. */
 const furnishPlatform = (
@@ -381,6 +444,7 @@ const furnishPlatform = (
         });
         if (place % 2 === 0) {
             if (isDark && random.chance(0.7)) addShelterBunk(context, at(0.75));
+            else if (isMosaic(context)) addShardBench(context, at(0.62), 1.9);
             else addBench(context, at(0.72), 1.8);
             addStationSign(context, at(off.sign), paint, isDark ? 2.35 : 2.05);
         } else addPosterFrame(context, at(off.hoarding), { width: 2.1, bottom: 0.75, tall: 1.5 });
@@ -402,7 +466,8 @@ const metroPlatform: Archetype = {
         const line = lineOf(context);
         const { frame, place } = line;
         const [track] = [size / 2];
-        const kind = hashUnit(info.worldSeed, 'metro station', place.stretch) < 0.62 ? 'tube' : 'vault';
+        const isTube = hashUnit(info.worldSeed, 'metro station', place.stretch) < 0.62;
+        const kind = isMosaic(context) ? 'hall' : isTube ? 'tube' : 'vault';
         const hand = hash(info.worldSeed, 'metro platform', place.stretch, place.row) % 2 ? 1 : -1;
         const { half, off, shape, signsOff } = stations[kind];
         const middle = track + hand * off;
@@ -466,6 +531,8 @@ const metroPlatform: Archetype = {
             for (const stretch of stretchesOf(whole, cuts)) {
                 layStretch(context, frame, stretch, [track + towards * platform.edge, wall + towards * 0.1]);
                 furnishPlatform(context, frame, stretch, { wall, towards, off: signsOff });
+                const across = track + towards * (platform.edge + 2.7);
+                if (kind === 'hall') standColumns(context, frame, stretch, { across, roof: tunnel.roofOver });
             }
             for (const along of [2.2, 6, 10, 13.8]) {
                 const at = frame.point(along, track + towards * (platform.edge + 1.8));

@@ -8,7 +8,8 @@ import type { Output } from './soundEvents';
 
 /**
  * A lock at the bottom of the sea at work, heard from inside it: its bolts going home, its pump, the water going down the
- * drain or coming in by the pipes, and the last of it sucked through the grate. All of it is recorded.
+ * drain or coming in by the pipes, and the last of it sucked through the grate. A lift of the metro has its bolts too, a motor
+ * that runs while it goes, and a bell where it stops. All of it is recorded.
  */
 
 /** What runs on for as long as a lock works. */
@@ -16,6 +17,7 @@ const running = {
     pump: 'pump-basement',
     draining: 'drain-bathtub',
     filling: 'fill-bathtub',
+    motor: 'pump-basement',
 } as const satisfies Record<string, SampleId>;
 type Running = keyof typeof running;
 
@@ -25,6 +27,7 @@ const once = {
     gurgle: 'gurgle-bath',
     buzzer: 'buzzer-factory',
     steam: 'steam-release',
+    bell: 'lift-bell',
 } as const satisfies Record<string, SampleId>;
 
 const lockSounds = {
@@ -37,6 +40,8 @@ const lockSounds = {
         gurgle: 0.6,
         buzzer: 0.3,
         steam: 0.26,
+        motor: 0.42,
+        bell: 0.3,
     } satisfies Record<Running | keyof typeof once, number>,
     /** Recordings of small things are slowed until they are as big as these: a door's lock, a bath's tap and plughole. */
     rates: {
@@ -48,6 +53,8 @@ const lockSounds = {
         gurgle: 0.9,
         buzzer: 0.74,
         steam: 0.85,
+        motor: 0.6,
+        bell: 0.92,
     },
     /** The bolts are thrown this long after the door is home, and the last of them strikes this long after that. */
     boltsAfter: 0.2,
@@ -64,6 +71,8 @@ export type LockHeard = {
     /** How deep its water stands, in metres. */
     depth: number;
     phase: LockPhase;
+    /** Whether it is a lift of the metro rather than a lock. */
+    isLift?: boolean;
 };
 
 type Voice = { source: AudioBufferSourceNode; level: GainNode; dull: BiquadFilterNode };
@@ -88,13 +97,15 @@ export class LockSound {
             return;
         }
         for (const id of Object.values(once)) this.recording(id);
-        const { flow, depth, phase } = lock;
-        if (phase !== this.phase) this.enter(phase);
+        const { flow, depth, phase, isLift = false } = lock;
+        if (phase !== this.phase) this.enter(phase, isLift);
 
         const { levels } = lockSounds;
         const runsOut = clamp(depth / 0.5, 0.12, 1);
         this.run('pump', flow === 'still' ? 0 : levels.pump, 1400);
         this.run('draining', flow === 'draining' ? levels.draining * runsOut : 0, 900 + depth * 500);
+        const isGoing = isLift && (phase === 'dimming' || phase === 'lighting' || phase === 'riding');
+        this.run('motor', isGoing ? levels.motor : 0, 700);
         // A chamber sounds lower the more water it holds under what falls in.
         this.run('filling', flow === 'filling' ? levels.filling : 0, 5200 - depth * 1700);
         if (flow !== 'draining') this.hasGurgled = false;
@@ -128,9 +139,13 @@ export class LockSound {
     }
 
     /** What is heard once as it comes to a phase: a buzzer as it takes someone in, its bolts, and the pipes blown clear. */
-    private enter(phase: LockPhase): void {
-        if (this.phase === 'open') this.play('buzzer', 0, 0.1);
-        if (phase === 'bolting') this.throwBolts();
+    private enter(phase: LockPhase, isLift: boolean): void {
+        if (this.phase === 'open' && !isLift) this.play('buzzer', 0, 0.1);
+        if (phase === 'bolting') {
+            if (isLift) this.play('clang', 0, 0);
+            else this.throwBolts();
+        }
+        if (phase === 'releasing' && isLift) this.play('bell', 0, 0);
         if (phase === 'dripping') this.play('steam', 0, 0);
         this.phase = phase;
     }

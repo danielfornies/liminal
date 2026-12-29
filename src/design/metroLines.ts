@@ -43,7 +43,9 @@ export const metroLineConfig = {
     dark: { from: 0.26, fraying: 0.4 },
     /** The odds that a floor still in use is tiled green rather than cream and red. */
     green: 0.4,
-    finishes: { cream: 0, green: 1, dark: 2 },
+    /** The odds, out of those left, that it is the white tile and broken mosaic of a city by the sea. */
+    mosaic: 0.35,
+    finishes: { cream: 0, green: 1, dark: 2, mosaic: 3 },
     darkMoods: { creepy: 3, menacing: 2.4, eerie: 2.4, melancholy: 1 },
     moods: { lonely: 3, melancholy: 2, solitary: 2, eerie: 1.6, curious: 1, creepy: 0.5 },
 } as const satisfies {
@@ -145,12 +147,14 @@ export const metroRoomOdds = (
 /** The finish of the floor of the metro a chunk lies on: tiled and kept, or given up and lived in, the likelier where the world frays. */
 export const metroFinishAt = (seed: number, coordinates: ChunkCoordinates): number => {
     const { cell, point } = floorOf(seed, coordinates);
-    const { dark, green, finishes } = metroLineConfig;
+    const { dark, green, mosaic, finishes } = metroLineConfig;
     const { chunkSize } = worldConfig;
     const strangeness = strangenessAt(seed, [point.x * chunkSize, point.z * chunkSize]);
     if (hashUnit(seed, 'metro dark', cell.x, cell.z) < dark.from + dark.fraying * strangeness) return finishes.dark;
 
-    return hashUnit(seed, 'metro tiles', cell.x, cell.z) < green ? finishes.green : finishes.cream;
+    const tiled = hashUnit(seed, 'metro tiles', cell.x, cell.z);
+    if (tiled < green) return finishes.green;
+    return tiled < green + mosaic ? finishes.mosaic : finishes.cream;
 };
 
 /** The odds of each mood along the lines a chunk lies on, darker where they were given up. */

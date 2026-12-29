@@ -294,12 +294,13 @@ export type StandingBeast = { feet: Vec3; turn: number; stone: BeastStone; colli
  * tell one from the other from inside: the middle of its floor, the quarter turns its way out to sea is turned from +z,
  * and its two doors by their keys, the one to the sea and the one to the dry.
  */
-export type LockPlace = {
-    end: 'sea' | 'land';
-    middle: Vec3;
-    turns: QuarterTurns;
-    doors: Record<'sea' | 'land', string>;
-};
+type SeaLockPlace = { end: 'sea' | 'land'; doors: Record<'sea' | 'land', string> };
+
+/** A lift of the metro (`construction/props/liftProps.ts`), at either of its ends, with the one door it has, along +z. */
+type LiftPlace = { end: 'lift'; doors: { lift: string } };
+
+/** A chamber that takes whoever is in it somewhere else: the middle of its floor, and the quarter turns it is turned. */
+export type LockPlace = { middle: Vec3; turns: QuarterTurns } & (SeaLockPlace | LiftPlace);
 
 /** A doorway out of where it stands. `through` is square to the doorway, one of the two ways one can walk into it. */
 export type ExitPortal = { position: Vec2; radius: number; through: Vec2 };

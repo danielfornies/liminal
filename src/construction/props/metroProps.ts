@@ -355,3 +355,87 @@ export const addSandbagWall = (context: ChunkContext, placement: PropPlacement, 
         mesh.box('plankOld', [-length / 2 + 0.05, top, -0.13], [length / 2 - 0.05, top + 0.035, 0.13]);
         context.addBoxCollider({ x0: -length / 2, x1: length / 2, z0: -0.22, z1: 0.22 });
     });
+
+/**
+ * A bench cast in one piece and covered in broken tile, its back rolling over at the top and its front in and out like something
+ * that has been in the sea. Its back is to -z.
+ */
+export const addShardBench = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = length / 2;
+        const waves = 14;
+        const [seat, top] = [0.44, 0.86];
+        const frontAt = (x: number): number => 0.24 + Math.sin((x / length) * Math.PI * 3) * 0.05;
+        for (let wave = 0; wave < waves; wave++) {
+            const [x0, x1] = [-half + (length * wave) / waves, -half + (length * (wave + 1)) / waves];
+            const hidden = [...(wave ? ['w' as const] : []), ...(wave < waves - 1 ? ['e' as const] : [])];
+            const front = frontAt((x0 + x1) / 2);
+            mesh.box('metroShards', [x0, 0, -0.3], [x1, seat, front], ['bottom', ...hidden]);
+            mesh.box('metroShards', [x0, seat, -0.3], [x1, top, -0.16], ['bottom', ...hidden]);
+        }
+        mesh.tube('metroShards', [-half, top, -0.23], [half, top, -0.23], 0.085, 12, true);
+        context.addBoxCollider({ x0: -half, x1: half, z0: -0.32, z1: 0.29 });
+        context.addSeat([0, seat, 0.02], { span: Math.max(0, half - 0.3), backless: false });
+    });
+
+/** How a floodgate hangs over a line: how high its foot is off the track, how thick its leaf is, and where its guides stand. */
+const floodgate = { foot: 2.32, thick: 0.34, guide: 2.02 } as const;
+
+/**
+ * A gate to shut the river out of a tunnel, let half down and stopped there: a slab of riveted iron as wide as the line in a pair
+ * of guides, chained up, its foot striped, and just high enough to walk under. The line runs along z, `half` metres to either
+ * side of it and `crown` over it.
+ */
+export const addFloodgate = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { half, crown }: { half: number; crown: number },
+): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh } = context;
+        const { foot, thick, guide } = floodgate;
+        const z = thick / 2;
+        mesh.box('worksPlateGreen', [-half, foot, -z], [half, crown + 0.1, z], ['top', 'e', 'w']);
+        const stripes = 16;
+        for (let stripe = 0; stripe < stripes; stripe++) {
+            const x0 = -guide + (stripe * guide * 2) / stripes;
+            const paint = stripe % 2 ? 'darkPaint' : 'hazardYellow';
+            mesh.box(
+                paint,
+                [x0, foot - 0.012, -z - 0.012],
+                [x0 + (guide * 2) / stripes, foot + 0.2, z + 0.012],
+                ['e', 'w'],
+            );
+        }
+        for (const face of [-1, 1]) {
+            for (const y of [foot + 0.42, foot + 0.9])
+                mesh.box(
+                    'sootyIron',
+                    [-guide, y, face * (z + 0.04) - 0.04],
+                    [guide, y + 0.09, face * (z + 0.04) + 0.04],
+                );
+            for (let rib = -2; rib <= 2; rib++)
+                mesh.box(
+                    'sootyIron',
+                    [rib * 0.8 - 0.05, foot + 0.2, face * (z + 0.03) - 0.03],
+                    [rib * 0.8 + 0.05, crown, face * (z + 0.03) + 0.03],
+                );
+        }
+        for (const side of [-1, 1]) {
+            const [x0, x1] = [side * guide, side * half].sort((a, b) => a - b);
+            for (const face of [-1, 1])
+                mesh.box(
+                    'metalRust',
+                    [x0, 0, face * (z + 0.14) - 0.1],
+                    [x1, crown, face * (z + 0.14) + 0.1],
+                    ['top', 'bottom'],
+                );
+            context.addBoxCollider({ x0, x1, z0: -z - 0.24, z1: z + 0.24 });
+        }
+        addGlow(context, 'signalRed', { lightPosition: [0, foot + 0.3, z + 0.7], candela: 6 }, (slot) => {
+            for (const face of [-1, 1])
+                mesh.ellipsoid(slot, [guide - 0.3, foot + 0.32, face * (z + 0.07)], [0.06, 0.06, 0.05], [0, 1, 0]);
+        });
+        context.addSight([0, 0], 1.6, 'sombre');
+    });
