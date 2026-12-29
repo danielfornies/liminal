@@ -1304,12 +1304,17 @@ wolf's tunnel at the end of the swamp (§ The wolf in the tunnel). The rules nev
 - **Every walk with its place in it has one.** As the walk first nears that place, before its first room is saved,
   `settleOnceOnly` in `world/WorldLayout.ts` lays it on the way on, a room in from the first where it can. Where nothing on
   the way will do, it goes to the nearest room on foot that will. The save keeps where (`once`).
+- **The lion's hall takes several rooms** (`hallOnTheWay`): four in a square on one floor on the way on, or else two in a row. All
+  are saved at once, with nothing between them, and the door on the way in is set by the middle of its wall, so the lion is
+  as good as straight ahead (`wideHallConfig`). It has one room only where not even two will do.
 - **It goes only where it fits** (`mayHoldOnceOnly`): a room nobody has been near, with no stair to climb, and for the lion
   no side thrown open already. Where a place has none yet, it is looked for again as each new room is built.
 - **The curated world pins its own.** Previews have none, but for `?archetype=`.
 
 **A hall kept in the dark** (`darkHalls.ts`) has an air of its own, in which hardly anything shows but what a lamp falls on.
-It meets the rooms beside it by doors alone, or their light would fill it, and nothing is hung on its walls.
+It meets the rooms beside it by doors alone, or their light would fill it, and nothing is hung on its walls. No small lights
+go up in it either (`wayLights.ts`): what stands in the middle is lit from above, and a glow no brighter than a night light
+finds each door.
 
 ## Moods
 

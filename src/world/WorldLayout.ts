@@ -124,7 +124,7 @@ import {
     sameWing,
     wingMood,
 } from '../design/moods';
-import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms, onlyWayConfig } from '../design/onceOnly';
+import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms, onlyWayConfig, wideHallConfig } from '../design/onceOnly';
 import { zoneUnderSky } from '../design/openYards';
 import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
@@ -224,6 +224,7 @@ import {
 } from './chunkKeys';
 import { onlyWayBetween } from './onlyWay';
 import { pocketsOf } from './pockets';
+import { pairsRound, type RoomBlock, squareOnGrid, squaresRound } from './roomBlocks';
 import { layoutSkyWalk, type SkyWalk } from './skyWalk';
 import { type LockRoom, planVersion, type Rise, savedDream, type WayOut, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
@@ -336,6 +337,20 @@ type SkyFoot = { level: number; crater: number; grounds: number[]; leadsOff: boo
 
 /** A stretch of rooms over the clouds: how far along the band it begins, and the one level its lanes keep, once asked for. */
 type SkyStretch = { rooms: readonly ChunkCoordinates[]; from: number; level?: number };
+
+/** A way into a block of rooms: by the `side` of one of them, and whether the way on comes by it. */
+type WayIntoBlock = { room: ChunkCoordinates; side: Side; edge: string; isOnTheWay: boolean };
+
+/** The door of a way into a block of rooms: in the middle of the wall it goes through, or as near as one room's part of it lets it be. */
+const doorByMiddle = ({ rooms }: RoomBlock, { room, side }: WayIntoBlock): EdgeShape => {
+    const { doorFromMiddle: near, doorWidth: width } = wideHallConfig;
+    const { chunkSize } = worldConfig;
+    const axis = side === 'n' || side === 's' ? 'x' : 'z';
+    const others = rooms.filter((each) => each[axis] !== room[axis]);
+    const besideOther = others.length && (others[0][axis] < room[axis] ? near : chunkSize - near - width);
+    const start = others.length ? besideOther : (chunkSize - width) / 2;
+    return { kind: 'door', start: toCentimetres(start), end: toCentimetres(start + width) };
+};
 
 /** The chunks round one whose floors may hold the slopes of its ways down (`design/skySwells.ts`). */
 const swellOffsets = offsetsWithin(0, 2 * swellReach);
@@ -1152,10 +1167,12 @@ export class WorldLayout {
             if (!isNear) continue;
 
             const tunnel = room === 'wolfTunnel' ? this.tunnelOut(plan, here) : undefined;
-            const place = room === 'wolfTunnel' ? tunnel?.room : this.placeOnTheWay(plan, here, zone);
+            const hall = room === 'lionHall' ? this.hallOnTheWay(plan, here) : undefined;
+            const place = room === 'wolfTunnel' ? tunnel?.room : (hall?.first ?? this.placeOnTheWay(plan, here, zone));
             if (!place) continue;
 
-            Object.assign(this.save.edges, tunnel?.edges);
+            Object.assign(this.save.edges, tunnel?.edges, hall?.edges);
+            Object.assign(this.save.chunks, hall?.chunks);
             this.save.once = { ...this.save.once, [room]: place };
             this.dirty = true;
         }
@@ -1167,13 +1184,76 @@ export class WorldLayout {
      */
     private placeOnTheWay(plan: JourneyPlan, here: ChunkCoordinates, zone: ZoneId): ChunkCoordinates | undefined {
         return this.memoised(() => {
-            const mayHold = (chunk: ChunkCoordinates) =>
-                this.zoneOf(chunk) === zone &&
-                this.mayHoldOnceOnly(plan, chunk, zone) &&
-                sides.every((side) => this.save.edges[edgeKey(chunk, side)]?.kind !== 'open');
+            const mayHold = (chunk: ChunkCoordinates) => this.mayShutOnceOnly(plan, chunk, zone);
             const [first, second] = this.wayAhead(here).filter(mayHold);
             return second ?? first ?? this.roomsWithin(here, (chunk) => this.onBand(chunk)).find(mayHold);
         });
+    }
+
+    /** Whether a room met but once may stand in a chunk of `zone` that no more than doors lead into already. */
+    private mayShutOnceOnly(plan: JourneyPlan, chunk: ChunkCoordinates, zone: ZoneId): boolean {
+        return (
+            this.zoneOf(chunk) === zone &&
+            this.mayHoldOnceOnly(plan, chunk, zone) &&
+            sides.every((side) => {
+                const saved = this.save.edges[edgeKey(chunk, side)];
+                return !saved || saved.kind === 'wall' || saved.kind === 'door';
+            })
+        );
+    }
+
+    /**
+     * The hall of the lion over several rooms of one floor with nothing between them: four in a square on the way on from
+     * `here`, or two where no four lie together there, in from the first room of its place where they can be. `first` is the
+     * north-west one. All are settled at once, the lion turned to the way in. None where not even two will do.
+     */
+    private hallOnTheWay(
+        plan: JourneyPlan,
+        here: ChunkCoordinates,
+    ): { first: ChunkCoordinates; chunks: WorldSave['chunks']; edges: Record<string, EdgeShape> } | undefined {
+        const { zone } = archetypes.lionHall;
+        return this.memoised(() => {
+            const mayHold = (chunk: ChunkCoordinates) => this.mayShutOnceOnly(plan, chunk, zone);
+            const isOneFloor = ({ rooms, within }: RoomBlock) =>
+                rooms.every((each) => mayHold(each) && this.elevation(each) === this.elevation(rooms[0])) &&
+                within.every((edge) => !(edge in this.save.edges) && !this.sealed(edge));
+            const way = this.wayAhead(here);
+            const [first, ...others] = way.filter(mayHold);
+            const inTurn = first ? [...others, first] : others;
+            const block = [squaresRound, pairsRound]
+                .flatMap((blocksRound) => inTurn.flatMap(blocksRound))
+                .find(isOneFloor);
+            if (!block) return undefined;
+
+            const wayIn = this.wayInto(block, way);
+            const edges: Record<string, EdgeShape> = Object.fromEntries(
+                block.within.map((edge) => [edge, { kind: 'open' }]),
+            );
+            if (wayIn?.isOnTheWay && !(wayIn.edge in this.save.edges)) edges[wayIn.edge] = doorByMiddle(block, wayIn);
+            const record = (chunk: ChunkCoordinates): ChunkRecord => ({
+                zone,
+                archetype: 'lionHall',
+                variant: sides.indexOf(wayIn?.side ?? 's'),
+                elevation: this.elevation(chunk),
+                mood: this.overrides.mood ?? roomMood('lionHall', 'solitary'),
+            });
+            const chunks = Object.fromEntries(block.rooms.map((each) => [chunkKey(each), record(each)]));
+            return { first: block.rooms[0], chunks, edges };
+        });
+    }
+
+    /** The way into a block of rooms: where the `way` on comes into them on the level, or else any there is. */
+    private wayInto({ rooms }: RoomBlock, way: readonly ChunkCoordinates[]): WayIntoBlock | undefined {
+        const isWithin = ({ x, z }: ChunkCoordinates) => rooms.some((room) => room.x === x && room.z === z);
+        const entered = way.findIndex(isWithin);
+        const from = way[entered - 1];
+        if (from && this.crossing(from, way[entered])?.raised === false) {
+            const [room, side] = [way[entered], sideToward(way[entered], from)];
+            return { room, side, edge: edgeKey(room, side), isOnTheWay: true };
+        }
+        return rooms
+            .flatMap((room) => sides.map((side) => ({ room, side, edge: edgeKey(room, side), isOnTheWay: false })))
+            .find(({ room, side, edge }) => !isWithin(neighborOf(room, side)) && this.edge(edge).kind !== 'wall');
     }
 
     /** The rooms of the way on from `here`, itself the first, as far as they are foreseen. */
@@ -4958,10 +5038,15 @@ export class WorldLayout {
 
     /**
      * An edge within a run of a hotel's corridors or lobbies (`design/hotelRuns.ts`), or within a hall of the mainframe
-     * (`design/longAisles.ts`), or along a line of the metro, or undefined for any other.
+     * (`design/longAisles.ts`), along a line of the metro, or in a preview of the hall of the lion, or undefined for any other.
      */
     private runEdge(chunks: [ChunkCoordinates, ChunkCoordinates], random: SeededRandom): EdgeShape | undefined {
         if (chunks.some((chunk) => this.isExit(chunk))) return undefined;
+        if (this.overrides.archetype === 'lionHall') {
+            const [from, to] = chunks;
+            const isWithin = squareOnGrid(from).within.includes(edgeKey(from, sideToward(from, to)));
+            return isWithin ? { kind: 'open' } : undefined;
+        }
         if (chunks.every((chunk) => this.chunk(chunk).zone === 'mainframe'))
             return isOneHall(this.seed, chunks) ? { kind: 'open' } : undefined;
         if (chunks.every((chunk) => this.chunk(chunk).zone === 'metro')) return this.metroEdge(chunks, random);

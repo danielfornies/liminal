@@ -1,3 +1,4 @@
+import { isDarkHall } from '../design/darkHalls';
 import { isLand } from '../design/elevation';
 import { finishedZone } from '../design/finishes';
 import { frontOn } from '../design/fronts';
@@ -556,6 +557,10 @@ export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
             return 0;
         case 'open':
             if (context.isOutdoor && isSeafrontEdge(context, side)) return frontCeilingOf(neighbor.zone);
+
+            // Nothing hangs from the roof between two rooms of one dark hall, which both raise it as high.
+            if (isDarkHall(context.info.record.archetype) && neighbor.archetype === context.info.record.archetype)
+                return context.ceilingHeight - level;
 
             return context.isOutdoor && neighborZone.enclosure === 'outdoor'
                 ? Math.max(lowerCeiling, context.ceilingHeight - level, neighborZone.ceilingHeight - neighborLevel)

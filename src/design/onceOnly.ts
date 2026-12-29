@@ -20,3 +20,10 @@ export const onceOnlyAhead = 24;
  * and the `ways` along the side it may lie at, off the middle, so that the tunnel has room to bend.
  */
 export const onlyWayConfig = { past: 9, wide: 8, opening: 3.6, ways: [6.3, 9.7] } as const;
+
+/**
+ * The door on the way into the hall of the lion, which lies over four rooms in a square or two in a row
+ * (`WorldLayout.hallOnTheWay`): how wide it is, and how far from the middle of its wall where two rooms share that wall, in
+ * metres, so that whoever comes in has the lion as good as straight ahead.
+ */
+export const wideHallConfig = { doorFromMiddle: 1.4, doorWidth: 1.7 } as const;
