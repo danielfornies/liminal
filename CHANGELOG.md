@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, the way out
+
+This applies to every dream, including the one you are in, unless you have already left its swamp.
+
+- The swamp has an end now. It is a bank of earth and roots, too high to climb, from one side to the other. There is one hole in it, and you will have to crouch. A few swamps by the sea have kept their old way out.
+- It is very dark in there. You are welcome to look in first.
+- It happens once. Afterwards you will be lying outside, and so will something else. The tunnel is safe then, and it is still the only way on.
+- The wolves have had their eyes seen to. There is nothing in them any more but the burning, so you can no longer tell what they are looking at. It is you.
+
 ## 29 December 2026, mind the gap
 
 There is a new place, the metro. This applies to dreams begun from now on. It was not there when the dream you are in was dug.
