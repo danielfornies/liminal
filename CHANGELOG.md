@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 29 December 2026, gilt
+
+This applies to every dream, including the parts of the cathedral you know, which have been gilded or have got worse while you were out. The golden altar stands where you have not been yet.
+
+- The basilica has been done again in gold: the walls, the ceilings, the capitals, and the parts nobody can see. The walls are laid in small stones, each a little crooked, so that they glint as you pass. This is not at you.
+- The statues are copies of real ones, cast in gold. There is somebody before every pier of the nave, and four are looking out of the walls under the dome.
+- There is a golden altar, with a burst of rays over it and daylight at the heart of them, although there is a wall behind. The candles are lit. In the middle a man and his sons are being taken by snakes. The others are not looking.
+- Things now grow through the holes in the ruins and hang down, some of them to the height of your face. The ivy has the walls.
+- It is darker in there. Something heavy is moved about, now and then, some way off.
+- In the crypt a lid is off, and a track goes from it to the corner. There is somebody in the corner. In the choir, look at the tops of the broken piers.
+- Some of the walls are scratched. It would take a ladder.
+- The wind has been turned on in the ruins, and on some of the shores. It should have been on already.
+
 ## 29 December 2026, down the avenue
 
 The estate on the hill has been let out. The long streets and the shut gates are only in a dream you begin from now on, because in an older one the way out may go through somebody's garden. The rest applies to every dream, where you have not been yet.
