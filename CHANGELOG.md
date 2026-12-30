@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, for hands that would rather hold something
+
+This applies to every dream, including the one you are in.
+
+- You can walk the whole of it with a gamepad now, from the title card to the front door. Press any button and it will notice.
+- The left stick walks, the right stick looks, and the triggers run. A opens what can be opened. If your pad has shapes on it, the dream knows, and will show you a cross.
+- Put it down and touch the mouse, and it will pretend nothing happened.
+- There is a new word at the foot of the title card: *credits*. The statues came from somewhere. So did the footsteps.
+
 ## 30 December 2026, a place to lie down
 
 This applies to every dream, including the one you are in. The beds were always there.
