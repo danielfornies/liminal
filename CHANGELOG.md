@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, the floor plans
+
+The rooms and what comes into them apply to every place you have not seen yet, including in the dream you are in. The way the rooms are laid out applies to dreams begun from now on.
+
+- Every place now has its own idea of where you should be going. In the palace the doors stand in line. The furniture store has one path, and it goes past everything. The sewers have a main tunnel, and the rest have not.
+- The night fair goes round. If you have seen the same stall twice, you are doing it properly.
+- The rooms have stopped all being square. The baths are round where they can be. The catacombs were dug by hand, and by somebody in a hurry.
+- There is more than one way out of the place you are in, and they are not all crossed alike. The snow takes over a corridor, then the next one. The hotel sends a trolley ahead. The gallery stops at its own doorstep.
+- The tiled dream does none of this. It begins along a straight line in somebody else's floor.
+- If you notice damp, or soot, or a little snow, and there is no reason for it, there is a reason for it two rooms from here.
+- In hell the paths have come apart a little. They still go where they went.
+- A few doorways could not be reached from the others. You would have been standing in one for some time. They can be reached now.
+
 ## 30 December 2026, the telephones
 
 This applies to every dream, including the one you are in.
