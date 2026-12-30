@@ -108,8 +108,7 @@ export const sampleConfig = {
             hiss: 0,
             presence: 0.6,
         },
-        // A carousel's organ and a telephone sway with the place: a ringing that will not stop where it is
-        // eerie, a tune slowed and wavering on a dark night at the fair.
+        // A carousel's organ sways with the place: a tune slowed and wavering on a dark night at the fair.
         carousel: {
             chance: 'broadcasts',
             plays: { organ: 1 },
@@ -118,15 +117,6 @@ export const sampleConfig = {
             band: [150, 6000],
             hiss: 0,
             presence: 1,
-        },
-        telephone: {
-            chance: 'broadcasts',
-            plays: { ringing: 1 },
-            level: 0.3,
-            reach: 16,
-            band: [300, 6000],
-            hiss: 0,
-            presence: 0.4,
         },
         fountain: { chance: 1, plays: { fountain: 1 }, level: 0.4, reach: 14, band: [80, 9000], hiss: 0, presence: 0 },
         spout: { chance: 1, plays: { trickle: 1 }, level: 0.28, reach: 7, band: [150, 9000], hiss: 0, presence: 0 },
