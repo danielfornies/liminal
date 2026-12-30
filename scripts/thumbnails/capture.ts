@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { evaluate, inTab, measure, screenshot, sleep, startBrowser, type Tab, worldOpened } from '../browser.ts';
 
-const outputDirectory = new URL('../../public/thumbnails/', import.meta.url);
+const outputDirectory = new URL('../../thumbnails/', import.meta.url);
 /** Pixels of each photograph. */
 const size = { width: 480, height: 270 };
 /**

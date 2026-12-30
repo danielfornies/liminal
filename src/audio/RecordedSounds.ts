@@ -11,6 +11,7 @@ import {
 import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { anyBetween, randomSeed, SeededRandom } from '../shared/random';
+import { servedUrl } from '../shared/served';
 import type { Mood } from '../types/moods';
 import {
     type Blows,
@@ -104,7 +105,7 @@ const signVoice = { level: 0.75, hertz: 2400, fades: [0.4, 1.6], knock: 1.1 } as
  */
 export const recordingKeeping = { keepsFor: 120, tidiesEvery: 5 } as const;
 
-const sourceOf = (id: SampleId): string => `${import.meta.env.BASE_URL}sounds/${id}.m4a`;
+const sourceOf = (id: SampleId): string => servedUrl(`sounds/${id}.m4a`);
 
 /** A needle in a worn groove: sparse clicks and pops of every size, over a faint hiss. */
 const crackleBuffer = (context: BaseAudioContext): AudioBuffer => {

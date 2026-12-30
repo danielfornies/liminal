@@ -1,4 +1,5 @@
 import { LinearFilter, SRGBColorSpace, TextureLoader } from 'three';
+import { servedUrl } from '../shared/served';
 import type { SharedUniforms } from './sharedUniforms';
 
 /**
@@ -6,7 +7,7 @@ import type { SharedUniforms } from './sharedUniforms';
  * there once its colours and its depth are both in. Until then, or without them, the doorway is full of light.
  */
 export const showBedroom = async (shared: SharedUniforms, anisotropy: number): Promise<void> => {
-    const loader = new TextureLoader().setPath(`${import.meta.env.BASE_URL}bedroom/`);
+    const loader = new TextureLoader().setPath(servedUrl('bedroom/'));
     try {
         const [color, depth] = await Promise.all([loader.loadAsync('colour.webp'), loader.loadAsync('depth.webp')]);
         color.colorSpace = SRGBColorSpace;

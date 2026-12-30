@@ -60,6 +60,11 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   for playing offline.
 - **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the texture worker and the
   scans, one at a time and at low priority, while the player is still choosing.
+- **One build runs anywhere**: at the root of the site, in a folder of a store's, and on a desktop's disk. Its files are
+  named from the page (`base: './'` in `vite.config.ts`). Name a file under `public/` with `servedUrl` (`src/shared/served.ts`),
+  never by a path from the root.
+- **The build stays under 1,000 files**, the most itch.io takes. The photographs of the rooms, about a thousand, are kept
+  in `thumbnails/` and shipped as a pack for each page of the gallery (`src/ui/thumbnailPack.ts`).
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
   upload. For the workflow, the token, the host name and the music key
   live in GitHub secrets (`AZURE_STATIC_WEB_APPS_TOKEN`, `AZURE_STATIC_WEB_APP_HOSTNAME`,

@@ -14,6 +14,13 @@ This applies to every dream, including the one you are in. The beds were always 
 - If you sleep through all of it, you will know when it has stopped. Afterwards some things will be a little darker, wherever you go. Answer the next door that knocks and they will go back to how they were.
 - It is also possible to drop off on a bench, if you stare. Looking about helps.
 
+## 30 December 2026, the photographs are ready
+
+This applies to the gallery where you choose the places of a dream.
+
+- The photographs are already on the wall when you walk in. They used to be hung while you watched.
+- The rooms of each place appear together, and sooner.
+
 ## 30 December 2026, sit down for a moment
 
 This applies to every dream, including the one you are in.

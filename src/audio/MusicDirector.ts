@@ -2,6 +2,7 @@ import { tintedTraits } from '../design/moods';
 import { type MusicMoment, musicConfig, musicMoments, titleMusic } from '../design/music';
 import { musicLibrary } from '../design/musicLibrary';
 import { clamp } from '../shared/math';
+import { servedUrl } from '../shared/served';
 import type { MusicTrack } from '../types/music';
 import {
     choosePassage,
@@ -35,7 +36,7 @@ type Piece = {
 const placeKey = ({ zone, mood, tint }: MusicPlace): string => `${zone}/${mood}/${tint?.mood ?? ''}`;
 
 /** Where a clip of the music library is served. */
-export const sourceOf = (track: MusicTrack): string => `${import.meta.env.BASE_URL}music/${track.id}.m4a`;
+export const sourceOf = (track: MusicTrack): string => servedUrl(`music/${track.id}.m4a`);
 
 const heardStorageKey = 'liminal.musicHeard';
 

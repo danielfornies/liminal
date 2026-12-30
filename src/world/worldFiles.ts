@@ -1,6 +1,7 @@
 import { scanFile } from '../construction/sculpt/scans';
 import { scanIds } from '../design/scans';
 import textureWorkerUrl from '../materials/textures/textureWorker?worker&url';
+import { servedUrl } from '../shared/served';
 
 /**
  * Downloads what every world needs before its first room into the browser's cache, one file at a time and
@@ -8,7 +9,7 @@ import textureWorkerUrl from '../materials/textures/textureWorker?worker&url';
  * fails is left for the world to ask for itself.
  */
 export const fetchWorldFiles = async (): Promise<void> => {
-    const scans = scanIds.map((id) => `${import.meta.env.BASE_URL}scans/${scanFile(id)}`);
+    const scans = scanIds.map((id) => servedUrl(`scans/${scanFile(id)}`));
     for (const url of [textureWorkerUrl, ...scans]) {
         const response = await fetch(url, { priority: 'low' }).catch(() => undefined);
         await response?.arrayBuffer().catch(() => undefined);

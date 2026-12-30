@@ -1,19 +1,10 @@
-import { type ArchetypeId, archetypes } from '../design/archetypes';
+import { archetypes } from '../design/archetypes';
 import { pictureOf, roomsOfPlace, stepLabel, stepPlaces } from '../design/dreamSteps';
 import type { DreamStep } from '../design/presets';
 import type { ZoneId } from '../types/world';
 import { element } from './dom';
-import { blankPicture, GalleryFrame, printOf } from './GalleryFrame';
-
-/** Where a room's photograph is served, as `scripts/thumbnails/capture.ts` takes it. */
-export const thumbnailUrl = (room: ArchetypeId): string => `${import.meta.env.BASE_URL}thumbnails/${room}.webp`;
-
-/** A room's photograph, or a blank print where none has been taken yet. */
-export const thumbnail = (room: ArchetypeId): HTMLImageElement => {
-    const image = element('img', { attributes: { src: thumbnailUrl(room), alt: '', loading: 'lazy' } });
-    image.addEventListener('error', () => image.setAttribute('src', blankPicture), { once: true });
-    return image;
-};
+import { GalleryFrame, printOf } from './GalleryFrame';
+import { thumbnail } from './thumbnails';
 
 /**
  * The places a custom dream can hold, shown as prints to choose from. Every place lasts a stretch of the

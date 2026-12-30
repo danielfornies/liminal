@@ -16,6 +16,7 @@ import { GraphicsMenu, type GraphicsMenuActions } from './GraphicsMenu';
 import { askToInstall, installWay, onInstallChange } from './install';
 import { KeptDreams, type KeptDreamsActions } from './KeptDreams';
 import { neonTitle } from './neon';
+import { fetchPlaces } from './thumbnails';
 import { walkedFor } from './words';
 
 /** How the game sounds and looks. */
@@ -386,6 +387,7 @@ export class TitleScreen {
         this.loadButton.hidden = !!from;
         murmur(this.worldText, 'A new world');
         this.show('newWorld');
+        fetchPlaces();
         this.visible = true;
         this.presetButton.focus();
     }

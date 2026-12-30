@@ -66,7 +66,7 @@ openings on every side and at the light. A room that is walkable in the test but
 not done.
 
 Last, photograph it for the title card's gallery of places. With `pnpm develop` running, run
-`node scripts/thumbnails/capture.ts --missing`, and commit the new `public/thumbnails/<archetypeId>.webp`.
+`node scripts/thumbnails/capture.ts --missing`, and commit the new `thumbnails/<archetypeId>.webp`.
 Retake a changed room with `--rooms <archetypeId>`.
 
 ## 4. Document it

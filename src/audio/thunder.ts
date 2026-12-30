@@ -1,4 +1,5 @@
 import { clamp, lerp } from '../shared/math';
+import { servedUrl } from '../shared/served';
 import type { NoiseBank } from './soundBeds';
 import type { Output } from './soundEvents';
 import { type ThunderDistance, thunderRecordings } from './thunderRecordings';
@@ -134,7 +135,7 @@ export class Thunder {
 
     private async load(distance: ThunderDistance, name: string): Promise<void> {
         try {
-            const response = await fetch(`${import.meta.env.BASE_URL}sounds/thunder/${name}.m4a`);
+            const response = await fetch(servedUrl(`sounds/thunder/${name}.m4a`));
             if (!response.ok) return;
 
             this.recordings[distance].push(await this.context.decodeAudioData(await response.arrayBuffer()));
