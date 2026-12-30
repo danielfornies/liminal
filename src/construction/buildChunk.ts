@@ -17,6 +17,7 @@ import { mingle } from '../design/minglings';
 import { leaveMark } from '../design/moodMarks';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
+import { growInTheSea } from '../design/seaGrowth';
 import { layingOrder } from '../design/soils';
 import { workWalls } from '../design/wallWorks';
 import { lightTheDark } from '../design/wayLights';
@@ -424,6 +425,11 @@ const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbs
         leaveHighWater(context);
     } catch (error) {
         console.error(`High water failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+    }
+    try {
+        growInTheSea(context);
+    } catch (error) {
+        console.error(`Sea growth failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
     try {
         workWalls(context);

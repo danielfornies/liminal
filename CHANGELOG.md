@@ -15,6 +15,17 @@ The rooms and what comes into them apply to every place you have not seen yet, i
 - In hell the paths have come apart a little. They still go where they went.
 - A few doorways could not be reached from the others. You would have been standing in one for some time. They can be reached now.
 
+## 30 December 2026, it has been through here
+
+The first part applies to dreams whose last shore you have not reached. The mould applies to places you have not seen yet, and to the ones you have.
+
+- In some of the darker dreams, the rooms past the last shore now have the sea in them. It has been through, and is on its way out. It is lower the further on you go, which we hope helps.
+- It got into the cheaper hotels, the schools, the metro, the car parks and the crypts. The better hotels have not said anything.
+- It does not come through a doorway unless the next room is as wet. It stands there. You can walk through it.
+- Some of what was lying about is now floating about. If something is drifting, so will you. You can always walk against it, or crouch, and it will lose interest.
+- There is green along the water, and a line higher up where the water was before.
+- The mould on the walls used to come in rings of pink and violet. It has been spoken to. It is black now, or blue-green, or brown, or white and spreading, like anybody's.
+
 ## 30 December 2026, higher up
 
 This applies to every dream with a palace in it, including the one you are in.

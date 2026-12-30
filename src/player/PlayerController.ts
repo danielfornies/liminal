@@ -355,8 +355,19 @@ export class PlayerController {
         const speed = upright * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
         if (this.slope) this.slideDown(this.slope, deltaSeconds);
         else if (this.plunge !== 'airborne')
-            this.velocity.lerp(wish.multiplyScalar(speed), dampFactor(wadingAcceleration(drag, onSteps), deltaSeconds));
+            this.velocity.lerp(
+                wish.multiplyScalar(speed).add(this.pullOfWater(depth)),
+                dampFactor(wadingAcceleration(drag, onSteps), deltaSeconds),
+            );
         this.advance(deltaSeconds);
+    }
+
+    /** What the current of the water does to a body wading in it; one that crouches has dug its feet in. */
+    private pullOfWater(depth: number): Vector2 {
+        if (depth <= 0) return new Vector2();
+
+        const { x, z } = this.position;
+        return new Vector2(...this.physics.currentAt([x, z])).multiplyScalar(1 - this.duck);
     }
 
     /** Drawn out over the abyss, the body goes where the water takes it, and hardly where it is asked to. */

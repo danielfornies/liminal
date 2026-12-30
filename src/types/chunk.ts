@@ -207,6 +207,9 @@ export type ChunkInfo = {
  */
 export type StandingWater = { cells: number; surface: Float32Array; deep: Float32Array };
 
+/** Water going out of a room by an opening, whose middle lies at `to`, at `pace` metres a second. */
+export type Current = { to: Vec2; pace: number };
+
 /** What a built chunk tells the simulation, in world coordinates. */
 export type ChunkContents = {
     /** What the eye sees past on each side of the chunk. */
@@ -224,7 +227,9 @@ export type ChunkContents = {
     landWater?: (position: Vec2) => number | undefined;
     /** World height the room's mirror lies at, where that is the dark water standing in it (`construction/flooding.ts`). */
     mirrorLevel?: number;
-    /** The standing water of a swamp, for it to be stirred by whoever wades it; none elsewhere. */
+    /** How the sea that has come into the room drains out of it, for it to pull at whoever wades there (`design/seaCurrents.ts`). */
+    current?: Current;
+    /** The standing water of a swamp or of a room the sea has come into, for it to be stirred by whoever wades it; none elsewhere. */
     standingWater?: StandingWater;
     /** The world height of the sea that lies over the chunk's ground, where it is lower. */
     seaLevel?: number;

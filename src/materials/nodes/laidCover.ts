@@ -1,10 +1,12 @@
 import {
     attribute,
     Discard,
+    diffuseColor,
     Fn,
     float,
     floor,
     interleavedGradientNoise,
+    max,
     positionWorld,
     screenCoordinate,
     smoothstep,
@@ -33,6 +35,10 @@ const softness = 0.22;
 /** The samples a pixel is drawn in: a laid ground takes so many of them, and what lies under it the rest. */
 const samples = 4;
 
+/** The samples of a pixel that `hides` of it takes. Which way one is rounded differs from it to the next, so a few come to every shade between. */
+const samplesOf = (hides: Node<'float'>): Node<'float'> =>
+    floor(hides.mul(samples).add(interleavedGradientNoise(screenCoordinate.xy))).toVar();
+
 /**
  * How much of what lies under it a laid ground hides at a point: its corners' cover, broken into tongues, crumbs and
  * grains, none where that is 0 and all where it is 1. The grain counts from the world's origin, so it runs on from chunk
@@ -47,9 +53,20 @@ export const laidCover = (shared: SharedUniforms): Node<'float'> =>
         }, float(0));
         const free = cover.mul(cover.oneMinus()).mul(4);
         const hides = smoothstep(0.5 - softness, 0.5 + softness, cover.add(ragged.mul(free)));
-        // Which way a pixel is rounded differs from one to the next, so a few samples come to every shade between.
-        const taken = floor(hides.mul(samples).add(interleavedGradientNoise(screenCoordinate.xy))).toVar();
+        const taken = samplesOf(hides);
         // Dropped before it is lit, a pixel that shows none of it costs next to nothing.
         Discard(taken.lessThan(0.5));
         return taken.div(samples);
+    })();
+
+/**
+ * What is left of a film's own alpha, already in the colour being worked out, for it to hide as much of what lies under it as
+ * that says, however far off: so grains too fine to see still darken a wall.
+ */
+export const filmCover = (): Node<'float'> =>
+    Fn(() => {
+        const alpha = diffuseColor.a.toVar();
+        const taken = samplesOf(alpha);
+        Discard(taken.lessThan(0.5));
+        return taken.div(samples).div(max(alpha, 0.001));
     })();

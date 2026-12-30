@@ -591,6 +591,21 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     (`save.highWaterFrom`). The room's record keeps it (`highWater`), so no room already built gains one.
   - The home, the open air and the deep places have none. A room with the line has no borders or stripes on its walls.
   - `?highWater=low`, `over` or `wet` with a `?zone=` shows each.
+- **In the creepier dreams it comes in** (`drowned.ts`). Where the last bay is creepy or menacing, its wave a black one
+  (`comesIn`), the sea stands in the rooms of the walk past that shore, all the way to the front door.
+  - **It is draining away.** It stands at the waist by the shore and lower in each reach of the walk after it, down to the ankles
+    (`seaStandsAt`), so the water itself says how far there is to go. The room's record keeps it (`drowned`, metres over the floor).
+  - **Places it would make sense in** (`places`): cheap hotels and never good ones (`bestStars`), flats, schools, offices, car
+    parks, the metro, sewers, ruins and crypts. No desert, no home, nowhere over the clouds. A room with a floor lower than its
+    doors is spared, for it would fill to the ceiling; `construction/tests/drowned.test.ts` checks every other.
+  - **It does not come through a doorway into a lower room.** It stands upright there, as if behind glass, and is walked
+    through (`construction/elements/standingSea.ts`). So any two rooms may meet, whatever stands in each.
+  - **It has picked things up** (`construction/props/flotsam.ts`): papers, planks, a door, a mattress, whatever the place had
+    lying about, and mats of weed and froth. They bob and turn by themselves (the `float` drive).
+  - **Some rooms drain by the way on** (`seaCurrents.ts`), pulling at whoever wades there and at what floats. The pull is always
+    slower than they wade, stops short of the door, and has no hold on someone who crouches. **It never holds anybody.**
+  - **What grows there** is algae along the water, a dried strip where it stood before, and mould (`seaGrowth.ts`).
+  - Nobody can lie down on a bed under it. `?drowned=0.7` with a `?zone=` has it stand so high in every room that takes it.
 - **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
   beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
   last bays lean darker, and two bays running never have the same kind of wave.
@@ -1232,10 +1247,10 @@ its mood's `strangeness`, and more at the end of a dead end. It is never at home
 - **The growth gets into the building.** After the room is dressed, `overgrowRoom` grows up to `mostPieces`
   things into it, on a stream of its own:
   - roots up the walls, sinking into them and out again higher up;
-  - mould ringing out over a wall in bands of colour;
+  - mould spreading over a wall: black, blue-green, brown with damp, or dry rot;
   - a bough burst out of a wall above head height, breaking it, turning up with leaves and flowers;
   - roots heaving the floor up and breaking it;
-  - a body sunk into a wall to the shoulders, grown over, the mould ringing out round it;
+  - a body sunk into a wall to the shoulders, grown over, the mould spreading out round it;
   - in the open, clumps of flowers of no one kind.
 
 **It ripens.** Whatever has turned at one overgrowth is there at any greater one, and more comes on top of it:

@@ -3,6 +3,7 @@ import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
 import { homecomings } from '../design/dreamerStatue';
 import { parseSteps, readStep } from '../design/dreamSteps';
+import { drownedMost } from '../design/drowned';
 import { floodConfig } from '../design/floods';
 import { hallwayConfig } from '../design/hallways';
 import { type DreamtStretch, hallwaysFrom, isJourneyEdition, type JourneyEdition } from '../design/journey';
@@ -281,6 +282,7 @@ const knownRecord = ({
     mingles,
     highWater,
     flood,
+    drowned,
     hold,
     ripens,
     shaped,
@@ -300,6 +302,7 @@ const knownRecord = ({
     ...(mingles === true ? { mingles } : {}),
     ...(highWaters.some((known) => known === highWater) ? { highWater } : {}),
     ...(typeof flood === 'number' && flood > 0 && flood <= floodConfig.depth[1] ? { flood } : {}),
+    ...(typeof drowned === 'number' && drowned > 0 && drowned <= drownedMost ? { drowned } : {}),
     ...(typeof hold === 'number' && hold > 0 && hold <= 1 ? { hold } : {}),
     ...(ripens === true ? { ripens } : {}),
     ...(shaped === true ? { shaped } : {}),

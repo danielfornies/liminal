@@ -409,8 +409,15 @@ export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number => 
 /** Cells of a chunk's {@link StandingWater} along each side: as many as its ground is drawn in. */
 const standingCells = 32;
 
-/** The water standing on a swampy chunk's ground, worked out once for whatever asks of every point of it. */
+/** The water standing on a swampy chunk's ground or over a drowned floor, worked out once for whatever asks of every point of it. */
 export const standingWaterOf = (shape: TerrainShape): StandingWater | undefined => {
+    const { flood, elevation } = shape;
+    if (flood && !flood.bed && flood.surface > 0)
+        return {
+            cells: 1,
+            surface: new Float32Array(4).fill(elevation + flood.surface),
+            deep: new Float32Array(4).fill(flood.surface),
+        };
     if (!isMire(shape)) return undefined;
 
     const row = standingCells + 1;

@@ -122,6 +122,8 @@ export type StandardSpec = Common & {
     iridescence?: { amount: number; thickness: Vec2 };
     /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */
     cutout?: boolean;
+    /** Something thin lying on another surface, such as mould: it hides as much of that as its texture's alpha says, softly. */
+    film?: true;
     /** A sheet with no back of its own, as a frond is: drawn from both sides. */
     thin?: boolean;
     /** Whether it throws the sun's shadow: always, unless it says not, or only `near` the eye (`world/nearby.ts`). */

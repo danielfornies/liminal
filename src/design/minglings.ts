@@ -1,7 +1,8 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../construction/edgeFrame';
 import { type LaidCrossing, layCrossings } from '../construction/elements/crossings';
-import { addCreepingRoots, addMouldRings } from '../construction/elements/overgrowth';
+import { addMould } from '../construction/elements/mould';
+import { addCreepingRoots } from '../construction/elements/overgrowth';
 import { addDrift, addPuddle } from '../construction/elements/puddles';
 import { placementOn, takeSpot, type WallFaces, type WallSpot, wallFacesOf } from '../construction/elements/wallFace';
 import { markWall, type Papering, putUpPapers } from '../construction/elements/wallWorks';
@@ -772,7 +773,7 @@ const mingleBy = (site: Site, leak: Leak): boolean => {
             if (!spot) return false;
 
             context.withFrame({ ...placementOn(spot.face, spot.x), elevation: 0, decay: 'whole' }, () =>
-                addMouldRings(context, [0, spot.bottom + radius * 1.5], radius, spot.face.top),
+                addMould(context, [0, spot.bottom + radius * 1.5], radius, spot.face.top),
             );
             return true;
         }
