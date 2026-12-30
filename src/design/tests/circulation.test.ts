@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { typedKeys } from '../../shared/objects';
-import { type EdgeKind, edgeKinds, type ZoneId } from '../../types/world';
+import { type EdgeKind, edgeKinds, sides, type ZoneId } from '../../types/world';
+import { neighborOf } from '../../world/chunkKeys';
 import { circulationAxis, circulations, wayBetween } from '../circulation';
 import { latestJourney, useJourneyEdition } from '../journey';
 
@@ -46,6 +47,19 @@ describe('the ways through each built place', () => {
     test('are laid in no world planned before them', () => {
         useJourneyEdition(seed, 39);
         for (const zone of planned) expect(stepsIn(zone), zone).toEqual([]);
+    });
+
+    test('wall no room in that lies within a plan', () => {
+        for (const zone of planned)
+            for (let x = -12; x < 12; x++)
+                for (let z = -12; z < 12; z++) {
+                    const ways = sides.map((side) => wayBetween(seed, zone, [{ x, z }, neighborOf({ x, z }, side)]));
+                    if (ways.some((way) => !way)) continue;
+
+                    const isSure = ways.some((way) => (way?.odds.wall ?? 0) === 0);
+                    const allWalls = ways.reduce((odds, way) => odds * (way?.odds.wall ?? 0), 1);
+                    expect(isSure || allWalls < 0.02, `${zone} ${x},${z}`).toBe(true);
+                }
     });
 
     test('differ from place to place', () => {

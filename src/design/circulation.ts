@@ -1,7 +1,8 @@
 import { floorMod } from '../shared/math';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
-import type { ChunkCoordinates, EdgeKind, ZoneId } from '../types/world';
+import { type ChunkCoordinates, type EdgeKind, sides, type ZoneId } from '../types/world';
+import { neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import { journeyEditionOf, laysCirculation } from './journey';
 import { wingCellOf } from './moods';
@@ -79,7 +80,7 @@ const spine =
         const phase = hash(seed, 'spine', zone, axis) % every;
         const isSpine = (chunk: ChunkCoordinates) => floorMod(onLine(chunk, axis).line - phase, every) === 0;
         if (isAlong && isSpine(a)) return { odds: { wide: 1 }, width: wide, middle: size / 2 };
-        if (!isAlong && (isSpine(a) || isSpine(b))) return { odds: { door: 0.9, wall: 0.1 }, middle: size / 2 };
+        if (!isAlong && (isSpine(a) || isSpine(b))) return { odds: { door: 1 }, middle: size / 2 };
 
         return { odds: { wall: 0.72, door: 0.28 } };
     };
@@ -252,6 +253,8 @@ type Circulation = {
     plan: Plan;
     /** Whether it goes on from wing to wing where they lie level; otherwise a wing is as far as it goes. */
     runsOn?: true;
+    /** Whether chance alone could wall a room of it in, so that each is sure of one way out (`isSureWay`). */
+    isThrown?: true;
 };
 
 /**
@@ -259,11 +262,11 @@ type Circulation = {
  * lies open to the sky.
  */
 export const circulations = {
-    spa: { plan: roundTheHeart },
+    spa: { plan: roundTheHeart, isThrown: true },
     service: { plan: spine(3, 4) },
     nightPools: { plan: meander(4, { odds: { open: 0.35, wide: 0.65 } }, 0.3), runsOn: true },
-    sauna: { plan: oneBehindAnother },
-    office: { plan: roundTheCore },
+    sauna: { plan: oneBehindAnother, isThrown: true },
+    office: { plan: roundTheCore, isThrown: true },
     palace: { plan: enfilade, runsOn: true },
     brutalist: { plan: greatHalls(2, 2, { odds: { wide: 0.6, door: 0.14, wall: 0.26 } }) },
     parking: { plan: decks(2), runsOn: true },
@@ -274,11 +277,11 @@ export const circulations = {
     furnitureStore: { plan: meander(4, { odds: { open: 0.5, wide: 0.5 }, width: 5 }, 0.25), runsOn: true },
     winterGarden: { plan: range, runsOn: true },
     cathedral: { plan: nave, runsOn: true },
-    celestial: { plan: pilgrimage },
-    catacombs: { plan: warren, runsOn: true },
+    celestial: { plan: pilgrimage, isThrown: true },
+    catacombs: { plan: warren, runsOn: true, isThrown: true },
     club: { plan: greatHalls(1, 2, { odds: { door: 0.78, wall: 0.22 }, width: 1.6 }) },
     school: { plan: spine(3, 5), runsOn: true },
-    gallery: { plan: vistas },
+    gallery: { plan: vistas, isThrown: true },
     works: { plan: decks(1), runsOn: true },
 } as const satisfies Partial<Record<ZoneId, Circulation>>;
 
@@ -289,6 +292,16 @@ const districtRooms = 11;
 export const circulationAxis = (seed: number, zone: ZoneId, { x, z }: ChunkCoordinates): Axis => {
     const { cell } = voronoiCell(x + 0.5, z + 0.5, districtRooms, hash(seed, 'circulation', zone));
     return new SeededRandom(hash(seed, 'circulation', zone, cell.x, cell.z)).pick(['x', 'z'] as const);
+};
+
+/** Whether the one side a room of a plan that throws its walls by chance is sure to open on lies towards the other of the pair. */
+const isSureWay = ({ seed, zone, a, b }: Pick<Pair, 'seed' | 'zone' | 'a' | 'b'>): boolean => {
+    const opensOn = (from: ChunkCoordinates, to: ChunkCoordinates): boolean => {
+        const side = sides[hash(seed, 'sure way', zone, from.x, from.z) % sides.length];
+        const { x, z } = neighborOf(from, side);
+        return x === to.x && z === to.z;
+    };
+    return opensOn(a, b) || opensOn(b, a);
 };
 
 /** The way between two rooms of one place, side by side, by that place's plan: undefined where it has none, or it stops here. */
@@ -306,7 +319,11 @@ export const wayBetween = (
         if (one.x !== other.x || one.z !== other.z) return undefined;
     }
     const axis = circulationAxis(seed, zone, a);
-    return circulation.plan({ seed, zone, a, b, axis, isAlong: (a.z === b.z ? 'x' : 'z') === axis });
+    const way = circulation.plan({ seed, zone, a, b, axis, isAlong: (a.z === b.z ? 'x' : 'z') === axis });
+    if (!circulation.isThrown || !isSureWay({ seed, zone, a, b })) return way;
+
+    const { wall: _, ...open } = way.odds;
+    return Object.keys(open).length ? { ...way, odds: open } : { odds: { door: 1 } };
 };
 
 /** The widest a doorway is, and the narrowest a wide way: a plan's width holds for the kind of opening it suits. */
