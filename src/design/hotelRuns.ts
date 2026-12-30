@@ -15,7 +15,7 @@ export const hotelRunConfig = {
     /** The share of wings that are each. */
     share: { corridors: 0.34, lobbies: 0.15 },
     rooms: {
-        corridors: { longCorridor: 5, hotelFloors: 1.3 },
+        corridors: { longCorridor: 5, hotelFloors: 1.3, friarsCorridor: 0.9 },
         lobbies: { endlessLobby: 7, grandReception: 1 },
     },
     /** How wide the way from one corridor of a run into the next is, in metres. */

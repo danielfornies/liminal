@@ -31,6 +31,7 @@ import { addHotelLamp, leaveInCorridor, numberRooms, starDoor, starLookOf, starR
 import { clearFloorOf, doorwayApproach, furnishStay, type Stay } from './hotelStayKit';
 import { addFacePanel } from './planRecipes';
 import {
+    type AxisFrame,
     axisFrame,
     axisFrameTowards,
     type CellularRoom,
@@ -118,78 +119,93 @@ const lineCorridor = (context: ChunkContext, rooms: readonly CellularRoom[], axi
     }
 };
 
+/** What a long corridor is where it is not as its hotel's stars have it: how wide, what its doors are painted, and all that is over it, on its floor and along its walls. */
+export type CorridorManner = {
+    width: number;
+    door: MaterialKey;
+    line: (laid: { frame: AxisFrame; corridor: Vec2; rooms: readonly CellularRoom[] }) => void;
+};
+
 /**
- * A corridor through the whole of the chunk and on into the next, a door every few steps on either side, each with its
+ * Lays a corridor through the whole of the chunk and on into the next, a door every few steps on either side, each with its
  * number, and nearly all of them locked.
  */
-const longCorridor: Archetype = {
-    zone: 'hotel',
-    label: 'Endless corridor',
-    takesStairs: false,
-    weight: 1.6,
-    build: (context) => {
-        const { random, size } = context;
-        const { rooms, frame, corridor } = cellularPlan(context, {
-            corridorWidth,
-            roomLength: [3.7, 4.6],
-            axis: runAxis(context),
-        });
-        const { runner, lamps, door } = starLookOf(context);
-        const states = starRandom(context, 'lamps');
-        const middle = (corridor[0] + corridor[1]) / 2;
+export const layLongCorridor = (context: ChunkContext, manner?: CorridorManner): void => {
+    const { random, size } = context;
+    const { rooms, frame, corridor } = cellularPlan(context, {
+        corridorWidth: manner?.width ?? corridorWidth,
+        roomLength: [3.7, 4.6],
+        axis: runAxis(context),
+    });
+    const { runner, lamps, door } = starLookOf(context);
+    const painted = manner ? { paint: manner.door } : {};
+    const states = starRandom(context, 'lamps');
+    const middle = (corridor[0] + corridor[1]) / 2;
+    if (manner) manner.line({ frame, corridor, rooms });
+    else {
         if (runner) context.mesh.level(runner, frame.rect([0, size], [middle - 0.65, middle + 0.65]), 0.006);
         for (const along of [2, 6, 10, 14]) {
             const at = frame.point(along, middle);
             addHotelLamp(context, at, frame.axis, fixtureState(states, lamps, context.blackoutAt(at)));
         }
-        const through = rooms.filter(({ rect }) => isWayThrough(context, rect));
-        const rest = random.shuffle(rooms.filter((room) => !through.includes(room)));
-        const open = new Set([...through, ...rest.slice(0, openRoomsWanted)]);
-        const stays: Stay[] = [];
-        for (const room of rooms) {
-            if (!open.has(room)) {
-                context.placement.reserve(room.rect);
-                continue;
-            }
-            const avoid = room.doorway ? [doorwayApproach(room.doorway)] : [];
-            const site = { clear: clearFloorOf(context, room.rect), doorSide: room.doorSide, avoid };
-            const stay = furnishStay(context, site, { ensuite: 'wanted', lights: 2, windows: true });
-            if (stay) stays.push(stay);
+    }
+    const through = rooms.filter(({ rect }) => isWayThrough(context, rect));
+    const rest = random.shuffle(rooms.filter((room) => !through.includes(room)));
+    const open = new Set([...through, ...rest.slice(0, openRoomsWanted)]);
+    const stays: Stay[] = [];
+    for (const room of rooms) {
+        if (!open.has(room)) {
+            context.placement.reserve(room.rect);
+            continue;
         }
-        for (const room of rooms) {
-            const { doorway } = room;
-            if (!doorway) continue;
-            if (open.has(room)) {
-                hangRoomDoor(context, doorway, starDoor(context, random));
-                continue;
-            }
-            const { at, span, height, half, into } = doorway;
-            const [a, b] = [
-                frame.point(span[0] - 0.05, at + into * (half + 0.02)),
-                frame.point(span[1] + 0.05, at + into * (half + 0.03)),
-            ];
-            context.mesh.box('inkBlack', [a[0], 0.002, a[1]], [b[0], height + 0.05, b[1]]);
-            hangRoomDoor(context, doorway, {
-                ...door,
-                initial: 0,
-                sealed: true,
-                hingeAtStart: random.chance(0.5),
-                ...(random.chance(0.2) ? { sign: 'doNotDisturb' as const } : {}),
-            });
-            context.addBoxCollider(frame.rect(span, [at - 0.02, at + 0.02]));
+        const avoid = room.doorway ? [doorwayApproach(room.doorway)] : [];
+        const site = { clear: clearFloorOf(context, room.rect), doorSide: room.doorSide, avoid };
+        const stay = furnishStay(context, site, { ensuite: 'wanted', lights: 2, windows: true });
+        if (stay) stays.push(stay);
+    }
+    for (const room of rooms) {
+        const { doorway } = room;
+        if (!doorway) continue;
+        if (open.has(room)) {
+            hangRoomDoor(context, doorway, { ...starDoor(context, random), ...painted });
+            continue;
         }
-        for (const stay of stays) stay.hangDoors();
-        numberRooms(context, rooms);
-        const { horror } = starLookOf(context);
-        if (horror)
-            stageCorridor(
-                context,
-                starRandom(context, 'horror'),
-                horror,
-                corridorOfRooms(frame, corridor, size, rooms, open),
-            );
-        else lineCorridor(context, rooms, frame.axis, corridor);
-    },
+        const { at, span, height, half, into } = doorway;
+        const [a, b] = [
+            frame.point(span[0] - 0.05, at + into * (half + 0.02)),
+            frame.point(span[1] + 0.05, at + into * (half + 0.03)),
+        ];
+        context.mesh.box('inkBlack', [a[0], 0.002, a[1]], [b[0], height + 0.05, b[1]]);
+        hangRoomDoor(context, doorway, {
+            ...door,
+            ...painted,
+            initial: 0,
+            sealed: true,
+            hingeAtStart: random.chance(0.5),
+            ...(random.chance(0.2) ? { sign: 'doNotDisturb' as const } : {}),
+        });
+        context.addBoxCollider(frame.rect(span, [at - 0.02, at + 0.02]));
+    }
+    for (const stay of stays) stay.hangDoors();
+    numberRooms(context, rooms);
+    const { horror } = starLookOf(context);
+    if (horror)
+        stageCorridor(
+            context,
+            starRandom(context, 'horror'),
+            horror,
+            corridorOfRooms(frame, corridor, size, rooms, open),
+        );
+    else if (!manner) lineCorridor(context, rooms, frame.axis, corridor);
+};
+
+/** A corridor of doors that goes on and on. */
+const longCorridor: Archetype = {
+    zone: 'hotel',
+    label: 'Endless corridor',
+    takesStairs: false,
+    weight: 1.6,
+    build: (context) => layLongCorridor(context),
 };
 
 /** The lobby that goes on: how high it stands, which its neighbours must share, and where its columns are. */

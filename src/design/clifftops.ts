@@ -6,22 +6,35 @@ export type BrinkGuard = 'ropes' | 'railing' | 'parapet';
 
 /**
  * A cliff: the ground on its `top`, that of the shore where there is none of its own, the `rock` of its face, and its guard.
+ * What the path down it is laid with, where one winds down it, is its `way`: the convent's paving where none is named.
  * Where the sea is only glimpsed, a `wall` hides it, or a bank of the ground itself where there is none.
  */
-export type Clifftop = { top?: MaterialKey; rock: MaterialKey; guard: BrinkGuard; wall?: MaterialKey };
+export type Clifftop = {
+    top?: MaterialKey;
+    rock: MaterialKey;
+    guard: BrinkGuard;
+    wall?: MaterialKey;
+    way?: MaterialKey;
+};
 
 /** The cliffs the sea is looked down at from, on each kind of shore. */
 export const clifftops = {
     strand: { top: 'grass', rock: 'cragPale', guard: 'ropes' },
     dunes: { rock: 'canyonRock', guard: 'ropes' },
     wood: { top: 'forestFloor', rock: 'cragDark', guard: 'ropes' },
-    ice: { top: 'winterSnow', rock: 'frostRockBlack', guard: 'ropes' },
-    city: { top: 'coastAsphalt', rock: 'seaConcrete', guard: 'railing', wall: 'seaConcrete' },
-    seawall: { top: 'seaConcrete', rock: 'seaConcrete', guard: 'parapet', wall: 'seaConcrete' },
+    ice: { top: 'winterSnow', rock: 'frostRockBlack', guard: 'ropes', way: 'winterSnow' },
+    city: { top: 'coastAsphalt', rock: 'seaConcrete', guard: 'railing', wall: 'seaConcrete', way: 'coastAsphalt' },
+    seawall: {
+        top: 'seaConcrete',
+        rock: 'seaConcrete',
+        guard: 'parapet',
+        wall: 'seaConcrete',
+        way: 'coastAsphalt',
+    },
     resort: { top: 'grass', rock: 'cragPale', guard: 'railing' },
     pier: { top: 'parkGround', rock: 'cragPale', guard: 'railing', wall: 'fairBoards' },
     graves: { top: 'grass', rock: 'seaRock', guard: 'railing' },
-    black: { rock: 'hellBasalt', guard: 'ropes' },
+    black: { rock: 'hellBasalt', guard: 'ropes', way: 'gravel' },
     mudflat: { top: 'forestFloor', rock: 'cragDark', guard: 'ropes' },
 } as const satisfies Record<ShoreStyle, Clifftop>;
 

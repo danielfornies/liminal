@@ -3,6 +3,7 @@ import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { ChunkCoordinates } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { isInConvent } from './convent';
 import { worldKey } from './journey';
 import { wingCellOf } from './moods';
 import { type StandingRule, standingAt } from './wingStanding';
@@ -23,6 +24,8 @@ export const churchConfig = {
      * index. The third, 2, is dealt no longer: rooms visited before the church had kinds still wear it.
      */
     finishes: { ruined: [3], gothic: [0, 1], basilica: [4, 5] },
+    /** The finish of the friars' church on the cliff, which is of none of these kinds (`convent.ts`). */
+    convent: 6,
     /** The least a wing's standing, from -1 to 1, may be for each kind after the first. */
     from: { gothic: -0.17, basilica: 0.1 },
     swell: { chunks: 8, share: 0.7 },
@@ -43,6 +46,7 @@ export const churchConfig = {
                 fallenCrypt: 1,
                 drownedNave: 0.8,
                 crypt: 0.4,
+                friarsChapel: 0,
                 basilicaNave: 0,
                 domedCrossing: 0,
                 frescoGallery: 0,
@@ -82,6 +86,7 @@ export const churchConfig = {
     },
 } as const satisfies StandingRule & {
     finishes: Record<ChurchKind, readonly number[]>;
+    convent: number;
     from: Record<Exclude<ChurchKind, 'ruined'>, number>;
     moods: Partial<Record<ChurchKind, Partial<Record<Mood, number>>>>;
     rooms: Record<ChurchKind, { others: number; named: RoomOdds }>;
@@ -118,7 +123,9 @@ const dealtFinish = (seed: number, coordinates: ChunkCoordinates, kind: ChurchKi
 
 /** The finish a wing of the church is done out in. */
 export const churchFinishAt = (seed: number, coordinates: ChunkCoordinates): number =>
-    dealtFinish(seed, coordinates, wingChurch(seed, coordinates));
+    isInConvent(seed, coordinates, 'cathedral')
+        ? churchConfig.convent
+        : dealtFinish(seed, coordinates, wingChurch(seed, coordinates));
 
 /** How many times as likely a room is in a wing of `kind` as in the cathedral at large. */
 const leanOf = (kind: ChurchKind, room: ArchetypeId): number => {
@@ -136,6 +143,8 @@ export const churchFinishFor = (
     room: ArchetypeId,
     finish: number,
 ): number => {
+    // Wherever a door opens on the friars' church, it is as white as on the cliff.
+    if (room === 'friarsChapel') return churchConfig.convent;
     if (leanOf(churchKindOf(finish), room) > 0) return finish;
 
     const home = churchKinds.reduce((best, kind) => (leanOf(kind, room) > leanOf(best, room) ? kind : best));
@@ -144,12 +153,17 @@ export const churchFinishFor = (
 
 /** The odds of each mood in the wing of the church a chunk lies in, or undefined where they are the cathedral's own. */
 export const churchMoods = (seed: number, coordinates: ChunkCoordinates): Partial<Record<Mood, number>> | undefined => {
+    if (isInConvent(seed, coordinates, 'cathedral')) return { serene: 3, solitary: 2, dreamy: 1.5, hopeful: 1 };
+
     const { moods }: { moods: Partial<Record<ChurchKind, Partial<Record<Mood, number>>>> } = churchConfig;
     return moods[wingChurch(seed, coordinates)];
 };
 
 /** `odds` of each room of the church, leaned as what has become of the wing a chunk lies in leans them. */
 export const churchRooms = (seed: number, coordinates: ChunkCoordinates, odds: RoomOdds): RoomOdds => {
+    // The convent has a church of its own (`convent.ts`), whatever has become of the wing it lies in.
+    if (isInConvent(seed, coordinates, 'cathedral')) return odds;
+
     const kind = wingChurch(seed, coordinates);
     return Object.fromEntries(typedEntries(odds).map(([id, weight = 0]) => [id, weight * leanOf(kind, id)]));
 };

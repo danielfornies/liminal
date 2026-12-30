@@ -763,6 +763,8 @@ Open land of a zone with `form.border` has no walls toward a neighbour under the
 drystone wall and a hedge, low enough to look over. A `flowerbank` is a long round bank of turf, thick with the flower of its field.
 `railings` are spear-tipped bars on a low coped wall, seen through into the mist. A `cliff` draws nothing: the canyon's rooms fill
 their own edges with rock, so between two of them only the collider stands, and the rock runs on.
+A `terraceRail` is a zigzag iron railing at the edge of a terrace, and stands only where `endsInRail` (`design/cliffs.ts`) says so: crags close
+the other edges.
 `slagbank` is a low bank of slag round the open yards of the works, and `mire` a bank of mud with roots out of it. **Such a bank is
 the ground itself** (`bankLift` in `design/groundBanks.ts`), never a thing two chunks each draw half of: one slope for both
 chunks beside it, for their stand-ins and for the feet on it, slumping where a way goes through. Only before land that is no

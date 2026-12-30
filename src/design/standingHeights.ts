@@ -31,6 +31,7 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
     // spa
     tiledWave: 8,
     balconyBaths: 13.5,
+    undercroftBaths: 5.8,
     // service
     laundry: 4.8,
     changingHall: 8.6,
@@ -58,6 +59,8 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
     moveOut: 9.4,
     mailroom: 4.6,
     // hotel
+    conventHall: 7.8,
+    friarsCorridor: 4.1,
     penthouse: 6.2,
     wellOfDoors: 25,
     diningRoom: 4.8,

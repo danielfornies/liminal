@@ -1,4 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { drawZigzagRail } from '../../construction/elements/landBorders';
+import { addTerraceBench, addWhiteColumn } from '../../construction/props/conventProps';
 import { addParkBench } from '../../construction/props/outdoorProps';
 import { soilAt } from '../../construction/terrain';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
@@ -7,8 +9,10 @@ import { valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type BrinkGuard, type Clifftop, clifftops } from '../clifftops';
-import { bankWhole, cliffFoot, coastConfig, guardOut } from '../coastLand';
+import { alongShore, bankWhole, cliffFoot, coastConfig, guardOut } from '../coastLand';
 import type { Archetype } from './archetype';
+import { colonnade, plantScrub, plantTerrace, roofColonnade } from './cliffKit';
+import { layEarth } from './recipes';
 import { shoreOfRoom } from './seaGround';
 import { headingOut, middleOfRun, middleRun, type Run, shoreLine } from './shoreLines';
 
@@ -18,7 +22,11 @@ const guard = { height: 1.08, wall: 0.36 } as const;
 /** Metres between two posts, along whichever axis the brink mostly runs. */
 const apart = 2;
 
-const upright = (context: ChunkContext, [x, z]: Vec2, up: number): Vec3 => [x, context.groundHeight([x, z]) + up, z];
+export const upright = (context: ChunkContext, [x, z]: Vec2, up: number): Vec3 => [
+    x,
+    context.groundHeight([x, z]) + up,
+    z,
+];
 
 /** How far a point of the line is from the post before it to the next, from 0 to 1. */
 const pastPost = (context: ChunkContext, at: Vec2): number => {
@@ -28,10 +36,10 @@ const pastPost = (context: ChunkContext, at: Vec2): number => {
     return Math.max(0, past);
 };
 
-const hasPost = (context: ChunkContext, at: Vec2): boolean => pastPost(context, at) < 1e-4;
+export const hasPost = (context: ChunkContext, at: Vec2): boolean => pastPost(context, at) < 1e-4;
 
 /** One metre or so of the guard, from one end of a run of its line to the other. */
-const drawGuard: Record<BrinkGuard, (context: ChunkContext, run: Run) => void> = {
+export const drawGuard: Record<BrinkGuard, (context: ChunkContext, run: Run) => void> = {
     ropes: (context, { from, to }) => {
         const { mesh } = context;
         for (const at of [from, to])
@@ -109,7 +117,7 @@ const raiseWall = (
 };
 
 /** Lets nobody past a run of the line, and nothing be set down on it. */
-const stopAt = (context: ChunkContext, { from, to }: Run, radius: number): void => {
+export const stopAt = (context: ChunkContext, { from, to }: Run, radius: number): void => {
     context.addSegmentCollider(from, to, radius);
     for (const at of [0.25, 0.75])
         context.placement.reserve(rectAround([lerp(from[0], to[0], at), lerp(from[1], to[1], at)], 0.4));
@@ -171,11 +179,11 @@ const rockShares = (context: ChunkContext, at: Vec2, share: number): Partial<Rec
 /** How far out from the waterline the middle of a face runs. */
 const faceMiddle = -coastConfig.beach - coastConfig.cliff.face / 2;
 
-/** Where the rock of a face lies by a point of its line, `share` of the way up it, and which way it faces there. */
-const rockAt = (context: ChunkContext) => {
+/** Where the rock of a cliff lies. */
+const rockAt = (context: ChunkContext): RockFace => {
     const { origin, info } = context;
     const { cliff } = coastConfig;
-    const point = (at: Vec2, share: number): Vec3 => {
+    return (at, share) => {
         const heading = headingOut(context, at);
         const [ox, oz] = [Math.sin(heading), Math.cos(heading)];
         const under = (out: number) => context.groundHeight([at[0] + ox * out, at[1] + oz * out]);
@@ -192,36 +200,46 @@ const rockAt = (context: ChunkContext) => {
         const out = ground + lerp(-0.5, face.clear + ledges, smoothstep(1, 0.88, share));
         return [at[0] + ox * out, y, at[1] + oz * out];
     };
-    const facing = (at: Vec2, share: number): Vec3 => {
-        const heading = headingOut(context, at);
-        const along: Vec2 = [Math.cos(heading) * 0.4, -Math.sin(heading) * 0.4];
-        const [a, b] = [-1, 1].map((way) => point([at[0] + along[0] * way, at[1] + along[1] * way], share));
-        const [low, high] = [clamp(share - 0.05, 0, 1), clamp(share + 0.05, 0, 1)].map((each) => point(at, each));
-        const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-        const [vx, vy, vz] = [high[0] - low[0], high[1] - low[1], high[2] - low[2]];
-        const normal: Vec3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-        const outward = normal[0] * Math.sin(heading) + normal[2] * Math.cos(heading) < 0 ? -1 : 1;
-        const length = (Math.hypot(...normal) || 1) * outward;
-        return [normal[0] / length, normal[1] / length, normal[2] / length];
-    };
-    return { point, facing };
 };
 
-/** Rock in ledges and hollows over the steep ground, that every room draws its own stretch of. */
-const drawFace = (context: ChunkContext, own: MaterialKey): void => {
+/** A face of rock as a point of it `share` of the way up over a point `at` of its line, and the way it faces there. */
+export type RockFace = (at: Vec2, share: number) => Vec3;
+
+/** Which way a face of rock faces at a point of it. */
+const facingOf = (context: ChunkContext, point: RockFace, at: Vec2, share: number): Vec3 => {
+    const heading = headingOut(context, at);
+    const along: Vec2 = [Math.cos(heading) * 0.4, -Math.sin(heading) * 0.4];
+    const [a, b] = [-1, 1].map((way) => point([at[0] + along[0] * way, at[1] + along[1] * way], share));
+    const [low, high] = [clamp(share - 0.05, 0, 1), clamp(share + 0.05, 0, 1)].map((each) => point(at, each));
+    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [vx, vy, vz] = [high[0] - low[0], high[1] - low[1], high[2] - low[2]];
+    const normal: Vec3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const outward = normal[0] * Math.sin(heading) + normal[2] * Math.cos(heading) < 0 ? -1 : 1;
+    const length = (Math.hypot(...normal) || 1) * outward;
+    return [normal[0] / length, normal[1] / length, normal[2] / length];
+};
+
+/**
+ * Rock in ledges and hollows over steep ground, along `line` and in so many `rows` from its foot to its top: of the shores'
+ * own rocks as they run into one another, or of `own` where none of them lies there.
+ */
+export const drawRock = (
+    context: ChunkContext,
+    line: readonly Run[],
+    { point, rows, own }: { point: RockFace; rows: number; own: MaterialKey },
+): void => {
     const { mesh, origin, info } = context;
-    const { point, facing } = rockAt(context);
     const laidOn = (rock: MaterialKey, [x, y, z]: Vec3, way: number): Vec2 => {
         const [repeatU, repeatV] = repeatMetersOf(rock);
         const [wx, wz, up] = [x + origin[0], z + origin[1], y + info.elevation];
         const bent = valueNoise((wx + wz) / 5, up / 4, 6124) * 1.4;
         return [(wx * Math.cos(way) - wz * Math.sin(way) + bent) / repeatU, (up + bent * 0.8) / repeatV];
     };
-    for (const { from, to } of shoreLine(context, faceMiddle)) {
+    for (const { from, to } of line) {
         // Laid flat along the face, by whichever of eight ways it runs there.
         const way = (Math.round(headingOut(context, middleOfRun({ from, to })) / (Math.PI / 4)) * Math.PI) / 4;
-        for (let row = 0; row < face.rows; row++) {
-            const [low, high] = [row / face.rows, (row + 1) / face.rows];
+        for (let row = 0; row < rows; row++) {
+            const [low, high] = [row / rows, (row + 1) / rows];
             const stands: [Vec2, number][] = [
                 [from, low],
                 [to, low],
@@ -229,7 +247,7 @@ const drawFace = (context: ChunkContext, own: MaterialKey): void => {
                 [from, high],
             ];
             const [a, b, c, d] = stands.map(([at, share]) => point(at, share));
-            const [na, nb, nc, nd] = stands.map(([at, share]) => facing(at, share));
+            const [na, nb, nc, nd] = stands.map(([at, share]) => facingOf(context, point, at, share));
             const shares = stands.map(([at, share]) => rockShares(context, at, share));
             const present = rocks.filter((rock) => shares.some((share) => share[rock]));
             for (const [index, rock] of (present.length ? present : [own]).entries()) {
@@ -247,6 +265,10 @@ const drawFace = (context: ChunkContext, own: MaterialKey): void => {
         }
     }
 };
+
+/** The rock of a cliff, that every room draws its own stretch of. */
+const drawFace = (context: ChunkContext, own: MaterialKey): void =>
+    drawRock(context, shoreLine(context, faceMiddle), { point: rockAt(context), rows: face.rows, own });
 
 /** A bench at the brink, its back to the land. */
 const seatAtBrink = (context: ChunkContext, run: Run): void => {
@@ -312,4 +334,120 @@ const seaBank: Archetype = {
     },
 };
 
+/** The colonnade at the brink, in metres: from one of its columns to the next along the shore, and how deep it is. */
+const brinkWalk = { pitch: 2.7, deep: 3.3 } as const;
+
+/** How far along the shore a point of the room lies, as the whole coast is measured. */
+export const alongOf = ({ origin, info }: ChunkContext, [x, z]: Vec2): number =>
+    alongShore([x + origin[0], z + origin[1]], info.ground?.coast?.outward ?? [0, 1]);
+
+/** Where a line along the shore passes each multiple of `pitch`, and where it crosses the room's own border. */
+export const postsAlong = (
+    context: ChunkContext,
+    line: readonly Run[],
+    pitch: number,
+): { at: Vec2; isPost: boolean }[] => {
+    const { size } = context;
+    const along = (at: Vec2) => alongOf(context, at);
+    const isAtBorder = ([x, z]: Vec2) => Math.min(x, z, size - x, size - z) < 1e-6;
+    const found = line.flatMap(({ from, to }) => {
+        const [a, b] = [along(from), along(to)];
+        const [low, high] = [Math.min(a, b), Math.max(a, b)];
+        const posts: { at: Vec2; isPost: boolean }[] = [from, to]
+            .filter(isAtBorder)
+            .map((at) => ({ at, isPost: false }));
+        for (let post = Math.ceil(low / pitch); post * pitch < high; post++) {
+            const t = (post * pitch - a) / (b - a || 1);
+            posts.push({ at: [lerp(from[0], to[0], t), lerp(from[1], to[1], t)], isPost: true });
+        }
+        return posts;
+    });
+    return found.sort((a, b) => along(a.at) - along(b.at));
+};
+
+/** The convent's railing over the ground from one end of a run of a line to the other. */
+export const railAlong = (context: ChunkContext, { from, to }: Run): void => {
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (long < 0.05) return;
+
+    const at = (along: number): Vec2 => [lerp(from[0], to[0], along / long), lerp(from[1], to[1], along / long)];
+    drawZigzagRail(context, (along, up) => upright(context, at(along), up), [0, long]);
+};
+
+/**
+ * White columns along a brink and a second row behind them, a roof of leaves from one to the other, and benches between the
+ * columns that look out, but for where there `isWay` through to what lies under it.
+ */
+export const raiseColonnade = (
+    context: ChunkContext,
+    line: readonly Run[],
+    isWay: (at: Vec2) => boolean = () => false,
+): void => {
+    const { random, size } = context;
+    const inland = ([x, z]: Vec2, by: number): Vec2 => {
+        const heading = headingOut(context, [x, z]);
+        return [x - Math.sin(heading) * by, z - Math.cos(heading) * by];
+    };
+    const isInside = ([x, z]: Vec2) => x > -0.3 && z > -0.3 && x < size + 0.3 && z < size + 0.3;
+    const pairs = postsAlong(context, line, brinkWalk.pitch).map(({ at, isPost }) => {
+        // The outer row stands just inside the railing, which runs on past it unbroken.
+        return { pair: [inland(at, 0.36), inland(at, brinkWalk.deep)] as const, isPost };
+    });
+    const middles = pairs.map(({ pair: [at] }) => inland(at, brinkWalk.deep / 2));
+    layEarth(context, 'conventPaving', middles, brinkWalk.deep / 2 + 0.3);
+    for (const at of middles) context.keptClear.push(rectAround(at, 1.4));
+    for (const { pair, isPost } of pairs)
+        if (isPost)
+            for (const at of pair) {
+                if (!isInside(at)) continue;
+
+                addWhiteColumn(context, at, colonnade.height);
+                context.placement.reserve(rectAround(at, 0.4));
+            }
+    roofColonnade(
+        context,
+        pairs.map(({ pair }) => pair),
+    );
+    for (let bay = 0; bay + 1 < pairs.length; bay += 2) {
+        const [a, b] = [pairs[bay].pair[0], pairs[bay + 1].pair[0]];
+        if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 2) continue;
+
+        const at = inland([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 1.15);
+        if (isWay(at) || !context.placement.claim(rectAround(at, 0.8))) continue;
+
+        const pose = { yaw: headingOut(context, at) };
+        addTerraceBench(context, { position: at, turns: 0, decay: 'whole', pose }, random.pick([1.5, 1.7]));
+    }
+};
+
+/** The colonnade of the convent where it comes out at the very edge, with a railing, and the sea a long way down. */
+const cliffColonnade: Archetype = {
+    zone: 'sea',
+    label: 'The colonnade over the sea',
+    weight: 2.4,
+    relief: 0.2,
+    offshore: { deep: [-1e6, 2] },
+    shores: ['resort'],
+    landsEnd: 'cliff',
+    build: (context) => {
+        const { rock }: Clifftop = clifftops[shoreOfRoom(context)];
+        const line = shoreLine(context, guardOut('cliff'));
+        drawFace(context, rock);
+        for (const run of line) {
+            railAlong(context, run);
+            stopAt(context, run, 0.08);
+        }
+        raiseColonnade(context, line);
+        const seen = middleRun(context, line);
+        if (seen) {
+            const heading = headingOut(context, middleOfRun(seen));
+            const [x, z] = middleOfRun(seen);
+            context.addSight([x + Math.sin(heading) * 2, z + Math.cos(heading) * 2], 3, 'wondrous');
+        }
+        plantTerrace(context, 3, { cypress: 1, agave: 2, lemon: 2 });
+        plantScrub(context, 14);
+    },
+};
+
 export const seaCliffArchetypes = { seaBank, seaCliff };
+export const cliffColonnadeArchetypes = { cliffColonnade };

@@ -3,6 +3,7 @@ import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { ChunkCoordinates } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { isInConvent } from './convent';
 import { worldKey } from './journey';
 import { wingCellOf } from './moods';
 import { type StandingRule, standingAt } from './wingStanding';
@@ -79,6 +80,9 @@ const counted = new Map<string, HotelStars>();
 
 /** The stars of the wing of a hotel a chunk lies in. */
 export const wingStars = (seed: number, coordinates: ChunkCoordinates): HotelStars => {
+    // The convent on the cliff is as good as they come.
+    if (isInConvent(seed, coordinates, 'hotel')) return 5;
+
     const { cell, point } = wingCellOf(seed, coordinates);
     const key = `${worldKey(seed)},${cell.x},${cell.z}`;
     const known = counted.get(key);

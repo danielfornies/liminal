@@ -57,7 +57,7 @@ export const regionConfig = {
     families: {
         baths: {
             weight: 2,
-            zones: { spa: 3, nightPools: 2, sauna: 1, poolrooms: 1.2 },
+            zones: { spa: 3, nightPools: 2, sauna: 1, poolrooms: 1.2, cliffTerraces: 0.8 },
             pockets: { sauna: 2, nightPools: 1, poolrooms: 1.5 },
         },
         work: {
@@ -67,7 +67,7 @@ export const regionConfig = {
         },
         grand: {
             weight: 2.5,
-            zones: { hotel: 3, palace: 2, arcade: 1.2, amberHalls: 1.8 },
+            zones: { hotel: 3, palace: 2, arcade: 1.2, amberHalls: 1.8, cliffTerraces: 1.5 },
             pockets: { palace: 1, spa: 1, amberHalls: 0.8, gallery: 0.6, poolrooms: 0.5 },
         },
         raw: {
@@ -99,7 +99,7 @@ export const regionConfig = {
         land: {
             weight: 1.9,
             zones: { field: 1.6, downs: 1.8, cornfield: 1.2, backyards: 1.2, desert: 1.4, forest: 2, canyon: 1.1 },
-            pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5, winter: 0.5, swamp: 0.7, houses: 0 },
+            pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5, winter: 0.5, swamp: 0.7, houses: 0, cliffTerraces: 0 },
         },
         megastructure: {
             weight: 1.6,
@@ -187,7 +187,7 @@ export const regionConfig = {
         /** A gothic cathedral, the catacombs under it and the graves round it, kin to the palace. */
         sacred: {
             weight: 1.6,
-            zones: { cathedral: 3, cemetery: 1.6, catacombs: 1.4, palace: 0.4 },
+            zones: { cathedral: 3, cemetery: 1.6, catacombs: 1.4, palace: 0.4, cliffTerraces: 1 },
             pockets: { catacombs: 1.2, celestial: 0.6, cemetery: 0.8, poolrooms: 0.3, swamp: 0.5 },
         },
         /**
@@ -323,6 +323,10 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'canyon|forest': { wide: 0.45, open: 0.15, wall: 0.4 },
     'canyon|cave': { wide: 0.55, door: 0.25, wall: 0.2 },
     'cave|nightPools': { wide: 0.45, door: 0.35, wall: 0.2 },
+    // What stands in the convent on the cliff has ways of its own (`precincts.convent`).
+    'cliffTerraces|palace': { door: 0.5, wide: 0.3, wall: 0.2 },
+    'cemetery|cliffTerraces': { open: 0.6, wide: 0.3, wall: 0.1 },
+    'backyards|cliffTerraces': { open: 0.4, wide: 0.45, wall: 0.15 },
     'cathedral|cemetery': { door: 0.7, wide: 0.1, wall: 0.2 },
     'catacombs|cathedral': { door: 0.75, wall: 0.25 },
     'catacombs|cemetery': { door: 0.6, wall: 0.4 },

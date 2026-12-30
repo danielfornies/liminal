@@ -332,6 +332,8 @@ const shoreConfig = {
     ownRooms: 3,
     /** The most the two ends of a doorway in the deep differ in how deep they lie, in metres. */
     asDeep: 5,
+    /** How far out from the waterline the middle of a room lies at the most that has any of a cliff's foot in it, in metres. */
+    foot: 8.5,
     /** No room of the band leads down to the shore this close to a spur of rock across it, in metres along it. */
     offSpur: 17,
     /** Two rooms with their front on the sea never lie this many chunks apart or fewer. */
@@ -2697,10 +2699,9 @@ export class WorldLayout {
             const { journey } = this;
             if (archetype && archetypes[archetype].zone === 'sea') {
                 const [from, to] = archetypes[archetype].offshore?.[this.seaProfile] ?? [0, 0];
-                this.laidCoast =
-                    this.previewedEnd === 'beach'
-                        ? previewCoast((from + to) / 2)
-                        : previewCoast(guardOut(this.previewedEnd), this.previewedEnd);
+                const end = this.previewedEnd;
+                if (end === 'beach') this.laidCoast = previewCoast((from + to) / 2);
+                else this.laidCoast = previewCoast(end === 'winding' ? undefined : guardOut(end), end);
             } else if (this.previewsSeafront) this.laidCoast = previewSeafront();
             else if (!archetype && zone === 'sea') this.laidCoast = previewCoast();
             else this.laidCoast = journey?.bays ? layCoast(this.seed, journey, journey.bays) : null;
@@ -3367,6 +3368,8 @@ export class WorldLayout {
                 const { offshore, shores, landsEnd = end }: Archetype = archetypes[id];
                 const within = offshore?.[this.seaProfile];
                 if (!within || out < within[0] || out >= within[1] || landsEnd !== end) return [];
+                // The rock that a path winds down stands in the water, and no other room draws its foot.
+                if (end === 'winding' && out < shoreConfig.foot && !archetypes[id].landsEnd) return [];
                 if ((isLandlocked || end !== 'beach') && id === 'seaHatch') return [];
                 if (hasLamps && !plainSea.includes(id)) return [];
                 if (!shores) return [[id, weight ?? 0]];

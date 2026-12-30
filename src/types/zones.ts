@@ -280,12 +280,14 @@ export type ZoneForm = {
 /**
  * What stands along a closed edge of open land in place of a wall, toward a neighbour under the sky: a grassy
  * bank with a drystone wall and a hedge along it, a stand of corn, a long bank grown over with
- * flowers, iron railings on a low wall, a bank of mud and roots, or one of slag round the open yards of the works
- * (`design/groundBanks.ts`). `cliff` stands only between
+ * flowers, iron railings on a low wall, a bank of mud and roots, one of slag round the open yards of the works
+ * (`design/groundBanks.ts`), or a railing between white posts, low enough to lean on, where a terrace ends
+ * (`design/cliffs.ts` says where that is, and where the cliff itself stands instead). `cliff` stands only between
  * two rooms of the one zone, where the rock both are cut from runs on across the edge, so nothing is built there at all
  * (`construction/elements/landBorders.ts`).
  */
-export type LandBorder = 'hedgebank' | 'corn' | 'flowerbank' | 'railings' | 'cliff' | 'mire' | 'slagbank';
+export type LandBorder =
+    'hedgebank' | 'corn' | 'flowerbank' | 'railings' | 'cliff' | 'mire' | 'slagbank' | 'terraceRail';
 
 /** What land a wall is of, where it is the land itself (`construction/landCrest.ts`). */
 export type LandWall = 'rock' | 'earth' | 'hedge';

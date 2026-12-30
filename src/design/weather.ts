@@ -384,6 +384,8 @@ export const weatherConfig = {
             drizzle: 0.5,
             thunderhead: 1,
         },
+        // Winter sun on the south side of a cliff, and now and then the sea's own weather.
+        cliffTerraces: { clear: 7, overcast: 1, fog: 0.8, gale: 0.7, drizzle: 0.5, distantStorm: 0.6 },
         backyards: {
             clear: 2,
             overcast: 4,
@@ -546,6 +548,7 @@ export const weatherConfig = {
         // The first sight of the sea is what anyone comes out there for: whatever hides it lifts.
         seaBank: { fog: 0.02, mist: 0.3 },
         seaCliff: { fog: 0.02, mist: 0.3 },
+        windingCliff: { fog: 0.02, mist: 0.3 },
     } satisfies Partial<Record<ArchetypeId, WeatherOdds>> as Partial<Record<ArchetypeId, WeatherOdds>>,
     /** The places under glass, and the open place each has the weather of: it is seen through the panes all the way. */
     underGlass: { winterGarden: 'japaneseGarden' } satisfies Partial<Record<ZoneId, ZoneId>> as Partial<

@@ -3,6 +3,7 @@ import type { ZoneDefinition } from '../../types/zones';
 import { artZones } from './art';
 import { bathZones } from './baths';
 import { cityZones } from './city';
+import { cliffZones } from './cliffs';
 import { countrysideZones } from './countryside';
 import { courtZones } from './courts';
 import { fairZones } from './fairs';
@@ -34,6 +35,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...cityZones,
     ...outdoorZones,
     ...countrysideZones,
+    ...cliffZones,
     ...courtZones,
     ...megastructureZones,
     ...mainframeZones,

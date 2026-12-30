@@ -324,6 +324,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - Beside a crossing a lift of the metro may come up in a hut (`railwayLiftHead`), never on a stretch no crossing leads to.
   - Where the hill rises a level, the **climbing street** goes up it in one steep ramp, the walls stepping up beside it. It is
     laid by name, and falls back on the terraces wherever more than its own next stretch lies higher.
+- **The convent on the cliff** (zone `cliffTerraces`, `cliffTerraces.ts`, `cliffKit.ts`, `conventRooms.ts`, props in `conventProps.ts`,
+  a pocket of the `grand`, the `baths` and the `sacred`): the terraces of an old house of friars that is a hotel now, at noon, over
+  the sea. **It is what a grand hotel, the baths, a church and a ruin have in common**, so each of them goes in and out of it.
+  - Outdoors are a colonnade of fat white columns under leaves and lemons, with benches between them; a path that winds up a crag
+    between pole rails; terraces of lemon trees and beds of wattle; a deck roofed in split cane round a painted table; a cloister
+    with no roof, its net of stone against the sky; a hot pool before a ruined arcade; and a chapel by the way.
+  - Ways are laid by `layTerracePath` and `layTerraceWays`: pale paving, a brick nose at each long step. Where two terraces meet
+    and no way goes through, there is a crag, or a zigzag railing with the drop behind it (`endsInRail` in `design/cliffs.ts`).
+  - Indoors are the hall of white vaults with lanterns at four heights (`conventHall`), the friars' corridor
+    (`friarsCorridor`), the baths in the undercroft (`undercroftBaths`) and the friars' church (`friarsChapel`). They come up now
+    and then in any hotel, baths or cathedral, and nearly always in the convent's own wings (`design/convent.ts`).
+  - The cloister (`conventCloister`) is a court for a hotel, the baths or a cathedral, under pointed arches that cross each other
+    (`addInterlacedArcade`), and a room of the convent by itself.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
@@ -1066,6 +1079,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   Four chunks make one court, each building a quarter turned to the middle (`courtOf` in `courtKit.ts`), and the
   building's own windows look down on it from all sides (`elements/courtFacades.ts`). **One thing to a court, and nothing
   else in it**. `courtOf` on an archetype names the buildings it may stand in:
+  - the convent's cloister, for a hotel, the baths or a cathedral: a Christmas fir among cyclamen, or rocking chairs round a fire;
   - a school's playground under one hopscotch that winds in from the walls to a ball in the middle;
   - a hotel's four pools; a palace's parterre, each quarter the mirror of the next; a lawn between offices, a desk on it;
   - a gallery's raked gravel between blank walls, for one huge work; a cathedral's cloister, a walk under arches round a
@@ -1093,6 +1107,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a beach with what the tide left on it; the shallows, rocks standing out of the water;
   - where the land breaks off instead (`landsEnd`), the clifftop with its railing, or the bank or wall that hides all but
     a strip of the water (`seaCliff.ts`);
+  - where the land stands highest, the cliff that a path winds down (`seaWinding.ts`, its shape in `design/windingWay.ts`): a bench
+    at every turn with the water under it, and steps between them. On a resort's shore the hotel is built against the rock:
+    white houses stand at the turns, one over another, bougainvillea hangs down the face and the convent's colonnade
+    (`raiseColonnade`) runs along the brink;
   - where a beach is cut off, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are
@@ -1255,7 +1273,10 @@ chamber with day falling into it (`piledBlocks`).
   chunk, so that a run of them (`../AGENTS.md` § The stars of a hotel) goes on out of sight. Its ceiling stands at one height
   everywhere, and must.
 - **Endless corridor** (`hotelWays.ts`): a door every few steps, nearly all of them locked, down the middle of the chunk and
-  through into the next.
+  through into the next. `layLongCorridor` lays it, and a `CorridorManner` makes it another corridor on the same line.
+- **The friars' corridor** (`friarsCorridor`, `conventRooms.ts`): the same under a barrel vault of plaster thrown on by hand. Sisal
+  over tiles waxed nearly black, lamps all down one wall, black benches with red cushions down the other. It joins the corridors of
+  any hotel (`design/hotelRuns.ts`), so a carpeted one may turn into it at a door.
 - **Floors round a stair** (`hotelFloors.ts`): two to four storeys of the same corridor over the ground floor, round the same locked rooms, and
   a stair doubling back up the middle of them. It climbs as well: a door to a higher neighbour opens on the storey that
   stands level with it. Where a way in stands off its storeys, it is a stair hall instead.

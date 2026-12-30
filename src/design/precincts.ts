@@ -4,6 +4,7 @@ import { patchBesidePlazas } from './blockPlan';
 import { buildingAt, cityGridConfig } from './cityGrid';
 import {
     type JourneyEdition,
+    laysCliffs,
     laysCourts,
     laysFactories,
     laysFairHalls,
@@ -188,6 +189,23 @@ const openWorks = {
 } as const satisfies Record<string, Precincts>;
 
 export const precincts = {
+    /** The convent on the cliffs, in its terraces: a wing of the hotel, the baths under it or its church, gone into and out of again. */
+    convent: {
+        blocks: { cliffTerraces: { hotel: 1.3, spa: 1.1, cathedral: 0.9 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.8,
+            shapes: { square: 1.4, wide: 1, deep: 1 },
+            streams: { row: 'conventRow', block: 'conventBlock', shape: 'conventShape' },
+        },
+        stream: 'conventKind',
+        // It is gone in and out of all day, by a door or an arch with nothing in it. The church keeps its door shut to the sun.
+        ways: { door: 0.42, wide: 0.42, wall: 0.16 },
+        waysInto: { cathedral: { door: 0.62, wide: 0.2, wall: 0.18 } },
+        from: 3,
+        laidBy: laysCliffs,
+    },
     /** The halls standing in the fairs: off the midway under a roof, and out on the far side. */
     fairs: {
         blocks: {

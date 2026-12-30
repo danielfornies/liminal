@@ -611,6 +611,7 @@ const mostDressed = 0.8;
 const beastOdds: Partial<Record<ZoneId, number>> = {
     forest: 0.3,
     meadow: 0.2,
+    cliffTerraces: 0.16,
     field: 0.1,
     cornfield: 0.06,
     backyards: 0.04,

@@ -601,6 +601,7 @@ const arrows: Partial<Record<ZoneId, ArrowLook>> = {
     field: { paint: 'white', size: 0.5 },
     downs: { paint: 'white', size: 0.5 },
     cornfield: { paint: 'white', size: 0.5 },
+    cliffTerraces: { paint: 'white', plate: 'teak', size: 0.34 },
     backyards: { paint: 'white', size: 0.5 },
     megastructure: { paint: 'orange', size: 1.6 },
     mainframe: { paint: 'white', plate: 'serverBlack', size: 0.5 },

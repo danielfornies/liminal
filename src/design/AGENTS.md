@@ -31,6 +31,8 @@ the save, physics, doors and unease.
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `clifftops.ts` | What stands at the top of a cliff over the sea on each shore: its rock, its railing, and the wall or bank before it |
+| `windingWay.ts` | The path that winds down a high cliff over the sea, as the shape of the ground itself |
+| `cliffs.ts`, `convent.ts` | The convent on the cliff: which edges of its terraces are a railing and which living rock, and what is kept in its house |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -268,6 +270,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **halls of the mainframe that run on**, from the thirty-sixth edition (`longAisles.ts`): its floors are then seven rooms
     wide (`wingIn` in `elevation.ts`), and two in five of them are one hall, with nothing between its rooms and every row in line with
     the next room's. A tower or a chasm stands open in the midst of one now and then.
+  - **a convent on the cliffs**, from the forty-first edition (`cliffs`): terraces over the sea between the hotels, the baths and the
+    church. It is three times as likely beside a bay (`seasideThemes` in `journey.ts`). Blocks of hotel, baths and church stand in it
+    (`convent` in `precincts.ts`), and are the convent's own wings: `convent.ts` says which rooms they keep, `hotelStars.ts` gives
+    them five stars and `churchWings.ts` whitewashes its church. Its odds are filtered out of older worlds (`laidIn`).
   - **a railway through the estate on the hill**, from the thirty-ninth edition (`railways`, `isRailwayRow` in `hillEstate.ts`), in
     place of a row of its houses;
   - **the metro under the city**, from the thirty-eighth edition (`metro`, `metroLines.ts`): a district of the night streets and
@@ -491,6 +497,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     surf over it. About every 21 m is a gap a few metres wide with a strip of far water in it (`bankWhole`). No room there
     has its front on the sea, which would give it away.
   - The second is a **clifftop**: the whole sea from 17 m above it, behind a rope or a railing, and no way down.
+  - **From edition 41 on that cliff is wound down** (`winding`, `windingWay.ts`), and so is one more past the cove. It stands
+    25 m over the water, and the ground of its face is four legs of a path laid back and forth under each other, level at
+    every turn. The turns are shared all along the shore, so whoever goes down by one way may come up by another. The last
+    leg ends 5.6 m over the sea, behind a rail that is whole: this too is a sight of the sea, not a way into it.
   - From the third on, the shore can be walked, and from edition 30 on (`encloses`) some of it shuts the walk in. The third
     is a **cove**: a short beach between two headlands with one way down, which is the way back up. The plan picks it where
     the walk meets the beach (`WorldLayout.wayDownTo`) and the save keeps it (`waysDown`).
@@ -514,7 +524,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     these cliffs. The guard at the brink stops them (`guardOut`), and `clifftop.test.ts` checks that nobody gets past it.
   - The first two bays come sooner and are shorter than the rest, so the first beach lies no further into the dream than it
     did. The headlands reach less far out (`reach`), so from above they have tips with open sea past them.
-  - `?archetype=seaBank` and `?archetype=seaCliff` with `?zone=sea` show each. `archetypes/seaCliff.ts` builds both. A spur stands only
+  - `?archetype=seaBank`, `?archetype=seaCliff` and `?archetype=windingCliff` with `?zone=sea` show each. `archetypes/seaCliff.ts` builds the first two, `archetypes/seaWinding.ts` the third. A spur stands only
     in a walk: `?dream=drift&seed=6&view=-40,-2152,-172,-4` looks at one.
 - **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
   from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.

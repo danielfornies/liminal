@@ -330,6 +330,11 @@ export const sampleConfig = {
             },
             // The building goes on round it, behind its windows.
             courtyard: { beds: { birds: 0.3 }, calls: { slam: 1, bell: 0.6, crow: 0.6 }, callsPerMinute: 0.5 },
+            cliffTerraces: {
+                beds: { birds: 0.9, insects: 0.25 },
+                calls: { bell: 2.2, chime: 0.6, dog: 0.4 },
+                callsPerMinute: 0.6,
+            },
             backyards: {
                 beds: { birds: 0.8, insects: 0.2 },
                 calls: { dog: 2, bell: 0.5, train: 1, crow: 0.6 },

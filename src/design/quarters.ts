@@ -3,6 +3,7 @@ import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { conventOdds } from './convent';
 import { desertlandConfig, desertRoomAt } from './desertland';
 import { estateOdds } from './hillEstate';
 import { hotelRunOdds } from './hotelRuns';
@@ -136,6 +137,7 @@ export const quarterConfig = {
                 'grandSuite',
                 'penthouse',
                 'longCorridor',
+                'friarsCorridor',
                 'hotelFloors',
             ],
             [
@@ -354,7 +356,7 @@ const total = (odds: RoomOdds, rooms: Iterable<ArchetypeId>): number =>
  * quarters: it is bare dunes, with one landmark at a time a long way from the next (`desertland.ts`). A yard of the works
  * that lies open is bare from side to side, and the others never are (`openYards.ts`), and an estate among the back
  * gardens has each room where its plan of streets puts it (`hillEstate.ts`). Some wings of a hotel are one corridor or one
- * lobby from end to end (`hotelRuns.ts`), some of the mainframe one hall (`longAisles.ts`), the metro runs in lines (`metroLines.ts`), and the rest have the rooms their stars run to (`hotelStars.ts`).
+ * lobby from end to end (`hotelRuns.ts`), some of the mainframe one hall (`longAisles.ts`), the metro runs in lines (`metroLines.ts`), what stands in the convent on the cliff has its rooms (`convent.ts`), and the rest have the rooms their stars run to (`hotelStars.ts`).
  */
 export const quarterOdds = (
     seed: number,
@@ -365,6 +367,9 @@ export const quarterOdds = (
 ): RoomOdds => {
     const { [openYardRoom]: bare = 0, ...crowded } = all;
     if (bare > 0 && liesOpen(seed, coordinates)) return { [openYardRoom]: 1 };
+
+    const convent = conventOdds(seed, coordinates, zone, crowded);
+    if (convent) return convent;
 
     const starred = zone === 'hotel' ? starredRooms(seed, coordinates, crowded) : crowded;
     const { isEstate, odds } = estateOdds(seed, coordinates, zone, starred);
