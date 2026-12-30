@@ -31,7 +31,7 @@ the save, physics, doors and unease.
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `clifftops.ts` | What stands at the top of a cliff over the sea on each shore: its rock, its railing, and the wall or bank before it |
-| `windingWay.ts` | The path that winds down a high cliff over the sea, as the shape of the ground itself |
+| `windingWay.ts` | The ways down a high cliff over the sea, a path or a stair cut in the rock, as the shape of the ground itself |
 | `cliffs.ts`, `convent.ts` | The convent on the cliff: which edges of its terraces are a railing and which living rock, and what is kept in its house |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
@@ -501,6 +501,11 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     25 m over the water, and the ground of its face is four legs of a path laid back and forth under each other, level at
     every turn. The turns are shared all along the shore, so whoever goes down by one way may come up by another. The last
     leg ends 5.6 m over the sea, behind a rail that is whole: this too is a sight of the sea, not a way into it.
+  - **From edition 42 on it is a stair cut into the rock** (`carved` in `cliffWays`): 36 m over the water, nearly sheer, the
+    legs no wider than one body needs and close under each other. Its turns stray along the shore and its face sways in and
+    out (`turnAlong`, `swayAt`), so no two runs are alike. **Never change either way's numbers**: they are the ground of worlds
+    already walked. Add another. Beside a grand hotel its shore is the `riviera` (`shores.ts`): grass on top, warm grey rock,
+    green water.
   - From the third on, the shore can be walked, and from edition 30 on (`encloses`) some of it shuts the walk in. The third
     is a **cove**: a short beach between two headlands with one way down, which is the way back up. The plan picks it where
     the walk meets the beach (`WorldLayout.wayDownTo`) and the save keeps it (`waysDown`).
@@ -524,7 +529,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     these cliffs. The guard at the brink stops them (`guardOut`), and `clifftop.test.ts` checks that nobody gets past it.
   - The first two bays come sooner and are shorter than the rest, so the first beach lies no further into the dream than it
     did. The headlands reach less far out (`reach`), so from above they have tips with open sea past them.
-  - `?archetype=seaBank`, `?archetype=seaCliff` and `?archetype=windingCliff` with `?zone=sea` show each. `archetypes/seaCliff.ts` builds the first two, `archetypes/seaWinding.ts` the third. A spur stands only
+  - `?archetype=seaBank`, `?archetype=seaCliff` and `?archetype=windingCliff` with `?zone=sea` show each, and `?archetype=carvedCliff`
+    alone the stair on the riviera. `archetypes/seaCliff.ts` builds the first two, `archetypes/seaWinding.ts` the others. A spur stands only
     in a walk: `?dream=drift&seed=6&view=-40,-2152,-172,-4` looks at one.
 - **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
   from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.

@@ -1,6 +1,7 @@
 import type { Atmosphere, Soundscape, ZoneDefinition, ZoneFinish, ZoneForm } from '../../types/zones';
 import { type ShoreStyle, shoreStyles } from '../shores';
 import { cityZones } from './city';
+import { cliffZones } from './cliffs';
 import { fairZones } from './fairs';
 import { heavenZones } from './heaven';
 import { northZones } from './north';
@@ -174,6 +175,18 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
                 },
             },
             soundscape: ashore(),
+        },
+    },
+    riviera: {
+        floor: 'seaShingle',
+        ceiling: 'plaster',
+        wallLower: 'cragPale',
+        wallUpper: 'cragPale',
+        place: {
+            form: { edgeRadius: 0.05 },
+            footsteps: 'gravel',
+            atmosphere: overWater(cliffZones.cliffTerraces.atmosphere, '#12616a', 0.0034),
+            soundscape: ashore({ wind: 0.4, water: 0.2 }),
         },
     },
     pier: {

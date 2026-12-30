@@ -1,5 +1,6 @@
-import { coastConfig, guardOut, pastBrink } from '../../design/coastLand';
-import { legAcross, windingWay } from '../../design/windingWay';
+import { alongShore, coastConfig, guardOut } from '../../design/coastLand';
+import { cliffWays, faceOf, legAcross, swayAt } from '../../design/windingWay';
+import type { Vec2 } from '../../types/geometry';
 import { type ChunkCoordinates, sides } from '../../types/world';
 import { neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
@@ -25,10 +26,7 @@ const clifftopOf = (seed: number, bay: number) => {
             ways++;
             const next = [beside, ...sides.map((way) => neighborOf(beside, way))];
             for (const each of next.flatMap((chunk) => [chunk, ...sides.map((way) => neighborOf(chunk, way))]))
-                if (
-                    layout.isSea(each) &&
-                    ['seaCliff', 'seaBank', 'windingCliff'].includes(layout.chunk(each).archetype)
-                )
+                if (layout.isSea(each) && ['seaCliff', 'seaBank', 'carvedCliff'].includes(layout.chunk(each).archetype))
                     rooms.set(`${each.x},${each.z}`, each);
         }
     }
@@ -48,16 +46,27 @@ const bedsOff = (layout: WorldLayout, rooms: readonly ChunkCoordinates[]): Chunk
         .filter((bed) => layout.isSea(bed));
 };
 
+const { carved } = cliffWays;
+
+/** How far out a world point lies off a shore that ends in a cliff, as if the face of it ran straight. */
+const straightOut = (layout: WorldLayout, end: keyof typeof limits, point: Vec2, level: number): number => {
+    const { out } = layout.seaAt(point, level);
+    return end === 'carved' ? out - swayAt(carved, alongShore(point, layout.outToSea)) : out;
+};
+
 /** How far out nobody gets, and up to where the land is as it stands on top, by how it ends there. */
 const limits = {
     bank: { brink: guardOut('bank'), guard: guardOut('bank') },
-    winding: { brink: -pastBrink(0), guard: legAcross(windingWay.legs - 1)[1] - 0.12 - pastBrink(0) },
+    carved: {
+        brink: -carved.beach - faceOf(carved),
+        guard: legAcross(carved, carved.legs - 1)[1] - 0.12 - carved.beach - faceOf(carved),
+    },
 };
 
 describe('the first two bays of a drift', () => {
     const bays = [
         { bay: 0, kind: 'glimpsed', end: 'bank' },
-        { bay: 1, kind: 'winding', end: 'winding' },
+        { bay: 1, kind: 'carved', end: 'carved' },
     ] as const;
     test.each([2, 5].flatMap((seed) => bays.map((each) => ({ seed, ...each }))))(
         'seed $seed: the $kind one is walked out to on top of its cliffs, and never got down to the water from, nor come up under',
@@ -69,8 +78,8 @@ describe('the first two bays of a drift', () => {
             let railed = 0;
             const { brink, guard } = limits[end];
             const off = (chunk: ChunkCoordinates) => {
-                const middle: [number, number] = [(chunk.x + 0.5) * 16, (chunk.z + 0.5) * 16];
-                return Math.abs(layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0).out - guard);
+                const middle: Vec2 = [(chunk.x + 0.5) * 16, (chunk.z + 0.5) * 16];
+                return Math.abs(straightOut(layout, end, middle, layout.seaLevelNear(chunk) ?? 0) - guard);
             };
             for (const chunk of rooms.sort((a, b) => off(a) - off(b)).slice(0, 6)) {
                 const context = build(layout.commitInfo(chunk));
@@ -79,7 +88,7 @@ describe('the first two bays of a drift', () => {
                 const outs = Array.from({ length: graph.count ** 2 }, (_, index) => {
                     const [i, j] = [index % graph.count, Math.floor(index / graph.count)];
                     const [x, z] = [(i + 0.5) * cellMeters, (j + 0.5) * cellMeters];
-                    return layout.seaAt([x + chunk.x * context.size, z + chunk.z * context.size], level).out;
+                    return straightOut(layout, end, [x + chunk.x * context.size, z + chunk.z * context.size], level);
                 });
                 // On the path as well as on top: whoever is on any leg of it gets no further either.
                 const top = outs.flatMap((out, index): [number, number][] =>

@@ -15,14 +15,18 @@ const cell = 1;
 
 /**
  * The line `wanted` metres out from the waterline, below 0 on the land, as it runs through the room: a piece to a cell,
- * each ending where the next begins, and meeting the neighbours' at the border.
+ * each ending where the next begins, and meeting the neighbours' at the border. `measure` may tell how far out a point lies
+ * by something other than the water.
  */
-export const shoreLine = (context: ChunkContext, wanted: number): Run[] => {
-    const { size, terrain } = context;
+export const shoreLine = (
+    { size, terrain }: ChunkContext,
+    wanted: number,
+    measure: (at: Vec2) => number | undefined = (at) => outFrom(terrain, at),
+): Run[] => {
     const count = Math.round(size / cell);
     const nodes = Array.from({ length: (count + 1) ** 2 }, (_, index) => {
         const at: Vec2 = [(index % (count + 1)) * cell, Math.floor(index / (count + 1)) * cell];
-        return { at, over: (outFrom(terrain, at) ?? Number.NEGATIVE_INFINITY) - wanted };
+        return { at, over: (measure(at) ?? Number.NEGATIVE_INFINITY) - wanted };
     });
     const runs: Run[] = [];
     for (let row = 0; row < count; row++)

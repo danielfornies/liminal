@@ -1,8 +1,11 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { keyBorderTexture, lemonTableTexture, sisalTexture, thrownPlasterTexture } from '../textures/conventTextures';
-import { aggregateTexture } from '../textures/grandTextures';
+import { crazyPavingTexture } from '../textures/estateTextures';
+import { bractSprayTexture, vineSprayTexture } from '../textures/gardenTextures';
+import { cragRockTexture } from '../textures/rockTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { hex, plain, swatches, tiles } from './helpers';
+import { houseLeaf } from './gardenMaterials';
+import { hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     conventWhite: recipe(() => plasterTexture({ seed: 13001, color: hex('#ece7da') })),
@@ -10,11 +13,20 @@ const textures = {
     conventOchre: recipe(() => plasterTexture({ seed: 13003, color: hex('#dcb878') })),
     conventStone: recipe(() => plasterTexture({ seed: 13004, color: hex('#d8cbad') })),
     conventPaving: recipe(() =>
-        aggregateTexture({
+        crazyPavingTexture({
             seed: 13005,
-            matrix: hex('#b7a88a'),
-            stones: [hex('#cdbf9f'), hex('#a3947a'), hex('#d8cdb2')],
+            color: hex('#8d8468'),
+            stones: [hex('#c9bb9b'), hex('#bbab8a'), hex('#d3c7aa'), hex('#ab9c7c'), hex('#c2b28c')],
+            cells: 5,
+            size: 768,
         }),
+    ),
+    /** The rock of the great cliff: grey where the weather has it, warm where it broke off. */
+    cliffRock: laidAt([5.2, 5.2], (meters) =>
+        cragRockTexture({ seed: 13016, color: hex('#918c7c'), stain: hex('#54492e'), wetness: 0.3, meters }),
+    ),
+    cliffWet: laidAt([5.2, 5.2], (meters) =>
+        cragRockTexture({ seed: 13016, color: hex('#4d4a3c'), stain: hex('#2c3020'), wetness: 0.85, meters }),
     ),
     conventCotto: tiles({
         seed: 13006,
@@ -29,6 +41,15 @@ const textures = {
         roughnessRange: [0.35, 0.6],
         grime: 0.2,
     }),
+    carvedStone: laidAt([2.6, 2.6], (meters) =>
+        cragRockTexture({ seed: 13012, color: hex('#b3a78c'), stain: hex('#857a5e'), wetness: 0.12, meters }),
+    ),
+    stepRiser: laidAt([2.6, 2.6], (meters) =>
+        cragRockTexture({ seed: 13012, color: hex('#75694f'), stain: hex('#463f2c'), wetness: 0.3, meters }),
+    ),
+    vineLeaf: recipe(() => vineSprayTexture({ seed: 13013, color: hex('#2a4a16'), tip: hex('#8db03e') })),
+    vineShade: recipe(() => vineSprayTexture({ seed: 13014, color: hex('#1e3512'), tip: hex('#4a6e28') })),
+    bracts: recipe(() => bractSprayTexture({ seed: 13015, color: hex('#8c1c70'), tip: hex('#e56ac0') })),
     conventLime: recipe(() => thrownPlasterTexture({ seed: 13009, color: hex('#e2d3b8') })),
     conventSisal: recipe(() => sisalTexture({ seed: 13010, color: hex('#94754c') })),
     conventWaxed: tiles({
@@ -95,8 +116,9 @@ export const conventMaterials = {
     conventPaving: {
         kind: 'standard',
         textures: textures.conventPaving,
-        patches: { cover: 0.12, meters: 1.2, amount: 0.22, color: '#8a6a44' },
-        repeatMeters: [1.6, 1.6],
+        patches: { cover: 0.16, meters: 1.4, amount: 0.3, color: '#7a7448' },
+        repeatMeters: [2.6, 2.6],
+        normalScale: 1.3,
         footstep: 'concrete',
     },
     conventCotto: {
@@ -107,6 +129,38 @@ export const conventMaterials = {
         reflection: { intensity: 0.18 },
         footstep: 'tile',
     },
+    cliffRock: {
+        kind: 'standard',
+        ...textures.cliffRock,
+        patches: { cover: 0.36, meters: 4.2, amount: 0.55, color: '#5d6038' },
+        normalScale: 1.7,
+        footstep: 'concrete',
+    },
+    /** The foot of it, dark with weed as high as the sea ever comes. */
+    cliffWet: {
+        kind: 'standard',
+        ...textures.cliffWet,
+        patches: { cover: 0.4, meters: 1.6, amount: 0.6, color: '#2f3d1c' },
+        normalScale: 1.6,
+        condensation: 0.5,
+    },
+    /** Rock that has been cut into steps, and gone pale down the middle of them under three hundred years of sandals. */
+    carvedStone: { kind: 'standard', ...textures.carvedStone, normalScale: 0.9, footstep: 'concrete' },
+    /** The fronts of those steps, and the angle behind each, where it is never quite dry. */
+    stepRiser: { kind: 'standard', ...textures.stepRiser, footstep: 'concrete' },
+    stepShade: plain('#4a4433', 0.95),
+    /** Sun let down through leaves, for as long as there is any. */
+    leafSunShaft: { kind: 'volume', color: '#fff0c0', intensity: 0.6, daylight: true },
+    /** Vine and bougainvillea over the ways: they throw a shadow, and the sun comes through what they leave open. */
+    vineLeaf: { ...houseLeaf, textures: textures.vineLeaf, translucency: { color: '#a4cc34', wrap: 0.8 } },
+    /** The leaves inside, that the light has not reached. */
+    vineShade: {
+        ...houseLeaf,
+        castShadow: false,
+        textures: textures.vineShade,
+        translucency: { color: '#5a8228', wrap: 0.7 },
+    },
+    bracts: { ...houseLeaf, textures: textures.bracts, translucency: { color: '#ff58c0', wrap: 0.85 } },
     /** The vaults of the friars' corridors, thrown on by hand. */
     conventLime: { kind: 'standard', textures: textures.conventLime, repeatMeters: [1.5, 1.5], normalScale: 1.6 },
     /** Long tiles waxed for three hundred years, nearly black, with the lamps lying in them. */

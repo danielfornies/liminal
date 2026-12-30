@@ -152,9 +152,10 @@ type JourneyShape = {
     inlets?: true;
     /**
      * Whether the sea is come to little by little, each bay of the walk another kind of place (`BayKind` in `coastBays.ts`): in
-     * `views` from out of its reach at first, then in `shores` that shut the walk in, too, and then from `paths` down its cliffs.
+     * `views` from out of its reach at first, then in `shores` that shut the walk in, too, and then from `paths` down its cliffs, or `stairs` carved in
+     * higher ones.
      */
-    unveils?: 'views' | 'shores' | 'paths';
+    unveils?: 'views' | 'shores' | 'paths' | 'stairs';
     /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
     oneSea?: true;
     /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
@@ -1200,6 +1201,48 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-first, those cliffs higher and nearly sheer, with stairs carved in them. */
+    42: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'stairs',
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1394,10 +1437,10 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** Which of the ways bays can lie unveils the sea in views alone, and which in shores too. */
-const unveiledLies = { views: 'Unveiled', shores: 'Enclosed', paths: 'Winding' } as const;
+const unveiledLies = { views: 'Unveiled', shores: 'Enclosed', paths: 'Winding', stairs: 'Carved' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 41;
+export const latestJourney: JourneyEdition = 42;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

@@ -21,8 +21,8 @@ export const cliffZones = {
         atmosphere: {
             fog: { color: '#c3d6ea', densityPerMeter: 0.0055 },
             sky: { zenithColor: '#2a62b8', stars: 0, clouds: 0.34 },
-            hemisphere: { skyColor: '#bcd6f7', groundColor: '#a8946c', intensity: 1.25 },
-            sun: { intensity: 5.6, color: '#ffe6bd' },
+            hemisphere: { skyColor: '#bcd6f7', groundColor: '#a8946c', intensity: 0.92 },
+            sun: { intensity: 6.6, color: '#ffe6bd' },
             environment: { intensity: 0.25 },
             exposure: 1.3,
             darkness: 0,
@@ -36,6 +36,8 @@ export const cliffZones = {
             },
             particles: { rain: 1.2, seeds: 0.05, dust: 0.03 },
             weather: { wind: 0.5 },
+            // Whatever grows over the ways cuts the noon into beams.
+            sunShafts: 0.035,
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

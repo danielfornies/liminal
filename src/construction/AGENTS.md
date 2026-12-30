@@ -743,6 +743,10 @@ Natural things are never boxes or plain uprights. `elements/nature.ts` builds th
 - clumps of leaves: a small dark core under sprays of leaves, each spray a `cutout` card lit as if it faced
   out from the heart of its mass, so a crown shades as one soft body and its edge breaks into leaves
   (`addLeafClump`);
+- leaves with nothing solid in them, which the sun finds its way through (`elements/vines.ts`): a crown or a bush
+  (`addLeafMass`), a roof over the poles of a pergola (`layVineRoof`), a curtain down a face of rock (`hangCurtain`) and a
+  strand (`addStrand`). What each is of is an entry in `creepers`. Prefer them wherever a plant is seen from close by or from
+  under it, since a clump's dark core shows there;
 - drooping, ragged tiers of spruce boughs (`addSkirt`), feathered with fronds of needles hanging past their
   rims (`addBoughSprays`).
 
@@ -796,6 +800,13 @@ Open land of a zone with `form.crags`, as the forest is, has living rock where i
 - A room may fill itself with rock (`CragMass`) and bore ways through it (`Tunnel`). A `low` one is passed crouched. `against`
   names the sides the rock runs right up to, broken off rough before an open one, so that nobody gets by behind it.
 - `plantCrags` roots conifers and ferns on the crowns, out of reach, and in the winter dead trees and bare birches.
+
+Rock sculpted as a solid is laid by `layRock` (`elements/rockFace.ts`), split along its facets, crags and cliffs alike.
+
+**The carved cliff** (`elements/carvedCliff.ts`) is one solid from the brink to the water, worked out in world coordinates, so the
+rooms along it raise the same rock at their border. It stands out over the stair above head height, and under the last leg
+does as it likes. `raiseCliff` answers with a way to find the rock level with any point, for what grows on it or hangs down it.
+The feet stay on the ground (`design/windingWay.ts`), never on the sculpted rock. Its houses are `props/cliffHouse.ts`.
 
 **Rock near a border is made from the edges alone**, never from the room, so the chunks either side raise the same
 rock and their meshes meet. `GroundInfo.corners` gives a chunk the edges beyond its corners for this. A room's own

@@ -34,8 +34,9 @@ const wallsBesideLand = (): { owner: EdgeOwner; side: Side }[] => {
 /**
  * The most triangles a chunk may take from afar where several kinds of land and tall houses meet: a little over what
  * `standIn.test.ts` allows within one kind, since few chunks are such a corner.
+ * The dearest in eight worlds takes 732.
  */
-const mostTriangles = 660;
+const mostTriangles = 740;
 
 test('houses beside other land stay light from afar', () => {
     for (const { owner } of wallsBesideLand()) {

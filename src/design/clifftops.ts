@@ -35,6 +35,7 @@ export const clifftops = {
     pier: { top: 'parkGround', rock: 'cragPale', guard: 'railing', wall: 'fairBoards' },
     graves: { top: 'grass', rock: 'seaRock', guard: 'railing' },
     black: { rock: 'hellBasalt', guard: 'ropes', way: 'gravel' },
+    riviera: { top: 'grass', rock: 'cliffRock', guard: 'railing', way: 'carvedStone' },
     mudflat: { top: 'forestFloor', rock: 'cragDark', guard: 'ropes' },
 } as const satisfies Record<ShoreStyle, Clifftop>;
 

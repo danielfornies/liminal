@@ -2,6 +2,7 @@ import { lerp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { LandsEnd } from './coastLand';
+import type { WoundEnd } from './windingWay';
 
 /**
  * How the bays of a walk lie: where the first may begin, past the bedroom, how long they are and how far apart, how
@@ -20,7 +21,7 @@ type BayLie = {
     over: number;
     shoulder?: number;
     reach?: number;
-    unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[]; encloses?: true; winds?: true };
+    unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[]; encloses?: true; winds?: WoundEnd };
 };
 
 /**
@@ -111,7 +112,7 @@ export const bayConfig = {
                     { length: [9, 11], gap: [13, 20] },
                 ],
                 encloses: true,
-                winds: true,
+                winds: 'winding',
             },
         },
         customWinding: {
@@ -122,7 +123,36 @@ export const bayConfig = {
             over: 1.8,
             shoulder: 2.6,
             reach: 2.5,
-            unveils: { firsts: [], encloses: true, winds: true },
+            unveils: { firsts: [], encloses: true, winds: 'winding' },
+        },
+        /** The same, but higher, and with stairs carved in them. */
+        driftCarved: {
+            from: [7, 11],
+            length: [17, 25],
+            gap: [15, 25],
+            before: 8,
+            over: 3.2,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: {
+                firsts: [
+                    { length: [10, 12], gap: [8, 11] },
+                    { length: [13, 17], gap: [10, 14] },
+                    { length: [9, 11], gap: [13, 20] },
+                ],
+                encloses: true,
+                winds: 'carved',
+            },
+        },
+        customCarved: {
+            from: [2, 3.5],
+            length: [9, 14],
+            gap: [6, 10],
+            before: 2,
+            over: 1.8,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: { firsts: [], encloses: true, winds: 'carved' },
         },
     } satisfies Record<string, BayLie>,
     /** How many bays a walk that unveils the sea has at the least for the first, then the first two, to be out of reach. */
@@ -148,15 +178,17 @@ export type Bay = { from: number; to: number };
  * - a `cove`, a short beach shut in between headlands, with one way down to it, which is the way back up;
  * - `cutOff`, a beach with ways down to it all along, and a spur of rock across it, to be passed inland or along the bed;
  * - `open`, the same with nothing across it;
- * - `winding`, a high cliff right over the water, with a path that winds down its face and ends before it is down.
+ * - `winding`, a high cliff right over the water, with a path that winds down its face and ends before it is down;
+ * - `carved`, a higher one, nearly sheer, and the way down it a stair cut in the rock.
  */
-export type BayKind = 'glimpsed' | 'clifftop' | 'winding' | 'cove' | 'cutOff' | 'open';
+export type BayKind = 'glimpsed' | 'clifftop' | 'winding' | 'carved' | 'cove' | 'cutOff' | 'open';
 
 /** How the land meets the sea in each kind of bay. */
 export const landsEndOf = {
     glimpsed: 'bank',
     clifftop: 'cliff',
     winding: 'winding',
+    carved: 'carved',
     cove: 'beach',
     cutOff: 'beach',
     open: 'beach',
@@ -192,13 +224,14 @@ const kindsOf = (seed: number, count: number, { unveils }: BayLie): BayKind[] =>
         const first = hashUnit(seed, 'coast', 'cut off') < 0.5 ? 1 : 2;
         for (let bay = first; bay < walked.length - 1; bay += 2) walked[bay] = 'cutOff';
     }
-    if (!unveils?.winds) return [...withheld, ...walked];
+    const winds = unveils?.winds;
+    if (!winds) return [...withheld, ...walked];
 
     // The second view of the sea is from the path, and there is one more such cliff among the open shores past the cove.
     const another = walked.findIndex((kind, bay) => kind === 'open' && bay > 1 && bay < walked.length - 1);
     return [
-        ...withheld.map((kind) => (kind === 'clifftop' ? 'winding' : kind)),
-        ...walked.map((kind, bay) => (bay === another ? 'winding' : kind)),
+        ...withheld.map((kind) => (kind === 'clifftop' ? winds : kind)),
+        ...walked.map((kind, bay) => (bay === another ? winds : kind)),
     ];
 };
 

@@ -1,4 +1,4 @@
-import { alongShore, cliffSoil, coastLand, outAt, readCoast, spurSoil } from '../design/coastLand';
+import { alongShore, cliffSoil, coastLand, landBehind, outAt, readCoast, spurSoil } from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
 import { desertlandLift } from '../design/desertland';
 import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
@@ -211,6 +211,17 @@ const outBy = ({ seed, origin }: TerrainShape, ground: GroundInfo, coast: CoastG
 /** How far out from the waterline a chunk-local point lies, in metres; undefined away from any coast. */
 export const outFrom = (shape: TerrainShape, point: Vec2): number | undefined =>
     shape.ground?.coast && outBy(shape, shape.ground, shape.ground.coast, point).out;
+
+/** The height over the chunk's floor of the land behind the shore at a chunk-local point, before it comes down to the water. */
+export const landBehindShore = (
+    { seed, origin, elevation, ground }: TerrainShape,
+    [x, z]: Vec2,
+): number | undefined => {
+    if (!ground?.coast) return undefined;
+
+    const point: Vec2 = [x + origin[0], z + origin[1]];
+    return landBehind(landHeight(seed, point), readCoast(ground.coast, origin, point)) - elevation;
+};
 
 /** What the sea bed, a cliff or the coast road is of at a chunk-local point, nudged to `nudgedTo`; undefined on the beach and inland. */
 const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): MaterialKey | undefined => {

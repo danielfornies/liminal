@@ -118,7 +118,7 @@ const hothouseWall = {
 } satisfies MaterialSpec;
 
 /** A leaf big enough to stand in the sun's way: it throws a shadow, and cuts the light in the air behind it. */
-const houseLeaf = { ...leafCard, castShadow: 'near' } satisfies MaterialSpec;
+export const houseLeaf = { ...leafCard, castShadow: 'near' } satisfies MaterialSpec;
 
 /**
  * The botanical gardens: glass running with wet, the stone their paths are laid in, and leaves painted whole, each on a

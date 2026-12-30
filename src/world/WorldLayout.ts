@@ -25,6 +25,7 @@ import {
     coastLand,
     coastSpan,
     guardOut,
+    isWound,
     type LandsEnd,
     onSpur,
     type SeaProfile,
@@ -2702,7 +2703,7 @@ export class WorldLayout {
                 const [from, to] = archetypes[archetype].offshore?.[this.seaProfile] ?? [0, 0];
                 const end = this.previewedEnd;
                 if (end === 'beach') this.laidCoast = previewCoast((from + to) / 2);
-                else this.laidCoast = previewCoast(end === 'winding' ? undefined : guardOut(end), end);
+                else this.laidCoast = previewCoast(isWound(end) ? undefined : guardOut(end), end);
             } else if (this.previewsSeafront) this.laidCoast = previewSeafront();
             else if (!archetype && zone === 'sea') this.laidCoast = previewCoast();
             else this.laidCoast = journey?.bays ? layCoast(this.seed, journey, journey.bays) : null;
@@ -3342,11 +3343,16 @@ export class WorldLayout {
     /** The finish of a chunk of the sea: the shore of the place inland of it, or in a preview each in turn. */
     private shoreFinish(coordinates: ChunkCoordinates): number {
         const inland = this.coast?.inlandOf(coordinates);
-        if (inland) return finishOfShore(shoreOf[this.zoneOf(inland)]);
+        if (inland) {
+            const shore = shoreOf[this.zoneOf(inland)];
+            // What stands at the top of the stairs is out in the sun, whatever it is elsewhere.
+            return finishOfShore(shore === 'resort' && this.landsEndBy(coordinates) === 'carved' ? 'riviera' : shore);
+        }
 
         const previewed = this.overrides.archetype && archetypes[this.overrides.archetype];
         const asked = previewed && (previewed.seafront ? shoreOf[previewed.zone] : previewed.shores?.[0]);
         if (asked) return finishOfShore(asked);
+        if (!this.overrides.zone && isWound(this.previewedEnd)) return finishOfShore('riviera');
         const { length } = shoreStyles;
         return this.overrides.zone ? ((Math.floor((coordinates.x + 2) / 5) % length) + length) % length : 0;
     }
@@ -3368,7 +3374,7 @@ export class WorldLayout {
                 const within = offshore?.[this.seaProfile];
                 if (!within || out < within[0] || out >= within[1] || landsEnd !== end) return [];
                 // The rock that a path winds down stands in the water, and no other room draws its foot.
-                if (end === 'winding' && out < shoreConfig.foot && !archetypes[id].landsEnd) return [];
+                if (isWound(end) && out < shoreConfig.foot && !archetypes[id].landsEnd) return [];
                 if ((isLandlocked || end !== 'beach') && id === 'seaHatch') return [];
                 if (hasLamps && !plainSea.includes(id)) return [];
                 if (!shores) return [[id, weight ?? 0]];

@@ -16,6 +16,18 @@ This applies to the last shore of the creepier dreams. We went back, and stood u
 - It is darker underneath than we told you, and there is a roof in it. There are chairs. Mind the beam.
 - The person who was down there is not there any more. We did not ask.
 
+## 30 December 2026, one more flight
+
+This applies to dreams you begin from now on. The terraces are new wherever you have not been yet.
+
+- Beside a grand hotel the cliff is higher now, and the path down it is a stair. It has been cut into the rock, and is as wide as you are. We measured.
+- In places it goes through the rock instead. There is a window. It is for looking out of.
+- In others there is a roof of flowers and the light comes down through it in pieces. You may stand in one.
+- What is between you and the sea is a rope. Some of the time.
+- Under the convent's columns the vines have been let grow. The noon used to arrive all at once.
+- The paths up there are laid in the stone that was there anyway. Nobody has straightened the edges, and nobody is going to.
+- The cypresses have been given leaves. They had been standing very still, hoping it would not come up.
+
 ## 30 December 2026, it arrives
 
 This applies to the last shore of the creepier dreams, if you have not left it yet.
