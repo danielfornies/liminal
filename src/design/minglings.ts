@@ -863,7 +863,7 @@ const waysFromAfar = (context: ChunkContext, stream: (name: string) => SeededRan
 
         const manner = mannerOf(from, record.zone);
         const random = stream(`far ${from}`);
-        if (steps >= manner.rooms || !random.chance(manner.odds * (1 - steps / (manner.rooms + 1)))) return [];
+        if (steps >= manner.rooms || !random.chance(manner.odds * (1 - steps / (manner.rooms + 5)))) return [];
         return [{ side, from, finish, span, reach: reachOf(shape.kind, random, manner, steps), steps, manner }];
     });
 };
