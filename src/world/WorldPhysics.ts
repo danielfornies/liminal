@@ -1,4 +1,4 @@
-import { carriedBy } from '../design/seaCurrents';
+import { carriedBy, drawnTo } from '../design/seaCurrents';
 import { worldConfig } from '../design/worldConfig';
 import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPolygon } from '../shared/geometry';
 import { clamp } from '../shared/math';
@@ -220,6 +220,9 @@ export const chooseFloorRegion = (
 export class WorldPhysics {
     /** Metres the tide has sunk the sea under its level at rest (`rendering/sea/Tide.ts`). */
     tide = 0;
+    /** How far the sea standing in rooms has sunk, in metres, and the way it goes out by while it does (`design/draining.ts`). */
+    drained = 0;
+    drainsBy?: Vec2;
     /** How many metres under the sea the brink of its abyss lies. */
     brink = Number.POSITIVE_INFINITY;
 
@@ -376,10 +379,27 @@ export class WorldPhysics {
         return chunk?.seaLevel === undefined ? undefined : chunk.seaLevel - this.tide;
     }
 
+    /** World height of the water lying on the open ground of `chunk` at a point, as far as it is let out by now. */
+    private lyingOn(chunk: ChunkContents | undefined, position: Vec2): number | undefined {
+        const lying = chunk?.landWater?.(position);
+        return lying === undefined || !chunk?.holdsSea ? lying : lying - this.drained;
+    }
+
     /** How the water of a room carries whoever wades at a point, in metres a second; not at all where none drains out of it. */
     currentAt(position: Vec2): Vec2 {
-        const current = this.chunks.chunkAt(position)?.current;
-        return current ? carriedBy(current, position) : [0, 0];
+        const chunk = this.chunks.chunkAt(position);
+        // While somebody is letting it out, all of it goes that way.
+        const drawn = chunk?.holdsSea && this.drainsBy && drawnTo(this.drainsBy, position);
+        if (drawn) return drawn;
+
+        if (!chunk?.current) return [0, 0];
+
+        // The less of it is left there, the less it pulls.
+        const [stood, stands] = [chunk.landWater?.(position), this.lyingOn(chunk, position)];
+        if (stood === undefined || stands === undefined) return carriedBy(chunk.current, position);
+
+        const left = clamp((stands - chunk.elevation) / (stood - chunk.elevation), 0, 1);
+        return carriedBy({ ...chunk.current, pace: chunk.current.pace * left }, position);
     }
 
     /** The floor under a point for a body with feet at `feet` (see {@link chooseFloorRegion}), or the open ground. */
@@ -392,7 +412,7 @@ export class WorldPhysics {
             const height = regionHeight(region, position);
             if (region.surface !== undefined) return { height, water: true, surface: region.surface, sunk: true };
 
-            const standing = region.water ? undefined : chunk.landWater?.(position);
+            const standing = region.water ? undefined : this.lyingOn(chunk, position);
             if (standing !== undefined && height < standing - seaConfig.splash)
                 return { height, water: true, surface: standing };
 
@@ -408,7 +428,7 @@ export class WorldPhysics {
         const sea = this.seaOver(chunk);
         if (sea !== undefined && ground < sea - seaConfig.splash) return { height: ground, water: true, surface: sea };
 
-        const lying = chunk?.landWater?.(position);
+        const lying = this.lyingOn(chunk, position);
         if (lying !== undefined && ground < lying - seaConfig.splash)
             return { height: ground, water: true, surface: lying };
 

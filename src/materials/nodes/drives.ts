@@ -10,6 +10,7 @@ import {
     fract,
     If,
     max,
+    min,
     mix,
     modelWorldMatrix,
     normalGeometry,
@@ -221,13 +222,19 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                 facing.assign(turnedRound(facing, axis, angle));
             })
             .ElseIf(is('float'), () => {
-                const { bobs, lift, tips, tilt, sway } = floatConfig;
+                const { bobs, lift, tips, tilt, sway, grounds } = floatConfig;
+                // It goes down with the water until it lies on the floor, and there it stays.
+                const over = max(first.y.sub(along.y), 0).toVar();
+                const afloat = smoothstep(0, grounds, over.sub(shared.u_drained)).toVar();
                 const lean = phase.mul(Math.PI * 6).toVar();
                 const across = vec3(cos(lean), 0, sin(lean)).toVar();
-                const tipped = sin(angle.mul(tips).add(lean)).mul(tilt).toVar();
-                const turned = cos(angle).mul(sway).toVar();
+                const tipped = sin(angle.mul(tips).add(lean)).mul(tilt).mul(afloat).toVar();
+                const turned = cos(angle).mul(sway).mul(afloat).toVar();
                 const up = vec3(0, 1, 0);
-                const ride = vec3(0, sin(angle.mul(bobs)).mul(lift), 0).add(along.mul(sin(angle)));
+                const strays = sin(angle).mul(afloat);
+                const sunk = min(shared.u_drained, over);
+                const rides = sin(angle.mul(bobs)).mul(lift).mul(afloat).sub(sunk);
+                const ride = vec3(along.x.mul(strays), rides, along.z.mul(strays));
                 moved.assign(first.xyz.add(turnedRound(turnedRound(offset, up, turned), across, tipped)).add(ride));
                 facing.assign(turnedRound(turnedRound(facing, up, turned), across, tipped));
             })

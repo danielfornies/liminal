@@ -31,6 +31,7 @@ import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { yawToward } from './design/archetypes/recipes';
 import { deepLiftConfig } from './design/deepLift';
+import { drainConfig } from './design/draining';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
@@ -144,7 +145,7 @@ import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
 import { plus, toPlan } from './shared/vectors';
 import { WorldClock } from './shared/WorldClock';
-import type { Beast, Lair } from './types/chunk';
+import type { Beast, ChunkContents, Lair } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -217,6 +218,7 @@ import {
     railAhead,
     sittingOn,
 } from './world/restingPlaces';
+import { SeaDraining } from './world/SeaDraining';
 import { Sensing } from './world/Sensing';
 import { Shelter, showIndoors } from './world/Shelter';
 import { keyOfSeat, type Rested, Sleeping } from './world/Sleeping';
@@ -305,6 +307,8 @@ export type AppOptions = {
     wave?: number;
     /** Holds the great wave so far along its coming in, from 0 where it hangs to 1 over the beach. */
     falls?: number;
+    /** Has the sea standing in the rooms let out by this many metres already, to look at it. */
+    drained?: number;
     /** Starts by the lip of the sea's abyss, under `?zone=sea`, to look into it. */
     abyss?: boolean;
     /** Has the great wave do this impossible thing off every shore, to look at it. */
@@ -452,6 +456,7 @@ export class App {
     private readonly ocean: Ocean;
     /** The great wave, where it comes in over the last shore. */
     private readonly waveFalling: WaveFalling;
+    private readonly seaDraining: SeaDraining;
     /** What waits past the lip of the sea's abyss. */
     private readonly abyss = new Abyss({
         call: (far) => this.audio.fromTheAbyss?.call(this.abyssBearing, far),
@@ -740,6 +745,8 @@ export class App {
             this.cloudNoise,
         );
         this.waveFalling = this.createWaveFalling();
+        if (options.drained !== undefined) this.layout.save.drained = options.drained;
+        this.seaDraining = new SeaDraining(this.layout.save);
         this.weatherSpells = new WeatherSpells(new SeededRandom(hash(options.seed, 'weather')), options.weather);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
@@ -1612,14 +1619,33 @@ export class App {
                 return Math.abs(door.bottom - this.player.position.y) < 2 ? 'way' : undefined;
             },
             openness: (door) => this.doors.openness(door),
+            answered: (door) => {
+                if (this.isInDrownedRoom && this.seaDraining.letOut(door.center)) this.save();
+            },
         });
+    }
+
+    /** Whether the player is in a room the sea has come into, however little of it is left there. */
+    private get isInDrownedRoom(): boolean {
+        const { x, z } = this.player.position;
+        return this.streamer.chunkAt([x, z])?.holdsSea === true;
+    }
+
+    /** The sea in the rooms goes on sinking to where the doors answered have let it out to. */
+    private drainSea(deltaSeconds: number): void {
+        const { seaDraining, physics, shared } = this;
+        seaDraining.update(deltaSeconds);
+        physics.drained = seaDraining.sunk;
+        physics.drainsBy = seaDraining.by;
+        shared.u_drained.value = seaDraining.sunk;
     }
 
     /** Whether this world previews one zone, archetype, mood or overgrowth everywhere, or has every door knock: such a world is never saved. */
     private get previewing(): boolean {
-        const { overrides, home, statue } = this.options;
+        const { overrides, home, statue, drained } = this.options;
         return !!(
             home ||
+            drained !== undefined ||
             statue?.where === 'door' ||
             overrides?.zone ||
             overrides?.archetype ||
@@ -2361,7 +2387,9 @@ export class App {
         this.takeShelter(deltaSeconds, focus);
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
-        this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease);
+        const haste = this.isInDrownedRoom && this.seaDraining.isLeft ? drainConfig.sooner : 1;
+        this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease, haste);
+        this.drainSea(deltaSeconds);
         this.moveStatue(deltaSeconds, focus);
         this.watchDreamer(deltaSeconds, focus);
         this.sleepOn(deltaSeconds);
@@ -2667,17 +2695,26 @@ export class App {
         if (plane !== undefined && this.mirrorPresence === 0) this.reflection.height = plane;
         if (!this.hazeSettled) this.mirrorPresence = 1;
         const { x, z } = this.player.position;
-        this.reflection.isWater = this.streamer.chunkAt([x, z])?.mirrorLevel !== undefined;
+        this.reflection.isWater = this.mirrorOnWater(this.streamer.chunkAt([x, z])) !== undefined;
         const haze = this.shared.u_hazeBase;
         haze.value += (feet - haze.value) * (this.hazeSettled ? dampFactor(0.4, deltaSeconds) : 1);
         this.hazeSettled = true;
+    }
+
+    /** The height of the dark water a chunk mirrors itself in, as far down as it has sunk; none once it is under the floor. */
+    private mirrorOnWater(chunk?: ChunkContents): number | undefined {
+        if (chunk?.mirrorLevel === undefined || !chunk.holdsSea) return chunk?.mirrorLevel;
+
+        const level = chunk.mirrorLevel - this.seaDraining.sunk;
+        return level > chunk.elevation ? level : undefined;
     }
 
     /** The height of the floor to mirror for a player whose feet are at `feet`: see {@link followLevel}. */
     private floorPlane(feet: number): number | undefined {
         const here: Vec2 = [this.player.position.x, this.player.position.z];
         const chunk = this.streamer.chunkAt(here);
-        if (chunk?.mirrorLevel !== undefined) return chunk.mirrorLevel;
+        const water = this.mirrorOnWater(chunk);
+        if (water !== undefined) return water;
 
         const own = chunk?.elevation;
         if (own !== undefined && own <= feet + 0.3) return own;
@@ -3284,7 +3321,11 @@ export class App {
         else this.lockWater.hide();
         const isLift = place?.end === 'lift';
         this.lockSigns.update(deltaSeconds, lock, isLift ? undefined : place);
-        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, phase: lock.phase, isLift });
+        const { by, toGo } = this.seaDraining;
+        if (place) this.audio.lock({ flow: lock.flow, depth: depth ?? 0, phase: lock.phase, isLift });
+        else if (by)
+            this.audio.lock({ flow: 'draining', depth: toGo * drainConfig.sounds, phase: 'open', isUnpumped: true });
+        else this.audio.lock();
     }
 
     /** From one end of a lock to the other, in the dark, still on the same step. */

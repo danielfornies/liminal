@@ -31,6 +31,11 @@ const keyWhere = (knocks: boolean, insistence = 0): string => {
     }
 };
 
+/** The first edge key, counting up, whose door may knock on the way. */
+const keyOnTheWay = (): string => {
+    for (let index = 0; ; index++) if (mayKnockOnTheWay(seed, `h:${index}:3`)) return `h:${index}:3`;
+};
+
 const dreamerOf = (...answers: KnockAnswer[]): Dreamer => ({
     ...freshDreamer(),
     knocks: answers.map((answer, index) => ({ door: `v:${index}:0`, answer })),
@@ -178,5 +183,33 @@ describe('knocking doors', () => {
         const answered = listen({ ...freshDreamer(), knocks: [{ door: door.key, answer: 'passed' }] });
         stand(answered.doors, [0, 5], [door], 30);
         expect(answered.knocks).toHaveLength(0);
+    });
+
+    test('any door heard knocking and then opened is said to be answered, and one never heard is not', () => {
+        for (const behind of ['deadEnd', 'way'] as const) {
+            const answered: string[] = [];
+            const doors = new KnockingDoors(seed, dreamerOf(), {
+                knock: () => undefined,
+                behind: () => behind,
+                openness: () => 0,
+                answered: ({ key }) => answered.push(key),
+            });
+            const door = doorAt(keyWhere(true), [0, 3]);
+            doors.opened(door);
+            expect(answered).toEqual([]);
+            stand(doors, [0, 0], [door], knockConfig.onTheWay.first[1] + 20);
+            doors.opened(door);
+            doors.opened(door);
+            expect(answered).toEqual([door.key]);
+        }
+    });
+
+    test('in haste, a door on the way knocks sooner', () => {
+        const { doors, knocks } = listen(dreamerOf(), 'way');
+        const [least, most] = knockConfig.onTheWay.first;
+        const door = doorAt(keyOnTheWay(), [0, 3]);
+        const haste = (most / least) * 2;
+        for (let t = 0; t < least; t += 0.1) doors.update(0.1, [0, 0], [door], true, haste);
+        expect(knocks.length).toBeGreaterThan(0);
     });
 });

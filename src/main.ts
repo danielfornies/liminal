@@ -4,6 +4,7 @@ import './ui/styles.css';
 import type { DebugView } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { curatedWorld } from './design/curated';
+import { drainedMost } from './design/draining';
 import { dreamerPresets } from './design/dreamer';
 import { parseSteps } from './design/dreamSteps';
 import { drownedMost } from './design/drowned';
@@ -78,6 +79,10 @@ const holdParameter = parameters.has('hold')
 /** How high the sea stands in every room that would hold it, in metres, to look at it. */
 const drownedParameter = parameters.has('drowned')
     ? Math.min(drownedMost, Math.max(0, Number(parameters.get('drowned')) || drownedMost))
+    : undefined;
+/** How far that sea has been let out already, in metres, to look at it. */
+const drainedParameter = parameters.has('drained')
+    ? Math.min(drainedMost, Math.max(0, Number(parameters.get('drained')) || 0))
     : undefined;
 /** How near the great wave stands, from 0 to 1, to look at it. */
 const waveParameter = parameters.has('wave')
@@ -160,6 +165,7 @@ export const openGame = (installOffer?: Event): void => {
             weather: weatherStates.find((state) => state === parameters.get('weather')),
             wave: waveParameter,
             falls: fallsParameter,
+            drained: drainedParameter,
             abyss: parameters.has('abyss'),
             wonder: waveWonders.find((wonder) => wonder === parameters.get('wonder')),
             hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),

@@ -131,6 +131,8 @@ const seaUniforms = () => ({
      * how far out the abyss begins. All in metres.
      */
     u_seaTide: sharedVector3(new Vector3(0, 0, 95)),
+    /** How far the sea standing in rooms has sunk since it came into them, in metres (`design/draining.ts`). */
+    u_drained: sharedNumber(0),
     /** Where that chart lies: its least world x and z, and one over its size. */
     u_seaWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 0)),
     /** The lace of foam, a smooth unevenness, and the slope of fine ripples, repeating: see `seaPattern.ts`. */

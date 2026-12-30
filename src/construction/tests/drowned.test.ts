@@ -1,4 +1,5 @@
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
+import { drainedMost } from '../../design/draining';
 import { drownedConfig, takesTheSea } from '../../design/drowned';
 import { worldConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
@@ -48,12 +49,49 @@ test.each(rooms)('%s stands in the sea with no floor lower than its doors, and i
     for (const other of others) expect(isEntered(graph, reached, other.cells)).toBe(true);
 });
 
-test('the water closes round whoever walks in, up to where it stands', () => {
+/** The middle of a drowned office, and what walks in it. */
+const office = () => {
     const context = assembleChunk(drowned('openPlan'));
     const { terrain } = context;
     const contents = { ...context.contents(), landWater: (at: Vec2) => worldLandWater(terrain, at) };
-    const physics = new WorldPhysics({ around: () => [contents], chunkAt: () => contents });
+    return new WorldPhysics({ around: () => [contents], chunkAt: () => contents });
+};
+
+test('the water closes round whoever walks in, up to where it stands', () => {
+    const physics = office();
     const { height, water, surface } = physics.floorAt([2.5 * size, -6.5 * size]);
     expect(water).toBe(true);
     expect(surface - height).toBeCloseTo(waist);
+});
+
+test('let out, it stands lower and draws whoever wades there to the door it goes by, until the floor is dry', () => {
+    const physics = office();
+    const middle: Vec2 = [2.5 * size, -6.5 * size];
+    physics.drained = 0.5;
+    const { height, surface } = physics.floorAt(middle);
+    expect(surface - height).toBeCloseTo(waist - 0.5);
+
+    physics.drainsBy = [middle[0] + 6, middle[1]];
+    const [east, south] = physics.currentAt(middle);
+    expect(east).toBeGreaterThan(0.2);
+    expect(south).toBeCloseTo(0);
+
+    physics.drained = drainedMost;
+    expect(physics.floorAt(middle).water).toBe(false);
+});
+
+test('a room that drains by the way on pulls less as less of the sea is left in it', () => {
+    const [elevation, level]: [number, number] = [3, 3 + waist];
+    const room = {
+        ...assembleChunk(drowned('openPlan')).contents(),
+        elevation,
+        current: { to: [40, 0] as Vec2, pace: 0.4 },
+        landWater: () => level,
+    };
+    const physics = new WorldPhysics({ around: () => [], chunkAt: () => ({ ...room, ground: () => elevation }) });
+    expect(physics.currentAt([0, 0])[0]).toBeCloseTo(0.4);
+    physics.drained = waist / 2;
+    expect(physics.currentAt([0, 0])[0]).toBeCloseTo(0.2);
+    physics.drained = drainedMost;
+    expect(physics.currentAt([0, 0])[0]).toBeCloseTo(0);
 });

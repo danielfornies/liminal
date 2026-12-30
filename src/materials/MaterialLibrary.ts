@@ -14,6 +14,7 @@ import { createFlameMaterial } from './flameMaterial';
 import { isMaterialKey, type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
 import { meanColors } from './meanColors';
+import { drainedPosition } from './nodes/drained';
 import { filmCover, laidCover } from './nodes/laidCover';
 import { standingWaterShade } from './nodes/wetness';
 import { type Paint, PaintTable } from './PaintTable';
@@ -623,5 +624,6 @@ const createGlass = (spec: GlassSpec, shared: SharedUniforms, motion: Motion, by
     }
     glass.depthWrite = spec.overSky === true;
     glass.side = DoubleSide;
+    if (spec.drains) glass.positionNode = drainedPosition(shared);
     return glass;
 };

@@ -24,6 +24,8 @@ export type KnockingHooks = {
     behind: (door: Door) => Behind | undefined;
     /** How open a door stands, from 0 (shut) to 1. */
     openness: (door: Door) => number;
+    /** A door heard knocking has been opened, whatever is behind it. */
+    answered?: (door: Door) => void;
 };
 
 /** A door that knocks: how insistently, when it knocks next, whether it has been heard, and how near they came. */
@@ -57,13 +59,14 @@ export class KnockingDoors {
 
     /**
      * Meets the doors in reach and knocks on those that knock. `active` is whether the dreamer is out in the
-     * dream and free to move: otherwise no door knocks, and none is walked past.
+     * dream and free to move: otherwise no door knocks, and none is walked past. `haste` is how many times sooner than
+     * usual a door on the way knocks.
      */
-    update(deltaSeconds: number, position: Vec2, doors: Iterable<Door>, active: boolean): void {
+    update(deltaSeconds: number, position: Vec2, doors: Iterable<Door>, active: boolean, haste = 1): void {
         if (!active) return;
 
         const insistence = insistenceOf(this.dreamer);
-        if (!this.isAnyKnocking) this.untilOnTheWay -= deltaSeconds;
+        if (!this.isAnyKnocking) this.untilOnTheWay -= deltaSeconds * haste;
         for (const door of doors) {
             const near = Math.hypot(door.center[0] - position[0], door.center[1] - position[1]);
             if (near > knockConfig.reach[insistence] || this.met.has(door.key)) continue;
@@ -138,6 +141,7 @@ export class KnockingDoors {
             return false;
         }
         this.answer(door.key, 'opened');
+        this.hooks.answered?.(door);
         // Whoever slept through every knock is let go of by any they answer (`design/sleeping.ts`).
         const wasDreaded = this.dreamer.dreads === true;
         delete this.dreamer.dreads;

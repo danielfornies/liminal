@@ -23,7 +23,8 @@ type Beat = { rate: number; phase: number };
  *   `rate` of them a second, one as its turn begins, or none at 0.
  * - `hawser`: a `strung` cable too thick and heavy to move far: the works' own.
  * - `convey`: along `travel` and back to the start at once, so both ends must be out of sight.
- * - `float`: on standing water at `pivot`, by up to `travel` each way: it bobs, tips and slowly turns as it goes.
+ * - `float`: on standing water at `pivot`, by up to `travel`, which is level, each way: it bobs, tips and slowly turns as it goes.
+ *   It reaches `draught` metres under the water, and comes to rest on the floor once that sinks so far.
  * - `arm`: a `link` of a robot's arm standing at `pivot`, drawn straight up, `scale` times the size `armJoints` gives.
  *   Links of one `phase` belong to one robot, which snatches from pose to pose.
  */
@@ -35,7 +36,7 @@ export type Drive = Beat &
         | { kind: 'piston'; up: Vec3; radius: number }
         | { kind: 'rod'; pivot: Vec3; axis: Vec3; radius: number }
         | { kind: 'strung' | 'hawser'; pivot: Vec3; axis: Vec3; sag: number }
-        | { kind: 'float'; pivot: Vec3; travel: Vec3 }
+        | { kind: 'float'; pivot: Vec3; travel: Vec3; draught: number }
         | { kind: 'arm'; pivot: Vec3; link: ArmLink; scale: number }
     );
 

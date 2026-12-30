@@ -100,6 +100,7 @@ A URL naming a world, or a way of looking at one, opens it at once, without the 
 - `?weather=<weather>`: holds that weather over the open air always: `clear`, `overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm` (seen only over the desert), `distantStorm`, `thunderhead`, `storm`, or, seen only in the snow, `snowfall`, `blizzard` and `northernLights`.
 - `?hour=day|gold|sunset|dusk|twilight|night|dawn|morning`: holds the dream's clock at that hour, in the open places that keep one.
 - `?wave=0..1`: holds the great wave off the shore as near as it comes over a walk: `0` is only the sea, `0.2` a line on the horizon, `1` hanging over the beach. Try it with `?zone=sea`, and with a `?mood=`, which decides what it is like.
+- `?drained=0..0.9`: has that sea let out by so many metres already. Try it with `?drowned=0.88`, and answer a door that knocks to let out more.
 - `?falls=0..1`: holds the great wave so far along its way in over the shore: `0` hanging, `1` over the beach. Try it with `?zone=sea&mood=menacing&wave=1`.
 - `?abyss`: with `?zone=sea`, begins the walk far down on the bed of the sea, just short of where it ends. Walk on out to its edge and stay a while, or keep walking.
 - `?wonder=stops` or `?wonder=swims`: has the great wave do that impossible thing off every shore: stand still while you stare at it, or have something swim in it. Try it with `?zone=sea&wave=1`.

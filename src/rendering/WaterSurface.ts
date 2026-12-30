@@ -111,6 +111,7 @@ type WaterChunk = {
     floorRegions: readonly FloorRegion[];
     elevation: number;
     standingWater?: StandingWater;
+    holdsSea?: true;
 };
 
 /** Lays a swampy chunk's standing water into `into`, as {@link rasterizeWater} does its pools. Whether any lies there. */
@@ -120,6 +121,7 @@ const rasterizeStanding = (
     [originX, originZ]: Vec2,
     texels: number,
     into: Float32Array,
+    drained: number,
 ): boolean => {
     const { texelMeters } = waterSurfaceConfig;
     const size = worldConfig.chunkSize;
@@ -140,7 +142,8 @@ const rasterizeStanding = (
             const [s, t] = [u - across, v - down];
             const depth =
                 (deep[at] * (1 - s) + deep[at + 1] * s) * (1 - t) +
-                (deep[at + row] * (1 - s) + deep[at + row + 1] * s) * t;
+                (deep[at + row] * (1 - s) + deep[at + row + 1] * s) * t -
+                drained;
             if (depth <= 0) continue;
 
             let deepest = deep[at + 1] > deep[at] ? at + 1 : at;
@@ -148,7 +151,7 @@ const rasterizeStanding = (
             if (deep[at + row + 1] > deep[deepest]) deepest = at + row + 1;
             const index = (j * texels + i) * 4;
             into[index] = depth;
-            into[index + 1] = surface[deepest];
+            into[index + 1] = surface[deepest] - drained;
             into[index + 2] = 1;
             any = true;
         }
@@ -160,20 +163,22 @@ const rasterizeStanding = (
  * Where the pools and standing water lie in a window `texels` across from `origin`: for each texel, from the first row, its water's
  * depth in metres, the height of its surface, and 1 where it is water, in `into` as four values a texel. The last
  * water region over a point wins, as it does underfoot, so a basin's steps show shallower than its floor.
- * Returns whether any water lies in the window.
+ * The sea standing in rooms has sunk by `drained` metres. Returns whether any water lies in the window.
  */
 export const rasterizeWater = (
     chunks: Iterable<WaterChunk>,
     [originX, originZ]: Vec2,
     texels: number,
     into: Float32Array,
+    drained = 0,
 ): boolean => {
     const { texelMeters } = waterSurfaceConfig;
     into.fill(0);
     let any = false;
     for (const chunk of chunks) {
-        const { standingWater, coordinates } = chunk;
-        if (standingWater && rasterizeStanding(standingWater, coordinates, [originX, originZ], texels, into))
+        const { standingWater, coordinates, holdsSea } = chunk;
+        const sunk = holdsSea ? drained : 0;
+        if (standingWater && rasterizeStanding(standingWater, coordinates, [originX, originZ], texels, into, sunk))
             any = true;
         const surface = chunk.elevation + worldConfig.waterLevel;
         for (const region of chunk.floorRegions) {
@@ -251,6 +256,7 @@ export class WaterSurface {
     private current = 0;
     private center?: Vec2;
     private maskVersion = -1;
+    private maskDrained = 0;
     private maskSeconds = Number.NEGATIVE_INFINITY;
     private hasWater = false;
     private settled = true;
@@ -310,7 +316,7 @@ export class WaterSurface {
 
     /**
      * Moves the water on by `deltaSeconds` round `eye`, taking in `impulses` and the wading `body`. `chunks` are the
-     * loaded chunks, and `version` changes whenever they do.
+     * loaded chunks, and `version` changes whenever they do. The sea standing in them has sunk by `u_drained`.
      */
     update(
         eye: Vec2,
@@ -350,7 +356,9 @@ export class WaterSurface {
     private follow(eye: Vec2, seconds: number, chunks: () => Iterable<WaterChunk>, version: number): Vec2 {
         const { recenter, texelMeters } = waterSurfaceConfig;
         const moved = !this.center || Math.hypot(eye[0] - this.center[0], eye[1] - this.center[1]) > recenter;
-        const changed = version !== this.maskVersion && seconds - this.maskSeconds > 0.5;
+        const drained = this.shared.u_drained.value;
+        const isOther = version !== this.maskVersion || drained !== this.maskDrained;
+        const changed = isOther && seconds - this.maskSeconds > 0.5;
         if (!moved && !changed) return [0, 0];
 
         const half = (this.texels / 2) * texelMeters;
@@ -365,8 +373,9 @@ export class WaterSurface {
         const origin: Vec2 = [center[0] - half, center[1] - half];
         this.center = center;
         this.maskVersion = version;
+        this.maskDrained = drained;
         this.maskSeconds = seconds;
-        this.hasWater = rasterizeWater(chunks(), origin, this.texels, this.maskData);
+        this.hasWater = rasterizeWater(chunks(), origin, this.texels, this.maskData, drained);
         this.uploadMask();
         this.origin.value.set(origin[0], origin[1]);
         return shift;

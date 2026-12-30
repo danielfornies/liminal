@@ -225,6 +225,8 @@ export type ChunkContents = {
     ground: (position: Vec2) => number;
     /** World height of the water lying on the open ground at a world point, a brook's or a swamp's, where any may. */
     landWater?: (position: Vec2) => number | undefined;
+    /** Set where the water standing in the room is the sea's, which can be let out again (`design/draining.ts`). */
+    holdsSea?: true;
     /** World height the room's mirror lies at, where that is the dark water standing in it (`construction/flooding.ts`). */
     mirrorLevel?: number;
     /** How the sea that has come into the room drains out of it, for it to pull at whoever wades there (`design/seaCurrents.ts`). */

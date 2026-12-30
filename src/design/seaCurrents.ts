@@ -1,4 +1,5 @@
 import { openSpanOf, wallFacePoint } from '../construction/edgeFrame';
+import { distanceBetween } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
 import type { ChunkInfo, Current } from '../types/chunk';
@@ -25,6 +26,13 @@ export const currentIn = ({ worldSeed, coordinates, record, edges, onward }: Chu
     const [x, , z] = wallFacePoint(onward, (span[0] + span[1]) / 2, 0);
     return { to: [x, z], pace: pace * Math.min(1, drowned / waist) };
 };
+
+/** How hard the sea draws at whoever wades within `reach` metres of a door it is let out by, in metres a second (`draining.ts`). */
+const drawConfig = { pace: 0.36, reach: 18 } as const;
+
+/** How the sea carries a body at a point while it goes out by the door at `to`, or undefined out of that door's reach. */
+export const drawnTo = (to: Vec2, position: Vec2): Vec2 | undefined =>
+    distanceBetween(to, position) < drawConfig.reach ? carriedBy({ to, pace: drawConfig.pace }, position) : undefined;
 
 /** How the current of a room carries a body at a point, in metres a second along `x` and `z`. */
 export const carriedBy = ({ to, pace }: Current, [x, z]: Vec2): Vec2 => {

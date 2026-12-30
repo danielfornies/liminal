@@ -65,8 +65,15 @@ const ofPlace: Partial<Record<ZoneId, readonly SmallThing[]>> = {
 /** Things that lie on their side in the water rather than stand up in it. */
 const rolls: ReadonlySet<SmallThing> = new Set<SmallThing>(['bottle', 'can', 'takeawayCup', 'tumbler', 'paintTin']);
 
-/** Draws `draw` afloat at `position`, its waterline at the floor of its own frame. */
-const afloat = (context: ChunkContext, position: Vec2, water: Water, random: SeededRandom, draw: () => void): void => {
+/** Draws `draw` afloat at `position`, its waterline at the floor of its own frame and `draught` metres of it under that. */
+const afloat = (
+    context: ChunkContext,
+    position: Vec2,
+    water: Water,
+    random: SeededRandom,
+    draw: () => void,
+    draught = 0,
+): void => {
     const { strays, rate } = flotsamConfig;
     const pull: Vec2 = water.current ? carriedBy(water.current, position) : [0, 0];
     const speed = Math.hypot(...pull);
@@ -79,6 +86,7 @@ const afloat = (context: ChunkContext, position: Vec2, water: Water, random: See
             kind: 'float',
             pivot: [position[0], water.surface, position[1]],
             travel,
+            draught,
             rate: random.range(...rate),
             phase: random.next(),
         },
@@ -136,7 +144,8 @@ const drawPapers = ({ mesh }: ChunkContext, random: SeededRandom): void => {
         );
 };
 
-type Large = { half: Vec2; draw: (context: ChunkContext, random: SeededRandom) => void };
+/** Something large: half its size, how far it reaches under the water, in metres, and how it is drawn. */
+type Large = { half: Vec2; draught: number; draw: (context: ChunkContext, random: SeededRandom) => void };
 
 const board =
     (material: MaterialKey, [width, thick, long]: Vec3): Large['draw'] =>
@@ -146,10 +155,11 @@ const board =
 /** What is large enough to have to be walked round. */
 const larges: Partial<Record<ZoneId | 'anywhere', readonly Large[]>> = {
     anywhere: [
-        { half: [0.42, 1], draw: board('deskOak', [0.82, 0.05, 1.98]) },
-        { half: [0.12, 0.9], draw: board('plankOld', [0.2, 0.05, 1.7]) },
+        { half: [0.42, 1], draught: 0.025, draw: board('deskOak', [0.82, 0.05, 1.98]) },
+        { half: [0.12, 0.9], draught: 0.025, draw: board('plankOld', [0.2, 0.05, 1.7]) },
         {
             half: [0.35, 0.45],
+            draught: 0.32,
             draw: (context) =>
                 context.withFrame({ position: [0, 0], turns: 0, elevation: -0.32, decay: 'whole' }, () =>
                     addFallenExamChair(context, { position: [0, 0], turns: 0 }),
@@ -159,6 +169,7 @@ const larges: Partial<Record<ZoneId | 'anywhere', readonly Large[]>> = {
     hotel: [
         {
             half: [0.48, 0.98],
+            draught: 0.12,
             draw: ({ mesh }) => {
                 mesh.roundedBox('mattressTicking', [-0.45, -0.12, -0.95], [0.45, 0.08, 0.95], 0.05);
                 mesh.level('mattressStripe', { x0: -0.2, z0: -0.94, x1: 0.2, z1: 0.94 }, 0.082);
@@ -197,14 +208,14 @@ const drawBed = ({ mesh }: ChunkContext): void => {
 };
 
 /** Puts something afloat somewhere on open water. */
-type Float = (draw: () => void) => Vec2 | undefined;
+type Float = (draw: () => void, draught?: number) => Vec2 | undefined;
 
 /** What a room is remembered by, over and above what drifts in all of them. */
 const scenes = {
     /** Lanterns somebody has lit and let go. Nobody is there. */
     lanterns: (context, random, water, float) => {
         const lit = Array.from({ length: random.integer(...flotsamConfig.lanterns) }, () =>
-            float(() => drawLantern(context)),
+            float(() => drawLantern(context), 0.012),
         ).flatMap((at) => (at ? [at] : []));
         // One light to every few of them is all a room can spare.
         for (const [x, z] of lit.filter((_, index) => index % 3 === 0))
@@ -227,7 +238,7 @@ const scenes = {
     /** A bed in the middle of it all. */
     bed: (context, random, water) => {
         const position = claimFreeSpot(context, random, [1, 1], { clearance: 0.5, underOpenings: true });
-        if (position) afloat(context, position, water, random, () => drawBed(context));
+        if (position) afloat(context, position, water, random, () => drawBed(context), 0.16);
     },
 } as const satisfies Record<string, (context: ChunkContext, random: SeededRandom, water: Water, float: Float) => void>;
 
@@ -254,14 +265,14 @@ export const setAdrift = (context: ChunkContext, water: Water, random: SeededRan
     const { small, scum, papers, large, scene } = flotsamConfig;
     const { zone } = context.info.record;
     if (water.surface >= large.deep && random.chance(large.odds)) {
-        const { half, draw } = random.pick([...(larges.anywhere ?? []), ...(larges[zone] ?? [])]);
+        const { half, draught, draw } = random.pick([...(larges.anywhere ?? []), ...(larges[zone] ?? [])]);
         const reach = Math.max(...half);
         const position = claimFreeSpot(context, random, [reach, reach], { clearance: 0.5, underOpenings: true });
-        if (position) afloat(context, position, water, random, () => draw(context, random));
+        if (position) afloat(context, position, water, random, () => draw(context, random), draught);
     }
-    const float: Float = (draw) => {
+    const float: Float = (draw, draught) => {
         const position = openWater(context, water, random);
-        if (position) afloat(context, position, water, random, draw);
+        if (position) afloat(context, position, water, random, draw, draught);
         return position;
     };
     if (random.chance(scene)) scenes[random.weighted(scenesOf[zone] ?? usual)](context, random, water, float);
@@ -271,6 +282,8 @@ export const setAdrift = (context: ChunkContext, water: Water, random: SeededRan
     for (let left = random.integer(...small); left > 0; left--) {
         const thing = random.pick(things);
         const pose = rolls.has(thing) ? { pitch: Math.PI / 2 } : { roll: random.range(-0.12, 0.12) };
-        float(() => addSmallThing(context, { position: [0, 0], turns: 0, elevation: -0.03, pose }, thing, random));
+        const draw = () =>
+            addSmallThing(context, { position: [0, 0], turns: 0, elevation: -0.03, pose }, thing, random);
+        float(draw, rolls.has(thing) ? 0.065 : 0.03);
     }
 };

@@ -118,6 +118,8 @@ export type WorldSave = {
     waveOver?: true;
     /** Set in a dream begun again after the wave broke over the last: the sea stands in all of it (`design/sunkenDream.ts`). */
     sunken?: true;
+    /** How far the sea standing in its rooms has been let out by the doors answered, in metres (`design/draining.ts`). */
+    drained?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
     locks?: Record<string, LockRoom>;
     /** Where each lift out of the metro goes down to (`design/deepLift.ts`), by the chunk of open country its hut stands in. */
@@ -646,6 +648,7 @@ const readSave = (value: unknown): WorldSave => {
         wave: finiteOrUndefined(value.wave),
         ...(value.waveOver === true ? { waveOver: true as const } : {}),
         ...(value.sunken === true ? { sunken: true as const } : {}),
+        ...(isLevel(value.drained) && value.drained > 0 ? { drained: value.drained } : {}),
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,

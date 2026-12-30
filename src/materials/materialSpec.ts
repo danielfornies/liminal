@@ -171,6 +171,8 @@ export type GlassSpec = {
     opacity: number;
     reflection?: StandardSpec['reflection'];
     overSky?: true;
+    /** Set for the sea seen from the side: it sinks as that is let out (`design/draining.ts`). */
+    drains?: true;
     /** How a step on it sounds, where it is walked on. */
     footstep?: FootstepSurface;
 };
@@ -191,6 +193,8 @@ export type WaterSpec = {
     sky?: string;
     /** Set where water with a `sky` mirrors the room all the same, as a flood in the dark does, and shows its sky only where no mirror reaches. */
     mirrorsRoom?: true;
+    /** Set for the sea standing in a room: it sinks as that is let out (`design/draining.ts`). */
+    drains?: true;
 };
 
 /**

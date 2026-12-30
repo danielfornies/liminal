@@ -73,6 +73,8 @@ export type LockHeard = {
     phase: LockPhase;
     /** Whether it is a lift of the metro rather than a lock. */
     isLift?: boolean;
+    /** Set where nothing works at it: the sea running out of the rooms by a door (`design/draining.ts`). */
+    isUnpumped?: true;
 };
 
 type Voice = { source: AudioBufferSourceNode; level: GainNode; dull: BiquadFilterNode };
@@ -97,12 +99,12 @@ export class LockSound {
             return;
         }
         for (const id of Object.values(once)) this.recording(id);
-        const { flow, depth, phase, isLift = false } = lock;
+        const { flow, depth, phase, isLift = false, isUnpumped } = lock;
         if (phase !== this.phase) this.enter(phase, isLift);
 
         const { levels } = lockSounds;
         const runsOut = clamp(depth / 0.5, 0.12, 1);
-        this.run('pump', flow === 'still' ? 0 : levels.pump, 1400);
+        this.run('pump', flow === 'still' || isUnpumped ? 0 : levels.pump, 1400);
         this.run('draining', flow === 'draining' ? levels.draining * runsOut : 0, 900 + depth * 500);
         const isGoing = isLift && (phase === 'dimming' || phase === 'lighting' || phase === 'riding');
         this.run('motor', isGoing ? levels.motor : 0, 700);

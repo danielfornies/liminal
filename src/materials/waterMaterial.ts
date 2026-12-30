@@ -33,6 +33,7 @@ import type { Node } from 'three/webgpu';
 import { coverAt } from '../rendering/weather/CoverMap';
 import type { WaterSpec } from './materialSpec';
 import { luminance, rainAt, sampleLightField } from './nodes/air';
+import { drainedPosition } from './nodes/drained';
 import { viewUnderWater } from './nodes/viewUnderWater';
 import { simulatedWaterAt, waderChurn } from './nodes/waterDisturbance';
 import { rainRings } from './nodes/wetness';
@@ -229,5 +230,6 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Ha
         forceSinglePass: true,
     });
     material.colorNode = select(frontFacing, above, below);
+    if (spec.drains) material.positionNode = drainedPosition(shared);
     return material;
 };

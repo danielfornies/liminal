@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, somebody at the door
+
+This applies to dreams the sea has come into, including the one you may have woken in after it.
+
+- Somebody still knocks there, more often than they did. If you open the door, some of the water goes out by it. It goes down in every room, including the ones you have left.
+- It takes a few seconds, and you can hear it. It would like you to go too. It is not strong.
+- Five doors is all of it. Nobody has said what is on the floor.
+- What was floating will be left where it was, only lower. The walls remember how high it came.
+- If you walk past, nothing happens. That is the trouble with it.
+
 ## 30 December 2026, three more floor plans
 
 This applies to places you have not seen yet, in dreams begun since the floor plans changed.

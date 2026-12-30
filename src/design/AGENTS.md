@@ -624,6 +624,13 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     lying about, and mats of weed and froth. They bob and turn by themselves (the `float` drive).
   - **Some rooms drain by the way on** (`seaCurrents.ts`), pulling at whoever wades there and at what floats. The pull is always
     slower than they wade, stops short of the door, and has no hold on someone who crouches. **It never holds anybody.**
+  - **Whoever answers a knock lets some of it out** (`draining.ts`, played out by `world/SeaDraining.ts`). Opening a door heard
+    knocking, on the way or at a dead end, sinks it by one reach of the walk (`byKnock`) in every room at once, over
+    `seconds`, and it draws whoever wades near to that door meanwhile (`drawnTo`). Five doors empty the deepest rooms. A door
+    left knocking lets nothing out, and doors on the way knock `sooner` there while any is left.
+    - **The rooms stay as they were built.** Only the level moves (`save.drained`, `u_drained`), so the algae still shows
+      where it stood. Its materials say so with `drains`, a room of it with `holdsSea`, and what floats comes to rest on the floor.
+    - `?drowned=0.88&drained=0.36` has that much of it gone already.
   - **What grows there** is algae along the water, a dried strip where it stood before, and mould (`seaGrowth.ts`).
   - **One room in three or so has a scene of its own** (`scenes` in `flotsam.ts`): lanterns let go on the water, a bed afloat, every
     paper there was, or duckweed from wall to wall.
@@ -2165,7 +2172,8 @@ one, and the dream lets go. What waits behind is the dead end as it was always g
 
 **On the way**, any other shut door that opens may knock too, in the curated world as well (`knockConfig.onTheWay`): one
 at a time, minutes apart, and near enough to be seen. Those are only company. Neither opening one nor walking past
-is remembered, so they never make the dream press harder. No door of a prop knocks, nor a locked one.
+is remembered, so they never make the dream press harder. Where the sea stands in the rooms, opening any of these lets
+some of it out (`draining.ts`). No door of a prop knocks, nor a locked one.
 
 ### Asleep in the dream
 

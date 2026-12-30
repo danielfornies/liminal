@@ -250,9 +250,9 @@ export const rockMaterials = {
     /** What has come up into tunnels and caves and stayed: black, and nobody sees what they are walking on. */
     blackFlood: { kind: 'water', color: '#070b0c', clarity: -0.5, sky: '#0a0e10', mirrorsRoom: true },
     /** The sea where it has come indoors and stayed: green-black, a drowned floor just made out through it. */
-    drownedSea: { kind: 'water', color: '#0b1512', clarity: -0.4, sky: '#0d1413', mirrorsRoom: true },
+    drownedSea: { kind: 'water', color: '#0b1512', clarity: -0.4, sky: '#0d1413', mirrorsRoom: true, drains: true },
     /** The same seen from the side, where it stands in a doorway and does not come through. */
-    drownedSeaFace: { kind: 'glass', color: '#1f473c', opacity: 0.9 },
+    drownedSeaFace: { kind: 'glass', color: '#1f473c', opacity: 0.9, drains: true },
     /** Faint blue-green glow of something living on the rock. */
     glowMoss: glow('#6fffd0', 0.9),
     /** A glow-worm on a cave's roof, blue as a star. */

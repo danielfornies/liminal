@@ -65,9 +65,9 @@ export const strungConfig = {
 
 /**
  * How a thing afloat goes in one turn: it `bobs` and `tips` so many times, up and down by `lift` metres and over by `tilt`
- * radians, and turns by `sway` radians each way.
+ * radians, and turns by `sway` radians each way. With less than `grounds` metres left under it, it does less and less of that.
  */
-export const floatConfig = { bobs: 9, lift: 0.014, tips: 7, tilt: 0.045, sway: 0.4 } as const;
+export const floatConfig = { bobs: 9, lift: 0.014, tips: 7, tilt: 0.045, sway: 0.4, grounds: 0.06 } as const;
 
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
 const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
@@ -84,7 +84,7 @@ const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
         case 'hawser':
             return [drive.pivot, times(drive.axis, drive.sag)];
         case 'float':
-            return [drive.pivot, drive.travel];
+            return [drive.pivot, [drive.travel[0], drive.draught, drive.travel[2]]];
         case 'arm':
             return [drive.pivot, [drive.scale, yaw, drive.link]];
         default:
@@ -118,7 +118,7 @@ export const drivenRadius = (positions: Float32Array, drives: Float32Array, cent
         if (swingsRound.has(kind)) {
             const arm = Math.hypot(x - drive[0], y - drive[1], z - drive[2]);
             const out = Math.hypot(drive[0] - center[0], drive[1] - center[1], drive[2] - center[2]);
-            const goes = kind === 'rod' ? travel * 2 : kind === 'float' ? travel + floatConfig.lift : 0;
+            const goes = kind === 'rod' ? travel * 2 : kind === 'float' ? travel + floatConfig.lift + drive[1] : 0;
             radius = Math.max(radius, out + arm + goes);
         } else {
             const reach = kind === 'piston' ? travel * 2 : travel;
