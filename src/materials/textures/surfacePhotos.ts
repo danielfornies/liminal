@@ -1,4 +1,5 @@
 import { hashUnit } from '../../shared/random';
+import { servedUrl } from '../../shared/served';
 import type { Vec2 } from '../../types/geometry';
 import type { Rgb } from './colors';
 import { type PhotoName, photoCatalog } from './photoCatalog';
@@ -12,7 +13,7 @@ export type DecodedImage = { columns: number; rows: number; pixels: Uint8Clamped
  * it loads, so a normal map's green still points up the texture.
  */
 export const decodeImage = async (path: string): Promise<DecodedImage> => {
-    const response = await fetch(`${import.meta.env.BASE_URL}textures/${path}`);
+    const response = await fetch(servedUrl(`textures/${path}`));
     if (!response.ok) throw new Error(`No image at ${path}: ${response.status}`);
 
     const bitmap = await createImageBitmap(await response.blob(), {

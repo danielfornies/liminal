@@ -2,9 +2,9 @@ import { dreamName } from '../design/presets';
 import { zones } from '../design/zones';
 import type { KeptWorld } from '../world/WorldShelf';
 import { parseExport, savedDream, type WorldExport, worldKey } from '../world/worldSave';
-import { thumbnail } from './DreamGallery';
 import { download, element, pickTextFile } from './dom';
 import { blankPicture, GalleryFrame, printOf } from './GalleryFrame';
+import { thumbnail } from './thumbnails';
 import { walkedFor, whenIn } from './words';
 
 export type KeptDreamsActions = {

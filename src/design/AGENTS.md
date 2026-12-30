@@ -288,7 +288,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     passed by. Steps give way over a short `stepBlend`.
   - The back-of-house still runs between unrelated indoor places.
   - The title card chooses steps from a gallery (`ui/DreamGallery.ts`): every place in `stepPlaces`, kin
-    together, then its rooms (`roomsOfPlace`), each pictured by a photograph in `public/thumbnails/`.
+    together, then its rooms (`roomsOfPlace`), each pictured by a photograph in `thumbnails/`.
 - **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
   sometimes end in a chamber of four rooms. **From edition 6 on they are one or two rooms deep, fewer
   and never plain** (`shortBlindWays`): most end in one of their zone's surreal rooms, where it has any

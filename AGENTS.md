@@ -60,7 +60,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | Path | What it holds | Read |
 | --- | --- | --- |
 | `src/types/` | Shared types: geometry, world, chunk, zones, lights | |
-| `src/shared/` | Pure helpers: seeded random, maths, vectors, rects, door motion, IndexedDB requests, and `WorldClock.ts`, which keeps the world to its time where pictures come slowly | |
+| `src/shared/` | Pure helpers: seeded random, maths, vectors, rects, door motion, IndexedDB requests, `served.ts`, which names every file under `public/` wherever the game is served from, and `WorldClock.ts`, which keeps the world to its time where pictures come slowly | |
 | `src/design/` | World rules: layout, journey, zones, oddities, unease, doors, dressing, music tuning | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `src/design/archetypes/` | Room recipes, one file per place | [`src/design/archetypes/AGENTS.md`](src/design/archetypes/AGENTS.md) |
 | `src/world/` | `WorldLayout` (the plan), saves, the shelf of worlds kept, `ChunkStreamer`, physics, doors at runtime, unease at runtime | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
@@ -83,7 +83,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `scripts/playthrough/` | Follows a dream that walks itself (`world/Autopilot.ts`, `world/Playthrough.ts`), photographs it and writes the report, with what `findings.ts` makes of it | [`README.md`](README.md) § Playthroughs |
 | `scripts/looks/` | Opens a few places that use most of what the game draws with, and fails if one does not open, complains or stays blank | |
 | `scripts/icons/` | Draws the icons of the game as an app into `public/icons/`, which `public/manifest.webmanifest` names | |
-| `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `public/thumbnails/` | |
+| `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `thumbnails/`. The build packs them (`thumbnailPacks` in `vite.config.ts`) | |
 
 ## Rules that hold everywhere
 
