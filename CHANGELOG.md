@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, a place to lie down
+
+This applies to every dream, including the one you are in. The beds were always there.
+
+- You may now lie down in most of the beds. If you stay, you will fall asleep. This is what they are for.
+- You will not necessarily wake up in the same one.
+- We would not go back to a bed you have already slept in. Somebody may want you for something. If you hear a knock, there is a door, and it opens. That would be the end of it.
+- You can also go back to sleep. You can do that several times.
+- The chairs are not ours.
+- If you sleep through all of it, you will know when it has stopped. Afterwards some things will be a little darker, wherever you go. Answer the next door that knocks and they will go back to how they were.
+- It is also possible to drop off on a bench, if you stare. Looking about helps.
+
 ## 30 December 2026, sit down for a moment
 
 This applies to every dream, including the one you are in.
