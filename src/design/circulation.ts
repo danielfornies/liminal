@@ -368,7 +368,6 @@ export const circulations = {
     hotel: { plan: loops, runsOn: true, isThrown: true },
     mainframe: { plan: comb(5), runsOn: true },
     fairHall: { plan: wheel, isThrown: true },
-    megastructure: { plan: greatHalls(1, 4, { odds: { door: 0.62, wall: 0.38 }, width: 1.3 }), runsOn: true },
 } as const satisfies Partial<Record<ZoneId, Circulation>>;
 
 /** How far a plan keeps its lines running one way, in rooms. */

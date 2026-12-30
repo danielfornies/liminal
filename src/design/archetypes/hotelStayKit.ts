@@ -10,6 +10,7 @@ import { addDesk } from '../../construction/props/homeFurniture';
 import { addDiningTable, addSuitcases, addTelevision, addWardrobe } from '../../construction/props/homeProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp2 } from '../../shared/geometry';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
@@ -124,6 +125,26 @@ export const stayFrame = (clear: Rect, doorSide: Side, mirrored = false): StayFr
 
 /** Where a guest room stands: its clear floor, the side its door is on, and the floor its doors keep clear. */
 export type StaySite = { clear: Rect; doorSide: Side; avoid: readonly Rect[] };
+
+/** Half the width of the walk kept free from one door of a flat's room to the next. */
+const walkHalf = 0.42;
+
+/** The floor somebody crosses from the first door of a room straight to each of its others, in squares along the way. */
+const waysThrough = (room: PlanRoom): Rect[] => {
+    const [first, ...others] = doorApproaches(room).map(rectCenter);
+    return others.flatMap((to) => {
+        const count = Math.ceil(Math.hypot(to[0] - first[0], to[1] - first[1]) / walkHalf);
+        return Array.from({ length: count + 1 }, (_, index) =>
+            rectAround(lerp2(first, to, count ? index / count : 0), walkHalf),
+        );
+    });
+};
+
+/** A room of a flat as a site: what stands in it leaves a way from its front door to the rooms behind it. */
+export const siteOfFlatRoom = (room: PlanRoom): StaySite => {
+    const site = siteOfPlanRoom(room);
+    return { ...site, avoid: [...site.avoid, ...waysThrough(room)] };
+};
 
 /** A floor plan's room as a site: its first door is the room's front. */
 export const siteOfPlanRoom = (room: PlanRoom): StaySite => ({

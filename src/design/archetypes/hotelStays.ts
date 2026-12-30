@@ -28,7 +28,7 @@ import {
 import { addKitchenette } from '../../construction/props/officeProps';
 import { addBarCounter, addBunkBed, addGrandPiano } from '../../construction/props/salonProps';
 import { addLockerBank, addShowerStall, addWashstand } from '../../construction/props/serviceProps';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -44,6 +44,7 @@ import {
     guestRoomLook,
     layRunners,
     type StaySite,
+    siteOfFlatRoom,
     siteOfPlanRoom,
     skinWalls,
     stayFrame,
@@ -159,7 +160,9 @@ const furnishLiving = (context: ChunkContext, site: StaySite, sheeted: boolean):
     if (kitchenette) addKitchenette(context, kitchenette, 2.4);
     const sofa = againstAnyWall(context, frame, walls, [2, 0.9], 0.45, site.avoid);
     const table = frame.point(frame.width * random.range(0.4, 0.6), frame.depth * random.range(0.45, 0.65));
-    const tableTaken = context.placement.claim(rectAround(table, 0.85, 1), { borderMargin: 0.05 });
+    const tableFloor = rectAround(table, 0.85, 1);
+    const isInTheWay = site.avoid.some((rect) => rectsOverlap(rect, tableFloor));
+    const tableTaken = !isInTheWay && context.placement.claim(tableFloor, { borderMargin: 0.05 });
     if (sheeted) {
         if (sofa) addDustSheet(context, sofa, [2, 0.95], 0.95);
         if (tableTaken) addDustSheet(context, { position: table, turns: 0 }, [1.3, 1.3], 0.8);
@@ -239,7 +242,7 @@ const apartmentFloor: Archetype = {
         for (const room of openRooms(plan)) {
             const role = flatRoleOf(plan, room);
             const state = stateOf(room);
-            const site = siteOfPlanRoom(room);
+            const site = siteOfFlatRoom(room);
             if (role === 'bathroom') furnishFlatBathroom(context, room);
             else if (state === 'bare') continue;
             else if (state === 'sheeted') {
