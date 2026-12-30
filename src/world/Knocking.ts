@@ -127,7 +127,7 @@ export class KnockingDoors {
 
     /**
      * Hears a door being opened, whose knocking then stops. Returns whether that answered a door heard knocking that
-     * the dream remembers.
+     * the dream remembers, or let go of someone it had a hold of.
      */
     opened(door: Door): boolean {
         const knocking = this.met.get(door.key);
@@ -138,7 +138,10 @@ export class KnockingDoors {
             return false;
         }
         this.answer(door.key, 'opened');
-        return isRemembered(knocking.behind);
+        // Whoever slept through every knock is let go of by any they answer (`design/sleeping.ts`).
+        const wasDreaded = this.dreamer.dreads === true;
+        delete this.dreamer.dreads;
+        return wasDreaded || isRemembered(knocking.behind);
     }
 
     /**

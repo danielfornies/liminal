@@ -9,6 +9,7 @@ import type { EyePose } from './sleep';
 const timing: Record<RestKind, { settle: number; rise: number }> = {
     sit: { settle: 1.35, rise: 1.2 },
     recline: { settle: 1.8, rise: 1.5 },
+    lie: { settle: 2.4, rise: 1.9 },
     lean: { settle: 0.95, rise: 0.75 },
     hold: { settle: 1.6, rise: 1 },
 };
@@ -21,6 +22,7 @@ const timing: Record<RestKind, { settle: number; rise: number }> = {
 const bodily: Record<RestKind, { bow: number; rising: number; give: number; nod: number }> = {
     sit: { bow: 0.16, rising: 0.22, give: 0.05, nod: 0.22 },
     recline: { bow: 0.1, rising: 0.16, give: 0.04, nod: 0.15 },
+    lie: { bow: 0.12, rising: 0.16, give: 0.05, nod: 0.2 },
     lean: { bow: 0.06, rising: 0.04, give: 0.02, nod: 0.08 },
     hold: { bow: 0.02, rising: 0, give: 0, nod: 0.1 },
 };
@@ -215,7 +217,7 @@ export class Repose {
 
     /** A slow rise and fall of the chest, deeper lying back. */
     private get breath(): number {
-        const depth = this.rest.kind === 'recline' ? 0.007 : 0.005;
+        const depth = this.rest.kind === 'recline' || this.rest.kind === 'lie' ? 0.007 : 0.005;
         return Math.sin(this.seconds * 1.3) * depth;
     }
 

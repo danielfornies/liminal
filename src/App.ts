@@ -23,6 +23,7 @@ import {
     weatherLayer,
 } from './construction/buildChunk';
 import { openSpanOf, wallFacePoint } from './construction/edgeFrame';
+import { vigilChairSize } from './construction/props/vigilChair';
 import { fetchScans } from './construction/sculpt/scans';
 import { farWaysOf, standInOf } from './construction/standIn';
 import { abyssConfig } from './design/abyss';
@@ -53,6 +54,7 @@ import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { seaLockConfig } from './design/seaLock';
 import { type Call, type SignKind, sensingConfig } from './design/sensing';
 import { isSkyway } from './design/skyLines';
+import { calls, dreadedMood, type SleepTrial, sleepingConfig } from './design/sleeping';
 import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
@@ -121,6 +123,7 @@ import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
 import { Unveiler } from './rendering/skylinePlant';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
+import { VigilChairs } from './rendering/VigilChairs';
 import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
 import { WaterSurface, waterSurfaceConfig } from './rendering/WaterSurface';
@@ -155,6 +158,8 @@ import type {
     Collider,
     FootstepSurface,
     LightFixture,
+    Seat,
+    SeatPosture,
     Side,
     Spawn,
     ZoneId,
@@ -196,6 +201,7 @@ import { LurkingWolf } from './world/LurkingWolf';
 import { leafShadowReach, shadeNearby, showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
 import { Playthrough, playthroughPace, type WalkPlace } from './world/Playthrough';
+import { bedToWakeIn, chairsRound, floorToWakeOn, type PlaceToWake, roomsAhead } from './world/placesToWake';
 import {
     type AimedSeat,
     aimedSeat,
@@ -210,11 +216,12 @@ import {
 } from './world/restingPlaces';
 import { Sensing } from './world/Sensing';
 import { Shelter, showIndoors } from './world/Shelter';
+import { keyOfSeat, type Rested, Sleeping } from './world/Sleeping';
 import { Stalker } from './world/Stalker';
 import { StandInRing, type StandInWorld, standInRingConfig } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
 import { StoodPlaces } from './world/StoodPlaces';
-import { doorsBehind, lampOverWay, signsRound } from './world/signsRound';
+import { doorAlong, doorsBehind, lampOverWay, signsRound } from './world/signsRound';
 import {
     isBeside,
     mayStand,
@@ -231,7 +238,7 @@ import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './
 import { WayAhead } from './world/WayAhead';
 import { WayCome } from './world/WayCome';
 import { isWellClear, type WayBody, WayFinder, type WayWish, wayPitch } from './world/WayFinder';
-import { WayThrough } from './world/WayThrough';
+import { type FoundWay, WayThrough } from './world/WayThrough';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type DreamDoor, type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -278,6 +285,8 @@ export type AppOptions = {
     flatLight?: boolean;
     /** Plays this uneasy moment soon after entering and every half minute after, to try it. */
     unease?: UneaseKind;
+    /** Has every sleep in the dream come to this, and come soon, to try it. */
+    sleep?: SleepTrial;
     /** Has someone keeping still shown the way by this sign alone, to try it. */
     sign?: SignKind;
     /** Has the statue of the dreamer come soon and often, where and how this says, to try it. */
@@ -323,6 +332,12 @@ export type AppHost = {
 
 /** Milliseconds of a frame laid out for each kind of work that can wait, on a machine that has them to spare. */
 const waitingWork = { rooms: 6, standIns: 1.5, farWays: 1, skyline: 1, light: 2.5, air: 3 } as const;
+
+/** What the prompt calls taking each kind of seat. */
+const restLabels = { upright: 'sit', reclined: 'lie back', lying: 'lie down' } as const satisfies Record<
+    SeatPosture,
+    string
+>;
 
 /** The bedroom's door, onto the rest of the house. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
@@ -406,6 +421,7 @@ export class App {
             ...this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
             ...this.statueColliders(),
             ...this.pieceColliders(),
+            ...this.vigilColliders(),
             ...(this.beastHunt?.colliders() ?? []),
             ...(this.lurkingWolf?.colliders() ?? []),
         ],
@@ -543,6 +559,17 @@ export class App {
     private wasStill = false;
     /** The doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
+    /** Sleep in the dream, the knock that wakes them from it, and the chairs that have come round the bed by then. */
+    private readonly sleeping: Sleeping;
+    private readonly vigil: VigilChairs;
+    /** The bed they lie in or last lay in, and when they last looked about. */
+    private bedSeat?: Seat;
+    private looksAbout = false;
+    /** Whether the chairs are to be gone as soon as nobody sees them. */
+    private vigilOver = false;
+    /** How much light sleep leaves the lamps and how far it has closed the dark in, easing from one to the next. */
+    private sleepLamps = 1;
+    private sleepDread = 0;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
     private readonly dreamer: Dreamer;
     /** What holds the player's eye, and for how long. */
@@ -630,7 +657,9 @@ export class App {
             options.overrides,
         );
         this.layout.save.doors ??= {};
-        this.dreamer = this.layout.save.dreamer = this.startingDreamer(options.dreamer);
+        this.dreamer = this.startingDreamer(options.dreamer);
+        // Sleep tried out leaves what the world remembers alone.
+        if (!options.sleep) this.layout.save.dreamer = this.dreamer;
         this.doors = new DoorSystem(this.layout.save.doors, (this.layout.save.locked ??= []));
         this.doors.onEvent = (event) => this.hearDoor(event);
         this.library = new MaterialLibrary(
@@ -809,6 +838,8 @@ export class App {
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
         this.sensing = this.createSensing(options.sign);
+        this.sleeping = this.createSleeping(options.sleep);
+        this.vigil = new VigilChairs(this.scene, this.library, (mesh) => this.shaders.warm(mesh));
         this.statueEyes = new StatueEyes(this.shared, 0);
         this.glassEyes = new StatueEyes(this.shared, inGlassLayer);
         this.statueFigure = this.createStatueFigure(this.statueEyes);
@@ -1493,7 +1524,8 @@ export class App {
 
     /** The dreamer the walk goes on as: the one `preset` asks for, else the one the save remembers, if any. */
     private startingDreamer(preset: DreamerPresetId | undefined): Dreamer {
-        return preset ? dreamerPresets[preset]() : (this.layout.save.dreamer ?? freshDreamer());
+        if (preset) return dreamerPresets[preset]();
+        return (this.options.sleep ? undefined : this.layout.save.dreamer) ?? freshDreamer();
     }
 
     /** The knocking at doors, heard and seen where each door stands. */
@@ -2235,7 +2267,7 @@ export class App {
         }
         const strangeness = strangenessAt(this.layout.seed, focus);
         const record = this.layout.chunk(here);
-        const mood = moodOf(record);
+        const mood = this.moodHere(record);
         const standingStill = this.input.locked && this.player.speed < musicMoments.resting.stillSpeed;
         this.audio.update(
             zone,
@@ -2259,6 +2291,7 @@ export class App {
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease);
         this.moveStatue(deltaSeconds, focus);
         this.watchDreamer(deltaSeconds, focus);
+        this.sleepOn(deltaSeconds);
         this.senseWay(deltaSeconds, here, mood);
         this.leadOn(deltaSeconds, here);
         this.wade(deltaSeconds);
@@ -2308,7 +2341,7 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.beastFigures.map(({ version }) => version)}:${this.indoorsShown}:${this.leavesShaded}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.vigil.version}:${this.beastFigures.map(({ version }) => version)}:${this.indoorsShown}:${this.leavesShaded}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
@@ -2516,7 +2549,7 @@ export class App {
                 (rest, figure) => () => figure.without(rest),
                 () => this.tiredLamp.without(draw),
             );
-            const drawn = () => this.pieceFigure.without(others);
+            const drawn = () => this.pieceFigure.without(() => this.vigil.without(others));
             this.statueFigure.without(() => this.takenFigure.without(drawn));
         });
         this.lightSpots();
@@ -2734,7 +2767,7 @@ export class App {
             [look.x, look.y, look.z],
             feet,
             seatsLeft(
-                nearby.flatMap((chunk) => chunk.seats),
+                nearby.flatMap((chunk) => chunk.seats).filter((seat) => this.maySleepIn(seat)),
                 this.statue.standing?.seat,
             ),
         );
@@ -2765,6 +2798,7 @@ export class App {
                 return;
             case 'seat': {
                 const rest = sittingOn(action.aimed, body);
+                this.bedSeat = action.aimed.seat;
                 this.settle({ ...rest, standing: this.standable(rest.standing) });
                 return;
             }
@@ -2803,7 +2837,7 @@ export class App {
                 if (this.doors.isKnownLocked(action.door)) return 'locked';
                 return this.doors.isOpening(action.door) ? 'close' : 'open';
             },
-            seat: () => (action?.kind === 'seat' && action.aimed.seat.posture === 'reclined' ? 'lie back' : 'sit'),
+            seat: () => (action?.kind === 'seat' ? restLabels[action.aimed.seat.posture] : undefined),
             rail: () => 'lean',
             hand: () => 'take hand',
             rise: () => {
@@ -2845,6 +2879,7 @@ export class App {
         if (!repose) return;
 
         const [dx, dy] = this.input.consumeLook();
+        this.looksAbout ||= dx !== 0 || dy !== 0;
         repose.look(-dx * lookRadiansPerPixel, -dy * lookRadiansPerPixel);
         const { forward, strafe } = this.input.movement();
         const moving = forward !== 0 || strafe !== 0;
@@ -3040,7 +3075,10 @@ export class App {
     /** Plays a door's sound from where it stands relative to the player. */
     private hearDoor({ door, ...deed }: DoorEvent): void {
         this.audio.door(door, deed, this.placeSound(door.center));
-        if (deed.kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
+        if (deed.kind !== 'open') return;
+
+        const answers = this.sleeping.opened(door);
+        if (this.knocking.opened(door) || answers) this.doors.unlockAll();
     }
 
     /** How the machines landing round the player shake the ground, unless they have asked their system for less motion. */
@@ -3214,7 +3252,7 @@ export class App {
      * move.
      */
     private feelUneasy(deltaSeconds: number, here: ChunkCoordinates, record: ChunkRecord, strangeness: number): void {
-        const mood = moodOf(record);
+        const mood = this.moodHere(record);
         const position: Vec2 = [this.player.position.x, this.player.position.z];
         const pressure = pressureOf(
             record.zone,
@@ -3269,8 +3307,8 @@ export class App {
         this.takeStatue(deltaSeconds, position, roofed);
         this.uneaseEffects = {
             ...this.uneaseEffects,
-            power: Math.min(this.uneaseEffects.power, this.abyss.power),
-            dread: Math.max(this.uneaseEffects.dread, this.abyss.dread),
+            power: Math.min(this.uneaseEffects.power, this.abyss.power, this.sleepLamps),
+            dread: Math.max(this.uneaseEffects.dread, this.abyss.dread, this.sleepDread),
         };
         this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);
@@ -3592,10 +3630,235 @@ export class App {
         return this.repose?.rest.kind === 'hold' && !this.repose.rising;
     }
 
+    /** The mood of a place to the player: darker than its own to someone who slept through every knock. */
+    private moodHere(record: ChunkRecord): Mood {
+        const mood = moodOf(record);
+        return this.dreamer.dreads && !(record.zone in homeZones) ? dreadedMood(mood) : mood;
+    }
+
+    /** Whether a seat may be taken: any but a strewn bed, and no bed at home but their own. */
+    private maySleepIn({ posture, strewn, hips: [x, , z] }: Seat): boolean {
+        return posture !== 'lying' || (!strewn && !this.homecoming && !(this.zoneAt([x, z]) in homeZones));
+    }
+
+    /** Where the player rests, settled, if one could fall asleep there: not beside the statue, nor leaning, nor holding its hand. */
+    private get rested(): Rested | undefined {
+        const { repose, bedSeat } = this;
+        if (!repose?.settled || repose.rising || !bedSeat || this.sitsBeside) return undefined;
+
+        const { kind } = repose.rest;
+        if (kind === 'lean' || kind === 'hold') return undefined;
+        const [x, , z] = bedSeat.hips;
+        return { key: keyOfSeat(bedSeat), at: [x, z], lies: kind !== 'sit' };
+    }
+
+    /** What the knocking that wakes them acts through. */
+    private createSleeping(only?: SleepTrial): Sleeping {
+        return new Sleeping(
+            this.dreamer,
+            {
+                knock: (door, step) => {
+                    const { level, muffled, by } = calls[step - 1];
+                    const at = this.placeSound(door.center);
+                    this.audio.knockOnSleeper({ ...at, level: at.level * level }, muffled, by === 'fist');
+                    if (step > 1) this.doors.knockOn(door, by);
+                },
+                stand: (chairs, at) => this.standVigil(chairs, at),
+                bang: (door) => {
+                    this.audio.bang({ ...this.placeSound(door.center), level: 1 });
+                    this.doors.breakOpen(door);
+                },
+            },
+            only,
+        );
+    }
+
+    /** Follows the player towards sleep where they rest, and through what comes of it. */
+    private sleepOn(deltaSeconds: number): void {
+        if (!this.outInTheDream) return;
+
+        const { sleeping } = this;
+        const wereOpen = sleeping.eyesOpen;
+        const asleep = sleeping.update({
+            deltaSeconds,
+            rest: this.rested,
+            position: [this.player.position.x, this.player.position.z],
+            looks: this.looksAbout,
+            disturbed: this.isDisturbed && !sleeping.isCalled,
+        });
+        this.looksAbout = false;
+        if (sleeping.eyesOpen < 1 || wereOpen < 1) this.eyes.openness = sleeping.eyesOpen;
+        const lamps = Math.max(sleeping.lamps, this.sleepLamps - deltaSeconds * 2);
+        this.sleepLamps = Math.min(lamps, this.sleepLamps + deltaSeconds * 0.5);
+        this.sleepDread += (sleeping.dread - this.sleepDread) * Math.min(1, deltaSeconds * 1.2);
+        this.leaveVigil();
+        if (asleep) this.fallAsleep(asleep);
+    }
+
+    /** Asleep: in the dark it is settled where and to what they wake. */
+    private fallAsleep(rest: Rested): void {
+        const { x, z } = this.player.position;
+        const here = chunkAt(x, z, worldConfig.chunkSize);
+        this.audio.hush(0, 1);
+        this.playScene(allDark(this.eyePose, sleepingConfig.dark), () => {
+            const sleep = this.sleeping.sleep(rest, {
+                far: () => this.findPlaceToWake(here, rest.key),
+                door: () => this.doorToSleeper(here, rest.at),
+            });
+            if (sleep.kind === 'carried') {
+                this.wakeFarOff(sleep.to);
+                return;
+            }
+            // Their eyes open on the room as they left it, but for what has come into it.
+            const { door } = this.sleeping;
+            if (door) this.doors.stand(door.key, 0);
+            if (sleep.kind === 'called') {
+                this.sleepLamps = this.sleeping.lamps;
+                this.sleepDread = this.sleeping.dread;
+            }
+            this.sleeping.wake(sleep.kind);
+            this.soundLeft = 0;
+            this.save();
+        });
+    }
+
+    /** A bed much further along the walk to wake in, or some open floor, found among rooms nobody has come to yet. */
+    private findPlaceToWake(here: ChunkCoordinates, key: string): { place: PlaceToWake; key: string } | undefined {
+        const { journey, seed } = this.layout;
+        if (!journey) return undefined;
+
+        let floor: PlaceToWake | undefined;
+        for (const room of roomsAhead(journey, here, hash(seed, key, 'sleep'))) {
+            if (this.layout.isNearExit(room, 3)) continue;
+
+            const { seats, elevation } = this.streamer.ensure(room);
+            const side = this.layout.wayOn(room);
+            if (!side) continue;
+
+            this.streamer.ensure(neighborOf(room, side));
+            const leadsOut = (feet: Vec3) => this.leadsOutAt(room, side, feet);
+            const bed = bedToWakeIn(seats, this.physics, leadsOut);
+            if (bed?.kind === 'bed') return { place: bed, key: keyOfSeat(bed.seat) };
+            floor ??= floorToWakeOn(room, elevation, this.physics, leadsOut);
+        }
+        return floor && { place: floor, key: 'floor' };
+    }
+
+    /** Whether someone at `feet` in `room` could walk out by `side` of it, looked for there and then: for in the dark only. */
+    private leadsOutAt(room: ChunkCoordinates, side: Side, feet: Vec3): boolean {
+        const goal = this.goalThrough(room, side);
+        const wish = { from: feet, aim: [goal.aim[0], feet[1], goal.aim[2]] satisfies Vec3, isThere: goal.isThere };
+        const finder = this.wayFinder(this.wayBody, wish, () => true, true);
+        for (let spell = 0; spell < 10; spell++) {
+            const way = finder.advance(40);
+            if (way !== 'looking') return way.arrives;
+        }
+        return false;
+    }
+
+    /** The door somebody would knock at for someone asleep at `at`: the first on their way out, or else the nearest that opens. */
+    private doorToSleeper(here: ChunkCoordinates, at: Vec2): Door | undefined {
+        const { within } = sleepingConfig.door;
+        const doors = this.streamer
+            .around(at)
+            .flatMap((chunk) => chunk.doors)
+            .filter(({ key, center, bottom, ofProp, painted }) => {
+                const isOnFloor = Math.abs(bottom - this.player.position.y) < 1;
+                return (
+                    !ofProp && !painted && key !== bedroomDoorKey && isOnFloor && distanceBetween(center, at) < within
+                );
+            })
+            .filter((door) => !this.doors.isLocked(door));
+        const way = this.wayNow(here);
+        const [nearest] = doors.sort((a, b) => distanceBetween(a.center, at) - distanceBetween(b.center, at));
+        const door = (way && doorAlong(way, doors)) ?? nearest;
+        if (door) this.knocking.quieten(door);
+        return door;
+    }
+
+    /** The way on foot out of the room, looked for there and then: for in the dark only. */
+    private wayNow(here: ChunkCoordinates): FoundWay | undefined {
+        this.wayThrough.forget();
+        for (let spell = 0; spell < 10; spell++) {
+            const way = this.wayThrough.from(here, 40);
+            if (way !== 'looking') return way;
+        }
+        return undefined;
+    }
+
+    /** Opens their eyes at `place`, once what lies round it is built: in the bed there, or coming round on the floor. */
+    private wakeFarOff(place: PlaceToWake): void {
+        const feet = place.kind === 'bed' ? place.standing : place.feet;
+        const rest = place.kind === 'bed' ? sittingOn({ seat: place.seat, along: 0 }, [feet[0], feet[2]]) : undefined;
+        const yaw = rest?.yaw ?? this.player.yaw;
+        const eye: EyePose = rest
+            ? { position: rest.eye, yaw, pitch: rest.pitch }
+            : { position: [feet[0], feet[1] + 0.2, feet[2]], yaw, pitch: 0 };
+        this.repose = undefined;
+        this.bedSeat = undefined;
+        this.lastFooting = undefined;
+        this.vigil.set([]);
+        this.player.teleport(feet, yaw);
+        this.atmosphere.invalidate();
+        this.ocean.invalidate();
+        const room = chunkAt(feet[0], feet[2], worldConfig.chunkSize);
+        const waitUntilBuilt = (spells: number): void => {
+            if (spells > 0 && !this.streamer.isBuiltRound(room)) {
+                this.playScene(allDark(eye, 0.7), () => waitUntilBuilt(spells - 1));
+                return;
+            }
+            this.soundLeft = 0;
+            this.sleeping.wake('carried');
+            if (rest && place.kind === 'bed') {
+                this.bedSeat = place.seat;
+                this.repose = new Repose(eye, { ...rest, standing: feet });
+                this.repose.advance(60);
+                this.movementReleased = false;
+                this.save();
+                return;
+            }
+            this.playScene(comingRound(feet, yaw, 0.4), ({ yaw: looks, pitch }) => {
+                this.player.teleport(feet, looks, pitch);
+                this.save();
+            });
+        };
+        waitUntilBuilt(20);
+    }
+
+    /** Has chairs stand round the bed, turned to it, or, with none, has them gone once nobody looks. */
+    private standVigil(chairs: number, at: Vec2): void {
+        this.vigilOver = chairs === 0;
+        if (this.vigilOver) return;
+
+        const seat = this.bedSeat;
+        const here = chunkAt(at[0], at[1], worldConfig.chunkSize);
+        const way = chairs ? this.wayNow(here) : undefined;
+        this.vigil.set(seat && way ? chairsRound(seat, chairs, way.places, this.physics) : []);
+    }
+
+    /** Takes the chairs away once it is over, while nobody sees them. */
+    private leaveVigil(): void {
+        const { stand } = this.vigil;
+        if (!stand.length || !this.vigilOver) return;
+        if (stand.every(({ feet: [x, y, z] }) => this.isOutOfSight([x, y + 0.5, z]))) this.vigil.set([]);
+    }
+
+    /** The chairs stop a body, as any chair does. */
+    private vigilColliders(): Collider[] {
+        const { radius, height } = vigilChairSize;
+        return (this.vigil?.stand ?? []).map(({ feet: [x, bottom, z] }) => ({
+            shape: 'circle',
+            center: [x, z],
+            radius,
+            bottom,
+            top: bottom + height,
+        }));
+    }
+
     /** Whether nothing uneasy may begin: the statue is with the player, or was until just now, the dark is taking it, or they are in a cabin. */
     private get holdsUnease(): boolean {
         const isKept = this.company.holds || this.handInHand.holds || this.taken.plays;
-        return isKept || this.shelter.within || this.locks.isWorking;
+        return isKept || this.shelter.within || this.locks.isWorking || this.sleeping.isCalled;
     }
 
     /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */
@@ -3643,7 +3906,7 @@ export class App {
         const { warmth } = this.company;
         const { quiet } = this.handInHand;
         const { beside, hand } = statueConfig;
-        const { soundLeft: sensedLeft } = this.sensing;
+        const sensedLeft = Math.min(this.sensing.soundLeft, this.sleeping.heard);
         const isQuieter = warmth > 0 || quiet > 0 || sensedLeft < 1;
         this.audio.spared = isQuieter;
         const soundLeft = Math.min(lerp(1, beside.quiet, warmth), lerp(1, hand.quiet, quiet), sensedLeft);
@@ -3699,8 +3962,12 @@ export class App {
         if (!goal || !this.streamer.chunk(room)) return undefined;
         if (!this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], worldConfig.chunkSize))) return 'waiting';
 
-        const body = { radius: playerRadius + 0.02, height: worldConfig.bodyHeight, climbs: worldConfig.maximumStep };
-        return this.wayFinder(body, { from: this.feet, ...goal }, () => true, true);
+        return this.wayFinder(this.wayBody, { from: this.feet, ...goal }, () => true, true);
+    }
+
+    /** The player's own body, as a way on foot is looked for it. */
+    private get wayBody(): WayBody {
+        return { radius: playerRadius + 0.02, height: worldConfig.bodyHeight, climbs: worldConfig.maximumStep };
     }
 
     /** What shows the way on, acting on the doors, the lamps and the sound round the player. */
@@ -3720,12 +3987,17 @@ export class App {
     /** Whether they keep still to find their bearings: sitting, lying, leaning, or crouched without a step, and nothing else going on. */
     private get keepsStill(): boolean {
         if (!this.outInTheDream || this.zone === 'bedroom' || this.sitsBeside || this.holdsHand) return false;
-        if (this.unease.playing !== undefined || this.stalkedNow() || this.taken.plays || this.locks.isWorking)
-            return false;
+        if (this.isDisturbed || this.sleeping.isCalled) return false;
 
         const { repose, player } = this;
         if (repose) return repose.settled && !repose.rising;
         return player.crouching > 0.9 && player.speed < dreamerConfig.lingeringSpeed && !player.inWater;
+    }
+
+    /** Whether something is going on that nobody would sit still through, let alone sleep. */
+    private get isDisturbed(): boolean {
+        const isStalked = this.stalkedNow() !== undefined || this.taken.plays;
+        return this.unease.playing !== undefined || isStalked || this.locks.isWorking;
     }
 
     private senseWay(deltaSeconds: number, here: ChunkCoordinates, mood: Mood): void {

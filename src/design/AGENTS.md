@@ -89,6 +89,7 @@ the save, physics, doors and unease.
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
+| `sleeping.ts` | What comes of falling asleep in the dream: being carried further on, or a knock that comes nearer each time they sleep on |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
 | `bedroomView.ts` | How the real bedroom is photographed for the exit's doorway |
@@ -2058,6 +2059,32 @@ one, and the dream lets go. What waits behind is the dead end as it was always g
 **On the way**, any other shut door that opens may knock too, in the curated world as well (`knockConfig.onTheWay`): one
 at a time, minutes apart, and near enough to be seen. Those are only company. Neither opening one nor walking past
 is remembered, so they never make the dream press harder. No door of a prop knocks, nor a locked one.
+
+### Asleep in the dream
+
+**A bed in the dream can be lain down in**, and whoever stays there drifts off (`sleeping.ts`, played out by
+`world/Sleeping.ts`), as at home (§ The exit and the house). So does whoever sits so long that they look nowhere else. Nothing
+says so but the lids.
+
+- **The first sleep in a bed carries them on**, up to `carries.times` in a world. They wake 9 to 16 rooms further along the way,
+  in another bed where one of the rooms looked at has one, or else coming round on its floor (`world/placesToWake.ts`), always
+  where a way leads on. The dream is a little stranger ahead for it (`dreamerConfig.slept`).
+- **In a bed they know, somebody knocks**, once in a world. They wake where they lay down, and a soft knock is far off. Each time
+  they sleep on, `calls` has it nearer: at the door of the room, then with a fist, the lamps lower, the colour going, and first
+  one chair and then more standing round the bed, turned to it (`rendering/VigilChairs.ts`).
+- **After the last there is no knock.** For `silence` seconds there is no sound at all. Then comes a bang, the lamps go out, and the
+  door stands open.
+- **Opening that door at any step answers it**, in the silence too, as any knocking door is answered. Walking off leaves it knocking.
+- **Whoever slept through it all carries the dread on** (`dreamer.dreads`): the dream presses as hard as it does on anyone
+  (`insistenceOf`), and every place is darker to them than it is (`dreadedMood`), until they open any door that knocks.
+- **Nothing in the room changes for good.** The chairs, the dimmed lamps and the lost colour are of the moment, come and go only
+  while their eyes are shut or nobody sees, and leave the way out clear.
+- **Nobody's ears are hurt.** The knock and the bang have a loudest (`loudestKnock` in `audio/RecordedSounds.ts`). Keep it.
+- A strewn bed is not offered, nor any bed at home but the player's own. Beside the statue nobody nods off, and nothing else
+  uneasy comes while somebody is at the door.
+
+`?sleep=carried` and `?sleep=called` have every sleep come to that, sooner, and leave the save as it was. Beds are few, so try
+it in a dream of rooms that have one: `?dream=guestRooms,throughFlat,stateBedroom,mattressHall,dormitory`.
 
 ### The fear avoided returns
 

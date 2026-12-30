@@ -84,6 +84,12 @@ const knockPatience = 1;
 /** How loud the knock is, before the door's distance. */
 const knockLevel = 0.7;
 
+/** The loudest any knock is played, however near: nobody's ears are to be hurt. */
+const loudestKnock = 1.1;
+
+/** Seconds into the recording at which each knuckle falls. */
+const knuckles = [0.08, 0.27, 0.47] as const;
+
 /** Where in the recording the first knuckle falls, and how long until the next would, in seconds. */
 const firstKnuckle = { from: 0.05, seconds: 0.2 } as const;
 
@@ -301,6 +307,32 @@ export class RecordedSounds {
                 .connect(this.passing.place(at.bearing, 0, buffer.duration))
                 .connect(this.knocks);
             source.start();
+        });
+    }
+
+    /**
+     * Someone at the door of whoever sleeps (`design/sleeping.ts`), heard from `at`: from far off through walls, dulled over
+     * `muffled` hertz, or right there, with the side of a `fist`.
+     */
+    knockOnSleeper(at: Heard, muffled: number, fist: boolean): void {
+        const { context } = this;
+        this.onceLoaded(knockSample, knockPatience, (buffer) => {
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            source.playbackRate.value = fist ? 0.72 : 0.96;
+            source
+                .connect(filter(context, 'lowpass', muffled))
+                .connect(gain(context, Math.min(loudestKnock, knockLevel * at.level)))
+                .connect(this.passing.place(at.bearing, 0, buffer.duration * 1.5))
+                .connect(this.signs);
+            source.start();
+            if (!fist) return;
+
+            const placed = this.passing.place(at.bearing, 0, 2);
+            placed.connect(this.signs);
+            const level = Math.min(0.5, 0.4 * at.level);
+            for (const delay of knuckles.map((seconds) => seconds / 0.72))
+                thump(context, (node) => node.connect(placed), { frequency: 62, seconds: 0.4, level, delay });
         });
     }
 

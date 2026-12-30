@@ -44,6 +44,8 @@ export const doorMotion = {
     knuckles: { at: [0.08, 0.27, 0.47], jolt: 0.02 },
     /** One knuckle, once. */
     knuckle: { at: [0.03], jolt: 0.024 },
+    /** The side of a fist, as many times, harder. */
+    fist: { at: [0.08, 0.3, 0.54], jolt: 0.05 },
     /** Seconds someone must stand in a leaf's way before it is said to wait for them: less is only a brush past it. */
     patience: 0.12,
     /** How far from the eyes a door can be reached, in metres. */
@@ -53,7 +55,7 @@ export const doorMotion = {
 const { handle: grasp, patience, rattle } = doorMotion;
 
 /** How someone on the far side of a door knocks. */
-export type KnockManner = 'knuckles' | 'knuckle';
+export type KnockManner = 'knuckles' | 'knuckle' | 'fist';
 
 const movingBy = (door: Door): Moving => movingOf(mannerOf(door), door.motion);
 

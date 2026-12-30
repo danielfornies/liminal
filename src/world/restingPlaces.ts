@@ -6,8 +6,8 @@ import type { Vec2, Vec3 } from '../types/geometry';
 import type { Standing } from '../types/statue';
 import type { Rail, Seat } from '../types/world';
 
-/** How the body rests: sat up on a seat, lying back on a lounger, leaning on a rail, or standing with a hand held. */
-export type RestKind = 'sit' | 'recline' | 'lean' | 'hold';
+/** How the body rests: sat up on a seat, lying back on a lounger, lying in a bed, leaning on a rail, or standing with a hand held. */
+export type RestKind = 'sit' | 'recline' | 'lie' | 'lean' | 'hold';
 
 /**
  * A way to rest and look about. The eyes settle at `eye`, the body facing `yaw` (0 looks down -z) with
@@ -28,15 +28,17 @@ export const resting = {
     /** How far from the eyes a seat can be reached, in metres along the gaze. */
     reach: 2.2,
     /** How far the gaze may pass from a seat and still find it: an upright seat, or a lounger. */
-    aimRadius: { upright: 0.45, reclined: 0.6 },
+    aimRadius: { upright: 0.45, reclined: 0.6, lying: 0.55 },
     /** How far above or below the feet a seat's or a rail's floor may be and still be reached. */
     floorReach: 0.3,
     /** Seated, how high the eyes are above the seat, and how far back of its middle. */
     seatedEye: { up: 0.74, back: 0.05 },
     /** Lying back, how high the eyes are above the hips, and how far back towards the head end. */
     reclinedEye: { up: 0.58, back: 0.48 },
+    /** Lying down, how high the eyes are above the mattress, and how far from its middle up towards the pillow. */
+    lyingEye: { up: 0.27, back: 0.72 },
     /** How far in front of a seat, or beside a lounger, one stands to sit down and gets up again. */
-    standOff: { upright: 0.75, reclined: 0.75 },
+    standOff: { upright: 0.75, reclined: 0.75, lying: 0.42 },
     /** Leaning, how high the eyes are above the rail and how far out over it. */
     leaningEye: { up: 0.36, out: 0.1 },
     /** How near a rail one must stand, how squarely one must face it, and how far from its ends. */
@@ -93,11 +95,11 @@ export const rayToSegment = (
 
 /**
  * The line a seat is aimed at by: across an upright seat's length, a little above the seat where its
- * mass is; along a lounger, from its foot to its head.
+ * mass is; along a lounger or a bed, from its foot to its head.
  */
 const aimLine = (seat: Seat): [Vec3, Vec3] => {
     const [x, y, z] = seat.hips;
-    if (seat.posture === 'reclined') {
+    if (seat.posture !== 'upright') {
         const [fx, fz] = forwardOf(seat.yaw);
         return [
             [x - fx * 0.6, y + 0.1, z - fz * 0.6],
@@ -131,7 +133,7 @@ export const aimedSeat = (eye: Vec3, direction: Vec3, feet: number, seats: Itera
         if (gap > resting.aimRadius[seat.posture] || distance > bestDistance) continue;
 
         bestDistance = distance;
-        best = { seat, along: seat.posture === 'reclined' ? 0 : (fraction * 2 - 1) * seat.span };
+        best = { seat, along: seat.posture !== 'upright' ? 0 : (fraction * 2 - 1) * seat.span };
     }
     return best;
 };
@@ -149,11 +151,13 @@ export const approachTo = (seat: Seat, body: Vec2): Vec2[] => {
     const target = closestOnSegment(body, a, b);
     const length = distanceBetween(body, target);
     const steps = Math.ceil(length / 0.15);
+    // A bed is wider than any chair, and stops a body at its edge.
+    const over = seat.posture === 'lying' ? seat.span + 0.15 : 0.55;
     const points: Vec2[] = [];
     for (let step = 1; step < steps; step++) {
         const t = step / steps;
         const point: Vec2 = [body[0] + (target[0] - body[0]) * t, body[1] + (target[1] - body[1]) * t];
-        if (t * length > 0.35 && distanceBetween(point, closestOnSegment(point, a, b)) > 0.55) points.push(point);
+        if (t * length > 0.35 && distanceBetween(point, closestOnSegment(point, a, b)) > over) points.push(point);
     }
     return points;
 };
@@ -161,7 +165,7 @@ export const approachTo = (seat: Seat, body: Vec2): Vec2[] => {
 /**
  * Sitting on a seat, `along` metres from its middle across it, by a body standing at `body`: facing the
  * way the seat does, or on a backless seat whichever way the body came from, and getting up where one
- * would stand to sit down, in front of it or, from a lounger, beside it.
+ * would stand to sit down, in front of it or, from a lounger or a bed, beside it.
  */
 export const sittingOn = ({ seat, along }: AimedSeat, body: Vec2): Rest => {
     const toBody: Vec2 = [body[0] - seat.hips[0], body[1] - seat.hips[2]];
@@ -171,16 +175,17 @@ export const sittingOn = ({ seat, along }: AimedSeat, body: Vec2): Rest => {
     const [rx, rz] = rightOf(yaw);
     const offset = clamp(seat.backless && facingAway ? -along : along, -seat.span, seat.span);
     const hips: Vec3 = [seat.hips[0] + rx * offset, seat.hips[1], seat.hips[2] + rz * offset];
-    if (seat.posture === 'reclined') {
-        const { up, back } = resting.reclinedEye;
+    if (seat.posture !== 'upright') {
+        const isInBed = seat.posture === 'lying';
+        const { up, back } = isInBed ? resting.lyingEye : resting.reclinedEye;
         const side = toBody[0] * rx + toBody[1] * rz < 0 ? -1 : 1;
-        const out = resting.standOff.reclined * side;
+        const out = (isInBed ? seat.span + resting.standOff.lying : resting.standOff.reclined) * side;
         return {
-            kind: 'recline',
+            kind: isInBed ? 'lie' : 'recline',
             eye: [hips[0] - fx * back, hips[1] + up, hips[2] - fz * back],
             yaw,
             turn: 1.2,
-            pitch: 0.08,
+            pitch: isInBed ? 0.04 : 0.08,
             pitchRange: [-0.9, 1.4],
             standing: [hips[0] + rx * out, seat.floor, hips[2] + rz * out],
         };

@@ -32,6 +32,7 @@ import {
     type Knock,
     knockAnswers,
     paces,
+    type Slept,
     seaKeepsakes,
     type Tone,
     tones,
@@ -390,10 +391,24 @@ const parseEcho = (value: unknown): DreamEcho | undefined => {
     };
 };
 
+const parseSlept = (value: unknown): Slept | undefined => {
+    if (!isRecord(value) || !Array.isArray(value.beds)) return undefined;
+
+    const called = knockAnswers.find((answer) => answer === value.called);
+    return {
+        beds: value.beds.filter((bed: unknown): bed is string => typeof bed === 'string'),
+        carried: isAmount(value.carried) ? value.carried : 0,
+        ...(called ? { called } : {}),
+    };
+};
+
 const parseDreamer = (value: unknown): Dreamer | undefined => {
     if (!isRecord(value)) return undefined;
 
+    const slept = parseSlept(value.slept);
     return {
+        ...(slept ? { slept } : {}),
+        ...(value.dreads === true ? { dreads: true } : {}),
         knocks: Array.isArray(value.knocks)
             ? value.knocks.filter(isKnock).map(({ door, answer }) => ({ door, answer }))
             : [],
