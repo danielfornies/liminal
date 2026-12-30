@@ -8,6 +8,7 @@ import {
     addHybridFlowers,
     addMouldRings,
     addRootHeave,
+    bodyMiddle,
     drawRipened,
     drawTurned,
     type FirstTurn,
@@ -331,12 +332,12 @@ const wallTop = (context: ChunkContext): number =>
 /**
  * A free stretch of edge wall, `half` either side of its middle and between `heights`, clear of any opening in
  * it, with `depth` of free floor in front of it. Takes the stretch, keeps the floor in front free, and says
- * where it is.
+ * where it is. What stands out from the wall and only `touches` it over some of those heights takes no more of it than that.
  */
 const takeWall = (
     context: ChunkContext,
     random: SeededRandom,
-    { half, heights, depth }: { half: number; heights: Vec2; depth: number },
+    { half, heights, touches = heights, depth }: { half: number; heights: Vec2; touches?: Vec2; depth: number },
 ): { side: Side; along: number } | undefined => {
     const { size } = context;
     const stretches = sides.flatMap((side) => {
@@ -361,7 +362,8 @@ const takeWall = (
         const front = rectOf(x0, z0, x1, z1);
         if (!context.isClear(front) || !context.placement.isFree(front, { borderMargin: 0 })) continue;
         if (context.raisedFloors.some((floor) => rectsOverlap(floor, front))) continue;
-        if (!context.mountOnWall(side, [along - half, along + half], heights)) continue;
+        const stretch: Vec2 = [along - half, along + half];
+        if (!context.isWallFree(side, stretch, heights) || !context.mountOnWall(side, stretch, touches)) continue;
 
         context.placement.reserve(front);
         return { side, along };
@@ -420,15 +422,22 @@ const bough = (context: ChunkContext, random: SeededRandom): boolean => {
     const height = random.range(2.2, Math.min(2.8, top - 1.2));
     const reach = random.range(1.2, 2.4);
     const girth = random.range(0.14, 0.24);
-    const spot = takeWall(context, random, { half: 1.4, heights: [height - girth - 0.5, top], depth: reach + 0.6 });
+    const breach = girth * 1.3;
+    const broken = breach + 0.6;
+    const foot = height - girth - 0.5;
+    const spot = takeWall(context, random, {
+        half: 1.4,
+        heights: [foot, top],
+        touches: [foot, Math.min(top, height + broken)],
+        depth: reach + 0.6,
+    });
     if (!spot) return false;
 
     context.withFrame(wallFrame(spot.side, spot.along), () => addBoughFromWall(context, { height, reach, top, girth }));
-    const breach = girth * 1.3;
     addWallBreach(context, spot.side, spot.along, height, {
         radii: [breach, breach],
         sense: 'bursting',
-        reach: [breach + 0.5, breach + 0.6],
+        reach: [breach + 0.5, broken],
     });
     return true;
 };
@@ -455,7 +464,12 @@ const bodyInWall = (context: ChunkContext, random: SeededRandom, spread: number)
     const rings = Math.min(random.range(1.1, 1.8), top - 1.3);
     if (rings < 0.9) return false;
 
-    const spot = takeWall(context, random, { half: rings * 1.2, heights: [0, top], depth: 0.9 });
+    const spot = takeWall(context, random, {
+        half: rings * 1.2,
+        heights: [0, top],
+        touches: [0, Math.min(top, bodyMiddle + rings * 1.5)],
+        depth: 0.9,
+    });
     if (!spot) return false;
 
     const pose = random.pick<FigurePose>(['armsOpen', 'standing', 'reaching', 'coveringEyes']);

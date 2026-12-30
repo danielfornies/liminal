@@ -318,6 +318,9 @@ export const addRootHeave = (context: ChunkContext, radius: number): void => {
     });
 };
 
+/** How high up a wall the chest of a body sunk in it is, where the mould round it rings out from. */
+export const bodyMiddle = 1.25;
+
 /**
  * A body half sunk into a wall, grown over from the feet up, the mould round it spreading over the wall in
  * rings out to `rings` from its chest, `spread` of the way there so far; nothing reaches above `top`.
@@ -343,14 +346,18 @@ export const addBodyInWall = (
     };
     // Its back just inside the wall, so the wall's face crosses it behind the shoulders.
     mesh.withFrame({ position: [0, 0.05], turns: 0 }, () => drawFigure(mesh, pose, material, 'classical', decay));
-    addMouldRings(context, [0, 1.25], rings, top, spread);
+    addMouldRings(context, [0, bodyMiddle], rings, top, spread);
     // Veins of root run out from it through the mould, in and out of the wall.
     for (let vein = random.integer(3, 5); vein > 0; vein--) {
         const angle = random.range(0, Math.PI * 2);
         const points: Vec3[] = [0, 1, 2, 3].map((step) => {
             const reach = 0.25 + step * rings * spread * 0.3;
             const bend = angle + random.range(-0.3, 0.3);
-            return [Math.cos(bend) * reach, Math.max(0.05, 1.25 + Math.sin(bend) * reach), step % 2 ? 0.02 : -0.02];
+            return [
+                Math.cos(bend) * reach,
+                Math.max(0.05, bodyMiddle + Math.sin(bend) * reach),
+                step % 2 ? 0.02 : -0.02,
+            ];
         });
         addLimb(context, 'bark', points, { radii: [0.05, 0.008], sides: 5, rings: 9, gnarl: 0.25 });
     }

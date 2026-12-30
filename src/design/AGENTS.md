@@ -1195,6 +1195,9 @@ its mood's `strangeness`, and more at the end of a dead end. It is never at home
 - **Only rooms planned with it ripen.** A new room keeps `ripens` in its record. In rooms visited before, and the curated
   world's, each overgrowth is a throw of its own, and they are left as they were.
 
+What grows out of a wall takes only as much of it as it `touches` (`takeWall`): a cornice or a border stops short of whatever
+has taken the wall at its height, and runs on over the rest.
+
 A turn draws the thing as it would be, from the room's own stream, and adds what it adds from a stream of its
 own (`ChunkContext.withRandom`), so no room builds differently after it. `?overgrowth=0..1` turns nature that
 far everywhere, to look at it.

@@ -172,6 +172,32 @@ describe('nature ripening', () => {
         expect(Math.max(...most)).toBe(overgrowthConfig.mostPieces);
     });
 
+    test('a bough or a body leaves the cornice of a tall room whole over it', () => {
+        const seen = new Set<string>();
+        for (let seed = 1; seed <= 30; seed++) {
+            const layout = new WorldLayout(seed, emptySave(), { zone: 'office', archetype: 'openPlan' });
+            const context = new ChunkContext({ ...layout.commitInfo({ x: 1, z: 1 }), overgrowth: 1 });
+            context.raiseCeiling(6.8);
+            const taken: number[] = [];
+            const mountOnWall = context.mountOnWall.bind(context);
+            context.mountOnWall = (side, along, heights) => {
+                const free = mountOnWall(side, along, heights);
+                if (free) taken.push(heights[1]);
+                return free;
+            };
+            // Of all that grows, only what comes out of the floor takes no wall.
+            const onWalls = overgrowRoom(context).filter((piece) => piece !== 'heave' && piece !== 'meadow');
+            expect(taken).toHaveLength(onWalls.length);
+            onWalls.forEach((piece, index) => {
+                if (piece !== 'bough' && piece !== 'bodyInWall') return;
+
+                seen.add(piece);
+                expect(taken[index]).toBeLessThan(context.ceilingHeight - 1);
+            });
+        }
+        expect([...seen].sort()).toEqual(['bodyInWall', 'bough']);
+    });
+
     test('a room visited before any ripened grows as it did', () => {
         const info = forestInfo(0.6);
         const { ripens, ...record } = info.record;
