@@ -72,6 +72,8 @@ jobs:
           node scripts/thumbnails/capture.ts --store
         env:
           CHROME_FLAGS: --enable-unsafe-swiftshader --ignore-gpu-blocklist
+      - run: |
+          for f in looks/store/*.png; do sips -Z 640 -s format jpeg -s formatOptions 60 "$f" --out /tmp/s.jpg >/dev/null; echo "PIC $(basename "$f") $(sips -g pixelWidth "$f" | tail -1 | tr -d ' ') $(base64 -i /tmp/s.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         with:
           name: store-pictures
@@ -95,9 +97,10 @@ jobs:
           - machine: ubuntu-latest
             system: linux
             program: release/linux-unpacked/wake-up
-            # A machine without a screen, a graphics card or the sandbox a player's has.
+            # A machine without a screen, a graphics card or the sandbox a player's has. Mesa draws in software, as it draws
+            # on the card of a player with an AMD or an Intel one; Chrome's own way of doing without a card crashes here.
             before: xvfb-run -a
-            flags: --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader
+            flags: --no-sandbox --use-angle=gl
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -121,6 +124,8 @@ jobs:
         working-directory: desktop
       - run: pnpm package --${{ matrix.system }}
         working-directory: desktop
+      - if: matrix.system == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libglx-mesa0
       - run: |
           pnpm preview --port 5173 --strictPort &
           sleep 10
@@ -130,7 +135,8 @@ jobs:
           BEFORE: ${{ matrix.before }}
           PROGRAM: ${{ matrix.program }}
           FLAGS: ${{ matrix.flags }}
-          BESIDE: http://localhost:5173
+          # In software, how fast it draws says nothing of a player's machine.
+          BESIDE: ${{ matrix.system != 'linux' && 'http://localhost:5173' || '' }}
           CHROME_FLAGS: --ignore-gpu-blocklist ${{ matrix.flags }}
           CHROME_PATH: ${{ matrix.system == 'linux' && '/usr/bin/google-chrome' || '' }}
       - uses: actions/upload-artifact@v7
