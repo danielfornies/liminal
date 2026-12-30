@@ -10,6 +10,36 @@ import type { MeshBatcher } from '../MeshBatcher';
 import { drawCandle } from './catacombProps';
 import { addStatue } from './sculptureProps';
 
+/** What a mat of moss weighs in a room, whatever it is drawn with. */
+const mossWeight = 30;
+
+/** Moss grown over stone lying level at `center`, as wide and thick as `reach`: a low mat with a ragged edge, no two alike. */
+const drawMossMat = (mesh: MeshBatcher, [x, y, z]: Vec3, [wide, thick, deep]: Vec3): void => {
+    const sides = 13;
+    const rim = Array.from({ length: sides }, (_, side) => {
+        const turn = (side / sides) * Math.PI * 2;
+        const ragged = 0.62 + hashUnit(Math.round(x * 1000), Math.round(z * 1000), side) * 0.5;
+        return [Math.cos(turn) * ragged, Math.sin(turn) * ragged] as const;
+    });
+    const at = (side: number, share: number, height: number): Vec3 => {
+        const [across, along] = rim[side % sides];
+        return [x + across * wide * share, y + thick * height, z + along * deep * share];
+    };
+    const leaning = (side: number): Vec3 => {
+        const [across, along] = rim[side % sides];
+        return [across * 0.6, 0.8, along * 0.6];
+    };
+    mesh.weighing(mossWeight, () => {
+        for (let side = 0; side < sides; side++) {
+            const [inner, outer] = [at(side, 0.7, 0.8), at(side, 1, 0)];
+            const [nextInner, nextOuter] = [at(side + 1, 0.7, 0.8), at(side + 1, 1, 0)];
+            const [here, next] = [leaning(side), leaning(side + 1)];
+            mesh.smoothQuad('moss', [inner, outer, nextOuter, nextInner], [[0, 1, 0], here, next, [0, 1, 0]]);
+            mesh.triangle('moss', [[x, y + thick, z], inner, nextInner], [0, 1, 0]);
+        }
+    });
+};
+
 /** The shapes the tops of headstones were cut in, each in its age. */
 export type StoneShape = 'round' | 'gothic' | 'shoulder' | 'square' | 'cross' | 'slab';
 
@@ -194,14 +224,7 @@ export const addLedgerSlab = (context: ChunkContext, placement: PropPlacement): 
         const { mesh, random } = context;
         mesh.roundedBox('graveStone', [-0.45, 0, -0.1], [0.45, 0.14, 1.9], 0.02, 1);
         mesh.roundedBox('graveStone', [-0.4, 0.14, 0], [0.4, 0.2, 1.8], 0.02, 1);
-        mesh.ellipsoid(
-            'moss',
-            [random.range(-0.2, 0.2), 0.2, random.range(0.3, 1.5)],
-            [0.2, 0.025, 0.28],
-            [0, 1, 0],
-            0,
-            5,
-        );
+        drawMossMat(mesh, [random.range(-0.2, 0.2), 0.2, random.range(0.3, 1.5)], [0.2, 0.025, 0.28]);
         context.addBoxCollider({ x0: -0.45, z0: -0.1, x1: 0.45, z1: 1.9 });
     });
 
@@ -295,7 +318,7 @@ export const addGraveAngel = (context: ChunkContext, placement: PropPlacement, s
             },
         );
         // A bough of it has come off the plinth now and then, and green runs from the eyes.
-        mesh.ellipsoid('moss', [0, plinthHeight - 0.02, 0.38], [0.25, 0.05, 0.12], [0, 1, 0], 0, 5);
+        drawMossMat(mesh, [0, plinthHeight, 0.38], [0.25, 0.05, 0.12]);
     });
 
 /** A rail of iron bars along `from`–`to` on the floor of the chunk, spear-tipped, stopping a body at its line. */
@@ -964,14 +987,7 @@ export const addFloorSlab = (context: ChunkContext, placement: PropPlacement, ra
     context.withFrame(placement, () => {
         const { mesh } = context;
         mesh.roundedBox('graveStone', [-0.45, -0.04, -0.9], [0.45, 0.05, 0.9], 0.01, 1);
-        mesh.ellipsoid(
-            'moss',
-            [random.range(-0.2, 0.2), 0.05, random.range(-0.5, 0.5)],
-            [0.2, 0.02, 0.3],
-            [0, 1, 0],
-            0,
-            5,
-        );
+        drawMossMat(mesh, [random.range(-0.2, 0.2), 0.05, random.range(-0.5, 0.5)], [0.2, 0.02, 0.3]);
     });
 
 /** A lavabo, the washing fountain of a cloister garth, its basin cracked and dry: a drum, a stem and a wide bowl on top. */
@@ -981,6 +997,6 @@ export const addLavabo = (context: ChunkContext, placement: PropPlacement): void
         mesh.cylinder('abbeyStone', [0, 0], 0.8, [0, 0.4], { segments: 10 });
         mesh.cylinder('abbeyStone', [0, 0], 0.3, [0.4, 0.95], { segments: 8 });
         mesh.cylinder('abbeyStone', [0, 0], 0.62, [0.95, 1.12], { segments: 10 });
-        mesh.ellipsoid('moss', [0.2, 1.12, 0.1], [0.25, 0.04, 0.2], [0, 1, 0], 0, 5);
+        drawMossMat(mesh, [0.2, 1.12, 0.1], [0.25, 0.04, 0.2]);
         context.addCircleCollider([0, 0], 0.85);
     });

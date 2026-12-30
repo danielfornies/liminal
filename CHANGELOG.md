@@ -10,7 +10,8 @@ This applies to every place, including the ones you have seen.
 - The car parks have been swept. The stains that are left are where cars have been. The marks that looked like writing were not writing.
 - Boards, tin, canvas, ceiling tiles, blockwork, moss and wrecks have each been stained separately. If you have been finding your way by a stain, it was not the only one.
 - Old planks are now as wide as planks.
-- The hedges in the cemeteries have leaves.
+- The hedges in the cemeteries have leaves. The moss on the graves is no longer a pentagon.
+- Ten places have been photographed again for the gallery. Two of them had been photographed with their eyes shut.
 - There is a little less of everything that is too small to notice. You will not notice. Your machine may.
 
 ## 30 December 2026, broken stone
