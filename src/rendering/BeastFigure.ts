@@ -32,10 +32,10 @@ import { machineStanceIn } from './machineGait';
 import { wolfStance } from './wolfGait';
 
 /**
- * Where the beast stands: its feet, how far it is turned from +z, how far it tips with the ground, nose down, and how far
- * it has gone over on its side, from 0 to 1.
+ * Where the beast stands: its feet, how far it is turned from +z, how far it tips with the ground, nose down, how far
+ * it has gone over on its side, from 0 to 1, and how many times life size it is.
  */
-export type BeastStanding = { feet: Vec3; turn: number; tilt: number; roll?: number };
+export type BeastStanding = { feet: Vec3; turn: number; tilt: number; roll?: number; size?: number };
 
 /** How a beast on its side lies: how high its middle is, and how far its feet are from it, in metres. */
 const fallen = { up: 0.17, aside: 0.42 } as const;
@@ -59,8 +59,8 @@ const stances: Record<Beast, (pose: BeastPose) => Map<BeastPiece, PieceStance>> 
     wreck: machineStanceIn,
 };
 
-/** One part of an eye, and what it burns in. */
-type EyePart = { triangles: readonly (readonly Vec3[])[]; color: number; glow: number };
+/** One part of an eye by its name, and what it burns in. */
+type EyePart = { name: string; triangles: readonly (readonly Vec3[])[]; color: number; glow: number };
 
 /**
  * The eyes of a beast that has more in them than a glow: where they are, how `long` half of one is, and its parts. One
@@ -79,7 +79,7 @@ const partsOf = <Part extends string>(
     parts: readonly Part[],
     triangles: Record<Part, EyePart['triangles']>,
     burns: Record<Part, { color: number; glow: number }>,
-): EyePart[] => parts.map((part) => ({ triangles: triangles[part], ...burns[part] }));
+): EyePart[] => parts.map((part) => ({ name: part, triangles: triangles[part], ...burns[part] }));
 
 const { wolf, goat } = huntConfig.eyes;
 const eyeSets: Partial<Record<Beast, EyeSet>> = {
@@ -168,10 +168,10 @@ export class BeastFigure {
 
     /**
      * Stands it where and as it is now, for someone looking from `eye`: its eyes `burning`, 1 as they do while it hunts, their
-     * `lids` open from 0 to 1, and `looming` as far.
+     * `lids` open from 0 to 1, and `looming` as far, each part of them in its own of `colors` where one is given.
      */
     pose(
-        { feet, turn, tilt, roll = 0 }: BeastStanding,
+        { feet, turn, tilt, roll = 0, size = 1 }: BeastStanding,
         pose: BeastPose,
         {
             burning,
@@ -179,17 +179,26 @@ export class BeastFigure {
             eye,
             lids = 1,
             looming = 0,
-        }: { burning: number; isSeen: boolean; eye: Vector3; lids?: number; looming?: number },
+            colors = {},
+        }: {
+            burning: number;
+            isSeen: boolean;
+            eye: Vector3;
+            lids?: number;
+            looming?: number;
+            colors?: Readonly<Record<string, number>>;
+        },
     ): void {
         if (!this.shown) return;
 
         const { kind, beast, pieces } = this.shown;
-        const aside = roll * fallen.aside;
+        const aside = roll * fallen.aside * size;
         beast.position.set(
             feet[0] + Math.cos(turn) * aside,
-            feet[1] + roll * fallen.up,
+            feet[1] + roll * fallen.up * size,
             feet[2] - Math.sin(turn) * aside,
         );
+        beast.scale.setScalar(size);
         beast.rotation.set(tilt, turn, (roll * Math.PI) / 2);
         for (const [piece, { at, turn: turned }] of stances[kind](pose)) {
             const group = pieces.get(piece);
@@ -201,7 +210,7 @@ export class BeastFigure {
         beast.updateMatrixWorld(true);
         const glow = beasts[kind].glow * burning;
         this.glow.color.setHex(huntConfig.eyes.color).multiplyScalar(glow);
-        this.openEyes(this.shown, { glow, eye, lids, looming });
+        this.openEyes(this.shown, { glow, eye, lids, looming, colors, size });
         if (!isSeen || Math.abs(pose.walked - this.walkedShown) < shadowEvery) return;
 
         this.walkedShown = pose.walked;
@@ -219,15 +228,33 @@ export class BeastFigure {
     /** Lights the eyes of `carved`, their `lids` so far open and `looming` so far, for someone looking from `eye`, and levels those that keep level. */
     private openEyes(
         { kind, beast, eyes, eyeGlows }: CarvedBeast,
-        { glow, eye, lids, looming }: { glow: number; eye: Vector3; lids: number; looming: number },
+        {
+            glow,
+            eye,
+            lids,
+            looming,
+            colors,
+            size: larger,
+        }: {
+            glow: number;
+            eye: Vector3;
+            lids: number;
+            looming: number;
+            colors: Readonly<Record<string, number>>;
+            size: number;
+        },
     ): void {
         const set = eyeSets[kind];
         if (!set) return;
 
         for (const [index, part] of set.parts.entries())
-            eyeGlows[index].color.setHex(part.color).multiplyScalar(part.glow * glow);
+            eyeGlows[index].color.setHex(colors[part.name] ?? part.color).multiplyScalar(part.glow * glow);
         const looms = lerp(1, huntConfig.eyes.looming, looming);
-        const size = clamp((eye.distanceTo(beast.position) * set.least * looms) / set.long, 1, set.most * looms);
+        const size = clamp(
+            (eye.distanceTo(beast.position) * set.least * looms) / (set.long * larger),
+            1,
+            set.most * looms,
+        );
         for (const { group, facing, aside } of eyes) {
             group.position.x = aside * Math.max(1, size / set.most);
             group.visible = glow > 0 && lids > 0.02;

@@ -8,6 +8,15 @@ This applies to every dream with a palace in it, including the one you are in.
 
 - The lion lies a metre higher. It used to look at you. Now it looks down at you.
 
+## 30 December 2026, it has been eating
+
+This applies to every dream, including the one you are in.
+
+- What lives at the end of the swamp is twice the size it was. It still fits. It has had to think about how.
+- Its eyes are green now. The other wolves have not been told.
+- It looks at you for much longer before it does anything. You may step back a little. You may not leave.
+- Afterwards it lies to one side of the hole, and no longer in front of it. If yours was in the way, it has been moved. It was not easy.
+
 ## 30 December 2026, the telephones
 
 This applies to every dream, including the one you are in.
