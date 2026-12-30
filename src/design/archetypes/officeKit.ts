@@ -37,7 +37,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
+import type { Axis, PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide } from '../../types/world';
 import { paintingSubjects } from '../artworks';
 import { wingRandom } from '../moods';
@@ -215,6 +215,22 @@ export const strayThings = (context: ChunkContext, room: PlanRoom): void => {
 };
 
 /**
+ * Where a long table running along `axis` stands in a room `short` metres across: its middle, or where that would leave no
+ * way past on either side, against the wall away from the door.
+ */
+const besideTheWay = (room: PlanRoom, axis: Axis, short: number): Vec2 => {
+    const [x, z] = roomCentre(room);
+    if (short >= tableAcross + 2 * wayPast) return [x, z];
+
+    const aside = (short - tableAcross) / 2 - 0.1;
+    const away = room.front === 's' || room.front === 'e' ? -aside : aside;
+    return axis === 'x' ? [x, z + away] : [x + away, z];
+};
+
+/** How far across a long table reaches with its chairs drawn out, and the way past it that a body needs, in metres. */
+const [tableAcross, wayPast] = [2.6, 0.75];
+
+/**
  * What an office behind its door held: a desk or two with chairs and cabinets, a table to meet at, a counter
  * and a bench for waiting, a copier and boxes of paper; a long table in a big room; now and then nothing at all.
  */
@@ -227,7 +243,7 @@ export const furnishOffice = (context: ChunkContext, room: PlanRoom): void => {
     if (wide * deep > 24 && length >= 2.4 && random.chance(0.6)) {
         const alongX = wide >= deep;
         const half: Vec2 = alongX ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
-        const centre = roomCentre(room);
+        const centre = besideTheWay(room, alongX ? 'x' : 'z', short);
         if (freeInRoom(room, centre, half) && context.placement.claim(rectAround(centre, half[0], half[1])))
             addConferenceTable(context, { position: centre, turns: alongX ? 0 : 1 }, length);
         return;

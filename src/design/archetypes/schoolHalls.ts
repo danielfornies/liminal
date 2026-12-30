@@ -16,7 +16,7 @@ import {
 import { addStatue } from '../../construction/props/sculptureProps';
 import { rectAround, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { sides } from '../../types/world';
+import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { fullRect, maybeDaylight, rankOf } from './grandKit';
 import {
@@ -302,16 +302,19 @@ const campusQuad: Archetype = {
             const at: Vec2 = [random.range(lawn.x0 + 0.4, lawn.x1 - 0.4), random.range(lawn.z0 + 0.4, lawn.z1 - 0.4)];
             addGrassTuft(context, random, at, random.range(0.2, 0.4), 'grassTuft');
         }
-        for (const [x, z] of [
-            [middle, 1.5],
-            [middle, size - 1.5],
-            [1.5, middle],
-            [size - 1.5, middle],
-        ] satisfies Vec2[])
-            addBulb(context, [x, 3.0, z], {
-                cableTop: context.info.zone.ceilingHeight,
-                state: fixtureState(random, { flickering: 0.1, dead: 0.2 }, context.blackoutAt([x, z])),
-            });
+        // A bulb over the walk at each way in. Where there is a whole wall, its windows light the walk.
+        const bulbs: [Side, Vec2][] = [
+            ['n', [middle, 1.5]],
+            ['s', [middle, size - 1.5]],
+            ['w', [1.5, middle]],
+            ['e', [size - 1.5, middle]],
+        ];
+        for (const [side, [x, z]] of bulbs) {
+            const state = fixtureState(random, { flickering: 0.1, dead: 0.2 }, context.blackoutAt([x, z]));
+            if (context.info.edges[side].shape.kind === 'wall') continue;
+
+            addBulb(context, [x, 3.0, z], { cableTop: context.info.zone.ceilingHeight, state });
+        }
     },
 };
 

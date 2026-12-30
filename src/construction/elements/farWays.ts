@@ -15,6 +15,7 @@ import { drawBridge } from './skyBridges';
 import {
     bridgeOf,
     bridgeRuns,
+    brokenWay,
     crossingAt,
     type Disc,
     drawIslandRock,
@@ -22,6 +23,7 @@ import {
     gateArch,
     gateTurns,
     glassOf,
+    hasBrokenWays,
     hubRadius,
     mouthEnd,
     mouthsOf,
@@ -138,7 +140,7 @@ export const drawFarWays = (info: ChunkInfo, mesh: MeshBatcher): void => {
     const hub = hubOf(room, ends.length, hasClimb);
     const across = ends.length === 2 ? [wayAcross(ends[0], ends[1])] : [];
     const ribbons = hub ? ends.map((end) => wayOut(hub.center, end)) : across;
-    for (const ribbon of ribbons) drawDeck(room, mesh, ribbon);
+    for (const ribbon of ribbons) drawDeck(room, mesh, hasBrokenWays(room) ? brokenWay(room, ribbon) : ribbon);
     if (hub) {
         const { archetype } = info.record;
         drawTerrace(mesh, hub, archetype === 'skyIsland' ? 'heavenLawn' : 'skyPaving');

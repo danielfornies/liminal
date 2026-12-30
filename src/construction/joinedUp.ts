@@ -3,8 +3,10 @@ import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { buildWalkGraph, flood, isEntered, openingCells } from './walkGraph';
 
-/** How many times a room's stairs are laid again before it is left as it first was. */
-const mostClimbs = 6;
+/** How many times a room's stairs are laid again round what it is built of, before it gives that up for them. */
+export const climbsBeforeGivingUp = 6;
+/** How many times they are laid again in all, before the room is left as it first was. */
+const mostClimbs = 12;
 
 /** Whether any doorway of the room stands above its floor. */
 const climbs = ({ edges }: ChunkInfo): boolean =>

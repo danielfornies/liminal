@@ -18,6 +18,9 @@ const lockIn = (id: ArchetypeId, seed: number, ways = 4) => {
     const shut = sides.slice(ways);
     const edges = { ...info.edges };
     for (const side of shut) edges[side] = { ...edges[side], shape: { kind: 'wall' } };
+    for (const side of sides.slice(0, ways))
+        if (edges[side].shape.kind === 'wall')
+            edges[side] = { ...edges[side], shape: { kind: 'door', start: 7.2, end: 8.8 }, rise: 0, level: 0 };
     const context = build({ ...info, edges });
     const contents = context.contents();
     const { lock } = contents;

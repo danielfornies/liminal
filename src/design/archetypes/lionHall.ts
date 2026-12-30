@@ -20,11 +20,11 @@ const lion = { scan: 'recumbentLion', scale: 1.5 } as const satisfies { scan: Sc
 const halls = {
     great: { height: 14, brighter: 3.5 },
     wide: { height: 11, brighter: 3 },
-    narrow: { height: 8, brighter: 1 },
+    narrow: { height: 9, brighter: 1 },
 } as const;
 
 /** The block it lies on, straight on the floor: how high it is, how far it reaches past the lion, and its foot past that. */
-const block = { height: 1.3, past: 0.16, foot: 0.09 } as const;
+const block = { height: 2.3, past: 0.16, foot: 0.09 } as const;
 
 /**
  * The lamps on it, up in the dark, in metres from the middle of the lion's slab, where +z is the way it looks. Each is aimed at a
@@ -94,9 +94,9 @@ const hallFrom = (context: ChunkContext): { middle: Vec2; looks: Side; hall: (ty
 };
 
 /**
- * The hall of the lion: a floor of black and white squares under a roof too dark to see, and in the middle of it, raised on a
- * block of black stone, a lion of marble as black as pitch, half as large again as life, lying with its forepaws over the edge
- * of its slab and looking straight at whoever comes in. The only light is on it, and is faint.
+ * The hall of the lion: a floor of black and white squares under a roof too dark to see, and in the middle of it, raised over
+ * your head on a block of black stone, a lion of marble as black as pitch, half as large again as life, lying with its
+ * forepaws over the edge of its slab and looking straight at whoever comes in. The only light is on it, and is faint.
  *
  * It lies over nine chunks in a square, the lion in the middle of the middle one. Where so many will not go, it lies over four or
  * two, the lion where they meet, or in one. A world holds this hall once (`design/onceOnly.ts`).

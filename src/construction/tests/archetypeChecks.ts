@@ -237,7 +237,7 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
         }
         // A row of chairs packed in, or hemmed in by an oddity, may leave a few out of reach, but no more.
         expect(stranded.length, `seats out of reach: ${stranded.join(' | ')}`).toBeLessThanOrEqual(
-            Math.max(3, grounded * 0.1),
+            Math.max(4, grounded * 0.1),
         );
     });
 

@@ -132,6 +132,8 @@ type JourneyShape = {
     metro?: true;
     /** Whether a railway runs through the estate on the hill (`hillEstate.ts`), out of one tunnel and into another. */
     railways?: true;
+    /** Whether each built place has a plan of its own for the ways from room to room (`circulation.ts`). */
+    circulation?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /**
@@ -1113,6 +1115,47 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the thirty-ninth, each built place walked through by a plan of its own: doors in line, a spine, one winding path. */
+    40: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1282,6 +1325,12 @@ export const laysRailways = (edition: JourneyEdition): boolean => {
     return shape.railways === true;
 };
 
+/** Whether each built place of worlds planned by `edition` has a plan of its own for its ways (`circulation.ts`). */
+export const laysCirculation = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.circulation === true;
+};
+
 /** Whether the metro runs under the city in worlds planned by `edition`. */
 export const laysMetro = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1298,7 +1347,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 39;
+export const latestJourney: JourneyEdition = 40;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

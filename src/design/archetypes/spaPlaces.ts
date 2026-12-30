@@ -617,14 +617,21 @@ const cloisterBath: Archetype = {
         });
         addSkylight(context, expandRect(court, -0.6), { mullionSpacing: 1.4 });
         const middle = walk / 2;
-        for (const along of gridCenters(size - walk, 6).map((value) => value + walk / 2))
-            for (const [x, z] of [
-                [along, middle],
-                [along, size - middle],
-                [middle, along],
-                [size - middle, along],
-            ] satisfies Vec2[])
+        gridCenters(size - walk, 6).forEach((value, index) => {
+            const along = value + walk / 2;
+            const bulbs: [Side, Vec2][] = [
+                ['n', [along, middle]],
+                ['s', [along, size - middle]],
+                ['w', [middle, along]],
+                ['e', [size - middle, along]],
+            ];
+            for (const [side, [x, z]] of bulbs) {
+                // A walk along a whole wall has its windows, and needs only every other bulb.
+                if (index % 2 && context.info.edges[side].shape.kind === 'wall') continue;
+
                 addBulb(context, [x, soffit - 0.25, z], { cableTop: soffit });
+            }
+        });
         decorateWalls(context);
         furnishWalls(context);
     },

@@ -21,6 +21,8 @@ export type FlatArea = {
     rect: Rect;
     /** What stood by, on ground that stays as it was `held` metres round it and is level again at `freed`. */
     standing: readonly { at: Vec2; held: number; freed: number }[];
+    /** Whether the land comes down to it by a slope that is longer here and shorter there, so its outline never shows. */
+    eased?: boolean;
 };
 
 /**
@@ -96,21 +98,28 @@ export const duneNoise = (x: number, z: number, seed: number): number => {
 /** How far round a thing the ground it stands on is held, and how far on from there it has come level. */
 const standing = { held: 1.2, easing: 1.6 } as const;
 
+/** The shortest and longest the land's slope down to an eased flat area is, as shares of `flattenMeters`. */
+const easedSlope: Vec2 = [0.95, 1.6];
+
 /**
  * `rect` levelled among things already standing at `stood`: each keeps the ground under it, so none is left
  * hanging in the air or buried, as far as leaves `rect` itself level.
  */
-export const levelledAmong = (rect: Rect, stood: readonly Vec2[]): FlatArea => ({
+export const levelledAmong = (rect: Rect, stood: readonly Vec2[], eased = false): FlatArea => ({
     rect,
+    ...(eased ? { eased } : {}),
     standing: stood.flatMap((at) => {
         const distance = distanceOutside(rect, at);
-        if (distance <= 0 || distance > flattenMeters + standing.held + standing.easing) return [];
+        // Ground eased over a longer slope comes level round a thing more slowly too, or it would stand on a knoll.
+        const longest = eased ? easedSlope[1] : 1;
+        const easing = standing.easing * longest ** 2;
+        if (distance <= 0 || distance > flattenMeters * longest + standing.held + easing) return [];
 
         return [
             {
                 at,
                 held: Math.min(standing.held, distance * 0.5),
-                freed: Math.min(standing.held + standing.easing, distance),
+                freed: Math.min(standing.held + easing, distance),
             },
         ];
     }),
@@ -368,7 +377,7 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
 
     const size = worldConfig.chunkSize;
     const flattened = shape.flatAreas.reduce((factor, area) => {
-        const level = 1 - smoothstep(0, flattenMeters, distanceOutside(area.rect, point));
+        const level = 1 - smoothstep(0, slopeMeters(shape, area, point), distanceOutside(area.rect, point));
         if (level <= 0) return factor;
 
         const free = area.standing.reduce(
@@ -380,6 +389,16 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
     const border = Math.min(x, z, size - x, size - z);
     return height * (1 - (1 - flattened) * smoothstep(0, borderMeters, border));
 };
+
+/**
+ * Over how many metres the land comes level at `point`, beside a flat area: about `flattenMeters` where its slope is even
+ * all round, and by a slow noise over the land from that to half as long again where it is `eased` (`easedSlope`).
+ */
+const slopeMeters = ({ seed, origin }: TerrainShape, { eased }: FlatArea, [x, z]: Vec2): number =>
+    eased
+        ? flattenMeters *
+          lerp(...easedSlope, valueNoise((x + origin[0]) / 4.3, (z + origin[1]) / 4.3, hash(seed, 'eased')))
+        : flattenMeters;
 
 /** World height of the ground at a world point inside the chunk: the chunk's floor plane on a built floor. */
 export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number => {

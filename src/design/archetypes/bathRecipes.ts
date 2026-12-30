@@ -24,6 +24,7 @@ import {
     addStartingBlock,
     addTowelStand,
     addWallSpout,
+    towelStandSize,
 } from '../../construction/props/spaProps';
 import { type MaterialKey, muralMaterials } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
@@ -289,15 +290,23 @@ export const addSaunaExtras = (context: ChunkContext, room: Rect, buckets: numbe
             addBucket(context, { position: at, turns: randomTurns(random), pose: { yaw: random.range(-3, 3) } });
     }
     const roll = random.next();
+    const isTowels = roll >= 0.2 && roll < 0.35;
     const order: Side[] = random.shuffle([...sides]);
     for (const side of order) {
         if (roll > 0.5) break;
 
-        const spot = claimAgainstRoomWall(context, room, side, [0.8, 0.5], 0.3, random.range(-0.5, 0.5));
+        const spot = claimAgainstRoomWall(
+            context,
+            room,
+            side,
+            isTowels ? towelStandSize : [0.8, 0.5],
+            0.3,
+            random.range(-0.5, 0.5),
+        );
         if (!spot) continue;
 
         if (roll < 0.2) addSpaStool(context, nudged(random, spot, 0.5));
-        else if (roll < 0.35) addTowelStand(context, spot);
+        else if (isTowels) addTowelStand(context, spot);
         else addPoolsideTable(context, nudged(random, spot, 0.3));
         break;
     }

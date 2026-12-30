@@ -204,6 +204,7 @@ const exitDoor: Archetype = {
     zone: 'spa',
     label: 'Exit',
     weight: 0,
+    keepsSquare: true,
     build: (context) => {
         const hallway = layHallwayToExit(context);
         if (hallway) {

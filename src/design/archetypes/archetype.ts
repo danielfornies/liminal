@@ -82,6 +82,8 @@ export type Archetype = {
     seafront?: true;
     /** True for a room that works its walls itself, so its zone's order raises no bays along them. */
     worksWalls?: true;
+    /** True for a room with a door of its own in a wall no edge knows of, so its hall is not cut to its zone's shape. */
+    keepsSquare?: true;
     /**
      * How much the ground of its wood rolls under it, among crags: 1 as woods do, less where water or a hut
      * wants it level, or `'own'` for a room that shapes its ground and raises its crags itself.

@@ -15,6 +15,7 @@ import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { crossingAlong } from '../design/archetypes/recipes';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { churchFinishFor, churchRooms } from '../design/churchWings';
+import { fittingMiddle, wayBetween, widthFor } from '../design/circulation';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
 import { bayConfig, landsEndOf, wayDownBy } from '../design/coastBays';
 import {
@@ -103,6 +104,7 @@ import {
     journeyPlan,
     keepsLevels,
     latestJourney,
+    laysCirculation,
     laysMetro,
     laysSkySwells,
     nextStretch,
@@ -163,6 +165,7 @@ import { runsOver } from '../design/soils';
 import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
 import { sunkenConfig } from '../design/sunkenDream';
+import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
@@ -212,6 +215,7 @@ import {
     edgeKinds,
     oppositeSide,
     type PlannedChunk,
+    type Seep,
     type Side,
     sides,
     type Turning,
@@ -880,7 +884,12 @@ export class WorldLayout {
         if (!lock) return undefined;
         if (edgeKey(lock.room, lock.opens) !== key) return { kind: 'wall' };
 
-        return this.shapeEdge('door', new SeededRandom(hash(this.seed, key, 'lock')), lockConfig.doorWidth, true);
+        return this.shapeEdge(
+            'door',
+            new SeededRandom(hash(this.seed, key, 'lock')),
+            lockConfig.doorWidth,
+            worldConfig.chunkSize / 2,
+        );
     }
 
     /** Where the lock on the bed in a chunk of the sea lets out: into the room of another chunk. None where it goes nowhere. */
@@ -1709,7 +1718,7 @@ export class WorldLayout {
 
     /** The way out of the estate at the end of one of its streets: as wide as the road, and in line with it. */
     private roadOut(random: SeededRandom): EdgeShape {
-        return this.shapeEdge('wide', random, hillEstateConfig.roadWidth, true);
+        return this.shapeEdge('wide', random, hillEstateConfig.roadWidth, worldConfig.chunkSize / 2);
     }
 
     /**
@@ -1878,9 +1887,57 @@ export class WorldLayout {
             this.settleLifts(coordinates);
         }
         this.keepWayIn(coordinates);
+        if (isNew) this.settleSeeps(coordinates);
         const onward = this.memoised(() => this.onwardFrom(coordinates), this.keptRound(coordinates));
         if (isNew) this.settleDoors(coordinates, onward);
         return { ...this.plannedInfo(coordinates), ...(onward ? { onward } : {}) };
+    }
+
+    /**
+     * Settles which places further off than next door are felt in a room as it is built, and keeps them in its record: each
+     * once, from the nearest of its rooms that can be walked to on the level through this room's own place.
+     */
+    private settleSeeps(coordinates: ChunkCoordinates): void {
+        const record = this.save.chunks[chunkKey(coordinates)];
+        if (!record.mingles) return;
+
+        record.seeps = this.memoised(() => this.seepsInto(coordinates));
+        this.dirty = true;
+    }
+
+    private seepsInto(coordinates: ChunkCoordinates): Seep[] {
+        const { zone, elevation = 0 } = this.chunk(coordinates);
+        const isWay = (from: ChunkCoordinates, side: Side): boolean => {
+            if (this.edge(edgeKey(from, side)).kind === 'wall') return false;
+            return isLand(zone) || Math.abs(this.elevation(neighborOf(from, side)) - elevation) < 0.05;
+        };
+        const seen = new Set([chunkKey(coordinates)]);
+        const nextDoor = new Set(sides.map((side) => this.zoneOf(neighborOf(coordinates, side))));
+        const seeps = new Map<ZoneId, Seep>();
+        let reached: { room: ChunkCoordinates; by?: Side }[] = [{ room: coordinates }];
+        for (let steps = 1; steps < deepestSeep; steps++) {
+            const further: typeof reached = [];
+            for (const { room, by } of reached)
+                for (const side of sides) {
+                    const next = neighborOf(room, side);
+                    if (seen.has(chunkKey(next)) || this.zoneOf(next) !== zone || !isWay(room, side)) continue;
+
+                    seen.add(chunkKey(next));
+                    further.push({ room: next, by: by ?? side });
+                }
+            for (const { room, by } of further)
+                for (const side of sides) {
+                    const next = neighborOf(room, side);
+                    const from = this.zoneOf(next);
+                    if (!by || from === zone || nextDoor.has(from) || seeps.has(from)) continue;
+                    if (mannerOf(from, zone).rooms <= steps || !isWay(room, side)) continue;
+
+                    const { finish } = this.chunk(next);
+                    seeps.set(from, { side: by, from, ...(finish ? { finish } : {}), steps });
+                }
+            reached = further;
+        }
+        return [...seeps.values()];
     }
 
     /**
@@ -3872,12 +3929,12 @@ export class WorldLayout {
         return record;
     }
 
-    /** A chunk by the rules, how firmly its mood has hold of it, and that nature ripens there. A world made by hand is as it was made. */
+    /** A chunk by the rules, how firmly its mood has hold of it, that nature ripens there and that its hall has its place's shape. A world made by hand is as it was made. */
     private heldChunk(coordinates: ChunkCoordinates): ChunkRecord {
         const ruled = this.ruledChunk(coordinates);
         if (this.plan || ruled.zone in homeZones) return ruled;
 
-        const record: ChunkRecord = { ...ruled, ripens: true };
+        const record: ChunkRecord = { ...ruled, ripens: true, shaped: true };
         const hold = this.overrides.hold ?? moodHold(record, wingStrangeness({ worldSeed: this.seed, coordinates }));
         return hold && record.mood ? { ...record, hold } : record;
     }
@@ -5374,23 +5431,29 @@ export class WorldLayout {
         const run = this.runEdge([a, b], random);
         if (run && !(run.kind === 'wall' && (crossing.raised || inDeadEnd))) return run;
 
+        const [zoneA, zoneB] = [this.chunk(a).zone, this.chunk(b).zone];
+        // A stair needs its doorway where it can come up to it, so a plan holds only on the level.
+        const isLevel = !crossing.raised && !inDeadEnd;
+        const way = zoneA === zoneB && isLevel ? wayBetween(this.seed, zoneA, [a, b]) : undefined;
+        const asPlanned: EdgeOdds = way?.odds ?? odds;
         const rules =
             (crossing.raised || inDeadEnd) && this.mayOpen(a, b)
                 ? { ...odds, wall: 0 }
                 : onTheWay
-                  ? { ...odds, wall: (odds.wall ?? 0) * journeyConfig.forwardWalls }
-                  : odds;
+                  ? { ...asPlanned, wall: (asPlanned.wall ?? 0) * journeyConfig.forwardWalls }
+                  : asPlanned;
         const drawn = random.weighted(rules);
         // The light next door never comes into a dark hall by an open side.
         const isKeptDark = [a, b].some((chunk) => isDarkHall(this.chunk(chunk).archetype));
         const kind = isKeptDark && drawn !== 'wall' ? 'door' : drawn;
         if (kind !== 'wall' && estate) return this.roadOut(random);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
-        const [zoneA, zoneB] = [this.chunk(a).zone, this.chunk(b).zone];
         const centred = zoneA === zoneB ? zones[zoneA].centredDoorWidth : undefined;
-        if (kind === 'door' && centred !== undefined) return this.shapeEdge(kind, random, centred, true);
+        if (kind === 'door' && centred !== undefined)
+            return this.shapeEdge(kind, random, centred, worldConfig.chunkSize / 2);
 
-        return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
+        const opened = neverWalled && kind === 'wall' ? 'wide' : kind;
+        return this.shapeEdge(opened, random, way && widthFor(way, opened), way?.middle);
     }
 
     /**
@@ -5412,7 +5475,8 @@ export class WorldLayout {
         const way = hotelRunWay(this.seed, chunks);
         if (!way) return undefined;
         if (way === 'open') return { kind: 'open' };
-        if (way === 'through') return this.shapeEdge('wide', random, hotelRunConfig.wayWidth, true);
+        if (way === 'through')
+            return this.shapeEdge('wide', random, hotelRunConfig.wayWidth, worldConfig.chunkSize / 2);
 
         return this.shapeEdge(random.weighted(hotelRunConfig.beside), random);
     }
@@ -5507,21 +5571,24 @@ export class WorldLayout {
         if (designed) return designed;
 
         const enclosures = enclosuresOf(a, b);
-        if (kinship(a, b) !== 'foreign') return enclosureEdgeRules[enclosures];
+        if (kinship(a, b) !== 'foreign') {
+            const kin = enclosureEdgeRules[enclosures];
+            return laysCirculation(this.journeyEdition) ? thresholdOdds(a, b, kin) : kin;
+        }
 
         const strangeness = Math.max(...chunks.map((chunk) => chunkStrangeness(this.seed, chunk)));
         const surreal = strangeness >= transitionConfig.surrealFrom;
         return (surreal ? transitionConfig.surrealEdges : transitionConfig.foreignEdges)[enclosures];
     }
 
-    private shapeEdge(kind: EdgeKind, random: SeededRandom, fixedWidth?: number, atMiddle = false): EdgeShape {
+    private shapeEdge(kind: EdgeKind, random: SeededRandom, fixedWidth?: number, middleAt?: number): EdgeShape {
         if (kind === 'wall' || kind === 'open') return { kind };
 
         const size = worldConfig.chunkSize;
         const { widthRange, sideMargin } = openingConfig[kind];
         const width = fixedWidth ?? random.range(widthRange[0], widthRange[1]);
-        if (atMiddle) {
-            const start = toCentimetres((size - width) / 2);
+        if (middleAt !== undefined) {
+            const start = toCentimetres(fittingMiddle(middleAt, width, sideMargin) - width / 2);
             return { kind, start, end: toCentimetres(start + width) };
         }
 
