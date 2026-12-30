@@ -83,12 +83,14 @@ else
 fi
 
 # The Test run that vouches for HEAD: on it, or on the newest commit before it with the same files but for
-# CHANGELOG.md, since release notes change nothing the tests see. Empty while none has started.
+# CHANGELOG.md, since release notes change nothing the tests see. Empty while none has started. A run cancelled on a
+# branch, as when a newer commit is pushed there, says nothing of the commit.
 test_run() {
     local commit run
     for commit in $(git rev-list --first-parent --max-count=20 HEAD); do
         git diff --quiet "$commit" HEAD -- . ':!CHANGELOG.md' || return 0
-        run="$(gh run list --workflow test.yml --commit "$commit" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+        run="$(gh run list --workflow test.yml --commit "$commit" --limit 5 --json databaseId,conclusion \
+            --jq 'map(select(.conclusion != "cancelled"))[0].databaseId // empty')"
         if [[ -n "$run" ]]; then
             echo "$run"
             return 0

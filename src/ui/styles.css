@@ -651,6 +651,39 @@ img {
     color: var(--paper-faint);
 }
 
+/* Whose work the dream is made of, to read rather than to choose from. */
+.title-screen .credits .grid {
+    display: block;
+    max-width: 62em;
+}
+
+.title-screen .credits section {
+    margin-bottom: 34px;
+    font: 15px / 1.7 var(--text);
+    letter-spacing: 0.02em;
+    color: var(--paper-faint);
+}
+
+.title-screen .credits h3 {
+    margin: 0;
+    font: 400 24px / 1.4 var(--sign);
+    letter-spacing: 0.04em;
+    color: var(--paper);
+}
+
+.title-screen .credits p {
+    margin: 2px 0 6px;
+}
+
+.title-screen .credits :is(.names, a, summary) {
+    color: var(--paper-dim);
+}
+
+.title-screen .credits pre {
+    font: 12px / 1.6 var(--text);
+    white-space: pre-wrap;
+}
+
 /* A question before a dream is lost for good. */
 .title-screen .gallery .question {
     display: flex;

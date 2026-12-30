@@ -10,6 +10,7 @@ import {
 import { desktop } from '../shared/desktop';
 import { clamp } from '../shared/math';
 import { randomSeed, seedFromText } from '../shared/random';
+import { Credits } from './Credits';
 import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
 import { canChangeFullScreen, isFullScreen, toggleFullScreen, watchFullScreen } from './fullScreen';
@@ -173,6 +174,7 @@ export class TitleScreen {
     private readonly musicButton = element('button', { className: 'by-touch by-pad' });
     private readonly graphicsButton = element('button', { text: 'graphics' });
     private readonly fullScreenButton = element('button');
+    private readonly creditsButton = element('button', { text: 'credits' });
     private readonly installButton = element('button');
     /** For the desktop version, whose window may cover everything else there is to click. */
     private readonly quitButton = element('button', { text: 'quit' });
@@ -182,6 +184,7 @@ export class TitleScreen {
         this.graphicsButton,
         this.fullScreenButton,
         this.installButton,
+        this.creditsButton,
         ...(desktop ? [this.quitButton] : []),
     ]);
     private readonly noteText = element('p', { className: 'note' });
@@ -204,6 +207,7 @@ export class TitleScreen {
     private readonly custom: CustomDreamEditor;
     private readonly kept: KeptDreams;
     private readonly graphics: GraphicsMenu;
+    private readonly credits = new Credits(() => this.creditsButton.focus());
     /** Whether the graphics menu was opened in the middle of a walk, which goes on once it is shut. */
     private walksOn = false;
     private choice: DreamChoice = defaultPreset;
@@ -260,6 +264,7 @@ export class TitleScreen {
             this.custom.gallery.element,
             this.kept.element,
             this.graphics.element,
+            this.credits.element,
         ]);
         // Out of sight until it knows which worlds there are to choose from, or which one loads.
         this.root.hidden = true;
@@ -317,7 +322,8 @@ export class TitleScreen {
             this.graphics.close();
             return;
         }
-        const isCovered = !this.kept.element.hidden || !this.custom.gallery.element.hidden;
+        const covers = [this.kept.element, this.custom.gallery.element, this.credits.element];
+        const isCovered = covers.some(({ hidden }) => !hidden);
         if (this.mode === 'loading' || isCovered) return;
 
         this.walksOn = fromWalk;
@@ -433,6 +439,7 @@ export class TitleScreen {
             if (installWay() === 'asked') void askToInstall();
             else murmur(this.installButton, 'Share, then Add to Home Screen');
         });
+        this.creditsButton.addEventListener('click', () => this.credits.open());
         this.quitButton.addEventListener('click', () => desktop?.quit());
         watchFullScreen(() => this.showSettings());
         onInstallChange(() => this.showSettings());
