@@ -164,6 +164,7 @@ import { EndScreen } from './ui/EndScreen';
 import { Eyes } from './ui/Eyes';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
+import type { PadHands } from './ui/PadControls';
 import { Prompt } from './ui/Prompt';
 import { photographOf } from './ui/photograph';
 import type { TitleScreen } from './ui/TitleScreen';
@@ -2650,6 +2651,13 @@ export class App {
         });
     }
 
+    /** What a gamepad can do here (`ui/PadControls.ts`). */
+    get hands(): PadHands | undefined {
+        if (this.options.debugView || this.selfWalk || this.architecting) return undefined;
+
+        return { input: this.input, use: () => this.doAsPrompted(), toggleMap: () => this.toggleMap() };
+    }
+
     /** Whether the world is being edited in architect mode. */
     private get architecting(): boolean {
         return this.architect.isActive;
@@ -2774,7 +2782,7 @@ export class App {
         }
     }
 
-    /** Does what the prompt says, for a finger, which has no key for each. */
+    /** Does what the prompt says, for a finger or a pad, which have no key for each. */
     private doAsPrompted(): void {
         if (this.offersCrouch(this.action())) this.input.toggleCrouch();
         else this.use();
@@ -2806,7 +2814,7 @@ export class App {
         const label = action && labels[action.kind]();
         if (this.input.heldByTouch)
             this.touchControls.show({ free: !this.bedScene, crouching: this.player.crouching > 0.5 });
-        if (this.offersCrouch(action)) this.prompt.show('crouch', 'C');
+        if (this.offersCrouch(action)) this.prompt.show('crouch', 'crouch');
         else this.prompt.show(label);
     }
 

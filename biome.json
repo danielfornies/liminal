@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**/*.json", "**/*.ts", "!dist/**", "!node_modules/**"]
+    "includes": ["**/*.json", "**/*.ts", "!dist/**", "!node_modules/**", "!desktop/build/**", "!desktop/release/**"]
   },
   "assist": { "actions": { "source": { "organizeImports": "on" } } },
   "linter": {

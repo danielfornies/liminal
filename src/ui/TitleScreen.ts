@@ -68,6 +68,17 @@ const touchControls = [
     ['tap', 'do what the prompt says'],
 ] as const;
 
+/** The same on a gamepad, whose buttons Sony marks with shapes and everyone else with letters. */
+const padControls = [
+    ['left stick', 'walk'],
+    ['triggers', 'run'],
+    ['right stick', 'look round'],
+    ['A or ✕', 'do what the prompt says'],
+    ['B or ○', 'crouch'],
+    ['Y or △', 'map'],
+    ['menu', 'pause'],
+] as const;
+
 const controlsList = (className: string, list: readonly (readonly [string, string])[]): HTMLDListElement =>
     element(
         'dl',
@@ -158,8 +169,8 @@ export class TitleScreen {
         this.otherButton,
         this.leaveButton,
     ]);
-    /** For thumbs only, paused: a keyboard has a key for it (`styles.css`). */
-    private readonly musicButton = element('button', { className: 'by-touch' });
+    /** For thumbs and pads only, paused: a keyboard has a key for it (`styles.css`). */
+    private readonly musicButton = element('button', { className: 'by-touch by-pad' });
     private readonly graphicsButton = element('button', { text: 'graphics' });
     private readonly fullScreenButton = element('button');
     private readonly installButton = element('button');
@@ -175,7 +186,7 @@ export class TitleScreen {
     ]);
     private readonly noteText = element('p', { className: 'note' });
     private readonly beginButton = element('button', { text: 'Begin' });
-    private readonly backButton = element('button', { text: 'Back' });
+    private readonly backButton = element('button', { text: 'Back', attributes: { 'data-goes-back': '' } });
     /** For someone with no dream kept in this browser, who may bring one from another. */
     private readonly loadButton = element('button', { text: 'Load a copy' });
     /** What a new world will be, and the way into it or back. */
@@ -245,6 +256,7 @@ export class TitleScreen {
             ]),
             controlsList('by-key', controls),
             controlsList('by-touch', touchControls),
+            controlsList('by-pad', padControls),
             this.custom.gallery.element,
             this.kept.element,
             this.graphics.element,

@@ -32,6 +32,18 @@ On a phone or a tablet, thumbs do it instead, whichever way round it is held:
 | Tap on the right, or on the prompt | what the prompt says: open or close a door, sit, lean, get up, crouch |
 | The buttons | crouch and stand, the map, pause |
 
+With a gamepad, the sticks and buttons do it, from the first one pressed until the mouse or a key is touched again:
+
+| Gamepad | Action |
+| --- | --- |
+| Left stick | walk, faster the further it is drawn; on a card, move the choice, as the arrows do |
+| Any trigger or shoulder button, or a press of the left stick | run |
+| Right stick | look round; in a gallery, scroll |
+| A or X (✕ or □) | what the prompt says; on a card, take what is chosen |
+| B (○) | crouch, and stand again; on a card, go back |
+| Y or View (△ or Create) | map |
+| Menu (Options) | pause, and go on |
+
 Music is on the paused card, and graphics are on the card whenever no dream is loading. A phone or a tablet starts at low graphics. Leaving the game for another app
 pauses it and keeps the dream.
 

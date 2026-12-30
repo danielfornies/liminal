@@ -5,6 +5,7 @@ import type { KeptSharpness } from './rendering/KeptSharpness';
 import type { OpeningWatch } from './rendering/OpeningWatch';
 import { keepPicture, type PictureSettings } from './rendering/picture';
 import { element } from './ui/dom';
+import { PadControls } from './ui/PadControls';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
 import { shelfDatabase } from './world/shelfDatabase';
 import { WorldShelf } from './world/WorldShelf';
@@ -87,6 +88,7 @@ export class Game {
                 },
             },
         });
+        new PadControls(() => this.app?.hands);
         const { lost, drawing } = opening;
         if (lost) {
             sharpness.fallBack();
