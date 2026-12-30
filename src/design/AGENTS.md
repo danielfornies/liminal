@@ -557,8 +557,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     that keeps what it worked out from the land keys it by `landKey`.
   - Before that edition the level belongs to each bay: where it meets the most of the floors along it. The first chunk built
     there saves it (`save.seas`), and a reef stands between two bays' waters.
-- **A great wave comes nearer the further the dream is walked** (`greatWave.ts`, `rendering/sea/Tsunami.ts`), and never
-  arrives. At the first bay there is only the sea, its tide a little too far out. At the next a dark line lies on the
+- **A great wave comes nearer the further the dream is walked** (`greatWave.ts`, `rendering/sea/Tsunami.ts`), and in most
+  dreams never arrives. At the first bay there is only the sea, its tide a little too far out. At the next a dark line lies on the
   horizon, then it is a wave, and at the last it hangs over the beach.
   - The bays of a walk share its coming out evenly (`waveSpan`). On the way to a bay it comes to the least of that bay's
     share, and while the player stays it comes on to the most, a little each time they look away. A dream with one bay
@@ -591,7 +591,17 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     (`save.highWaterFrom`). The room's record keeps it (`highWater`), so no room already built gains one.
   - The home, the open air and the deep places have none. A room with the line has no borders or stripes on its walls.
   - `?highWater=low`, `over` or `wet` with a `?zone=` shows each.
-- **In the creepier dreams it comes in** (`drowned.ts`). Where the last bay is creepy or menacing, its wave a black one
+- **In the creepier dreams it comes in over the last shore** (`waveFall.ts`, played out by `world/WaveFalling.ts`), once it hangs
+  there as near as a walk brings it and someone has stood under it for `grace` seconds.
+  - **Being looked at holds it.** It stands all but still under a gaze and comes on behind a back, so the way off the beach is
+    walked backwards. It never comes out of a fog, for nobody could have looked at it.
+  - **Whoever gets away hears it go over**: off the shore, or shut in a lock on the bed of the sea. The lamps fail, the ground
+    shakes, and from then on there is only the sea (`save.waveOver`).
+  - **Whoever does not is taken**, and wakes in bed in another dream (`sunkenDream.ts`, `save.sunken`): four places of twelve rooms
+    each, the ones they saw most of that hold water, the sea in all of them from the hallway on. It ends in a swamp, a sewer
+    or the catacombs. The dream it broke over is kept as it was, at the shore, with the wave in its picture.
+  - `?zone=sea&mood=menacing&wave=1&falls=0..1` holds it so far along its way in.
+- **It has been through the rooms past that shore** (`drowned.ts`). Where the last bay is creepy or menacing, its wave a black one
   (`comesIn`), the sea stands in the rooms of the walk past that shore, all the way to the front door.
   - **It is draining away.** It stands at the waist by the shore and lower in each reach of the walk after it, down to the ankles
     (`seaStandsAt`), so the water itself says how far there is to go. The room's record keeps it (`drowned`, metres over the floor).
@@ -605,6 +615,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Some rooms drain by the way on** (`seaCurrents.ts`), pulling at whoever wades there and at what floats. The pull is always
     slower than they wade, stops short of the door, and has no hold on someone who crouches. **It never holds anybody.**
   - **What grows there** is algae along the water, a dried strip where it stood before, and mould (`seaGrowth.ts`).
+  - **One room in three or so has a scene of its own** (`scenes` in `flotsam.ts`): lanterns let go on the water, a bed afloat, every
+    paper there was, or duckweed from wall to wall.
+  - **The walk leans to wet places from there on** (`soakedOdds`): the families of places chosen past that shore are those the sea
+    could stand in, or that are swamp and graves already, and hardly ever a desert.
   - Nobody can lie down on a bed under it. `?drowned=0.7` with a `?zone=` has it stand so high in every room that takes it.
 - **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
   beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the

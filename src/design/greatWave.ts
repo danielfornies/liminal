@@ -227,7 +227,14 @@ export type ShipBound = 'out' | 'home' | 'gone';
  * The wave as one bay has it: how near it may come (`waveSpan`), what it is like, its wonder where it has one, and where the
  * ship before it is bound.
  */
-export type WaveAshore = { span: Vec2; manner: keyof typeof waveManners; wonder?: WaveWonder; ship: ShipBound };
+export type WaveAshore = {
+    span: Vec2;
+    manner: keyof typeof waveManners;
+    wonder?: WaveWonder;
+    ship: ShipBound;
+    /** Set off a shore where it comes in (`waveFall.ts`). */
+    comesIn?: true;
+};
 
 /** How the wave stands once it has come so `near`; none where there is only the sea. */
 export const waveStance = (near: number): WaveStance | undefined => {

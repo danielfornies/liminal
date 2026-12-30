@@ -40,6 +40,9 @@ const rocking = { carries: 0.07, leans: 0.011 } as const;
 /** From how far inland of the waterline the great wave begins to be felt, and from where all of it is, in metres. */
 const waveFelt = { from: 135, all: 25 } as const;
 
+/** How much of the wave must be felt for whoever feels it to be within its reach: from some 45 metres inland on, a run from the water. */
+const exposedFrom = 0.9;
+
 /** How far off anything is drawn from within a lock that is shut, in metres: no further than its own ends. */
 const lockSight = 6;
 
@@ -170,6 +173,11 @@ export class Ocean {
     /** How far the shore the eye is on tells that the great wave is over it, from 0 to 1. */
     get omen(): number {
         return waveOmen(this.tsunami.near) * this.felt;
+    }
+
+    /** Whether the eye is on a shore or out in its sea, with nothing between it and whatever comes in from there. */
+    get isExposed(): boolean {
+        return this.lock?.level === undefined && (this.felt > exposedFrom || this.under !== undefined);
     }
 
     /** Whether the eye is under the sea. */

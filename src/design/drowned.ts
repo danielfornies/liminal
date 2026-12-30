@@ -1,10 +1,13 @@
+import { typedEntries } from '../shared/objects';
 import type { Mood } from '../types/moods';
 import type { ChunkRecord, ZoneId } from '../types/world';
 import { type ArchetypeId, archetypes } from './archetypes';
 import { floodConfig } from './floods';
 import { type WaveManner, waveMannerOf, waveManners } from './greatWave';
 import { starsOfFinish } from './hotelStars';
+import { familyThemes, type JourneyEdition } from './journey';
 import { isOnceOnly } from './onceOnly';
+import type { FamilyId } from './worldConfig';
 
 /**
  * What is left standing in water past the last shore of a dream whose great wave was a black one: the sea has been through
@@ -40,6 +43,18 @@ export const drownedConfig = {
         catacombs: ['bellWell', 'floodedCrypt', 'boneWell'],
         works: ['smelter'],
         fairHall: [],
+        cave: [
+            'leviathan',
+            'drownedVillage',
+            'riverFall',
+            'cavern',
+            'sinkhole',
+            'chasm',
+            'lakeShore',
+            'greatPillar',
+            'iceCave',
+            'piercedRoof',
+        ],
         winterGarden: ['crownWalk'],
         metro: ['metroFloodRoom', 'metroEscapeShaft', 'metroEscalator'],
         sewer: [
@@ -65,12 +80,11 @@ export const comesIn = (mood: Mood): boolean => {
     return manner === waveManners.black;
 };
 
+/** What the sea goes by of a room. */
+export type Drownable = Pick<ChunkRecord, 'zone' | 'archetype' | 'finish'>;
+
 /** Whether the sea would stand in a room, were it to come through it. */
-export const takesTheSea = ({
-    zone,
-    archetype,
-    finish,
-}: Pick<ChunkRecord, 'zone' | 'archetype' | 'finish'>): boolean => {
+export const takesTheSea = ({ zone, archetype, finish }: Drownable): boolean => {
     const spared = places[zone];
     if (!spared || spared.includes(archetype) || isOnceOnly(archetype) || archetypes[archetype].seafront) return false;
 
@@ -86,3 +100,42 @@ export const seaStandsAt = (past: number, left: number): number => {
 
 /** The highest the sea may stand in a room a save tells of. */
 export const drownedMost = Math.max(...drownedConfig.depths, floodConfig.depth[1]);
+
+/** The places that were as good as drowned before the sea came, and need none of it. */
+const alwaysWet: readonly ZoneId[] = ['swamp', 'cemetery', 'gasworks', 'nightPools', 'poolrooms', 'spa', 'courtyard'];
+
+/** How little of a dry family's weight is left past a shore the sea came in by, and how much sooner one that suits it comes. */
+const soaking = { least: 0.04, eagerness: 2 } as const;
+
+/**
+ * The odds of each family of places past a shore the sea has come in by: those it could stand in, or that are swamp and graves
+ * already, before any desert or any sky.
+ */
+export const soakedOdds = (
+    odds: Partial<Record<FamilyId, number>>,
+    edition: JourneyEdition,
+): Partial<Record<FamilyId, number>> =>
+    Object.fromEntries(
+        typedEntries(odds).map(([family, weight = 0]) => {
+            const themes = typedEntries(familyThemes(family, edition).zones);
+            const sum = (of: typeof themes) => of.reduce((total, [, share = 0]) => total + share, 0);
+            const wet = sum(themes.filter(([zone]) => places[zone] || alwaysWet.includes(zone))) / (sum(themes) || 1);
+            return [family, weight * Math.max(soaking.least, wet ** soaking.eagerness)];
+        }),
+    );
+
+/** How much of a room's own odds is left in a dream the sea stands in all of, where it would not stand in that room. */
+const spared = 0.12;
+
+/** The odds of the rooms of a place in such a dream: few that it would have filled to the ceiling. */
+export const sunkenOdds = (
+    zone: ZoneId,
+    odds: Partial<Record<ArchetypeId, number>>,
+): Partial<Record<ArchetypeId, number>> => {
+    const dry = places[zone];
+    if (!dry) return odds;
+
+    return Object.fromEntries(
+        typedEntries(odds).map(([id, weight = 0]) => [id, dry.includes(id) ? weight * spared : weight]),
+    );
+};
