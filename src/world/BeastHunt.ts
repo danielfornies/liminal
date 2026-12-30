@@ -190,18 +190,19 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
 
 /** Throws a beast that has caught the player, `hunt.seconds` ago, at their face, wherever they are now. */
 export const leapAt = (
-    beast: Pick<Hunter, 'kind' | 'hunt' | 'feet' | 'turn' | 'pose'>,
+    beast: Pick<Hunter, 'kind' | 'hunt' | 'feet' | 'turn' | 'pose' | 'size'>,
     { feet, eyeHeight, deltaSeconds }: Omit<Hunted, 'speed'>,
 ): void => {
     const leap = clamp(beast.hunt.seconds / huntConfig.caught.leaps, 0, 1);
     const [dx, dz] = [feet[0] - beast.feet[0], feet[2] - beast.feet[2]];
     const length = Math.max(Math.hypot(dx, dz), 1e-6);
+    const { size = 1 } = beast;
     const { stops, height } = beasts[beast.kind].leap;
-    const step = clamp(length - stops, -5 * deltaSeconds, 5 * deltaSeconds);
+    const step = clamp(length - stops * size, -5 * deltaSeconds, 5 * deltaSeconds);
     beast.feet = [
         beast.feet[0] + (dx / length) * step,
         // Under a low roof it lunges along the ground.
-        Math.max(beast.feet[1], feet[1] + (eyeHeight - height) * leap * (1 - beast.pose.low)),
+        Math.max(beast.feet[1], feet[1] + (eyeHeight - height * size) * leap * (1 - beast.pose.low)),
         beast.feet[2] + (dz / length) * step,
     ];
     beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(14, deltaSeconds);

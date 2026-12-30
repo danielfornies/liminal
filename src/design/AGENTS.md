@@ -1650,16 +1650,17 @@ uneasy moment that may or may not come: every walk out of a swamp has it, once (
 `world/LurkingWolf.ts`).
 
 - **The hole is pitch dark**, though it stands under the open sky (`rendering/AGENTS.md` § Weather). Nothing in it is heard.
-- **From a few steps off it is only a dark hole.** Come right up to it and face it, or begin to creep in, and two eyes catch
-  fire (`looksIn`): straight in under the bank, from as near as the bank lets anyone come upright, or nearer.
-- **It looks back**, its eyes flaring and dying down to a steady burn (`eyesKindled`). It growls from the moment they open, louder
-  and louder, and creeps on towards them for a few seconds (`wakes`). Whoever backs away has it come at once.
+- **From a few steps off it is only a dark hole.** Come right up to it and face it, or begin to creep in, and two green eyes
+  catch fire (`looksIn`): straight in under the bank, from as near as the bank lets anyone come upright, or nearer.
+- **It stares**, its eyes flaring and dying down to a steady burn (`eyesKindled`), and does not move for several seconds. It growls
+  from the moment they open, louder and louder. Then it creeps on towards them (`wakes`), or comes at once for whoever makes off.
+- **It is twice as large as any other wolf** (`size`), and the only one whose eyes are green.
 - **In the dark its eyes loom** larger, further apart and brighter than they are (`looms`), or they would be two specks from there. They
   come down to their own size as the rest of it comes into the light.
 - **It comes**, on its belly as far as the mouth, and on its feet from there, faster than anyone runs (`comes`). No stare stops
   it. Out of its reach, it is back in its hole once nobody sees it.
 - **It leaps, and all goes dark.** A bough breaks. They come round on the ground before the hole, hurt, with the wolf dead
-  beside them, run through on a broken stake. It lies there for good, and the tunnel is empty. The save keeps that (`wolfSlain`).
+  beside them, run through on a broken stake. It lies there for good, to one side of the way in and never across it, and the tunnel is empty. The save keeps that (`wolfSlain`).
 
 **Nothing else leads on.** `tunnelOut` in `world/WorldLayout.ts` stands it in the last room of the swamp on the way on, where
 that comes out on open land, or as near to it as it can. `onlyWay` then walls off every other way over that line, right across the

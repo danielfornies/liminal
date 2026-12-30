@@ -46,6 +46,12 @@ const bank = {
 const trodden = { out: 2.4, reach: 2.3, slopes: 1.9, over: 0.14 } as const;
 
 /**
+ * Where the wolf lies once it is dead, clear of the way in: how far out from the mouth and to one side of it its middle is, how
+ * far round from the way out it is turned, and the ground kept free for it, half as wide and as long as it is.
+ */
+const fallen = { out: 2.7, aside: 3, turned: 0.15, wide: 1.2, long: 2.5 } as const;
+
+/**
  * Where a preview of this room alone begins (`?archetype=wolfTunnel`), looking at the mouth: how far out from it, and how far to
  * one side, the best first.
  */
@@ -254,7 +260,10 @@ const wolfTunnel: Archetype = {
             outward: out,
             half: bank.tunnel.half,
             roof: bank.tunnel.roof,
-            dead: { feet: beside(2.1, 0.75), turn: Math.atan2(out[0], out[1]) + hand * 1.9 },
+            dead: {
+                feet: beside(fallen.out, fallen.aside),
+                turn: Math.atan2(out[0], out[1]) + hand * fallen.turned,
+            },
             wakes: beside(2.7, -0.95),
             dark: darkOf(context, lie),
         };
@@ -263,6 +272,9 @@ const wolfTunnel: Archetype = {
             const placement = { position: [x, z] as Vec2, turns: randomTurns(random), pose: askew(random, 0.5) };
             addAnimalSkull(context, { ...placement, elevation: y - 0.07 });
         }
+        const [nearX, , nearZ] = beside(fallen.out - fallen.long, fallen.aside - fallen.wide);
+        const [farX, , farZ] = beside(fallen.out + fallen.long, fallen.aside + fallen.wide);
+        context.placement.reserve(rectOf(nearX, nearZ, farX, farZ));
         standTrees(context, 3, [4, 7], 0.8);
         const starts = begins.aside.map((aside): Vec2 => {
             const [x, , z] = beside(begins.out, aside);
