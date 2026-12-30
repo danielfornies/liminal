@@ -40,8 +40,8 @@ const rocking = { carries: 0.07, leans: 0.011 } as const;
 /** From how far inland of the waterline the great wave begins to be felt, and from where all of it is, in metres. */
 const waveFelt = { from: 135, all: 25 } as const;
 
-/** How much of the wave must be felt for whoever feels it to be on its shore. */
-const exposedFrom = 0.42;
+/** How much of the wave must be felt for whoever feels it to be within its reach: from some 45 metres inland on, a run from the water. */
+const exposedFrom = 0.9;
 
 /** How far off anything is drawn from within a lock that is shut, in metres: no further than its own ends. */
 const lockSight = 6;
