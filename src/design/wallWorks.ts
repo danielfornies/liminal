@@ -672,7 +672,7 @@ export const workWalls = (context: ChunkContext): void => {
     const chosen = random
         .shuffle((works[record.zone] ?? []).filter((work) => random.chance(work.chance)))
         // The line the sea has left is the one thing that runs round a room it has been in.
-        .filter(({ kind }) => !record.highWater || (kind !== 'bands' && kind !== 'stripes'))
+        .filter(({ kind }) => !(record.highWater || record.drowned) || (kind !== 'bands' && kind !== 'stripes'))
         .slice(0, wallWorkConfig.most);
     const isFork = sides.filter((side) => context.info.edges[side].shape.kind !== 'wall').length > 2;
     const odds = isFork ? wallWorkConfig.arrowAtFork : wallWorkConfig.arrow;

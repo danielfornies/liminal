@@ -107,6 +107,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   (`elements/cables.ts`), with whatever hangs along it. It swings in the wind about its own ends, stirs in still air, and
   jolts with the beat it is given (`context.beatFelt` finds the one nearest). It costs no draw beyond the machines' own.
   The works' thick cables are a `hawser`, which moves only `strungConfig.hawserGive` as far (`shared/drives.ts`).
+- **What floats on standing water** is drawn inside a `float`: it bobs, tips, turns a little and strays along its `travel`
+  (`props/flotsam.ts`).
 - **Pour smoke and fire from a mouth** with `addSmoke` and `addFire` (`elements/plumes.ts`). Each fire that burns to a time
   of its own is a draw of its own, so keep to one or two a room.
 - **String cables from what a machine returns.** Props of the works return anchors, and `addCableWeb`
@@ -883,7 +885,8 @@ for an outermost frame, whether the dream has got at the prop (see `design/AGENT
 nature turns). Its pieces draw in the current frame, and those on a wall in a frame whose x runs along it,
 y up it and z out of its face:
 
-- mould rings: bands of colour laid flat over a wall, wavering alike (`addMouldRings`);
+- mould: patches cut from a sheet of four real kinds, laid over one another flat on a wall (`addMould` in `elements/mould.ts`,
+  which grows the algae of a waterline too);
 - cushions of lichen on any surface (`addLichen`), flowers of many kinds on one plant (`addHybridFlowers`)
   and crystal shards (`addCrystals`);
 - roots creeping up a wall (`addCreepingRoots`), a bough out of one (`addBoughFromWall`), roots heaving

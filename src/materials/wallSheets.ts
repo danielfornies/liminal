@@ -84,6 +84,19 @@ export const ceilingPictureCells = grid(2, 2);
 export const palaceFrescoes = ['lampsAtDusk', 'supper'] as const;
 export const palaceFrescoCells = grid(1, 2);
 
+/** Mould on a wall that has been wet too long, each growth fading into the wall round it. */
+export const moulds = ['black', 'green', 'damp', 'rot'] as const;
+export type Mould = (typeof moulds)[number];
+export const mouldCells = grid(2, 2);
+
+/** What gathers on water that has stood indoors. */
+export const scums = ['duckweed', 'blanket', 'wrack', 'froth'] as const;
+export type Scum = (typeof scums)[number];
+export const scumCells = grid(2, 2);
+
+/** The share of the algae's strip that stands over the water it grows along. */
+export const algaeOverWater = 0.62;
+
 /** What the first people painted on rock, and the last. */
 export const rockPictures = ['hands', 'herd', 'hunt', 'signs'] as const;
 export type RockPicture = (typeof rockPictures)[number];

@@ -41,17 +41,24 @@ const openingsOf = (info: ChunkInfo, flood: number): { from: Vec2; to: Vec2; dep
         return [{ from, to, depth: runsOn ? Math.min(flood, neighbor.flood ?? 0) : flooding.dry }];
     });
 
-/** The water of each place that floods: near black in tunnels and caves, and worse in the sewers. */
-const waterOf = ({ record }: ChunkInfo): MaterialKey => (record.zone === 'sewer' ? 'floodedSewage' : 'blackFlood');
+/** The water of each place that floods: near black in tunnels and caves, worse in the sewers, and the sea's own where that has come in. */
+const waterOf = ({ record }: ChunkInfo): MaterialKey => {
+    if (record.zone === 'sewer') return 'floodedSewage';
 
-/** Whether a room stands in dark water, over a bed of its own or in a tunnel that dips. */
-export const isFlooded = ({ record, waterline }: ChunkInfo): boolean => !!record.flood || waterline !== undefined;
+    return record.drowned ? 'drownedSea' : 'blackFlood';
+};
+
+/** Whether a room stands in water: over a bed of its own, in a tunnel that dips, or where the sea has come in. */
+export const isFlooded = ({ record, waterline }: ChunkInfo): boolean =>
+    !!record.flood || !!record.drowned || waterline !== undefined;
 
 /** The flood in a room whose record has one, or that dips under one, or undefined for a dry room. */
 export const floodOf = (info: ChunkInfo, size: number): Flood | undefined => {
     if (info.waterline !== undefined) return { surface: info.waterline, water: waterOf(info) };
 
-    const { flood } = info.record;
+    const { flood, drowned } = info.record;
+    if (drowned) return { surface: drowned, water: waterOf(info) };
+
     if (!flood) return undefined;
 
     const openings = openingsOf(info, flood);

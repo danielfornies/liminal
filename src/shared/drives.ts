@@ -15,6 +15,7 @@ export const driveKinds = [
     'labour',
     'strung',
     'hawser',
+    'float',
 ] as const satisfies readonly DriveKind[];
 
 /** Numbers a corner carries to be driven: the pivot, the kind and phase, then the axis or the travel, and the rate. */
@@ -62,6 +63,12 @@ export const strungConfig = {
     hawserGive: 0.5,
 } as const;
 
+/**
+ * How a thing afloat goes in one turn: it `bobs` and `tips` so many times, up and down by `lift` metres and over by `tilt`
+ * radians, and turns by `sway` radians each way.
+ */
+export const floatConfig = { bobs: 9, lift: 0.014, tips: 7, tilt: 0.045, sway: 0.4 } as const;
+
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
 const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
     switch (drive.kind) {
@@ -76,6 +83,8 @@ const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
         case 'strung':
         case 'hawser':
             return [drive.pivot, times(drive.axis, drive.sag)];
+        case 'float':
+            return [drive.pivot, drive.travel];
         case 'arm':
             return [drive.pivot, [drive.scale, yaw, drive.link]];
         default:
@@ -90,7 +99,7 @@ export const encodedDrive = (drive: Drive, yaw: number): number[] => {
     return [...pivot, driveKinds.indexOf(drive.kind) + Math.min(phase, 0.999), ...along, drive.rate];
 };
 
-const swingsRound: ReadonlySet<DriveKind> = new Set<DriveKind>(['turn', 'rock', 'rod', 'arm']);
+const swingsRound: ReadonlySet<DriveKind> = new Set<DriveKind>(['turn', 'rock', 'rod', 'arm', 'float']);
 
 /** Moves the pivot a driven corner turns about up by what `liftAt` says of where it stands. */
 export const liftDrive = (drives: number[], corner: number, liftAt: (pivot: Vec2) => number): void => {
@@ -109,7 +118,8 @@ export const drivenRadius = (positions: Float32Array, drives: Float32Array, cent
         if (swingsRound.has(kind)) {
             const arm = Math.hypot(x - drive[0], y - drive[1], z - drive[2]);
             const out = Math.hypot(drive[0] - center[0], drive[1] - center[1], drive[2] - center[2]);
-            radius = Math.max(radius, out + arm + (kind === 'rod' ? travel * 2 : 0));
+            const goes = kind === 'rod' ? travel * 2 : kind === 'float' ? travel + floatConfig.lift : 0;
+            radius = Math.max(radius, out + arm + goes);
         } else {
             const reach = kind === 'piston' ? travel * 2 : travel;
             radius = Math.max(radius, Math.hypot(x - center[0], y - center[1], z - center[2]) + reach);

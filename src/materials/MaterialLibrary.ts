@@ -14,7 +14,7 @@ import { createFlameMaterial } from './flameMaterial';
 import { isMaterialKey, type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
 import { meanColors } from './meanColors';
-import { laidCover } from './nodes/laidCover';
+import { filmCover, laidCover } from './nodes/laidCover';
 import { standingWaterShade } from './nodes/wetness';
 import { type Paint, PaintTable } from './PaintTable';
 import type { PaintKind } from './paints';
@@ -569,6 +569,10 @@ export class MaterialLibrary {
         if (spec.cutout) {
             material.alphaTest = 0.5;
             material.side = DoubleSide;
+            material.alphaToCoverage = true;
+        }
+        if (spec.film) {
+            material.opacityNode = filmCover();
             material.alphaToCoverage = true;
         }
         this.paint(key, spec, ({ map, normalMap, roughnessMap }) => {

@@ -1568,6 +1568,7 @@ export class App {
             overrides?.overgrowth !== undefined ||
             overrides?.hold !== undefined ||
             overrides?.highWater ||
+            overrides?.drowned ||
             overrides?.stars
         );
     }

@@ -140,6 +140,7 @@ needs, since each one costs on every pixel it covers:
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
 | `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
+| `film` | Something thin lying on another surface, hiding as much of it as its texture's alpha says, softly and however far off: mould, algae, scum |
 | `castShadow` | `false` throws none, and `'near'` only near the player, for leaves by the thousand |
 | `unmirrored` | Left out of the floor's mirror, being too small and low to show there |
 

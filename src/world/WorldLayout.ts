@@ -39,6 +39,7 @@ import { dipConfig, layoutDips, metroDips, swellOfDip } from '../design/dips';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
+import { comesIn, seaStandsAt, takesTheSea } from '../design/drowned';
 import {
     elevationConfig,
     groundConfig,
@@ -291,6 +292,8 @@ export type LayoutOverrides = {
     hold?: number;
     turned?: Turning;
     highWater?: HighWater;
+    /** How high the sea stands over the floor of every room that would hold it, in metres. */
+    drowned?: number;
     /** Every hotel done out as one of so many stars. */
     stars?: HotelStars;
 };
@@ -3151,6 +3154,33 @@ export class WorldLayout {
         return { ...record, highWater: highWaterOf(save.waveAnswer) };
     }
 
+    /**
+     * `record` with the sea standing in it, past the last shore of a walk whose great wave came in there: as high as that stretch
+     * of the walk has it, and still wet up the walls. A tunnel that goes down under dark water keeps its own.
+     */
+    private drownedRoom(chunk: ChunkCoordinates, record: ChunkRecord): ChunkRecord {
+        const drowned = this.overrides.drowned ?? this.seaStandsIn(chunk);
+        if (!drowned || !takesTheSea(record) || this.isExit(chunk)) return record;
+        if (record.archetype === dipConfig.room && metroDips(this.seed, chunk)) return record;
+
+        const { flood, highWater, ...dry } = record;
+        return { ...dry, drowned };
+    }
+
+    /** How high the sea stands over the floors where a chunk lies along the walk, where it has come in at all. */
+    private seaStandsIn(chunk: ChunkCoordinates): number | undefined {
+        const { journey, save } = this;
+        const { bays = [] } = journey?.bays ?? {};
+        const along = journey && placeOf(journey, chunk)?.along;
+        if (!journey || along === undefined) return undefined;
+
+        const last = bays.length - 1;
+        const mood = save.bayMoods?.[last];
+        if (!mood || along <= bays[last].to || !sawTheWave(save.wave) || !comesIn(mood)) return undefined;
+
+        return seaStandsAt(along - bays[last].to, journey.length - bays[last].to);
+    }
+
     /** Where a spur of rock cuts off the shore a chunk lies by. */
     private spurAcross(chunk: ChunkCoordinates): { spur?: Spur } {
         const spur = this.coast?.spurAt?.(chunk);
@@ -3321,7 +3351,7 @@ export class WorldLayout {
                 this.settleBayMood(chunk);
             }
             this.settleSlides(chunk);
-            const ruled = this.reachedBySea(chunk, this.proceduralChunk(chunk));
+            const ruled = this.drownedRoom(chunk, this.reachedBySea(chunk, this.proceduralChunk(chunk)));
             this.save.chunks[key] = ruled;
             if (ruled.archetype === 'seaHatch' && !this.overrides.archetype) {
                 this.settleLock(chunk);
@@ -4983,7 +5013,8 @@ export class WorldLayout {
 
     /** Whether dark water stands in a room, over a bed of its own (`design/floods.ts`) or in a tunnel that dips. */
     isFlooded(coordinates: ChunkCoordinates): boolean {
-        return this.chunk(coordinates).flood !== undefined || this.dipAt(coordinates) !== undefined;
+        const { flood, drowned } = this.chunk(coordinates);
+        return flood !== undefined || drowned !== undefined || this.dipAt(coordinates) !== undefined;
     }
 
     /** How a room lies in a tunnel that dips: as its run was settled, or for one nobody has been near, as it would be. */
@@ -5035,8 +5066,8 @@ export class WorldLayout {
 
     /** The two sides a level tunnel opens by, if it has one way through it and may go down under water. */
     private throughOf(coordinates: ChunkCoordinates): [Side, Side] | undefined {
-        const { archetype, deadEnd, flood } = this.chunk(coordinates);
-        if (archetype !== dipConfig.room || deadEnd || flood || this.save.dips?.[chunkKey(coordinates)])
+        const { archetype, deadEnd, flood, drowned } = this.chunk(coordinates);
+        if (archetype !== dipConfig.room || deadEnd || flood || drowned || this.save.dips?.[chunkKey(coordinates)])
             return undefined;
 
         const ways = sides.filter((side) => this.edge(edgeKey(coordinates, side)).kind !== 'wall');
