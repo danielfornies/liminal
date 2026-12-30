@@ -10,14 +10,15 @@ import {
 import { desktop } from '../shared/desktop';
 import { clamp } from '../shared/math';
 import { randomSeed, seedFromText } from '../shared/random';
+import { Backdrop } from './Backdrop';
 import { Credits } from './Credits';
 import { CustomDreamEditor } from './CustomDreamEditor';
+import { cardTitle } from './cardTitle';
 import { element } from './dom';
 import { canChangeFullScreen, isFullScreen, toggleFullScreen, watchFullScreen } from './fullScreen';
 import { GraphicsMenu, type GraphicsMenuActions } from './GraphicsMenu';
 import { askToInstall, installWay, onInstallChange } from './install';
 import { KeptDreams, type KeptDreamsActions } from './KeptDreams';
-import { neonTitle } from './neon';
 import { fetchPlaces } from './thumbnails';
 import { walkedFor } from './words';
 
@@ -37,8 +38,11 @@ export type TitleScreenActions = {
     settings: SettingsActions;
 };
 
-/** A world as the card names it: its dream, and how long it was walked, or undefined if it is new. */
-export type WorldOnCard = { seed: number; dream: Dream; walkedSeconds?: number };
+/**
+ * A world as the card names it: its dream, how long it was walked, or undefined if it is new, and the view it was left
+ * with, if one was taken.
+ */
+export type WorldOnCard = { seed: number; dream: Dream; walkedSeconds?: number; left?: { picture?: string } };
 
 /**
  * What the card shows: the choice of the world played last or a new one, what a new world will be, the
@@ -55,11 +59,10 @@ const controls = [
     ['WASD', 'walk'],
     ['Shift', 'run'],
     ['C', 'crouch'],
-    ['E', 'open / close a door'],
+    ['E', 'open, sit, lie down'],
     ['M', 'map'],
     ['G', 'graphics'],
-    ['N', 'music on / off'],
-    ['Esc', 'pause'],
+    ['N', 'music'],
 ] as const;
 
 /** The same for thumbs. */
@@ -77,14 +80,16 @@ const padControls = [
     ['A or ✕', 'do what the prompt says'],
     ['B or ○', 'crouch'],
     ['Y or △', 'map'],
-    ['menu', 'pause'],
+    ['menu', 'pause, and go on'],
 ] as const;
 
 const controlsList = (className: string, list: readonly (readonly [string, string])[]): HTMLDListElement =>
     element(
         'dl',
-        { className: `controls ${className}` },
-        list.flatMap(([key, action]) => [element('dt', { text: key }), element('dd', { text: action })]),
+        { className },
+        list.map(([key, action]) =>
+            element('div', {}, [element('dt', { text: key }), element('dd', { text: action })]),
+        ),
     );
 
 /**
@@ -97,11 +102,17 @@ export const dateStamp = (seed: number, today = new Date()): string => {
 };
 
 /**
- * The dreamer's overlay, shared by the title and end screens: the world behind it faded and out of focus,
- * haze, grain, a light leak, and the camera's date, `stamp`, in the corner.
+ * What the title and end screens share: whatever is `behind` them, haze, grain, a light leak, and the camera's date,
+ * `stamp`, in the corner.
  */
-export const dreamOverlay = (className: string, stamp: HTMLElement, children: (Node | string)[]): HTMLDivElement =>
+export const dreamOverlay = (
+    className: string,
+    stamp: HTMLElement,
+    behind: Node[],
+    children: (Node | string)[],
+): HTMLDivElement =>
     element('div', { className: `title-screen ${className}` }, [
+        ...behind,
         element('div', { className: 'light-leak' }),
         element('div', { className: 'grain' }),
         ...children,
@@ -141,13 +152,23 @@ const worldLine = ({ dream, walkedSeconds }: WorldOnCard): string => {
  * up the world played last, go back to another kept (`KeptDreams`), or make a new one. *New world* shows what that will be: the kind of dream,
  * stepped through the presets or set to the places of a custom dream, and the seed. Only once the choice
  * is made does a world load, its progress shown, and then *Enter* steps into it. Paused, the card offers
- * the way back in, or on to another world, kept or new.
+ * the way back in, or on to another world, kept or new, and says which keys do what.
+ *
+ * Until the player steps in, a `Backdrop` stands behind it: the view where the world played last was left, or places of
+ * the dream for a new one. From then on it is the world itself.
  */
 export class TitleScreen {
     private readonly root: HTMLDivElement;
     private readonly stamp = dateStampElement(0);
+    private readonly backdrop = new Backdrop();
     private readonly worldText = element('p', { className: 'world' });
     private readonly progress = element('div', { className: 'progress', attributes: { 'aria-hidden': 'true' } });
+    /** What the hands can do, whatever they hold: only on the paused card. */
+    private readonly controls = element('div', { className: 'controls' }, [
+        controlsList('by-key', controls),
+        controlsList('by-touch', touchControls),
+        controlsList('by-pad', padControls),
+    ]);
     private readonly status = element('p', { className: 'status', attributes: { 'aria-live': 'polite' } });
     private readonly seedInput = element('input', {
         attributes: { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'World seed' },
@@ -201,8 +222,7 @@ export class TitleScreen {
     private readonly presetButton = element('button', { className: 'preset' }, this.choiceNames);
     private readonly customButton = element('button', {
         className: 'to-custom',
-        text: 'Custom',
-        attributes: { 'aria-label': 'Dream of places of your own choosing' },
+        text: 'or choose its places',
     });
     private readonly custom: CustomDreamEditor;
     private readonly kept: KeptDreams;
@@ -211,6 +231,8 @@ export class TitleScreen {
     /** Whether the graphics menu was opened in the middle of a walk, which goes on once it is shut. */
     private walksOn = false;
     private choice: DreamChoice = defaultPreset;
+    /** The view the world played last was left with. */
+    private lastPicture?: string;
     private mode: Mode = 'choosing';
     /** Where *Back* returns from the new world's settings, or undefined where there is nowhere to go back to. */
     private backTo?: Mode;
@@ -240,32 +262,33 @@ export class TitleScreen {
             button.addEventListener('click', () => void this.kept.open());
         this.loadButton.addEventListener('click', () => void this.kept.loadCopy());
         this.bindSettings(actions.settings);
-        this.root = dreamOverlay('', this.stamp, [
-            element('div', { className: 'card' }, [
-                neonTitle(
-                    [
-                        ['W', 'A', 'K', 'E'],
-                        ['U', 'P'],
-                    ],
-                    'broken',
-                ),
-                this.worldText,
-                this.noteText,
-                this.status,
-                this.progress,
-                this.opening,
-                this.inWorld,
-                this.newWorld,
+        this.root = dreamOverlay(
+            '',
+            this.stamp,
+            [this.backdrop.element],
+            [
+                element('div', { className: 'card' }, [
+                    cardTitle('Wake up', 'asleep'),
+                    this.worldText,
+                    this.noteText,
+                    this.status,
+                    this.progress,
+                    this.opening,
+                    this.inWorld,
+                    this.newWorld,
+                    this.controls,
+                ]),
                 this.settings,
-            ]),
-            controlsList('by-key', controls),
-            controlsList('by-touch', touchControls),
-            controlsList('by-pad', padControls),
-            this.custom.gallery.element,
-            this.kept.element,
-            this.graphics.element,
-            this.credits.element,
-        ]);
+                this.custom.gallery.element,
+                this.kept.element,
+                this.graphics.element,
+                this.credits.element,
+            ],
+        );
+        // Not before the card has faded, or the world behind it would show in place of the picture for a moment.
+        this.root.addEventListener('transitionend', ({ target }) => {
+            if (target === this.root && !this.isShown) this.backdrop.clear();
+        });
         // Out of sight until it knows which worlds there are to choose from, or which one loads.
         this.root.hidden = true;
         parent.append(this.root);
@@ -279,6 +302,7 @@ export class TitleScreen {
     choose(last: WorldOnCard | undefined, dream: Dream, trouble?: string): void {
         this.setDream(dream);
         this.showStamp(last?.seed ?? randomSeed());
+        this.lastPicture = last?.left?.picture;
         if (!last) {
             this.chooseNewWorld(undefined);
             return;
@@ -293,6 +317,7 @@ export class TitleScreen {
     load(world: WorldOnCard): void {
         this.setDream(world.dream);
         this.showStamp(world.seed);
+        this.lookBack(world.left?.picture);
         murmur(this.worldText, worldLine(world));
         this.showProgress(0, 'Falling asleep…');
         this.enterButton.textContent = 'Enter';
@@ -301,7 +326,7 @@ export class TitleScreen {
     }
 
     showProgress(fraction: number, message: string): void {
-        this.progress.style.setProperty('--progress', String(clamp(fraction, 0, 1)));
+        this.root.style.setProperty('--progress', String(clamp(fraction, 0, 1)));
         murmur(this.status, message);
     }
 
@@ -346,6 +371,13 @@ export class TitleScreen {
         if (visible) this.root.hidden = false;
         this.root.classList.toggle('hidden', !visible);
         if (!visible && (this.mode === 'ready' || this.mode === 'newWorld')) this.show('paused');
+        if (visible && this.mode === 'paused') this.backdrop.clear();
+    }
+
+    /** Has `picture` behind the card, the view a dream was left with, or places of the dream where there is none. */
+    private lookBack(picture: string | undefined): void {
+        if (picture) this.backdrop.remember(picture);
+        else this.backdrop.wander();
     }
 
     /** What a new world will be: the dream dial, a custom dream's places and the seed, then Begin or Back. */
@@ -416,7 +448,10 @@ export class TitleScreen {
 
     private show(mode: Mode): void {
         this.mode = mode;
-        this.root.classList.toggle('loading', mode === 'loading');
+        this.root.dataset.mode = mode;
+        if (mode === 'choosing') this.lookBack(this.lastPicture);
+        if (mode === 'newWorld' && this.backTo !== 'paused') this.backdrop.wander();
+        this.controls.hidden = mode !== 'paused';
         this.opening.hidden = mode !== 'choosing';
         this.newWorld.hidden = mode !== 'newWorld';
         this.inWorld.hidden = mode !== 'ready' && mode !== 'paused';

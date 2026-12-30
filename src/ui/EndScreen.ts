@@ -1,6 +1,6 @@
 import type { DreamEcho, Motif } from '../types/dreamer';
+import { cardTitle } from './cardTitle';
 import { element } from './dom';
-import { neonTitle } from './neon';
 import { dateStampElement, dreamOverlay } from './TitleScreen';
 
 export type EndScreenActions = { newWorld: () => void };
@@ -62,15 +62,20 @@ export class EndScreen {
     constructor(parent: HTMLElement, seed: number, actions: EndScreenActions) {
         const newWorldButton = element('button', { text: 'New world' });
         newWorldButton.addEventListener('click', actions.newWorld);
-        this.root = dreamOverlay('end-screen hidden', dateStampElement(seed), [
-            element('div', { className: 'card' }, [
-                neonTitle([['A', 'W', 'A', 'K', 'E']], 'whole'),
-                this.summary,
-                this.answer,
-                element('p', { className: 'status', text: 'Out into the morning' }),
-                element('div', { className: 'buttons' }, [newWorldButton]),
-            ]),
-        ]);
+        this.root = dreamOverlay(
+            'end-screen hidden',
+            dateStampElement(seed),
+            [],
+            [
+                element('div', { className: 'card' }, [
+                    cardTitle('Awake', 'awake'),
+                    this.summary,
+                    this.answer,
+                    element('p', { className: 'status', text: 'Out into the morning' }),
+                    element('div', { className: 'buttons' }, [newWorldButton]),
+                ]),
+            ],
+        );
         parent.append(this.root);
     }
 

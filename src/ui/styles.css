@@ -2,40 +2,71 @@
 
 /* The game's typefaces, all under the SIL Open Font License, kept beside this file with their licences. */
 @font-face {
-    font-family: 'Poiret One';
-    src: url('./fonts/poiret-one.woff2') format('woff2');
+    font-family: 'Spectral';
+    font-weight: 200;
+    src: url('./fonts/spectral-200.woff2') format('woff2');
     font-display: swap;
 }
 
 @font-face {
-    font-family: 'Jura';
-    font-weight: 300 700;
-    src: url('./fonts/jura.woff2') format('woff2');
+    font-family: 'Spectral';
+    font-weight: 300;
+    src: url('./fonts/spectral-300.woff2') format('woff2');
     font-display: swap;
 }
 
+@font-face {
+    font-family: 'Ysabeau';
+    font-weight: 1 1000;
+    src: url('./fonts/ysabeau.woff2') format('woff2');
+    font-display: swap;
+}
+
+/* How far open the eyes behind the title card are, awake or asleep, and as they tire; and how clear their view is. */
+@property --awake {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+@property --lifted {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.64;
+}
+
+@property --clear {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+}
+
+@property --progress {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+}
+
 :root {
-    --paper: #e8e1d3;
-    --paper-dim: rgba(232, 225, 211, 0.72);
-    --paper-faint: rgba(232, 225, 211, 0.5);
-    --stamp: #ff8a3a;
+    --paper: #f1ebdf;
+    /* What is looked at, or chosen. */
+    --in-focus: #fffdf8;
+    --paper-dim: rgba(241, 235, 223, 0.8);
+    --paper-faint: rgba(241, 235, 223, 0.62);
+    --stamp: #f0a06a;
     --record: #ff5a3c;
     --halo:
         0 0 8px rgba(0, 0, 0, 0.85),
         0 0 2px rgba(0, 0, 0, 0.9);
-    --text: 'Jura', 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
-    --sign: 'Poiret One', 'Futura', 'Century Gothic', 'Avenir Next', sans-serif;
-    /* The light of the cards' neon (`neon.css`), on type. */
-    --lit:
-        0 0 1px rgba(255, 207, 176, 0.9),
-        0 0 7px rgba(255, 190, 150, 0.65),
-        0 0 22px rgba(255, 160, 130, 0.4);
-    /* The pointers are bent from the same tubing (`pointers/`), each named with the point it points with. */
+    --text: 'Ysabeau', 'Gill Sans', 'Avenir Next', system-ui, sans-serif;
+    --voice: 'Spectral', 'Iowan Old Style', 'Palatino', Georgia, serif;
+    /* The pointers (`pointers/`), each named with the point it points with. */
     --pointer: url('./pointers/arrow.svg') 5 5, default;
     --pointer-lit: url('./pointers/arrow-lit.svg') 5 5, pointer;
     --pointer-text: url('./pointers/bar.svg') 16 16, text;
     cursor: var(--pointer);
     font-family: var(--text);
+    font-weight: 500;
     color: var(--paper);
 }
 
@@ -78,22 +109,30 @@ img {
 }
 
 /*
- * The title and end screens: the paused world behind them as a faded, out-of-focus print, half remembered:
- * soft light swimming across it, edges that dim and brighten like breath, fine grain, a light leak, and the
- * date a film camera burns into the corner.
+ * The title and end screens. Asleep, everything is seen through half open eyes: a view far out of focus, lids hanging
+ * over it, fine grain, a light leak, and the date a film camera burns into the corner. What is chosen comes into focus.
+ * Awake, on the last card, all of it is plain daylight.
  */
 .title-screen {
     position: fixed;
     inset: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: center;
     overflow: hidden;
     color: var(--paper);
-    background:
-        radial-gradient(ellipse 115% 85% at 55% 42%, rgba(24, 20, 16, 0.1), rgba(5, 5, 5, 0.9) 80%),
-        rgba(16, 14, 12, 0.32);
-    backdrop-filter: blur(9px) saturate(0.5) sepia(0.28) brightness(0.78);
+    background: rgba(12, 9, 8, 0.3);
+    backdrop-filter: blur(11px) saturate(0.7) brightness(0.72);
     transition:
         opacity 1.8s ease,
-        display 1.8s allow-discrete;
+        display 1.8s allow-discrete,
+        --progress 0.9s ease-out;
+}
+
+/* With a picture before the eyes there is nothing to see behind it. */
+.title-screen:has(> .backdrop > .view > img) {
+    background: #0b0605;
+    backdrop-filter: none;
 }
 
 /*
@@ -109,33 +148,63 @@ img {
 
 /* It fades in from nothing, on opening and on coming back; while a world loads it is there at once. */
 @starting-style {
-    .title-screen:not(.loading) {
+    .title-screen:not([data-mode='loading']) {
         opacity: 0;
     }
 }
 
-/* Haze: pools of soft light swimming slowly over the picture, as behind closed eyes in a sunlit room. */
-.title-screen::before {
-    content: '';
+.title-screen .backdrop {
+    --lid: #0b0605;
+    --openness: calc(var(--lifted) * var(--awake));
     position: absolute;
-    inset: -25%;
-    background:
-        radial-gradient(circle at 32% 38%, rgba(255, 198, 156, 0.13), transparent 34%),
-        radial-gradient(circle at 68% 58%, rgba(178, 164, 232, 0.1), transparent 38%),
-        radial-gradient(circle at 46% 78%, rgba(150, 214, 204, 0.07), transparent 36%);
-    mix-blend-mode: screen;
-    animation: drift 41s ease-in-out infinite alternate;
+    inset: 0;
+    overflow: hidden;
     pointer-events: none;
+    transition: --awake 1.6s cubic-bezier(0.3, 0, 0.2, 1);
 }
 
-/* The edges of sight dimming and clearing like slow breath, so only the middle is ever quite there. */
-.title-screen::after {
+/* The lids close quickly, as in a blink, and open slowly. */
+.title-screen .backdrop.asleep {
+    --awake: 0;
+    transition: --awake 0.7s ease-in;
+}
+
+/* Only over a picture do they tire: over a world, whose every frame is drawn, they hang still. */
+.title-screen .backdrop:has(> .view > img) {
+    animation: tire 29s ease-in-out infinite;
+}
+
+/*
+ * The view behind the title: never in focus, though now and then it nearly is. The one a dream was left with clears as
+ * that dream loads, since it is where the player is about to stand.
+ */
+.title-screen .backdrop .view {
+    position: absolute;
+    inset: -7%;
+    filter: blur(calc(1.3vmax * (1 - var(--clear)))) brightness(var(--exposure, 1)) contrast(1.15);
+    animation:
+        clear 37s ease-in-out infinite,
+        drift 61s ease-in-out infinite alternate;
+}
+
+.title-screen:is([data-mode='loading'], [data-mode='ready']) .backdrop.remembered .view {
+    --clear: calc(var(--progress) * 0.8);
+    animation: drift 61s ease-in-out infinite alternate;
+}
+
+.title-screen .backdrop img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* A little shade where the words are, for the pictures that are brightest there. */
+.title-screen .backdrop::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 72% 68% at 50% 48%, transparent 42%, rgba(12, 8, 16, 0.6) 100%);
-    animation: dim 11s ease-in-out infinite alternate;
-    pointer-events: none;
+    background: radial-gradient(ellipse 48% 62% at 50% 50%, rgba(11, 6, 5, 0.3), transparent);
 }
 
 .title-screen .grain,
@@ -159,60 +228,72 @@ img {
 .title-screen .light-leak {
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(ellipse 38% 55% at 102% 8%, rgba(255, 112, 40, 0.24), transparent 70%),
-        radial-gradient(ellipse 30% 40% at -4% 104%, rgba(255, 70, 60, 0.12), transparent 70%);
+    background: radial-gradient(ellipse 38% 55% at 102% 8%, rgba(255, 150, 90, 0.16), transparent 70%);
     mix-blend-mode: screen;
     animation: leak 17s ease-in-out infinite alternate;
     pointer-events: none;
 }
 
+/* The words of the card, in the middle of sight. In a window too short for them they scroll. */
 .title-screen .card {
-    position: absolute;
-    left: clamp(28px, 9vw, 150px);
-    top: 36vh;
-    width: min(620px, 84vw);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    align-self: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 100%;
+    padding: 28px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+    overflow-y: auto;
+    scrollbar-width: none;
+    text-align: center;
 }
 
-/* Lifted while a custom dream's places are shown, so the seed and buttons beneath them stay in view. */
-.title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
-    top: max(7vh, calc(36vh - 170px));
-}
-
-/* The title is a neon sign (`neon.css`), its letters as tall as the font size. */
 .title-screen h1 {
     margin: 0;
-    font-size: clamp(34px, 6.2vw, 92px);
-    animation: breathe 12s ease-in-out infinite alternate;
+    font: 200 clamp(68px, 11.5vw, 176px) / 1.1 var(--voice);
+    letter-spacing: -0.015em;
+}
+
+/* Room for the title is given up to what else the card has to say. */
+.title-screen:is([data-mode='newWorld'], [data-mode='paused']) h1 {
+    font-size: clamp(56px, 8vw, 122px);
+}
+
+.title-screen .letters {
+    white-space: pre;
+}
+
+.title-screen .letter {
+    display: inline-block;
+    white-space: pre;
+    animation: focus-wanders 19s calc(var(--order) * 1.7s - 16s) ease-in-out infinite;
+}
+
+/* Letters apart from one another are not kerned, and a W needs it. */
+.title-screen .letter:first-child {
+    margin-right: -0.05em;
 }
 
 /* Which world loads: a new one, or one taken up where it was left. */
-.title-screen .world {
-    margin: 44px 0 0;
-    font: 22px / 1.5 var(--sign);
-    letter-spacing: 0.03em;
+.title-screen :is(.world, .status) {
+    margin: 10px 0 0;
+    font: 300 21px / 1.5 var(--voice);
+    text-wrap: balance;
     color: var(--paper-dim);
-}
-
-.title-screen .world + .status {
-    margin-top: 10px;
 }
 
 .title-screen .status {
     min-height: 1.5em;
-    margin: 26px 0 0;
-    font: 22px / 1.5 var(--sign);
-    letter-spacing: 0.03em;
-    color: rgba(232, 225, 211, 0.72);
-    text-shadow: 0 0 10px rgba(255, 230, 200, 0.18);
 }
 
 /* What became of the last dream, for whoever is asked to read it out. */
 .title-screen .note {
     max-width: 34em;
-    margin: 14px 0 0;
-    font: 16px / 1.5 var(--sign);
-    color: rgba(232, 225, 211, 0.8);
+    margin: 12px 0 0;
+    font: 500 16px / 1.5 var(--text);
+    color: var(--paper-dim);
     overflow-wrap: anywhere;
 }
 
@@ -220,30 +301,17 @@ img {
     display: none;
 }
 
-/* Loading progress: a hairline of light drawn slowly across, its end glowing. */
+/* Loading progress: a hairline drawn slowly outwards from its middle, as eyes part. */
 .title-screen .progress {
-    position: relative;
-    width: min(240px, 60%);
+    width: min(320px, 60vw);
     height: 1px;
-    margin-top: 16px;
-    background: rgba(232, 225, 211, 0.1);
+    margin-top: 22px;
+    background: linear-gradient(to right, transparent, var(--paper) 30% 70%, transparent);
+    opacity: 0.7;
+    transform: scaleX(var(--progress));
 }
 
-.title-screen .progress::after {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: calc(var(--progress, 0) * 100%);
-    background: linear-gradient(to right, transparent, rgba(255, 236, 210, 0.75));
-    box-shadow: 0 0 8px rgba(255, 220, 180, 0.55);
-    transition: width 0.9s ease-out;
-}
-
-.title-screen.loading .progress::after {
-    animation: glimmer 2.6s ease-in-out infinite;
-}
-
-.title-screen:not(.loading) .progress,
+.title-screen:not([data-mode='loading']) .progress,
 .title-screen .status:empty {
     display: none;
 }
@@ -251,101 +319,108 @@ img {
 .title-screen .buttons {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    margin-top: 44px;
+    align-items: center;
+    gap: 4px;
+    margin-top: 40px;
 }
 
+/* What can be chosen is a little out of focus until it is looked at. */
 .title-screen button {
     position: relative;
-    padding: 5px 0 5px 1.3em;
-    font: 28px / 1.3 var(--sign);
-    letter-spacing: 0.05em;
+    padding: 5px 0.7em;
+    font: 300 30px / 1.35 var(--voice);
     color: var(--paper-dim);
     background: none;
     border: 0;
     cursor: var(--pointer-lit);
     transition:
         color 0.5s,
-        text-shadow 0.5s,
-        letter-spacing 0.8s ease-out;
+        filter 0.5s ease-out;
 }
 
-.title-screen button::before {
-    content: '›';
-    position: absolute;
-    left: 0.2em;
-    opacity: 0;
+.title-screen .buttons button {
+    filter: blur(1.1px);
 }
 
 .title-screen button:not(:disabled):is(:hover, :focus-visible) {
-    color: #fff6ec;
-    letter-spacing: 0.09em;
-    text-shadow: var(--lit);
+    color: var(--in-focus);
+    filter: none;
     outline: none;
 }
 
-.title-screen button:not(:disabled):is(:hover, :focus-visible)::before {
-    opacity: 1;
-    animation: glimmer 2.6s ease-in-out infinite;
+/* A line under what the keyboard or the pointer rests on, for eyes that do not see the focus change. */
+.title-screen .buttons button::after {
+    content: '';
+    position: absolute;
+    inset: auto 0.7em 3px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0;
+    transform: scaleX(0.2);
+    transition:
+        opacity 0.5s,
+        transform 0.6s ease-out;
 }
 
-/* The first choice is the one the marker rests on until another is pointed at. */
-.title-screen .buttons:not(:hover, :focus-within) button:first-child:not(:disabled)::before {
+.title-screen .buttons button:is(:hover, :focus-visible)::after {
     opacity: 0.55;
+    transform: none;
+}
+
+/* The first choice is the one in focus until another is looked at. */
+.title-screen .buttons:not(:hover, :has(:focus-visible)) button:first-child:not(:disabled) {
+    color: var(--in-focus);
+    filter: none;
+}
+
+/* A finger looks at nothing before it presses it. */
+:root.touched .title-screen .buttons button {
+    filter: none;
 }
 
 .title-screen button:disabled {
-    color: rgba(232, 225, 211, 0.2);
+    color: rgba(241, 235, 223, 0.25);
     cursor: var(--pointer);
 }
 
 .title-screen .setting {
     display: flex;
+    justify-content: center;
     align-items: baseline;
-    gap: 1.2em;
-    margin-top: 18px;
-    font: 21px / 1.5 var(--sign);
-    letter-spacing: 0.04em;
-    color: rgba(232, 225, 211, 0.62);
-}
-
-.title-screen .setting > span:first-child {
-    min-width: 3.6em;
+    gap: 0.9em;
+    margin-top: 14px;
+    font: 500 17px / 1.5 var(--text);
+    color: var(--paper-faint);
 }
 
 .title-screen .dream {
-    margin-top: 40px;
+    flex-wrap: wrap;
+    gap: 0;
+    margin-top: 30px;
+}
+
+/* A dream and its places say themselves what they are. */
+.title-screen :is(.dream, .steps) > span:first-child {
+    display: none;
 }
 
 /* The kind of dream: one choice, stepped through like a dial rather than picked from a list. */
-.title-screen .dream button {
-    padding: 2px 0;
-    font: 21px / 1.5 var(--sign);
-    letter-spacing: 0.04em;
-    color: var(--paper-dim);
-}
-
-.title-screen .dream button::before {
-    content: none;
-}
-
-.title-screen .dream button:is(:hover, :focus-visible) {
-    letter-spacing: 0.04em;
-}
-
 .title-screen .dial {
     display: inline-flex;
     align-items: baseline;
+    flex-basis: 100%;
+    justify-content: center;
+}
+
+.title-screen .dial button {
+    padding: 2px 0;
+    font-size: 34px;
+    color: var(--paper);
 }
 
 .title-screen .dial .arrow {
     padding: 2px 0.6em;
-    letter-spacing: 0;
-}
-
-.title-screen .dial .arrow:is(:hover, :focus-visible) {
-    letter-spacing: 0;
+    color: var(--paper-faint);
 }
 
 /* Every name in one cell, only the chosen one seen: the dial keeps the width of the longest. */
@@ -354,21 +429,26 @@ img {
     justify-items: center;
 }
 
+/* The name before drifts out of focus as the next comes into it. */
 .title-screen .dial .preset > span {
     grid-area: 1 / 1;
-    visibility: hidden;
+    opacity: 0;
+    filter: blur(9px);
+    transition:
+        opacity 0.45s,
+        filter 0.45s;
 }
 
 .title-screen .dial .preset > span.chosen {
-    visibility: visible;
+    opacity: 1;
+    filter: none;
 }
 
-/* The way straight to a custom dream, set apart from the dial and quieter than it. */
+/* The way straight to a custom dream, quieter than the dial. */
 .title-screen .dream .to-custom {
-    margin-left: 1.4em;
-    padding-left: 1.4em;
+    padding: 4px 0;
+    font: 500 17px / 1.4 var(--text);
     color: var(--paper-faint);
-    border-left: 1px solid rgba(232, 225, 211, 0.18);
 }
 
 .title-screen .dream .to-custom[hidden] {
@@ -378,12 +458,14 @@ img {
 .title-screen .seed input {
     width: 11ch;
     padding: 2px 0;
-    font: 21px / 1.5 var(--sign);
-    letter-spacing: 0.08em;
+    font: 500 17px / 1.5 var(--text);
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: 0.04em;
+    text-align: center;
     color: var(--paper-dim);
     background: transparent;
     border: 0;
-    border-bottom: 1px dashed rgba(232, 225, 211, 0.22);
+    border-bottom: 1px solid rgba(241, 235, 223, 0.25);
     border-radius: 0;
     outline: none;
     caret-color: var(--stamp);
@@ -394,7 +476,7 @@ img {
 
 .title-screen .seed input:focus {
     color: var(--paper);
-    border-bottom-color: rgba(232, 225, 211, 0.55);
+    border-bottom-color: rgba(241, 235, 223, 0.7);
 }
 
 .title-screen .buttons[hidden],
@@ -405,17 +487,12 @@ img {
 
 .title-screen :is(.steps, .gallery) button {
     padding: 0;
-    letter-spacing: 0.03em;
-}
-
-.title-screen :is(.steps, .gallery) button::before {
-    content: none;
 }
 
 .title-screen .steps .walk {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
 }
 
@@ -424,7 +501,7 @@ img {
     display: flex;
     gap: 10px;
     width: max-content;
-    max-width: min(720px, 76vw);
+    max-width: min(720px, 88vw);
     margin: 0;
     font-family: var(--text);
     padding: 0 0 6px;
@@ -471,6 +548,7 @@ img {
 
 .title-screen .strip .moves {
     display: flex;
+    justify-content: center;
     gap: 12px;
 }
 
@@ -500,6 +578,11 @@ img {
     filter: sepia(0.15) brightness(1.1);
 }
 
+/* What lies under a gallery would show through it. */
+.title-screen:has(> .gallery:not([hidden])) > :is(.card, .settings, .date-stamp) {
+    visibility: hidden;
+}
+
 /* The gallery of places: prints laid out over the whole card, to look through before choosing. */
 .title-screen .gallery {
     position: absolute;
@@ -508,7 +591,7 @@ img {
     display: flex;
     flex-direction: column;
     padding: clamp(20px, 5vh, 48px) clamp(24px, 6vw, 96px) 0;
-    background: #0b0a09;
+    background: rgba(11, 7, 6, 0.86);
 }
 
 .title-screen .gallery header {
@@ -520,20 +603,17 @@ img {
 .title-screen .gallery h2 {
     flex: 1;
     margin: 0;
-    font: 400 38px / 1.2 var(--sign);
-    letter-spacing: 0.04em;
-    text-shadow: var(--lit);
+    font: 300 38px / 1.2 var(--voice);
 }
 
 .title-screen .gallery :is(.back, .load, .apply, .close) {
-    font: 21px / 1.5 var(--sign);
-    letter-spacing: 0.04em;
+    font: 300 21px / 1.5 var(--voice);
     color: var(--paper-dim);
 }
 
 .title-screen .gallery .hint {
     margin: 10px 0 28px;
-    font: 16px / 1.6 var(--text);
+    font: 500 16px / 1.6 var(--text);
     letter-spacing: 0.02em;
     color: var(--paper-faint);
 }
@@ -565,11 +645,11 @@ img {
 }
 
 .title-screen .gallery .print .name {
-    font: 19px / 1.3 var(--sign);
+    font: 300 19px / 1.3 var(--voice);
 }
 
 .title-screen .gallery .print .note {
-    font: 14px / 1.4 var(--text);
+    font: 500 15px / 1.4 var(--text);
     letter-spacing: 0.02em;
     color: var(--paper-faint);
     text-shadow: none;
@@ -583,7 +663,7 @@ img {
 }
 
 .title-screen .gallery .moves button {
-    font: 14px / 1.4 var(--text);
+    font: 500 15px / 1.4 var(--text);
     color: var(--paper-faint);
 }
 
@@ -594,12 +674,12 @@ img {
     transition-duration: 0.4s;
 }
 
-.title-screen:has(> .graphics:not([hidden])) > :is(.card, .controls, .date-stamp) {
-    opacity: 0;
+.title-screen:is([data-mode='ready'], [data-mode='paused']):has(> .graphics:not([hidden])) > .backdrop {
+    visibility: hidden;
 }
 
 .title-screen .graphics {
-    background: linear-gradient(to right, rgba(11, 10, 9, 0.92) 45%, rgba(11, 10, 9, 0.2) 85%);
+    background: linear-gradient(to right, rgba(11, 7, 6, 0.92) 45%, rgba(11, 7, 6, 0.2) 85%);
 }
 
 .title-screen .graphics header {
@@ -617,8 +697,7 @@ img {
     display: grid;
     grid-template-columns: 8.5em 1fr;
     align-items: baseline;
-    font: 21px / 1.5 var(--sign);
-    letter-spacing: 0.04em;
+    font: 300 21px / 1.5 var(--voice);
 }
 
 .title-screen .graphics .choices {
@@ -637,7 +716,6 @@ img {
 }
 
 .title-screen .graphics .line button[aria-pressed='true'] {
-    text-shadow: var(--lit);
     text-decoration: underline 1px;
     text-underline-offset: 0.35em;
 }
@@ -646,7 +724,7 @@ img {
     grid-column: 2;
     max-width: 34em;
     margin: 2px 0 0;
-    font: 14px / 1.5 var(--text);
+    font: 500 15px / 1.5 var(--text);
     letter-spacing: 0.02em;
     color: var(--paper-faint);
 }
@@ -659,15 +737,14 @@ img {
 
 .title-screen .credits section {
     margin-bottom: 34px;
-    font: 15px / 1.7 var(--text);
+    font: 500 16px / 1.7 var(--text);
     letter-spacing: 0.02em;
     color: var(--paper-faint);
 }
 
 .title-screen .credits h3 {
     margin: 0;
-    font: 400 24px / 1.4 var(--sign);
-    letter-spacing: 0.04em;
+    font: 300 24px / 1.4 var(--voice);
     color: var(--paper);
 }
 
@@ -680,7 +757,7 @@ img {
 }
 
 .title-screen .credits pre {
-    font: 12px / 1.6 var(--text);
+    font: 500 12px / 1.6 var(--text);
     white-space: pre-wrap;
 }
 
@@ -691,7 +768,7 @@ img {
     align-items: baseline;
     gap: 8px 28px;
     margin: -12px 0 28px;
-    font: 17px / 1.6 var(--text);
+    font: 500 17px / 1.6 var(--text);
 }
 
 .title-screen .gallery .question[hidden] {
@@ -709,38 +786,49 @@ img {
     text-underline-offset: 0.3em;
 }
 
+/* What the hands can do: on the paused card alone, for whoever stops to look for it. */
 .title-screen .controls {
-    position: absolute;
-    top: clamp(24px, 6vh, 60px);
-    right: clamp(24px, 5vw, 76px);
-    display: grid;
-    grid-template-columns: auto auto;
-    align-items: baseline;
-    gap: 9px 20px;
+    margin-top: 40px;
+    font: 500 16px / 1.4 var(--text);
+    color: var(--paper-dim);
+}
+
+.title-screen .controls[hidden] {
+    display: none;
+}
+
+.title-screen .controls dl {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 28px;
+    max-width: 560px;
     margin: 0;
-    font: 14px / 1.4 var(--text);
-    letter-spacing: 0.03em;
-    color: var(--paper-faint);
+}
+
+.title-screen .controls dl > div {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
 }
 
 .title-screen .controls dt {
-    font: 14px / 1.4 var(--text);
-    letter-spacing: 0.06em;
-    font-weight: 600;
-    text-align: right;
-    color: var(--paper-dim);
+    padding: 2px 7px;
+    font: 600 13px / 1.4 var(--text);
+    border: 1px solid rgba(241, 235, 223, 0.4);
+    border-radius: 4px;
+    color: var(--paper);
 }
 
 .title-screen .controls dd {
     margin: 0;
-    color: inherit;
 }
 
 /* What keys do on a keyboard; the lists for thumbs and for a gamepad, and the music a keyboard has a key for, only where those are used. */
-:root:is(.touched, .padded) .controls.by-key,
-:root.padded .controls.by-touch,
-:root:not(.touched, .padded) .title-screen .by-touch,
-:root:not(.padded) .controls.by-pad {
+:root:is(.touched, .padded) .title-screen .controls .by-key,
+:root.padded .title-screen .controls .by-touch,
+:root:not(.touched, .padded) .title-screen :is(.controls, .settings) .by-touch,
+:root:not(.padded) .title-screen .controls .by-pad {
     display: none;
 }
 
@@ -757,25 +845,30 @@ img {
     cursor: none !important;
 }
 
+/* How the game is shown and who made it, along the foot of the card. */
 .title-screen .settings {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 32px;
-    margin-top: 26px;
+    justify-content: center;
+    gap: 2px 30px;
+    padding: 10px max(20px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom))
+        max(20px, env(safe-area-inset-left));
 }
 
+/* Its room is kept while a world loads, so nothing on the card moves. */
 .title-screen .settings[hidden] {
+    visibility: hidden;
+}
+
+.title-screen .settings button[hidden] {
     display: none;
 }
 
 .title-screen .settings button {
     padding: 8px 0;
-    font: 17px / 1.4 var(--text);
+    font: 500 17px / 1.4 var(--text);
     color: var(--paper-faint);
-}
-
-.title-screen .settings button::before {
-    content: none;
 }
 
 /* Room for a fingertip round what a mouse can hit as it is. */
@@ -802,27 +895,32 @@ img {
 /* The orange date a film camera burns into the corner of the print. */
 .title-screen .date-stamp {
     position: absolute;
-    right: clamp(24px, 5vw, 76px);
-    bottom: clamp(22px, 5vh, 50px);
-    font: 700 22px / 1 var(--text);
-    letter-spacing: 0.16em;
+    right: clamp(24px, 4vw, 60px);
+    bottom: 34px;
+    font: 600 19px / 1 var(--text);
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: 0.14em;
     color: var(--stamp);
-    text-shadow:
-        0 0 3px rgba(255, 110, 30, 0.9),
-        0 0 14px rgba(255, 80, 20, 0.5);
     opacity: 0.72;
-    filter: blur(0.6px);
+    filter: blur(0.7px);
     transform: rotate(-0.5deg);
-    mix-blend-mode: screen;
     pointer-events: none;
 }
 
-/* Waking for real, in the bedroom: a little more light comes through. */
-/* The morning that filled the view settles slowly into the last card. */
+/* Awake: the morning that filled the view settles slowly into the last card, and nothing on it is out of focus. */
 .end-screen {
-    background: radial-gradient(ellipse 120% 90% at 55% 42%, #4a3e32, #14110d 82%);
+    --paper: #2b241d;
+    --in-focus: #2b241d;
+    --paper-dim: rgba(43, 36, 29, 0.86);
+    --paper-faint: rgba(43, 36, 29, 0.72);
+    --stamp: #b0501c;
+    background: radial-gradient(ellipse 85% 80% at 50% 45%, #fdf7ec 30%, #f5e4c8 78%, #ebcba2);
     backdrop-filter: none;
     animation: settle 3s ease-out both;
+}
+
+.end-screen .buttons button {
+    filter: none;
 }
 
 @keyframes settle {
@@ -834,94 +932,61 @@ img {
     }
 }
 
-.end-screen .status {
-    margin-top: 28px;
-    font: 21px / 1.5 var(--sign);
-    letter-spacing: 0.04em;
-    color: var(--paper-faint);
-}
-
 /* What the dream makes of how it was walked, in the dreamer's voice. */
 .end-screen .answer {
-    margin-top: 22px;
-    font: 22px / 1.5 var(--sign);
-    color: var(--paper-dim);
+    max-width: 30em;
+    margin: 22px 0 0;
+    font: 300 23px / 1.5 var(--voice);
+    text-wrap: balance;
 }
 
 .end-screen .answer:empty {
     display: none;
 }
 
-/* In a shorter window the card starts higher and closes up, so its last button stays in view. */
-@media (max-height: 900px) {
-    .title-screen .card {
-        top: 24vh;
-    }
-
-    .title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
-        top: 6vh;
-    }
-
-    .title-screen h1 {
-        font-size: clamp(30px, 6.2vw, 84px);
-    }
-
-    .title-screen .world {
-        margin-top: 38px;
-    }
-
-    .title-screen .setting {
-        margin-top: 16px;
-    }
-
-    .title-screen .dream {
-        margin-top: 38px;
-    }
-
+/* In a shorter window everything on the card draws closer together. */
+@media (max-height: 760px) {
     .title-screen .buttons {
-        gap: 8px;
-        margin-top: 36px;
-    }
-}
-
-@media (max-height: 690px) {
-    .title-screen .card {
-        top: 15vh;
-    }
-
-    .title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
-        top: 4vh;
-    }
-
-    .title-screen h1 {
-        font-size: clamp(30px, 5.8vw, 54px);
-    }
-
-    .title-screen .world {
+        gap: 0;
         margin-top: 24px;
     }
 
-    .title-screen .setting {
-        margin-top: 10px;
+    .title-screen button {
+        font-size: 26px;
     }
 
     .title-screen .dream {
-        margin-top: 22px;
+        margin-top: 18px;
     }
 
-    .title-screen .buttons {
-        gap: 2px;
-        margin-top: 22px;
+    .title-screen .controls {
+        margin-top: 26px;
+    }
+
+    .title-screen .settings {
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+    }
+
+    .title-screen .date-stamp {
+        bottom: 24px;
     }
 }
 
 @media (max-width: 760px), (max-height: 560px) {
-    .title-screen .controls {
-        display: none;
+    .title-screen .controls dl {
+        gap: 9px 22px;
     }
 
-    .title-screen .dream {
-        flex-wrap: wrap;
+    /* The foot of the card is as wide as the window, so the date goes to the other corner. */
+    .title-screen .date-stamp {
+        top: max(20px, env(safe-area-inset-top));
+        right: max(20px, env(safe-area-inset-right));
+        bottom: auto;
+        font-size: 15px;
+    }
+
+    .title-screen .settings {
+        gap: 0 24px;
     }
 
     .title-screen .gallery {
@@ -956,36 +1021,41 @@ img {
     }
 }
 
-/*
- * A phone on its side: the card takes the whole screen, its buttons in a row, and scrolls where a custom dream's
- * places make it longer.
- */
+/* A phone on its side has width to spare and no height: the choices go in a row. */
 @media (max-height: 560px) {
-    .title-screen .card,
-    .title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
-        inset: 0;
-        width: auto;
-        box-sizing: border-box;
-        padding: max(26px, 9vh) max(28px, 9vw, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
-            max(28px, 9vw, env(safe-area-inset-left));
-        overflow-y: auto;
-        scrollbar-width: none;
+    .title-screen .card h1 {
+        font-size: clamp(44px, 17vh, 84px);
     }
 
-    .title-screen .world,
-    .title-screen .status,
-    .title-screen .dream {
-        margin-top: 16px;
+    .title-screen[data-mode='newWorld'] .card {
+        padding-block: 8px 0;
+    }
+
+    .title-screen[data-mode='newWorld'] .world {
+        display: none;
     }
 
     .title-screen .buttons {
         flex-flow: row wrap;
-        gap: 4px 26px;
-        margin-top: 20px;
+        justify-content: center;
+        gap: 0 14px;
+        margin-top: 14px;
     }
 
-    .title-screen .settings {
+    .title-screen .dream {
+        margin-top: 8px;
+    }
+
+    .title-screen .setting {
+        margin-top: 6px;
+    }
+
+    .title-screen .controls {
         margin-top: 14px;
+    }
+
+    .title-screen .controls dl {
+        max-width: none;
     }
 }
 
@@ -994,8 +1064,6 @@ img {
     .title-screen *,
     .title-screen *::before,
     .title-screen *::after,
-    .title-screen::before,
-    .title-screen::after,
     .minimap,
     .minimap *,
     .architect,
@@ -1006,14 +1074,86 @@ img {
     .whiteout * {
         animation: none !important;
     }
+
+    /* The eyes stay open, and one view fades into the next. */
+    .title-screen .backdrop,
+    .title-screen .backdrop.asleep {
+        --awake: 1;
+    }
+
+    .title-screen .backdrop .view {
+        transition: opacity 0.7s;
+    }
+
+    .title-screen .backdrop.asleep .view {
+        opacity: 0;
+    }
 }
 
-@keyframes breathe {
+/* The lids hang a little, sink, and now and then blink, once or twice. */
+@keyframes tire {
+    0%,
+    100% {
+        --lifted: 0.64;
+    }
+    34% {
+        --lifted: 0.58;
+    }
+    52% {
+        --lifted: 0.61;
+    }
+    53.6% {
+        --lifted: 0.12;
+    }
+    56% {
+        --lifted: 0.55;
+    }
+    57.4% {
+        --lifted: 0.25;
+    }
+    62% {
+        --lifted: 0.66;
+    }
+}
+
+@keyframes clear {
+    0%,
+    100% {
+        --clear: 0;
+    }
+    38% {
+        --clear: 0.3;
+    }
+    52%,
+    58% {
+        --clear: 0.68;
+    }
+    74% {
+        --clear: 0.12;
+    }
+}
+
+@keyframes drift {
     from {
-        opacity: 1;
+        transform: translate(-1.6%, 0.8%) scale(1);
     }
     to {
-        opacity: 0.82;
+        transform: translate(1.6%, -1.2%) scale(1.07);
+    }
+}
+
+/* A letter is in focus for most of its turn, and never so far out of it that the word is lost. */
+@keyframes focus-wanders {
+    0%,
+    56%,
+    100% {
+        filter: blur(0);
+        opacity: 1;
+    }
+    74%,
+    80% {
+        filter: blur(0.055em);
+        opacity: 0.8;
     }
 }
 
@@ -1044,30 +1184,6 @@ img {
     }
 }
 
-@keyframes drift {
-    from {
-        transform: translate(-4%, 2%) rotate(0deg) scale(1);
-    }
-    to {
-        transform: translate(5%, -3%) rotate(9deg) scale(1.12);
-    }
-}
-
-@keyframes dim {
-    from {
-        opacity: 0.75;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes glimmer {
-    50% {
-        opacity: 0.35;
-    }
-}
-
 @keyframes leak {
     from {
         opacity: 0.55;
@@ -1088,7 +1204,7 @@ img {
     left: 24px;
     bottom: 20px;
     white-space: pre;
-    font: 13px / 1.7 var(--text);
+    font: 500 14px / 1.7 var(--text);
     letter-spacing: 0.04em;
     color: rgba(232, 225, 211, 0.62);
     text-shadow: var(--halo);
@@ -1097,7 +1213,7 @@ img {
 
 .hud .place {
     margin-bottom: 8px;
-    font: 22px / 1.3 var(--text);
+    font: 500 22px / 1.3 var(--text);
     letter-spacing: 0.02em;
     color: rgba(232, 225, 211, 0.9);
 }
@@ -1165,7 +1281,7 @@ img {
     top: 22px;
     left: 24px;
     display: none;
-    font: 13px / 1.5 var(--text);
+    font: 500 14px / 1.5 var(--text);
     letter-spacing: 0.04em;
     text-shadow: var(--halo);
     pointer-events: none;
@@ -1217,7 +1333,7 @@ img {
     position: fixed;
     left: 50%;
     bottom: 56px;
-    font: 18px / 1.6 var(--text);
+    font: 500 18px / 1.6 var(--text);
     letter-spacing: 0.04em;
     white-space: nowrap;
     color: var(--paper);
@@ -1248,7 +1364,7 @@ img {
     display: flex;
     align-items: baseline;
     gap: 10px;
-    font: 17px / 1 var(--text);
+    font: 500 17px / 1 var(--text);
     letter-spacing: 0.04em;
     color: var(--paper);
     text-shadow:
@@ -1271,7 +1387,7 @@ img {
 
 .prompt kbd {
     padding: 3px 6px 2px;
-    font: 13px / 1 var(--text);
+    font: 500 14px / 1 var(--text);
     letter-spacing: 0;
     border: 1px solid rgba(232, 225, 211, 0.5);
     box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
@@ -1385,7 +1501,7 @@ img {
     bottom: calc(var(--edge-bottom) + 76px);
     margin: 0;
     max-width: 38vw;
-    font: 16px / 1.5 var(--text);
+    font: 500 16px / 1.5 var(--text);
     letter-spacing: 0.03em;
     text-align: center;
     text-shadow: var(--halo);

@@ -22,7 +22,9 @@ const touched = (): Promise<void> =>
 
 /** Fetches the typefaces of the card, so that it never opens in one and changes to another. */
 const typefaces = (): Promise<unknown> =>
-    Promise.all(["1em 'Poiret One'", "1em 'Jura'"].map((font) => document.fonts.load(font))).catch(() => undefined);
+    Promise.all(
+        ["200 1em 'Spectral'", "300 1em 'Spectral'", "1em 'Ysabeau'"].map((font) => document.fonts.load(font)),
+    ).catch(() => undefined);
 
 /** The browser's offer to install the game, which may come before the game that makes it has downloaded. */
 let installOffer: Event | undefined;
