@@ -1,3 +1,4 @@
+import { type Quake, quakeAt } from '../design/quake';
 import {
     advanceWaveFall,
     heartbeatsUnder,
@@ -7,7 +8,6 @@ import {
     waveHanging,
 } from '../design/waveFall';
 import { lerp, smoothstep } from '../shared/math';
-import type { Vec3 } from '../types/geometry';
 
 export type WaveFallingHooks = {
     /** It goes over whoever is out of its reach, for so many seconds. */
@@ -31,9 +31,20 @@ export class WaveFalling {
         this.fall = isOver ? { ...waveHanging(), state: 'over', come: 1 } : waveHanging();
     }
 
-    /** How far it has come, from 0 to 1. */
+    /** How far it has come since it set out, from 0 to 1. */
     get come(): number {
         return this.fall.come;
+    }
+
+    /** How much of the way from where it hung to as near as it ever hangs it has come: slowly at first, so far off is it. */
+    get nears(): number {
+        return Math.min(1, this.fall.come / waveFallConfig.nears) ** 1.5;
+    }
+
+    /** How far it has come in over the shore, from 0 to 1. */
+    get overShore(): number {
+        const { overs } = waveFallConfig;
+        return Math.max(0, (this.fall.come - overs) / (1 - overs));
     }
 
     get isOver(): boolean {
@@ -47,10 +58,10 @@ export class WaveFalling {
 
     /** How far its crest has come down over them, from 0 where it hangs out over the beach to 1, shut. */
     get closes(): number {
-        const { state, come } = this.fall;
+        const { state } = this.fall;
         const { from, closed } = waveFallConfig.begins;
         if (state === 'under') return 1;
-        if (state === 'comes') return closed * smoothstep(from, 1, come);
+        if (state === 'comes') return closed * smoothstep(from, 1, this.overShore);
 
         return state === 'breaks' ? lerp(closed, 1, this.broken) : 0;
     }
@@ -81,10 +92,12 @@ export class WaveFalling {
     /** What is left to see by, from 1 down to nearly nothing. */
     get light(): number {
         const [over, shut] = waveFallConfig.gloom;
-        const { state, come } = this.fall;
+        const { state } = this.fall;
         if (state !== 'comes' && state !== 'breaks') return 1;
 
-        return state === 'comes' ? lerp(1, over, smoothstep(0.25, 0.85, come)) : lerp(over, shut, this.broken ** 1.5);
+        return state === 'comes'
+            ? lerp(1, over, smoothstep(0.1, 0.8, this.overShore))
+            : lerp(over, shut, this.broken ** 1.5);
     }
 
     /** How well the lamps round them burn, from 0 to 1: they fail as it goes over, and come back by fits. */
@@ -122,13 +135,19 @@ export class WaveFalling {
         return smoothstep(0, 0.12, through) * (1 - smoothstep(0.45, 1, through));
     }
 
-    /** How far its weight shakes the eye, `seconds` into the dream, along x, y and z, in metres. */
-    shakes(seconds: number): Vec3 {
-        const [coming, breaking] = waveFallConfig.shakes;
-        const hard = this.fall.state === 'breaks' ? lerp(coming, breaking, this.broken) : coming * this.roar ** 2;
-        if (hard < 1e-5) return [0, 0, 0];
+    /** How much of the water off its crest falls on them, from 0 to 1. */
+    get pours(): number {
+        return this.fall.state === 'breaks' ? smoothstep(...waveFallConfig.pours, this.broken) : 0;
+    }
 
-        return [Math.sin(seconds * 33) * hard, Math.sin(seconds * 47 + 1) * hard, Math.sin(seconds * 39 + 2) * hard];
+    /** What it does to the ground, `seconds` into the dream. */
+    shakes(seconds: number): Quake {
+        const { from, over, lands } = waveFallConfig.quakes;
+        const { state, come } = this.fall;
+        if (state === 'breaks') return quakeAt(seconds, lerp(over, lands, this.broken));
+
+        const passing = state === 'passes' ? this.weight * lands : 0;
+        return quakeAt(seconds, state === 'comes' ? over * smoothstep(from, 1, come) ** 1.5 : passing);
     }
 
     update(under: UnderTheWave): void {

@@ -456,6 +456,8 @@ export class App {
     private readonly ocean: Ocean;
     /** The great wave, where it comes in over the last shore. */
     private readonly waveFalling: WaveFalling;
+    /** How near it hung as it was last seen to, before it set out. */
+    private waveHungAt = 0;
     private readonly seaDraining: SeaDraining;
     /** What waits past the lip of the sea's abyss. */
     private readonly abyss = new Abyss({
@@ -1285,7 +1287,10 @@ export class App {
         const { save } = this.layout;
         return new WaveFalling(!!(save.waveOver || save.sunken), {
             // The dream is kept with the last that was seen of it.
-            breaks: () => this.leaveOff(),
+            breaks: () => {
+                this.leaveOff();
+                this.audio.waveBreaks();
+            },
             strikes: () => {
                 this.audio.waveStrikes();
                 this.audio.fromTheAbyss?.carry(waveFallConfig.under);
@@ -1302,32 +1307,42 @@ export class App {
     /** Has the great wave come in over whoever stands on the last shore, or go over whoever has got away from it. */
     private standUnderTheWave(deltaSeconds: number): void {
         const { ocean, waveFalling } = this;
+        const { tsunami } = ocean;
         const { x, z } = this.player.position;
         const isAbout = this.input.locked && !this.architecting && !this.bedScene && !this.homecoming;
         const { near, gaze } = waveFallConfig;
-        const hangs = ocean.tsunami.near >= near && ocean.surfOff !== undefined && !ocean.tsunami.isLostInFog;
+        const hangs = tsunami.near >= near && ocean.surfOff !== undefined && !tsunami.isLostInFog;
         const isDue = hangs && !!this.layout.waveBy(chunkAt(x, z, worldConfig.chunkSize)).comesIn;
         if (isDue || waveFalling.isComing) this.audio.fromTheAbyss?.prepare();
         waveFalling.update({
             deltaSeconds: isAbout ? deltaSeconds : 0,
             isDue,
             isExposed: ocean.isExposed && !this.locks.isWorking,
-            isFaced: ocean.tsunami.facing > Math.cos(gaze),
+            isFaced: tsunami.facing > Math.cos(gaze),
         });
-        ocean.tsunami.fall = this.options.falls ?? waveFalling.come;
-        ocean.tsunami.isOver = waveFalling.isOver;
-        ocean.tsunami.closes = waveFalling.closes;
+        // It comes from wherever it hung.
+        if (waveFalling.come === 0) this.waveHungAt = tsunami.near;
+        else if (waveFalling.isComing)
+            tsunami.near = Math.max(tsunami.near, lerp(this.waveHungAt, 1, waveFalling.nears));
+        tsunami.hasSetOut = waveFalling.isComing;
+        tsunami.fall = this.options.falls ?? waveFalling.overShore;
+        tsunami.isOver = waveFalling.isOver;
+        tsunami.closes = waveFalling.closes;
+        ocean.deluge.update(waveFalling.pours, [x, this.player.position.y, z]);
         if (waveFalling.underFor === undefined)
-            this.audio.waveUpon(waveFalling.isOver ? 0 : waveFalling.come, waveFalling.closes, waveFalling.isQuiet);
+            this.audio.waveUpon(waveFalling.isOver ? 0 : waveFalling.come, waveFalling);
     }
 
-    /** What someone it has struck sees. Rolled over and over, and hardly at all for someone who asked for less motion. */
+    /** What someone it has struck sees, and less thrown about for someone who asked for less motion. It is made ready as it comes. */
     private get underTheWave(): GradeSettings['under'] {
-        const { underFor, pulse } = this.waveFalling;
-        if (underFor === undefined) return undefined;
+        const { underFor, pulse, closes } = this.waveFalling;
+        if (closes === 0) return undefined;
 
-        const rolls = this.wantsStillness.matches ? 0.4 : 7.5;
-        return { seconds: Math.max(underFor, 1e-3), rolled: rolls * (1 - Math.exp(-underFor * 0.3)), pulse };
+        return {
+            seconds: underFor === undefined ? -1 : Math.max(underFor, 1e-3),
+            pulse,
+            isGentle: this.wantsStillness.matches,
+        };
     }
 
     /** The wave has the player: they are carried in the dark, and begin again in a dream it has been through. */
@@ -3219,7 +3234,9 @@ export class App {
         const { x, y, z } = this.player.position;
         const jolts = this.streamer.around([x, z]).flatMap((chunk) => chunk.jolts);
         const [across, up, along] = tremorAt(jolts, [x, y, z], this.seconds);
-        const shaken = plus(this.abyss.shakes(this.seconds), this.waveFalling.shakes(this.seconds));
+        const quake = this.waveFalling.shakes(this.seconds);
+        this.player.quake = quake;
+        const shaken = plus(this.abyss.shakes(this.seconds), quake.moves);
         const lift = this.locks.lock.shudder * (Math.sin(this.seconds * 61) + Math.sin(this.seconds * 23.7)) * 0.0016;
         return [across + shaken[0] + lift * 0.6, up + shaken[1] + lift, along + shaken[2]];
     }

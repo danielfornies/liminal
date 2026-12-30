@@ -6,6 +6,7 @@ import {
     renderOutput,
     screenCoordinate,
     select,
+    texture,
     textureLoad,
     toneMappingExposure,
     vec4,
@@ -29,6 +30,7 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
 import { ambientOcclusion, kept } from './AmbientOcclusion';
 import { Arrivals } from './Arrivals';
+import { BeneathWave, eyesight } from './BeneathWave';
 import { glareRound } from './bloom';
 import type { CloudNoise } from './CloudNoise';
 import { CloudSea } from './CloudSea';
@@ -59,8 +61,8 @@ export type GradeSettings = {
     heat: number;
     dread?: number;
     blackout?: number;
-    /** Set for someone the great wave has taken: see `underTheWave.ts`. */
-    under?: { seconds: number; rolled: number; pulse: number };
+    /** Set for someone the great wave has taken, or is about to: how long ago, less than 0 until it does (`BeneathWave.ts`). */
+    under?: { seconds: number; pulse: number; isGentle: boolean };
     /** Counts all that came or went at a stroke since the walk began, and how many metres off the nearest of the last was. */
     changes: number;
     nearestChange: number;
@@ -98,6 +100,7 @@ export class PostProcessing {
     private readonly eye = new EyeAdaptation();
     private readonly grade = createGradeUniforms();
     private readonly arrivals: Arrivals;
+    private readonly under = new BeneathWave();
     private readonly scenePass: ReturnType<typeof pass>;
     private readonly seenDepth: TextureNode;
     private passes: ChosenPasses;
@@ -153,7 +156,17 @@ export class PostProcessing {
         const blurred = focus
             ? lensBlur(this.renderer, display, depth, this.camera, focus, waterIn, arrivals)
             : sharpLens(this.renderer, display, depth, arrivals);
-        return filmGrade(display, depth, blurred, focus, this.camera, waterIn, arrivals, grade);
+        return filmGrade(
+            display,
+            depth,
+            blurred,
+            focus,
+            this.camera,
+            waterIn,
+            arrivals,
+            grade,
+            texture(this.under.picture),
+        );
     }
 
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
@@ -192,10 +205,24 @@ export class PostProcessing {
         grade.heat.value = settings.heat;
         grade.dread.value = settings.dread ?? 0;
         grade.blackout.value = settings.blackout ?? 0;
-        const { seconds = 0, rolled = 0, pulse = 0 } = settings.under ?? {};
-        grade.under.value = seconds;
-        grade.rolled.value = rolled;
-        grade.pulse.value = pulse;
+        this.goUnder(settings, deltaTime);
         this.haze.during(this.camera, () => this.pipeline.render());
+    }
+
+    /** Draws what someone under the great wave sees, for the grade to show instead of the place. */
+    private goUnder({ under }: GradeSettings, deltaTime: number): void {
+        const { grade, renderer, under: water } = this;
+        grade.under.value = Math.max(0, under?.seconds ?? 0);
+        if (!under) return;
+
+        water.prepare(renderer);
+        if (under.seconds <= 0) return;
+
+        const { rim, left } = eyesight(under.seconds);
+        grade.rim.value = rim;
+        grade.left.value = left;
+        grade.pulse.value = under.pulse;
+        water.update(deltaTime, under.seconds, under.isGentle);
+        water.draw(renderer, renderer.domElement.width, renderer.domElement.height);
     }
 }

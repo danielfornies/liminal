@@ -3,6 +3,7 @@ import {
     clamp,
     cos,
     dot,
+    exp,
     Fn,
     float,
     floor,
@@ -17,6 +18,7 @@ import {
     screenSize,
     sin,
     smoothstep,
+    sqrt,
     uniform,
     uv,
     vec2,
@@ -28,7 +30,6 @@ import { turnedDisc } from '../materials/nodes/turnedDisc';
 import type { Arrivals } from './Arrivals';
 import { blurredShare, lensConfig, spreadOf, viewDistanceOf } from './LensBlur';
 import type { openWaterIn } from './sea/openWater';
-import { underTheWave } from './underTheWave';
 
 /**
  * The look laid over every frame: a soft lens with faint colour fringes, warm halation round bright
@@ -62,9 +63,11 @@ export const createGradeUniforms = () => ({
     dread: uniform(0),
     /** From 0 to 1: how far everything has gone black. */
     blackout: uniform(0),
-    /** What is seen instead of the place by someone the great wave has taken (`underTheWave.ts`). */
+    /** Seconds since the great wave took them, 0 for anyone else, who see `BeneathWave.ts` instead of the place. */
     under: uniform(0),
-    rolled: uniform(0),
+    /** How far out from the middle they still see, how much, and how hard their heart beats this moment, from 0 to 1. */
+    rim: uniform(2),
+    left: uniform(1),
     pulse: uniform(0),
 });
 
@@ -185,6 +188,30 @@ const bled = (seen: Node<'vec3'>, soft: Node<'vec3'>): Node<'vec3'> => {
     return seen.add(softChroma.sub(sharpChroma).mul(dream.chromaBleed));
 };
 
+/** What someone under the great wave sees: the blow itself, white, and then the water, the dark coming in with every beat of the heart. */
+const takenView = (view: TextureNode, { under, rim, left, pulse, seconds }: GradeUniforms): Node<'vec3'> => {
+    const at = uv().toVar();
+    const away = length(
+        at
+            .sub(0.5)
+            .mul(vec2(screenSize.x.div(screenSize.y), 1))
+            .mul(2),
+    ).toVar();
+    // Water in the eyes: the picture runs, less as it slows.
+    const runs = exp(under.mul(-0.3)).mul(0.006).add(0.002);
+    at.addAssign(vec2(sin(at.y.mul(19).add(seconds.mul(6.1))), cos(at.x.mul(15).sub(seconds.mul(4.7)))).mul(runs));
+    const apart = at.sub(0.5).mul(away.mul(0.005));
+    const seen = vec3(
+        view.sample(at.sub(apart)).level(float(0)).r,
+        view.sample(at).level(float(0)).g,
+        view.sample(at.add(apart)).level(float(0)).b,
+    );
+    const narrowed = smoothstep(rim, rim.sub(0.9), away.add(pulse.mul(0.16)));
+    return mix(sqrt(max(seen, 0)), vec3(0.78, 0.84, 0.83), exp(under.mul(-4.2)).mul(0.85))
+        .mul(narrowed)
+        .mul(left);
+};
+
 /**
  * The film grade over the tone-mapped `view`: soft focus, fringes, heat shimmer, what is out of
  * focus as `blurred` shows it (see `lensBlur`), what is new far off coming in slowly, glow, the place's tint and shade, dread, a faded print, grain and a
@@ -200,6 +227,7 @@ export const filmGrade = (
     waterIn: ReturnType<typeof openWaterIn>,
     arrivals: Arrivals,
     settings: GradeUniforms,
+    under: TextureNode,
 ): Node<'vec4'> =>
     Fn(() => {
         const distanceAt = (at: Node<'vec2'>) => viewDistanceOf(depth.sample(at).level(float(0)).r, camera);
@@ -244,7 +272,7 @@ export const filmGrade = (
         colour.assign(float(1).sub(float(1).sub(colour).mul(float(1).sub(halo))));
         placeLook(colour, settings, fromCentre);
         If(settings.under.greaterThan(0), () => {
-            colour.assign(underTheWave(uv().sub(0.5), settings));
+            colour.assign(takenView(under, settings));
         });
         const print = printed(colour, settings.seconds, texel).mul(settings.blackout.oneMinus());
         return vec4(clamp(print, 0, 1), 1);

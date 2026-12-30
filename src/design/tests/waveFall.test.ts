@@ -7,14 +7,14 @@ import {
     waveHanging,
 } from '../waveFall';
 
-const { grace, comes, heedless, safe, passes, breaks, under: held } = waveFallConfig;
+const { grace, patience, comes, passes, breaks, under: held } = waveFallConfig;
 const step = 0.25;
 
 const under = (how: Partial<UnderTheWave> = {}): UnderTheWave => ({
     deltaSeconds: step,
     isDue: true,
     isExposed: true,
-    isFaced: false,
+    isFaced: true,
     ...how,
 });
 
@@ -27,44 +27,42 @@ const after = (seconds: number, how: Partial<UnderTheWave> = {}, from: WaveFall 
 
 test('it hangs there long enough to be seen for what it is, and never comes where it is not due', () => {
     expect(after(grace - 1).state).toBe('hangs');
+    expect(after(patience * 2, { isDue: false }).state).toBe('hangs');
+    expect(after(patience * 2, { isExposed: false }).state).toBe('hangs');
+});
+
+test('it sets out as they stare at it, and in the end however they stand', () => {
     expect(after(grace + 1).state).toBe('comes');
-    expect(after(grace * 4, { isDue: false }).state).toBe('hangs');
-    expect(after(grace * 4, { isExposed: false }).state).toBe('hangs');
+    const turned = after(grace + 1, { isFaced: false });
+    expect(turned.state).toBe('hangs');
+    expect(after(step, {}, turned).state).toBe('comes');
+    expect(after(patience + 1, { isFaced: false }).state).toBe('comes');
 });
 
-test('it comes on behind a back, and hardly at all while it is looked at', () => {
+test('once it has set out nothing they do holds it', () => {
     const coming = after(grace);
-    expect(after(comes.unfaced + 1, {}, coming).state).toBe('breaks');
-    const stared = after(comes.unfaced + 1, { isFaced: true }, coming);
-    expect(stared.state).toBe('comes');
-    expect(stared.come).toBeLessThan(0.15);
+    for (const isFaced of [true, false])
+        for (const isExposed of [true, false])
+            expect(after(comes / 2, { isFaced, isExposed }, coming).come).toBeCloseTo(0.5, 1);
+    expect(after(comes + 1, {}, coming).state).toBe('breaks');
 });
 
-test('near enough, it stops minding whether it is looked at', () => {
-    const near: WaveFall = { state: 'comes', come: heedless[1], seconds: 0, safeFor: 0 };
-    const [stared, ignored] = [true, false].map((isFaced) => after(2, { isFaced }, near).come);
-    expect(stared).toBeCloseTo(ignored);
-    expect(after(comes.unfaced * 0.3, { isFaced: true }, near).state).toBe('breaks');
-});
-
-test('whoever gets away from the shore in time hears it go over, and it is done', () => {
-    const near = after(comes.unfaced * 0.8, {}, after(grace));
-    const away = after(safe + step, { isExposed: false }, near);
+test('whoever is gone from the shore as it lands hears it go over, and it is done', () => {
+    const away = after(comes + step, { isExposed: false }, after(grace));
     expect(away.state).toBe('passes');
     expect(after(passes + 1, { isExposed: false }, away).state).toBe('over');
     expect(after(500, {}, after(passes + 1, {}, away)).state).toBe('over');
 });
 
-test('a step back out into the open finds it no further off than it was', () => {
-    const near = after(comes.unfaced * 0.6, {}, after(grace));
-    const out = after(safe / 2, { isExposed: false }, near);
-    expect(out.come).toBe(near.come);
-    expect(after(step, {}, out).come).toBeGreaterThan(near.come);
+test('whoever comes back out before then is there when it does', () => {
+    const near = after(comes * 0.8, { isExposed: false }, after(grace));
+    expect(near.state).toBe('comes');
+    expect(after(comes * 0.2 + 1, {}, near).state).toBe('breaks');
 });
 
 test('once it breaks there is no getting away, and they are under it a long while before it has them', () => {
-    const breaking = after(comes.unfaced + 1, {}, after(grace));
-    const struck = after(breaks + step, { isExposed: false, isFaced: true }, breaking);
+    const breaking = after(comes + step, {}, after(grace));
+    const struck = after(breaks + step, { isExposed: false }, breaking);
     expect(struck.state).toBe('under');
     expect(after(held / 2, {}, struck).state).toBe('under');
     expect(after(held + step, {}, struck).state).toBe('over');

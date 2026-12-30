@@ -79,6 +79,12 @@ export class Thunder {
         this.play('far', rolling, start + roll.after);
     }
 
+    /** Any recording of thunder that far off, once one has loaded, for something else as loud. */
+    any(distance: ThunderDistance): AudioBuffer | undefined {
+        const recordings = this.recordings[distance];
+        return recordings[Math.floor(Math.random() * recordings.length)];
+    }
+
     /** Plays a recording of thunder that far off, none of the half of them heard most lately, if any has loaded. */
     private play(distance: ThunderDistance, into: AudioNode, start: number): void {
         const recordings = this.recordings[distance];

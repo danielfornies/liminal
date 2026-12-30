@@ -67,10 +67,12 @@ shriek, a pig's squeal, a roar, clicks, cracking bones and a rush of water, slow
 - it never passes the muffling of the world above, since it is in the water with the player. Far off it keeps enough above
   250 Hz for small speakers: duller than `hertz` has it, and a laptop plays nothing.
 
-The great wave, coming down on somebody, is the loudest thing in the game (`waveUpon.ts`): a weight below hearing, the air
-tearing before it, which is what a small speaker has of it, and the hiss of its crest. **It is all but silent for a moment before
-it strikes**, for a blow out of quiet is worse than one out of noise. Then every pitch there is lands at once and closes down to
-the lowest, and there is only the water rolling them, their heart (`heartbeatsUnder`) and a ringing. The world above is not heard again.
+The great wave, coming down on somebody, is the loudest thing in the game (`waveUpon.ts`): the ground going, a weight below
+hearing, the air tearing before it, and everything that can rattle. As its crest falls it is thunder on thunder, recordings of
+storms slowed until they belong to something larger (`fall`), under the roar of the water landing all round. **It is all but
+silent for a breath before it strikes.** Then all of it lands at once and goes on landing for seconds, closing down to the
+lowest as the water shuts over their ears, and there is only the water rolling them, what runs into them, their heart
+(`heartbeatsUnder`) and a ringing. The world above is not heard again. All of it goes through one press, so that nothing breaks up.
 
 In a lock at the bottom of the sea a buzzer sounds and the bolts go home, a pump labours, and the water pours in or runs out,
 until the drain sucks at the last of it and the pipes blow steam (`lockSound.ts`). All of it is recorded: small things, a door's lock and a bath's tap and plughole, slowed

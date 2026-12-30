@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, it arrives, again
+
+This applies to the last shore of the creepier dreams. We went back, and stood under it for longer.
+
+- All this time it has only come nearer while you were not looking. On the last shore you may therefore look at it for as long as you like. It will stand perfectly still.
+- Then it will come anyway. We asked about this. It had only been being polite.
+- It is a long way off when it starts. If you leave at once you may get off the beach. Nobody leaves at once.
+- The ground goes first. It does not go in any order. You will find that you run worse on it.
+- It has been given a proper shape. It curls. You will be able to admire this from inside.
+- A great deal of water comes off the top. All of it was going to land somewhere.
+- It is louder. If your windows rattle, those are probably the ones in the dream.
+- It is darker underneath than we told you, and there is a roof in it. There are chairs. Mind the beam.
+- The person who was down there is not there any more. We did not ask.
+
 ## 30 December 2026, it arrives
 
 This applies to the last shore of the creepier dreams, if you have not left it yet.

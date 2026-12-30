@@ -47,9 +47,10 @@ import type { SharedUniforms } from './sharedUniforms';
  * - `aside` is how far round to either side it is drawn, in radians, as from at least `widest` metres off it.
  * - `crestAt` and `lipAt` are where on the way up its sheet the face ends, and the crest's lip; past that is the spray
  *   blown back off it.
+ * - `sunk` is how much of the round of its barrel lies under the ground, once it comes down in one, to half its height.
  * - `runsOut` is how far its foot lies before its crest, to its height, where its `apron` is whole.
  */
-export const waveShape = { aside: 1.5, widest: 900, crestAt: 0.76, lipAt: 0.84, runsOut: 1.5 } as const;
+export const waveShape = { aside: 1.5, widest: 900, crestAt: 0.76, lipAt: 0.84, runsOut: 1.5, sunk: 0.55 } as const;
 
 /**
  * How it moves and is seen.
@@ -373,17 +374,21 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(patches.mul(0.75).add(0.1))
         .mul(manner.foam.mul(0.42))
         .mul(upon.mul(0.8).oneMinus());
-    const torrents = smoothstep(0.44, 0.8, flutes.add(lace.sub(0.5).mul(0.3)))
+    const torrents = smoothstep(
+        closes.mul(-0.14).add(0.44),
+        closes.mul(-0.2).add(0.8),
+        flutes.add(lace.sub(0.5).mul(0.3)),
+    )
         .mul(smoothstep(0.34, 0.66, holed).mul(0.85).add(0.15))
         .mul(streams.mul(0.85).add(0.15))
         .mul(upon)
-        .mul(behindLip.mul(0.75).oneMinus())
+        .mul(behindLip.mul(0.35).oneMinus())
         .toVar();
     // The crest breaks white all along its edge, thin and ragged, and a little further down where it is falling.
     const torn = u_seaPattern.sample(vec2(along.div(970), climbed.div(700))).toVar();
     const shred = u_seaPattern.sample(vec2(along.div(89), climbed.div(190))).toVar();
     const down = face.oneMinus().add(behindLip).add(torn.y.sub(0.5).mul(0.05)).add(shred.y.sub(0.5).mul(0.01)).toVar();
-    const reach = fallen.mul(0.11).mul(broad.y).add(0.016).add(closes.mul(flutes).mul(0.34)).toVar();
+    const reach = fallen.mul(0.11).mul(broad.y).add(0.016).add(closes.mul(flutes).mul(0.9)).toVar();
     // Close by, the edge is seen to be in rags, with dark water between them. They are laid by the sheet's own length, since
     // what is laid by the climb is drawn out into a fringe where the crest curls over.
     const over = up.mul(height).mul(2.2).sub(time.mul(manner.pace).mul(rush)).toVar();
@@ -409,7 +414,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(mix(slope.y.mul(0.35).add(shred.y.mul(0.3)), rags.mul(0.25).add(0.2), curled).add(0.82))
         // In its own shadow it has only the light that comes through water.
         .mul(mix(vec3(1), vec3(0.95, 1.32, 1.34), upon))
-        .mul(behindLip.mul(0.62).oneMinus())
+        .mul(behindLip.mul(0.5).oneMinus())
         .toVar();
 
     // The wind takes the top of it back as smoke, the most where a swell has just come up.
@@ -426,7 +431,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .toVar();
     // Once its crest is coming down, the smoke off it is a curtain of falling water.
     const thins = blown.mul(0.34).add(0.16);
-    const curtain = smoothstep(thins, thins.add(0.42), ropes).mul(blown.mul(0.45).oneMinus());
+    const curtain = smoothstep(thins, thins.add(0.42), ropes).mul(blown.mul(0.2).oneMinus());
 
     // Spray before the sun shines with it, the more the nearer the eye looks to it.
     const shone = day
@@ -464,7 +469,23 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
     const along = line.add(walked).toVarying('v_waveAlong');
     /** How far over the crest it is, from 0 to 1 at the lip, and how far round its fall has bent it there, in radians. */
     const overCrest = clamp(positionGeometry.y.sub(crestAt).div(lipAt - crestAt), 0, 1);
-    const bent = overCrest.mul(closes).mul(Math.PI / 2);
+    /**
+     * Coming down, it stands in a barrel: one curve from its foot up its face, over the eye and down to the ground inland,
+     * as a breaking wave throws itself over. `round` is how far round that a point is, in radians, from straight out to sea.
+     */
+    const barrelled = smoothstep(0, 0.3, closes);
+    const footRound = -Math.asin(waveShape.sunk);
+    const crestRound = 1.2;
+    const raggedLip = sin(line.mul(0.031))
+        .mul(0.11)
+        .add(sin(line.mul(0.083).add(2)).mul(0.07))
+        .add(sin(line.mul(0.0123).add(1)).mul(0.13));
+    const lipRound = mix(1.5, Math.PI - footRound, closes).add(raggedLip.mul(closes.oneMinus()));
+    const round = mix(
+        mix(footRound, crestRound, clamp(positionGeometry.y.div(crestAt), 0, 1).pow(0.9)),
+        lipRound,
+        overCrest,
+    );
     const travelled = profile.z.add(overCrest.mul(closes)).mul(height).div(climbs).toVarying('v_waveTravelled');
     /** A point `out` metres off and `beside` metres along, on the floor plane about the eye. */
     const laid = (out: Node<'float'>, beside: Node<'float'>) =>
@@ -475,7 +496,7 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
     const lies = attribute<'vec2'>('turned', 'vec2');
     // What hangs over the shore faces down onto it.
     const turned = normalize(
-        mix(vec2(lies.x, lies.y.mul(apron)), vec2(cos(bent), sin(bent).negate()), overCrest),
+        mix(vec2(lies.x, lies.y.mul(apron)), vec2(cos(round), sin(round).negate()), barrelled),
     ).toVarying('v_waveTurned');
     material.positionNode = Fn(() => {
         const s = positionGeometry.y;
@@ -498,19 +519,19 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
                     lift.mul(0.1).add(fallen.mul(0.09)).add(hangs.mul(0.5)).add(manner.ragged.mul(0.1)).add(0.04),
                 ),
             );
-        // Its crest comes down in a vault, from over its face to the ground inland of the eye, and sinks as it closes.
-        const shutting = closes;
-        const roof = mix(tall, waveFallConfig.shut.hangs, shutting.pow(0.6)).toVar();
+        const { hangs: least, lands } = waveFallConfig.shut;
+        const { sunk } = waveShape;
         const out = away.sub(forward.mul(tall)).toVar();
-        const crestOut = away.sub(sin(over.mul(Math.PI / 2)).mul(away.add(waveFallConfig.shut.lands)));
-        const isLip = step(crestAt, s);
-        const vault = cos(over.mul(Math.PI / 2).mul(shutting));
-        const lands = mix(out, crestOut, shutting.mul(isLip));
-        // What falls from its lip reaches the ground before the lip does.
-        const hanging = blown.mul(smoothstep(0.1, 0.8, closes)).oneMinus();
-        const stands = mix(rise.mul(tall), mix(rise.div(rise.max(1)), vault, isLip).mul(roof), shutting).mul(hanging);
-        const spot = laid(lands, line).toVar();
-        return vec3(spot.x, stands, spot.y);
+        const roof = mix(tall, least, closes.pow(0.5));
+        const [reaches, stands] = [away.add(lands).mul(0.5).toVar(), roof.div(1 + sunk).toVar()];
+        const barrelOut = away
+            .sub(lands)
+            .mul(0.5)
+            .add(reaches.mul(cos(round)));
+        // What comes off its lip falls to the ground, thrown on a little further.
+        const barrelUp = stands.mul(sin(round).add(sunk)).max(0).mul(blown.oneMinus());
+        const spot = laid(mix(out, barrelOut.sub(blown.mul(22)), barrelled), line).toVar();
+        return vec3(spot.x, mix(rise.mul(tall), barrelUp, barrelled), spot.y);
     })();
     // As the sea itself, it lies just inside the far plane, behind everything that is drawn.
     material.vertexNode = Fn(() => {

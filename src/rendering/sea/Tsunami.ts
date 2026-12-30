@@ -119,6 +119,8 @@ export class Tsunami {
     /** How far it has come in over the shore, from 0 where it hangs to 1 (`design/waveFall.ts`), and whether it has gone over for good. */
     fall = 0;
     isOver = false;
+    /** Whether it has set out: no stare holds its water any longer. */
+    hasSetOut = false;
     /** How far its crest has come down over the eye, from 0 to 1. */
     closes = 0;
     /** Whether the weather hides all of it, however near it is. */
@@ -239,7 +241,8 @@ export class Tsunami {
     /** Slows its water to a stand under a stare, where it does that, and lets it climb again as they look away. */
     private stop(deltaSeconds: number, facing: number): void {
         const { middle, after, slows, resumes } = tsunamiConfig.stops;
-        this.stared = this.wonder === 'stops' && facing > Math.cos(middle) ? this.stared + deltaSeconds : 0;
+        this.stared =
+            this.wonder === 'stops' && !this.hasSetOut && facing > Math.cos(middle) ? this.stared + deltaSeconds : 0;
         const by = this.stared > after ? -deltaSeconds / slows : deltaSeconds / resumes;
         this.moves = clamp(this.moves + by, 0, 1);
         this.state.time.value += deltaSeconds * smoothstep(0, 1, this.moves);

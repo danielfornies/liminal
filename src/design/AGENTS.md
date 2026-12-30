@@ -601,17 +601,21 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     (`save.highWaterFrom`). The room's record keeps it (`highWater`), so no room already built gains one.
   - The home, the open air and the deep places have none. A room with the line has no borders or stripes on its walls.
   - `?highWater=low`, `over` or `wet` with a `?zone=` shows each.
-- **In the creepier dreams it comes in over the last shore** (`waveFall.ts`, played out by `world/WaveFalling.ts`), once it hangs
-  there as near as a walk brings it and someone has stood under it for `grace` seconds.
-  - **Being looked at holds it.** It stands all but still under a gaze and comes on behind a back, so the way off the beach is
-    walked backwards. It never comes out of a fog, for nobody could have looked at it.
-  - **Near enough, it stops minding** (`heedless`). The way out is to be off the shore by then.
+- **In the creepier dreams it comes in over the last shore** (`waveFall.ts`, played out by `world/WaveFalling.ts`).
+  - **It hangs further off there than it might** (`hangs`), and its water stands still for whoever stares at it, whatever wonder
+    the seed gave that bay. All the walk it came nearer only while nobody looked, so by now they know to look.
+  - **Then it sets out before their eyes** (`grace`, or `patience` for someone who never looks), from far off and in one run.
+    Nothing they do holds it. It never sets out in a fog, for nobody could have looked at it.
+  - **There is time to get away for someone who goes at once** (`comes`). Whoever is off the shore as it lands, or shut in a lock
+    on the bed of the sea, hears it go over. The lamps fail, the ground shakes, and from then on there is only the sea (`save.waveOver`).
   - **Its crest comes down over them** (`begins`, `shut`), over the beach and the houses, until the last of the sky is shut out
-    ahead of whoever runs from it. The lamps fail and the ground shakes. All of it goes `quiet` once, just before it strikes.
-  - **Then they are `under` it** with their eyes open, rolled over in water that carries off a door, a chair and somebody else,
-    the light further off each time and their heart slowing until it stops (`heartbeatsUnder`). Nothing they do helps.
-  - **Whoever gets away hears it go over**: off the shore, or shut in a lock on the bed of the sea. The lamps fail, the ground
-    shakes, and from then on there is only the sea (`save.waveOver`).
+    ahead of whoever runs from it. The lamps fail. What falls off it lands on them, more and more, until it is all there is
+    (`pours`). All of it goes `quiet` for a breath, just before it strikes.
+  - **The ground goes under them** (`quake.ts`) from when it sets out (`quakes`): a tremble, long heaves, and blows at no beat
+    anybody could learn, which throw the head aside and take some of their pace. None of it for someone who asked for less motion.
+  - **Then they are `under` it** with their eyes open, rolled over in black water full of what was in people's houses,
+    some of which runs into them (`knocks`), the light less each time and their heart slowing until it stops
+    (`heartbeatsUnder`). Nothing they do helps.
   - **Whoever does not is taken**, and wakes in bed in another dream (`sunkenDream.ts`, `save.sunken`): four places of twelve rooms
     each, the ones they saw most of that hold water, the sea in all of them from the hallway on. It ends in a swamp, a sewer
     or the catacombs. The dream it broke over is kept as it was, at the shore, with the wave in its picture.

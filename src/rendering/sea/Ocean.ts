@@ -10,6 +10,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import type { HeldWater } from '../../world/LockPassage';
 import { AbyssGlow } from './AbyssGlow';
 import { DeepShapes } from './DeepShapes';
+import { Deluge } from './Deluge';
 import { Lures } from './Lures';
 import { MarineSnow } from './MarineSnow';
 import { SeaChart, type SeaWorld } from './SeaChart';
@@ -99,6 +100,8 @@ export class Ocean {
     private readonly chart: SeaChart;
     readonly shapes: DeepShapes;
     readonly tsunami: Tsunami;
+    /** What falls off its crest on whoever it comes down on. */
+    readonly deluge: Deluge;
     /** Drawn out the further the nearer the great wave has come. */
     readonly tide: Tide;
     /** How much of the great wave is felt where the eye is, from 0 inland and under the sea to 1 on the shore. */
@@ -134,6 +137,7 @@ export class Ocean {
     ) {
         this.chart = new SeaChart(shared, world);
         this.tsunami = new Tsunami(scene, shared, layer, world.outToSea, world.waveNear);
+        this.deluge = new Deluge(scene, shared, layer);
         this.tide = new Tide(shared);
         shared.u_seaTide.value.z = this.lip;
         this.snow = new MarineSnow(shared, layer);
@@ -160,6 +164,7 @@ export class Ocean {
             this.lures.mesh,
             this.glow.mesh,
             ...this.tsunami.meshes,
+            ...this.deluge.meshes,
             ...this.shapes.meshes,
         ];
     }

@@ -524,12 +524,17 @@ export class AudioEngine {
     }
 
     /** The great wave as it comes in over the player, and down on them: see `WaveUpon.follow`. */
-    waveUpon(...[come, closes, isQuiet]: Parameters<WaveUpon['follow']>): void {
+    waveUpon(...[come, heard]: Parameters<WaveUpon['follow']>): void {
         const { context, noise } = this;
         if (!context || !noise || (come <= 0 && !this.upon)) return;
 
-        this.upon ??= new WaveUpon(context, noise);
-        this.upon.follow(come, closes, isQuiet);
+        this.upon ??= new WaveUpon(context, noise, (distance) => this.thunder?.any(distance));
+        this.upon.follow(come, heard);
+    }
+
+    /** Its crest is coming down on them. */
+    waveBreaks(): void {
+        this.upon?.fall();
     }
 
     /** It strikes them. The world they were in is not heard again. */

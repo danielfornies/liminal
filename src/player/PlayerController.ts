@@ -1,4 +1,5 @@
 import { type PerspectiveCamera, Vector2, Vector3 } from 'three';
+import { type Quake, stillGround } from '../design/quake';
 import { worldConfig } from '../design/worldConfig';
 import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -125,6 +126,8 @@ export class PlayerController {
     pitch = 0;
     /** How far the ground under it shakes the eye now, along x, y and z, in metres (`tremor.ts`). */
     readonly tremor = new Vector3();
+    /** How far the ground throws the head, and what it leaves of anyone's pace (`design/quake.ts`). */
+    quake: Pick<Quake, 'nods' | 'rolls' | 'pace'> = stillGround;
     /** The way out over the abyss, a unit vector along `x` and `z`, once the water there has let go of the body and it falls. */
     drawnOut?: Vec2;
     onFootstep?: (event: FootstepEvent) => void;
@@ -352,7 +355,7 @@ export class PlayerController {
         const left = depth > 0 ? abyssPace(depth, this.depthAhead(wish), this.physics.brink) : 1;
         this.heldAtLip = moving && left < heldPace;
         const pace = wadingPace(drag, onSteps) * wadingSurge(drag, this.stridePhase) * left;
-        const speed = upright * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
+        const speed = upright * this.quake.pace * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
         if (this.slope) this.slideDown(this.slope, deltaSeconds);
         else if (this.plunge !== 'airborne')
             this.velocity.lerp(
@@ -628,9 +631,9 @@ export class PlayerController {
         );
         this.camera.position.add(this.tremor);
         this.camera.rotation.set(
-            clamp(this.pitch - nod - (climbing?.nod ?? 0), -movement.pitchLimit, movement.pitchLimit),
+            clamp(this.pitch - nod - this.quake.nods - (climbing?.nod ?? 0), -movement.pitchLimit, movement.pitchLimit),
             this.yaw,
-            roll + (climbing?.roll ?? 0),
+            roll + this.quake.rolls + (climbing?.roll ?? 0),
             'YXZ',
         );
     }

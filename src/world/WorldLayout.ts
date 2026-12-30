@@ -169,6 +169,7 @@ import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
+import { waveFallConfig } from '../design/waveFall';
 import { windingOdds } from '../design/winding';
 import {
     bedroomConfig,
@@ -2808,13 +2809,11 @@ export class WorldLayout {
         const isLast = bay === journey.bays.bays.length - 1;
         const span = waveSpan(journey.bays, bay, (isLast ? answer : this.walkedAs()) === 'fled');
         const isComing = isLast && comesIn(this.bayMoodBy(chunk)) && !this.save.sunken && !this.plan;
-        return {
-            span,
-            manner,
-            ship,
-            wonder: waveWonder(this.seed, journey.bays, bay),
-            ...(isComing ? { comesIn: true as const } : {}),
-        };
+        if (!isComing) return { span, manner, ship, wonder: waveWonder(this.seed, journey.bays, bay) };
+
+        // It hangs back there, and stands still for whoever stares at it, until it sets out.
+        const { hangs } = waveFallConfig;
+        return { span: [Math.min(span[0], hangs), hangs], manner, ship, wonder: 'stops', comesIn: true };
     }
 
     /** Whether the walk comes by the sea anywhere. */
