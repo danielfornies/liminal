@@ -72,8 +72,6 @@ jobs:
           node scripts/thumbnails/capture.ts --store
         env:
           CHROME_FLAGS: --enable-unsafe-swiftshader --ignore-gpu-blocklist
-      - run: |
-          for f in looks/store/*.png; do sips -Z 640 -s format jpeg -s formatOptions 60 "$f" --out /tmp/s.jpg >/dev/null; echo "PIC $(basename "$f") $(sips -g pixelWidth "$f" | tail -1 | tr -d ' ') $(base64 -i /tmp/s.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         with:
           name: store-pictures

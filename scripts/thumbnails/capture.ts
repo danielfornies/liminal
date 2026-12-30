@@ -43,15 +43,15 @@ const storeRooms = [
     'chessHall',
     'frescoGallery',
     'memoryRoom',
-    'loneTree',
+    'spiralHill',
     'moonCistern',
-    'umbrellaRoof',
+    'greatSteps',
     'willowPavilion',
-    'metroEscalator',
+    'hallOfSaints',
     'bowlingAlley',
     'wellOfDoors',
     'fallenGate',
-    'villaPlot',
+    'villaCrossing',
 ];
 /**
  * Where the camera may stand, as `?view=` takes it: just inside each edge of chunk (1, 1), looking in, the

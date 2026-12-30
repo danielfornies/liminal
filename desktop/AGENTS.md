@@ -22,7 +22,8 @@ pnpm package                     # pack it for this computer's system, into rele
 ```
 
 The packages for all three systems come from GitHub: run *Stores* from the Actions tab and download them from the run's
-page, where they stay for a week.
+page, where they stay for a week. The same run photographs the places a store's page shows, 1920 by 1080, for thirty
+days (`storeRooms` in `../scripts/thumbnails/capture.ts`).
 
 ## Rules
 

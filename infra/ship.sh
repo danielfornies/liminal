@@ -68,7 +68,8 @@ git -C "$checkout" fetch --quiet --force origin main 'refs/tags/live:refs/tags/l
 git -C "$checkout" worktree add --quiet --detach "$worktree" origin/main
 cd "$worktree"
 
-if git diff --quiet live HEAD -- . ':!CHANGELOG.md'; then
+# What the site is not built from: a change to these alone leaves nothing to publish.
+if git diff --quiet live HEAD -- . ':!*.md' ':!desktop' ':!infra' ':!scripts' ':!.github' ':!.claude'; then
     echo "The site already serves $(git log -1 --format='%h %s' live)."
     exit 0
 fi

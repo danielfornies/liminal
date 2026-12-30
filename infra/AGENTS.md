@@ -27,6 +27,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 - **Deploy a commit, never the checkout.** `ship.sh` builds a fresh worktree of `origin/main`, so neither
   uncommitted work nor other sessions' half-finished edits reach the site. A lock in `.git/ship.lock`
   keeps two sessions from uploading at once.
+- **A change the site is not built from publishes nothing**: the docs, `desktop/`, `infra/`, `scripts/` and the workflows.
 - **The tests run on GitHub, not the laptop.** The repository is public, so its runners cost nothing, and
   `test.yml` runs every suite on every push. `ship.sh` waits for that run on the commit it deploys, or on
   the newest earlier commit that differs from it only in `CHANGELOG.md`, and stops if it failed.
