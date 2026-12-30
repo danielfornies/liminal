@@ -51,6 +51,7 @@ import { surfConfig, surfHeard } from './surfHeard';
 import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder, thunderBelow } from './thunder';
 import { drip, FarWave, farWaveSound, lap, runoff, splash, WadingSound, type WadingState } from './water';
+import { WaveUpon } from './waveUpon';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
 const bedAccents: readonly { bed: ZoneBed; voice: Voice; perSecond: number }[] = [
@@ -202,6 +203,7 @@ export class AudioEngine {
     private master?: GainNode;
     private wading?: WadingSound;
     private inLock?: LockSound;
+    private upon?: WaveUpon;
     private deep?: DeepVoices;
     private abyss?: AbyssVoice;
     private wave?: FarWave;
@@ -519,6 +521,24 @@ export class AudioEngine {
     /** The lock the player is in, as it goes about its work; none anywhere else. */
     lock(heard?: LockHeard): void {
         this.inLock?.update(heard);
+    }
+
+    /** The great wave as it comes in over the player, and down on them: see `WaveUpon.follow`. */
+    waveUpon(...[come, closes, isQuiet]: Parameters<WaveUpon['follow']>): void {
+        const { context, noise } = this;
+        if (!context || !noise || (come <= 0 && !this.upon)) return;
+
+        this.upon ??= new WaveUpon(context, noise);
+        this.upon.follow(come, closes, isQuiet);
+    }
+
+    /** It strikes them. The world they were in is not heard again. */
+    waveStrikes(): void {
+        const { context, master, upon } = this;
+        if (!context) return;
+
+        master?.gain.setTargetAtTime(0, context.currentTime, 0.03);
+        upon?.strike();
     }
 
     /** What lives in the abyss, as `audio/abyssVoice.ts` has it; none before there is any sound. */

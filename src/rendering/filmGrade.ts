@@ -28,6 +28,7 @@ import { turnedDisc } from '../materials/nodes/turnedDisc';
 import type { Arrivals } from './Arrivals';
 import { blurredShare, lensConfig, spreadOf, viewDistanceOf } from './LensBlur';
 import type { openWaterIn } from './sea/openWater';
+import { underTheWave } from './underTheWave';
 
 /**
  * The look laid over every frame: a soft lens with faint colour fringes, warm halation round bright
@@ -61,6 +62,10 @@ export const createGradeUniforms = () => ({
     dread: uniform(0),
     /** From 0 to 1: how far everything has gone black. */
     blackout: uniform(0),
+    /** What is seen instead of the place by someone the great wave has taken (`underTheWave.ts`). */
+    under: uniform(0),
+    rolled: uniform(0),
+    pulse: uniform(0),
 });
 
 type GradeUniforms = ReturnType<typeof createGradeUniforms>;
@@ -238,6 +243,9 @@ export const filmGrade = (
             .mul(dream.glow);
         colour.assign(float(1).sub(float(1).sub(colour).mul(float(1).sub(halo))));
         placeLook(colour, settings, fromCentre);
+        If(settings.under.greaterThan(0), () => {
+            colour.assign(underTheWave(uv().sub(0.5), settings));
+        });
         const print = printed(colour, settings.seconds, texel).mul(settings.blackout.oneMinus());
         return vec4(clamp(print, 0, 1), 1);
     })();

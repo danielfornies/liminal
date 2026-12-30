@@ -41,8 +41,21 @@ export const tsunamiConfig = {
 /** The most of the way to the eye its foot runs out over. */
 const footShare = 0.72;
 
-/** The points across it, and up its face and over its crest. */
-const mesh = { across: 420, up: 38 } as const;
+/** The points across it, and up its face, over its crest to the lip, and in the spray blown off that. */
+const mesh = { across: 420, face: 30, lip: 22, spray: 6 } as const;
+
+/** How far up its sheet each row of points lies, from 0 to 1. */
+const rows: readonly number[] = (() => {
+    const { crestAt, lipAt } = waveShape;
+    const between = (from: number, to: number, count: number) =>
+        Array.from({ length: count }, (_, index) => from + ((to - from) * index) / count);
+    return [
+        ...between(0, crestAt, mesh.face),
+        ...between(crestAt, lipAt, mesh.lip),
+        ...between(lipAt, 1, mesh.spray),
+        1,
+    ];
+})();
 
 /** How far its face runs out ahead of the crest `climb` of the way up it, and how high it stands there, to its height. */
 const faceAt = (climb: number): Vec2 => [waveShape.runsOut * (1 - climb) ** 2.4, climb ** 1.75];
@@ -55,7 +68,8 @@ const drawnUp = 2.2;
  * how the face lies there (see `createTsunamiMaterial`), and how long the way up to it is to water that climbs ever faster.
  */
 const sheetGeometry = (): BufferGeometry => {
-    const { across, up } = mesh;
+    const { across } = mesh;
+    const up = rows.length - 1;
     const points = (across + 1) * (up + 1);
     const positions = new Float32Array(points * 3);
     const profiles = new Float32Array(points * 3);
@@ -63,11 +77,11 @@ const sheetGeometry = (): BufferGeometry => {
     const indices: number[] = [];
     let travelled = 0;
     let [lastForward, lastRise] = faceAt(0);
-    for (let row = 0; row <= up; row++) {
-        const climb = row / up / waveShape.crestAt;
+    for (const [row, height] of rows.entries()) {
+        const climb = height / waveShape.crestAt;
         const [forward, rise] = faceAt(Math.min(1, climb));
         const [run, risen] = [lastForward - forward, rise - lastRise];
-        const step = climb <= 1 ? Math.hypot(run, risen) : 1 / up;
+        const step = climb <= 1 ? Math.hypot(run, risen) : height - rows[row - 1];
         travelled += step / (1 + (drawnUp - 1) * Math.min(1, climb));
         [lastForward, lastRise] = [forward, rise];
         const [below, above] = [faceAt(Math.max(0, Math.min(1, climb) - 0.01)), faceAt(Math.min(1, climb + 0.01))];
@@ -75,7 +89,7 @@ const sheetGeometry = (): BufferGeometry => {
         const length = Math.hypot(leans, stands);
         for (let column = 0; column <= across; column++) {
             const at = row * (across + 1) + column;
-            positions.set([(column / across) * 2 - 1, row / up, 0], at * 3);
+            positions.set([(column / across) * 2 - 1, height, 0], at * 3);
             profiles.set([forward, rise, travelled], at * 3);
             turned.set([stands / length, leans / length], at * 2);
             if (row < up && column < across)
@@ -105,6 +119,8 @@ export class Tsunami {
     /** How far it has come in over the shore, from 0 where it hangs to 1 (`design/waveFall.ts`), and whether it has gone over for good. */
     fall = 0;
     isOver = false;
+    /** How far its crest has come down over the eye, from 0 to 1. */
+    closes = 0;
     /** Whether the weather hides all of it, however near it is. */
     isLostInFog = false;
     /** How squarely the eye looks out to it: the cosine of how far round from it. */
@@ -241,13 +257,17 @@ export class Tsunami {
         const stance = waveStance(this.near);
         if (!stance) return;
 
-        const { height, away, apron, leans, veiled, look } = this.state;
-        const { over } = waveFallConfig;
+        const { height, away, apron, leans, veiled, look, closes } = this.state;
+        const { over, shut, look: near } = waveFallConfig;
         const { fall } = this;
+        const shuts = this.closes ** 2;
         // As it is seen, twice as near is as big a step from far off as from close by.
-        const comesTo = stance.away * (over.away / stance.away) ** fall;
+        const comesTo = lerp(stance.away * (over.away / stance.away) ** fall, shut.away, shuts);
         const tall = stance.height * this.manner.tall;
         for (const [name, uniform] of typedEntries(look)) if (uniform) uniform.value = this.manner.look[name];
+        look.shade.value *= lerp(1, near.shade, fall);
+        look.glow.value = lerp(look.glow.value, near.glow, fall ** 2);
+        closes.value = this.closes;
         height.value = tall;
         away.value = comesTo;
         // Its foot never reaches the eye, so it stands the steeper the nearer it is.

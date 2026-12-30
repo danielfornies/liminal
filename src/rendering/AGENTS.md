@@ -10,7 +10,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
 | `cityBeyond.ts` | The city without end that stands over the neon rain's roofs |
 | `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |
-| `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
+| `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts`, `underTheWave.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer, the dark of dread, and what is seen under the great wave |
 | `farWayLook.ts` | How the ways over the clouds pale, sink into the cloud and thin away in the distance |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `bloom.ts` | The halos round what is bright |
@@ -626,6 +626,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
 - **In a creepy dream it comes in** (`fall`, from `design/waveFall.ts`): it stands nearer and steeper, its crest out over the beach, with
   only so much of the air before it as there is way left (`whole` in `waveAir`). It is the one thing that may be seen to come.
+  - Close by it is drawn up into `fluted` black water with torrents of froth between, which pour up it (`pours`).
+  - **Its crest comes down in a vault** (`closes`), from over its face to the ground inland of the eye, a curtain of water
+    falling before it. It shuts the sky out, so what is left of that is a slit ahead, and `light` in `world/WaveFalling.ts` dims the rest.
+  - Whoever it strikes sees nothing of the place after that, only `underTheWave.ts`, drawn over the picture by the film grade.
 - **It is always coming.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
   `materials/tsunamiMaterial.ts`), and swells swallowed at its foot climb with it and lift the crest as they arrive. The crest
   gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.

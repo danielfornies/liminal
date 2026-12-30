@@ -14,7 +14,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
 | `surfHeard.ts` | How the surf carries inland |
-| `soundBeds.ts`, `water.ts`, `lockSound.ts`, `deepVoices.ts`, `abyssVoice.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
+| `soundBeds.ts`, `water.ts`, `waveUpon.ts`, `lockSound.ts`, `deepVoices.ts`, `abyssVoice.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts`, `doorRecordings.ts` | Each kind of door's latch, hinges, rollers and slam, and its rattle when it is locked (§ Doors), and the sets they are recorded in |
@@ -66,6 +66,11 @@ shriek, a pig's squeal, a roar, clicks, cracking bones and a rush of water, slow
   All of it goes through one press (`held`), so that nothing breaks up;
 - it never passes the muffling of the world above, since it is in the water with the player. Far off it keeps enough above
   250 Hz for small speakers: duller than `hertz` has it, and a laptop plays nothing.
+
+The great wave, coming down on somebody, is the loudest thing in the game (`waveUpon.ts`): a weight below hearing, the air
+tearing before it, which is what a small speaker has of it, and the hiss of its crest. **It is all but silent for a moment before
+it strikes**, for a blow out of quiet is worse than one out of noise. Then every pitch there is lands at once and closes down to
+the lowest, and there is only the water rolling them, their heart (`heartbeatsUnder`) and a ringing. The world above is not heard again.
 
 In a lock at the bottom of the sea a buzzer sounds and the bolts go home, a pump labours, and the water pours in or runs out,
 until the drain sucks at the last of it and the pipes blow steam (`lockSound.ts`). All of it is recorded: small things, a door's lock and a bath's tap and plughole, slowed

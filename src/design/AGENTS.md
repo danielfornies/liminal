@@ -605,6 +605,11 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   there as near as a walk brings it and someone has stood under it for `grace` seconds.
   - **Being looked at holds it.** It stands all but still under a gaze and comes on behind a back, so the way off the beach is
     walked backwards. It never comes out of a fog, for nobody could have looked at it.
+  - **Near enough, it stops minding** (`heedless`). The way out is to be off the shore by then.
+  - **Its crest comes down over them** (`begins`, `shut`), over the beach and the houses, until the last of the sky is shut out
+    ahead of whoever runs from it. The lamps fail and the ground shakes. All of it goes `quiet` once, just before it strikes.
+  - **Then they are `under` it** with their eyes open, rolled over in water that carries off a door, a chair and somebody else,
+    the light further off each time and their heart slowing until it stops (`heartbeatsUnder`). Nothing they do helps.
   - **Whoever gets away hears it go over**: off the shore, or shut in a lock on the bed of the sea. The lamps fail, the ground
     shakes, and from then on there is only the sea (`save.waveOver`).
   - **Whoever does not is taken**, and wakes in bed in another dream (`sunkenDream.ts`, `save.sunken`): four places of twelve rooms

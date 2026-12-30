@@ -112,7 +112,7 @@ import { MirrorProbe } from './rendering/MirrorProbe';
 import type { Drawing } from './rendering/OpeningWatch';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PointReach } from './rendering/PointReach';
-import { PostProcessing } from './rendering/PostProcessing';
+import { type GradeSettings, PostProcessing } from './rendering/PostProcessing';
 import type { PictureSettings } from './rendering/picture';
 import { fieldOfViewAt, inHand, type QualityPreset, qualityPresets, renderPixelRatio } from './rendering/quality';
 import { RoomSheens } from './rendering/RoomSheens';
@@ -1286,6 +1286,10 @@ export class App {
         return new WaveFalling(!!(save.waveOver || save.sunken), {
             // The dream is kept with the last that was seen of it.
             breaks: () => this.leaveOff(),
+            strikes: () => {
+                this.audio.waveStrikes();
+                this.audio.fromTheAbyss?.carry(waveFallConfig.under);
+            },
             take: () => this.takenByTheWave(),
             pass: (seconds) => {
                 this.audio.fromTheAbyss?.carry(seconds);
@@ -1312,12 +1316,23 @@ export class App {
         });
         ocean.tsunami.fall = this.options.falls ?? waveFalling.come;
         ocean.tsunami.isOver = waveFalling.isOver;
+        ocean.tsunami.closes = waveFalling.closes;
+        if (waveFalling.underFor === undefined)
+            this.audio.waveUpon(waveFalling.isOver ? 0 : waveFalling.come, waveFalling.closes, waveFalling.isQuiet);
+    }
+
+    /** What someone it has struck sees. Rolled over and over, and hardly at all for someone who asked for less motion. */
+    private get underTheWave(): GradeSettings['under'] {
+        const { underFor, pulse } = this.waveFalling;
+        if (underFor === undefined) return undefined;
+
+        const rolls = this.wantsStillness.matches ? 0.4 : 7.5;
+        return { seconds: Math.max(underFor, 1e-3), rolled: rolls * (1 - Math.exp(-underFor * 0.3)), pulse };
     }
 
     /** The wave has the player: they are carried in the dark, and begin again in a dream it has been through. */
     private takenByTheWave(): void {
         const { carries } = waveFallConfig;
-        this.audio.fromTheAbyss?.carry(carries);
         this.playScene(allDark(this.eyePose, carries), () => {
             const seed = randomSeed();
             const steps = sunkenSteps(Object.values(this.layout.save.chunks), new SeededRandom(seed));
@@ -2101,7 +2116,7 @@ export class App {
         if (this.input.locked) {
             if (this.bedScene) this.advanceScene(deltaSeconds);
             else if (this.repose) this.rest(deltaSeconds);
-            else {
+            else if (this.waveFalling.underFor === undefined) {
                 this.steerItself(deltaSeconds);
                 this.player.tremor.set(...this.groundShake());
                 this.player.update(deltaSeconds);
@@ -2478,9 +2493,10 @@ export class App {
 
         const { shore } = tsunami.manner;
         const light = shore.light * lerp(1, waveFallConfig.light, tsunami.fall);
+        const traits = underWave(sky.traits, omen, { ...shore, light });
         return {
             ...sky,
-            traits: underWave(sky.traits, omen, { ...shore, light }),
+            traits: { ...traits, rain: Math.max(traits.rain, smoothstep(...waveFallConfig.rains, tsunami.fall)) },
             birdsong: sky.birdsong * lerp(1, shore.birds, omen),
         };
     }
@@ -2741,7 +2757,9 @@ export class App {
         );
         this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity * this.mirrorPresence);
         // When the lamps fail, the light they spread in the room goes with them.
-        const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
+        // Under the wave there is little enough to see by.
+        const { closes, light } = this.waveFalling;
+        const dimmed = closes > 0 ? light : (0.45 + 0.55 * this.uneaseEffects.power) * light;
         const warmed = this.company.warmth;
         const [r, g, b] = this.atmosphere.tint.map((level, channel) => level * lerp(1, companyTint[channel], warmed));
         const nearestChange = this.strokes.takeNearest();
@@ -2755,6 +2773,7 @@ export class App {
                 heat: this.atmosphere.heat,
                 dread: this.uneaseEffects.dread,
                 blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
+                under: this.underTheWave,
                 changes: this.strokes.count + this.standIns.version + this.farWays.version,
                 nearestChange,
             });

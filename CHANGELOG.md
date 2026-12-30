@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, it arrives
+
+This applies to the last shore of the creepier dreams, if you have not left it yet.
+
+- The wave used to stop being there, and then you were somewhere else. We have looked into what happens in between. We are sorry.
+- Looking at it still helps. There is a point after which it does not. It does not say where.
+- You may run. The top of it is faster, and comes down in front of you. For a while there is some sky left under it.
+- Just before the end it goes quiet. That is not it changing its mind.
+- Afterwards you will be under it for a time. There is a light. There are some things that were in people's houses, and one that was not.
+- You may stop swimming. Nothing you press does anything.
+- Then you will wake up, and it will have been a dream. The carpet will be wet.
+
 ## 30 December 2026, somebody at the door
 
 This applies to dreams the sea has come into, including the one you may have woken in after it.

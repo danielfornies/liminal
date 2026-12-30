@@ -59,6 +59,8 @@ export type GradeSettings = {
     heat: number;
     dread?: number;
     blackout?: number;
+    /** Set for someone the great wave has taken: see `underTheWave.ts`. */
+    under?: { seconds: number; rolled: number; pulse: number };
     /** Counts all that came or went at a stroke since the walk began, and how many metres off the nearest of the last was. */
     changes: number;
     nearestChange: number;
@@ -190,6 +192,10 @@ export class PostProcessing {
         grade.heat.value = settings.heat;
         grade.dread.value = settings.dread ?? 0;
         grade.blackout.value = settings.blackout ?? 0;
+        const { seconds = 0, rolled = 0, pulse = 0 } = settings.under ?? {};
+        grade.under.value = seconds;
+        grade.rolled.value = rolled;
+        grade.pulse.value = pulse;
         this.haze.during(this.camera, () => this.pipeline.render());
     }
 }
