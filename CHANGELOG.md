@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, before that, even
+
+This applies before you are in any dream at all.
+
+- The name at the very beginning was also a sign, and has also been taken down. Your eyes open on it, and then they close. What you see when they open again is the first card.
+- The game has a new face, on your phone and in the corner of your browser. It is a W. Half of it is awake.
+- If yours still has the old one, it has not noticed yet. Leave it. Your dreams are in there.
+
 ## 30 December 2026, three more floor plans
 
 This applies to places you have not seen yet, in dreams begun since the floor plans changed.
