@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, sit down for a moment
+
+This applies to every dream, including the one you are in.
+
+- If you do not know where to go, stop looking. Sit down, or crouch where there is nothing to sit on, and keep still for a little while. The place will go quieter. Then something will happen on one side of you.
+- Outdoors it may only be the wind. It does not usually do that.
+- Indoors it may be a lamp, or a telephone, or a song somebody had on. They are all in the same direction.
+- Some places would rather you left. They will still tell you the way. You may not like how.
+- One knock means this way. Three knocks are another matter, and are for you.
+- None of it has ever been wrong. We mention this because of the places that will make you wonder.
+- If you have been opening doors when they knock, it takes less time. If you have been running, it knows.
+
 ## 30 December 2026, the trimmings
 
 This applies to every place, including the ones you have seen.
