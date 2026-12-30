@@ -15,6 +15,7 @@ import {
     borderPoint,
     bridgeOf,
     bridgeRuns,
+    brokenWay,
     crossingAt,
     type Disc,
     drawIslandRock,
@@ -22,6 +23,7 @@ import {
     gateArch,
     gateTurns,
     glassOf,
+    hasBrokenWays,
     hubRadius,
     isFallen,
     type Mouth,
@@ -83,7 +85,8 @@ import { turnsToward } from './recipes';
  * terrace where three or more come together. A sea of cloud lies over the flower hills far below
  * (`Atmosphere.cloudSea`), so the ways, climbing from the hills, pass under it, up through it and out over it.
  * They climb by straight stairs, each with a straight slide beside it for coming back down. Hell on earth
- * (`fallenSky`) is built of the same ways under a dark sky, its lamps and gates burning red.
+ * (`fallenSky`) is built of the same ways under a dark sky, its lamps and gates burning red, their slabs slewed to one side
+ * and the other (`brokenWay`).
  */
 
 /** The glow of the room's lamps and gates: warm over the fair ways, blood red over the fallen. */
@@ -611,7 +614,15 @@ const planWays = (context: ChunkContext, look: StairLook, options: WayOptions): 
         return hubs.map((hub) => ({ hub, ribbons: connect(ends, towers, hub), climbs }));
     });
     const feet = options.foot && !context.info.skySlides ? footPlans(context, look, mouths) : [];
-    return finish([...feet, ...tries].find((each) => waysFit(context, each.ribbons, each.climbs)) ?? tries[0]);
+    const whole = [...feet, ...tries].find((each) => waysFit(context, each.ribbons, each.climbs)) ?? tries[0];
+    if (!hasBrokenWays(context)) return finish(whole);
+
+    // Each way breaks on its own, and one with no room to stays whole.
+    const ribbons = whole.ribbons.map((ribbon) => {
+        const slewed = brokenWay(context, ribbon);
+        return waysFit(context, [slewed], whole.climbs) ? slewed : ribbon;
+    });
+    return finish({ ...whole, ribbons });
 };
 
 /** Where on the chunk's border a point lies, as the distance round it from the north-west corner, clockwise. */

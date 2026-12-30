@@ -818,7 +818,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   and the underworld are kin, so a dreamer who leans dark is led on from heaven down into hell.
   - Its rooms are the skyway's own, built again in its zone: the path above the storm (`fallenWalk`), the
     stair into the red sky (`fallenStair`), its foot on the land (`fallenFoot`) and the gate over the storm
-    (`fallenGate`), with no rainbow. Where a way meets a place it cannot open onto, the wall is a black cliff.
+    (`fallenGate`), with no rainbow. Its ways are the same ones broken (`brokenWay` in `elements/skyPaths.ts`): straight slabs
+    slewed to one side and the other, where heaven's sweep. Where a way meets a place it cannot open onto, the wall is a black cliff.
   - **The aurora is its only light.** No lamp burns there, and the light on the ways is the aurora's red
     (`Atmosphere.aurora`, the hemisphere of the zone). A storm is nearly always rolling in the cloud below, flashing through
     the sea of cloud, its thunder coming from under your feet. Balls of fire fall far off, only once somebody has walked

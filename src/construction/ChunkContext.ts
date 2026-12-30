@@ -885,7 +885,7 @@ export class ChunkContext {
      * stands beside it keeps the ground it stands on.
      */
     flatten(rect: Rect): void {
-        this.flatAreas.push(levelledAmong(rect, this.stoodAt));
+        this.flatAreas.push(levelledAmong(rect, this.stoodAt, this.info.record.shaped));
     }
 
     /**

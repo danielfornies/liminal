@@ -73,7 +73,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   - a thing lying down takes `context.lyingOnGround`, which tips it along the slope;
   - a thing with a flat base, such as a bench, levels its floor first (`context.flatten`). What already stands
     beside a levelled patch keeps the ground under it (`levelledAmong` in `terrain.ts`), but nothing inside it
-    does, so level only free floor.
+    does, so level only free floor. The land comes down to it by a slope that is longer here and shorter there, so no
+    square shows in the hills; only rooms whose record is `shaped` have that.
 - **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
   however cluttered a room gets.
 - **Root what bends in the wind.** `mesh.rooted(root, height, draw)` draws a tree that leans and rocks as one of that

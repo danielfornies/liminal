@@ -3,8 +3,8 @@ import { isSkyway } from '../../design/skyLines';
 import { skySlideConfig } from '../../design/skySlides';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { closestOnSegment, cubicPath, distanceBetween, headingTo, shareWithin } from '../../shared/geometry';
-import { clamp } from '../../shared/math';
-import { hash, valueNoise } from '../../shared/random';
+import { clamp, lerp } from '../../shared/math';
+import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import type { SkySlide } from '../../types/chunk';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -180,6 +180,40 @@ export const wayAcross = (a: WayEnd, b: WayEnd): Ribbon => {
         cuts: [...from.cuts, ...to.cuts],
     };
 };
+
+/** Where along a broken way its slabs have come apart, from its start to its end, and the furthest one lies to one side, in metres. */
+const broken = { at: [0.24, 0.4, 0.58, 0.76], aside: [0.7, 1.5] } as const;
+
+/**
+ * `ribbon` as hell on earth has it: the same way in long straight slabs that have slewed to one side and the other, with a
+ * corner wherever two of them meet. It sets off and arrives as it was, so it still meets the next room's.
+ */
+export const brokenWay = ({ info }: SkyRoom, ribbon: Ribbon): Ribbon => {
+    const { path } = ribbon;
+    const [first, last] = [path[0], path[path.length - 1]];
+    const random = new SeededRandom(hash(info.worldSeed, 'broken way', ...first, ...last));
+    const hand = random.chance(0.5) ? 1 : -1;
+    const slips = broken.at.map((_, index) =>
+        index === 0 || index === broken.at.length - 1 ? 0 : hand * (index % 2 ? 1 : -1) * random.range(...broken.aside),
+    );
+    const asideAt = (share: number): number => {
+        const next = broken.at.findIndex((at) => at >= share);
+        if (next <= 0) return 0;
+
+        const [from, to] = [broken.at[next - 1], broken.at[next]];
+        return lerp(slips[next - 1], slips[next], (share - from) / (to - from));
+    };
+    return {
+        ...ribbon,
+        path: path.map((point, index): Vec2 => {
+            const [a, b] = [path[Math.max(0, index - 1)], path[Math.min(path.length - 1, index + 1)]];
+            return polar(point, headingTo(a, b) + Math.PI / 2, asideAt(index / (path.length - 1)));
+        }),
+    };
+};
+
+/** Whether the ways of a room lie broken: those of hell on earth, but for rooms built before any did. */
+export const hasBrokenWays = (room: SkyRoom): boolean => isFallen(room) && room.info.record.shaped === true;
 
 /** The signed distance from the side of `ribbon`, negative on it. */
 export const ribbonField =
