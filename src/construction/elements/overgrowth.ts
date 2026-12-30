@@ -7,16 +7,16 @@ import type { DrawnPart } from '../MeshBatcher';
 import { drawFigure, type FigurePose } from '../props/figures';
 import type { Decay } from '../sculpt/degenerate';
 import { decaySoups, type PropDecay, type Soup } from '../sculpt/propDecay';
+import { addMould } from './mould';
 import { addLimb, addLump } from './nature';
 
 /**
- * Nature where the dream has got at it, after the Shimmer: mould spreading over walls in rings of colour,
- * lichen in colours no wood grows, flowers of many kinds on one stem, wood turning to crystal, and roots and
+ * Nature where the dream has got at it, after the Shimmer: mould spreading over walls, lichen in colours no wood grows, flowers of many kinds on one stem, wood turning to crystal, and roots and
  * boughs grown into the walls and the floor and out again. Each piece draws in the current frame; those on a
  * wall draw in a frame whose x runs along the wall, y up it and z out of its face into the room.
  */
 
-/** The colours mould and lichen grow in, in the order they ring out from where they began. */
+/** The colours lichen grows in, in the order they ring out from where they began. */
 const lichens = [
     'lichenBone',
     'lichenSaffron',
@@ -35,58 +35,11 @@ const tangentsOf = (normal: Vec3): [Vec3, Vec3] => {
     return [first, cross(normal, first)];
 };
 
-/** A run of colours, starting anywhere along the rings of `lichens`, one for each of `count` bands. */
+/** A run of colours, starting anywhere along `lichens`, one for each of `count` bands. */
 const bandsOf = (random: SeededRandom, count: number): MaterialKey[] => {
     const start = random.integer(0, lichens.length - 1);
     const step = random.chance(0.5) ? 1 : lichens.length - 1;
     return Array.from({ length: count }, (_, band) => lichens[(start + band * step) % lichens.length]);
-};
-
-/**
- * Mould spreading over a flat wall from `center` (x along the wall, y up it) in rings of colour, each a band
- * wavering the same way as the one inside it, with spots thrown out beyond the last. Nothing goes below the
- * floor or above `top`. `spread`, from 0 to 1, is how much of the way out to `radius` it has got.
- */
-export const addMouldRings = (context: ChunkContext, center: Vec2, radius: number, top: number, spread = 1): void => {
-    const { mesh, random } = context;
-    const bands = random.integer(3, 6);
-    const colours = bandsOf(random, bands);
-    const phases = [random.range(0, Math.PI * 2), random.range(0, Math.PI * 2), random.range(0, Math.PI * 2)];
-    const segments = mesh.segments(Math.round(24 + radius * 18), 12);
-    const shapeAt = (angle: number) =>
-        1 +
-        0.14 * Math.sin(3 * angle + phases[0]) +
-        0.08 * Math.sin(5 * angle + phases[1]) +
-        0.05 * Math.sin(9 * angle + phases[2]);
-    const onWall = (angle: number, reach: number, z: number): Vec3 => {
-        const r = reach * shapeAt(angle);
-        return [center[0] + Math.cos(angle) * r, Math.min(top, Math.max(0.01, center[1] + Math.sin(angle) * r)), z];
-    };
-    for (let band = 0; band < bands; band++) {
-        const outer = radius * ((band + 1) / bands);
-        const inner = band === 0 ? 0 : outer - (radius / bands) * random.range(0.6, 0.95);
-        // Each band stands a hair proud of the one beneath, so none flickers through another.
-        const z = 0.004 + (bands - band) * 0.0012;
-        const wobble = random.range(0.9, 1.1);
-        const outerRing: Vec3[] = [];
-        const innerRing: Vec3[] = [];
-        for (let step = 0; step <= segments; step++) {
-            const angle = (step / segments) * Math.PI * 2;
-            outerRing.push(onWall(angle, outer * wobble * spread, z));
-            innerRing.push(onWall(angle, inner * wobble * spread, z));
-        }
-        mesh.strip(colours[band], innerRing, outerRing, [0, 0, 1]);
-    }
-    for (let spot = random.integer(4, 9); spot > 0; spot--) {
-        const angle = random.range(0, Math.PI * 2);
-        const reach = radius * random.range(1.1, 1.45);
-        const [, furthest] = onWall(angle, reach, 0);
-        if (furthest <= 0.05 || furthest >= top) continue;
-
-        const [x, y] = onWall(angle, reach * spread, 0);
-        const size = radius * spread * random.range(0.04, 0.1);
-        mesh.ellipsoid(random.pick(lichens), [x, y, 0], [size, size * 0.9, size * 0.25], [0, 0, 1], 0, 7);
-    }
 };
 
 /**
@@ -318,12 +271,12 @@ export const addRootHeave = (context: ChunkContext, radius: number): void => {
     });
 };
 
-/** How high up a wall the chest of a body sunk in it is, where the mould round it rings out from. */
+/** How high up a wall the chest of a body sunk in it is, where the mould round it spreads from. */
 export const bodyMiddle = 1.25;
 
 /**
- * A body half sunk into a wall, grown over from the feet up, the mould round it spreading over the wall in
- * rings out to `rings` from its chest, `spread` of the way there so far; nothing reaches above `top`.
+ * A body half sunk into a wall, grown over from the feet up, the mould round it spreading over the wall
+ * out to `rings` from its chest, `spread` of the way there so far; nothing reaches above `top`.
  */
 export const addBodyInWall = (
     context: ChunkContext,
@@ -346,7 +299,7 @@ export const addBodyInWall = (
     };
     // Its back just inside the wall, so the wall's face crosses it behind the shoulders.
     mesh.withFrame({ position: [0, 0.05], turns: 0 }, () => drawFigure(mesh, pose, material, 'classical', decay));
-    addMouldRings(context, [0, bodyMiddle], rings, top, spread);
+    addMould(context, [0, bodyMiddle], rings, top, { spread, kinds: { black: 2, green: 1, rot: 2 } });
     // Veins of root run out from it through the mould, in and out of the wall.
     for (let vein = random.integer(3, 5); vein > 0; vein--) {
         const angle = random.range(0, Math.PI * 2);

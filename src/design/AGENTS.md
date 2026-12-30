@@ -18,6 +18,7 @@ the save, physics, doors and unease.
 | `skySlides.ts` | Where the one straight slide out of the sky sets off, how steeply it falls and what it keeps clear of |
 | `transitions.ts` | How two zones meet, and what lies between two that are unrelated |
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
+| `thresholds.ts` | In what manner each place comes into each other: how many rooms deep, how thick, by which of its ways, and how wide the ways between are |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
 | `landForm.ts` | How the land comes down to the one sea of a dream, and at what level that lies |
@@ -37,6 +38,8 @@ the save, physics, doors and unease.
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `courts.ts` | Which kind of court stands in the middle of which building |
 | `fronts.ts` | What each building is from the open place it stands in: its front, how high its wall is, and what of. The rock a deep place opens out of |
+| `circulation.ts` | The plan each built place's ways make from room to room: doors in line, a spine, one winding path, a trunk and its branches |
+| `roomShapes.ts` | What shape the halls of each built place are cut to |
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
 | `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
@@ -425,7 +428,7 @@ borders stop making sense and the lean falls away. Seven rooms are made for bord
 ### What leaks through a doorway
 
 A few metres into a room, something of the place next door has come in (`minglings.ts`). Each place has its own
-`leaks`, and up to four of them come through one way in:
+`leaks`, and several of them come through one way in:
 
 - **underfoot**: wet footprints out of the baths, sand, leaves or soot blown in, petals and scraps, puddles, moss
   and tufts of grass;
@@ -433,6 +436,26 @@ A few metres into a room, something of the place next door has come in (`minglin
   mould, roots, papers, sprayed names, cracks of lava;
 - **left standing**: a thing of its own from `strays.ts`, such as a lounger, a trolley or a gravestone's lantern, or
   something small dropped on the way.
+
+**No two borders are crossed alike** (`thresholds.ts`). `comesIn` says in what manner each place comes into its neighbours, and
+which of them it meets otherwise. It holds each way apart: a wood swallows a street, and the street hardly reaches the wood.
+
+| Manner | What a player meets | Such as |
+| --- | --- | --- |
+| `seeps` | It thins out over three rooms: damp, soot, whatever is carried on the feet | baths, sewers, catacombs |
+| `drifts` | Heaped at the way in, and a little of it still underfoot a room further on | fields, amber halls, fairs |
+| `swallows` | It takes the place over, room after room | snow, woods, swamps, hell, the megastructure |
+| `mingles` | Both are in the rooms either side, and neither goes further | arcade and club, street and alley |
+| `heralds` | Its things turn up one at a time, two rooms before it does, and the border is a plain door | hotel, school, shops, cathedral |
+| `sill` | A shut door, and no more past it than comes in on somebody's shoes | gallery, mainframe, palace |
+| `cuts` | Its floor laid in whole and clean, to a line across the room where it stops | the tiled dream, heaven and hell |
+
+- **What is felt from further off** is found as a room is first built, over the ways that lead to it on the level, and kept in its
+  record (`seeps`, `settleSeeps` in `world/WorldLayout.ts`). A room built before any was has no `seeps`, and its neighbours come
+  into it all alike.
+- **The ways between two kin places** lean to what suits both manners (`thresholdOdds`), from edition 40 on: wide where they run
+  together, a door where one is kept out. A pair in `edgeOverrides` keeps its own.
+- A new zone needs its entry in `comesIn`, which `tsc` asks for. Give it a manner by what it is made of and who minds the floor.
 
 **Now and then one line runs on through the wall** (`construction/elements/crossings.ts`): a painted stripe, a carpet
 runner, a rill of water, mine rails, pipes, a neon tube or a root. Each room lays its own half, and both draw what
@@ -568,6 +591,21 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     (`save.highWaterFrom`). The room's record keeps it (`highWater`), so no room already built gains one.
   - The home, the open air and the deep places have none. A room with the line has no borders or stripes on its walls.
   - `?highWater=low`, `over` or `wet` with a `?zone=` shows each.
+- **In the creepier dreams it comes in** (`drowned.ts`). Where the last bay is creepy or menacing, its wave a black one
+  (`comesIn`), the sea stands in the rooms of the walk past that shore, all the way to the front door.
+  - **It is draining away.** It stands at the waist by the shore and lower in each reach of the walk after it, down to the ankles
+    (`seaStandsAt`), so the water itself says how far there is to go. The room's record keeps it (`drowned`, metres over the floor).
+  - **Places it would make sense in** (`places`): cheap hotels and never good ones (`bestStars`), flats, schools, offices, car
+    parks, the metro, sewers, ruins and crypts. No desert, no home, nowhere over the clouds. A room with a floor lower than its
+    doors is spared, for it would fill to the ceiling; `construction/tests/drowned.test.ts` checks every other.
+  - **It does not come through a doorway into a lower room.** It stands upright there, as if behind glass, and is walked
+    through (`construction/elements/standingSea.ts`). So any two rooms may meet, whatever stands in each.
+  - **It has picked things up** (`construction/props/flotsam.ts`): papers, planks, a door, a mattress, whatever the place had
+    lying about, and mats of weed and froth. They bob and turn by themselves (the `float` drive).
+  - **Some rooms drain by the way on** (`seaCurrents.ts`), pulling at whoever wades there and at what floats. The pull is always
+    slower than they wade, stops short of the door, and has no hold on someone who crouches. **It never holds anybody.**
+  - **What grows there** is algae along the water, a dried strip where it stood before, and mould (`seaGrowth.ts`).
+  - Nobody can lie down on a bed under it. `?drowned=0.7` with a `?zone=` has it stand so high in every room that takes it.
 - **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
   beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
   last bays lean darker, and two bays running never have the same kind of wave.
@@ -1209,10 +1247,10 @@ its mood's `strangeness`, and more at the end of a dead end. It is never at home
 - **The growth gets into the building.** After the room is dressed, `overgrowRoom` grows up to `mostPieces`
   things into it, on a stream of its own:
   - roots up the walls, sinking into them and out again higher up;
-  - mould ringing out over a wall in bands of colour;
+  - mould spreading over a wall: black, blue-green, brown with damp, or dry rot;
   - a bough burst out of a wall above head height, breaking it, turning up with leaves and flowers;
   - roots heaving the floor up and breaking it;
-  - a body sunk into a wall to the shoulders, grown over, the mould ringing out round it;
+  - a body sunk into a wall to the shoulders, grown over, the mould spreading out round it;
   - in the open, clumps of flowers of no one kind.
 
 **It ripens.** Whatever has turned at one overgrowth is there at any greater one, and more comes on top of it:
@@ -1323,6 +1361,44 @@ rooms, its mood and how its walls are worked.
   already visited in it.
 - **The golden spires are another place.** They are white and gold with a light from nowhere, and climb. A basilica is what people
   built: gold laid stone by stone on marble in every colour, daylight from its windows, all on one floor.
+
+## The plan of each place
+
+**No two built places are walked alike** (`circulation.ts`), in worlds planned by edition 40 or later. Seen from above, each has a
+plan of its own, and the plan decides the edges between two of its rooms that lie level:
+
+| Plan | Where | What it is |
+| --- | --- | --- |
+| `roundTheHeart` | baths | Rooms round one great room at the heart of the wing, open to it |
+| `pilgrimage` | golden spires | One way that goes once about the heart, and comes into it only at the last room |
+| `roundTheCore` | offices | A ring of open floor round a core with one door |
+| `spine` | back-of-house, school | One long straight way in three, its rooms off either side by a door |
+| `enfilade` | palace | Doors in line from room to room, and few ways to the next row |
+| `vistas` | gallery | Every way wide and at the middle of its wall, so one sees through on all four sides |
+| `midway` | fair | One broad way straight through, rides open to it, hoardings behind them |
+| `rounds` | night fair | Rounds of booths about a middle, with one sure gap in each |
+| `doglegs` | alleys | Always on round a corner, never straight ahead |
+| `meander` | furniture store, arcade, night pools, sauna, abandoned park | One path that winds past everything, with a few doors that cut through |
+| `trunkAndBranches` | sewers | A trunk every four lines, and branches that run down to it and seldom join |
+| `greatHalls` | concrete halls, clubs | Halls of four rooms or two, laid like bricks |
+| `decks` | car park, works | Long floors open from end to end, a wall between one and the next |
+| `range` | glasshouses | One middle path from house to house that never turns |
+| `procession` | amber halls | Ways that narrow from room to room to a small door, and begin again |
+| `nave` | cathedral | One hall from end to end, with chapels off it |
+| `warren` | catacombs | Many small doors, none opposite another |
+| `sieve` | tiled dream | Hardly a whole wall |
+
+- **A plan never walls anybody in.** Walls across the way on are still halved, and pockets still opened. Keep a new plan's rooms
+  joined, and unlike every other plan: `tests/circulation.test.ts` compares them all.
+- **A stair keeps its freedom**: where two floors differ, the edge goes by the zone's own odds and places.
+- A plan runs on from wing to wing only with `runsOn`. The rest, such as the metro, the streets and the caves, have ways of their own.
+
+**Nor are their halls one shape** (`roomShapes.ts`, built by `construction/elements/roomShape.ts`). Every hall is laid on the same
+square, and each place cuts it down in its own way: the baths to rounds and exedrae, the sewers to tanks, the amber halls to
+setbacks, the palace to octagons, the catacombs to what the picks left.
+
+- Only halls whose record is `shaped` are cut, so no room visited before is, nor any of the curated world's.
+- A new indoor zone needs an entry, unless it is cut from rock or laid out by plans of its own.
 
 ## Quarters
 
@@ -1635,16 +1711,17 @@ uneasy moment that may or may not come: every walk out of a swamp has it, once (
 `world/LurkingWolf.ts`).
 
 - **The hole is pitch dark**, though it stands under the open sky (`rendering/AGENTS.md` § Weather). Nothing in it is heard.
-- **From a few steps off it is only a dark hole.** Come right up to it and face it, or begin to creep in, and two eyes catch
-  fire (`looksIn`): straight in under the bank, from as near as the bank lets anyone come upright, or nearer.
-- **It looks back**, its eyes flaring and dying down to a steady burn (`eyesKindled`). It growls from the moment they open, louder
-  and louder, and creeps on towards them for a few seconds (`wakes`). Whoever backs away has it come at once.
+- **From a few steps off it is only a dark hole.** Come right up to it and face it, or begin to creep in, and two green eyes
+  catch fire (`looksIn`): straight in under the bank, from as near as the bank lets anyone come upright, or nearer.
+- **It stares**, its eyes flaring and dying down to a steady burn (`eyesKindled`), and does not move for several seconds. It growls
+  from the moment they open, louder and louder. Then it creeps on towards them (`wakes`), or comes at once for whoever makes off.
+- **It is twice as large as any other wolf** (`size`), and the only one whose eyes are green.
 - **In the dark its eyes loom** larger, further apart and brighter than they are (`looms`), or they would be two specks from there. They
   come down to their own size as the rest of it comes into the light.
 - **It comes**, on its belly as far as the mouth, and on its feet from there, faster than anyone runs (`comes`). No stare stops
   it. Out of its reach, it is back in its hole once nobody sees it.
 - **It leaps, and all goes dark.** A bough breaks. They come round on the ground before the hole, hurt, with the wolf dead
-  beside them, run through on a broken stake. It lies there for good, and the tunnel is empty. The save keeps that (`wolfSlain`).
+  beside them, run through on a broken stake. It lies there for good, to one side of the way in and never across it, and the tunnel is empty. The save keeps that (`wolfSlain`).
 
 **Nothing else leads on.** `tunnelOut` in `world/WorldLayout.ts` stands it in the last room of the swamp on the way on, where
 that comes out on open land, or as near to it as it can. `onlyWay` then walls off every other way over that line, right across the

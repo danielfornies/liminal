@@ -2,6 +2,45 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, the floor plans
+
+The rooms and what comes into them apply to every place you have not seen yet, including in the dream you are in. The way the rooms are laid out applies to dreams begun from now on.
+
+- Every place now has its own idea of where you should be going. In the palace the doors stand in line. The furniture store has one path, and it goes past everything. The sewers have a main tunnel, and the rest have not.
+- The night fair goes round. If you have seen the same stall twice, you are doing it properly.
+- The rooms have stopped all being square. The baths are round where they can be. The catacombs were dug by hand, and by somebody in a hurry.
+- There is more than one way out of the place you are in, and they are not all crossed alike. The snow takes over a corridor, then the next one. The hotel sends a trolley ahead. The gallery stops at its own doorstep.
+- The tiled dream does none of this. It begins along a straight line in somebody else's floor.
+- If you notice damp, or soot, or a little snow, and there is no reason for it, there is a reason for it two rooms from here.
+- In hell the paths have come apart a little. They still go where they went.
+- A few doorways could not be reached from the others. You would have been standing in one for some time. They can be reached now.
+
+## 30 December 2026, it has been through here
+
+The first part applies to dreams whose last shore you have not reached. The mould applies to places you have not seen yet, and to the ones you have.
+
+- In some of the darker dreams, the rooms past the last shore now have the sea in them. It has been through, and is on its way out. It is lower the further on you go, which we hope helps.
+- It got into the cheaper hotels, the schools, the metro, the car parks and the crypts. The better hotels have not said anything.
+- It does not come through a doorway unless the next room is as wet. It stands there. You can walk through it.
+- Some of what was lying about is now floating about. If something is drifting, so will you. You can always walk against it, or crouch, and it will lose interest.
+- There is green along the water, and a line higher up where the water was before.
+- The mould on the walls used to come in rings of pink and violet. It has been spoken to. It is black now, or blue-green, or brown, or white and spreading, like anybody's.
+
+## 30 December 2026, higher up
+
+This applies to every dream with a palace in it, including the one you are in.
+
+- The lion lies a metre higher. It used to look at you. Now it looks down at you.
+
+## 30 December 2026, it has been eating
+
+This applies to every dream, including the one you are in.
+
+- What lives at the end of the swamp is twice the size it was. It still fits. It has had to think about how.
+- Its eyes are green now. The other wolves have not been told.
+- It looks at you for much longer before it does anything. You may step back a little. You may not leave.
+- Afterwards it lies to one side of the hole, and no longer in front of it. If yours was in the way, it has been moved. It was not easy.
+
 ## 30 December 2026, the telephones
 
 This applies to every dream, including the one you are in.

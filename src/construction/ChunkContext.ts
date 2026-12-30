@@ -4,6 +4,7 @@ import { moodAirs } from '../design/moodAir';
 import { posturesOf } from '../design/moodBends';
 import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
+import { currentIn } from '../design/seaCurrents';
 import { standingHeight } from '../design/standingHeights';
 import { chunkStrangeness, frayingOf } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
@@ -885,7 +886,7 @@ export class ChunkContext {
      * stands beside it keeps the ground it stands on.
      */
     flatten(rect: Rect): void {
-        this.flatAreas.push(levelledAmong(rect, this.stoodAt));
+        this.flatAreas.push(levelledAmong(rect, this.stoodAt, this.info.record.shaped));
     }
 
     /**
@@ -1218,6 +1219,11 @@ export class ChunkContext {
             yaw: Math.atan2(-(ahead[2] - center[2]), ahead[0] - center[0]),
             kind,
         });
+    }
+
+    /** Whether the sea stands over a bed or a lounger in the room, so that whoever lay down on it would lie under water. */
+    private liesUnderWater({ posture, hips }: Seat): boolean {
+        return posture !== 'upright' && hips[1] < (this.info.record.drowned ?? Number.NEGATIVE_INFINITY);
     }
 
     /** Whether a figure cast sitting takes the seat whose middle is near `point`, in chunk coordinates. */
@@ -1857,6 +1863,7 @@ export class ChunkContext {
         const { elevation } = this.info;
         const terrain = this.terrain;
         const standingWater = standingWaterOf(terrain);
+        const current = currentIn(this.info);
         const swell = this.info.swell && offsetSwell(this.info.swell, origin);
         return {
             walls: chunkWallsOf(this),
@@ -1883,6 +1890,7 @@ export class ChunkContext {
             ...(this.info.seaLevel === undefined ? {} : { seaLevel: this.info.seaLevel }),
             ground: (position) => worldGroundHeight(terrain, position),
             ...(terrain.flood ? { mirrorLevel: elevation + terrain.flood.surface } : {}),
+            ...(current ? { current: { ...current, to: offsetPoint(current.to, origin) } } : {}),
             ...(standingWater ? { standingWater } : {}),
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
@@ -1904,7 +1912,7 @@ export class ChunkContext {
             ...(this.lair ? { lair: liftLair(this.lair, origin, elevation) } : {}),
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats
-                .filter((seat) => !this.taken.some((point) => takes(point, seat)))
+                .filter((seat) => !this.taken.some((point) => takes(point, seat)) && !this.liesUnderWater(seat))
                 .map((seat) => {
                     const height = elevation + this.liftOf(seat, [seat.hips[0], seat.hips[2]]);
                     return liftSeat(seat, this.strewn, origin, height);

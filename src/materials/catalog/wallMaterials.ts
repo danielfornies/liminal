@@ -3,6 +3,7 @@ import { carvedBandTexture, mosaicBandTexture, paintedBandTexture } from '../tex
 import { frescoTexture, rockPictureTexture } from '../textures/frescoTexture';
 import { glassRoomTexture } from '../textures/glassRoomTexture';
 import { graffitiTexture } from '../textures/graffitiTexture';
+import { algaeTexture, mouldTexture, scumTexture } from '../textures/mouldTexture';
 import { muralTexture } from '../textures/muralTexture';
 import { paperTexture } from '../textures/paperTexture';
 import { wallPaintTexture } from '../textures/wallPaintTexture';
@@ -65,6 +66,25 @@ export const wallMaterials = {
     muralHerons: flat(recipe(() => muralTexture(9612, 'herons'))),
     muralDivers: flat(recipe(() => muralTexture(9613, 'divers'))),
     muralMedallion: flat(recipe(() => muralTexture(9614, 'medallion'))),
+    /** Mould: black, green, brown with damp, and dry rot. */
+    mould: flat(
+        recipe(() => mouldTexture(9616)),
+        { film: true },
+    ),
+    /** Algae along the line water stands at, wet at its foot, and what is left of it where the water stood before. */
+    waterlineAlgae: flat(
+        recipe(() => algaeTexture(9617, 'living')),
+        { film: true, repeatMeters: [1.9, 0.95] },
+    ),
+    driedAlgae: flat(
+        recipe(() => algaeTexture(9620, 'dried')),
+        { film: true, repeatMeters: [1.9, 0.95] },
+    ),
+    /** Duckweed, blanket weed, wrack and froth, flat on the water. */
+    pondScum: flat(
+        recipe(() => scumTexture(9618)),
+        { film: true },
+    ),
     /** What a flood leaves on a wall, laid on it in patches (`layStain`): dried silt, silt still wet, and a crust of salt. */
     seaStain: { kind: 'standard', color: '#574c3c', roughness: 0.95, castShadow: false },
     seaStainWet: { kind: 'standard', color: '#453b2e', roughness: 0.2, castShadow: false },

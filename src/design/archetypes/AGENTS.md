@@ -25,9 +25,9 @@ world. Where another zone has the name, start with the zone: `spaColonnade`, `br
 `src/design/tests/archetypes.test.ts` checks it.
 
 The registry (`index.ts`) spreads each file's `…Archetypes` object into `archetypes`. It wraps every
-recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall raises
-its zone's order along its walls, and the room is dressed, has things left on its furniture and, on open
-land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
+recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall is cut to its
+zone's shape (`construction/elements/roomShape.ts`) and raises its zone's order along its walls, and the room is dressed, has things left on its furniture and, on open
+land, grows its grass and moss. A recipe never calls `shapeRoom`, `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
 `coverGround` itself. A hall of statues found turned gets its crowd instead of the dressing and what follows it
 (`src/design/AGENTS.md` § Statues turned away).
 **A new room of an old zone is spread last.** A room's stairs follow its place among its zone's rooms, so one put in
@@ -42,6 +42,7 @@ before others changes the stairs of all of them, in places already visited too.
 | `holdsOddities: false` | Its ways or pools often fill it, leaving no floor for anything strange, so no dead end ends in it. |
 | `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops, into }`, `into` the zones it may fall to, any if left out. |
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
+| `keepsSquare` | It has a door of its own in a wall no edge knows of, as a lock or the exit does, so its hall is left square. |
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `landsEnd` | How the land meets the sea by a room of the sea that belongs only there: down a `beach`, off a `cliff`, or off one behind a `bank`. |
@@ -818,7 +819,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   and the underworld are kin, so a dreamer who leans dark is led on from heaven down into hell.
   - Its rooms are the skyway's own, built again in its zone: the path above the storm (`fallenWalk`), the
     stair into the red sky (`fallenStair`), its foot on the land (`fallenFoot`) and the gate over the storm
-    (`fallenGate`), with no rainbow. Where a way meets a place it cannot open onto, the wall is a black cliff.
+    (`fallenGate`), with no rainbow. Its ways are the same ones broken (`brokenWay` in `elements/skyPaths.ts`): straight slabs
+    slewed to one side and the other, where heaven's sweep. Where a way meets a place it cannot open onto, the wall is a black cliff.
   - **The aurora is its only light.** No lamp burns there, and the light on the ways is the aurora's red
     (`Atmosphere.aurora`, the hemisphere of the zone). A storm is nearly always rolling in the cloud below, flashing through
     the sea of cloud, its thunder coming from under your feet. Balls of fire fall far off, only once somebody has walked
@@ -1317,8 +1319,8 @@ its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each r
 - **Hall of the lion** (`lionHall.ts`): a floor of black and white squares under a roof too dark to see, and raised in the
   middle of it Thorvaldsen's lion, half as large again as life (`recumbentLion` in `../scans.ts`), in marble as black as pitch under a
   polish (`marbleJet`), so nothing of it shows but what shines on it.
-  - The hall lies over nine chunks in a square, 48 m across, with the lion in the middle of the middle one, on a block that
-    stands straight on the floor. Where so many will not go, it lies over four or two, the lion where they meet, or over one.
+  - The hall lies over nine chunks in a square, 48 m across, with the lion in the middle of the middle one, on a block taller
+    than anyone, which stands straight on the floor. Where so many will not go, it lies over four or two, the lion where they meet, or over one.
   - Each chunk is told its place, and which way the lion looks, by its `variant` (`../greatHall.ts`). The lion looks at the door on
     the way in.
   - The lamps fade with the player's distance, so from the door of the greatest hall the floor runs off into the dark, and the lion
@@ -1713,6 +1715,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
     to all of them, or as few as will fit (`construction/elements/wallGallery.ts`). `context.climbsFailed` says how often that has happened.
   - A room that joins up the first time is left exactly as it is.
   - A room that sets something big down in its middle keeps it off the stairs, as the leviathan does (`offStairs`).
+  - A room whose own galleries leave no room for that one goes without them past `climbsBeforeGivingUp`, as the balcony
+    baths do.
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only

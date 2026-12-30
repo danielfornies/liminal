@@ -85,6 +85,12 @@ export const turnings = ['away', 'towards'] as const;
 export type Turning = (typeof turnings)[number];
 
 /**
+ * A place felt in a room though it lies further off than next door: `from` where, in which finish, how many rooms lie
+ * between (`steps`), and by which side of the room the way to it leads.
+ */
+export type Seep = { side: Side; from: ZoneId; finish?: number; steps: number };
+
+/**
  * Every decision that defines a chunk. Frozen into the save the first time the chunk is built.
  * `elevation` is the world height of its floor plane, in metres; chunks saved before levels existed
  * have none, and stand at 0.
@@ -106,10 +112,14 @@ export type Turning = (typeof turnings)[number];
  * `onward` is the side the way on to the exit leaves by, as the room was first built, where one was found.
  * `mingles` marks a room its neighbours leak into through its doorways (`design/minglings.ts`); a room built
  * before they did, or pinned by a plan, has none and stays as it was. `highWater` is the line the sea has left on its walls
- * (`design/highWater.ts`), and `flood` how deep dark water stands in it, in metres (`design/floods.ts`). `hold` is how
+ * (`design/highWater.ts`), `flood` how deep dark water stands in it, in metres (`design/floods.ts`), and `drowned` how high the sea has come to stand
+ * over its floor, in metres (`design/drowned.ts`). `hold` is how
  * firmly its mood has hold of it, from 0 to 1 (`design/moodHold.ts`); a room built before moods took hold has none, and
  * stays as it was. `ripens` marks a room nature turns by stages, each adding to the last (`design/overgrowth.ts`); one
- * built before it did, or laid by hand, has none and keeps what grew there.
+ * built before it did, or laid by hand, has none and keeps what grew there. `shaped` marks a hall cut to the shape of its
+ * place (`design/roomShapes.ts`); one built before halls were, or laid by hand, has none and stays square. `seeps` are the
+ * places further off than next door that are felt in it, and marks a room each neighbour comes into in a manner of its own
+ * (`design/thresholds.ts`); one built before they did has none, and they come into it all alike.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -130,8 +140,11 @@ export type ChunkRecord = {
     mingles?: true;
     highWater?: HighWater;
     flood?: number;
+    drowned?: number;
     hold?: number;
     ripens?: true;
+    shaped?: true;
+    seeps?: readonly Seep[];
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */

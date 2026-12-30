@@ -1,16 +1,20 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
+import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { addPool } from '../../construction/elements/pool';
 import { buildFloorPlan, layFloorPlan, openRooms, type PlanStyle } from '../../construction/floorPlan';
 import { addFlushLight } from '../../construction/props/grandProps';
 import { addSaunaStove, addTieredBenches } from '../../construction/props/saunaProps';
 import { addBench, addSpaStool } from '../../construction/props/spaProps';
-import { expandRect, rectCenter } from '../../shared/rect';
+import { boundsOf } from '../../shared/geometry';
+import { expandRect, rectCenter, rectContains } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { oppositeSide } from '../../types/world';
+import { oppositeSide, sides } from '../../types/world';
 
 import type { Archetype } from './archetype';
 import { addSaunaExtras, fitSauna, stoveSpot } from './bathRecipes';
 import {
     axisFrame,
+    type CellularRoom,
     cellularPlan,
     claimAgainstRoomWall,
     footprintOf,
@@ -21,6 +25,32 @@ import {
 import { saunaPlaceArchetypes } from './saunaPlaces';
 import { benchSteps } from './saunaSteps';
 
+/**
+ * Keeps a way a body wide through a cabin that one of the edge doors opens into, from there to its door onto the corridor:
+ * straight in, and then across.
+ */
+const keepThrough = (context: ChunkContext, { rect, doorway }: CellularRoom): void => {
+    if (!doorway) return;
+
+    const middle = (doorway.span[0] + doorway.span[1]) / 2;
+    const inner: Vec2 = doorway.axis === 'x' ? [middle, doorway.at] : [doorway.at, middle];
+    for (const side of sides) {
+        const span = openSpanOf(context.info.edges[side].shape);
+        if (!span) continue;
+
+        const [x, , z] = wallFacePoint(side, (span[0] + span[1]) / 2, 0);
+        const entry: Vec2 = [x, z];
+        if (!rectContains(rect, entry)) continue;
+
+        const turn: Vec2 = side === 'n' || side === 's' ? [entry[0], inner[1]] : [inner[0], entry[1]];
+        context.placement.reserveWay(expandRect(boundsOf([entry, turn]), throughHalf));
+        context.placement.reserveWay(expandRect(boundsOf([turn, inner]), throughHalf));
+    }
+};
+
+/** Half the width of the way kept through a cabin. */
+const throughHalf = 0.45;
+
 const saunaCabins: Archetype = {
     zone: 'sauna',
     label: 'Sauna cabins',
@@ -30,6 +60,7 @@ const saunaCabins: Archetype = {
         const { random, size } = context;
         const { rooms, frame } = cellularPlan(context, { corridorWidth: 2, roomLength: [3.2, 4.6] });
         for (const room of rooms) {
+            keepThrough(context, room);
             const back = oppositeSide[room.doorSide];
             const benchLength =
                 (back === 'n' || back === 's' ? room.rect.x1 - room.rect.x0 : room.rect.z1 - room.rect.z0) - 0.3;

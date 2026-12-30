@@ -25,7 +25,16 @@ import {
 import type { Node } from 'three/webgpu';
 import { channels } from '../../rendering/atmosphere/atmosphereBlend';
 import { windSpeedAt } from '../../rendering/weather/swing';
-import { armJoints, armReach, driveKinds, labourBeat, rodRatio, slamBeat, strungConfig } from '../../shared/drives';
+import {
+    armJoints,
+    armReach,
+    driveKinds,
+    floatConfig,
+    labourBeat,
+    rodRatio,
+    slamBeat,
+    strungConfig,
+} from '../../shared/drives';
 import type { DriveKind } from '../../types/machinery';
 import type { SharedUniforms } from '../sharedUniforms';
 import { airChannel } from './air';
@@ -210,6 +219,17 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                     .toVar();
                 moved.assign(first.xyz.add(turnedRound(offset, axis, angle)));
                 facing.assign(turnedRound(facing, axis, angle));
+            })
+            .ElseIf(is('float'), () => {
+                const { bobs, lift, tips, tilt, sway } = floatConfig;
+                const lean = phase.mul(Math.PI * 6).toVar();
+                const across = vec3(cos(lean), 0, sin(lean)).toVar();
+                const tipped = sin(angle.mul(tips).add(lean)).mul(tilt).toVar();
+                const turned = cos(angle).mul(sway).toVar();
+                const up = vec3(0, 1, 0);
+                const ride = vec3(0, sin(angle.mul(bobs)).mul(lift), 0).add(along.mul(sin(angle)));
+                moved.assign(first.xyz.add(turnedRound(turnedRound(offset, up, turned), across, tipped)).add(ride));
+                facing.assign(turnedRound(turnedRound(facing, up, turned), across, tipped));
             })
             .ElseIf(is('convey'), () => {
                 moved.addAssign(along.mul(turn));

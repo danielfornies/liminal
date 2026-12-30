@@ -21,6 +21,7 @@ import { buildLandBorder } from './elements/landBorders';
 import { drawLandFace } from './elements/landFace';
 import { drawOuterWalls } from './elements/outerWalls';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
+import { standSea } from './elements/standingSea';
 import { runWallMouldings } from './elements/wallOrders';
 import type { MeshBatcher } from './MeshBatcher';
 import { sweepRound } from './perimeter';
@@ -545,6 +546,7 @@ export const buildShell = (context: ChunkContext): void => {
     const { info, mesh, terrain } = context;
     if (info.waterline === undefined) {
         context.steadily(() => shapeShell(context));
+        if (info.record.drowned) standSea(context);
         return;
     }
     // A tunnel that dips takes its shell down with it, and only the water stands level.

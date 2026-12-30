@@ -73,7 +73,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   - a thing lying down takes `context.lyingOnGround`, which tips it along the slope;
   - a thing with a flat base, such as a bench, levels its floor first (`context.flatten`). What already stands
     beside a levelled patch keeps the ground under it (`levelledAmong` in `terrain.ts`), but nothing inside it
-    does, so level only free floor.
+    does, so level only free floor. The land comes down to it by a slope that is longer here and shorter there, so no
+    square shows in the hills; only rooms whose record is `shaped` have that.
 - **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
   however cluttered a room gets.
 - **Root what bends in the wind.** `mesh.rooted(root, height, draw)` draws a tree that leans and rocks as one of that
@@ -107,6 +108,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   (`elements/cables.ts`), with whatever hangs along it. It swings in the wind about its own ends, stirs in still air, and
   jolts with the beat it is given (`context.beatFelt` finds the one nearest). It costs no draw beyond the machines' own.
   The works' thick cables are a `hawser`, which moves only `strungConfig.hawserGive` as far (`shared/drives.ts`).
+- **What floats on standing water** is drawn inside a `float`: it bobs, tips, turns a little and strays along its `travel`
+  (`props/flotsam.ts`).
 - **Pour smoke and fire from a mouth** with `addSmoke` and `addFire` (`elements/plumes.ts`). Each fire that burns to a time
   of its own is a draw of its own, so keep to one or two a room.
 - **String cables from what a machine returns.** Props of the works return anchors, and `addCableWeb`
@@ -330,6 +333,11 @@ A zone without an order may set `form.trim` (`WallTrim`) for a plain skirting ro
 timber skirting with a picture rail and cornice at home, a low skirting in offices and stores, a shadow gap in
 the gallery and the club, a rubber base in schools, a kerb in car parks and arcades. Caves, the underworld,
 catacombs and every outdoor zone have none.
+
+**A hall is taken out of its square first** (`elements/roomShape.ts`), as `design/roomShapes.ts` asks: masses of its own wall stand in its
+corners and along its sides, floor to ceiling. It happens after the recipe and before the wall orders, only on free floor, and
+leaves 1.1 m of walk before each mass, so a recipe need not think of it. A room divided by walls of its own, one that works its
+own walls and a flooded one have none.
 
 A zone's `form.order` works its walls in an architectural order (`elements/wallOrders.ts`):
 
@@ -883,7 +891,8 @@ for an outermost frame, whether the dream has got at the prop (see `design/AGENT
 nature turns). Its pieces draw in the current frame, and those on a wall in a frame whose x runs along it,
 y up it and z out of its face:
 
-- mould rings: bands of colour laid flat over a wall, wavering alike (`addMouldRings`);
+- mould: patches cut from a sheet of four real kinds, laid over one another flat on a wall (`addMould` in `elements/mould.ts`,
+  which grows the algae of a waterline too);
 - cushions of lichen on any surface (`addLichen`), flowers of many kinds on one plant (`addHybridFlowers`)
   and crystal shards (`addCrystals`);
 - roots creeping up a wall (`addCreepingRoots`), a bough out of one (`addBoughFromWall`), roots heaving

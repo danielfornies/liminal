@@ -5,44 +5,61 @@ import type { Vec3 } from '../types/geometry';
 /**
  * The wolf in the tunnel. The swamp ends in a bank with one low hole through it (`archetypes/wolfTunnel.ts`), and in there,
  * in a dark nothing shows in, a wolf lies waiting. From a few steps off the hole is only dark. Whoever comes right up to it and
- * faces it, or has begun to creep in, sees two eyes catch fire in there, and hears it growl. It creeps nearer as the growl
- * swells, and then it comes for them on its belly. Nothing stops it and nobody outruns it. All goes dark, and they come round
+ * faces it, or has begun to creep in, sees two green eyes catch fire in there, and hears it growl. For a good while it only
+ * stares. Then it creeps nearer, and then it comes for them on its belly. Nothing stops it and nobody outruns it. All goes dark, and they come round
  * on the ground before the hole with the wolf lying dead beside them. Then the tunnel is the way on, and empty. Once in a
  * world. Played out by `world/LurkingWolf.ts`.
  */
 export const lurkingConfig = {
     /** What it is cut from: the blackest there is. */
     stone: 'basalt',
+    /** How many times as large as the wolves that stand in the wild it is. Down on its belly it still goes through its tunnel. */
+    size: 2,
     /**
      * Who looks in: from no further out of the mouth than `within` metres, no more than `aside` radians off its eyes, and with
      * nothing of the bank before them. Whoever is `near` it wakes it however they came. The bank overhangs, and stops whoever
      * walks up to it upright a little short of `within`.
      */
-    looksIn: { within: 2.65, aside: 0.55, near: 2.6 },
+    looksIn: { within: 2.65, aside: 0.55, near: 3.8 },
     /** How many metres nearer the mouth than the hollow it has made itself it lies, as deep as the dark hides it. */
-    nearer: 1.7,
-    /** How far its eyes lie before its middle and over the ground, in metres. */
-    eyes: { ahead: 0.75, up: 0.4 },
+    nearer: 0.5,
+    /** How far its eyes lie before its middle and over the ground, in metres, and what each part of them burns in. */
+    eyes: { ahead: 2, up: 0.36, colors: { heart: 0xa8ff3c, embers: 0x2be019, rim: 0x1c9a10 } },
     /**
-     * Seconds its eyes take to open, and how long it then only looks, creeping on by `creeps` metres a second. They catch fire
-     * as they open, `flares` times as bright as once it hunts, and die down to `burns` times by the share `settles` a second. Its growl
-     * swells all the while between the two efforts of `growls`. Whoever backs off `flees` metres from the mouth has it come at once.
+     * Seconds its eyes take to open, how long it then only `stares`, and how long it `stalks` after that, creeping on by
+     * `creeps` metres a second. They catch fire as they open, `flares` times as bright as once it hunts, and die down to `burns` times by the share `settles` a second. Its growl
+     * swells all the while between the two efforts of `growls`. A few startled steps back do not
+     * hurry it, but whoever makes off `flees` metres from the mouth has it come at once.
      */
-    wakes: { opens: 0.55, looks: 2.7, creeps: 0.3, flares: 16, burns: 7, settles: 1.6, growls: [0.55, 1], flees: 4 },
-    /** How far out of the mouth it is, in metres, as its eyes begin to shrink from the size they seem in the dark, and once they have. */
-    looms: [-2.2, -0.6],
+    wakes: {
+        opens: 0.55,
+        stares: 4.2,
+        stalks: 2.6,
+        creeps: 0.38,
+        flares: 5.5,
+        burns: 2.4,
+        settles: 1.2,
+        growls: [0.5, 1],
+        flees: 6,
+    },
+    /** How far out of the mouth its eyes are, in metres, as they begin to shrink from the size they seem in the dark, and once they have. */
+    looms: [-1.3, 0.2],
     /**
      * How fast it comes, in metres a second, on its belly under the bank and on its feet outside, faster than anyone runs;
      * how fast it gathers speed, a second; and how many metres out of the mouth it stands up, in how many seconds.
      */
-    comes: { crawling: 1.75, running: 3.7, gathers: 2.6, rises: { from: 0.7, seconds: 0.6 } },
+    comes: { crawling: 1.75, running: 3.7, gathers: 2.6, rises: { from: 1.7, seconds: 0.7 } },
     /** It leaps from this near, in metres. */
-    reach: 2,
+    reach: 3.4,
     /** It goes back into its hole, unseen, once they are `lost` metres from it, or it has got no nearer for `patience` seconds. */
-    lost: 19,
+    lost: 26,
     patience: 5,
-    /** Its body as it goes. */
-    body: { radius: 0.3, height: 0.7 },
+    /**
+     * Its body as it goes, and as it lies dead on its side, in metres: how far its breast and its haunch are from its middle,
+     * how thick it is round the line between them, and how high.
+     */
+    body: { radius: 0.45, height: 1.2 },
+    dead: { long: 1.5, radius: 0.85, high: 0.75 },
     /** Seconds the player lies in the dark once it has leapt before their eyes open, and how long they are hurt. */
     after: { dark: 3.4, hurts: 45 },
     /** How far in from either end of the tunnel its dark is whole, in metres, and how far over its roof it still reaches. */
@@ -92,8 +109,9 @@ export const looksIn = (lair: Lair, { eye, along }: Look): boolean => {
     return Math.abs(off * (1 - share)) < half * 0.9 && eye[1] + to[1] * share < mouth[1] + roof - 0.12;
 };
 
-/** How far its eyes loom larger and brighter than they are, `out` metres out of the mouth: 1 in the dark of the tunnel, 0 out of it. */
-export const loomingAt = (out: number): number => 1 - smoothstep(...lurkingConfig.looms, out);
+/** How far its eyes loom larger and brighter than they are, its middle `out` metres out of the mouth: 1 in the dark of the tunnel, 0 out of it. */
+export const loomingAt = (out: number): number =>
+    1 - smoothstep(...lurkingConfig.looms, out + lurkingConfig.eyes.ahead);
 
 /** How brightly its eyes burn `seconds` after it woke, where 1 is how they burn once it hunts: up from an ember in a flare, and down to a steady burn. */
 export const eyesKindled = (seconds: number): number => {

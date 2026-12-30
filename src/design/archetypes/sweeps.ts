@@ -146,7 +146,8 @@ export const mitredField = (points: readonly Vec2[], half: number, gauged = fals
             const toHere: Vec2 = [point[0] - to[0], point[1] - to[1]];
             const aside = Math.abs(dot(fromHere, across)) - half;
             const past = Math.max(-dot(fromHere, start), dot(toHere, end));
-            best = Math.min(best, gauged && past <= 0 ? aside : Math.max(aside, past));
+            // Two runs overlap by a hair where they meet, or a mitre lying just along the grid would be traced as a wall.
+            best = Math.min(best, gauged && past <= 0 ? aside : Math.max(aside, past - 1e-6));
         }
         return best;
     };

@@ -3,6 +3,7 @@ import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
 import { homecomings } from '../design/dreamerStatue';
 import { parseSteps, readStep } from '../design/dreamSteps';
+import { drownedMost } from '../design/drowned';
 import { floodConfig } from '../design/floods';
 import { hallwayConfig } from '../design/hallways';
 import { type DreamtStretch, hallwaysFrom, isJourneyEdition, type JourneyEdition } from '../design/journey';
@@ -49,6 +50,7 @@ import {
     type Dip,
     type EdgeShape,
     edgeKinds,
+    type Seep,
     type Side,
     sides,
     turnings,
@@ -252,6 +254,14 @@ const isChunkRecord = (value: unknown): value is ChunkRecord =>
     isArchetypeId(value.archetype) &&
     typeof value.variant === 'number';
 
+const isSeep = (value: unknown): value is Seep =>
+    isRecord(value) &&
+    sides.some((side) => side === value.side) &&
+    isZoneId(value.from) &&
+    (value.finish === undefined || typeof value.finish === 'number') &&
+    typeof value.steps === 'number' &&
+    value.steps > 0;
+
 const isTint = (value: unknown): value is MoodTint =>
     isRecord(value) && isMood(value.mood) && typeof value.share === 'number' && value.share > 0 && value.share <= 1;
 
@@ -272,8 +282,11 @@ const knownRecord = ({
     mingles,
     highWater,
     flood,
+    drowned,
     hold,
     ripens,
+    shaped,
+    seeps,
     ...record
 }: ChunkRecord): ChunkRecord => ({
     ...record,
@@ -289,8 +302,11 @@ const knownRecord = ({
     ...(mingles === true ? { mingles } : {}),
     ...(highWaters.some((known) => known === highWater) ? { highWater } : {}),
     ...(typeof flood === 'number' && flood > 0 && flood <= floodConfig.depth[1] ? { flood } : {}),
+    ...(typeof drowned === 'number' && drowned > 0 && drowned <= drownedMost ? { drowned } : {}),
     ...(typeof hold === 'number' && hold > 0 && hold <= 1 ? { hold } : {}),
     ...(ripens === true ? { ripens } : {}),
+    ...(shaped === true ? { shaped } : {}),
+    ...(Array.isArray(seeps) ? { seeps: seeps.filter(isSeep) } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

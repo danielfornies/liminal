@@ -1,3 +1,4 @@
+import { carriedBy } from '../design/seaCurrents';
 import { worldConfig } from '../design/worldConfig';
 import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPolygon } from '../shared/geometry';
 import { clamp } from '../shared/math';
@@ -375,6 +376,12 @@ export class WorldPhysics {
         return chunk?.seaLevel === undefined ? undefined : chunk.seaLevel - this.tide;
     }
 
+    /** How the water of a room carries whoever wades at a point, in metres a second; not at all where none drains out of it. */
+    currentAt(position: Vec2): Vec2 {
+        const current = this.chunks.chunkAt(position)?.current;
+        return current ? carriedBy(current, position) : [0, 0];
+    }
+
     /** The floor under a point for a body with feet at `feet` (see {@link chooseFloorRegion}), or the open ground. */
     floorAt(position: Vec2, feet?: number): FloorSample {
         const chunk = this.chunks.chunkAt(position);
@@ -384,6 +391,10 @@ export class WorldPhysics {
         if (region) {
             const height = regionHeight(region, position);
             if (region.surface !== undefined) return { height, water: true, surface: region.surface, sunk: true };
+
+            const standing = region.water ? undefined : chunk.landWater?.(position);
+            if (standing !== undefined && height < standing - seaConfig.splash)
+                return { height, water: true, surface: standing };
 
             const sea = this.seaOver(chunk);
             const floor =

@@ -1,12 +1,12 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFloorBreach, addWallBreach } from '../construction/elements/breach';
+import { addMould } from '../construction/elements/mould';
 import {
     addBodyInWall,
     addBoughFromWall,
     addCreepingRoots,
     addHybridFlowers,
-    addMouldRings,
     addRootHeave,
     bodyMiddle,
     drawRipened,
@@ -398,7 +398,7 @@ const roots = (context: ChunkContext, random: SeededRandom): boolean => {
     return true;
 };
 
-/** Mould spreading over a wall in rings of colour. */
+/** Mould spreading over a wall. */
 const mould = (context: ChunkContext, random: SeededRandom, spread: number): boolean => {
     const top = wallTop(context);
     const radius = Math.min(random.range(0.5, 1.5), (top - 0.3) / 2);
@@ -412,7 +412,7 @@ const mould = (context: ChunkContext, random: SeededRandom, spread: number): boo
     });
     if (!spot) return false;
 
-    context.withFrame(wallFrame(spot.side, spot.along), () => addMouldRings(context, [0, middle], radius, top, spread));
+    context.withFrame(wallFrame(spot.side, spot.along), () => addMould(context, [0, middle], radius, top, { spread }));
     return true;
 };
 

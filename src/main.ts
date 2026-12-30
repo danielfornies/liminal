@@ -6,6 +6,7 @@ import { isArchetypeId } from './design/archetypes';
 import { curatedWorld } from './design/curated';
 import { dreamerPresets } from './design/dreamer';
 import { parseSteps } from './design/dreamSteps';
+import { drownedMost } from './design/drowned';
 import { hotelStars } from './design/hotelStars';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
@@ -74,6 +75,10 @@ const overgrowthParameter = parameters.has('overgrowth')
 const holdParameter = parameters.has('hold')
     ? Math.min(1, Math.max(0, Number(parameters.get('hold')) || 0))
     : undefined;
+/** How high the sea stands in every room that would hold it, in metres, to look at it. */
+const drownedParameter = parameters.has('drowned')
+    ? Math.min(drownedMost, Math.max(0, Number(parameters.get('drowned')) || drownedMost))
+    : undefined;
 /** How near the great wave stands, from 0 to 1, to look at it. */
 const waveParameter = parameters.has('wave')
     ? Math.min(1, Math.max(0, Number(parameters.get('wave')) || 0))
@@ -137,6 +142,7 @@ export const openGame = (installOffer?: Event): void => {
                 hold: holdParameter,
                 turned: turnings.find((turning) => turning === parameters.get('turned')),
                 highWater: highWaters.find((mark) => mark === parameters.get('highWater')),
+                drowned: drownedParameter,
                 stars: hotelStars.find((stars) => String(stars) === parameters.get('stars')),
             },
             oddity: oddityIds.find((id) => id === oddityParameter),
