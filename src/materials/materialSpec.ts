@@ -64,6 +64,11 @@ export type StandardSpec = Common & {
      */
     puddles?: boolean;
     /**
+     * Water that stands in the ground's hollows whether it rains or not, as in a car park or a street at night: the
+     * share of the ground it covers, from 0 to 1. The rain's `puddles` spread out from the same hollows.
+     */
+    standingWater?: number;
+    /**
      * The scuffs, scratches and grime of years of use, from 0 (none) to 1, taken from a scan and laid over the
      * surface's own texture at the scan's real size, so the floor of a hall that has seen many feet looks it.
      */

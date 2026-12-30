@@ -171,3 +171,32 @@ describe('MeshBatcher flames', () => {
         expect(batcher.layoutTriangles).toBe(20);
     });
 });
+
+describe('MeshBatcher small round things', () => {
+    /** What `draw` draws and weighs at the finest detail, over what it does at detail 1. */
+    const finerBy = (draw: (batcher: MeshBatcher) => void) => {
+        const [plain, fine] = [1, 1.5].map((detail) => {
+            const batcher = new MeshBatcher([0, 0], detail);
+            draw(batcher);
+            return { drawn: batcher.triangleCount, weight: batcher.layoutTriangles };
+        });
+        return { drawn: fine.drawn / plain.drawn, weight: fine.weight / plain.weight };
+    };
+
+    test('get no finer sides than they ask for, and weigh the same at every detail', () => {
+        for (const draw of [
+            (batcher: MeshBatcher) => batcher.sphere('rubber', [0, 0, 0], 0.03, 8),
+            (batcher: MeshBatcher) => batcher.tube('rubber', [0, 0, 0], [0, 1, 0], 0.015, 8),
+            (batcher: MeshBatcher) => batcher.cylinder('rubber', [0, 0], 0.015, [0, 1], { segments: 8 }),
+        ]) {
+            const { drawn, weight } = finerBy(draw);
+            expect(drawn).toBe(1);
+            expect(weight).toBeGreaterThan(0.85);
+            expect(weight).toBeLessThan(1.15);
+        }
+    });
+
+    test('leave larger ones to grow rounder', () => {
+        expect(finerBy((batcher) => batcher.sphere('rubber', [0, 0, 0], 0.4, 8)).drawn).toBeGreaterThan(1.5);
+    });
+});

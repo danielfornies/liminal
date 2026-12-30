@@ -1,4 +1,5 @@
 import { type ScanId, scanIds } from '../../design/scans';
+import { servedUrl } from '../../shared/served';
 import type { Vec3 } from '../../types/geometry';
 import type { Bounds, Solid } from './sdf';
 import type { SculptedMesh } from './surfaceNets';
@@ -256,7 +257,7 @@ export const loadScans = async (read: (file: string) => Promise<ArrayBuffer>): P
 /** Loads the scans as the page or a worker serves them. */
 export const fetchScans = (): Promise<void> =>
     loadScans(async (file) => {
-        const response = await fetch(`${import.meta.env.BASE_URL}scans/${file}`);
+        const response = await fetch(servedUrl(`scans/${file}`));
         if (!response.ok) throw new Error(`Scan ${file} would not load: ${response.status}`);
         return response.arrayBuffer();
     });

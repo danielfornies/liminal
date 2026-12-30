@@ -3,7 +3,7 @@ import { boneStackTexture, loculiWallTexture } from '../textures/graveTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { caveRockTexture } from '../textures/rockTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { thicketTexture } from '../textures/wildTextures';
+import { clippedHedgeTexture } from '../textures/wildTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
@@ -56,7 +56,7 @@ const textures = {
         columns: 3,
         rows: 7,
         staggered: true,
-        swatches: swatches(['#8e8a7c', 4], ['#7e7b6e', 3], ['#9b9686', 2], ['#6a6a5c', 2]),
+        swatches: swatches(['#8e8a7c', 4], ['#7e7b6e', 3], ['#979283', 2], ['#757464', 2]),
         groutWidth: 0.06,
         bevelWidth: 0.1,
         grout: grout('#2a2a22', 0.95),
@@ -64,7 +64,7 @@ const textures = {
         brightnessJitter: 0.16,
         grime: 0.85,
     }),
-    yewHedge: recipe(() => thicketTexture({ seed: 9523, color: hex('#0f1a12'), tint: hex('#27381f') })),
+    yewHedge: recipe(() => clippedHedgeTexture({ seed: 9523, color: hex('#0f1a12'), tip: hex('#2f4426') })),
 };
 
 /** The catacombs' soft rock and bones, and the cemetery's graves and its ruined abbey. */
@@ -129,5 +129,10 @@ export const graveMaterials = {
     /** Ashlar of a ruined abbey, cold grey with moss in the courses. */
     abbeyStone: { kind: 'standard', textures: textures.abbeyStone, repeatMeters: [1.8, 1.2], normalScale: 1.3 },
     /** Yew hedge, black-green and clipped flat. */
-    yewHedge: { kind: 'standard', textures: textures.yewHedge, repeatMeters: [3, 3] },
+    yewHedge: {
+        kind: 'standard',
+        textures: textures.yewHedge,
+        patches: { cover: 0.35, meters: 1.1, amount: 0.35 },
+        repeatMeters: [1.6, 1.6],
+    },
 } as const satisfies Record<string, MaterialSpec>;

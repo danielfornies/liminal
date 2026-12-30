@@ -111,19 +111,29 @@ export const rainRings = Fn(
 );
 
 /**
- * Where water stands in the hollows of the ground at `position` (world x, z) as it rains, in x from 0 to 1, and
- * the damp margin round it in y. `soak` from 0 to 1 is how long it has rained: the puddles spread with it.
+ * How full of water the ground's hollows are, `cover` of it lying under them, as the height of {@link puddleAt}'s
+ * brim: the hollows' depth above which that share of the ground lies, taking it as spread normally.
+ */
+export const brimOf = (cover: number): number => {
+    const share = Math.min(0.95, Math.max(0.02, cover));
+    // The logistic curve, scaled, stands in for the inverse of the normal one.
+    return 0.5 + (0.145 * Math.log((1 - share) / share)) / 1.702;
+};
+
+/**
+ * Where water stands in the hollows of the ground at `position` (world x, z), in x from 0 to 1, and the damp margin
+ * round it in y. The lower the `brim`, the further the puddles spread.
  */
 const puddleAt = Fn(
-    ([position, soak]: [Node<'vec2'>, Node<'float'>]) => {
+    ([position, brim]: [Node<'vec2'>, Node<'float'>]) => {
         const hollow = wetNoise(position.mul(0.43).add(3.7))
-            .mul(0.62)
-            .add(wetNoise(position.mul(1.37).add(11.3)).mul(0.38))
+            .mul(0.58)
+            .add(wetNoise(position.mul(1.37).add(11.3)).mul(0.34))
+            .add(wetNoise(position.mul(5.3).add(7.9)).mul(0.08))
             .toVar();
-        const brim = float(0.74).sub(soak.mul(0.18)).toVar();
         return vec2(smoothstep(brim, brim.add(0.035), hollow), smoothstep(brim.sub(0.09), brim, hollow));
     },
-    { position: 'vec2', soak: 'float', return: 'vec2' },
+    { position: 'vec2', brim: 'float', return: 'vec2' },
 );
 
 /**
@@ -203,6 +213,8 @@ type DrySurface = {
     condensation: Node<'float'> | null;
     /** Whether water stands in the hollows of the ground as it rains. */
     puddles: boolean;
+    /** The brim of the water that stands in the ground's hollows without any rain (see {@link brimOf}), if any does. */
+    standingBrim: Node<'float'> | null;
 };
 
 /** What water does to a surface: see {@link wetnessOn}. */
@@ -311,6 +323,19 @@ const gatherRainDrops = (
     });
 };
 
+/** How much darker the ground is under the water that stands on it. */
+export const standingWaterShade = 0.45;
+
+/** Water standing in the hollows of the ground whether it rains or not, and the damp margin round it. */
+const gatherStandingWater = (surface: DrySurface, brim: Node<'float'>, gathered: Gathered): void => {
+    const level = smoothstep(0.95, 0.99, surface.surfaceNormal.y);
+    const puddle = puddleAt(surface.position.xz, brim).mul(level).toVar();
+    gathered.wet.assign(max(gathered.wet, puddle.x));
+    gathered.flooded.assign(max(gathered.flooded, puddle.x));
+    gathered.rainGloss.assign(puddle.x);
+    gathered.soaked.assign(max(puddle.x.mul(standingWaterShade), puddle.y.mul(0.22)));
+};
+
 /** Rain soaking what it reaches near the player, standing in puddles, ringing and running down. */
 const gatherRain = (shared: SharedUniforms, surface: DrySurface, frame: WetFrame, gathered: Gathered): void => {
     const { position, surfaceNormal, metalness, puddles } = surface;
@@ -329,7 +354,7 @@ const gatherRain = (shared: SharedUniforms, surface: DrySurface, frame: WetFrame
         // Water stands where the surface is already glossy and level, and in the hollows of the ground.
         const standing = smoothstep(0.08, 0.4, roughness).oneMinus().mul(facingUp).toVar();
         if (puddles) {
-            const puddle = puddleAt(position.xz, u_rainSoak)
+            const puddle = puddleAt(position.xz, float(0.74).sub(u_rainSoak.mul(0.18)))
                 .mul(smoothstep(0.95, 0.99, surfaceNormal.y))
                 .toVar();
             standing.assign(max(standing, puddle.x));
@@ -339,7 +364,7 @@ const gatherRain = (shared: SharedUniforms, surface: DrySurface, frame: WetFrame
         const film = soak.mul(mix(0.5, 0.85, facingUp)).toVar();
         roughness.assign(mix(roughness, min(roughness, 0.16), film));
         wet.assign(max(wet, standing.mul(soak)));
-        rainGloss.assign(max(film, standing.mul(soak)));
+        rainGloss.assign(max(rainGloss, max(film, standing.mul(soak))));
         flooded.assign(max(flooded, soak.mul(max(standing, facingUp.mul(0.4)))));
         soaked.assign(max(soaked, soak.mul(porous.add(standing.mul(0.12)))));
         gatherRainDrops(shared, frame, gathered, { falling, soak, standing, facingUp });
@@ -375,6 +400,7 @@ export const wetnessOn = (shared: SharedUniforms, surface: DrySurface): Wetness 
     if (condensation) {
         gatherCondensation(shared, condensation, frame, gathered);
     }
+    if (surface.standingBrim) gatherStandingWater(surface, surface.standingBrim, gathered);
     If(shared.u_rainSoak.greaterThan(0), () => {
         gatherRain(shared, surface, frame, gathered);
     });

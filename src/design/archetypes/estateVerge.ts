@@ -21,7 +21,7 @@ export const growWeeds = (context: ChunkContext, frame: AxisFrame, along: Vec2, 
         const spot = frame.point(random.range(...along), random.range(...across));
         if (!context.isClear(rectAround(spot, 0.1))) continue;
 
-        const kind = random.weighted({ straw: 5, blades: 2, oats: 4, weeds: 2 });
+        const kind = random.weighted({ straw: 3.4, blades: 1.2, oats: 6.5, weeds: 2.4 });
         if (kind === 'oats') addGrassTuft(context, random, spot, random.range(0.45, 0.95), 'dryTuft');
         else if (kind === 'weeds') addGrassTuft(context, random, spot, random.range(0.4, 0.85), 'grassTuft');
         else addBladeTuft(context, random, spot, random.range(0.35, 0.95), kind === 'straw');

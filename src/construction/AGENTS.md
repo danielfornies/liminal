@@ -122,7 +122,9 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   after, even in a room already visited. With `fine`, the smallest are drawn only where
   `mesh.showsFineParts` (from `geometryDetail` 1 up), so the low preset skips them. Inside, call
   `context.random`, never a `random` taken from the context before.
-- **Finish small parts cheaply.** A sphere or torus costs a hundred triangles or more however small it is.
+- **Finish small parts cheaply.** The batcher never gives a ball or turned piece under 5 cm in radius, or a bar under
+  2 cm, more sides than it asks for, and draws a wire with four (`sidesOf` in `MeshBatcher.ts`). They weigh in
+  `layoutTriangles` as if refined. A sphere or torus still costs fifty triangles or more.
   `elements/fixings.ts` draws studs, rivets, thin rings and bands for a fraction of that.
   Its `raisedFrame` lays stiles and rails on a plain face, for doors, panels and carved stone.
 - **Turn a wheel, bend a blade** with `elements/turnedParts.ts`, never out of boxes. `drawRim` turns a profile about any axis for
@@ -887,7 +889,8 @@ y up it and z out of its face:
 - roots creeping up a wall (`addCreepingRoots`), a bough out of one (`addBoughFromWall`), roots heaving
   through the floor (`addRootHeave`) and a body sunk into a wall (`addBodyInWall`).
 
-`drawTurned` works a turn into a natural thing. Wringing, swelling and doubling are the props' own decays.
+`drawTurned` works one turn into a natural thing, and `drawRipened` what it began with and what it has turned to since, each
+part from a seed of its own, so that none moves or goes as the rest grows. Wringing, swelling and doubling are the props' own decays.
 Blooming, lichen and crystal go through `MeshBatcher.rework`, which hands back what a drawing left, one part
 per material, in the frame's own coordinates. The turn spreads points over it for flowers, lichen or shards,
 and turns crystal whatever lies below a line part way up.

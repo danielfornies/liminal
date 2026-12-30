@@ -76,7 +76,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "0,-1": {
     "archetype": "house",
-    "fingerprint": "c5545e24db84b829",
+    "fingerprint": "e4e9f1ddc441b546",
     "lights": 6,
     "triangles": 28002,
     "variant": 0,
@@ -92,7 +92,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "0,-3": {
     "archetype": "hotelWing",
-    "fingerprint": "eb1f2b0e1960221b",
+    "fingerprint": "5c1daa7b45a97856",
     "lights": 15,
     "triangles": 41378,
     "variant": 0,

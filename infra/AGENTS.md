@@ -15,6 +15,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `../.github/workflows/windows.yml` | Opens a few places of the built game in Chrome on Windows and photographs them (`scripts/looks/look.ts`), on every push to any branch. No deploy waits for it |
 | `../.github/workflows/deploy.yml` | Runs `ship.sh` when the tests pass on `main`, or by hand |
 | `../.github/workflows/playthrough.yml` | Has the game play itself on one of GitHub's Macs, by hand, and keeps the report |
+| `../.github/workflows/stores.yml` | Makes the game for itch.io and the desktop version, and tries them out ([`../desktop/AGENTS.md`](../desktop/AGENTS.md)) |
 | `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
 | `../staticwebapp.config.json` | The `noindex` header on every file, a year's caching for `/assets/`, and the type `manifest.webmanifest` is served as |
 
@@ -26,6 +27,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 - **Deploy a commit, never the checkout.** `ship.sh` builds a fresh worktree of `origin/main`, so neither
   uncommitted work nor other sessions' half-finished edits reach the site. A lock in `.git/ship.lock`
   keeps two sessions from uploading at once.
+- **A change the site is not built from publishes nothing**: the docs, `desktop/`, `infra/`, `scripts/` and the workflows.
 - **The tests run on GitHub, not the laptop.** The repository is public, so its runners cost nothing, and
   `test.yml` runs every suite on every push. `ship.sh` waits for that run on the commit it deploys, or on
   the newest earlier commit that differs from it only in `CHANGELOG.md`, and stops if it failed.
@@ -60,6 +62,12 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   for playing offline.
 - **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the texture worker and the
   scans, one at a time and at low priority, while the player is still choosing.
+- **One build runs anywhere**: at the root of the site, in a folder of a store's, and on a desktop's disk. Its files are
+  named from the page (`base: './'` in `vite.config.ts`). Name a file under `public/` with `servedUrl` (`src/shared/served.ts`),
+  never by a path from the root.
+- **The build stays under 1,000 files**, the most itch.io takes. The photographs of the rooms, about a thousand, are kept
+  in `thumbnails/` and shipped as a pack for each page of the gallery (`src/ui/thumbnailPack.ts`). `scripts/stores/itch.ts`
+  counts them.
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
   upload. For the workflow, the token, the host name and the music key
   live in GitHub secrets (`AZURE_STATIC_WEB_APPS_TOKEN`, `AZURE_STATIC_WEB_APP_HOSTNAME`,

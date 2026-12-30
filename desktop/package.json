@@ -1,0 +1,23 @@
+{
+  "name": "wake-up-desktop",
+  "productName": "Wake Up",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A walk through endless empty places, from your bedroom to the way out.",
+  "author": "DAFO",
+  "type": "module",
+  "main": "build/main.js",
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "build": "vite build && vite build --mode preload",
+    "start": "pnpm build && electron .",
+    "package": "pnpm build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^24.9.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}

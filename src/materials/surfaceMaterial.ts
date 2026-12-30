@@ -67,7 +67,7 @@ import {
 } from 'three/webgpu';
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
 import { carriedPosition, shadowsAtRest } from '../rendering/weather/treeSway';
-import { windGustAt } from '../rendering/weather/wind';
+import { alongWind, windGustAt } from '../rendering/weather/wind';
 import type { Motion } from '../types/machinery';
 import type { StandardSpec } from './materialSpec';
 import { movedPosition } from './movedPosition';
@@ -89,7 +89,7 @@ import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, type SpotLight, storeyOf } from './nodes/spots';
 import { leftByTiredLamp } from './nodes/tiredLamp';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
-import { wetnessOn } from './nodes/wetness';
+import { brimOf, wetnessOn } from './nodes/wetness';
 import type { PaintTable } from './PaintTable';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -379,6 +379,7 @@ type SurfaceSettings = {
     patchEdge: number;
     patchMeters: number;
     patchRoughness: number;
+    standingBrim: number;
 };
 
 /**
@@ -417,6 +418,7 @@ const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
     patchEdge: patchEdgeOf(spec.patches?.cover ?? 0),
     patchMeters: spec.patches?.meters ?? 1,
     patchRoughness: spec.patches?.roughness ?? 0,
+    standingBrim: brimOf(spec.standingWater ?? 0),
 });
 
 /**
@@ -451,6 +453,7 @@ const programKeyOf = (spec: StandardSpec, motion: Motion, bySea: boolean): strin
         !!spec.outside,
         !!spec.afloat,
         !!spec.puddles,
+        !!spec.standingWater,
         !!spec.wear,
         !!spec.grime,
         !!spec.patches,
@@ -472,6 +475,7 @@ class Surface {
     private readonly reflection;
     private readonly mirror;
     private readonly caustics: Caustics | null;
+    private readonly standingBrim;
     private readonly wear;
     /** How much of it rust and grease have eaten. */
     readonly grime: Node<'float'> | null;
@@ -514,6 +518,7 @@ class Surface {
         this.condensation = condensation ? setting('condensation', 'float') : null;
         this.reflection = reflection ? setting('reflection', 'float') : null;
         this.mirror = spec.mirror ? setting('mirrorBlur', 'float') : null;
+        this.standingBrim = spec.standingWater ? setting('standingBrim', 'float') : null;
         this.wear = spec.wear ? setting('wear', 'float') : null;
         this.grime = spec.grime ? setting('grime', 'float') : null;
         this.patches = spec.patches
@@ -619,6 +624,7 @@ class Surface {
             metalness,
             condensation: this.condensation,
             puddles: !!spec.puddles,
+            standingBrim: this.standingBrim,
         });
         const snow =
             spec.snow === 'never'
@@ -760,8 +766,8 @@ const swaying = (
 const waving = (shared: SharedUniforms, reach: Node<'float'>): Node<'vec3'> => {
     const { u_time, u_weather } = shared;
     const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
-    const along = dot(at.xz, u_weather.xy).toVar();
-    const across = dot(at.xz, vec2(u_weather.y.negate(), u_weather.x)).toVar();
+    const lies = alongWind(shared, at.xz).toVar();
+    const [along, across] = [lies.x, lies.y];
     // The crests wander across the wind, so they never cross the field as ruled lines.
     const crest = sin(
         along

@@ -39,6 +39,8 @@ evenly in both ears (`heard` in `bedVoices`):
   world (`Somewhere` in `soundEvents.ts`), which holds still as the player turns and wanders slowly round;
 - what sounds once from somewhere (a telephone far off, a thud, a whisper, a breath, a knock) keeps its place in the
   world while it lasts, so turning the head towards it brings it in front (`PassingSounds`);
+- what shows the way on to someone keeping still (`design/sensing.ts`) is heard from that side through whatever hush there is,
+  on a bus of its own (`RecordedSounds.sign`, `knockOnce`), and nothing else calls from far off meanwhile (`spared`);
 - only what fills the air everywhere, the rain, the wind, the building's low drone and the clubs' beat, is
   spread around the head.
 
@@ -221,7 +223,8 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   stand. A press is silent but for its blows, each heard as its ram is seen to land (`context.addStriker`, `Blows`),
   with a low tone under it that is felt more than heard (`weight`). More presses are heard at once than other things
   (`strikingOfAKind`), so a hall of presses pounds from all sides.
-- **Swayed by the mood.** A telephone rings three times and falls quiet, as often as a set would play.
+- **No telephone in a room rings**, in a booth, on a table or in the street, since nobody can pick it up. One is only ever heard far
+  off, on another floor or a long way along the way on (`faint` in `design/sensing.ts`).
 - **Organs.** A carousel's organ takes up one tune at a time, never the same twice running, and rests for a
   long while after. More often than not it plays faintly and dulled, and then the music does not give way to
   it (`repertoire`).

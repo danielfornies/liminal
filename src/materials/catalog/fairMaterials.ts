@@ -124,14 +124,45 @@ export const fairMaterials = {
     /** A festoon bulb that has not lit in years. */
     deadBulb: plain('#b9ad91', 0.2),
     /** Hoarding boards, their paint chalked and flaking: red, and teal. */
-    fairBoards: { kind: 'standard', textures: textures.fairBoards, repeatMeters: [2.4, 2.4] },
-    fairBoardsTeal: { kind: 'standard', textures: textures.fairBoardsTeal, repeatMeters: [2.4, 2.4] },
+    fairBoards: {
+        kind: 'standard',
+        textures: textures.fairBoards,
+        patches: { cover: 0.13, meters: 0.55, amount: 0.72, color: '#463e34', roughness: 0.15 },
+        repeatMeters: [2.4, 2.4],
+    },
+    fairBoardsTeal: {
+        kind: 'standard',
+        textures: textures.fairBoardsTeal,
+        patches: { cover: 0.13, meters: 0.55, amount: 0.72, color: '#463e34', roughness: 0.15 },
+        repeatMeters: [2.4, 2.4],
+    },
     /** Corrugated tin sheeting, rusted from its seams. */
-    fairTin: { kind: 'standard', textures: textures.fairTin, repeatMeters: [2.4, 2.4], normalScale: 1.3 },
+    fairTin: {
+        kind: 'standard',
+        textures: textures.fairTin,
+        patches: { cover: 0.2, meters: 0.8, amount: 0.7, color: '#5e321c', roughness: 0.35 },
+        repeatMeters: [2.4, 2.4],
+        normalScale: 1.3,
+    },
     /** Tent canvas: cream, red and blue, stained and mildewed. */
-    fairCanvas: { kind: 'standard', textures: textures.fairCanvas, repeatMeters: [1.6, 1.6] },
-    fairCanvasRed: { kind: 'standard', textures: textures.fairCanvasRed, repeatMeters: [1.6, 1.6] },
-    fairCanvasBlue: { kind: 'standard', textures: textures.fairCanvasBlue, repeatMeters: [1.6, 1.6] },
+    fairCanvas: {
+        kind: 'standard',
+        textures: textures.fairCanvas,
+        patches: { cover: 0.12, meters: 0.6, amount: 0.5, color: '#39402f' },
+        repeatMeters: [1.6, 1.6],
+    },
+    fairCanvasRed: {
+        kind: 'standard',
+        textures: textures.fairCanvasRed,
+        patches: { cover: 0.12, meters: 0.6, amount: 0.45, color: '#2a2a20' },
+        repeatMeters: [1.6, 1.6],
+    },
+    fairCanvasBlue: {
+        kind: 'standard',
+        textures: textures.fairCanvasBlue,
+        patches: { cover: 0.12, meters: 0.6, amount: 0.45, color: '#252a22' },
+        repeatMeters: [1.6, 1.6],
+    },
     /** The black face of a ghost train, blistered. */
     fairLacquer: { kind: 'standard', textures: textures.fairLacquer, repeatMeters: [1.2, 1.2] },
     fairPlum: plain('#4a2a44', 0.6),

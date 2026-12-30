@@ -1,7 +1,8 @@
 import { pictureOf, stepLabel } from '../design/dreamSteps';
 import type { Dream, DreamStep } from '../design/presets';
-import { DreamGallery, thumbnail } from './DreamGallery';
+import { DreamGallery } from './DreamGallery';
 import { element } from './dom';
+import { thumbnail } from './thumbnails';
 
 /** A small button on a print in the strip, named for those who cannot see its sign. */
 const control = (text: string, label: string, act: () => void): HTMLButtonElement => {

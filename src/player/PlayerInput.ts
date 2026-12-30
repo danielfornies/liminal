@@ -1,4 +1,5 @@
 import type { Vec2 } from '../types/geometry';
+import { isPadded } from './pad';
 import { isTouched } from './touch';
 
 /** What the player is asking for this frame; axes run from -1 to 1. */
@@ -18,8 +19,8 @@ const crouchKey = 'KeyC';
 const stillThumb = { forward: 0, strafe: 0, running: false } as const satisfies Omit<MovementIntent, 'crouching'>;
 
 /**
- * The player's hands on the game: keys and a pointer-locked mouse on one element, or thumbs on its touch controls
- * (`ui/TouchControls.ts`), which hold the game without a pointer to lock.
+ * The player's hands on the game: keys and a pointer-locked mouse on one element, thumbs on its touch controls
+ * (`ui/TouchControls.ts`), or a gamepad (`ui/PadControls.ts`). The last two hold the game without a pointer to lock.
  */
 export class PlayerInput {
     private readonly pressed = new Set<string>();
@@ -27,8 +28,8 @@ export class PlayerInput {
     private readonly abort = new AbortController();
     /** Whether the player has asked to crouch, until they ask to stand. */
     private crouchWanted = false;
-    /** Whether thumbs hold the game. */
-    private inThumbs = false;
+    /** What holds the game, if no locked pointer does. */
+    private heldBy?: 'thumbs' | 'pad';
     private thumb: Omit<MovementIntent, 'crouching'> = stillThumb;
     /** Hears the player take hold of the game or let go of it. */
     onLockChange?: () => void;
@@ -52,43 +53,57 @@ export class PlayerInput {
         window.addEventListener('keyup', (event) => this.pressed.delete(event.code), { signal });
         window.addEventListener('blur', () => this.pressed.clear(), { signal });
         document.addEventListener('mousemove', (event) => this.onMouseMove(event), { signal });
-        document.addEventListener('pointerlockchange', () => this.onLockChange?.(), { signal });
+        document.addEventListener(
+            'pointerlockchange',
+            () => {
+                // A mouse has taken over from a pad.
+                if (document.pointerLockElement === this.element) this.heldBy = undefined;
+                this.onLockChange?.();
+            },
+            { signal },
+        );
     }
 
     /** Whether the player holds the game, and it goes on; let go of, it is paused. */
     get locked(): boolean {
-        return this.driver !== undefined || this.inThumbs || document.pointerLockElement === this.element;
+        return this.driver !== undefined || this.heldBy !== undefined || document.pointerLockElement === this.element;
     }
 
     /** Whether the player holds the game by its touch controls. */
     get heldByTouch(): boolean {
-        return this.inThumbs;
+        return this.heldBy === 'thumbs';
     }
 
-    /** Takes hold of the game, by touch where a finger asked for it or the browser has no pointer to lock. */
-    requestLock(): void {
-        if (this.driver || this.locked) return;
+    /** Whether the player holds the game by a gamepad alone, with no pointer locked. */
+    get heldByPad(): boolean {
+        return this.heldBy === 'pad';
+    }
 
-        if (!isTouched() && 'requestPointerLock' in this.element) {
+    /** Takes hold of the game, by touch where a finger asked for it or the browser has no pointer to lock, or by a pad. */
+    requestLock(): void {
+        const byPad = isPadded();
+        if (this.driver || (this.locked && (byPad || !this.heldByPad))) return;
+
+        if (!byPad && !isTouched() && 'requestPointerLock' in this.element) {
             void this.element.requestPointerLock();
             return;
         }
-        this.inThumbs = true;
+        this.heldBy = byPad ? 'pad' : 'thumbs';
         this.onLockChange?.();
     }
 
     /** Lets go of the game, which pauses it. */
     releaseLock(): void {
-        if (!this.inThumbs) {
+        if (!this.heldBy) {
             document.exitPointerLock?.();
             return;
         }
-        this.inThumbs = false;
+        this.heldBy = undefined;
         this.thumb = stillThumb;
         this.onLockChange?.();
     }
 
-    /** Has a thumb walk the body, until told otherwise; nothing asks it to stand. */
+    /** Has a thumb or a stick walk the body, until told otherwise; nothing asks it to stand. */
     steer(thumb: Omit<MovementIntent, 'crouching'> = stillThumb): void {
         this.thumb = thumb;
     }
@@ -133,6 +148,6 @@ export class PlayerInput {
     }
 
     private onMouseMove(event: MouseEvent): void {
-        if (this.locked && !this.inThumbs) this.turn([event.movementX, event.movementY]);
+        if (this.locked && !this.heldBy) this.turn([event.movementX, event.movementY]);
     }
 }

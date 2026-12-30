@@ -1,5 +1,6 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
+import { ballastTexture } from '../textures/ballastTexture';
 import { cornLeafTexture, cornStandSize, cornStandTexture } from '../textures/cornTextures';
 import {
     crazyPavingTexture,
@@ -8,6 +9,7 @@ import {
     planeBarkTexture,
     ribbedPavingTexture,
 } from '../textures/estateTextures';
+import { courseStoneTexture } from '../textures/grandTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { reedStandTexture } from '../textures/reedTextures';
 import { dryStoneTexture } from '../textures/rockTextures';
@@ -80,8 +82,15 @@ const textures = {
     gravel: laidAt([2, 2], (meters) =>
         photoGroundTexture({ seed: 73, color: hex('#7d776c'), meters, ground: 'gravel' }),
     ),
-    ballast: laidAt([5.5, 5.5], (meters) =>
-        photoGroundTexture({ seed: 8262, color: hex('#a59c90'), meters, ground: 'gravel' }),
+    ballast: recipe(() =>
+        ballastTexture({
+            seed: 8262,
+            tones: ['#a39c91', '#8d8880', '#b3aa9b', '#79756f', '#9a8d7c', '#c0b8aa'].map((each) => hex(each)),
+            rust: hex('#7d5b40'),
+        }),
+    ),
+    railwayStone: laidAt([2.4, 2], (meters) =>
+        courseStoneTexture({ seed: 8263, color: hex('#b39169'), courses: 5, meters }),
     ),
     sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72') })),
     panelConcrete: laidAt([3.2, 2.8], (meters) =>
@@ -168,7 +177,7 @@ const textures = {
         crazyPavingTexture({
             seed: 8257,
             color: hex('#8f8b82'),
-            stones: [hex('#6f6e6a'), hex('#83807a'), hex('#5d5e5e'), hex('#98938a'), hex('#77706a')],
+            stones: [hex('#6f6e6a'), hex('#83807a'), hex('#696966'), hex('#928d84'), hex('#77706a')],
             cells: 9,
         }),
     ),
@@ -328,7 +337,20 @@ export const outdoorMaterials = {
         litFromAbove: true,
     },
     /** The broken stone a railway lies on. */
-    ballast: { kind: 'standard', ...textures.ballast, footstep: 'gravel' },
+    ballast: {
+        kind: 'standard',
+        textures: textures.ballast,
+        repeatMeters: [2.3, 2.3],
+        patches: { cover: 0.16, meters: 1.6, amount: 0.3, color: '#4c3a2c' },
+        normalScale: 1.2,
+        footstep: 'gravel',
+    },
+    /** The stone a railway faces its banks with, black in streaks where the wet has come through. */
+    railwayStone: {
+        kind: 'standard',
+        ...textures.railwayStone,
+        patches: { cover: 0.2, meters: 1.3, amount: 0.45, color: '#3b3026' },
+    },
     /** A field of corn seen from too far off to tell one stalk from the next. */
     cornFar: plain('#4c4627', 1),
     /** The earth between the rows, trodden and crumbled. */
@@ -361,6 +383,7 @@ export const outdoorMaterials = {
     estatePaving: {
         kind: 'standard',
         textures: textures.estatePaving,
+        patches: { cover: 0.12, meters: 0.7, amount: 0.25, color: '#3b372f' },
         repeatMeters: [0.8, 0.8],
         normalScale: 0.8,
         footstep: 'concrete',
@@ -449,7 +472,12 @@ export const outdoorMaterials = {
     birchWall: { kind: 'standard', textures: textures.birchWall, repeatMeters: [1.4, 2.8] },
     rootBank: { kind: 'standard', ...textures.rootBank },
     /** Straw, for bales, ricks and scarecrows. */
-    hay: { kind: 'standard', textures: textures.hay, repeatMeters: [0.8, 0.8] },
+    hay: {
+        kind: 'standard',
+        textures: textures.hay,
+        patches: { cover: 0.2, meters: 0.4, amount: 0.4, color: '#6d5f3a' },
+        repeatMeters: [0.8, 0.8],
+    },
     /** Ploughed ground of an allotment or an orchard's rows. */
     plotSoil: { kind: 'standard', ...textures.plotSoil, footstep: 'grass' },
     cropGreen: { ...plain('#4c7a2e', 0.8), sway: 0.1 },

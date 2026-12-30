@@ -39,6 +39,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `weather/` | Wind, the weather laid over the air, storm clouds, lightning and its bolts, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
 | `Glimpse.ts` | The figure at the edge of sight |
+| `VigilChairs.ts` | The chairs that come to stand round a bed while somebody sleeps in it (`design/AGENTS.md` § Asleep in the dream), outside any chunk |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
 | `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the wolf's creeping, down on its belly or dead on its side, the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
 | `StatueEyes.ts` | The two points of light where the statue's eyes would be, and how brightly it is lit: by its place, and by each lamp near it as it burns now |
@@ -747,7 +748,9 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
 
 Wind blows from one slowly veering heading, turned by the weather's spell, in gust fronts that travel
 across the world (`weather/wind.ts`). The same function runs on the CPU, in the shaders and in the sound,
-and showers come and go with it:
+and showers come and go with it. For someone keeping still it comes round to blow along the way on (`weather/WindTurner.ts`,
+`design/AGENTS.md` § Keeping still). **It always turns about the player** (`WindPivot`): turned about the world's origin, gusts
+and the waves in the grass would race past anyone who had walked far from home.
 
 - **Particles** are one instanced quad mesh per kind, a box of them wrapped round the eye and carried by the
   wind. They are drawn only where the atmosphere map says their kind is in the air, lit by the light field
@@ -789,7 +792,8 @@ and showers come and go with it:
 - **Rain on the ground and on things** (`materials/nodes/wetness.ts`). Every surface the cover map
   leaves open to the sky gets wet as the rain falls, whatever its material, and dries slowly once it stops:
   - porous surfaces darken and everything takes a film of water, the street lamps glinting in it;
-  - the ground's hollows fill with puddles that spread the longer it rains (`puddles` on a material);
+  - the ground's hollows fill with puddles that spread the longer it rains (`puddles` on a material), outwards from
+    those that stand there in any weather (`standingWater`);
   - while it falls, whatever lies level, and the pools' water, rings with the drops landing on it;
   - drops run down walls, windows and the sides of things, more on the side the wind drives the rain at;
   - drops burst in tiny crowns where they land, on the ground and on cars, benches and walls alike

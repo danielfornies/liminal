@@ -1,3 +1,4 @@
+import { desktop } from '../shared/desktop';
 import { committed, settled } from '../shared/indexedDb';
 
 /** Where the worlds not being walked are kept, each under its key. */
@@ -8,6 +9,11 @@ export type ShelfDatabase = {
     save: (key: string) => Promise<string | undefined>;
     put: (key: string, card: unknown, save: string) => Promise<void>;
     delete: (key: string) => Promise<void>;
+    /**
+     * Whether the worlds travel between computers, as files a store copies. Then the shelf holds the world being walked
+     * too, and any of its worlds may have been walked further elsewhere than here.
+     */
+    travels: boolean;
 };
 
 const databaseName = 'wake-up-worlds';
@@ -36,8 +42,9 @@ const transact = async <Result>(
     }
 };
 
-/** The shelf on the player's own disk, in the browser's IndexedDB, which it gives a site without asking them. */
-export const shelfDatabase: ShelfDatabase = {
+/** The shelf in the browser's IndexedDB, on the player's own disk, which it gives a site without asking them. */
+const browserDatabase: ShelfDatabase = {
+    travels: false,
     cards: () => transact('readonly', ({ cards }) => cards.getAll()),
     save: (key) => transact('readonly', ({ saves }): IDBRequest<string | undefined> => saves.get(key)),
     put: async (key, card, save) => {
@@ -53,3 +60,6 @@ export const shelfDatabase: ShelfDatabase = {
         });
     },
 };
+
+/** Where this player's worlds are kept: in the browser, or in the desktop version as files. */
+export const shelfDatabase: ShelfDatabase = desktop ? { ...desktop.dreams, travels: true } : browserDatabase;

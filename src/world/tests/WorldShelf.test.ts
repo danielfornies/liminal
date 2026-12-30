@@ -23,6 +23,7 @@ const memoryDatabase = () => {
     const cards = new Map<string, unknown>();
     const saves = new Map<string, string>();
     const database: ShelfDatabase = {
+        travels: false,
         cards: async () => [...cards.values()],
         save: async (key) => saves.get(key),
         put: async (key, card, save) => {
@@ -38,6 +39,7 @@ const memoryDatabase = () => {
 };
 
 const brokenDatabase: ShelfDatabase = {
+    travels: false,
     cards: () => Promise.reject(new Error('broken')),
     save: () => Promise.reject(new Error('broken')),
     put: () => Promise.reject(new Error('broken')),
@@ -157,5 +159,55 @@ describe('WorldShelf', () => {
         if (world) await shelf.keepCopy(world);
         expect(loadSave(1).chunks).toEqual(walked(60, 100).chunks);
         expect((await shelf.list()).map(({ seed }) => seed)).toEqual([2, 1]);
+    });
+
+    describe('where worlds travel between computers', () => {
+        test('lays the world being walked on the shelf too, once it was walked', async () => {
+            const items = stubStorage();
+            const { database, saves } = memoryDatabase();
+            const shelf = new WorldShelf({ ...database, travels: true });
+            storeSave(1, emptySave());
+            await shelf.layDown(1, defaultDream);
+            expect(saves.size).toBe(0);
+            storeSave(1, walked(60, 100));
+            await shelf.layDown(1, defaultDream);
+            expect(saves.get(worldKey(1))).toBe(items.get(worldKey(1)));
+            expect((await shelf.lastLeft())?.walkedSeconds).toBe(60);
+        });
+
+        test('takes up a world where it was walked longest', async () => {
+            stubStorage();
+            const { database } = memoryDatabase();
+            const shelf = new WorldShelf({ ...database, travels: true });
+            storeSave(1, walked(90, 300));
+            await shelf.layDown(1, defaultDream);
+            storeSave(1, walked(60, 100));
+            expect(await shelf.list()).toMatchObject([{ seed: 1, walkedSeconds: 90 }]);
+            await shelf.bringOut(1, defaultDream);
+            expect(loadSave(1).playSeconds).toBe(90);
+
+            storeSave(1, walked(120, 400));
+            await shelf.bringOut(1, defaultDream);
+            expect(loadSave(1).playSeconds).toBe(120);
+        });
+
+        test('lets a copy read from a file take the place of a longer walk', async () => {
+            stubStorage();
+            const { database } = memoryDatabase();
+            const shelf = new WorldShelf({ ...database, travels: true });
+            storeSave(1, walked(90, 300));
+            await shelf.layDown(1, defaultDream);
+            await shelf.keepCopy({ seed: 1, ...walked(60, 100) });
+            await shelf.bringOut(1, defaultDream);
+            expect(loadSave(1).playSeconds).toBe(60);
+        });
+
+        test('goes on from this computer where the files cannot be read', async () => {
+            stubStorage();
+            const shelf = new WorldShelf({ ...brokenDatabase, travels: true });
+            storeSave(1, walked(60, 100));
+            expect(await shelf.bringOut(1, defaultDream)).toBe(true);
+            expect(loadSave(1).playSeconds).toBe(60);
+        });
     });
 });

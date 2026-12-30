@@ -8,12 +8,16 @@ import {
     addHybridFlowers,
     addMouldRings,
     addRootHeave,
+    bodyMiddle,
+    drawRipened,
     drawTurned,
+    type FirstTurn,
     type NaturalForm,
     type NatureTurn,
+    type StrangerTurn,
 } from '../construction/elements/overgrowth';
 import type { FigurePose } from '../construction/props/figures';
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import { typedEntries, typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import { expandRect, rectAround, rectOf, rectsOverlap } from '../shared/rect';
@@ -29,6 +33,9 @@ import { chunkStrangeness, frayingOf } from './strangeness';
  * with how far its wing has frayed and its mood's `strangeness` (see `moods.ts`), and more at the end of a
  * dead end. The further it has gone, the more of the room's trees, plants and logs have turned, the stranger
  * the ways they turn, and the more the growth has got into the walls and the floor.
+ *
+ * A room whose record `ripens` turns by stages: the same things turn first, whatever came at one overgrowth is there at
+ * any greater one, and more comes on top of it. In a room built before any did, each overgrowth is a throw of its own.
  */
 export const overgrowthConfig = {
     /** Added at the end of a dead end, however plausible its wing. */
@@ -85,6 +92,37 @@ export const overgrowthConfig = {
     allowance: 8_000,
     /** What a body grown in a trunk or a wall costs: as much as a statue, so only one comes, and early. */
     bodyCost: 7_000,
+    /** How a room that ripens does so. */
+    ripening: {
+        /**
+         * What a room may spend over what it would hold untouched, in place of `allowance`. Nothing starts to turn that
+         * would not fit in it fully ripe, so it is not overrun by the last to turn.
+         */
+        allowance: 9_900,
+        /** How much of it goes to things turning stranger, and how much is kept for the walls and the floor. */
+        stranger: 7_400,
+        kept: 1_000,
+        /** What each turn costs fully ripe, as a tree or as anything smaller. */
+        costs: {
+            blooming: { tree: 1_050, small: 480 },
+            lichen: { tree: 1_000, small: 700 },
+            wrung: { tree: 1_700, small: 950 },
+            tumorous: { tree: 2_700, small: 2_700 },
+            doubled: { tree: 1_600, small: 750 },
+            crystal: { tree: 1_300, small: 650 },
+            body: { tree: 7_400, small: 7_400 },
+        } satisfies Record<NatureTurn, { tree: number; small: number }>,
+        /** Above 1, more of what will turn does so early on, since a room can only pay for so few. */
+        soon: 1.6,
+        /** How thickly flowers or lichen grow on what goes on to turn stranger. */
+        thicknessBelow: 0.5,
+        /** How far a growth spreading over a wall has got as it comes, as a share of where it ends up. */
+        spreadFrom: 0.45,
+        /** How much likelier a piece is for each step of `from`, so the last to come into a room are its strangest. */
+        strangerLater: 2,
+        /** Odds that a room with walls for it comes to a body sunk in one: it costs so much that the room saves up for it. */
+        bodyInWallOdds: 0.6,
+    },
 } as const;
 
 /** How far nature has turned in the room `context` builds, from 0 (not at all) to 1. Never at home. */
@@ -99,11 +137,22 @@ export const overgrowthOf = (context: ChunkContext): number => {
     return clamp(fraying + (record.deadEnd ? overgrowthConfig.deadEnd : 0), 0, 1);
 };
 
+/** The turns a thing begins to ripen with. */
+const firstTurns = ['blooming', 'lichen'] as const satisfies readonly FirstTurn[];
+
+const isFirstTurn = (turn: NatureTurn): turn is FirstTurn => firstTurns.some((first) => first === turn);
+
 /** How many triangles nature's turning has added to each room so far (see `allowance`). */
 const spentIn = new WeakMap<ChunkContext, number>();
 
 /** What is left of a room's allowance. */
-const leftIn = (context: ChunkContext): number => overgrowthConfig.allowance - (spentIn.get(context) ?? 0);
+const leftIn = (context: ChunkContext): number =>
+    (context.info.record.ripens ? overgrowthConfig.ripening.allowance : overgrowthConfig.allowance) -
+    (spentIn.get(context) ?? 0);
+
+const spend = (context: ChunkContext, triangles: number): void => {
+    spentIn.set(context, (spentIn.get(context) ?? 0) + triangles);
+};
 
 /**
  * Draws `draw` and counts what it adds against the room's allowance. `draw` is handed `own`, to draw what
@@ -117,12 +166,25 @@ const spending = (context: ChunkContext, draw: (own: () => void) => void, own: (
         own();
         owned = context.mesh.triangleCount - before;
     });
-    spentIn.set(context, (spentIn.get(context) ?? 0) + context.mesh.triangleCount - start - owned);
+    spend(context, context.mesh.triangleCount - start - owned);
 };
+
+/** Seeded by where a thing stands in its room, so the room's own stream is left alone. */
+const streamAt = (context: ChunkContext, placement: PropPlacement): SeededRandom => {
+    const { worldSeed, coordinates } = context.info;
+    const [x, , z] = context.mesh.toChunk([placement.position[0], 0, placement.position[1]]);
+    return new SeededRandom(
+        hash(worldSeed, coordinates.x, coordinates.z, 'nature', Math.round(x * 100), Math.round(z * 100)),
+    );
+};
+
+/** How a room's mood leans the ways nature turns in it. */
+const leansOf = ({ info: { record } }: ChunkContext): Partial<Record<NatureTurn, number>> =>
+    record.mood ? overgrowthConfig.turnsByMood[record.mood] : overgrowthConfig.turnsUnmooded;
 
 /**
  * How the natural thing of `form` set down at `placement` has turned, if it has, and the stream whatever
- * the turn adds draws from. Seeded by where it stands, so the room's own stream is left alone.
+ * the turn adds draws from.
  */
 const turnAt = (
     context: ChunkContext,
@@ -132,22 +194,104 @@ const turnAt = (
     const amount = overgrowthOf(context);
     if (amount <= 0 || leftIn(context) <= 0) return undefined;
 
-    const { worldSeed, coordinates, record } = context.info;
-    const [x, , z] = context.mesh.toChunk([placement.position[0], 0, placement.position[1]]);
-    const random = new SeededRandom(
-        hash(worldSeed, coordinates.x, coordinates.z, 'nature', Math.round(x * 100), Math.round(z * 100)),
-    );
+    const random = streamAt(context, placement);
     if (!random.chance(overgrowthConfig.turnOdds[form] * amount)) return undefined;
 
-    const leans = record.mood ? overgrowthConfig.turnsByMood[record.mood] : overgrowthConfig.turnsUnmooded;
     const weights: Partial<Record<NatureTurn, number>> = {};
-    for (const [turn, weight] of typedEntries(leans))
+    for (const [turn, weight] of typedEntries(leansOf(context)))
         if (overgrowthConfig.turnsFrom[turn] <= amount && overgrowthConfig.turnForms[turn].some((f) => f === form))
             weights[turn] = weight;
     if (leftIn(context) < overgrowthConfig.bodyCost) weights.body = 0;
     if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) return undefined;
 
     return { turn: random.weighted(weights), random, amount };
+};
+
+/** What stranger turns have cost each room that ripens. */
+const spentOnStranger = new WeakMap<ChunkContext, number>();
+
+/**
+ * What a natural thing comes to as its room ripens: what it begins with, and from which overgrowth on it is what. Where the
+ * mood knows neither flowers nor lichen, it begins with nothing and goes straight to turning stranger.
+ */
+type Course = { first?: FirstTurn; from: number; stranger?: { turn: StrangerTurn; from: number }; seed: number };
+
+/**
+ * The course of the natural thing of `form` set down at `placement`, if it ever turns. It is the same however far the room
+ * has ripened, and pays for all it will come to at once, so a thing never makes way for one that turned later.
+ */
+const courseAt = (context: ChunkContext, placement: PropPlacement, form: NaturalForm): Course | undefined => {
+    const { ripening, turnOdds, turnsFrom, turnForms } = overgrowthConfig;
+    const random = streamAt(context, placement);
+    const roll = random.next() / turnOdds[form];
+    if (roll >= 1) return undefined;
+
+    const from = roll ** ripening.soon;
+    const firsts: Partial<Record<FirstTurn, number>> = {};
+    const all: Partial<Record<NatureTurn, number>> = {};
+    for (const [turn, weight] of typedEntries(leansOf(context))) {
+        if (!turnForms[turn].some((suited) => suited === form)) continue;
+
+        all[turn] = weight;
+        if (isFirstTurn(turn)) firsts[turn] = weight;
+    }
+    const last = random.weighted(all);
+    const begins = Object.keys(firsts).length > 0;
+    const first = isFirstTurn(last) ? last : begins ? random.weighted(firsts) : undefined;
+    const seed = random.integer(0, 1_000_000_000);
+
+    const costOf = (turn: NatureTurn) => ripening.costs[turn][form === 'tree' ? 'tree' : 'small'];
+    const left = leftIn(context) - ripening.kept;
+    const strangerSpent = spentOnStranger.get(context) ?? 0;
+    if (!isFirstTurn(last)) {
+        const cost = (first ? costOf(first) * ripening.thicknessBelow : 0) + costOf(last);
+        if (cost <= left && strangerSpent + costOf(last) <= ripening.stranger) {
+            spend(context, cost);
+            spentOnStranger.set(context, strangerSpent + costOf(last));
+            return { first, from, stranger: { turn: last, from: Math.max(from, turnsFrom[last]) }, seed };
+        }
+    }
+    if (!first || costOf(first) > left) return undefined;
+
+    spend(context, costOf(first));
+    return { first, from, seed };
+};
+
+/** Draws a natural thing of a room that ripens as far along its course as the room has got. What a room has brought apart itself stays so. */
+const addRipening = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { form, girth, draw }: { form: NaturalForm; girth: number; draw: () => void },
+): void => {
+    const amount = overgrowthOf(context);
+    const isApart = placement.decay !== undefined && placement.decay !== 'whole';
+    const course = amount > 0 && !isApart ? courseAt(context, placement, form) : undefined;
+    if (!course) {
+        context.withFrame(placement, draw);
+        return;
+    }
+    if (course.from > amount) {
+        context.withFrame({ ...placement, decay: 'whole' }, draw);
+        return;
+    }
+    const { first, stranger, seed } = course;
+    const ceiling = context.reachAbove(placement.elevation ?? 0);
+    context.withFrame({ ...placement, decay: 'whole' }, () =>
+        drawRipened(
+            context,
+            {
+                first,
+                stranger: stranger && stranger.from <= amount ? stranger.turn : undefined,
+                thickness: stranger ? overgrowthConfig.ripening.thicknessBelow : 1,
+                form,
+                amount,
+                seed,
+                girth,
+                ceiling,
+            },
+            draw,
+        ),
+    );
 };
 
 /**
@@ -161,6 +305,10 @@ export const addNatural = (
     draw: () => void,
     girth = 0.25,
 ): void => {
+    if (context.info.record.ripens) {
+        addRipening(context, placement, { form, girth, draw });
+        return;
+    }
     const turned = turnAt(context, placement, form);
     if (!turned) {
         context.withFrame(placement, draw);
@@ -184,12 +332,12 @@ const wallTop = (context: ChunkContext): number =>
 /**
  * A free stretch of edge wall, `half` either side of its middle and between `heights`, clear of any opening in
  * it, with `depth` of free floor in front of it. Takes the stretch, keeps the floor in front free, and says
- * where it is.
+ * where it is. What stands out from the wall and only `touches` it over some of those heights takes no more of it than that.
  */
 const takeWall = (
     context: ChunkContext,
     random: SeededRandom,
-    { half, heights, depth }: { half: number; heights: Vec2; depth: number },
+    { half, heights, touches = heights, depth }: { half: number; heights: Vec2; touches?: Vec2; depth: number },
 ): { side: Side; along: number } | undefined => {
     const { size } = context;
     const stretches = sides.flatMap((side) => {
@@ -214,7 +362,8 @@ const takeWall = (
         const front = rectOf(x0, z0, x1, z1);
         if (!context.isClear(front) || !context.placement.isFree(front, { borderMargin: 0 })) continue;
         if (context.raisedFloors.some((floor) => rectsOverlap(floor, front))) continue;
-        if (!context.mountOnWall(side, [along - half, along + half], heights)) continue;
+        const stretch: Vec2 = [along - half, along + half];
+        if (!context.isWallFree(side, stretch, heights) || !context.mountOnWall(side, stretch, touches)) continue;
 
         context.placement.reserve(front);
         return { side, along };
@@ -234,8 +383,8 @@ type Piece = {
     from: number;
     /** Relative odds in a given room; 0 where it cannot grow. */
     weight: (context: ChunkContext) => number;
-    /** Grows it in the room, drawing from `random`; false when it found no place. */
-    place: (context: ChunkContext, random: SeededRandom) => boolean;
+    /** Grows it in the room, drawing from `random`, `spread` of the way to its full size; false when it found no place. */
+    place: (context: ChunkContext, random: SeededRandom, spread: number) => boolean;
 };
 
 /** Roots grown up a wall from the floor, sinking into it and out again. */
@@ -250,7 +399,7 @@ const roots = (context: ChunkContext, random: SeededRandom): boolean => {
 };
 
 /** Mould spreading over a wall in rings of colour. */
-const mould = (context: ChunkContext, random: SeededRandom): boolean => {
+const mould = (context: ChunkContext, random: SeededRandom, spread: number): boolean => {
     const top = wallTop(context);
     const radius = Math.min(random.range(0.5, 1.5), (top - 0.3) / 2);
     if (radius < 0.4) return false;
@@ -263,7 +412,7 @@ const mould = (context: ChunkContext, random: SeededRandom): boolean => {
     });
     if (!spot) return false;
 
-    context.withFrame(wallFrame(spot.side, spot.along), () => addMouldRings(context, [0, middle], radius, top));
+    context.withFrame(wallFrame(spot.side, spot.along), () => addMouldRings(context, [0, middle], radius, top, spread));
     return true;
 };
 
@@ -273,15 +422,22 @@ const bough = (context: ChunkContext, random: SeededRandom): boolean => {
     const height = random.range(2.2, Math.min(2.8, top - 1.2));
     const reach = random.range(1.2, 2.4);
     const girth = random.range(0.14, 0.24);
-    const spot = takeWall(context, random, { half: 1.4, heights: [height - girth - 0.5, top], depth: reach + 0.6 });
+    const breach = girth * 1.3;
+    const broken = breach + 0.6;
+    const foot = height - girth - 0.5;
+    const spot = takeWall(context, random, {
+        half: 1.4,
+        heights: [foot, top],
+        touches: [foot, Math.min(top, height + broken)],
+        depth: reach + 0.6,
+    });
     if (!spot) return false;
 
     context.withFrame(wallFrame(spot.side, spot.along), () => addBoughFromWall(context, { height, reach, top, girth }));
-    const breach = girth * 1.3;
     addWallBreach(context, spot.side, spot.along, height, {
         radii: [breach, breach],
         sense: 'bursting',
-        reach: [breach + 0.5, breach + 0.6],
+        reach: [breach + 0.5, broken],
     });
     return true;
 };
@@ -303,18 +459,23 @@ const heave = (context: ChunkContext, random: SeededRandom): boolean => {
 };
 
 /** A body sunk into a wall to the shoulders, grown over, the mould round it ringing out over the wall. */
-const bodyInWall = (context: ChunkContext, random: SeededRandom): boolean => {
+const bodyInWall = (context: ChunkContext, random: SeededRandom, spread: number): boolean => {
     const top = wallTop(context);
     const rings = Math.min(random.range(1.1, 1.8), top - 1.3);
     if (rings < 0.9) return false;
 
-    const spot = takeWall(context, random, { half: rings * 1.2, heights: [0, top], depth: 0.9 });
+    const spot = takeWall(context, random, {
+        half: rings * 1.2,
+        heights: [0, top],
+        touches: [0, Math.min(top, bodyMiddle + rings * 1.5)],
+        depth: 0.9,
+    });
     if (!spot) return false;
 
     const pose = random.pick<FigurePose>(['armsOpen', 'standing', 'reaching', 'coveringEyes']);
     const material = random.pick(['lichenGrey', 'moss', 'plasterCast'] as const);
     context.withFrame(wallFrame(spot.side, spot.along), () => {
-        addBodyInWall(context, { pose, material, rings, top });
+        addBodyInWall(context, { pose, material, rings, top, spread });
         context.addBoxCollider({ x0: -0.4, z0: 0, x1: 0.4, z1: 0.35 });
     });
     return true;
@@ -358,6 +519,70 @@ const pieces = {
 
 type PieceId = keyof typeof pieces;
 
+/** Pieces that may come into a room more than once. */
+const comesAgain = (id: PieceId): boolean => id === 'roots' || id === 'mould';
+
+/** The odds of each piece but a body to come into a room that ripens at overgrowth `from`, after those already `grown`. */
+const weightsAt = (
+    context: ChunkContext,
+    from: number,
+    grown: readonly PieceId[],
+): Partial<Record<PieceId, number>> => {
+    const weights: Partial<Record<PieceId, number>> = {};
+    for (const id of typedKeys(pieces))
+        if (id !== 'bodyInWall' && pieces[id].from <= from && (comesAgain(id) || !grown.includes(id)))
+            weights[id] = pieces[id].weight(context) * (1 + pieces[id].from * overgrowthConfig.ripening.strangerLater);
+    return weights;
+};
+
+/**
+ * Lets nature into a room that ripens, one piece after another, each at an overgrowth of its own and from a stream of its
+ * own. So a room holds what it held at any lesser overgrowth, where it was, the mould spread further, and more besides.
+ */
+const ripenRoom = (context: ChunkContext, amount: number): PieceId[] => {
+    const { ripening, mostPieces, bodyCost } = overgrowthConfig;
+    const { worldSeed, coordinates, record } = context.info;
+    const streamOf = (...of: (string | number)[]) =>
+        new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'ripening', ...of));
+    const early = streamOf('early').next();
+    const comesAt = (index: number) => (index + 1 - early) / mostPieces;
+    const comesToBody = pieces.bodyInWall.weight(context) > 0 && streamOf('body').chance(ripening.bodyInWallOdds);
+    const bodyIndex = comesToBody
+        ? Array.from({ length: mostPieces }, (_, index) => index).find(
+              (index) => comesAt(index) >= pieces.bodyInWall.from,
+          )
+        : undefined;
+    const grown: PieceId[] = [];
+    for (let index = 0; index < mostPieces; index++) {
+        const from = comesAt(index);
+        if (from > amount) break;
+        // What a body will cost is saved for it until it has come.
+        if (index !== bodyIndex && leftIn(context) - (index < (bodyIndex ?? 0) ? bodyCost : 0) <= 0) continue;
+
+        const random = streamOf(index);
+        const spread = lerp(ripening.spreadFrom, 1, from < 1 ? (amount - from) / (1 - from) : 1);
+        const weights: Partial<Record<PieceId, number>> =
+            index === bodyIndex ? { bodyInWall: 1 } : weightsAt(context, from, grown);
+        context.withRandom(random, () => {
+            for (let attempt = 0; attempt < 3; attempt++) {
+                if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) return;
+
+                const id = random.weighted(weights);
+                let placed = false;
+                spending(context, () => {
+                    placed = pieces[id].place(context, random, spread);
+                });
+                if (placed) {
+                    grown.push(id);
+                    return;
+                }
+                weights[id] = 0;
+            }
+        });
+    }
+    return grown;
+};
+
 /**
  * Lets nature grow into a finished room as far as it has turned there: roots up the walls, mould ringing
  * over them, boughs burst out of them, roots heaving the floor, a body sunk in a wall; and in the open,
@@ -366,6 +591,7 @@ type PieceId = keyof typeof pieces;
 export const overgrowRoom = (context: ChunkContext): PieceId[] => {
     const amount = overgrowthOf(context);
     if (amount <= 0 || leftIn(context) <= 0) return [];
+    if (context.info.record.ripens) return ripenRoom(context, amount);
 
     const { worldSeed, coordinates, record } = context.info;
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'overgrowth'));
@@ -380,12 +606,11 @@ export const overgrowRoom = (context: ChunkContext): PieceId[] => {
             const id = random.weighted(weights);
             let placed = false;
             spending(context, () => {
-                placed = pieces[id].place(context, random);
+                placed = pieces[id].place(context, random, 1);
             });
             if (placed) grown.push(id);
             if (leftIn(context) <= 0) break;
-            // Roots and mould may come again; the rest come once.
-            if (id !== 'roots' && id !== 'mould') weights[id] = 0;
+            if (!comesAgain(id)) weights[id] = 0;
         }
     });
     return grown;

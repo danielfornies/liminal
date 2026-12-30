@@ -210,6 +210,9 @@ export const addCoatConveyor = (context: ChunkContext, placement: PropPlacement,
         context.addEmitter('washer', [0, 2, 0]);
     });
 
+/** How many times over a bundle weighs in its room when drawn at the finest detail. */
+const bundleHeavier = 1.084;
+
 /** A bundle of washing: a sheet gathered up by its four corners and knotted, `size` across, sagging as it lies. */
 const drawBundle = (context: ChunkContext, [x, y, z]: Vec3, size: number): void => {
     const { mesh, random } = context;
@@ -247,11 +250,8 @@ export const addSheetHill = (context: ChunkContext, at: Vec2, radius: number, he
             const turn = ((bundle + (ring % 2) / 2 + random.range(-0.2, 0.2)) / count) * Math.PI * 2;
             const away = out + random.range(-0.14, 0.14);
             const lift = height * (1 - out / radius) + 0.22 + random.range(-0.05, 0.1);
-            drawBundle(
-                context,
-                [at[0] + Math.cos(turn) * away, lift, at[1] + Math.sin(turn) * away],
-                random.range(0.74, 0.95),
-            );
+            const lies: Vec3 = [at[0] + Math.cos(turn) * away, lift, at[1] + Math.sin(turn) * away];
+            mesh.withoutRefinement(() => drawBundle(context, lies, random.range(0.74, 0.95)), 1, bundleHeavier);
         }
     }
     const mouth = height + 1.3;

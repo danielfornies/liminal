@@ -60,6 +60,17 @@ const sampleBoard = (
         Math.PI / 2,
     );
 
+/** Fades what `sample` holds `amount` of the way into `other`, in place. */
+const blendPhoto = (sample: PhotoTexel, other: PhotoTexel, amount: number): void => {
+    const towards = (from: number, to: number) => from + (to - from) * amount;
+    for (const channel of [0, 1, 2] as const) {
+        sample.color[channel] = towards(sample.color[channel], other.color[channel]);
+    }
+    for (const axis of [0, 1] as const) sample.tilt[axis] = towards(sample.tilt[axis], other.tilt[axis]);
+    sample.roughness = towards(sample.roughness, other.roughness);
+    sample.occlusion = towards(sample.occlusion, other.occlusion);
+};
+
 /** Solid wood, a tabletop or a cabinet's side, its grain running along `u`, or up `v` where it stands `upright`, as a door's does. */
 export const woodTexture = ({
     seed,
@@ -112,6 +123,9 @@ export const plankTexture = ({
     const fit = fittedTo(lengthMeters, grain);
     const pieces = length ? Math.max(1, Math.round(lengthMeters / length)) : 1;
     const pieceMeters = lengthMeters / pieces;
+    // A photograph much shorter than the board would show the same knot over and over along it.
+    const stretches = grain.meters < pieceMeters * 0.75 ? Math.round(pieceMeters / (grain.meters * 0.8)) : 1;
+    const next = photoTexel();
     return canvas
         .paint((texel, { u, v }) => {
             const board = Math.floor(v * boards);
@@ -120,7 +134,14 @@ export const plankTexture = ({
             const piece = (Math.floor(run) + pieces) % pieces;
             const isGap = local < gap / 2 || local > 1 - gap / 2;
             const isJoint = length !== undefined && (run - Math.floor(run)) * pieceMeters < 0.004;
-            sampleBoard(grain, sample, u * lengthMeters * fit, (local * widthMeters) / boards, seed, board, piece);
+            const [along, across] = [u * lengthMeters * fit, (local * widthMeters) / boards];
+            const way = (run - Math.floor(run)) * stretches;
+            const stretch = Math.floor(way);
+            const cutAt = (index: number, into: PhotoTexel) =>
+                sampleBoard(grain, into, along, across, seed, board, piece + (index % stretches) * pieces);
+            cutAt(stretch, sample);
+            const over = stretches > 1 ? smoothstep(0.6, 1, way - stretch) : 0;
+            if (over > 0) blendPhoto(sample, cutAt(stretch + 1, next), over);
             paintPhoto(texel, grain, sample, {
                 color,
                 roughness: 0.62,

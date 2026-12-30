@@ -108,7 +108,8 @@ export type Turning = (typeof turnings)[number];
  * before they did, or pinned by a plan, has none and stays as it was. `highWater` is the line the sea has left on its walls
  * (`design/highWater.ts`), and `flood` how deep dark water stands in it, in metres (`design/floods.ts`). `hold` is how
  * firmly its mood has hold of it, from 0 to 1 (`design/moodHold.ts`); a room built before moods took hold has none, and
- * stays as it was.
+ * stays as it was. `ripens` marks a room nature turns by stages, each adding to the last (`design/overgrowth.ts`); one
+ * built before it did, or laid by hand, has none and keeps what grew there.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -130,6 +131,7 @@ export type ChunkRecord = {
     highWater?: HighWater;
     flood?: number;
     hold?: number;
+    ripens?: true;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */
@@ -252,16 +254,17 @@ export type Stance = { position: Vec2; yaw: number };
 export type Spawn = Stance & { bed?: Bed };
 
 /**
- * How a seat holds whoever takes it: sitting up, as on a chair or a bench, or lying back, as on a lounger
- * with the eyes low and looking along the body.
+ * How a seat holds whoever takes it: sitting up, as on a chair or a bench, lying back, as on a lounger
+ * with the eyes low and looking along the body, or lying down in a bed, the head on its pillow.
  */
-export type SeatPosture = 'upright' | 'reclined';
+export type SeatPosture = 'upright' | 'reclined' | 'lying';
 
 /**
  * Somewhere to sit. `hips` is the middle of where one sits, on the seat; a bench or a sofa lets one sit
  * anywhere up to `span` metres either side of it, across the way it faces. `yaw` is the way the sitter
  * looks (0 looks down -z); a `backless` seat, such as a bench, may be sat on facing either way. `floor` is
- * the height of the floor it stands on, where one sits down from. `strewn` is where things were left lying on it.
+ * the height of the floor it stands on, where one sits down from. Of a bed, `hips` is the middle of its top and `span` half its
+ * width. `strewn` is where things were left lying on it.
  */
 export type Seat = {
     hips: Vec3;

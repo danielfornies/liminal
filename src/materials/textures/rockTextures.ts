@@ -124,9 +124,9 @@ export const flowstoneTexture = ({ seed, color, size = 512 }: TextureOptions) =>
             const ripple = 0.5 + 0.5 * Math.sin((v * 18 + warp) * Math.PI * 2);
             const band = noise.fractal(u, v, 2, 4, 6);
             const tint = mixRgb(
-                mixRgb(color, amber, smoothstep(0.4, 0.7, band)),
+                mixRgb(color, amber, smoothstep(0.35, 0.75, band) * 0.3),
                 rose,
-                smoothstep(0.62, 0.85, noise.sample(u, v, 5)),
+                smoothstep(0.55, 0.9, noise.fractal(u, v, 9, 3)) * 0.35,
             );
             writeRgb(texel.color, tint, 0.82 + ripple * 0.12 + band * 0.1);
             texel.relief = ripple * 0.6 + band * 0.3;
@@ -203,7 +203,7 @@ export const guanoTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
             const clot = smoothstep(0.5, 0.7, noise.sample(u, v, 36));
-            const crust = smoothstep(0.58, 0.78, noise.fractal(u, v, 4, 3));
+            const crust = smoothstep(0.58, 0.78, noise.fractal(u, v, 18, 3));
             const base = mixRgb(mixRgb(color, [0.04, 0.03, 0.025], clot * 0.7), [0.62, 0.6, 0.55], crust * 0.35);
             writeRgb(texel.color, base, 0.85 + (hashUnit(seed, x, y) - 0.5) * 0.2);
             texel.relief = clot * 0.5 + crust * 0.3 + noise.sample(u, v, 110) * 0.2;

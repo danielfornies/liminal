@@ -651,6 +651,39 @@ img {
     color: var(--paper-faint);
 }
 
+/* Whose work the dream is made of, to read rather than to choose from. */
+.title-screen .credits .grid {
+    display: block;
+    max-width: 62em;
+}
+
+.title-screen .credits section {
+    margin-bottom: 34px;
+    font: 15px / 1.7 var(--text);
+    letter-spacing: 0.02em;
+    color: var(--paper-faint);
+}
+
+.title-screen .credits h3 {
+    margin: 0;
+    font: 400 24px / 1.4 var(--sign);
+    letter-spacing: 0.04em;
+    color: var(--paper);
+}
+
+.title-screen .credits p {
+    margin: 2px 0 6px;
+}
+
+.title-screen .credits :is(.names, a, summary) {
+    color: var(--paper-dim);
+}
+
+.title-screen .credits pre {
+    font: 12px / 1.6 var(--text);
+    white-space: pre-wrap;
+}
+
 /* A question before a dream is lost for good. */
 .title-screen .gallery .question {
     display: flex;
@@ -703,10 +736,25 @@ img {
     color: inherit;
 }
 
-/* What keys do on a keyboard; the list for thumbs, and the music a keyboard has a key for, only where a finger points. */
-:root.touched .controls.by-key,
-:root:not(.touched) .title-screen .by-touch {
+/* What keys do on a keyboard; the lists for thumbs and for a gamepad, and the music a keyboard has a key for, only where those are used. */
+:root:is(.touched, .padded) .controls.by-key,
+:root.padded .controls.by-touch,
+:root:not(.touched, .padded) .title-screen .by-touch,
+:root:not(.padded) .controls.by-pad {
     display: none;
+}
+
+/* With no pointer to follow, what is chosen among small things has a line round it. */
+:root.padded .title-screen :is(.steps, .gallery, .settings, .dream) button:focus {
+    color: var(--paper);
+    outline: 1px solid var(--paper-dim);
+    outline-offset: 6px;
+}
+
+/* A gamepad's player has no use for the pointer, which would lie over the view. */
+:root.padded,
+:root.padded * {
+    cursor: none !important;
 }
 
 .title-screen .settings {

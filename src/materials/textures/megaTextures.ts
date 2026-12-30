@@ -126,14 +126,14 @@ export const peelingPaintTexture = ({
     ];
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
-            const flakes = noise.fractal(u, v, 4, 7);
-            const left = smoothstep(0.44, 0.5, flakes);
-            const rim = smoothstep(0.4, 0.46, flakes) * (1 - left);
+            const flakes = noise.fractal(u, v, 11, 6);
+            const left = smoothstep(0.3, 0.35, flakes);
+            const rim = smoothstep(0.27, 0.32, flakes) * (1 - left);
             const scale = noise.fractal(u, v, 26, 4);
             const pits = smoothstep(0.62, 0.8, noise.sample(u, v, 90));
             const runs = smoothstep(0.52, 0.76, noise.fractal(u, v, 40, 3)) * 0.65;
             const rust = mixRgb(old, fresh, smoothstep(0.3, 0.68, scale));
-            const coat = mixRgb(paint, mixRgb(old, fresh, 0.6), Math.max(runs, smoothstep(0.62, 0.45, flakes) * 0.55));
+            const coat = mixRgb(paint, mixRgb(old, fresh, 0.6), Math.max(runs, smoothstep(0.46, 0.31, flakes) * 0.5));
             writeRgb(
                 texel.color,
                 mixRgb(mixRgb(rust, primer, rim * 0.3), coat, left),

@@ -9,6 +9,8 @@ import { parseSteps } from './design/dreamSteps';
 import { hotelStars } from './design/hotelStars';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
+import { signKinds } from './design/sensing';
+import { sleepTrials } from './design/sleeping';
 import { uneaseKinds } from './design/unease';
 import { Game } from './Game';
 import { isHandheld, watchTouch } from './player/touch';
@@ -141,6 +143,8 @@ export const openGame = (installOffer?: Event): void => {
             flatLight: parameters.get('light') === 'flat',
             statue,
             home: homeMoments.find((moment) => moment === parameters.get('home')),
+            sleep: sleepTrials.find((trial) => trial === parameters.get('sleep')),
+            sign: signKinds.find((kind) => kind === parameters.get('sense')),
             unease:
                 uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),

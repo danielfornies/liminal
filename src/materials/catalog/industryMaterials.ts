@@ -93,10 +93,34 @@ export const industryMaterials = {
     worksBrick: { kind: 'standard', textures: textures.worksBrick, repeatMeters: [1, 1.2] },
     worksSheeting: { kind: 'standard', textures: textures.worksSheeting, repeatMeters: [1.8, 1.8], metalness: 0.25 },
     /** What cars, drums and torn plates still wear of their paint, the rust come through most of it. */
-    wreckTeal: { kind: 'standard', textures: textures.wreckTeal, repeatMeters: wreckMeters, metalness: 0.15 },
-    wreckOchre: { kind: 'standard', textures: textures.wreckOchre, repeatMeters: wreckMeters, metalness: 0.15 },
-    wreckBone: { kind: 'standard', textures: textures.wreckBone, repeatMeters: wreckMeters, metalness: 0.15 },
-    wreckOxblood: { kind: 'standard', textures: textures.wreckOxblood, repeatMeters: wreckMeters, metalness: 0.15 },
+    wreckTeal: {
+        kind: 'standard',
+        textures: textures.wreckTeal,
+        repeatMeters: wreckMeters,
+        metalness: 0.15,
+        grime: 0.5,
+    },
+    wreckOchre: {
+        kind: 'standard',
+        textures: textures.wreckOchre,
+        repeatMeters: wreckMeters,
+        metalness: 0.15,
+        grime: 0.5,
+    },
+    wreckBone: {
+        kind: 'standard',
+        textures: textures.wreckBone,
+        repeatMeters: wreckMeters,
+        metalness: 0.15,
+        grime: 0.5,
+    },
+    wreckOxblood: {
+        kind: 'standard',
+        textures: textures.wreckOxblood,
+        repeatMeters: wreckMeters,
+        metalness: 0.15,
+        grime: 0.45,
+    },
     /** Cast iron black with grease, and the same worn bright where it runs. */
     greasyIron: filthy('#1d1e1f', 0.42, 0.6, 0.45),
     /** Oil gone thick with dirt, and matt: any gloss gives back a pale sky at a low angle. */
@@ -110,7 +134,13 @@ export const industryMaterials = {
     /** What the machines still wear of their paint, in pieces too small in most rooms to be worth a draw of their own. */
     machineGreen: filthy('#3b4542', 0.74, 0.2, 0.56),
     /** What the robots were enamelled in, the grey of a hospital's machines, peeling off their great panels. */
-    robotEnamel: { kind: 'standard', textures: textures.robotEnamel, repeatMeters: wreckMeters, metalness: 0.15 },
+    robotEnamel: {
+        kind: 'standard',
+        textures: textures.robotEnamel,
+        repeatMeters: wreckMeters,
+        metalness: 0.15,
+        grime: 0.4,
+    },
     /** Warning stripes and rails, faded: too thin for the rust in them to show, so a plain paint (`paints.ts`). */
     hazardYellow: filthy('#6b5e38', 0.78, 0.1, 0.62),
     /** The red of the bands painted round a chimney, faded. */

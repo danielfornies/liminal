@@ -6,6 +6,7 @@ import { extrudeOutline } from '../elements/facadeSite';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
 import { plateOutline } from './estateStreetProps';
+import { addGrassTuft } from './groundCover';
 
 /** What stands along the railway through the estate on the hill, and nothing that ever runs on it. */
 
@@ -147,10 +148,12 @@ export const addCrossingCross = (context: ChunkContext, placement: PropPlacement
         for (const turn of [-1, 1]) {
             const pitch = turn * 0.46;
             const z = turn > 0 ? 0.062 : 0.05;
+            mesh.orientedBox('metalPaint', [0, 2.52, z - 0.018], [1.34, 0.21, 0.004], [0, 0, pitch]);
             mesh.orientedBox('plasticRed', [0, 2.52, z - 0.008], [1.34, 0.21, 0.016], [0, 0, pitch]);
             mesh.orientedBox('plasticWhite', [0, 2.52, z], [1.24, 0.115, 0.018], [0, 0, pitch]);
         }
-        mesh.box('metalDark', [-0.36, 1.62, 0.03], [0.36, 2.08, 0.042]);
+        mesh.box('metalPaint', [-0.36, 1.62, 0.028], [0.36, 2.08, 0.034]);
+        mesh.box('metalDark', [-0.36, 1.62, 0.034], [0.36, 2.08, 0.042], ['n']);
         mesh.box('plasticWhite', [-0.345, 1.635, 0.042], [0.345, 2.065, 0.046], ['n']);
         mesh.box('metalDark', [-0.29, 1.848, 0.046], [0.29, 1.854, 0.048], ['n']);
         context.addCircleCollider([0, 0], 0.08);
@@ -208,7 +211,7 @@ export const addTunnelMouth = (
     { across, deep, dark }: TunnelMouth,
 ): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
         const { half, springing, thick, crest, high, low } = mouth;
         const [left, right] = across;
         const steps = 12;
@@ -224,7 +227,7 @@ export const addTunnelMouth = (
         ];
         extrudeOutline(
             mesh,
-            'sandstone',
+            'railwayStone',
             [[left, 0], [-half, 0], ...arch, [half, 0], [right, 0], ...[...lip].reverse()],
             [-thick, 0],
         );
@@ -293,7 +296,16 @@ export const addTunnelMouth = (
                     ((high - low) * Math.max(0, Math.abs((x < 0 ? left : right) - x))) /
                         (Math.abs(x < 0 ? left : right) - crest),
             );
-            overhang(context, [x, lies, -thick - 0.35]);
+            // Whatever has seeded itself along the top of the wall.
+            for (let tuft = 0; tuft < 5; tuft++)
+                addGrassTuft(
+                    context,
+                    random,
+                    [x + random.range(-0.7, 0.7), -thick - random.range(0.1, 0.5)],
+                    random.range(0.6, 1.15),
+                    random.chance(0.65) ? 'dryTuft' : 'grassTuft',
+                    { raised: lies - 0.15 },
+                );
         }
         drawBore(mesh, [[-half, 0], ...arch, [half, 0]], dark);
         for (const [x0, x1] of [
@@ -304,21 +316,6 @@ export const addTunnelMouth = (
         hangGate(context, half);
     });
 
-/** Whatever has seeded itself on top of a wall at `at`, and hangs a little over it. */
-const overhang = (context: ChunkContext, [x, y, z]: Vec3): void => {
-    const { mesh, random } = context;
-    const wide = random.range(0.9, 1.6);
-    const leaves = random.pick(['foliageOlive', 'leaf', 'foliageDark'] as const);
-    mesh.ellipsoid(
-        leaves,
-        [x, y + wide * 0.35, z],
-        [wide, wide * random.range(0.6, 0.9), 0.6],
-        [0, 1, 0],
-        random.range(0, 3),
-        8,
-    );
-};
-
 /** The inside of a tunnel under `arch`, stone for its first stride and past that so dark that nothing of it shows, as far as `dark`. */
 const drawBore = (mesh: MeshBatcher, arch: readonly Vec2[], dark: number): void => {
     const lit = mouth.thick + 0.9;
@@ -327,7 +324,7 @@ const drawBore = (mesh: MeshBatcher, arch: readonly Vec2[], dark: number): void 
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const inward: Vec3 = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length, 0];
         for (const [material, near, far] of [
-            ['sandstone', mouth.thick, lit],
+            ['railwayStone', mouth.thick, lit],
             ['tunnelDark', lit, dark],
         ] as const)
             mesh.quad(

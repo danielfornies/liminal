@@ -5,6 +5,7 @@ import type { KeptSharpness } from './rendering/KeptSharpness';
 import type { OpeningWatch } from './rendering/OpeningWatch';
 import { keepPicture, type PictureSettings } from './rendering/picture';
 import { element } from './ui/dom';
+import { PadControls } from './ui/PadControls';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
 import { shelfDatabase } from './world/shelfDatabase';
 import { WorldShelf } from './world/WorldShelf';
@@ -87,6 +88,7 @@ export class Game {
                 },
             },
         });
+        new PadControls(() => this.app?.hands);
         const { lost, drawing } = opening;
         if (lost) {
             sharpness.fallBack();
@@ -111,7 +113,8 @@ export class Game {
     private async choose(trouble?: string): Promise<void> {
         const played = lastPlayedWorld();
         const card = played && worldOnCard(played.seed, played.dream);
-        const last: WorldOnCard | undefined = card?.walkedSeconds === undefined ? (await this.shelf.list())[0] : card;
+        const last: WorldOnCard | undefined =
+            (await this.shelf.lastLeft()) ?? (card?.walkedSeconds === undefined ? (await this.shelf.list())[0] : card);
         this.last = last;
         this.title.choose(last, last?.dream ?? played?.dream ?? defaultDream, trouble);
     }
@@ -156,6 +159,10 @@ export class Game {
                         if (!document.hidden) this.opening.reached(stage);
                     },
                     lostPicture: (reason) => this.lostPicture(reason),
+                    leftOff: () => {
+                        if (!this.settings.debugView && !this.settings.playthrough)
+                            void this.shelf.layDown(seed, dream);
+                    },
                     keepsUp: (sharpness, hasTimeToSpare) => this.sharpness.keepsUp(sharpness, hasTimeToSpare),
                 },
             );
