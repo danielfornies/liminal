@@ -1716,7 +1716,7 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
   - A room that joins up the first time is left exactly as it is.
   - A room that sets something big down in its middle keeps it off the stairs, as the leviathan does (`offStairs`).
   - A room whose own galleries leave no room for that one goes without them past `climbsBeforeGivingUp`, as the balcony
-    baths do.
+    baths and the ballroom gallery do.
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only

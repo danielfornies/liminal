@@ -281,6 +281,51 @@ const doglegs: Plan = ({ a, b }) => {
         : { odds: { wall: 0.6, wide: 0.15, door: 0.25 } };
 };
 
+/**
+ * Loops: corridors round one block of rooms after another, every one meeting the next at a crossing, so that whoever keeps
+ * turning the same way is back at the same door. The rooms within a block open on the corridor, and into one another.
+ */
+const loops: Plan = ({ seed, zone, a, b, axis }) => {
+    const block = 3;
+    const [across, along] = [hash(seed, 'loops', zone, axis), hash(seed, 'loops', zone, axis, 'along')];
+    const isCorridor = (chunk: ChunkCoordinates) => {
+        const { line, at } = onLine(chunk, axis);
+        return floorMod(line - (across % block), block) === 0 || floorMod(at - (along % block), block) === 0;
+    };
+    const corridors = [a, b].filter(isCorridor).length;
+    if (corridors === 2) return { odds: { wide: 1 }, width: 2.6, middle: size / 2 };
+
+    return { odds: corridors ? { door: 0.72, wall: 0.28 } : { door: 0.55, wall: 0.45 } };
+};
+
+/**
+ * A comb: one way across, and long aisles that run off it side by side and shut in, each as far as the next way across. To see the
+ * aisle beside this one is to go all the way back.
+ */
+const comb =
+    (teeth: number): Plan =>
+    ({ seed, zone, a, b, isAlong, axis }) => {
+        const phase = hash(seed, 'comb', zone, axis) % teeth;
+        const stepOf = (chunk: ChunkCoordinates) => floorMod(onLine(chunk, axis).at - phase, teeth);
+        if (!isAlong) return stepOf(a) === 0 ? { odds: { wide: 1 }, width: 3.4 } : { odds: { wall: 0.9, door: 0.1 } };
+
+        // The far end of an aisle meets the back of the next way across, by a door if by anything.
+        return Math.abs(stepOf(a) - stepOf(b)) === 1
+            ? { odds: { open: 0.6, wide: 0.4 }, width: 6, middle: size / 2 }
+            : { odds: { door: 0.75, wall: 0.25 } };
+    };
+
+/** A wheel: four broad spokes from the ride at the hub of a wing to a rim that goes all the way round, and hoardings in between. */
+const wheel: Plan = ({ seed, a, b }) => {
+    const heart = heartOf(seed, a);
+    const isSpoke = ({ x, z }: ChunkCoordinates) => x === heart.x || z === heart.z;
+    const [near, far] = [stepsFrom(heart, a), stepsFrom(heart, b)].sort((one, other) => one - other);
+    if (near !== far && isSpoke(a) && isSpoke(b)) return { odds: { open: 1 } };
+    if (near === far && far % 2 === 0) return { odds: { open: 0.4, wide: 0.6 }, width: 8 };
+
+    return { odds: { wall: 0.55, wide: 0.25, door: 0.2 } };
+};
+
 type Circulation = {
     plan: Plan;
     /** Whether it goes on from wing to wing where they lie level; otherwise a wing is as far as it goes. */
@@ -291,7 +336,8 @@ type Circulation = {
 
 /**
  * Each place's plan. A place without one has ways of its own already, as the metro, the streets and the caves do, or is
- * open country.
+ * open country. Where wings of a place are all one thing, as in a hotel, those go before its plan (`hotelRuns.ts`,
+ * `longAisles.ts`).
  */
 export const circulations = {
     spa: { plan: roundTheHeart, isThrown: true },
@@ -319,6 +365,10 @@ export const circulations = {
     nightFair: { plan: rounds },
     ghostPark: { plan: meander(5, { odds: { open: 0.75, wide: 0.25 } }, 0.35), runsOn: true },
     alley: { plan: doglegs, runsOn: true },
+    hotel: { plan: loops, runsOn: true, isThrown: true },
+    mainframe: { plan: comb(5), runsOn: true },
+    fairHall: { plan: wheel, isThrown: true },
+    megastructure: { plan: greatHalls(1, 4, { odds: { door: 0.62, wall: 0.38 }, width: 1.3 }), runsOn: true },
 } as const satisfies Partial<Record<ZoneId, Circulation>>;
 
 /** How far a plan keeps its lines running one way, in rooms. */

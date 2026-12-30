@@ -1386,11 +1386,17 @@ plan of its own, and the plan decides the edges between two of its rooms that li
 | `procession` | amber halls | Ways that narrow from room to room to a small door, and begin again |
 | `nave` | cathedral | One hall from end to end, with chapels off it |
 | `warren` | catacombs | Many small doors, none opposite another |
+| `loops` | hotel | Corridors round one block of rooms after another, so that one comes back to the same door |
+| `comb` | mainframe | One way across, and long aisles off it shut in side by side |
+| `wheel` | indoor fair | Four spokes from the ride at the hub to a rim all the way round |
+| `greatHalls`, four long and one across | megastructure | Immense halls that meet by a door barely wider than whoever goes through it |
 | `sieve` | tiled dream | Hardly a whole wall |
 
 - **A plan never walls anybody in.** Walls across the way on are still halved, and pockets still opened. Keep a new plan's rooms
   joined, and unlike every other plan: `tests/circulation.test.ts` compares them all.
 - **A stair keeps its freedom**: where two floors differ, the edge goes by the zone's own odds and places.
+- **A wing that is all one thing goes before the plan**: a hotel's runs of corridors and lobbies (`hotelRuns.ts`), and the
+  mainframe's long aisles (`longAisles.ts`).
 - A plan runs on from wing to wing only with `runsOn`. The rest, such as the metro, the streets and the caves, have ways of their own.
 
 **Nor are their halls one shape** (`roomShapes.ts`, built by `construction/elements/roomShape.ts`). Every hall is laid on the same

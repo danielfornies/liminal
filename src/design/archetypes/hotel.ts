@@ -20,6 +20,7 @@ import {
     roomCentre,
     spaces,
 } from '../../construction/floorPlan';
+import { climbsBeforeGivingUp } from '../../construction/joinedUp';
 import { addVendingMachine } from '../../construction/props/cityProps';
 import {
     addArmchair,
@@ -827,7 +828,8 @@ const ballroomGallery: Archetype = {
     build: (context) => {
         const { random } = context;
         const target = raisedOpeningWithin(context, [3.6, 5.4]);
-        if (!target) {
+        // Where no stair fits beside the gallery whatever is tried, the ballroom goes without it.
+        if (!target || context.climbsFailed > climbsBeforeGivingUp) {
             buildStairHall(context);
             return;
         }
