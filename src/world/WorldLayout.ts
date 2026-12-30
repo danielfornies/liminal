@@ -16,6 +16,7 @@ import { crossingAlong } from '../design/archetypes/recipes';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { churchFinishFor, churchRooms } from '../design/churchWings';
 import { fittingMiddle, wayBetween, widthFor } from '../design/circulation';
+import { cliffZone } from '../design/cliffs';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
 import { bayConfig, landsEndOf, wayDownBy } from '../design/coastBays';
 import {
@@ -2297,7 +2298,7 @@ export class WorldLayout {
     zoneOf(coordinates: ChunkCoordinates): ZoneId {
         const saved = this.save.chunks[chunkKey(coordinates)];
         if (saved) return saved.zone;
-        if (this.previewsSeafront && this.isSea(coordinates)) return 'sea';
+        if ((this.previewsSeafront || this.previewsCliff) && this.isSea(coordinates)) return 'sea';
         if (this.overrides.archetype) return archetypes[this.overrides.archetype].zone;
         if (this.overrides.zone) return this.overrides.zone;
 
@@ -2704,7 +2705,7 @@ export class WorldLayout {
                 const end = this.previewedEnd;
                 if (end === 'beach') this.laidCoast = previewCoast((from + to) / 2);
                 else this.laidCoast = previewCoast(isWound(end) ? undefined : guardOut(end), end);
-            } else if (this.previewsSeafront) this.laidCoast = previewSeafront();
+            } else if (this.previewsSeafront || this.previewsCliff) this.laidCoast = previewSeafront();
             else if (!archetype && zone === 'sea') this.laidCoast = previewCoast();
             else this.laidCoast = journey?.bays ? layCoast(this.seed, journey, journey.bays) : null;
         }
@@ -2715,6 +2716,12 @@ export class WorldLayout {
     private get previewsSeafront(): boolean {
         const { archetype } = this.overrides;
         return archetype !== undefined && archetypes[archetype].seafront === true;
+    }
+
+    /** Whether this world previews the convent's terraces, or a room of them, which stand at the top of its cliff. */
+    private get previewsCliff(): boolean {
+        const { archetype, zone } = this.overrides;
+        return (archetype ? archetypes[archetype].zone : zone) === cliffZone;
     }
 
     /**
@@ -3063,6 +3070,7 @@ export class WorldLayout {
     private seaLevelBy(chunk: ChunkCoordinates): number {
         const { coast, journey } = this;
         if (this.previewsSeafront) return -coastConfig.backshore;
+        if (this.previewsCliff) return -backshoreOf(this.previewedEnd);
         if (!coast || !journey?.bays) return 0;
         if (this.landForm) return seaLevelOf(this.landForm.bays);
 
@@ -3130,6 +3138,8 @@ export class WorldLayout {
     /** How the land meets the sea in a preview of one room: as that room asks. */
     private get previewedEnd(): LandsEnd {
         const { archetype } = this.overrides;
+        if (this.previewsCliff) return 'hanging';
+
         return (archetype && archetypes[archetype].landsEnd) ?? 'beach';
     }
 
@@ -3326,7 +3336,7 @@ export class WorldLayout {
 
         const ashore = seaA ? b : a;
         const zone = this.zoneOf(ashore);
-        const onBand = this.previewsSeafront || this.onBand(ashore);
+        const onBand = this.previewsSeafront || this.previewsCliff || this.onBand(ashore);
         if (!onBand || isSkyway(zone) || !this.isWayDown(ashore) || !this.crossing(a, b)) return { kind: 'wall' };
         if (isLand(zone)) return { kind: 'open' };
         // The room raises its own front there, all glass, with a door in it.
@@ -3342,6 +3352,9 @@ export class WorldLayout {
 
     /** The finish of a chunk of the sea: the shore of the place inland of it, or in a preview each in turn. */
     private shoreFinish(coordinates: ChunkCoordinates): number {
+        // The gardens on the cliff are the convent's, whatever lies behind it.
+        if (this.landsEndBy(coordinates) === 'hanging' && this.isSea(coordinates)) return finishOfShore('riviera');
+
         const inland = this.coast?.inlandOf(coordinates);
         if (inland) {
             const shore = shoreOf[this.zoneOf(inland)];
@@ -3957,7 +3970,8 @@ export class WorldLayout {
         if (overrides.archetype) {
             const zone = this.zoneOf(coordinates);
             const elevation = this.proceduralElevation(coordinates, zone);
-            if (zone === 'sea' && this.previewsSeafront) return this.seaChunk(coordinates, elevation);
+            if (zone === 'sea' && (this.previewsSeafront || this.previewsCliff))
+                return this.seaChunk(coordinates, elevation);
             const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
             const finish =
                 zone === 'sea'

@@ -1,4 +1,14 @@
-import { alongShore, cliffSoil, coastLand, landBehind, outAt, readCoast, spurSoil } from '../design/coastLand';
+import { conventShingle } from '../design/clifftops';
+import {
+    alongShore,
+    cliffSoil,
+    coastLand,
+    landBehind,
+    outAt,
+    readCoast,
+    spurSoil,
+    waterlineOf,
+} from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
 import { desertlandLift } from '../design/desertland';
 import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
@@ -237,6 +247,9 @@ const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): Materia
     if (at.out >= 0) return bedSoil(style, at);
     const { end, outward } = ground.coast;
     if (end === 'beach') return roadSoil(style, at);
+    // Behind the convent's cliff whatever lies there keeps its own ground, right up to the convent's.
+    const own = shape.soils?.[column + row * 3];
+    if (end === 'hanging' && at.out < -waterlineOf(0, 0, end) && own && own !== conventShingle) return undefined;
 
     return cliffSoil(style, { out: at.out, along: alongShore([x, z], outward), end });
 };

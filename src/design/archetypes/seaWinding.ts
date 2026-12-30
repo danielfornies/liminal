@@ -24,21 +24,20 @@ import { hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Clifftop, clifftops } from '../clifftops';
-import { betweenTurns, faceOf, legAcross, turnAlong, type WoundEnd } from '../windingWay';
+import { betweenTurns, faceOf, gardensAcross, legAcross, turnAlong, type WoundEnd } from '../windingWay';
 import type { Archetype } from './archetype';
 import { plantScrub, plantTerrace } from './cliffKit';
+import { cutSteps, isWithin, lineAcross, offTo, yawAt } from './faceLines';
 import { drawGuard, postsAlong, railAlong, raiseColonnade, stopAt, upright } from './seaCliff';
+import { layGardens } from './seaGardens';
 import { shoreOfRoom } from './seaGround';
-import { middleOfRun, middleRun, type Run, shoreLine } from './shoreLines';
+import { middleOfRun, middleRun, type Run } from './shoreLines';
 
 /**
  * The cliff with a way down it, high over the water. The ground has the shape of it already (`design/windingWay.ts`), and the
  * rock is sculpted over that (`construction/elements/carvedCliff.ts`). What a room of it lays here is all that people have
  * done to it, and all that has grown on it since.
  */
-
-/** Metres from one step of a stair to the next. */
-const tread = 0.4;
 
 /** Where the wall of rock over a leg stands, and where its rail does, in from its two edges. */
 const inset = { wall: 0.55, rail: 0.14 } as const;
@@ -54,22 +53,7 @@ type Laying = {
     stretches: readonly Stretch[];
 };
 
-/** The line that lies so far `across` the face from its brink, all along the shore. */
-const lineAcross = (context: ChunkContext, face: CliffFace, across: number): Run[] =>
-    shoreLine(context, across, (at) => face.onFace(at).across);
-
 const alongRun = (face: CliffFace, run: Run): number => face.onFace(middleOfRun(run)).along;
-
-/** The point that lies so far out to sea from `at`, and so far along the shore. */
-const offTo = (face: CliffFace, at: Vec2, out: number, along = 0): Vec2 => {
-    const [ox, oz] = lookOf(face, at);
-    return [at[0] + ox * out - oz * along, at[1] + oz * out + ox * along];
-};
-
-const yawAt = (face: CliffFace, at: Vec2): number => Math.atan2(...lookOf(face, at));
-
-const isWithin = ({ size }: ChunkContext, [x, z]: Vec2, by: number): boolean =>
-    x > by && z > by && x < size - by && z < size - by;
 
 /** Points every so often along a line across the face, in order along it, from one place along the shore to another. */
 const spotsAlong = (
@@ -134,7 +118,7 @@ const guardWay = (laying: Laying): void => {
     const { way } = face;
     const steep = (across: number, leg: number) =>
         lineAcross(context, face, across).filter((run) => dropTo(face, leg, alongRun(face, run)) > leastDrop);
-    for (const run of steep(-0.15, 0)) {
+    for (const run of steep(gardensAcross(way) - 0.15, 0)) {
         if (isKept) railAlong(context, run);
         else drawGuard[shore.guard](context, run);
         stopAt(context, run, 0.08);
@@ -167,68 +151,13 @@ const guardWay = (laying: Laying): void => {
 };
 
 /** The steps cut in every leg, none quite like the next, each worn down in the middle. */
-const cutSteps = (laying: Laying): void => {
-    const { context, face } = laying;
-    const { mesh, random } = context;
-    const { way } = face;
-    for (let leg = 0; leg < way.legs; leg++) {
-        const middle = legAcross(way, leg)[0] + lane.middle;
-        for (const { at, isPost } of postsAlong(context, lineAcross(context, face, middle), tread)) {
-            if (!isPost) continue;
-
-            const { along } = face.onFace(at);
-            const [before, after] = [-tread / 2, tread / 2].map((by) => face.legHeight(leg, along + by));
-            if (Math.abs(after - before) < 0.02) continue;
-
-            const falls = after < before ? 1 : -1;
-            const [ox, oz] = lookOf(face, at);
-            // As high as the ground is where the step begins, so that none of the ground stands out of it.
-            const top = Math.max(before, after) + 0.015;
-            const [low, high] = [-lane.half - 0.1, lane.half + 0.1];
-            const point = (across: number, by: number, up: number): Vec3 => [
-                at[0] + ox * across - oz * by * falls,
-                up,
-                at[1] + oz * across + ox * by * falls,
-            ];
-            const ends = [low, lerp(low, high, 0.3), lerp(low, high, 0.68), high];
-            const nose = ends.map((_, index) => tread / 2 + 0.03 + random.range(-0.035, 0.03) - (index % 3 ? 0.02 : 0));
-            const worn = ends.map((_, index) => (index % 3 ? -0.018 : 0) + random.range(-0.008, 0.008));
-            for (let part = 0; part < 3; part++) {
-                const [a, b] = [part, part + 1];
-                mesh.quad(
-                    'carvedStone',
-                    [
-                        point(ends[a], -tread / 2 - 0.05, top + worn[a]),
-                        point(ends[b], -tread / 2 - 0.05, top + worn[b]),
-                        point(ends[b], nose[b], top + worn[b]),
-                        point(ends[a], nose[a], top + worn[a]),
-                    ],
-                    [0, 1, 0],
-                );
-                // What the rain leaves lying in the angle of every step.
-                mesh.quad(
-                    'stepShade',
-                    [
-                        point(ends[a], -tread / 2 - 0.05, top + worn[a] + 0.006),
-                        point(ends[b], -tread / 2 - 0.05, top + worn[b] + 0.006),
-                        point(ends[b], -tread / 2 + 0.055 + worn[b], top + worn[b] + 0.004),
-                        point(ends[a], -tread / 2 + 0.055 + worn[a], top + worn[a] + 0.004),
-                    ],
-                    [0, 1, 0],
-                );
-                mesh.quad(
-                    'stepRiser',
-                    [
-                        point(ends[a], nose[a], top + worn[a]),
-                        point(ends[b], nose[b], top + worn[b]),
-                        point(ends[b], nose[b] - 0.03, top - 0.4),
-                        point(ends[a], nose[a] - 0.03, top - 0.4),
-                    ],
-                    [-oz * falls, 0.1, ox * falls],
-                );
-            }
-        }
-    }
+const cutLegs = ({ context, face }: Laying): void => {
+    for (let leg = 0; leg < face.way.legs; leg++)
+        cutSteps(context, face, {
+            middle: legAcross(face.way, leg)[0] + lane.middle,
+            half: lane.half + 0.1,
+            heightAt: (along) => face.legHeight(leg, along),
+        });
 };
 
 /** Poles from the rail over to the rock all along a run, and a roof of leaves on them that comes down with the stair. */
@@ -303,7 +232,7 @@ const drapeRock = (laying: Laying): void => {
     const { way } = face;
     for (let leg = 0; leg < way.legs; leg++) {
         const [inner] = legAcross(way, leg);
-        const from = leg ? legAcross(way, leg - 1)[1] : 0;
+        const from = leg ? legAcross(way, leg - 1)[1] : gardensAcross(way);
         for (const { at, isPost } of postsAlong(context, lineAcross(context, face, (from + inner) / 2), 2.3)) {
             const { along } = face.onFace(at);
             const drop = dropTo(face, leg, along);
@@ -459,7 +388,8 @@ const growOnRock = (laying: Laying): void => {
         const at: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
         const { along, across } = face.onFace(at);
         const leg = Array.from({ length: way.legs }, (_, each) => each).find(
-            (each) => across < legAcross(way, each)[0] && across > (each ? legAcross(way, each - 1)[1] : 0),
+            (each) =>
+                across < legAcross(way, each)[0] && across > (each ? legAcross(way, each - 1)[1] : gardensAcross(way)),
         );
         const isUnder = across > legAcross(way, way.legs - 1)[1] && across < whole - 0.5;
         if (leg === undefined && !isUnder) continue;
@@ -530,7 +460,8 @@ const keepClear = (context: ChunkContext, face: CliffFace): void => {
     const { size } = context;
     for (let x = 0.5; x < size; x++)
         for (let z = 0.5; z < size; z++)
-            if (face.onFace([x, z]).across > -0.6) context.placement.reserve(rectAround([x, z], 0.5));
+            if (face.onFace([x, z]).across > gardensAcross(face.way) - 0.6)
+                context.placement.reserve(rectAround([x, z], 0.5));
 };
 
 const layCliff = (context: ChunkContext): void => {
@@ -544,14 +475,15 @@ const layCliff = (context: ChunkContext): void => {
     const laying: Laying = { context, face, shore, isKept, rock, stretches: stretchesIn(context, face) };
     keepClear(context, face);
     guardWay(laying);
-    if (style !== 'ice') cutSteps(laying);
+    if (style !== 'ice') cutLegs(laying);
     if (isKept) for (const stretch of laying.stretches) if (stretch.over === 'green') roofStretch(laying, stretch);
     furnishTurns(laying);
     drapeRock(laying);
     growOnRock(laying);
     strewBoulders(laying);
     const brink = lineAcross(context, face, -0.15);
-    if (isKept) {
+    if (face.way.gardens) layGardens(context, face, face.way.gardens);
+    else if (isKept) {
         raiseColonnade(context, brink, (at) => dropTo(face, 0, face.onFace(at).along) < leastDrop);
         plantTerrace(context, 4, { cypress: 1, pine: 2, agave: 2, lemon: 3 });
         plantScrub(context, 10);
@@ -577,4 +509,7 @@ const windingCliff = cliffWith('winding', 'The path down the cliff');
 /** A stair one body wide cut back and forth down a sheer cliff, through the rock and under the vines, with nothing past its rope. */
 const carvedCliff = cliffWith('carved', 'The stair down the cliff');
 
-export const seaWindingArchetypes = { windingCliff, carvedCliff };
+/** The great house built down its cliff: gardens on ledges one under another, everything in them turned to the sea, and the stair. */
+const hangingGardens: Archetype = { ...cliffWith('hanging', 'The gardens over the sea'), isLedged: true };
+
+export const seaWindingArchetypes = { windingCliff, carvedCliff, hangingGardens };

@@ -3,11 +3,21 @@ import { clamp, lerp, smoothstep } from '../shared/math';
 import { hashUnit, valueNoise } from '../shared/random';
 import type { CoastGround } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
-import { type Clifftop, clifftops, isBanked, spurRock } from './clifftops';
+import { type Clifftop, clifftops, gardenWall, isBanked, spurRock } from './clifftops';
 import { roadCut } from './coastRoads';
 import { bedLift, type ShoreShares, sharesOf } from './seaFloors';
 import type { ShoreStyle } from './shores';
-import { cliffWays, faceOf, isOnWay, swayAt, type WoundEnd, windingDown } from './windingWay';
+import {
+    type CliffWay,
+    cliffWays,
+    faceOf,
+    gardensAcross,
+    isMasonry,
+    isOnWay,
+    swayAt,
+    type WoundEnd,
+    windingDown,
+} from './windingWay';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -121,7 +131,7 @@ export type Spur = { along: number; until: number };
 /**
  * How the land meets the sea: it runs down to the `beach`, or breaks off in a `cliff` that nobody gets down, or does so
  * behind a `bank` that hides all but a strip of the water, or in a cliff with a way down it (`windingWay.ts`): a path
- * that is `winding` down, or stairs `carved` in it.
+ * that is `winding` down, stairs `carved` in it, or the gardens of a great house `hanging` over them.
  */
 export type LandsEnd = 'beach' | 'cliff' | 'bank' | WoundEnd;
 
@@ -274,6 +284,8 @@ export const landBehind = (natural: number, { offshore, wild, level, end }: Coas
     const { bends, cliff } = coastConfig;
     const lies = lerp(level + backshoreOf(end), natural, wild);
     if (end === 'beach') return lies;
+    // Ledges of garden are level whatever the hill behind them does.
+    if (end === 'hanging') return lerp(lies, level + backshoreOf(end), smoothstep(0, bends / 2, offshore));
 
     const { least } = isWound(end) ? cliffWays[end] : cliff;
     // Low land comes up to a cliff's brink before the band's edge is far behind, or it would be no cliff.
@@ -361,7 +373,9 @@ export const cliffSoil = (
     if (isWound(end)) {
         const across = pastBrink(end, along, out);
         if (across > faceOf(cliffWays[end])) return undefined;
-        if (across <= 0) return top;
+        const { gardens }: CliffWay = cliffWays[end];
+        if (across <= gardensAcross(cliffWays[end]))
+            return gardens && across > 0 && isMasonry(gardens, along, across) ? gardenWall : top;
         return isOnWay(cliffWays[end], along, across) ? way : rock;
     }
     if (out > -coastConfig.beach - 0.4) return undefined;

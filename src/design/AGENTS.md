@@ -506,6 +506,11 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     out (`turnAlong`, `swayAt`), so no two runs are alike. **Never change either way's numbers**: they are the ground of worlds
     already walked. Add another. Beside a grand hotel its shore is the `riviera` (`shores.ts`): grass on top, warm grey rock,
     green water.
+  - **From edition 43 on it is the convent's** (`hanging` in `cliffWays`, `Gardens`): from the brink the cliff goes down in three
+    ledges of garden, 4.2 m one under another, with a flight of steps along every wall (`flightsBy`), and the carved stair goes on
+    from the last of them. **The convent stands there and nowhere else**: in the drift the ground behind such a cliff is its own,
+    whatever the walk holds there (`isConventGround`), and away from one its terraces are never dealt (`seasideThemes`). A preview
+    of any of its rooms lies at the top of the cliff too, so nobody ever sees it without the sea.
   - From the third on, the shore can be walked, and from edition 30 on (`encloses`) some of it shuts the walk in. The third
     is a **cove**: a short beach between two headlands with one way down, which is the way back up. The plan picks it where
     the walk meets the beach (`WorldLayout.wayDownTo`) and the save keeps it (`waysDown`).
@@ -530,7 +535,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - The first two bays come sooner and are shorter than the rest, so the first beach lies no further into the dream than it
     did. The headlands reach less far out (`reach`), so from above they have tips with open sea past them.
   - `?archetype=seaBank`, `?archetype=seaCliff` and `?archetype=windingCliff` with `?zone=sea` show each, and `?archetype=carvedCliff`
-    alone the stair on the riviera. `archetypes/seaCliff.ts` builds the first two, `archetypes/seaWinding.ts` the others. A spur stands only
+    or `?archetype=hangingGardens` alone the stair and the gardens on the riviera. `archetypes/seaCliff.ts` builds the first two, `archetypes/seaWinding.ts` the others. A spur stands only
     in a walk: `?dream=drift&seed=6&view=-40,-2152,-172,-4` looks at one.
 - **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
   from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.

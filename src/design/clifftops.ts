@@ -47,3 +47,9 @@ export const spurRock = (style: ShoreStyle): MaterialKey => {
 
 /** Whether the ground itself is banked up on a shore where the sea is only glimpsed, and no wall is built. */
 export const isBanked = (style: ShoreStyle): boolean => !('wall' in clifftops[style]);
+
+/** What the ledges of garden down a cliff are walled with. */
+export const gardenWall: MaterialKey = 'fieldStone';
+
+/** What the shore under the convent's cliff is of. */
+export const conventShingle: MaterialKey = 'seaShingle';

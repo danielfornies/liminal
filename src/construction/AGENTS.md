@@ -808,6 +808,9 @@ rooms along it raise the same rock at their border. It stands out over the stair
 does as it likes. `raiseCliff` answers with a way to find the rock level with any point, for what grows on it or hangs down it.
 The feet stay on the ground (`design/windingWay.ts`), never on the sculpted rock. Its houses are `props/cliffHouse.ts`.
 
+**Something that stands across a border** is built by `context.acrossRooms`: every room it reaches into calls it alike, the one it
+belongs to draws it, and each stops bodies by the part on its own floor.
+
 **Rock near a border is made from the edges alone**, never from the room, so the chunks either side raise the same
 rock and their meshes meet. `GroundInfo.corners` gives a chunk the edges beyond its corners for this. A room's own
 rock gives way before an open side, so keep its tunnels clear of there: thin rock breaks up into holes.

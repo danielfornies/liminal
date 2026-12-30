@@ -1,8 +1,10 @@
 import type { ArchetypeId } from '../design/archetypes';
+import { cliffZone } from '../design/cliffs';
 import { keepsItsGround } from '../design/hillEstate';
 import {
     bandRoomBeside,
     drawTheme,
+    isConventGround,
     journeyEditionOf,
     keepsLevels,
     laysClimates,
@@ -108,7 +110,7 @@ const presetOf = (seed: number): WorldPreset | undefined => {
 const leanedThemes = (seed: number, point: Point): Partial<Record<ZoneId, number>> | undefined => {
     const own = presetOf(seed)?.themes;
     const { cliffTerraces: bySea } = seasideThemes(seed, point);
-    return bySea ? { ...own, cliffTerraces: (own?.cliffTerraces ?? 1) * bySea } : own;
+    return bySea === undefined ? own : { ...own, cliffTerraces: (own?.cliffTerraces ?? 1) * bySea };
 };
 
 type Theme = { stretch: Stretch; zone: ZoneId };
@@ -151,7 +153,7 @@ const districtAt = (seed: number, point: Point): Theme & { depth: number } => {
                   new SeededRandom(hash(seed, 'district', district.cell.x, district.cell.z)),
               )
             : districtTheme(seed, district.cell, district.point);
-    return { ...theme, depth: district.depth };
+    return { ...theme, ...(isConventGround(seed, point) ? { zone: cliffZone } : {}), depth: district.depth };
 };
 
 /** A pocket of a related theme, if the small cell around the point holds one: as often as the world's preset says. */
@@ -246,7 +248,8 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     const { stretch, zone } = districtAt(seed, point);
     if (keepsItsGround(seed, coordinates, zone)) return zone;
 
-    const pocket = pocketAt(seed, point, stretch.pockets);
+    // Nothing of another kind is let into the convent's ground behind its cliff but what its own precinct holds.
+    const pocket = isConventGround(seed, point) ? undefined : pocketAt(seed, point, stretch.pockets);
     const own = fallen(seed, coordinates, pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone);
     return blockHeldAt(seed, coordinates, own, distance) ?? own;
 };

@@ -503,7 +503,7 @@ const lemonTerrace: Archetype = {
 };
 
 /** A roof of split cane on four dark posts over a deck, the light coming through it in stripes. */
-const raiseCaneRoof = (context: ChunkContext, { x0, z0, x1, z1 }: Rect, floor: number): void => {
+export const raiseCaneRoof = (context: ChunkContext, { x0, z0, x1, z1 }: Rect, floor: number): void => {
     const { mesh, random } = context;
     const top = floor + 2.5;
     for (const x of [x0, x1])
@@ -583,7 +583,7 @@ const caneDeck: Archetype = {
 };
 
 /** How much of the wall of the ruin still stands at a point along it, falling away to one end in steps like a broken tooth. */
-const raggedEdge =
+export const raggedEdge =
     (seed: number, high: number, low: number, long: number) =>
     (along: number): number => {
         const t = clamp(along / long, 0, 1);

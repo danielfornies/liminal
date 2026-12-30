@@ -11,7 +11,7 @@ import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
 import { slamBeat } from '../shared/drives';
-import { boundsOf, colliderBounds, distanceToSegment, pointInPolygon } from '../shared/geometry';
+import { boundsOf, colliderBounds, colliderWithin, distanceToSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import {
@@ -763,6 +763,30 @@ export class ChunkContext {
     }
 
     /**
+     * Builds something that stands across the border of two rooms or more. Each of them calls this alike, with a stream
+     * alike: the one that it is `isOwn` to draws the whole of it, and each stops bodies by as much of it as lies on its own floor.
+     */
+    acrossRooms({ isOwn, random }: { isOwn: boolean; random: SeededRandom }, draw: () => void): void {
+        const first = this.colliders.length;
+        const others = [
+            this.floorRegions,
+            this.fixtures,
+            this.spots,
+            this.doors,
+            this.surfaces,
+            this.seats,
+            this.rails,
+            this.emitters,
+            this.sights,
+            this.castBeams,
+        ].map((list) => ({ list, length: list.length }));
+        this.withRandom(random, () => (isOwn ? draw() : this.mesh.unseen(draw)));
+        if (!isOwn) for (const { list, length } of others) list.length = length;
+        const floor = { x0: 0, z0: 0, x1: this.size, z1: this.size };
+        this.colliders.push(...this.colliders.splice(first).flatMap((collider) => colliderWithin(collider, floor)));
+    }
+
+    /**
      * Builds what `draw` draws where it says, whatever long slope lifts the rest of the room (`ChunkInfo.swell`): the land
      * far below, a slide that runs straight through several rooms, the walls it shares with others.
      */
@@ -1108,9 +1132,14 @@ export class ChunkContext {
      * who is there unless it `showsBeyond` (see `Collider`).
      */
     addWallCollider(rect: Rect, showsBeyond = false): void {
+        const bounds = this.mesh.toChunkRect(rect);
+        const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0) * this.mesh.frameScale ** 2;
+        // Turned off the grid, it stops bodies at its own outline, as a box does.
+        const isTurned = (bounds.x1 - bounds.x0) * (bounds.z1 - bounds.z0) > area * 1.2 + 1e-6;
         this.colliders.push({
-            shape: 'box',
-            ...this.mesh.toChunkRect(rect),
+            ...(isTurned
+                ? { shape: 'polygon', points: rectCorners(rect).map((corner) => this.toChunkPoint(corner)) }
+                : { shape: 'box', ...bounds }),
             ...this.liftSpan({}),
             wall: true,
             ...(showsBeyond ? { showsBeyond } : {}),

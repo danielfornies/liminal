@@ -153,3 +153,30 @@ export const outsideOf = ([start, end]: Vec2, gaps: readonly Vec2[]): Vec2[] => 
     if (cursor < end) pieces.push([cursor, end]);
     return pieces.filter(([from, to]) => to - from > 0.05);
 };
+
+/** As much of a collider as stands on `floor`: the whole of it, a piece, or none. */
+export const colliderWithin = (collider: Collider, floor: Rect): Collider[] => {
+    if (collider.shape === 'circle') {
+        const [x, z] = collider.center;
+        return x >= floor.x0 && x <= floor.x1 && z >= floor.z0 && z <= floor.z1 ? [collider] : [];
+    }
+    if (collider.shape === 'segment') {
+        const { from, to } = collider;
+        const within = shareWithin(from, to, floor);
+        if (!within) return [];
+
+        const at = (share: number): Vec2 => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+        return [{ ...collider, from: at(within[0]), to: at(within[1]) }];
+    }
+    if (collider.shape === 'polygon') {
+        const points = clippedTo(collider.points, floor);
+        return points.length > 2 ? [{ ...collider, points }] : [];
+    }
+    const kept = {
+        x0: Math.max(collider.x0, floor.x0),
+        z0: Math.max(collider.z0, floor.z0),
+        x1: Math.min(collider.x1, floor.x1),
+        z1: Math.min(collider.z1, floor.z1),
+    };
+    return kept.x1 > kept.x0 && kept.z1 > kept.z0 ? [{ ...collider, ...kept }] : [];
+};

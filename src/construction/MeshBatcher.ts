@@ -363,7 +363,7 @@ const soundTriangles = ({ positions, normals, uvs, hangs, drives, covers }: Buck
 };
 
 export class MeshBatcher {
-    private readonly buckets = new Map<string, Bucket>();
+    private buckets = new Map<string, Bucket>();
     /** The corners drawn {@link steadily}, from the first of each run to the one after its last. */
     private readonly steady = new Map<Bucket, Vec2[]>();
     private frame: Matrix4 | null = null;
@@ -466,6 +466,17 @@ export class MeshBatcher {
             draw();
         } finally {
             this.unheld--;
+        }
+    }
+
+    /** Lets `draw` draw nothing at all, for whoever wants only what else it does. */
+    unseen(draw: () => void): void {
+        const own = this.buckets;
+        this.buckets = new Map();
+        try {
+            this.withoutHolding(draw);
+        } finally {
+            this.buckets = own;
         }
     }
 

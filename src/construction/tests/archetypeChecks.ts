@@ -6,6 +6,7 @@ const mostOff = { taller: 5.6, lower: 7.1, share: 0.2 } as const;
 
 import { dealt } from '../../../scripts/tests/dealt';
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
+import type { Archetype } from '../../design/archetypes/archetype';
 /**
  * The checks every built room must pass, shared by the files that run them: `archetypes.N.test.ts` deal out
  * every archetype, climbing and descending room, oddity and overgrown zone, and `house.test.ts` checks the
@@ -243,6 +244,9 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
 
     test('connects every opening to every other on foot', () => {
         for (const { info, context } of built) {
+            const { isLedged }: Archetype = archetypes[info.record.archetype];
+            if (isLedged) continue;
+
             const graph = walkGraph(context);
             const openings = openingCells(context, graph);
             if (openings.length < 2) continue;

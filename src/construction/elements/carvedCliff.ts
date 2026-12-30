@@ -5,6 +5,7 @@ import {
     cliffWays,
     downBy,
     faceOf,
+    gardensAcross,
     legAcross,
     turnAlong,
     type WoundEnd,
@@ -40,6 +41,8 @@ export type CliffFace = {
     seed: number;
     /** Where a point of the room lies on the face. */
     onFace: (at: Vec2) => OnFace;
+    /** How high the land behind the brink stands over the room's floor. */
+    land: number;
     /** How high a leg stands at a place along the shore, over the room's floor. */
     legHeight: (leg: number, along: number) => number;
 };
@@ -54,13 +57,15 @@ export const faceOn = (context: ChunkContext): CliffFace | undefined => {
     if (!coast || !isWound(coast.end)) return undefined;
 
     const { end, outward, level } = coast;
-    const way = cliffWays[end];
+    const way: CliffWay = cliffWays[end];
     const middle: Vec2 = [context.size / 2, context.size / 2];
-    const land = landBehindShore(terrain, middle) ?? 0;
+    // Over ledges of garden the land comes to one height all along the brink.
+    const land = way.gardens ? level + way.top - info.elevation : (landBehindShore(terrain, middle) ?? 0);
     const lowest = level + way.lowest - info.elevation;
     return {
         end,
         way,
+        land,
         seed: hash(info.worldSeed, 'cliff face'),
         onFace: (at) => {
             const along = (at[1] + origin[1]) * outward[0] - (at[0] + origin[0]) * outward[1];
@@ -141,6 +146,9 @@ type Columns = {
     legs: Float32Array[];
 };
 
+/** The legs of a way alone, as if they went down from the brink: the rock is worked out from the last ledge of garden over them. */
+const legsOf = ({ gardens: _, ...way }: CliffWay): CliffWay => way;
+
 const surveyFace = (context: ChunkContext, face: CliffFace, cell: number): Columns => {
     const count = Math.round(context.size / cell) + 5;
     const values = () => new Float32Array(count * count);
@@ -159,10 +167,10 @@ const surveyFace = (context: ChunkContext, face: CliffFace, cell: number): Colum
     for (let index = 0; index < count * count; index++) {
         const at: Vec2 = [((index % count) - 2) * cell, (Math.floor(index / count) - 2) * cell];
         const { along, across } = face.onFace(at);
-        const land = landBehindShore(terrain, at) ?? 0;
+        const land = way.gardens ? face.land : (landBehindShore(terrain, at) ?? 0);
         columns.along[index] = along;
-        columns.across[index] = across;
-        columns.land[index] = land;
+        columns.across[index] = across - gardensAcross(way);
+        columns.land[index] = land - (way.gardens ? way.gardens.count * way.gardens.fall : 0);
         const { past, long } = betweenTurns(way, along);
         columns.steep[index] = smoothstep(0.1, 1.4, Math.min(past, long - past) - way.level);
         for (let leg = 0; leg < way.legs; leg++) columns.legs[leg][index] = lerp(land, lowest, downBy(way, leg, along));
@@ -192,7 +200,7 @@ const profileOf = (way: CliffWay, water: number) => {
  */
 const cliffField = (context: ChunkContext, face: CliffFace, columns: Columns, stretches: readonly Stretch[]): Field => {
     const { origin, info, terrain } = context;
-    const { way } = face;
+    const way = legsOf(face.way);
     const { count, cell } = columns;
     const water = (terrain.ground?.coast?.level ?? 0) - info.elevation;
     const heightAt = profileOf(way, water);
@@ -342,7 +350,7 @@ export const raiseCliff = (context: ChunkContext, face: CliffFace, rock: Materia
     const cells = mesh.detail < 0.75 ? 32 : 50;
     const cell = size / cells;
     const columns = surveyFace(context, face, cell);
-    const isOnIt = columns.across.some((across) => across > -1.5 && across < faceOf(face.way) + 2.5);
+    const isOnIt = columns.across.some((across) => across > -1.5 && across < faceOf(legsOf(face.way)) + 2.5);
     if (!isOnIt) return () => undefined;
 
     const water = (terrain.ground?.coast?.level ?? 0) - info.elevation;
