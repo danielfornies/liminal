@@ -167,7 +167,8 @@ const [heading] = readFileSync(join(home, 'dreams', file), 'utf8').split('\n');
 check(JSON.parse(heading).card.playSeconds > 0, 'The file does not say how long the walk was');
 await withProgram(secondStart);
 const { BESIDE: beside, GITHUB_STEP_SUMMARY: summary } = process.env;
-if (beside) await besideChrome(beside);
+// Chrome is there to compare with: that it does not start on a busy machine says nothing of the program.
+if (beside) await besideChrome(beside).catch((error: unknown) => console.warn(`Nothing to compare with. ${error}`));
 const told = paces.map(
     ({ program, openedIn, pace }) =>
         `- ${program} opened a place in ${openedIn.toFixed(1)} s and drew it ${pace.toFixed(1)} times a second`,
