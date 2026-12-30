@@ -38,6 +38,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     waysideChapel: ['cathedral', 'cemetery', 'field'],
     cliffColonnade: ['cliffTerraces', 'hotel', 'palace'],
     windingCliff: ['cliffTerraces', 'hotel', 'palace'],
+    carvedCliff: ['cliffTerraces', 'hotel', 'palace'],
     // The baths and what serves them
     reception: ['service', 'hotel', 'office', 'palace'],
     footBathCorridor: ['service', 'sauna', 'poolrooms'],

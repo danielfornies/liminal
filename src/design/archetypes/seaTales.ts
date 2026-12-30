@@ -213,6 +213,10 @@ const tales: Record<ShoreStyle, readonly (readonly Line[])[]> = {
         ],
     ],
     // They were all making for the sea.
+    riviera: [
+        [{ along: { every: 16 / 4 }, out: { from: -7, to: 6, every: 4.4 }, radius: 1.1, kept: 0.85, lay: addRowBoat }],
+        [{ along: { every: 16 / 6 }, out: { from: -9, to: 22, every: 3.4 }, radius: 1, kept: 0.88, lay: addLounger }],
+    ],
     mudflat: [
         [
             {

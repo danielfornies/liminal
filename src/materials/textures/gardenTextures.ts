@@ -1,4 +1,4 @@
-import { clamp, smoothstep } from '../../shared/math';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hashUnit, SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, rgbFromHex, scaleRgb, writeRgb } from './colors';
@@ -364,13 +364,30 @@ export const bambooThicketTexture = ({ seed, color, tip, size = 512 }: LeafOptio
 };
 
 /** One leaf or flower of a spray, seen `out` from its middle (1 at the longest it gets) and `angle` round from its tip. */
-type SprayPiece = { count: number; length: Vec2; edge: (angle: number) => number; tint?: (out: number) => number };
+type SprayPiece = {
+    count: number;
+    length: Vec2;
+    edge: (angle: number) => number;
+    tint?: (out: number) => number;
+    /** How many shoots its pieces grow along, out from the middle, so that the spray has no outline of its own; none, all over it. */
+    shoots?: number;
+};
 
 /** A spray of small leaves or flowers scattered over a card and laid one over the next, those higher up it the paler. */
-const sprayTexture = ({ seed, color, tip, size = 512 }: LeafOptions, { count, length, edge, tint }: SprayPiece) => {
+const sprayTexture = (
+    { seed, color, tip, size = 512 }: LeafOptions,
+    { count, length, edge, tint, shoots }: SprayPiece,
+) => {
     const pieces = Array.from({ length: count }, (_, index) => {
-        const reach = 0.43 * Math.sqrt(hashUnit(seed, index, 1));
-        const around = hashUnit(seed, index, 2) * Math.PI * 2;
+        const shoot = shoots ? index % shoots : 0;
+        const along = Math.sqrt(hashUnit(seed, index, 1));
+        const reach = shoots ? along * lerp(0.24, 0.45, hashUnit(seed, shoot, 7)) : 0.43 * along;
+        // A shoot bends a little on its way, and what grows on it stands off it to either side.
+        const around = shoots
+            ? ((shoot + 0.7 * hashUnit(seed, shoot, 8)) / shoots) * Math.PI * 2 +
+              (hashUnit(seed, shoot, 9) - 0.5) * along * 1.6 +
+              (hashUnit(seed, index, 2) - 0.5) * 0.5
+            : hashUnit(seed, index, 2) * Math.PI * 2;
         return {
             u: 0.5 + Math.cos(around) * reach,
             v: 0.5 + Math.sin(around) * reach,
@@ -421,6 +438,30 @@ export const cherrySprayTexture = (options: LeafOptions) =>
             return 0.4 + 0.6 * petal ** 0.6 - 0.16 * smoothstep(0.93, 1, petal);
         },
         tint: (out) => 1 - smoothstep(0.12, 0.4, out),
+    });
+
+/** A spray of vine: broad leaves of five blunt points that lie over one another like tiles, thick enough for a roof. */
+export const vineSprayTexture = (options: LeafOptions) =>
+    sprayTexture(options, {
+        count: 74,
+        shoots: 7,
+        length: [0.06, 0.105],
+        edge: (angle) =>
+            (0.62 + 0.38 * Math.abs(Math.cos(angle * 2.5)) ** 1.3) *
+            (0.72 + 0.28 * Math.cos(angle)) *
+            // The notch where the stalk goes in.
+            (1 - 0.55 * smoothstep(2.75, Math.PI, Math.abs(angle))),
+        tint: (out) => 0.16 * smoothstep(0.5, 0, out),
+    });
+
+/** A spray of bougainvillea: papery bracts in threes, paler towards their edges, hardly a leaf to be seen among them. */
+export const bractSprayTexture = (options: LeafOptions) =>
+    sprayTexture(options, {
+        count: 150,
+        shoots: 8,
+        length: [0.032, 0.056],
+        edge: (angle) => 0.5 + 0.5 * Math.abs(Math.cos(angle * 1.5)) ** 0.7,
+        tint: (out) => 0.3 * (1 - smoothstep(0.05, 0.35, out)),
     });
 
 /** One mat of tatami, twice as long as it is wide: fine rush woven across it, bound down both long edges in dark cloth. */

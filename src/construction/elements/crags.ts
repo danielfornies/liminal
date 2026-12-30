@@ -4,7 +4,6 @@ import { finishedZone } from '../../design/finishes';
 import { frontOn } from '../../design/fronts';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
-import type { MaterialKey } from '../../materials/materialCatalog';
 import { distanceToSegment } from '../../shared/geometry';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
@@ -18,6 +17,7 @@ import { type Field, smoothMin, valueNoise } from '../sculpt/sdf';
 import { meshField } from '../sculpt/surfaceNets';
 import { distanceToPath } from './caveHollow';
 import { clearanceFrom, type Keepout } from './rock';
+import { layRock } from './rockFace';
 
 /**
  * Crags: living rock standing out of open land in place of walls. Along every closed edge between two chunks a
@@ -446,7 +446,7 @@ const jointWidth = 0.35;
  * How far the face of the block a point belongs to stands forward or back: each is a plane of its own, tilted its
  * own way, so the rock breaks in facets with joints between them.
  */
-const splitAt = (x: number, y: number, z: number): number => {
+export const splitAt = (x: number, y: number, z: number): number => {
     const at: Vec3 = [x / block[0], y / block[1], z / block[2]];
     const cell = at.map((value) => Math.floor(value - 0.5));
     let [nearest, second] = [9, 9];
@@ -528,66 +528,26 @@ const rockField = (
     };
 };
 
-/** What grows on the ledges and the crown of each rock. */
-const growthOn: Partial<Record<MaterialKey, MaterialKey>> = {
-    cragRock: 'cragMoss',
-    cragPale: 'cragTurf',
-    cragDark: 'cragFern',
-};
-
-/** How far each corner's normal keeps to its own facet instead of the curve of the rock: split stone, not dough. */
-const facet = 0.75;
-
 const drawRock = (
     context: ChunkContext,
     field: Field,
     grid: { across: number; cell: number; highest: number },
     capped: readonly Side[],
 ) => {
-    const { mesh, info } = context;
+    const { info } = context;
     const { across, cell, highest } = grid;
-    const [ox, oz] = context.origin;
     const lowest = Math.floor((-7 + info.elevation) / cell) * cell - info.elevation;
     const slack = cell * 0.01;
     const keeps = (at: number, along: boolean, low: Side, high: Side): boolean =>
         at > (capped.includes(low) ? -cell : 0) - slack &&
         at < size - slack + (along || !capped.includes(high) ? 0 : cell * 0.02);
-    const { positions, normals } = meshField(field, {
+    const sculpted = meshField(field, {
         origin: [-cell, lowest, -cell],
         counts: [across + 3, Math.ceil((highest - lowest) / cell), across + 3],
         cell,
         keeps: ([x, , z], axis) => keeps(x, axis === 0, 'w', 'e') && keeps(z, axis === 2, 'n', 's'),
     });
-    const rock = info.zone.materials.wallLower;
-    const growth = growthOn[rock] ?? rock;
-    for (let v = 0; v < positions.length; v += 9) {
-        const corner = (from: Float32Array, at: number): Vec3 => [from[v + at], from[v + at + 1], from[v + at + 2]];
-        const [a, b, c] = [corner(positions, 0), corner(positions, 3), corner(positions, 6)];
-        if ([a, b, c].every(([x, y, z]) => y < context.groundHeight([x, z]) - 0.25)) continue;
-
-        const [e, f] = [
-            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
-        ];
-        const cross: Vec3 = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
-        const length = Math.hypot(...cross);
-        if (length < 1e-6) continue;
-
-        const flat: Vec3 = [cross[0] / length, cross[1] / length, cross[2] / length];
-        const shaded = [0, 3, 6].map((at): Vec3 => {
-            const own = corner(normals, at);
-            const mixed: Vec3 = [
-                lerp(own[0], flat[0], facet),
-                lerp(own[1], flat[1], facet),
-                lerp(own[2], flat[2], facet),
-            ];
-            const long = Math.hypot(...mixed);
-            return long < 0.2 ? flat : [mixed[0] / long, mixed[1] / long, mixed[2] / long];
-        });
-        const patch = valueNoise((a[0] + ox) * 0.7, a[1] * 0.7, (a[2] + oz) * 0.7) * 0.18;
-        const grown = flat[1] > 0.68 + patch;
-        mesh.smoothTriangle(grown ? growth : rock, [a, b, c], [shaded[0], shaded[1], shaded[2]], flat);
-    }
+    layRock(context, sculpted, info.zone.materials.wallLower, ([x, y, z]) => y < context.groundHeight([x, z]) - 0.25);
 };
 
 /** What was sampled over the chunk's floor, read at any point of it. */

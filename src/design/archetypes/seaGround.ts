@@ -268,6 +268,13 @@ const byShore: Record<ShoreStyle, (context: ChunkContext) => void> = {
         );
         strewStones(context, ['blackSand', 'hellBasalt'], 40, 0.4);
     },
+    // Boulders off the cliff, washed green, in water one can see to the bottom of.
+    riviera: (context) => {
+        strewStones(context, ['seaShingle', 'seaRock'], 60, 0.5);
+        layAt(context, spotsOn(context, ['seaRipples', 'drownedPaving'], 10, 2), 1.3, 2, (at) =>
+            addSeaRock(context, at, context.random.range(0.7, 1.7), 'cragPale'),
+        );
+    },
     mudflat: (context) =>
         layAt(context, spotsOn(context, ['swampMud'], 10, 2), 1.4, 2, (position) =>
             addTwistedTree(

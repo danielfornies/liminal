@@ -1,8 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { drawZigzagRail } from '../../construction/elements/landBorders';
-import { addLeafClump, type Foliage } from '../../construction/elements/nature';
+import { addShadowedSunShaft } from '../../construction/elements/lightVolumes';
+import { addLump, type Foliage } from '../../construction/elements/nature';
 import type { Landform } from '../../construction/elements/relief';
+import { addLeafMass, type CreeperId, layVineRoof, type RoofRib } from '../../construction/elements/vines';
 import { addDragonTree, addWhiteColumn } from '../../construction/props/conventProps';
 import { addCypress, addGardenTree, addLemonTree, addUmbrellaPine } from '../../construction/props/estateProps';
 import { addAgave } from '../../construction/props/gardenProps';
@@ -10,8 +12,8 @@ import { reliefSteps } from '../../construction/terrain';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp, smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
-import { rectAround } from '../../shared/rect';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import { rectAround, rectContains } from '../../shared/rect';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { freeSpot } from './openLand';
 import { anyWay, crossingOf, layEarth, layTrails, type Trail } from './recipes';
@@ -19,7 +21,7 @@ import { anyWay, crossingOf, layEarth, layTrails, type Trail } from './recipes';
 /** What the terraces of the convent on the cliff share: their paths, the colonnades under leaves and what grows between them. */
 
 /** Half the width of a path between the terraces, in metres, and how far apart the brick edges of its steps lie where it climbs as `steep` as this. */
-const path = { half: 0.9, tread: 1.25, steep: 0.045 } as const;
+const path = { half: 0.9, tread: 1.25, steep: 0.11 } as const;
 
 /** A row of bricks on edge across a path that lies `half` its width either side of a point, as the nose of one of its long shallow steps. */
 export const layNose = (context: ChunkContext, [x, z]: Vec2, [dx, dz]: Vec2, half: number = path.half): void => {
@@ -52,31 +54,104 @@ export const layNose = (context: ChunkContext, [x, z]: Vec2, [dx, dz]: Vec2, hal
     }
 };
 
-/** A path of the terraces along `points`: worn paving with moss at its edges, in long shallow steps with noses of brick where it climbs, but for the last `stepless` metres. */
-export const layTerracePath = (context: ChunkContext, points: readonly Vec2[], stepless = 0): void => {
+/** Stones set on edge in the ground down both sides of a path, some of them sunk or gone, and what has seeded itself between them. */
+export const edgePath = (
+    context: ChunkContext,
+    points: readonly Vec2[],
+    isPaved: (at: Vec2) => boolean,
+    half: number = path.half,
+): void => {
+    const { random, size } = context;
+    let walked = 0;
+    for (let index = 1; index < points.length; index++) {
+        const [from, to] = [points[index - 1], points[index]];
+        const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const [dx, dz] = [(to[0] - from[0]) / (long || 1), (to[1] - from[1]) / (long || 1)];
+        for (walked += long; walked > 0.36; walked -= 0.36)
+            for (const side of [-1, 1]) {
+                const out = half + random.range(0, 0.07);
+                const at: Vec2 = [to[0] - dz * out * side, to[1] + dx * out * side];
+                if (random.chance(0.14) || isPaved(at) || at.some((value) => value < 0.1 || value > size - 0.1))
+                    continue;
+                // Where another path joins, its own floor is left open.
+                if (
+                    points.some(
+                        ([x, z], other) => Math.abs(other - index) > 6 && Math.hypot(x - at[0], z - at[1]) < path.half,
+                    )
+                )
+                    continue;
+
+                const wide = random.range(0.1, 0.17);
+                if (random.chance(0.12))
+                    addLeafMass(context, random.chance(0.3) ? 'flowering' : 'olive', upOn(context, at, 0.1), {
+                        radii: [0.22, 0.17, 0.22],
+                        sprays: 9,
+                    });
+                else
+                    addLump(context, 'conventStone', upOn(context, at, 0.02), {
+                        radii: [wide, random.range(0.07, 0.12), wide * random.range(0.6, 0.9)],
+                        roughness: 0.3,
+                        facets: 3,
+                        detail: 0,
+                    });
+            }
+    }
+};
+
+const upOn = (context: ChunkContext, at: Vec2, up: number): Vec3 => [at[0], context.groundHeight(at) + up, at[1]];
+
+/** A path of the terraces along `points`: worn paving with moss at its edges, in long shallow steps with noses of brick where it climbs, but for the last `stepless` metres. Nothing edges it where the ground beside it `isPaved` too. */
+export const layTerracePath = (
+    context: ChunkContext,
+    points: readonly Vec2[],
+    stepless = 0,
+    isPaved: (at: Vec2) => boolean = () => false,
+): void => {
+    edgePath(context, points, isPaved);
     layEarth(context, 'conventPaving', points, path.half);
     for (const point of points) context.keptClear.push(rectAround(point, path.half * 0.8));
-    let walked = path.tread / 2;
+    let gone = 0;
+    const noses: { at: Vec2; toward: Vec2; gone: number }[] = [];
     const end = points[points.length - 1];
     for (let index = 1; index < points.length - 1; index++) {
         const [from, to] = [points[index - 1], points[index]];
         const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
         const long = Math.hypot(dx, dz);
-        walked += long;
+        gone += long;
         const rise = Math.abs(context.groundHeight(to) - context.groundHeight(points[Math.max(0, index - 3)]));
-        if (walked < path.tread || long < 1e-3 || rise < long * 3 * path.steep) continue;
+        if (gone < (noses.at(-1)?.gone ?? -path.tread / 2) + path.tread || long < 1e-3 || rise < long * 3 * path.steep)
+            continue;
         if (Math.hypot(to[0] - end[0], to[1] - end[1]) < stepless) continue;
 
-        walked = 0;
-        layNose(context, to, [dx / long, dz / long]);
+        noses.push({ at: to, toward: [dx / long, dz / long], gone });
     }
+    // One step alone on the way is no stair, only something to trip on.
+    for (const [index, nose] of noses.entries())
+        if (
+            [noses[index - 1], noses[index + 1]].some(
+                (other) => other && Math.abs(other.gone - nose.gone) < path.tread * 1.5,
+            )
+        )
+            layNose(context, nose.at, nose.toward);
 };
 
-/** Paths from every way in to `hub`, meeting the next terrace's at the border. */
-export const layTerraceWays = (context: ChunkContext, hub: Vec2): Trail[] => {
+/** Paths from every way in to `hub`, meeting the next terrace's at the border, and running into whatever is `paved` already. */
+export const layTerraceWays = (context: ChunkContext, hub: Vec2, paved?: Rect): Trail[] => {
     const trails = layTrails(context, hub, path.half + 0.1, 0.4, true);
     // The paths meet on a round of paving, short of which the steps leave off.
-    for (const { points } of trails) layTerracePath(context, points, 2.6);
+    for (const { points } of trails)
+        layTerracePath(
+            context,
+            points,
+            2.6,
+            (at) =>
+                (paved && rectContains(paved, at)) ||
+                trails.some(
+                    (other) =>
+                        other.points !== points &&
+                        other.points.some(([x, z]) => Math.hypot(x - at[0], z - at[1]) < path.half),
+                ),
+        );
     context.mesh.disc('conventPaving', hub, [0, path.half + 0.35], context.groundHeight(hub) + 0.065);
     return trails;
 };
@@ -96,20 +171,12 @@ export const plantScrub = (context: ChunkContext, tries: number): void => {
         if (!context.placement.claim(rectAround(at, wide), { borderMargin: 0.2 })) continue;
 
         const ground = context.groundHeight(at);
-        const leaves = random.weighted({ foliageOlive: 4, leaf: 2, foliageDark: 2, leafGold: 1, bougainvillea: 1 });
-        const heart: Vec3 = [at[0], ground, at[1]];
-        for (let clump = 0; clump < 3; clump++)
-            addLeafClump(
-                context,
-                leaves,
-                [
-                    at[0] + random.range(-0.4, 0.4) * wide,
-                    ground + wide * random.range(0.35, 0.7),
-                    at[1] + random.range(-0.4, 0.4) * wide,
-                ],
-                { radii: [wide * 0.75, wide * 0.6, wide * 0.75], cover: 0.8 },
-                heart,
-            );
+        const id = random.weighted({ olive: 5, vine: 2, cypress: 1, flowering: 1.4 });
+        addLeafMass(context, id, [at[0], ground + wide * 0.45, at[1]], {
+            radii: [wide, wide * 0.72, wide],
+            sprays: Math.round(14 + wide * 26),
+            heart: [at[0], ground, at[1]],
+        });
     }
 };
 
@@ -126,7 +193,7 @@ export const plantTerrace = (context: ChunkContext, count: number, growth: Growt
 
         const placement = anyWay(random, at);
         if (kind === 'lemon') addLemonTree(context, placement, random.range(2.3, 3));
-        else if (kind === 'olive') addGardenTree(context, placement, random.range(2.8, 3.8), 'foliageOlive');
+        else if (kind === 'olive') addGardenTree(context, placement, random.range(3, 4.2), 'olive');
         else if (kind === 'cypress') addCypress(context, placement, random.range(6, 9.5));
         else if (kind === 'agave') addAgave(context, placement, random.range(0.6, 0.95));
         else if (kind === 'dragon') addDragonTree(context, placement, random.range(4.6, 6));
@@ -185,8 +252,55 @@ export const railBetween = (context: ChunkContext, from: Vec2, to: Vec2): void =
     context.addSegmentCollider(from, to, 0.1);
 };
 
+/** The sun let down on to a point of the ground through whatever grows `high` over it, in a beam as narrow as the gap it found. */
+export const letSunThrough = (context: ChunkContext, at: Vec2, high: number): void => {
+    const ground = context.groundHeight(at);
+    addShadowedSunShaft(
+        context,
+        [at[0], ground, at[1]],
+        { top: ground + high + 1, bottom: ground - 0.2 },
+        context.random.range(0.3, 0.6),
+        'leafSunShaft',
+    );
+};
+
+/** A pergola of chestnut poles over whatever is set out at `middle`, `half` its size along each axis, and a vine all over it. */
+export const addPergola = (context: ChunkContext, [x, z]: Vec2, [halfX, halfZ]: Vec2, leaves: CreeperId): void => {
+    const { mesh } = context;
+    const high = 2.75;
+    const over = (dx: number, dz: number, up: number): Vec3 => [x + dx, context.groundHeight([x, z]) + up, z + dz];
+    for (const dx of [-halfX, halfX])
+        for (const dz of [-halfZ, halfZ]) {
+            mesh.taperedTube('chestnutPole', over(dx, dz, -0.3), over(dx, dz, high), [0.075, 0.06], 8);
+            context.addCircleCollider([x + dx, z + dz], 0.08);
+        }
+    context.outOfReach(() => {
+        for (const dx of [-halfX, halfX])
+            mesh.taperedTube(
+                'chestnutPole',
+                over(dx, -halfZ - 0.35, high),
+                over(dx, halfZ + 0.35, high),
+                [0.06, 0.05],
+                7,
+            );
+        const rafters = Math.round((halfZ * 2) / 0.7);
+        const ribs = Array.from({ length: rafters + 1 }, (_, rafter): RoofRib => {
+            const dz = -halfZ + (rafter / rafters) * halfZ * 2;
+            return [over(-halfX - 0.3, dz, high + 0.09), over(halfX + 0.3, dz, high + 0.09)];
+        });
+        for (const [near, far] of ribs) mesh.taperedTube('chestnutPole', near, far, [0.042, 0.034], 6);
+        layVineRoof(context, leaves, ribs, { hangs: 0.35, perMeter: 14 });
+    });
+    for (const [dx, dz] of [
+        [-0.4, 0.35],
+        [0.45, -0.3],
+        [0.1, 0.05],
+    ])
+        letSunThrough(context, [x + dx * halfX, z + dz * halfZ], high);
+};
+
 /** How the colonnades are built: how high their columns stand, how thick the logs over them, and what is grown over those. */
-export const colonnade = { height: 2.95, log: 0.085, leaves: 'leaf' as Foliage } as const;
+export const colonnade = { height: 2.95, log: 0.085, leaves: 'vine' as CreeperId } as const;
 
 /**
  * The roof of a colonnade over the columns of two rows, pair by pair: a log across each pair, logs along both rows and down
@@ -199,7 +313,7 @@ export const roofColonnade = (
         leaves = colonnade.leaves,
         bare = 0.06,
         wood = 'chestnutPole',
-    }: { leaves?: Foliage; bare?: number; wood?: MaterialKey } = {},
+    }: { leaves?: CreeperId; bare?: number; wood?: MaterialKey } = {},
 ): void => {
     const { mesh, random } = context;
     const { height, log } = colonnade;
@@ -228,35 +342,15 @@ export const roofColonnade = (
             // One bay in a while is let go bare, and the sun stands in it.
             if (random.chance(bare)) return;
 
-            for (const share of [-0.12, 0.14, 0.38, 0.62, 0.86, 1.12])
-                for (const along of [0.2, 0.7]) {
-                    const isEdge = share < 0 || share > 1;
-                    const at = between(
-                        between(near, far, share + random.range(-0.05, 0.05)),
-                        between(next[0], next[1], share),
-                        along + random.range(-0.1, 0.1),
-                    );
-                    const wide = random.range(0.62, 0.8);
-                    const [x, y, z] = over(at, isEdge ? random.range(0.05, 0.3) : random.range(0.38, 0.55));
-                    addLeafClump(
-                        context,
-                        leaves,
-                        [x, y, z],
-                        { radii: [wide, isEdge ? 0.46 : 0.3, wide], cover: 1.15 },
-                        [x, y - 1, z],
-                    );
-                }
-            // Runners that have let themselves down between the columns.
-            if (random.chance(0.4)) {
-                const at = between(near, next[0], random.range(0.25, 0.75));
-                for (let leaf = 0; leaf < 4; leaf++) {
-                    const [x, y, z] = over(at, -0.15 - leaf * 0.24);
-                    addLeafClump(context, leaves, [x, y, z], {
-                        radii: [0.2 - leaf * 0.03, 0.17, 0.2 - leaf * 0.03],
-                        cover: 0.5,
-                    });
-                }
-            }
+            const rib = ([one, other]: readonly [Vec2, Vec2]): RoofRib => [
+                over(between(one, other, -0.1), 0.26),
+                over(between(one, other, 1.1), 0.26),
+            ];
+            layVineRoof(context, leaves, [rib([near, far]), rib(next)], { hangs: 0.8, perMeter: 15 });
+            if (index % 2) return;
+
+            const lit = between(between(near, far, random.range(0.25, 0.75)), between(next[0], next[1], 0.5), 0.5);
+            letSunThrough(context, lit, height);
         });
     });
 };

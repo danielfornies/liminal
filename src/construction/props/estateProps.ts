@@ -1,9 +1,12 @@
+import { Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp, lerp } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from '../elements/facadeSite';
-import { addLeafClump, addLimb, type Foliage } from '../elements/nature';
+import { addLeafClump, addLimb, addSpray, type Foliage } from '../elements/nature';
 import { drawSlope, type RoofTiles } from '../elements/villas';
+import { addLeafMass, type CreeperId, isCreeper } from '../elements/vines';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawEyeBlocks, drawPetalBlocks, drawRingBlocks } from './breezeBlocks';
 import { drapeOver } from './estateTrees';
@@ -510,19 +513,34 @@ export const addGardenWall = (
         if (drape) drapeOver(context, drape.span, { top: wallTop + 0.05, leaves: drape.leaves });
     });
 
-/** An umbrella pine: a bare leaning trunk, a few limbs reaching out near its top, and a broad flat crown on them. */
-export const addUmbrellaPine = (context: ChunkContext, placement: PropPlacement, height: number): void =>
+/**
+ * An umbrella pine: a bare trunk, a few limbs reaching out near its top, and a broad flat crown on them. It leans as the wind
+ * has had it, or as `leans` says, as one does that has grown out over a drop.
+ */
+export const addUmbrellaPine = (context: ChunkContext, placement: PropPlacement, height: number, leans?: Vec2): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { random } = context;
-        const lean: Vec2 = [random.range(-0.9, 0.9), random.range(-0.9, 0.9)];
+        const lean: Vec2 = leans ?? [random.range(-0.9, 0.9), random.range(-0.9, 0.9)];
         const spread = height * random.range(0.28, 0.36);
         const fork: Vec3 = [lean[0] * 0.8, height * 0.68, lean[1] * 0.8];
         const heart: Vec3 = [lean[0], height * 0.9, lean[1]];
-        addLimb(context, 'bark', [[0, -0.2, 0], [lean[0] * 0.2, height * 0.3, lean[1] * 0.35], fork], {
-            radii: [0.27, 0.16],
-            flare: 0.35,
-            sides: 9,
-        });
+        addLimb(
+            context,
+            'bark',
+            [
+                [0, -0.2, 0],
+                [lean[0] * 0.12, height * 0.26, lean[1] * 0.2],
+                [lean[0] * 0.42, height * 0.5, lean[1] * 0.5],
+                fork,
+            ],
+            {
+                radii: [0.24, 0.13],
+                flare: 0.7,
+                gnarl: 0.16,
+                rings: 14,
+                sides: 9,
+            },
+        );
         const limbs = 6;
         for (let limb = 0; limb < limbs; limb++) {
             const angle = ((limb + random.range(-0.3, 0.3)) / limbs) * Math.PI * 2;
@@ -539,7 +557,7 @@ export const addUmbrellaPine = (context: ChunkContext, placement: PropPlacement,
             ];
             addLimb(context, 'bark', [fork, middle, tip], { radii: [0.1, 0.03], sides: 6 });
             const wide = spread * random.range(0.42, 0.55);
-            addLeafClump(context, 'foliageOlive', tip, { radii: [wide, wide * 0.42, wide], cover: 1.5 }, heart);
+            addLeafMass(context, 'pine', tip, { radii: [wide, wide * 0.4, wide], sprays: 40, heart });
         }
         for (const [out, up] of [
             [0, 0.45],
@@ -548,12 +566,11 @@ export const addUmbrellaPine = (context: ChunkContext, placement: PropPlacement,
         ]) {
             const angle = random.range(0, Math.PI * 2);
             const wide = spread * 0.56;
-            addLeafClump(
+            addLeafMass(
                 context,
-                'foliageOlive',
+                'pine',
                 [heart[0] + Math.cos(angle) * spread * out, heart[1] + up, heart[2] + Math.sin(angle) * spread * out],
-                { radii: [wide, wide * 0.45, wide], cover: 1.6 },
-                heart,
+                { radii: [wide, wide * 0.42, wide], sprays: 52, heart },
             );
         }
         context.addCircleCollider([0, 0], 0.32);
@@ -573,34 +590,58 @@ const cypressOutline: readonly Vec2[] = [
 /** A cypress: a dark flame of a tree, clump over clump, narrow from its foot to its tip. */
 export const addCypress = (context: ChunkContext, placement: PropPlacement, height: number): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
         mesh.cylinder('bark', [0, 0], 0.12, [0, 0.7], { segments: 7 });
-        const girth = height * 0.105;
+        const girth = height * 0.1;
+        const outAt = (share: number): number => {
+            const next = cypressOutline.findIndex(([, up]) => up >= share);
+            const [[from, low], [to, high]] = [
+                cypressOutline[Math.max(0, next - 1)],
+                cypressOutline[Math.max(1, next)],
+            ];
+            return girth * lerp(from, to, clamp((share - low) / (high - low), 0, 1));
+        };
+        // Only the dark that shows between the leaves, never an edge of the tree.
         mesh.lathe(
             'foliageDark',
             [0, 0.45, 0],
-            cypressOutline.map(([out, up]): Vec2 => [girth * 0.86 * out, (height - 0.45) * up]),
-            11,
+            cypressOutline.map(([out, up]): Vec2 => [girth * 0.62 * out, (height - 1) * up]),
+            9,
         );
-        const tiers = Math.round(height / 0.38);
-        for (let tier = 0; tier < tiers; tier++) {
-            const t = tier / (tiers - 1);
-            const out = girth * (t < 0.3 ? 0.55 + t : 1.05 * (1 - t) + 0.12);
-            const angle = tier * 2.4;
-            const y = 0.7 + (height - 1) * t;
-            addLeafClump(
-                context,
-                'foliageDark',
-                [Math.cos(angle) * out * 0.35, y, Math.sin(angle) * out * 0.35],
-                { radii: [out * 0.8, 0.5, out * 0.8], cover: 1.15 },
-                [0, y - 0.4, 0],
-            );
-        }
+        mesh.withoutRefinement(() => {
+            const sprays = Math.round(height * (mesh.detail < 0.75 ? 26 : 46));
+            for (let spray = 0; spray < sprays; spray++) {
+                // Closer together where the tree is thickest, and pressed upwards like the flame it is.
+                const share = clamp((spray + random.next()) / sprays, 0, 0.995) ** 1.12;
+                const angle = spray * 2.39996 + random.range(-0.3, 0.3);
+                const out = outAt(share) * random.range(0.72, 1.04) + 0.02;
+                const away = new Vector3(Math.cos(angle), 0, Math.sin(angle));
+                addSpray(
+                    context,
+                    spray % 2 ? 'needleDark' : 'leafDark',
+                    new Vector3(away.x * out, 0.5 + (height - 0.6) * share, away.z * out),
+                    {
+                        facing: away
+                            .clone()
+                            .add(new Vector3(random.range(-0.5, 0.5), random.range(0, 0.35), random.range(-0.5, 0.5)))
+                            .normalize(),
+                        lit: away.clone().setY(0.45).normalize(),
+                        half: lerp(0.3, 0.17, share) * random.range(0.85, 1.2),
+                        turn: Math.PI + random.range(-0.35, 0.35),
+                    },
+                );
+            }
+        });
         context.addCircleCollider([0, 0], 0.3);
     });
 
 /** A garden tree no taller than an upper window, on a short crooked trunk: an olive, a fig, or something in flower. */
-export const addGardenTree = (context: ChunkContext, placement: PropPlacement, height: number, leaves: Foliage): void =>
+export const addGardenTree = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    height: number,
+    leaves: Foliage | CreeperId,
+): void =>
     context.withFrame(placement, () => {
         const { random } = context;
         const crook: Vec2 = [random.range(-0.25, 0.25), random.range(-0.25, 0.25)];
@@ -611,7 +652,7 @@ export const addGardenTree = (context: ChunkContext, placement: PropPlacement, h
             [
                 [0, -0.1, 0],
                 [-crook[0] * 0.6, height * 0.25, -crook[1] * 0.6],
-                [crook[0], height * 0.5, crook[1]],
+                [crook[0], height * 0.62, crook[1]],
             ],
             {
                 radii: [0.14, 0.08],
@@ -622,24 +663,21 @@ export const addGardenTree = (context: ChunkContext, placement: PropPlacement, h
             const angle = (clump / 6) * Math.PI * 2 + random.range(-0.3, 0.3);
             const reach = clump ? height * 0.24 : 0;
             const wide = height * random.range(0.2, 0.26);
-            addLeafClump(
-                context,
-                leaves,
-                [
-                    heart[0] + Math.cos(angle) * reach,
-                    heart[1] + (clump ? random.range(-0.2, 0.25) : height * 0.16),
-                    heart[2] + Math.sin(angle) * reach,
-                ],
-                { radii: [wide, wide * 0.85, wide] },
-                heart,
-            );
+            const at: Vec3 = [
+                heart[0] + Math.cos(angle) * reach,
+                heart[1] + (clump ? random.range(-0.2, 0.25) : height * 0.16),
+                heart[2] + Math.sin(angle) * reach,
+            ];
+            if (isCreeper(leaves))
+                addLeafMass(context, leaves, at, { radii: [wide, wide * 0.85, wide], sprays: 30, heart });
+            else addLeafClump(context, leaves, at, { radii: [wide, wide * 0.85, wide] }, heart);
         }
         context.addCircleCollider([0, 0], 0.2);
     });
 
 /** A lemon tree against a wall, more lemons on it than one family could want. */
 export const addLemonTree = (context: ChunkContext, placement: PropPlacement, height: number): void => {
-    addGardenTree(context, placement, height, 'leaf');
+    addGardenTree(context, placement, height, 'lemon');
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         for (let lemon = 0; lemon < 16; lemon++) {
@@ -651,7 +689,7 @@ export const addLemonTree = (context: ChunkContext, placement: PropPlacement, he
                 [0.045, 0.062, 0.045],
                 [0, 1, 0],
                 0,
-                6,
+                8,
             );
         }
     });

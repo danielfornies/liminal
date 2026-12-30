@@ -320,6 +320,7 @@ const beds = {
     graves,
     black,
     mudflat,
+    riviera: resort,
 } as const satisfies Record<ShoreStyle, (at: BedPoint) => Bed>;
 
 /** How much each shore has to say about a point of the bed; the shares come to 1. */

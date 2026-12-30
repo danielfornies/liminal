@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { raiseCrags } from '../../construction/elements/crags';
 import { addInterlacedArcade, arcadePitch } from '../../construction/elements/interlacedArcade';
-import { addLeafClump } from '../../construction/elements/nature';
 import { addPool } from '../../construction/elements/pool';
+import { addLeafMass } from '../../construction/elements/vines';
 import {
     addClayPot,
     addLemonTable,
@@ -28,6 +28,8 @@ import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
+    addPergola,
+    edgePath,
     flowersAt,
     layTerracePath,
     layTerraceWays,
@@ -144,7 +146,9 @@ const colonnadeWalk: Archetype = {
             }),
             {
                 leaves:
-                    valueNoise(info.coordinates.x / 5, info.coordinates.z / 5, 77) > 0.25 ? 'bougainvillea' : 'leaf',
+                    valueNoise(info.coordinates.x / 5, info.coordinates.z / 5, 77) > 0.25
+                        ? 'bougainvillea'
+                        : 'flowering',
             },
         );
 
@@ -354,6 +358,7 @@ const windingPath: Archetype = {
         );
         for (const point of round) context.placement.reserveWay(rectAround(point, 0.75));
         layEarth(context, 'conventPaving', round, 0.6);
+        const ways = [round];
         for (const side of open) {
             const entry = wayInAt(context, side);
             if (!entry) continue;
@@ -367,18 +372,30 @@ const windingPath: Archetype = {
             const points = alongLegs([entry, near]);
             for (const point of points) context.placement.reserveWay(rectAround(point, 0.75));
             layEarth(context, 'conventPaving', points, 0.7);
+            ways.push(points);
         }
+        for (const [index, points] of ways.entries())
+            edgePath(
+                context,
+                points,
+                (at) =>
+                    ways.some(
+                        (other, own) =>
+                            own !== index && other.some(([px, pz]) => Math.hypot(px - at[0], pz - at[1]) < 0.75),
+                    ),
+                index ? 0.7 : 0.6,
+            );
         // What has got a hold in the face of it.
         for (let tuft = 0; tuft < 34; tuft++) {
             const at = placeOf(random.range(-half - 0.5, half + 0.5), random.range(0, deep + 0.5));
             if (steep(at) < 0.8 || !context.isClear(rectAround(at, 0.25))) continue;
 
             const wide = random.range(0.2, 0.42);
-            addLeafClump(
+            addLeafMass(
                 context,
-                random.pick(['foliageOlive', 'leaf', flowersAt(context, at)] as const),
+                random.pick(['olive', 'vine', 'flowering'] as const),
                 [at[0], context.groundHeight(at) + 0.08, at[1]],
-                { radii: [wide, wide * 0.7, wide], cover: 0.8 },
+                { radii: [wide, wide * 0.7, wide], sprays: 16 },
             );
         }
         plantTerrace(context, 3, { cypress: 2, agave: 2, pine: 1 });
@@ -526,7 +543,7 @@ const caneDeck: Archetype = {
         const hub: Vec2 = [size / 2 - facing[0] * 2.4, size / 2 - facing[1] * 2.4];
         const deck = rectAround(at, 2);
         context.flatten(expandRect(deck, 0.8));
-        layTerraceWays(context, hub);
+        layTerraceWays(context, hub, deck);
         if (!claimAcrossWays(context, deck, { round: 0.9 })) return;
 
         const floor = land(at) + 0.16;
@@ -595,7 +612,7 @@ const ruinedCloister: Archetype = {
         const court = frame.rect([2, size - 2], [size / 2 - 3.6 + toward * 1.2, size / 2 + 3.6 + toward * 1.2]);
         context.flatten(expandRect(court, 0.6));
         const middle = frame.point(size / 2, size / 2 + toward * 0.8);
-        layTerraceWays(context, middle);
+        layTerraceWays(context, middle, court);
         mesh.level('conventPaving', court, context.groundHeight(middle) + 0.02);
         context.keptClear.push(court);
 
@@ -617,6 +634,7 @@ const ruinedCloister: Archetype = {
 
         const sitting = frame.point(size / 2 + random.pick([-2.4, 2.4]), size / 2 + toward * 2.3);
         if (claimAcrossWays(context, rectAround(sitting, 1.75), { round: 0.6 })) {
+            addPergola(context, sitting, [2.35, 2.2], 'flowering');
             addTeakTable(context, { position: sitting, turns: 0 }, 0.55);
             const chairs: [Vec2, 1 | 2 | 3][] = [
                 [[0, -1.3], 3],
@@ -671,12 +689,12 @@ const steamingTerrace: Archetype = {
         const deck = frame.rect([1.8, size - 1.8], [2.4, size - 2.4]);
         context.flatten(expandRect(deck, 0.4));
         const hub = frame.point(middle, middle - toward * 1.4);
-        layTerraceWays(context, hub);
+        const paving = frame.rect([2.2, size - 2.2], [middle - 5, middle + 5]);
+        layTerraceWays(context, hub, paving);
         const level = context.groundHeight([middle, middle]);
         const near = middle + toward * 0.6;
         const far = middle + toward * 3.6;
         const pool = frame.rect([3, size - 3], [Math.min(near, far), Math.max(near, far)]);
-        const paving = frame.rect([2.2, size - 2.2], [middle - 5, middle + 5]);
         const rim = expandRect(pool, 0.4);
         for (const strip of [
             { ...paving, z1: rim.z0 },

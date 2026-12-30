@@ -330,7 +330,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Outdoors are a colonnade of fat white columns under leaves and lemons, with benches between them; a path that winds up a crag
     between pole rails; terraces of lemon trees and beds of wattle; a deck roofed in split cane round a painted table; a cloister
     with no roof, its net of stone against the sky; a hot pool before a ruined arcade; and a chapel by the way.
-  - Ways are laid by `layTerracePath` and `layTerraceWays`: pale paving, a brick nose at each long step. Where two terraces meet
+  - Ways are laid by `layTerracePath` and `layTerraceWays`: slabs of pale stone, stones on edge down both sides, and flights of
+    long steps with noses of brick where they climb, never one step alone. **Whatever grows over a way is a roof of vines** (`layVineRoof`), with the
+    sun let through it here and there (`letSunThrough`), as over the colonnades and `addPergola`. Where two terraces meet
     and no way goes through, there is a crag, or a zigzag railing with the drop behind it (`endsInRail` in `design/cliffs.ts`).
   - Indoors are the hall of white vaults with lanterns at four heights (`conventHall`), the friars' corridor
     (`friarsCorridor`), the baths in the undercroft (`undercroftBaths`) and the friars' church (`friarsChapel`). They come up now
@@ -1111,6 +1113,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     at every turn with the water under it, and steps between them. On a resort's shore the hotel is built against the rock:
     white houses stand at the turns, one over another, bougainvillea hangs down the face and the convent's colonnade
     (`raiseColonnade`) runs along the brink;
+  - the same cliff higher and nearly sheer, with a stair cut into it (`carvedCliff`, in the same file; its rock in
+    `construction/elements/carvedCliff.ts`). Every run of the stair is one of three things (`stretchOf`): a passage through a
+    buttress with a window on the sea, a roof of vines on poles that the sun comes through in beams, or open, with nothing
+    beside it but a lip of rock, a rope on iron pins or a rail of poles. No run has what the one over it has. Scrub grows in
+    thickets where the rock steps back, and boulders lie in the water at the foot;
   - where a beach is cut off, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are

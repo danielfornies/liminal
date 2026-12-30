@@ -4,8 +4,9 @@ import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
-import { addLeafClump, addLimb, type Foliage } from '../elements/nature';
+import { addLimb, type Foliage } from '../elements/nature';
 import { drawCushion } from '../elements/soft';
+import { addLeafMass, creeperOf } from '../elements/vines';
 
 /** What is set out on the terraces of the convent on the cliff, and what grows there. */
 
@@ -64,12 +65,11 @@ export const addPottedOlive = (context: ChunkContext, placement: PropPlacement, 
         for (let clump = 0; clump < 5; clump++) {
             const angle = (clump / 4) * Math.PI * 2;
             const out = clump < 4 ? 0.26 : 0;
-            addLeafClump(
+            addLeafMass(
                 context,
-                'foliageOlive',
+                'olive',
                 [Math.cos(angle) * out, heart[1] + (clump < 4 ? -0.05 : 0.22), Math.sin(angle) * out],
-                { radii: [0.36, 0.34, 0.36], cover: 0.9 },
-                heart,
+                { radii: [0.36, 0.34, 0.36], sprays: 22, heart },
             );
         }
         context.addBoxCollider(rectAround([0, 0], half + 0.04), { top: 1.6 });
@@ -98,9 +98,9 @@ export const addClayPot = (
             14,
         );
         const rim = size * 1.5;
-        addLeafClump(context, leaves, [0, rim + tall * 0.42, 0], {
-            radii: [size * 1.15, tall * 0.55, size * 1.15],
-            cover: 1.2,
+        addLeafMass(context, creeperOf(leaves), [0, rim + tall * 0.4, 0], {
+            radii: [size * 1.2, tall * 0.6, size * 1.2],
+            sprays: 34,
         });
         context.addCircleCollider([0, 0], size, { top: rim + tall * 0.6 });
     });
@@ -355,12 +355,11 @@ export const addPottedFir = (context: ChunkContext, placement: PropPlacement, he
             const boughs = Math.max(3, Math.round(3 + (1 - t) * 4));
             for (let bough = 0; bough < boughs; bough++) {
                 const angle = tier * 1.1 + (bough / boughs) * Math.PI * 2;
-                addLeafClump(
+                addLeafMass(
                     context,
-                    'foliageDark',
+                    'cypress',
                     [Math.cos(angle) * reach * 0.6, y - reach * 0.12, Math.sin(angle) * reach * 0.6],
-                    { radii: [reach * 0.5, 0.13, reach * 0.5], cover: 0.6 },
-                    [0, y - 0.5, 0],
+                    { radii: [reach * 0.5, 0.13, reach * 0.5], sprays: 14, heart: [0, y - 0.5, 0] },
                 );
             }
         }
@@ -378,7 +377,7 @@ export const addPottedFir = (context: ChunkContext, placement: PropPlacement, he
         for (let plant = 0; plant < 7; plant++) {
             const angle = (plant / 7) * Math.PI * 2;
             const at: Vec3 = [Math.cos(angle) * 0.68, 0.16, Math.sin(angle) * 0.68];
-            addLeafClump(context, 'leaf', [at[0], 0.08, at[2]], { radii: [0.17, 0.1, 0.17], cover: 0.5 });
+            addLeafMass(context, 'vine', [at[0], 0.08, at[2]], { radii: [0.17, 0.1, 0.17], sprays: 12 });
             for (let flower = 0; flower < 5; flower++)
                 mesh.ellipsoid(
                     plant % 3 ? 'plasticRed' : 'petalPale',
@@ -408,7 +407,7 @@ export const addPoinsettiaUrn = (context: ChunkContext, placement: PropPlacement
             ],
             18,
         );
-        addLeafClump(context, 'foliageDark', [0, height + 0.1, 0], { radii: [0.32, 0.18, 0.32], cover: 0.8 });
+        addLeafMass(context, 'cypress', [0, height + 0.1, 0], { radii: [0.32, 0.18, 0.32], sprays: 19 });
         for (let flower = 0; flower < 9; flower++) {
             const angle = flower * 2.4;
             const out = 0.3 * Math.sqrt((flower + 0.4) / 9);
@@ -695,11 +694,11 @@ export const addWattleBed = (context: ChunkContext, placement: PropPlacement, [w
         for (let px = -x + 0.3; px < x - 0.15; px += 0.42)
             for (let pz = -z + 0.28; pz < z - 0.12; pz += 0.42)
                 if (random.chance(0.86))
-                    addLeafClump(
+                    addLeafMass(
                         context,
-                        random.chance(0.3) ? 'cropGreen' : 'leaf',
+                        'vine',
                         [px + random.range(-0.05, 0.05), 0.31, pz + random.range(-0.05, 0.05)],
-                        { radii: [0.17, 0.11, 0.17], cover: 0.6 },
+                        { radii: [0.17, 0.11, 0.17], sprays: 14 },
                     );
         context.addBoxCollider({ x0: -x, z0: -z, x1: x, z1: z }, { top: 0.4 });
     });
