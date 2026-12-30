@@ -18,6 +18,7 @@ import { addPool } from '../../construction/elements/pool';
 import { reachBySpiral, type SpiralForm } from '../../construction/elements/spiralClimb';
 import { addSkylight } from '../../construction/elements/structure';
 import { addWallGallery } from '../../construction/elements/wallGallery';
+import { climbsBeforeGivingUp } from '../../construction/joinedUp';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -652,7 +653,8 @@ const balconyBaths: Archetype = {
         const runs = wallRuns(allowed);
         let ring: Side[] = [];
         let well: Rect | undefined;
-        for (const run of runs.slice(0, 4)) {
+        // Where no stair fits beside the tiers whatever is tried, the hall goes without them.
+        for (const run of context.climbsFailed > climbsBeforeGivingUp ? [] : runs.slice(0, 4)) {
             for (const towerSide of random.shuffle([...run])) {
                 well = addRingTiers(context, { sides: run, tiers, towerSide, style });
                 if (well) break;

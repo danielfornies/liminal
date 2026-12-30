@@ -302,6 +302,17 @@ export const layStallLane = (context: ChunkContext): StallLane => {
         if (shape.kind !== 'wall')
             ways.push({ from: frame.point(middle, edge), to: frame.point(slot, lane), halfWidth: 1.1 });
     }
+    // A door at the lane's end but beside it would open onto the flank of a stall: the end of that row stays empty.
+    for (const [index, side] of [frame.startSide, frame.endSide].entries()) {
+        const { shape } = info.edges[side];
+        const span = shape.kind === 'open' ? null : openSpanOf(shape);
+        if (!span || (span[1] > lane - 1 && span[0] < lane + 1)) continue;
+
+        const [end, inside] = index ? [size, size - 1.7] : [0, 1.7];
+        const reach: Vec2 = [Math.min(span[0], lane), Math.max(span[1], lane)];
+        context.placement.reserve(frame.rect([Math.min(end, inside), Math.max(end, inside)], reach));
+        ways.push({ from: frame.point(end, (span[0] + span[1]) / 2), to: frame.point(inside, lane), halfWidth: 1.1 });
+    }
     return { frame, lane, hub, ways, park: { hub, trails: [], halfWidth: 1.1, plaza: 0 } };
 };
 
@@ -1079,6 +1090,7 @@ const lakeside: Archetype = {
             const radii: Vec2 = [random.range(2.2, 3) - shrink, random.range(1.5, 1.9) - shrink * 0.5];
             const centre: Vec2 = [hub[0] + sx * random.range(3.6, 5.4), hub[1] + sz * random.range(3.6, 5.4)];
             const turn = random.pick([0, Math.PI / 2]);
+            if (standsOverADrop(context, rectAround(centre, radii[0] + 1.1))) continue;
             if (!placement.claim(rectAround(centre, radii[0] + 0.3), { borderMargin: 0.5 })) continue;
 
             context.flatten(rectAround(centre, radii[0] + 2.4));
@@ -1105,6 +1117,20 @@ const lakeside: Archetype = {
         }
         plantPark(context, park, { beds: [2, 4], pond: lake ? 0 : 0.8 });
     },
+};
+
+/** How near a border level water keeps from where the land there falls or climbs away, and how far it may do so. */
+const levelShore = { from: 2.5, most: 1.4 } as const;
+
+/** Whether `rect` lies by a border the land falls or climbs away to, where nothing level can stand. */
+const standsOverADrop = (context: ChunkContext, { x0, z0, x1, z1 }: Rect): boolean => {
+    const { size } = context;
+    const { from, most } = levelShore;
+    const xs = [x0 < from ? 0 : x0, (x0 + x1) / 2, x1 > size - from ? size : x1];
+    const zs = [z0 < from ? 0 : z0, (z0 + z1) / 2, z1 > size - from ? size : z1];
+    return xs.some((x) =>
+        zs.some((z) => (x % size === 0 || z % size === 0) && Math.abs(context.groundHeight([x, z])) > most),
+    );
 };
 
 /**
