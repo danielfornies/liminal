@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, it does not go back
+
+This applies to places you have not seen yet. What grew in the others has been left as it was.
+
+- Where nature has turned, it now does so in order. A tree begins with flowers, or with lichen. Some trees go on from there. None of them goes back.
+- The mould on the walls is still spreading. The further out you walk, the longer it has had.
+- Nobody comes through a wall early any more. There are roots first, or mould. If you have seen both, you may like to keep to the middle of the room.
+- In the places that mean you harm, the trees do not flower first.
+
 ## 30 December 2026, the same puddle
 
 This applies to every place, including the ones you have seen.
