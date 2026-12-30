@@ -1360,7 +1360,10 @@ plan of its own, and the plan decides the edges between two of its rooms that li
 | `spine` | back-of-house, school | One long straight way in three, its rooms off either side by a door |
 | `enfilade` | palace | Doors in line from room to room, and few ways to the next row |
 | `vistas` | gallery | Every way wide and at the middle of its wall, so one sees through on all four sides |
-| `meander` | furniture store, arcade, night pools, sauna | One path that winds past everything, with a few doors that cut through |
+| `midway` | fair | One broad way straight through, rides open to it, hoardings behind them |
+| `rounds` | night fair | Rounds of booths about a middle, with one sure gap in each |
+| `doglegs` | alleys | Always on round a corner, never straight ahead |
+| `meander` | furniture store, arcade, night pools, sauna, abandoned park | One path that winds past everything, with a few doors that cut through |
 | `trunkAndBranches` | sewers | A trunk every four lines, and branches that run down to it and seldom join |
 | `greatHalls` | concrete halls, clubs | Halls of four rooms or two, laid like bricks |
 | `decks` | car park, works | Long floors open from end to end, a wall between one and the next |

@@ -249,6 +249,38 @@ const nave: Plan = ({ seed, zone, a, b, isAlong, axis }) => {
 /** Each room lies behind the last, by a narrow door out of one into the next, and seldom any other way. */
 const oneBehindAnother: Plan = meander(3, { odds: { door: 1 }, width: 1.4 }, 0.42);
 
+/** A midway: one broad way straight down the fair, its rows of rides open to it, and hoardings here and there behind them. */
+const midway: Plan = ({ seed, zone, a, b, isAlong, axis }) => {
+    const phase = hash(seed, 'midway', zone, axis) % 3;
+    const isMidway = (chunk: ChunkCoordinates) => floorMod(onLine(chunk, axis).line - phase, 3) === 0;
+    if (isAlong) return isMidway(a) ? { odds: { open: 1 } } : { odds: { open: 0.35, wide: 0.35, wall: 0.3 } };
+
+    return isMidway(a) || isMidway(b) ? { odds: { open: 0.85, wide: 0.15 } } : { odds: { wall: 0.6, wide: 0.4 } };
+};
+
+/** Rounds of booths, one about another, with a gap in each: whoever goes in at the light in the middle must find the way out. */
+const rounds: Plan = ({ seed, zone, a, b }) => {
+    const heart = heartOf(seed, a);
+    const [near, far] = [stepsFrom(heart, a), stepsFrom(heart, b)].sort((one, other) => one - other);
+    if (near === far) return { odds: { open: 0.92, wide: 0.08 } };
+
+    const side = floorMod(hash(seed, 'gap', zone, heart.x, heart.z, far), 4);
+    const lies = a.z === b.z ? (Math.max(a.x, b.x) > heart.x ? 0 : 2) : Math.max(a.z, b.z) > heart.z ? 1 : 3;
+    return { odds: lies === side ? { open: 1 } : { wall: 0.68, wide: 0.32 } };
+};
+
+/**
+ * Doglegs: from every yard the alley goes on round a corner, never straight ahead, so that nobody ever sees to the end of
+ * one. Between two alleys there is a wall, and now and then a gap in it.
+ */
+const doglegs: Plan = ({ a, b }) => {
+    const { x, z } = { x: Math.min(a.x, b.x), z: Math.min(a.z, b.z) };
+    const isEven = floorMod(x + z, 2) === 0;
+    return isEven === (a.z === b.z)
+        ? { odds: { open: 0.5, wide: 0.5 }, width: 4.5 }
+        : { odds: { wall: 0.6, wide: 0.15, door: 0.25 } };
+};
+
 type Circulation = {
     plan: Plan;
     /** Whether it goes on from wing to wing where they lie level; otherwise a wing is as far as it goes. */
@@ -258,8 +290,8 @@ type Circulation = {
 };
 
 /**
- * Each built place's plan. A place without one has ways of its own already, as the metro, the streets and the caves do, or
- * lies open to the sky.
+ * Each place's plan. A place without one has ways of its own already, as the metro, the streets and the caves do, or is
+ * open country.
  */
 export const circulations = {
     spa: { plan: roundTheHeart, isThrown: true },
@@ -283,6 +315,10 @@ export const circulations = {
     school: { plan: spine(3, 5), runsOn: true },
     gallery: { plan: vistas, isThrown: true },
     works: { plan: decks(1), runsOn: true },
+    fair: { plan: midway, runsOn: true },
+    nightFair: { plan: rounds },
+    ghostPark: { plan: meander(5, { odds: { open: 0.75, wide: 0.25 } }, 0.35), runsOn: true },
+    alley: { plan: doglegs, runsOn: true },
 } as const satisfies Partial<Record<ZoneId, Circulation>>;
 
 /** How far a plan keeps its lines running one way, in rooms. */
