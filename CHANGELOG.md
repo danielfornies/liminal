@@ -2,14 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 30 December 2026, four more floor plans
+## 30 December 2026, three more floor plans
 
 This applies to places you have not seen yet, in dreams begun since the floor plans changed.
 
 - The hotel's corridors go round. If you keep turning the same way you will come back to the same door. It is still not your room.
 - The aisles between the machines are long, and shut in on both sides. To see what is in the next one you have to go all the way back. It is more machines.
 - The indoor fair is a wheel. The ride is in the middle. You will find that you are too.
-- The megastructure has much larger halls, and much smaller doors between them. Nobody has explained who the doors were for.
+- In some of the hotel's flats the dining table stood between the front door and the bedroom. Somebody has moved it. They have not moved the suitcase.
 
 ## 30 December 2026, the floor plans
 
