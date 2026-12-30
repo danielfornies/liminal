@@ -314,6 +314,8 @@ export type AppHost = {
     reached: (stage: string) => void;
     /** Hears that the graphics card, or the browser's hold on it, is gone for good, and why. */
     lostPicture: (reason: string) => void;
+    /** Hears that the player left off, paused or closing the game, and that the world is saved as they left it. */
+    leftOff: () => void;
     /** Hears how sharp a picture this machine keeps up with: only just, or with time to spare. */
     keepsUp: (sharpness: number, hasTimeToSpare: boolean) => void;
 };
@@ -4021,6 +4023,7 @@ export class App {
     private leaveOff(): void {
         this.layout.save.left = { at: Date.now(), picture: this.photograph() };
         this.save();
+        this.host.leftOff();
     }
 
     /** The view as it stands, drawn again, since the canvas keeps nothing once a frame is shown. */

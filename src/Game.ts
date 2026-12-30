@@ -111,7 +111,8 @@ export class Game {
     private async choose(trouble?: string): Promise<void> {
         const played = lastPlayedWorld();
         const card = played && worldOnCard(played.seed, played.dream);
-        const last: WorldOnCard | undefined = card?.walkedSeconds === undefined ? (await this.shelf.list())[0] : card;
+        const last: WorldOnCard | undefined =
+            (await this.shelf.lastLeft()) ?? (card?.walkedSeconds === undefined ? (await this.shelf.list())[0] : card);
         this.last = last;
         this.title.choose(last, last?.dream ?? played?.dream ?? defaultDream, trouble);
     }
@@ -156,6 +157,10 @@ export class Game {
                         if (!document.hidden) this.opening.reached(stage);
                     },
                     lostPicture: (reason) => this.lostPicture(reason),
+                    leftOff: () => {
+                        if (!this.settings.debugView && !this.settings.playthrough)
+                            void this.shelf.layDown(seed, dream);
+                    },
                     keepsUp: (sharpness, hasTimeToSpare) => this.sharpness.keepsUp(sharpness, hasTimeToSpare),
                 },
             );

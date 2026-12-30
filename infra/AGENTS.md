@@ -15,6 +15,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `../.github/workflows/windows.yml` | Opens a few places of the built game in Chrome on Windows and photographs them (`scripts/looks/look.ts`), on every push to any branch. No deploy waits for it |
 | `../.github/workflows/deploy.yml` | Runs `ship.sh` when the tests pass on `main`, or by hand |
 | `../.github/workflows/playthrough.yml` | Has the game play itself on one of GitHub's Macs, by hand, and keeps the report |
+| `../.github/workflows/stores.yml` | Makes the game for itch.io and the desktop version, and tries them out ([`../desktop/AGENTS.md`](../desktop/AGENTS.md)) |
 | `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
 | `../staticwebapp.config.json` | The `noindex` header on every file, a year's caching for `/assets/`, and the type `manifest.webmanifest` is served as |
 
@@ -64,7 +65,8 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   named from the page (`base: './'` in `vite.config.ts`). Name a file under `public/` with `servedUrl` (`src/shared/served.ts`),
   never by a path from the root.
 - **The build stays under 1,000 files**, the most itch.io takes. The photographs of the rooms, about a thousand, are kept
-  in `thumbnails/` and shipped as a pack for each page of the gallery (`src/ui/thumbnailPack.ts`).
+  in `thumbnails/` and shipped as a pack for each page of the gallery (`src/ui/thumbnailPack.ts`). `scripts/stores/itch.ts`
+  counts them.
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
   upload. For the workflow, the token, the host name and the music key
   live in GitHub secrets (`AZURE_STATIC_WEB_APPS_TOKEN`, `AZURE_STATIC_WEB_APP_HOSTNAME`,

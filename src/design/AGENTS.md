@@ -126,6 +126,10 @@ Every world the player has walked is kept, one save to a world, in two places:
 A world in both is newer in `localStorage`. The shelf keeps a small card beside each save, so the gallery of
 dreams (`ui/KeptDreams.ts`) never reads whole worlds.
 
+**In the desktop version the shelf is a folder of files** that a store may copy between computers (`travels` in
+`shelfDatabase.ts`). It then holds the world being walked too, laid down each time the player leaves off, and of two
+copies of a world the one walked longest is taken up.
+
 As the player pauses or closes the tab, `App.leaveOff` draws the view once more and keeps it in the save, as a
 small JPEG with the time (`save.left`). A world left before there were pictures shows a photograph of its room.
 

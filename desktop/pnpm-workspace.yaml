@@ -1,0 +1,6 @@
+# A project of its own, so that work on the game never downloads the browser the desktop version carries.
+packages: ['.']
+# It only makes installers, and there are none.
+allowBuilds:
+  electron-winstaller: false
+ignoredBuiltDependencies: [electron-winstaller]

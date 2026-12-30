@@ -7,6 +7,7 @@ import {
     presetIds,
     worldPreset,
 } from '../design/presets';
+import { desktop } from '../shared/desktop';
 import { clamp } from '../shared/math';
 import { randomSeed, seedFromText } from '../shared/random';
 import { CustomDreamEditor } from './CustomDreamEditor';
@@ -162,12 +163,15 @@ export class TitleScreen {
     private readonly graphicsButton = element('button', { text: 'graphics' });
     private readonly fullScreenButton = element('button');
     private readonly installButton = element('button');
+    /** For the desktop version, whose window may cover everything else there is to click. */
+    private readonly quitButton = element('button', { text: 'quit' });
     /** How the game is shown, under whatever else the card offers. */
     private readonly settings = element('div', { className: 'settings' }, [
         this.musicButton,
         this.graphicsButton,
         this.fullScreenButton,
         this.installButton,
+        ...(desktop ? [this.quitButton] : []),
     ]);
     private readonly noteText = element('p', { className: 'note' });
     private readonly beginButton = element('button', { text: 'Begin' });
@@ -417,6 +421,7 @@ export class TitleScreen {
             if (installWay() === 'asked') void askToInstall();
             else murmur(this.installButton, 'Share, then Add to Home Screen');
         });
+        this.quitButton.addEventListener('click', () => desktop?.quit());
         watchFullScreen(() => this.showSettings());
         onInstallChange(() => this.showSettings());
     }

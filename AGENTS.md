@@ -60,7 +60,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | Path | What it holds | Read |
 | --- | --- | --- |
 | `src/types/` | Shared types: geometry, world, chunk, zones, lights | |
-| `src/shared/` | Pure helpers: seeded random, maths, vectors, rects, door motion, IndexedDB requests, `served.ts`, which names every file under `public/` wherever the game is served from, and `WorldClock.ts`, which keeps the world to its time where pictures come slowly | |
+| `src/shared/` | Pure helpers: seeded random, maths, vectors, rects, door motion, IndexedDB requests, `served.ts`, which names every file under `public/` wherever the game is served from, `desktop.ts`, what the desktop version lends the game, and `WorldClock.ts`, which keeps the world to its time where pictures come slowly | |
 | `src/design/` | World rules: layout, journey, zones, oddities, unease, doors, dressing, music tuning | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `src/design/archetypes/` | Room recipes, one file per place | [`src/design/archetypes/AGENTS.md`](src/design/archetypes/AGENTS.md) |
 | `src/world/` | `WorldLayout` (the plan), saves, the shelf of worlds kept, `ChunkStreamer`, physics, doors at runtime, unease at runtime | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
@@ -73,6 +73,8 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `index.html`, `src/boot.ts` | The signature, DAFO, shown while the game downloads, and the way from it to the title card | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
+| `desktop/` | The game as a program for Windows, Mac and Linux | [`desktop/AGENTS.md`](desktop/AGENTS.md) |
+| `scripts/desktop/`, `scripts/stores/` | Try out the desktop version, and check the build against a store's limits | [`desktop/AGENTS.md`](desktop/AGENTS.md) |
 | `scripts/music/` | The music import (README → Music) | |
 | `scripts/sounds/` | The imports of the player's recorded steps and breathing, of doors, of near thunder, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `scripts/photos/` | The import of the photographs of real surfaces some textures lay | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |

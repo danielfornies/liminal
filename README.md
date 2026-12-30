@@ -129,6 +129,12 @@ Every world you have walked is kept where you left it, on your own disk, in the 
 
 Clearing the site's data in the browser forgets them all. *Keep a copy* writes a dream to a file, and *load a copy* reads it back, in this browser or on another computer.
 
+## As a program
+
+The game also comes as a program for Windows, Mac and Linux, which needs no connection and keeps each dream in a file of
+its own. F11 or Alt+Enter gives it the whole screen, or takes it back. [`desktop/AGENTS.md`](desktop/AGENTS.md) says how
+to make it.
+
 ## How it is made
 
 The world is a grid of 16 m chunks, each built on demand from seeded rules, and every place you have visited is kept in the save so it never changes. The notes on how each part works live beside its code:

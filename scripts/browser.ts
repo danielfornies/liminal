@@ -10,8 +10,8 @@ const usualPath =
     process.platform === 'win32'
         ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
         : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const chromePath = process.env.CHROME_PATH ?? usualPath;
-const debuggingPort = 9333;
+const chromePath = process.env.CHROME_PATH || usualPath;
+export const debuggingPort = 9333;
 
 type Size = { width: number; height: number };
 
@@ -23,7 +23,7 @@ const replyTimeoutMilliseconds = 30_000;
 type Reply = { result?: Record<string, unknown> };
 
 /** Waits for a browser just started to take requests, which on a busy machine takes several seconds. */
-const browserReady = async (): Promise<void> => {
+export const browserReady = async (): Promise<void> => {
     for (const started = Date.now(); Date.now() - started < replyTimeoutMilliseconds; await sleep(500)) {
         const answered = await fetch(`http://127.0.0.1:${debuggingPort}/json/version`).then(
             (response) => response.ok,
@@ -52,10 +52,28 @@ export type Tab = {
 /** What the browser says of drawing that is no refusal: what draws slowly, and that Windows chooses the graphics card itself. */
 const mereAdvice = /performance|powerPreference/i;
 
+type Target = { id: string; type: string; webSocketDebuggerUrl: string };
+
 const openTab = async (size: Size): Promise<Tab> => {
-    const target = await (
+    const target: Target = await (
         await fetch(`http://127.0.0.1:${debuggingPort}/json/new?about:blank`, { method: 'PUT' })
     ).json();
+    const tab = await attached(target);
+    await tab.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false });
+    return tab;
+};
+
+/** The page a program such as the desktop version shows in its own window, once there is one. */
+export const pageShown = async (): Promise<Tab> => {
+    for (const started = Date.now(); Date.now() - started < replyTimeoutMilliseconds; await sleep(500)) {
+        const targets: Target[] = await (await fetch(`http://127.0.0.1:${debuggingPort}/json/list`)).json();
+        const page = targets.find(({ type }) => type === 'page');
+        if (page) return attached(page);
+    }
+    throw new Error('The program shows no page');
+};
+
+const attached = async (target: Target): Promise<Tab> => {
     const socket = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((resolve) => socket.addEventListener('open', resolve));
     const waiting = new Map<number, { resolve: (reply: Reply) => void; reject: (error: Error) => void }>();
@@ -91,7 +109,6 @@ const openTab = async (size: Size): Promise<Tab> => {
             socket.send(JSON.stringify({ id, method, params: parameters }));
         });
     await send('Log.enable');
-    await send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false });
     const close = async () => {
         socket.close();
         await fetch(`http://127.0.0.1:${debuggingPort}/json/close/${target.id}`).catch(() => undefined);
@@ -181,6 +198,16 @@ export const worldOpened = async (tab: Tab, settleFrames: number, patienceMillis
     // The title can fade after the first frames.
     while (isWaiting() && !(await evaluate(tab, titleGone).catch(() => false))) await sleep(500);
     return isWaiting();
+};
+
+/** How many pictures of the world a tab draws in a second, over ten. */
+export const picturesPerSecond = async (tab: Tab): Promise<number> => {
+    const drawn = async () =>
+        (await evaluate(tab, '[Number(document.body.dataset.frames), performance.now()]')) as [number, number];
+    const [frames, at] = await drawn();
+    await sleep(10_000);
+    const [laterFrames, later] = await drawn();
+    return ((laterFrames - frames) * 1000) / (later - at);
 };
 
 /** Starts the browser, ready to open tabs. Whoever starts it kills it. */

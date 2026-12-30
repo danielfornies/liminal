@@ -86,10 +86,15 @@ const readStored = ({ seed, text }: { seed: number; text: string }): WorldExport
     }
 };
 
+/** How long a world was walked, in seconds, or less than none where there is no save to say. */
+const walkedIn = (seed: number, text: string | null): number =>
+    text === null ? -1 : (readStored({ seed, text })?.playSeconds ?? 0);
+
 /**
  * Every world the player has walked, each kept as it was left. The world being walked is in `localStorage`,
  * which is written at once but holds only a few, and the rest are in a database with room for hundreds. A world
- * in both is newer in `localStorage`: its copy on the shelf is overwritten when it is next put away.
+ * in both is newer in `localStorage`: its copy on the shelf is overwritten when it is next put away. Where worlds
+ * travel, the shelf's copy may have been walked on another computer, and the one walked longest is the newer.
  */
 export class WorldShelf {
     constructor(private readonly database: ShelfDatabase) {}
@@ -102,13 +107,32 @@ export class WorldShelf {
         });
         const shelved = cards.flatMap((card) => parseWorld(card) ?? []);
         const stored = storedWorlds().flatMap((world) => readStored(world) ?? []);
+        const kept = [...shelved, ...stored].filter(isWalked).map(keptWorld);
+        // Of a world in both, the later in the list is shown.
         const worlds = new Map(
-            [...shelved, ...stored].filter(isWalked).map((world) => {
-                const kept = keptWorld(world);
-                return [kept.key, kept];
-            }),
+            (this.database.travels ? kept.sort((a, b) => a.walkedSeconds - b.walkedSeconds) : kept).map((world) => [
+                world.key,
+                world,
+            ]),
         );
         return [...worlds.values()].sort((a, b) => (b.left?.at ?? 0) - (a.left?.at ?? 0));
+    }
+
+    /** The world left last, wherever that was, or undefined where only this computer's own storage can say. */
+    async lastLeft(): Promise<KeptWorld | undefined> {
+        return this.database.travels ? (await this.list())[0] : undefined;
+    }
+
+    /** Lays the world being walked on the shelf too as the player leaves off, where worlds travel. */
+    async layDown(seed: number, dream: Dream): Promise<void> {
+        const key = worldKey(seed, dream);
+        const text = this.database.travels ? localStorage.getItem(key) : null;
+        const world = text === null ? undefined : readStored({ seed, text });
+        if (!text || !world || !isWalked(world)) return;
+
+        await this.database
+            .put(key, cardOf(seed, world), text)
+            .catch((error: unknown) => console.warn('The world could not be written to its file', error));
     }
 
     /**
@@ -118,22 +142,25 @@ export class WorldShelf {
     async bringOut(seed: number, dream: Dream): Promise<boolean> {
         const key = worldKey(seed, dream);
         await this.putAwayAllBut(key);
-        if (localStorage.getItem(key) !== null) return true;
+        const stored = localStorage.getItem(key);
+        if (stored !== null && !this.database.travels) return true;
 
         try {
             const save = await this.database.save(key);
-            if (save !== undefined) localStorage.setItem(key, save);
+            if (save !== undefined && walkedIn(seed, save) > walkedIn(seed, stored)) localStorage.setItem(key, save);
             return true;
         } catch (error) {
             console.warn('The world could not be taken off the shelf', error);
-            return false;
+            return stored !== null;
         }
     }
 
     /** Keeps a world read from a file, in place of any kept of the same seed and dream. */
     async keepCopy({ seed, ...save }: WorldExport): Promise<void> {
-        await this.putAwayAllBut(worldKey(seed, savedDream(save)));
+        const dream = savedDream(save);
+        await this.putAwayAllBut(worldKey(seed, dream));
         storeSave(seed, save);
+        await this.layDown(seed, dream);
     }
 
     /** A world written out for a file, as `parseExport` reads it, or undefined if it is no longer kept. */
