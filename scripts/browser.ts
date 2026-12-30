@@ -49,8 +49,11 @@ export type Tab = {
     close: () => Promise<void>;
 };
 
-/** What the browser says of drawing that is no refusal: what draws slowly, and that Windows chooses the graphics card itself. */
-const mereAdvice = /performance|powerPreference/i;
+/**
+ * What the browser says of drawing that is no refusal: what draws slowly, that Windows chooses the graphics card itself,
+ * and that there is no card for WebGPU, where the game draws with WebGL.
+ */
+const mereAdvice = /performance|powerPreference|No available adapters/i;
 
 type Target = { id: string; type: string; webSocketDebuggerUrl: string };
 
@@ -126,8 +129,11 @@ export const inTab = async <T>(size: Size, work: (tab: Tab) => Promise<T>): Prom
     }
 };
 
-export const screenshot = async (tab: Tab): Promise<string> =>
-    String((await tab.send('Page.captureScreenshot', { format: 'webp', quality: 72 })).result?.data);
+export const screenshot = async (tab: Tab, format: 'webp' | 'png' = 'webp'): Promise<string> =>
+    String(
+        (await tab.send('Page.captureScreenshot', format === 'webp' ? { format, quality: 72 } : { format })).result
+            ?.data,
+    );
 
 export type Measure = { brightness: number; contrast: number };
 
@@ -139,7 +145,7 @@ export const measure = async (tab: Tab, photograph: string): Promise<Measure> =>
     const measured = await evaluate(
         tab,
         `(async () => {
-            const blob = await (await fetch('data:image/webp;base64,${photograph}')).blob();
+            const blob = await (await fetch('data:image/${photograph.startsWith('iVBOR') ? 'png' : 'webp'};base64,${photograph}')).blob();
             const canvas = new OffscreenCanvas(96, 54);
             const context = canvas.getContext('2d');
             context.drawImage(await createImageBitmap(blob), 0, 0, 96, 54);

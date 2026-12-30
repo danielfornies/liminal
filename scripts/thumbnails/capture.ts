@@ -5,14 +5,54 @@
  *
  *     node scripts/thumbnails/capture.ts [--missing] [--rooms a,b] [--view v] [--server url]
  *
+ * With `--store` it photographs the places a store's page shows instead, or those `--rooms` names, as large and as fine
+ * as a store asks for, into `looks/store/`.
+ *
  * `--missing` takes only rooms with no photograph yet, and `--view` stands the camera at one `?view=` only.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { evaluate, inTab, measure, screenshot, sleep, startBrowser, type Tab, worldOpened } from '../browser.ts';
 
-const outputDirectory = new URL('../../thumbnails/', import.meta.url);
-/** Pixels of each photograph. */
-const size = { width: 480, height: 270 };
+/** How the photographs are taken: into which folder, how many pixels large, and whether a dark room is brightened. */
+const manners = {
+    gallery: {
+        folder: new URL('../../thumbnails/', import.meta.url),
+        size: { width: 480, height: 270 },
+        quality: 'medium',
+        format: 'webp',
+        lifts: true,
+        pages: 2,
+    },
+    // One at a time: a place drawn this large may be all a machine can do.
+    store: {
+        folder: new URL('../../looks/store/', import.meta.url),
+        size: { width: 1920, height: 1080 },
+        quality: 'high',
+        format: 'png',
+        lifts: false,
+        pages: 1,
+    },
+} as const;
+type Manner = (typeof manners)[keyof typeof manners];
+/** The places a store's page shows, as unlike each other as the dream is. */
+const storeRooms = [
+    'swimHall',
+    'stoppedSun',
+    'haloSquare',
+    'trapperCabin',
+    'chessHall',
+    'frescoGallery',
+    'memoryRoom',
+    'loneTree',
+    'moonCistern',
+    'umbrellaRoof',
+    'willowPavilion',
+    'metroEscalator',
+    'bowlingAlley',
+    'wellOfDoors',
+    'fallenGate',
+    'villaPlot',
+];
 /**
  * Where the camera may stand, as `?view=` takes it: just inside each edge of chunk (1, 1), looking in, the
  * north edge first. A room seen from one as a blank wall or solid rock is tried from the next.
@@ -25,11 +65,10 @@ const views = ['24,16.7,180,-7', '24,31.3,0,-7', '16.7,24,-90,-7', '31.3,24,90,-
 const minimumContrast = 0.35;
 /** Frames drawn before the photograph is taken, so the light has settled. */
 const settleFrames = 12;
-const pageCount = 2;
 /** How long a room may take to load and settle; much longer on a machine busy with other work. */
 const pageTimeoutMilliseconds = 180_000;
 
-type Options = { server: string; missing: boolean; rooms?: string[]; views: string[] };
+type Options = { server: string; missing: boolean; rooms?: string[]; views: string[]; manner: Manner };
 
 const parseOptions = (words: string[]): Options => {
     const valueOf = (flag: string) => {
@@ -37,11 +76,13 @@ const parseOptions = (words: string[]): Options => {
         return index >= 0 ? words[index + 1] : undefined;
     };
     const view = valueOf('--view');
+    const isForStore = words.includes('--store');
     return {
         server: valueOf('--server') ?? 'http://localhost:5173',
         missing: words.includes('--missing'),
-        rooms: valueOf('--rooms')?.split(','),
+        rooms: valueOf('--rooms')?.split(',') ?? (isForStore ? storeRooms : undefined),
         views: view ? [view] : views,
+        manner: isForStore ? manners.store : manners.gallery,
     };
 };
 
@@ -65,8 +106,10 @@ const liftedBrightness = 0.12;
 const maximumLift = 4;
 
 /** Loads a room, seen from one view, and waits for its light to settle. */
-const load = async (tab: Tab, server: string, room: string, view: string): Promise<void> => {
-    await tab.send('Page.navigate', { url: `${server}/?seed=7&archetype=${room}&view=${view}&quality=medium` });
+const load = async (tab: Tab, { server, manner }: Options, room: string, view: string): Promise<void> => {
+    await tab.send('Page.navigate', {
+        url: `${server}/?seed=7&archetype=${room}&view=${view}&quality=${manner.quality}`,
+    });
     if (!(await worldOpened(tab, settleFrames, pageTimeoutMilliseconds))) throw new Error(`${room} did not open`);
 
     await sleep(1000);
@@ -75,36 +118,37 @@ const load = async (tab: Tab, server: string, room: string, view: string): Promi
 type Shot = { photograph: string; contrast: number; lift: number };
 
 /** A photograph of the room the tab shows, brightened if it is dark. */
-const shoot = async (tab: Tab): Promise<Shot> => {
-    const photograph = await screenshot(tab);
+const shoot = async (tab: Tab, { format, lifts }: Manner): Promise<Shot> => {
+    const photograph = await screenshot(tab, format);
     const { brightness, contrast } = await measure(tab, photograph);
     const lift = Math.min(maximumLift, liftedBrightness / Math.max(brightness, 0.01));
-    if (lift <= 1) return { photograph, contrast, lift: 1 };
+    if (lift <= 1 || !lifts) return { photograph, contrast, lift: 1 };
 
     await evaluate(tab, `document.documentElement.style.filter = 'brightness(${lift.toFixed(2)})'`);
     await sleep(500);
-    return { photograph: await screenshot(tab), contrast, lift };
+    return { photograph: await screenshot(tab, format), contrast, lift };
 };
 
 /** Photographs a room from the first view that shows its shapes, or else from the view that shows most. */
-const photograph = async (tab: Tab, { server, views }: Options, room: string): Promise<void> => {
+const photograph = async (tab: Tab, options: Options, room: string): Promise<void> => {
+    const { views, manner } = options;
     const started = Date.now();
     let best: (Shot & { view: number }) | undefined;
     for (const [view, place] of views.entries()) {
         try {
-            await load(tab, server, room, place);
+            await load(tab, options, room, place);
         } catch (error) {
             if (best) break;
 
             throw error;
         }
-        const shot = await shoot(tab);
+        const shot = await shoot(tab, manner);
         if (!best || shot.contrast > best.contrast) best = { ...shot, view };
         if (shot.contrast >= minimumContrast) break;
     }
     if (!best) throw new Error(`${room} has no view`);
 
-    writeFileSync(new URL(`${room}.webp`, outputDirectory), Buffer.from(best.photograph, 'base64'));
+    writeFileSync(new URL(`${room}.${manner.format}`, manner.folder), Buffer.from(best.photograph, 'base64'));
     const notes = [
         best.view > 0 ? `from ${views[best.view]}` : '',
         best.lift > 1 ? `lifted ${best.lift.toFixed(1)}×` : '',
@@ -117,17 +161,18 @@ const photograph = async (tab: Tab, { server, views }: Options, room: string): P
 
 const main = async () => {
     const options = parseOptions(process.argv.slice(2));
-    mkdirSync(outputDirectory, { recursive: true });
+    const { folder, format, size, pages } = options.manner;
+    mkdirSync(folder, { recursive: true });
     const browser = await startBrowser();
     try {
         const rooms = (options.rooms ?? (await inTab(size, (tab) => allRooms(tab, options.server)))).filter(
-            (room) => !options.missing || !existsSync(new URL(`${room}.webp`, outputDirectory)),
+            (room) => !options.missing || !existsSync(new URL(`${room}.${format}`, folder)),
         );
         console.log(`Photographing ${rooms.length} rooms`);
         // A room that fails goes to the back of the queue once more.
         const queue = rooms.map((room) => ({ room, tries: 0 }));
         await Promise.all(
-            Array.from({ length: pageCount }, async () => {
+            Array.from({ length: pages }, async () => {
                 for (let next = queue.shift(); next; next = queue.shift()) {
                     const { room, tries } = next;
                     await inTab(size, (tab) => photograph(tab, options, room)).catch((error: unknown) => {

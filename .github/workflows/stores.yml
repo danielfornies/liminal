@@ -1,5 +1,6 @@
 # Makes what the stores take, and tries it out: the game for itch.io's page, checked against its limits, and the desktop
-# version for Windows, Mac and Linux, each opened, walked in and closed on a machine of its own (scripts/desktop/tryOut.ts).
+# version for Windows, Mac and Linux, each opened, walked in and closed on a machine of its own (scripts/desktop/tryOut.ts),
+# and photographs for a store's page (scripts/thumbnails/capture.ts).
 # By hand from the Actions tab, a phone's too, or with `gh workflow run stores.yml`, and on a push that changes how they
 # are made. Each is on the run's page to download. See desktop/AGENTS.md.
 name: Stores
@@ -11,6 +12,7 @@ on:
       - desktop/**
       - scripts/desktop/**
       - scripts/stores/**
+      - scripts/thumbnails/**
       - .github/workflows/stores.yml
 
 permissions:
@@ -44,6 +46,37 @@ jobs:
           name: wake-up-itch
           path: dist
           retention-days: 7
+
+  # On a Mac, the one kind of machine GitHub has that lends out a graphics card.
+  pictures:
+    needs: game
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: wake-up-itch
+          path: dist
+      - run: |
+          pnpm preview --port 5173 --strictPort &
+          sleep 5
+          node scripts/thumbnails/capture.ts --store
+        env:
+          CHROME_FLAGS: --enable-unsafe-swiftshader --ignore-gpu-blocklist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store-pictures
+          path: looks/store
+          retention-days: 30
 
   desktop:
     needs: game

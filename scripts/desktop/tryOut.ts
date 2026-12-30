@@ -132,10 +132,18 @@ const firstStart = async (tab: Tab): Promise<void> => {
     const started = Date.now();
     check(await worldOpened(tab, settleFrames, patienceMilliseconds), 'A place does not open');
     const openedIn = (Date.now() - started) / 1000;
-    check((await photographed(tab, 'place')) > minimumContrast, 'The picture is blank');
-    paces.push({ program: 'the desktop version', openedIn, pace: await picturesPerSecond(tab) });
-    const complaints = (await evaluate(tab, '[...complaints]')) as string[];
+    const contrast = await photographed(tab, 'place');
+    const adapter = await evaluate(
+        tab,
+        `navigator.gpu?.requestAdapter().then((adapter) => adapter ? [adapter.info.vendor, adapter.info.architecture, adapter.info.description].join(' ') : 'none')`,
+    );
+    const complaints = [...((await evaluate(tab, '[...complaints]')) as string[]), ...tab.refusals()];
     check(!complaints.length, `The page complains${complaints.map((complaint) => `: ${complaint}`).join('')}`);
+    check(
+        contrast > minimumContrast,
+        `The picture is blank, with a contrast of ${contrast.toFixed(3)}, on WebGPU adapter ${adapter}`,
+    );
+    paces.push({ program: 'the desktop version', openedIn, pace: await picturesPerSecond(tab) });
 
     await tab.send('Page.navigate', { url: 'app://wake-up/?seed=7&quality=low' });
     await click(tab, 'Enter');
