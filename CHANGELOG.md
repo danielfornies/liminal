@@ -11,6 +11,17 @@ This applies to places you have not seen yet, in dreams begun since the floor pl
 - The indoor fair is a wheel. The ride is in the middle. You will find that you are too.
 - In some of the hotel's flats the dining table stood between the front door and the bedroom. Somebody has moved it. They have not moved the suitcase.
 
+## 30 December 2026, before you are properly awake
+
+This applies to the cards you begin from, pause on and finish at, whichever dream you are in.
+
+- The sign has been taken down. What it said is now written, and some of it is always a little out of focus. This is you, not us.
+- What you look at becomes clear. The rest can wait.
+- Behind the card is the last thing you saw before you left. It comes back to you as the dream does. If you have not left anywhere yet, you will be shown some places. One of them is a wave.
+- You may blink. When you open your eyes it may be somewhere else.
+- The list of keys has gone from the first card. Press Esc in the middle of a dream and it is there. At the start of a new dream you will be told so, on getting up.
+- If you get all the way out, everything is perfectly sharp. That is how you can tell.
+
 ## 30 December 2026, it was always going to
 
 This applies to dreams whose last shore you have not left yet.

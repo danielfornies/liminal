@@ -44,7 +44,7 @@ With a gamepad, the sticks and buttons do it, from the first one pressed until t
 | Y or View (△ or Create) | map |
 | Menu (Options) | pause, and go on |
 
-Music is on the paused card, and graphics are on the card whenever no dream is loading. A phone or a tablet starts at low graphics. Leaving the game for another app
+The paused card lists what the hands can do, for whichever of these you hold; the card you start from does not. Music is on the paused card, and graphics are on the card whenever no dream is loading. A phone or a tablet starts at low graphics. Leaving the game for another app
 pauses it and keeps the dream.
 
 **Full screen** is on the card too, before you enter and whenever you pause, on a computer and on Android. In Chrome and
@@ -70,8 +70,11 @@ the app keeps its own dreams, apart from the browser's: *Keep a copy* takes one 
 
 The game opens on a choice: *Continue* the world you walked last, where you left it, or start a *New world*,
 choosing its kind of dream and its seed. Only then does a world load, and *Enter* steps into it. Paused,
-*New world* leaves the world you are in for another, without reloading the page. One world is kept at a
-time, so a new one takes the place of the last.
+*New world* leaves the world you are in for another, without reloading the page. *Your dreams* holds every
+world you have walked.
+
+Behind the card is the view you had as you left the last world, far out of focus. With none to go back to, or for
+a new world, it is one place of the dream after another: the great wave, the ceiling of the megastructure and others.
 
 ## URL parameters
 

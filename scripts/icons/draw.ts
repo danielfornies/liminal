@@ -1,5 +1,5 @@
 /**
- * Draws the icons the game has as an app: the W of its title as the same broken neon sign (`src/ui/neon.ts`), alone in
+ * Draws the icons the game has as an app: the W of its title as a neon sign like the signature's (`src/ui/neon.ts`), alone in
  * the dark. Needs Google Chrome:
  *
  *     node scripts/icons/draw.ts
@@ -58,7 +58,7 @@ const pageOf = (letter: number): string => `<!doctype html>
     .neon .inner .glass { stroke-width: 5.6; }
     .neon .inner .gas { stroke-width: 2.2; }
 </style>
-<div class="neon">${neonMarkup([['W']], 'broken')}</div>`;
+<div class="neon">${neonMarkup([['W']])}</div>`;
 
 const draw = async (tab: Tab, name: string, { pixels, letter }: { pixels: number; letter: number }): Promise<void> => {
     await evaluate(tab, `document.open(); document.write(${JSON.stringify(pageOf(letter))}); document.close()`);

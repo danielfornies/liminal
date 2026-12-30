@@ -3,8 +3,8 @@ import threeLicence from '../../node_modules/three/LICENSE?raw';
 import { sampleLibrary } from '../design/sampleLibrary';
 import { scans } from '../design/scans';
 import { servedUrl } from '../shared/served';
-import juraLicence from './fonts/OFL-Jura.txt?raw';
-import poiretLicence from './fonts/OFL-PoiretOne.txt?raw';
+import spectralLicence from './fonts/OFL-Spectral.txt?raw';
+import ysabeauLicence from './fonts/OFL-Ysabeau.txt?raw';
 
 /** What some people gave the game: what it is, where to find more of it, and their names or the works'. */
 export type CreditSection = {
@@ -72,8 +72,8 @@ export const creditSections = async (): Promise<CreditSection[]> => {
             page: { name: 'polyhaven.com', url: 'https://polyhaven.com' },
             names: inOrder(surfaces),
         },
-        { title: 'Jura', note: 'A typeface, for small print.', names: [], licence: juraLicence },
-        { title: 'Poiret One', note: 'A typeface, for signs.', names: [], licence: poiretLicence },
+        { title: 'Spectral', note: 'A typeface, for what the dream says.', names: [], licence: spectralLicence },
+        { title: 'Ysabeau', note: 'A typeface, for small print.', names: [], licence: ysabeauLicence },
         {
             title: 'three.js',
             note: 'It draws all of it.',

@@ -25,6 +25,7 @@ const worldOnCard = (seed: number, dream: Dream): WorldOnCard => {
         seed,
         dream,
         walkedSeconds: save.player && (save.playSeconds ?? 0),
+        left: save.left,
         ...(save.sunken ? { sunken: true as const } : {}),
     };
 };

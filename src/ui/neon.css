@@ -1,10 +1,10 @@
 /*
- * A neon sign, as `neon.ts` draws it, for the signature and the cards alike: pale tubes that warm up one after
- * another, their light cloudy and grained like the rest of the picture. The letters of a broken sign are cut
+ * A neon sign, as `neon.ts` draws it, for the signature: pale tubes that warm up one after
+ * another, their light cloudy and grained like the rest of the picture. The letters are cut
  * across, their two halves never quite meeting. An em is the height of the letters.
  */
 :root {
-    /* The pale colours of the haze behind the cards: the outer tube of a letter, and the inner. */
+    /* The pale colours of the sign: the outer tube of a letter, and the inner. */
     --tube: #ffcfb0;
     --tube-inner: #c3b5f2;
 }
@@ -46,9 +46,6 @@
     position: relative;
     width: calc(var(--width) * 0.01em);
     height: 1em;
-}
-
-.neon .broken {
     animation: neon-float 14s var(--late) ease-in-out infinite alternate;
 }
 
@@ -85,8 +82,8 @@
     animation: neon-warm 1.9s calc(0.8s + var(--order) * 0.12s) ease-in-out backwards;
 }
 
-/* One tube of a broken sign sinks now and then, like a lamp about to go. */
-.neon .broken:nth-child(3) .inner {
+/* One tube sinks now and then, like a lamp about to go. */
+.neon .letter:nth-child(3) .inner {
     animation:
         neon-warm 1.9s 1.04s ease-in-out backwards,
         neon-sink var(--sinks-every, 13s) 2.9s ease-in-out infinite;

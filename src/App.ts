@@ -72,6 +72,7 @@ import { createStandInMaterial } from './materials/standInMaterial';
 import { Drowsiness } from './player/Drowsiness';
 import { lookRadiansPerPixel, PlayerController } from './player/PlayerController';
 import { type MovementIntent, PlayerInput } from './player/PlayerInput';
+import { isPadded } from './player/pad';
 import { Repose } from './player/Repose';
 import {
     allDark,
@@ -87,7 +88,7 @@ import {
     noddingOff,
     wakingUp,
 } from './player/sleep';
-import { isHandheld } from './player/touch';
+import { isHandheld, isTouched } from './player/touch';
 import { tremorAt } from './player/tremor';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
@@ -1867,7 +1868,13 @@ export class App {
         this.player.teleport([spawn.position[0], spawn.height, spawn.position[1]], spawn.yaw);
         // Asleep in bed with the eyes shut, to wake at a knock once they enter. They already stand where they
         // will get up, so the world loads and lights around the bedroom.
-        if (spawn.bed) this.playScene(wakingUp(spawn.bed, spawn, !this.homecoming), (stood) => this.standUp(stood));
+        if (!spawn.bed) return;
+
+        this.playScene(wakingUp(spawn.bed, spawn, !this.homecoming), (stood) => {
+            this.standUp(stood);
+            // Nobody who has met the wave needs telling.
+            if (!this.homecoming && !this.layout.save.sunken) this.sayHowToWalk();
+        });
     }
 
     /** Puts the player on the bed of the sea a little short of its abyss, straight out from where the world begins. */
@@ -1917,6 +1924,12 @@ export class App {
         const atHouse = this.layout.startsInHouse;
         const heard = this.placeSound(atHouse ? frontDoor : bedroomDoor);
         this.audio.knockAtDoor(atHouse ? { ...heard, level: heard.level * knockConfig.home.level } : heard);
+    }
+
+    /** Tells someone on their feet for the first time how to walk, and where to find the rest. Thumbs have hints of their own. */
+    private sayHowToWalk(): void {
+        if (isPadded()) this.toast.show('Left stick to walk. Menu to pause, and for the other buttons.', 7);
+        else if (!isTouched()) this.toast.show('WASD to walk. Esc to pause, and for the other keys.', 7);
     }
 
     /** Hands the player the eye's pose, standing on the floor beneath it. */
