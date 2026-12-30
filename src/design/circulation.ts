@@ -253,7 +253,7 @@ type Circulation = {
     plan: Plan;
     /** Whether it goes on from wing to wing where they lie level; otherwise a wing is as far as it goes. */
     runsOn?: true;
-    /** Whether chance alone could wall a room of it in, so that each is sure of one way out (`isSureWay`). */
+    /** Whether chance alone could wall a room of it in, so that each of them is sure of one way out (`isSureWay`). */
     isThrown?: true;
 };
 
@@ -294,11 +294,29 @@ export const circulationAxis = (seed: number, zone: ZoneId, { x, z }: ChunkCoord
     return new SeededRandom(hash(seed, 'circulation', zone, cell.x, cell.z)).pick(['x', 'z'] as const);
 };
 
-/** Whether the one side a room of a plan that throws its walls by chance is sure to open on lies towards the other of the pair. */
-const isSureWay = ({ seed, zone, a, b }: Pick<Pair, 'seed' | 'zone' | 'a' | 'b'>): boolean => {
+/** Whether a plan reaches from one room of its place to the next: anywhere where it runs on, else within a wing. */
+const reaches = (seed: number, { runsOn }: Circulation, a: ChunkCoordinates, b: ChunkCoordinates): boolean => {
+    if (runsOn) return true;
+
+    const [one, other] = [wingCellOf(seed, a).cell, wingCellOf(seed, b).cell];
+    return one.x === other.x && one.z === other.z;
+};
+
+/**
+ * Whether the way between two rooms is the one that either is sure of. A room has one where chance alone could wall it in:
+ * throughout a plan that is `isThrown`, and in any other at the rim of a wing, past which the plan does not reach.
+ */
+const isSureWay = (
+    circulation: Circulation,
+    { seed, zone, a, b }: Pick<Pair, 'seed' | 'zone' | 'a' | 'b'>,
+): boolean => {
     const opensOn = (from: ChunkCoordinates, to: ChunkCoordinates): boolean => {
-        const side = sides[hash(seed, 'sure way', zone, from.x, from.z) % sides.length];
-        const { x, z } = neighborOf(from, side);
+        const within = sides
+            .map((side) => neighborOf(from, side))
+            .filter((next) => reaches(seed, circulation, from, next));
+        if (!circulation.isThrown && within.length === sides.length) return false;
+
+        const { x, z } = within[hash(seed, 'sure way', zone, from.x, from.z) % within.length];
         return x === to.x && z === to.z;
     };
     return opensOn(a, b) || opensOn(b, a);
@@ -313,14 +331,11 @@ export const wayBetween = (
     if (!laysCirculation(journeyEditionOf(seed))) return undefined;
 
     const circulation: Circulation | undefined = (circulations as Partial<Record<ZoneId, Circulation>>)[zone];
-    if (!circulation) return undefined;
-    if (!circulation.runsOn) {
-        const [one, other] = [wingCellOf(seed, a).cell, wingCellOf(seed, b).cell];
-        if (one.x !== other.x || one.z !== other.z) return undefined;
-    }
+    if (!circulation || !reaches(seed, circulation, a, b)) return undefined;
+
     const axis = circulationAxis(seed, zone, a);
     const way = circulation.plan({ seed, zone, a, b, axis, isAlong: (a.z === b.z ? 'x' : 'z') === axis });
-    if (!circulation.isThrown || !isSureWay({ seed, zone, a, b })) return way;
+    if (!isSureWay(circulation, { seed, zone, a, b })) return way;
 
     const { wall: _, ...open } = way.odds;
     return Object.keys(open).length ? { ...way, odds: open } : { odds: { door: 1 } };

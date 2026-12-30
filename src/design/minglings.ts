@@ -12,13 +12,14 @@ import { type MaterialKey, materialCatalog } from '../materials/materialCatalog'
 import { graffitiPieces, graffitiTags, paperCells } from '../materials/wallSheets';
 import { clamp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
-import { expandRect, rectAround } from '../shared/rect';
+import { expandRect, mergeRuns, rectAround, rectCenter, rectContains, rectOf } from '../shared/rect';
 import type { PropPlacement, Vec2 } from '../types/geometry';
 import { type Side, sides, type ZoneId } from '../types/world';
 import { anyWay } from './archetypes/recipes';
 import { finishedZone } from './finishes';
 import { chunkStrangeness } from './strangeness';
 import { type Stray, type StrayId, strays } from './strays';
+import { type LeakKind, mannerOf } from './thresholds';
 import { transitionConfig } from './transitions';
 import { zones } from './zones';
 
@@ -27,6 +28,9 @@ import { zones } from './zones';
  * door has come in: wet footprints from the baths, sand blown in from the desert, its tiles showing through the
  * plaster round the door, a trolley left where no trolley belongs. And now and then a line runs on through the
  * wall from one to the other (`construction/elements/crossings.ts`).
+ *
+ * How far each comes, how thick and by which of its ways is a manner of its own for every pair (`thresholds.ts`), and some are
+ * felt two rooms before they are reached.
  *
  * It all goes in after the room is finished and round whatever stands there, on streams of its own, and only in
  * a room whose record `mingles`, so no room visited before it did ever changes.
@@ -48,7 +52,7 @@ export const minglingConfig = {
 type Drift = { lies: MaterialKey; bits?: readonly MaterialKey[] };
 
 /** One way a place leaks into the next. */
-type Leak = { odds?: number } & (
+type Leak = { odds?: number; by: LeakKind } & (
     | { by: 'tiles' }
     | { by: 'dado' }
     | { by: 'drift'; drift: Drift }
@@ -442,8 +446,19 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     house: [],
 };
 
-/** A way in from the place next door: what lies beyond, and how far in what has come through it reaches. */
-type Way = { side: Side; from: ZoneId; finish: number; span: Vec2; reach: number };
+/**
+ * A way in from the place next door, or from one a few rooms off (`steps` of them between): what lies there, how far in
+ * what has come through it reaches, and in what manner it comes, where the room was built since places had one.
+ */
+type Way = {
+    side: Side;
+    from: ZoneId;
+    finish: number;
+    span: Vec2;
+    reach: number;
+    steps: number;
+    manner?: ReturnType<typeof mannerOf>;
+};
 
 type Site = { context: ChunkContext; way: Way; random: SeededRandom; walls: () => WallFaces };
 
@@ -490,6 +505,31 @@ const tilesComeLoose = (site: Site): boolean => {
     }
     return laid > 0;
 };
+
+/**
+ * The next place's floor laid in whole over this one's, from wall to wall round whatever stands there, up to a line across
+ * the room as straight as the wall it is laid from. Nothing wore it away and nothing else came with it.
+ */
+const layCut = ({ context, way }: Site): boolean => {
+    const { floor } = finishedZone(zones[way.from], way.finish).materials;
+    if (!isBuilt(context) || zones[way.from].terrain || floor === context.info.zone.materials.floor) return false;
+
+    const [near, , nearZ] = wallFacePoint(way.side, 0, 0);
+    const [far, , farZ] = wallFacePoint(way.side, context.size, 0, way.reach);
+    const strip = rectOf(near, nearZ, far, farZ);
+    // Only bare floor is laid: a square of it at a time, joined along its rows, and none under what stands there.
+    const count = Math.round(context.size / cutCell);
+    const isLaid = (i: number, j: number): boolean => {
+        const cell = rectOf(i * cutCell, j * cutCell, (i + 1) * cutCell, (j + 1) * cutCell);
+        return rectContains(strip, rectCenter(cell)) && context.isUnoccupied(expandRect(cell, 0.02));
+    };
+    const laid = mergeRuns(isLaid, count, cutCell);
+    for (const { x0, z0, x1, z1 } of laid) context.mesh.box(floor, [x0, 0, z0], [x1, cutHeight, z1], ['bottom']);
+    return laid.length > 0;
+};
+
+/** The squares a floor cut into a room is laid in, and how far it stands over the floor it is laid on, in metres. */
+const [cutCell, cutHeight] = [0.4, 0.012];
 
 /** The next place's wall coming through this one's beside the door, tile by tile, ragged at its edge. */
 const wallShowsThrough = (site: Site): boolean => {
@@ -803,6 +843,31 @@ const wallSite = ({ context, way, random, walls }: Site) => ({
     walls: { ...walls(), faces: walls().faces.filter(({ side }) => side === way.side) },
 });
 
+/** How far in a place comes through an opening of one `kind`, the odds that it does, and how that fits its `manner`. */
+const reachOf = (kind: 'door' | 'wide' | 'open', random: SeededRandom, manner?: Way['manner'], steps = 0): number => {
+    const [least, most] = minglingConfig.reach[kind];
+    const reach = random.range(least, most) * (manner?.reach ?? 1) * (1 - steps / (manner?.rooms ?? 1));
+    return Math.min(reach, deepestReach);
+};
+
+/** The furthest into a room anything comes from its edge: most of the way across. */
+const deepestReach = 13;
+
+/** The ways into a room on its own level by which places further off than next door are felt in it. */
+const waysFromAfar = (context: ChunkContext, stream: (name: string) => SeededRandom): Way[] => {
+    const { edges, record } = context.info;
+    return (record.seeps ?? []).flatMap(({ side, from, finish = 0, steps }): Way[] => {
+        const { shape, level } = edges[side];
+        const span = openSpanOf(shape);
+        if (!span || shape.kind === 'wall' || (isBuilt(context) && Math.abs(level) > 0.05)) return [];
+
+        const manner = mannerOf(from, record.zone);
+        const random = stream(`far ${from}`);
+        if (steps >= manner.rooms || !random.chance(manner.odds * (1 - steps / (manner.rooms + 1)))) return [];
+        return [{ side, from, finish, span, reach: reachOf(shape.kind, random, manner, steps), steps, manner }];
+    });
+};
+
 /** The openings of a room that another place leaks in through, at its own floor's level. */
 const waysIn = (context: ChunkContext, stream: (name: string) => SeededRandom): Way[] => {
     const { edges, record } = context.info;
@@ -814,16 +879,16 @@ const waysIn = (context: ChunkContext, stream: (name: string) => SeededRandom): 
         if (!leaks[neighbor.zone].length || !leaks[record.zone].length) return [];
 
         const random = stream(`way ${side}`);
-        if (!random.chance(minglingConfig.odds[shape.kind])) return [];
+        const manner = record.seeps && mannerOf(neighbor.zone, record.zone);
+        if (!random.chance(manner?.odds ?? minglingConfig.odds[shape.kind])) return [];
 
-        const [least, most] = minglingConfig.reach[shape.kind];
-        const reach = random.range(least, most);
-        return [{ side, from: neighbor.zone, finish: neighbor.finish ?? 0, span, reach }];
+        const reach = reachOf(shape.kind, random, manner);
+        return [{ side, from: neighbor.zone, finish: neighbor.finish ?? 0, span, reach, steps: 0, manner }];
     });
 };
 
 /** What came into a room from next door, for the checks. */
-export type Mingled = { side: Side; from: ZoneId; by: Leak['by'] };
+export type Mingled = { side: Side; from: ZoneId; by: Leak['by'] | 'cut'; steps: number };
 
 /**
  * Lets the places next door into a finished room through its ways in, and lays its half of whatever line runs on
@@ -857,21 +922,29 @@ export const mingle = (context: ChunkContext): { mingled: Mingled[]; crossings: 
 
     let found: WallFaces | undefined;
     const walls = () => (found ??= wallFacesOf(context, stream('walls')));
-    const mingled = waysIn(context, stream).flatMap((way): Mingled[] => {
-        const random = stream(`leaks ${way.side}`);
+    const ways = [...waysIn(context, stream), ...waysFromAfar(context, stream)];
+    const mingled = ways.flatMap((way): Mingled[] => {
+        const random = stream(way.steps ? `leaks ${way.from}` : `leaks ${way.side}`);
         if (!random.chance(holds)) return [];
 
         const site: Site = { context, way, random, walls };
-        const left = new Map<number, Leak>(leaks[way.from].entries());
-        const wanted = random.integer(minglingConfig.ways[0], minglingConfig.ways[1]);
+        const { manner, steps } = way;
+        const only = steps ? (manner?.ahead ?? manner?.only) : manner?.only;
+        const left = new Map<number, Leak>(
+            [...leaks[way.from].entries()].filter(([, { by }]) => only?.includes(by) ?? true),
+        );
+        const [fewest, most] = manner?.ways ?? minglingConfig.ways;
+        // Fewer of its ways reach each room further on, but always one.
+        const wanted = Math.max(steps ? 1 : fewest, random.integer(fewest, most) - steps * 2);
         const done: Mingled[] = [];
         context.withRandom(random, () => {
+            if (manner?.isCut && layCut(site)) done.push({ side: way.side, from: way.from, by: 'cut', steps });
             while (done.length < wanted && left.size) {
                 const odds = Object.fromEntries([...left].map(([index, { odds: weight }]) => [index, weight ?? 1]));
                 const index = Number(random.weighted(odds));
                 const leak = left.get(index);
                 left.delete(index);
-                if (leak && mingleBy(site, leak)) done.push({ side: way.side, from: way.from, by: leak.by });
+                if (leak && mingleBy(site, leak)) done.push({ side: way.side, from: way.from, by: leak.by, steps });
             }
         });
         return done;

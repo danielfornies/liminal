@@ -66,9 +66,10 @@ describe('places leaking into one another', () => {
         const leaking = mingled.filter((room) => room.mingled.length);
         expect(leaking.length).toBeGreaterThan(infos.length * 0.4);
         for (const { info, mingled: leaks } of leaking)
-            for (const { side, from } of leaks) {
+            for (const { side, from, steps } of leaks) {
                 expect(info.edges[side].shape.kind, whereOf(info)).not.toBe('wall');
-                expect(from).toBe(info.edges[side].neighbor.zone);
+                // What is felt from further off comes by way of the room's own place.
+                expect(steps ? info.record.zone : from).toBe(info.edges[side].neighbor.zone);
                 expect(from).not.toBe(info.record.zone);
             }
     });

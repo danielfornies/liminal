@@ -102,6 +102,7 @@ import {
     journeyPlan,
     keepsLevels,
     latestJourney,
+    laysCirculation,
     laysMetro,
     laysSkySwells,
     nextStretch,
@@ -161,6 +162,7 @@ import { layoutSwell, swellHeight, swellReach } from '../design/skySwells';
 import { runsOver } from '../design/soils';
 import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
+import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
@@ -210,6 +212,7 @@ import {
     edgeKinds,
     oppositeSide,
     type PlannedChunk,
+    type Seep,
     type Side,
     sides,
     type Turning,
@@ -1880,9 +1883,57 @@ export class WorldLayout {
             this.settleLifts(coordinates);
         }
         this.keepWayIn(coordinates);
+        if (isNew) this.settleSeeps(coordinates);
         const onward = this.memoised(() => this.onwardFrom(coordinates), this.keptRound(coordinates));
         if (isNew) this.settleDoors(coordinates, onward);
         return { ...this.plannedInfo(coordinates), ...(onward ? { onward } : {}) };
+    }
+
+    /**
+     * Settles which places further off than next door are felt in a room as it is built, and keeps them in its record: each
+     * once, from the nearest of its rooms that can be walked to on the level through this room's own place.
+     */
+    private settleSeeps(coordinates: ChunkCoordinates): void {
+        const record = this.save.chunks[chunkKey(coordinates)];
+        if (!record.mingles) return;
+
+        record.seeps = this.memoised(() => this.seepsInto(coordinates));
+        this.dirty = true;
+    }
+
+    private seepsInto(coordinates: ChunkCoordinates): Seep[] {
+        const { zone, elevation = 0 } = this.chunk(coordinates);
+        const isWay = (from: ChunkCoordinates, side: Side): boolean => {
+            if (this.edge(edgeKey(from, side)).kind === 'wall') return false;
+            return isLand(zone) || Math.abs(this.elevation(neighborOf(from, side)) - elevation) < 0.05;
+        };
+        const seen = new Set([chunkKey(coordinates)]);
+        const nextDoor = new Set(sides.map((side) => this.zoneOf(neighborOf(coordinates, side))));
+        const seeps = new Map<ZoneId, Seep>();
+        let reached: { room: ChunkCoordinates; by?: Side }[] = [{ room: coordinates }];
+        for (let steps = 1; steps < deepestSeep; steps++) {
+            const further: typeof reached = [];
+            for (const { room, by } of reached)
+                for (const side of sides) {
+                    const next = neighborOf(room, side);
+                    if (seen.has(chunkKey(next)) || this.zoneOf(next) !== zone || !isWay(room, side)) continue;
+
+                    seen.add(chunkKey(next));
+                    further.push({ room: next, by: by ?? side });
+                }
+            for (const { room, by } of further)
+                for (const side of sides) {
+                    const next = neighborOf(room, side);
+                    const from = this.zoneOf(next);
+                    if (!by || from === zone || nextDoor.has(from) || seeps.has(from)) continue;
+                    if (mannerOf(from, zone).rooms <= steps || !isWay(room, side)) continue;
+
+                    const { finish } = this.chunk(next);
+                    seeps.set(from, { side: by, from, ...(finish ? { finish } : {}), steps });
+                }
+            reached = further;
+        }
+        return [...seeps.values()];
     }
 
     /**
@@ -5460,7 +5511,10 @@ export class WorldLayout {
         if (designed) return designed;
 
         const enclosures = enclosuresOf(a, b);
-        if (kinship(a, b) !== 'foreign') return enclosureEdgeRules[enclosures];
+        if (kinship(a, b) !== 'foreign') {
+            const kin = enclosureEdgeRules[enclosures];
+            return laysCirculation(this.journeyEdition) ? thresholdOdds(a, b, kin) : kin;
+        }
 
         const strangeness = Math.max(...chunks.map((chunk) => chunkStrangeness(this.seed, chunk)));
         const surreal = strangeness >= transitionConfig.surrealFrom;
