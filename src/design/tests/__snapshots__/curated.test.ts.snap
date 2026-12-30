@@ -36,7 +36,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "-1,-6": {
     "archetype": "lionHall",
-    "fingerprint": "b8a5249ec1ab28b9",
+    "fingerprint": "2334ce7e6a6f9f98",
     "lights": 4,
     "triangles": 37832,
     "variant": 22,

@@ -1319,8 +1319,8 @@ its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each r
 - **Hall of the lion** (`lionHall.ts`): a floor of black and white squares under a roof too dark to see, and raised in the
   middle of it Thorvaldsen's lion, half as large again as life (`recumbentLion` in `../scans.ts`), in marble as black as pitch under a
   polish (`marbleJet`), so nothing of it shows but what shines on it.
-  - The hall lies over nine chunks in a square, 48 m across, with the lion in the middle of the middle one, on a block that
-    stands straight on the floor. Where so many will not go, it lies over four or two, the lion where they meet, or over one.
+  - The hall lies over nine chunks in a square, 48 m across, with the lion in the middle of the middle one, on a block taller
+    than anyone, which stands straight on the floor. Where so many will not go, it lies over four or two, the lion where they meet, or over one.
   - Each chunk is told its place, and which way the lion looks, by its `variant` (`../greatHall.ts`). The lion looks at the door on
     the way in.
   - The lamps fade with the player's distance, so from the door of the greatest hall the floor runs off into the dark, and the lion
