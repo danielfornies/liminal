@@ -257,7 +257,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                     if (crags) plantCrags(context, crags, crownWood);
                     buildUnmelded(context);
                     if (!archetype.worksWalls) {
-                        if (!archetype.seafront) shapeRoom(context);
+                        if (!archetype.seafront && !archetype.keepsSquare) shapeRoom(context);
                         raiseWallOrder(context);
                     }
                     // A turned hall holds its figures and nothing the dream adds to a room besides.

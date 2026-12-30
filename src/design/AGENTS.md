@@ -18,6 +18,7 @@ the save, physics, doors and unease.
 | `skySlides.ts` | Where the one straight slide out of the sky sets off, how steeply it falls and what it keeps clear of |
 | `transitions.ts` | How two zones meet, and what lies between two that are unrelated |
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
+| `thresholds.ts` | In what manner each place comes into each other: how many rooms deep, how thick, by which of its ways, and how wide the ways between are |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
 | `landForm.ts` | How the land comes down to the one sea of a dream, and at what level that lies |
@@ -427,7 +428,7 @@ borders stop making sense and the lean falls away. Seven rooms are made for bord
 ### What leaks through a doorway
 
 A few metres into a room, something of the place next door has come in (`minglings.ts`). Each place has its own
-`leaks`, and up to four of them come through one way in:
+`leaks`, and several of them come through one way in:
 
 - **underfoot**: wet footprints out of the baths, sand, leaves or soot blown in, petals and scraps, puddles, moss
   and tufts of grass;
@@ -435,6 +436,26 @@ A few metres into a room, something of the place next door has come in (`minglin
   mould, roots, papers, sprayed names, cracks of lava;
 - **left standing**: a thing of its own from `strays.ts`, such as a lounger, a trolley or a gravestone's lantern, or
   something small dropped on the way.
+
+**No two borders are crossed alike** (`thresholds.ts`). `comesIn` says in what manner each place comes into its neighbours, and
+which of them it meets otherwise. It holds each way apart: a wood swallows a street, and the street hardly reaches the wood.
+
+| Manner | What a player meets | Such as |
+| --- | --- | --- |
+| `seeps` | It thins out over three rooms: damp, soot, whatever is carried on the feet | baths, sewers, catacombs |
+| `drifts` | Heaped at the way in, and a little of it still underfoot a room further on | fields, amber halls, fairs |
+| `swallows` | It takes the place over, room after room | snow, woods, swamps, hell, the megastructure |
+| `mingles` | Both are in the rooms either side, and neither goes further | arcade and club, street and alley |
+| `heralds` | Its things turn up one at a time, two rooms before it does, and the border is a plain door | hotel, school, shops, cathedral |
+| `sill` | A shut door, and no more past it than comes in on somebody's shoes | gallery, mainframe, palace |
+| `cuts` | Its floor laid in whole and clean, to a line across the room where it stops | the tiled dream, heaven and hell |
+
+- **What is felt from further off** is found as a room is first built, over the ways that lead to it on the level, and kept in its
+  record (`seeps`, `settleSeeps` in `world/WorldLayout.ts`). A room built before any was has no `seeps`, and its neighbours come
+  into it all alike.
+- **The ways between two kin places** lean to what suits both manners (`thresholdOdds`), from edition 40 on: wide where they run
+  together, a door where one is kept out. A pair in `edgeOverrides` keeps its own.
+- A new zone needs its entry in `comesIn`, which `tsc` asks for. Give it a manner by what it is made of and who minds the floor.
 
 **Now and then one line runs on through the wall** (`construction/elements/crossings.ts`): a painted stripe, a carpet
 runner, a rill of water, mine rails, pipes, a neon tube or a root. Each room lays its own half, and both draw what

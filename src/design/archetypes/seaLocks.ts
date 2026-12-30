@@ -269,6 +269,7 @@ const lockRoom: Archetype = {
     zone: 'service',
     label: 'The lock room',
     weight: 0,
+    keepsSquare: true,
     holdsOddities: false,
     takesStairs: false,
     build: (context) => buildLockRoom(context),

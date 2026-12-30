@@ -42,6 +42,7 @@ before others changes the stairs of all of them, in places already visited too.
 | `holdsOddities: false` | Its ways or pools often fill it, leaving no floor for anything strange, so no dead end ends in it. |
 | `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops, into }`, `into` the zones it may fall to, any if left out. |
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
+| `keepsSquare` | It has a door of its own in a wall no edge knows of, as a lock or the exit does, so its hall is left square. |
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `landsEnd` | How the land meets the sea by a room of the sea that belongs only there: down a `beach`, off a `cliff`, or off one behind a `bank`. |
