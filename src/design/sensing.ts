@@ -16,8 +16,11 @@ export const signKinds = ['wind', 'lamp', 'call', 'knock', 'shutBehind', 'lampsB
  */
 export type SignKind = (typeof signKinds)[number];
 
-/** Something heard from the side of the way on: a bird, or so many seconds of a recording. */
-export type Call = 'bird' | { sample: SampleId; seconds: number };
+/**
+ * Something heard from the side of the way on: a bird, or so many seconds of a recording. What would have them look for it in
+ * the next room, and nobody can ever answer, is heard `faint`, from a long way past that.
+ */
+export type Call = 'bird' | { sample: SampleId; seconds: number; faint?: true };
 
 type Manner = {
     /** The signs the mood shows, those that suit it best first. */
@@ -29,7 +32,7 @@ type Manner = {
 
 const bell: Call = { sample: 'bell-town', seconds: 9 };
 const chime: Call = { sample: 'chime-store', seconds: 2 };
-const telephone: Call = { sample: 'ringing-rotary', seconds: 8.6 };
+const telephone: Call = { sample: 'ringing-rotary', seconds: 8.6, faint: true };
 const train: Call = { sample: 'train-horn', seconds: 6.2 };
 
 const manners = {
@@ -60,7 +63,7 @@ const manners = {
     creepy: {
         signs: ['shutBehind', 'lampsBehind', 'knock', 'call', 'wind'],
         calls: [
-            { sample: 'ringing-rotary', seconds: 2.4 },
+            { sample: 'ringing-rotary', seconds: 2.4, faint: true },
             { sample: 'crow-american', seconds: 5.4 },
         ],
         quiet: 0.2,

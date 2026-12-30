@@ -673,7 +673,7 @@ export class AudioEngine {
         const { context } = this;
         if (!context) return;
         if (call === 'bird') birdsong(context, this.around(false, 0.25, bearing), { pan: 0, level: 1.6 });
-        else this.recorded?.sign(call.sample, call.seconds, bearing);
+        else this.recorded?.sign(call, bearing);
     }
 
     /**

@@ -766,7 +766,6 @@ export const addTelephoneTable = (
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        context.addEmitter('telephone', [0, 0.8, 0]);
         const wood = random.pick(['teak', 'teak', 'woodPanel', 'birch', 'metalDark'] as const);
         const side = random.pick([-1, 1] as const);
         const picked = random.pick(['rubber', 'plasticWhite', 'plasticBeige', 'signalRed'] as const);

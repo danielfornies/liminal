@@ -223,7 +223,8 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   stand. A press is silent but for its blows, each heard as its ram is seen to land (`context.addStriker`, `Blows`),
   with a low tone under it that is felt more than heard (`weight`). More presses are heard at once than other things
   (`strikingOfAKind`), so a hall of presses pounds from all sides.
-- **Swayed by the mood.** A telephone rings three times and falls quiet, as often as a set would play.
+- **No telephone in a room rings**, in a booth, on a table or in the street, since nobody can pick it up. One is only ever heard far
+  off, on another floor or a long way along the way on (`faint` in `design/sensing.ts`).
 - **Organs.** A carousel's organ takes up one tune at a time, never the same twice running, and rests for a
   long while after. More often than not it plays faintly and dulled, and then the music does not give way to
   it (`repertoire`).

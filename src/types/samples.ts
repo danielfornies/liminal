@@ -3,7 +3,7 @@ import type { Vec3 } from './geometry';
 /**
  * What things in a room play or make, each looping: voices whispering, a crowd murmuring far off, an old song
  * on a worn record, and the sounds of things that run on their own, such as a fountain splashing, a machine
- * humming or a telephone ringing.
+ * humming.
  */
 export const nearKinds = [
     'whispers',
@@ -22,7 +22,6 @@ export const nearKinds = [
     'bubbles',
     'bees',
     'frogs',
-    'ringing',
     'bats',
     'sizzle',
     'press',
@@ -113,7 +112,7 @@ export const lockKinds = ['pumping', 'draining', 'filling', 'gurgle', 'bolt', 'b
 /** What the thing in the abyss is heard by, besides its roars (`audio/abyssVoice.ts`). */
 export const abyssKinds = ['shriek', 'squeal', 'chitter', 'clicks', 'cracks', 'undertow'] as const;
 
-/** A kind of recorded sound, against the procedural ones. A telephone ringing is heard both near and far. */
+/** A kind of recorded sound, against the procedural ones. An organ is heard both near and far. */
 export type SampleKind =
     | (typeof nearKinds)[number]
     | DistantBedKind
@@ -142,7 +141,6 @@ export const emitterKinds = [
     'aquarium',
     'beehives',
     'reeds',
-    'telephone',
     'bats',
     'stall',
     'press',
@@ -158,8 +156,9 @@ export const emitterKinds = [
 ] as const;
 /**
  * Something in a room that may sound: a gramophone, a radio or a television left playing, a group of
- * statues murmuring like a crowd far away, or a thing that runs on its own, such as a fountain, a boiler,
- * a ticking clock or a telephone that rings now and then.
+ * statues murmuring like a crowd far away, or a thing that runs on its own, such as a fountain, a boiler
+ * or a ticking clock. **No telephone in a room ever rings**: nobody could pick it up. One is only heard far off
+ * (`DistantCallKind`).
  */
 export type EmitterKind = (typeof emitterKinds)[number];
 

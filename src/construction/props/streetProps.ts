@@ -65,7 +65,6 @@ const drawTelephone = (mesh: MeshBatcher, [x, z]: Vec2): void => {
 export const addPayphone = (context: ChunkContext, placement: PropPlacement, options: { hollow?: true } = {}): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        context.addEmitter('telephone', [0, 1.4, 0]);
         const kind = random.weighted({ booth: 2.5, hood: 3, pillar: 1.5 });
         const body = random.pick(['plasticRed', 'paintYellow', 'metalPaint', 'paintGreen'] as const);
         if (kind === 'booth') {

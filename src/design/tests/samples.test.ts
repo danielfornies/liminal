@@ -3,8 +3,10 @@ import { typedEntries } from '../../shared/objects';
 import { moods } from '../../types/moods';
 import { emitterKinds, type SoundEmitter, sampleKinds } from '../../types/samples';
 import type { ZoneId } from '../../types/world';
+import { freshDreamer } from '../dreamer';
 import { sampleLibrary } from '../sampleLibrary';
 import { type DistantSounds, presenceOf, programmeOf, sampleConfig, samplesFor } from '../samples';
+import { mannerFor } from '../sensing';
 import { zones } from '../zones';
 
 /** The recordings in `public/sounds/`, by file name. */
@@ -13,6 +15,9 @@ const soundFiles = Object.keys(import.meta.glob('../../../public/sounds/*.m4a'))
 /** Emitters of `kind` along a row, a metre and a bit apart. */
 const row = (kind: SoundEmitter['kind'], count: number): SoundEmitter[] =>
     Array.from({ length: count }, (_, index) => ({ kind, position: [index * 1.37, 0.9, 4.2] }));
+
+/** The recordings of a telephone ringing. */
+const samplesOfRinging = sampleLibrary.filter(({ kind }) => kind === 'ringing').map(({ id }) => id);
 
 describe('recorded sounds', () => {
     test('every sample has its file, and every file is a sample', () => {
@@ -26,6 +31,14 @@ describe('recorded sounds', () => {
     test('crows are kept for the darker places, and songbirds for the rest', () => {
         expect(samplesFor('birds', 'creepy')).toEqual(['birds-crows']);
         expect(samplesFor('birds', 'serene')).not.toContain('birds-crows');
+    });
+
+    test('no telephone rings within reach, since nobody can pick one up', () => {
+        for (const kind of emitterKinds)
+            expect(Object.keys(sampleConfig.emitters[kind].plays), kind).not.toContain('ringing');
+        for (const mood of moods)
+            for (const call of mannerFor(mood, freshDreamer()).calls)
+                if (call !== 'bird' && samplesOfRinging.includes(call.sample)) expect(call.faint, mood).toBe(true);
     });
 
     test('birds are heard only out in the open', () => {

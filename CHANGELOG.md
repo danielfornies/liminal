@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, the telephones
+
+This applies to every dream, including the one you are in.
+
+- The telephones beside you have stopped ringing. You could not have picked them up.
+- One still rings, a long way off. It is not for you either.
+
 ## 30 December 2026, for hands that would rather hold something
 
 This applies to every dream, including the one you are in.

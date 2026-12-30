@@ -1002,7 +1002,7 @@ Nothing says so.
   led into a wall.
 - **The mood gives it its manner** (`manners`). Gentle places draw them on from ahead: the wind comes round to blow that way
   (`rendering/weather/WindTurner.ts`), the lamp over the way burns brighter (§ The light over the way on), or a bird, a bell, a
-  telephone or an old song is heard from there. An eerie one falls all but silent first. Dark places push: a door behind swings
+  telephone a long way off or an old song is heard from there. An eerie one falls all but silent first. Dark places push: a door behind swings
   shut and then somebody knocks ahead, once, or the lamps behind sink.
 - **One sign at a time**, the first the place has what it takes for (`world/signsRound.ts`), and not the same twice running. Only
   someone who stays on, with nothing yet but a sound, is given something to see as well, so the way can be found with the

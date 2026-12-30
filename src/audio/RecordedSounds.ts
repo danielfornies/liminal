@@ -8,6 +8,7 @@ import {
     sampleConfig,
     samplesFor,
 } from '../design/samples';
+import type { Call } from '../design/sensing';
 import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { anyBetween, randomSeed, SeededRandom } from '../shared/random';
@@ -94,10 +95,15 @@ const knuckles = [0.08, 0.27, 0.47] as const;
 const firstKnuckle = { from: 0.05, seconds: 0.2 } as const;
 
 /**
- * A sound that shows the way on (`design/sensing.ts`): how loud it is, how high its band reaches, in hertz, as far off as
- * it sounds, the seconds it fades in and out over, and how loud its one knock is.
+ * A sound that shows the way on (`design/sensing.ts`): how loud it is and how high its band reaches, in hertz, as far off as
+ * it sounds, or `faint`, from a long way further; the seconds it fades in and out over; and how loud its one knock is.
  */
-const signVoice = { level: 0.75, hertz: 2400, fades: [0.4, 1.6], knock: 1.1 } as const;
+const signVoice = {
+    heard: { level: 0.75, hertz: 2400 },
+    faint: { level: 0.34, hertz: 1300 },
+    fades: [0.4, 1.6],
+    knock: 1.1,
+} as const;
 
 /**
  * Seconds of listening a recording is kept unpacked after anything last wanted it: long enough to come back to a room. A
@@ -356,10 +362,11 @@ export class RecordedSounds {
         });
     }
 
-    /** So many `seconds` of a recording from far off, on the side at `bearing`, to show the way on by. */
-    sign(id: SampleId, seconds: number, bearing: number): void {
+    /** A recording `call` heard from far off, on the side at `bearing`, to show the way on by. */
+    sign({ sample: id, seconds, faint }: Exclude<Call, 'bird'>, bearing: number): void {
         const { context } = this;
-        const { level, hertz, fades } = signVoice;
+        const { fades } = signVoice;
+        const { level, hertz } = faint ? signVoice.faint : signVoice.heard;
         this.onceLoaded(id, 4, (buffer) => {
             const now = context.currentTime;
             const length = Math.min(seconds, buffer.duration - loopPadding);
