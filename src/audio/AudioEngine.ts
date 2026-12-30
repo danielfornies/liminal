@@ -43,6 +43,7 @@ import {
     Somewhere,
     type SoundPlace,
     soundPlaces,
+    thump,
     turnAround,
     type Voice,
 } from './soundEvents';
@@ -644,6 +645,22 @@ export class AudioEngine {
     /** Someone knocking at a door, heard from where it stands, `at`. */
     knockAtDoor(at: Heard): void {
         this.recorded?.knock(at);
+    }
+
+    /** Someone at the door of whoever sleeps, heard from `at`: dulled over `muffled` hertz, or with the side of a `fist`. */
+    knockOnSleeper(at: Heard, muffled: number, fist: boolean): void {
+        this.recorded?.knockOnSleeper(at, muffled, fist);
+    }
+
+    /** The bang that ends it: a door thrown open at `at`, as loud as anything here ever is, and no louder. */
+    bang(at: Heard): void {
+        const { context, noise } = this;
+        if (!context || !noise) return;
+
+        const output = this.around(false, 0, at.bearing);
+        slam(context, output, noise, 0, 2.6);
+        thump(context, output, { frequency: 38, seconds: 0.9, level: 0.42, reverb: 2 });
+        this.recorded?.knockOnSleeper({ ...at, level: 1.6 }, 12_000, true);
     }
 
     /** One knuckle on the door ahead, heard from `at`. */

@@ -49,6 +49,7 @@ import { type DrawnMesh, merged, motionOf } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
 import type { DreamerState } from './props/dreamer/slips';
 import { drawDreamerStatue } from './props/dreamer/statue';
+import { drawVigilChair } from './props/vigilChair';
 import { buildShell } from './shell';
 import { type TerrainShape, worldGroundHeight, worldLandWater } from './terrain';
 import { type WeldedGeometry, welded } from './weld';
@@ -506,6 +507,13 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
 export const drawStatue = (pose: DreamerPose, detail: number, state?: DreamerState): DrawnMesh => {
     const mesh = new MeshBatcher([0, 0], Math.min(1, detail));
     drawDreamerStatue(mesh, pose, state);
+    return merged(mesh.entries().map(welded)).meshes[0];
+};
+
+/** One of the chairs that come to stand round a bed, by itself, to stand outside any chunk. */
+export const drawVigil = (): DrawnMesh => {
+    const mesh = new MeshBatcher([0, 0], 1);
+    mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawVigilChair(mesh));
     return merged(mesh.entries().map(welded)).meshes[0];
 };
 

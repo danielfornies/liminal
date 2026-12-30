@@ -937,6 +937,7 @@ export const addBunkBed = (context: ChunkContext, placement: PropPlacement): voi
         context.withDetail('bunkBedFittings', () => drawBunkBedDetails(context, wood, cover));
         context.addBoxCollider({ x0: -0.56, z0: -1.05, x1: 0.56, z1: 1.1 });
         context.addSurface({ x0: -0.4, z0: -0.8, x1: 0.4, z1: 0.8 }, 0.55, 'bed');
+        context.addSeat([0, 0.55, 0], { posture: 'lying', span: 0.46 });
     });
 
 /** The finer parts of a wicker chair, drawn only where detail allows. */

@@ -569,6 +569,7 @@ export const addDaybed = (context: ChunkContext, placement: PropPlacement): void
         });
         context.addBoxCollider({ x0: -0.48, z0: -1.05, x1: 0.48, z1: 1.02 });
         context.addSurface(rectOf(-0.38, -0.6, 0.38, 0.9), 0.5, 'bed');
+        context.addSeat([0, 0.5, 0], { posture: 'lying', span: 0.43 });
     });
 
 /** The finer parts of a four poster, drawn only where detail allows. */
@@ -643,6 +644,7 @@ export const addFourPoster = (context: ChunkContext, placement: PropPlacement): 
         context.withDetail('fourPosterFittings', () => drawFourPosterDetails(context, wood, drapes, wide, long));
         context.addBoxCollider({ x0: -wide - 0.06, z0: -long - 0.06, x1: wide + 0.06, z1: long + 0.06 });
         context.addSurface(rectOf(-wide + 0.1, -long + 0.2, wide - 0.1, long - 0.1), 0.55, 'bed');
+        context.addSeat([0, 0.55, 0], { posture: 'lying', span: wide });
     });
 
 /** The finer parts of a vitrine, drawn only where detail allows. */

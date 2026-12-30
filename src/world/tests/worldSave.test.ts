@@ -205,6 +205,24 @@ describe('worldSave', () => {
         expect(parseSave(emptySave()).dreamer).toBeUndefined();
     });
 
+    test('keeps where the dreamer slept, how the knock was met and what followed, less what it cannot read', () => {
+        const slept = { beds: ['1.0 0.6 2.0', 4, 'floor'], carried: 2, called: 'passed' };
+        const read = (dreamer: object) => parseSave(JSON.parse(JSON.stringify({ ...emptySave(), dreamer }))).dreamer;
+        expect(read({ slept, dreads: true })).toMatchObject({
+            slept: { beds: ['1.0 0.6 2.0', 'floor'], carried: 2, called: 'passed' },
+            dreads: true,
+        });
+        expect(read({ slept: { ...slept, called: 'ignored', carried: 'twice' } })?.slept).toEqual({
+            beds: ['1.0 0.6 2.0', 'floor'],
+            carried: 0,
+        });
+        // A save from before anyone slept in the dream reads as it did.
+        for (const dreamer of [{}, { slept: 'well', dreads: 'yes' }]) {
+            expect(read(dreamer)).not.toHaveProperty('slept');
+            expect(read(dreamer)).not.toHaveProperty('dreads');
+        }
+    });
+
     test('keeps how long the dreamer ran, lingered and looked at each kind of thing, less what it cannot read', () => {
         const dreamer = {
             knocks: [],

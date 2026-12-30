@@ -1520,6 +1520,7 @@ export const addIronBed = (
         context.addBoxCollider({ x0: -0.47, z0: -1.02, x1: 0.47, z1: 1.02 });
         if (state <= 0.55) context.addSurface(rectOf(-0.4, -0.5, 0.4, 0.9), 0.53, 'bed');
         else if (state >= 0.8) context.addSurface(rectOf(-0.4, -0.5, 0.4, 0.5), 0.53, 'bed');
+        context.addSeat([0, 0.53, 0], { posture: 'lying', span: 0.43 });
     });
 
 /** A bookcase `length` wide and 0.32 deep, its shelves partly filled with books of every colour, some fallen over. */
