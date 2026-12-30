@@ -45,7 +45,7 @@ const openWindow = (): BrowserWindow => {
         minWidth: 640,
         minHeight: 400,
         title: 'Wake Up',
-        backgroundColor: '#0b1011',
+        backgroundColor: '#0b0605',
         fullscreen: wasFullScreen(),
         webPreferences: {
             preload: join(import.meta.dirname, 'preload.cjs'),

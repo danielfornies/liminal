@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b1011" />
+    <meta name="theme-color" content="#0b0605" />
     <!-- Installed as an app, or opened from a phone's home screen, the game has the whole of the screen. -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="Wake Up" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -15,16 +15,22 @@
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <title>Wake Up</title>
     <!--
-      The signature shown while the game downloads. All it needs is inside the page once built, its letters and
-      the style of their tubes included (neonSignature in vite.config.ts), so it is up before anything else
-      arrives. src/boot.ts takes it away.
+      The signature shown while the game downloads, come upon as the title card is: out of focus, through eyes that
+      open. All it needs is inside the page once built, its four letters of Spectral included, so it is up before
+      anything else arrives. src/boot.ts takes it away.
     -->
     <style>
-      @import '/src/ui/neon.css';
+      /* Cut down to D, A, F and O: pyftsubset spectral-200.woff2 with text=DAFO, layout-features=kern and flavor=woff2. */
+      @font-face {
+        font-family: 'Signature';
+        font-weight: 200;
+        src: url('/src/ui/fonts/spectral-signature.woff2') format('woff2');
+        font-display: block;
+      }
 
       body {
         margin: 0;
-        background: #0b1011;
+        background: #0b0605;
       }
 
       .signature {
@@ -35,49 +41,103 @@
         place-content: center;
         justify-items: center;
         overflow: hidden;
-        color: #e8e1d3;
-        background: #0b1011;
+        color: #f1ebdf;
+        background: #0b0605;
         cursor: url('/src/ui/pointers/arrow.svg') 5 5, default;
         user-select: none;
         -webkit-user-select: none;
       }
 
-      .signature .neon {
-        --sinks-every: 5.3s;
-        font-size: clamp(44px, 9vw, 124px);
-        transition: scale 1.4s ease-in;
-      }
-
-      .signature.leaving .neon {
-        scale: 1.04;
-      }
-
-      /* The dark that closes over it at the end, apart from the fade in, which may still be running. */
-      .signature::after {
+      /* The light between the lids. They part as it grows taller, and close again at the end. */
+      .signature::before {
         content: '';
         position: absolute;
-        inset: 0;
-        background: #0b1011;
-        opacity: 0;
-        transition: opacity 1.4s ease-in-out;
+        inset: -10% -25%;
+        background: radial-gradient(
+          ellipse closest-side,
+          rgba(150, 136, 124, 0.42),
+          rgba(96, 62, 50, 0.4) 42%,
+          rgba(46, 13, 8, 0.5) 68%,
+          transparent
+        );
+        animation: open 2.6s 0.1s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+        transition: scale 1.1s ease-in;
       }
 
-      .signature.leaving::after {
-        opacity: 1;
+      .signature.leaving::before {
+        scale: 1 0;
+      }
+
+      .signature .name {
+        position: relative;
+        display: flex;
+        font: 200 clamp(60px, 11.5vw, 176px) / 1.1 'Signature', 'Iowan Old Style', Palatino, Georgia, serif;
+        transition:
+          opacity 1s ease-in,
+          filter 1s ease-in;
+      }
+
+      .signature.leaving .name {
+        opacity: 0;
+        filter: blur(0.12em);
+      }
+
+      /* They come into focus one after another, and then the eye loses one or the other again. */
+      .signature .name span {
+        margin: 0 0.07em;
+        animation:
+          surface 1.7s calc(0.5s + var(--order) * 0.3s) ease-out backwards,
+          lose-focus 9s calc(3.4s + var(--order) * 1.7s) ease-in-out infinite;
       }
 
       .signature p {
         position: absolute;
         inset: auto 24px 14vh;
         margin: 0;
-        font: 17px / 1.6 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
+        font: 17px / 1.6 'Gill Sans', 'Avenir Next', system-ui, sans-serif;
         text-align: center;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .signature::before,
+        .signature .name span {
+          animation: none;
+        }
+      }
+
+      @keyframes open {
+        from {
+          transform: scaleY(0);
+        }
+      }
+
+      @keyframes surface {
+        from {
+          opacity: 0;
+          filter: blur(0.3em);
+        }
+      }
+
+      @keyframes lose-focus {
+        0%,
+        50%,
+        100% {
+          filter: blur(0);
+          opacity: 1;
+        }
+        25% {
+          filter: blur(0.055em);
+          opacity: 0.8;
+        }
       }
     </style>
   </head>
   <body>
     <div class="signature" id="signature">
-      <div class="neon" role="img" aria-label="DAFO"><!-- letters --></div>
+      <div class="name" role="img" aria-label="DAFO">
+        <span style="--order: 0">D</span><span style="--order: 1">A</span><span style="--order: 2">F</span
+        ><span style="--order: 3">O</span>
+      </div>
     </div>
     <div id="app"></div>
     <script type="module" src="/src/boot.ts"></script>

@@ -1,7 +1,6 @@
 import { type Plugin, type Rollup, runnerImport } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { EvenShards } from './scripts/tests/evenShards.ts';
-import { neonMarkup } from './src/ui/neon.ts';
 import { packed } from './src/ui/packing.ts';
 
 const textureWorker = new URL('./src/materials/textures/textureWorker.ts', import.meta.url);
@@ -79,15 +78,6 @@ const sharedChunkWorker = (): Plugin => ({
         const worker = decodeURIComponent(new URL(specifier, `file://${id}`).pathname);
         const reference = this.emitFile({ type: 'chunk', id: worker, name: 'chunkWorker' });
         return { code: code.replace(url, `import.meta.ROLLUP_FILE_URL_${reference}`), map: null };
-    },
-});
-
-/** Writes the signature's neon letters into the page itself, so that they need no code to be seen. */
-const neonSignature = (): Plugin => ({
-    name: 'neon-signature',
-    transformIndexHtml: {
-        order: 'pre',
-        handler: (html) => html.replace('<!-- letters -->', neonMarkup([['D', 'A', 'F', 'O']])),
     },
 });
 
@@ -201,7 +191,7 @@ export default defineConfig({
     base: './',
     // Only the texture worker reads the version. A build bundles workers with their own plugins; the dev server
     // serves them with the page's.
-    plugins: [textureVersion(), sharedChunkWorker(), neonSignature(), thumbnailPacks()],
+    plugins: [textureVersion(), sharedChunkWorker(), thumbnailPacks()],
     worker: {
         format: 'es',
         plugins: () => [textureVersion()],
