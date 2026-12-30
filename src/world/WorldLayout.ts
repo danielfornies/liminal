@@ -3814,11 +3814,12 @@ export class WorldLayout {
         return record;
     }
 
-    /** A chunk by the rules, and how firmly its mood has hold of it. A world made by hand is as it was made. */
+    /** A chunk by the rules, how firmly its mood has hold of it, and that nature ripens there. A world made by hand is as it was made. */
     private heldChunk(coordinates: ChunkCoordinates): ChunkRecord {
-        const record = this.ruledChunk(coordinates);
-        if (this.plan || record.zone in homeZones) return record;
+        const ruled = this.ruledChunk(coordinates);
+        if (this.plan || ruled.zone in homeZones) return ruled;
 
+        const record: ChunkRecord = { ...ruled, ripens: true };
         const hold = this.overrides.hold ?? moodHold(record, wingStrangeness({ worldSeed: this.seed, coordinates }));
         return hold && record.mood ? { ...record, hold } : record;
     }

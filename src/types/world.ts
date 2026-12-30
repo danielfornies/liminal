@@ -108,7 +108,8 @@ export type Turning = (typeof turnings)[number];
  * before they did, or pinned by a plan, has none and stays as it was. `highWater` is the line the sea has left on its walls
  * (`design/highWater.ts`), and `flood` how deep dark water stands in it, in metres (`design/floods.ts`). `hold` is how
  * firmly its mood has hold of it, from 0 to 1 (`design/moodHold.ts`); a room built before moods took hold has none, and
- * stays as it was.
+ * stays as it was. `ripens` marks a room nature turns by stages, each adding to the last (`design/overgrowth.ts`); one
+ * built before it did, or laid by hand, has none and keeps what grew there.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -130,6 +131,7 @@ export type ChunkRecord = {
     highWater?: HighWater;
     flood?: number;
     hold?: number;
+    ripens?: true;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */

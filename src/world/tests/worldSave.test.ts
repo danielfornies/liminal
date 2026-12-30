@@ -67,6 +67,15 @@ describe('worldSave', () => {
         expect(parsed.chunks['3,0'].mingles).toBeUndefined();
     });
 
+    test('keeps that nature ripens in a place, and takes no other word for it', () => {
+        const chunk = { zone: 'forest', archetype: 'forestPath', variant: 0 };
+        const chunks = { '1,0': { ...chunk, ripens: true }, '2,0': { ...chunk, ripens: 'yes' }, '3,0': chunk };
+        const parsed = parseSave({ ...emptySave(), chunks });
+        expect(parsed.chunks['1,0'].ripens).toBe(true);
+        expect(parsed.chunks['2,0'].ripens).toBeUndefined();
+        expect(parsed.chunks['3,0'].ripens).toBeUndefined();
+    });
+
     test('keeps how the dream turned the strangeness of each place and coloured it, less what this build does not know', () => {
         const chunks = {
             '1,0': {

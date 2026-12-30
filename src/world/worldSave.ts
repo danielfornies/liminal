@@ -272,6 +272,7 @@ const knownRecord = ({
     highWater,
     flood,
     hold,
+    ripens,
     ...record
 }: ChunkRecord): ChunkRecord => ({
     ...record,
@@ -288,6 +289,7 @@ const knownRecord = ({
     ...(highWaters.some((known) => known === highWater) ? { highWater } : {}),
     ...(typeof flood === 'number' && flood > 0 && flood <= floodConfig.depth[1] ? { flood } : {}),
     ...(typeof hold === 'number' && hold > 0 && hold <= 1 ? { hold } : {}),
+    ...(ripens === true ? { ripens } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

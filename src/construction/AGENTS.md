@@ -889,7 +889,8 @@ y up it and z out of its face:
 - roots creeping up a wall (`addCreepingRoots`), a bough out of one (`addBoughFromWall`), roots heaving
   through the floor (`addRootHeave`) and a body sunk into a wall (`addBodyInWall`).
 
-`drawTurned` works a turn into a natural thing. Wringing, swelling and doubling are the props' own decays.
+`drawTurned` works one turn into a natural thing, and `drawRipened` what it began with and what it has turned to since, each
+part from a seed of its own, so that none moves or goes as the rest grows. Wringing, swelling and doubling are the props' own decays.
 Blooming, lichen and crystal go through `MeshBatcher.rework`, which hands back what a drawing left, one part
 per material, in the frame's own coordinates. The turn spreads points over it for flowers, lichen or shards,
 and turns crystal whatever lies below a line part way up.

@@ -1,4 +1,4 @@
-import { SeededRandom } from '../../shared/random';
+import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 
 /**
@@ -36,7 +36,8 @@ export const isPosture = (kind: PropDecay['kind']): kind is Posture => postures.
  * A decay running along the prop's `axis` (0 x, 1 up, 2 z; the other way when `flip`): untouched up to
  * `from` of the way along it, wholly changed from `to`. `ceiling` is the highest, in the prop's own frame,
  * that it may reach when it grows, and `inward` the way to the middle of the room, which whatever leans leans, not through
- * the wall behind it. `seed` sets everything else.
+ * the wall behind it. `seed` sets everything else. `settled` is where a decay that spreads will end up running: its
+ * growths stand where they will stand then, each as big as the decay has made it so far.
  */
 export type PropDecay = {
     kind: PropDecayKind | Posture;
@@ -47,6 +48,7 @@ export type PropDecay = {
     flip?: boolean;
     ceiling?: number;
     inward?: Vec2;
+    settled?: Pick<PropDecay, 'from' | 'to'>;
 };
 
 /** A decay drawn from `random`, mostly upwards as gravity would have it. */
@@ -437,8 +439,9 @@ const pixelated = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): So
 
 /** Tumours swelling out of its surface and spines thrusting from them, more and bigger as it goes. */
 const growth = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup[] => {
-    const random = new SeededRandom(decay.seed);
+    const shared = new SeededRandom(decay.seed);
     const progress = progressOf(bounds, decay);
+    const settling = decay.settled ? progressOf(bounds, { ...decay, ...decay.settled }) : progress;
     const { size } = bounds;
     const out = soups.map((soup) => soupOf(trianglesOf(soup)));
     const candidates: { soup: number; triangle: Vertex[]; weight: number }[] = [];
@@ -447,7 +450,7 @@ const growth = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup[
             const middle: Vec3 = [0, 1, 2].map(
                 (axis) => (triangle[0].p[axis] + triangle[1].p[axis] + triangle[2].p[axis]) / 3,
             ) as Vec3;
-            const t = progress(middle);
+            const t = settling(middle);
             if (t < 0.12) continue;
             const [ux, uy, uz] = [0, 1, 2].map((axis) => triangle[1].p[axis] - triangle[0].p[axis]);
             const [vx, vy, vz] = [0, 1, 2].map((axis) => triangle[2].p[axis] - triangle[0].p[axis]);
@@ -458,6 +461,8 @@ const growth = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup[
     const total = candidates.reduce((sum, { weight }) => sum + weight, 0);
     if (!total) return out;
     for (let lump = 0; lump < 28; lump++) {
+        // One still too small to show must not shift where the next stands.
+        const random = decay.settled ? new SeededRandom(hash(decay.seed, 'lump', lump)) : shared;
         let pick = random.next() * total;
         const chosen = candidates.find(({ weight }) => (pick -= weight) <= 0) ?? candidates[candidates.length - 1];
         const [r1, r2] = [random.next(), random.next()];

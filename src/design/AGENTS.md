@@ -1182,12 +1182,25 @@ its mood's `strangeness`, and more at the end of a dead end. It is never at home
   - a body sunk into a wall to the shoulders, grown over, the mould ringing out round it;
   - in the open, clumps of flowers of no one kind.
 
+**It ripens.** Whatever has turned at one overgrowth is there at any greater one, and more comes on top of it:
+
+- **A thing has one course** (`courseAt`), the same however far the room has got. It begins with flowers or lichen and may
+  go on to turn stranger, keeping what came first. A menacing room knows neither, so its things go straight to the stranger.
+  Growths swell where they stand, crystal creeps further, and wringing starts from lower down.
+- **Each piece in the walls and floor comes at an overgrowth of its own** (`ripenRoom`), the last to come likely the strangest,
+  and mould goes on spreading. A room holds up to `mostPieces` only where overgrowth is nearly full. Whether it will come to
+  a body in a wall is settled first (`bodyInWallOdds`), and what that costs is saved for it.
+- **What will turn is paid for from the start** (`ripening`), at the price of what it comes to (`costs`), so no tree turns back
+  to make way for another. A new turn needs its price there, measured in the leafiest rooms.
+- **Only rooms planned with it ripen.** A new room keeps `ripens` in its record. In rooms visited before, and the curated
+  world's, each overgrowth is a throw of its own, and they are left as they were.
+
 A turn draws the thing as it would be, from the room's own stream, and adds what it adds from a stream of its
 own (`ChunkContext.withRandom`), so no room builds differently after it. `?overgrowth=0..1` turns nature that
 far everywhere, to look at it.
 
 A turned tree costs two or three times its own triangles, so a room has an `allowance` for what nature's
-turning adds over what would stand there untouched. Once it is spent, the rest stays as it was. A body comes
+turning adds over what would stand there untouched (`ripening.allowance` where it ripens). Once it is spent, the rest stays as it was. A body comes
 only while `bodyCost` of it is left, so a room holds one at most, and `budgetChecks.ts` allows the allowance on
 top of a leafy room's average.
 
