@@ -115,8 +115,7 @@ export const panotTexture = ({ seed, color, size = 512 }: TextureOptions) => {
             const [pu, pv] = [Math.abs(((tu * pads) % 1) - 0.5), Math.abs(((tv * pads) % 1) - 0.5)];
             const pad = smoothstep(0.47, 0.36, Math.max(pu, pv));
             const own = hashUnit(seed, column, row);
-            const isNew = own > 0.93 ? 1.14 : 1;
-            const tone = (0.9 + own * 0.14 + (noise.fractal(u, v, 4, 4) - 0.5) * 0.3) * isNew;
+            const tone = 0.94 + own * 0.06 + (noise.fractal(u, v, 7, 4) - 0.5) * 0.14;
             writeRgb(texel.color, color, tone * (0.78 + pad * 0.24) * (1 - joint * 0.35));
             texel.relief = 0.3 + pad * 0.45 - joint * 0.3;
             texel.roughness = 0.92;

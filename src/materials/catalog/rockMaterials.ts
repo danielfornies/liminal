@@ -55,11 +55,11 @@ const textures = {
     caveSand: laidAt([2.4, 2.4], (meters) =>
         photoGroundTexture({ seed: 758, color: hex('#5e564a'), meters, ground: 'sand' }),
     ),
-    minePlank: laidAt([0.3, 1.4], (meters) =>
+    minePlank: laidAt([1.6, 1.2], (meters) =>
         plankTexture({
             seed: 759,
             color: hex('#5a4a34'),
-            boards: 1,
+            boards: 4,
             gap: 0.04,
             contrast: 0.4,
             wood: 'weatheredWood',
@@ -96,11 +96,11 @@ const textures = {
     cragFern: laidAt([1.8, 1.8], (meters) =>
         photoGroundTexture({ seed: 776, color: hex('#2c4430'), meters, ground: 'grass' }),
     ),
-    plankOld: laidAt([0.25, 1.2], (meters) =>
+    plankOld: laidAt([1.6, 1], (meters) =>
         plankTexture({
             seed: 167,
             color: hex('#6e6048'),
-            boards: 1,
+            boards: 4,
             gap: 0.03,
             contrast: 0.3,
             wood: 'weatheredWood',
@@ -214,7 +214,13 @@ export const rockMaterials = {
     /** Stone painted with ochre and chalk marks. */
     pictograph: { kind: 'standard', textures: textures.pictograph, repeatMeters: [4, 4] },
     /** Dark droppings and dust under a roost. */
-    guano: { kind: 'standard', textures: textures.guano, repeatMeters: [2, 2], footstep: 'gravel' },
+    guano: {
+        kind: 'standard',
+        textures: textures.guano,
+        patches: { cover: 0.18, meters: 0.5, amount: 0.4, color: '#a29c8e' },
+        repeatMeters: [2, 2],
+        footstep: 'gravel',
+    },
     /** Fine pale sand on the shore of a dark lake. */
     caveSand: { kind: 'standard', ...textures.caveSand, footstep: 'sand' },
     /** Timber of a mine: dark with damp, split along the grain. */
@@ -271,6 +277,7 @@ export const rockMaterials = {
     dripstone: {
         kind: 'standard',
         textures: textures.dripstone,
+        patches: { cover: 0.25, meters: 0.35, amount: 0.4, color: '#8a5a30' },
         repeatMeters: [0.7, 1.4],
         normalScale: 1.1,
         translucency: { color: '#d8c8aa', wrap: 0.25 },

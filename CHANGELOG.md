@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, the same puddle
+
+This applies to every place, including the ones you have seen.
+
+- It has come to our attention that every street had one puddle, used many times. There are now several. The edges are less even, as puddles' are.
+- The car parks have been swept. The stains that are left are where cars have been. The marks that looked like writing were not writing.
+- Boards, tin, canvas, ceiling tiles, blockwork, moss and wrecks have each been stained separately. If you have been finding your way by a stain, it was not the only one.
+- Old planks are now as wide as planks.
+- The hedges in the cemeteries have leaves.
+- There is a little less of everything that is too small to notice. You will not notice. Your machine may.
+
 ## 30 December 2026, broken stone
 
 This applies to the railway and the metro, including the parts you have seen.

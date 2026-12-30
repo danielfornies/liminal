@@ -14,11 +14,11 @@ export const linoleumTexture = (seed: number, ground: Rgb, fleck: Rgb, size = 51
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
-            const marble = noise.fractal(u, v, 6, 4);
+            const marble = noise.fractal(u, v, 13, 4);
             const streak = noise.sample(u, v, 24, 3);
             const speck = hashUnit(seed, x >> 1, y >> 1) < 0.08 ? 1 : 0;
             const seam = Math.min(u % 0.5, 0.5 - (u % 0.5)) < 0.004 || Math.min(v % 0.5, 0.5 - (v % 0.5)) < 0.004;
-            const tone = mixRgb(ground, fleck, smoothstep(0.45, 0.7, marble) * 0.6 + speck * 0.35 + streak * 0.1);
+            const tone = mixRgb(ground, fleck, smoothstep(0.35, 0.75, marble) * 0.28 + speck * 0.35 + streak * 0.1);
             writeRgb(texel.color, tone, seam ? 0.78 : 1);
             texel.relief = seam ? 0 : 0.5 + marble * 0.1;
             texel.roughness = 0.42;

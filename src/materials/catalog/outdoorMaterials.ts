@@ -177,7 +177,7 @@ const textures = {
         crazyPavingTexture({
             seed: 8257,
             color: hex('#8f8b82'),
-            stones: [hex('#6f6e6a'), hex('#83807a'), hex('#5d5e5e'), hex('#98938a'), hex('#77706a')],
+            stones: [hex('#6f6e6a'), hex('#83807a'), hex('#696966'), hex('#928d84'), hex('#77706a')],
             cells: 9,
         }),
     ),
@@ -383,6 +383,7 @@ export const outdoorMaterials = {
     estatePaving: {
         kind: 'standard',
         textures: textures.estatePaving,
+        patches: { cover: 0.12, meters: 0.7, amount: 0.25, color: '#3b372f' },
         repeatMeters: [0.8, 0.8],
         normalScale: 0.8,
         footstep: 'concrete',
@@ -471,7 +472,12 @@ export const outdoorMaterials = {
     birchWall: { kind: 'standard', textures: textures.birchWall, repeatMeters: [1.4, 2.8] },
     rootBank: { kind: 'standard', ...textures.rootBank },
     /** Straw, for bales, ricks and scarecrows. */
-    hay: { kind: 'standard', textures: textures.hay, repeatMeters: [0.8, 0.8] },
+    hay: {
+        kind: 'standard',
+        textures: textures.hay,
+        patches: { cover: 0.2, meters: 0.4, amount: 0.4, color: '#6d5f3a' },
+        repeatMeters: [0.8, 0.8],
+    },
     /** Ploughed ground of an allotment or an orchard's rows. */
     plotSoil: { kind: 'standard', ...textures.plotSoil, footstep: 'grass' },
     cropGreen: { ...plain('#4c7a2e', 0.8), sway: 0.1 },

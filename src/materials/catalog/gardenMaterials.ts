@@ -98,13 +98,13 @@ const textures = {
         columns: 5,
         rows: 10,
         staggered: true,
-        swatches: swatches(['#8f5a3e', 5], ['#7e4b35', 4], ['#a36c4a', 2], ['#6b4636', 2], ['#59603f', 1]),
+        swatches: swatches(['#8f5a3e', 5], ['#7e4b35', 4], ['#9a6546', 2], ['#7a4d39', 2]),
         groutWidth: 0.07,
         bevelWidth: 0.08,
         grout: grout('#3a3a2a', 0.95),
         roughnessRange: [0.6, 0.9],
         brightnessJitter: 0.16,
-        grime: 0.55,
+        grime: 0.2,
     }),
 };
 
@@ -135,7 +135,12 @@ export const gardenMaterials = {
     farTreetops: { kind: 'emissive', color: '#4a2610', luminance: 1 },
     gardenIron: plain('#33413a', 0.5, 0.2),
     /** The palm court's floor: old brick laid flat, moss coming up in the joints. */
-    gardenBrick: { kind: 'standard', textures: textures.brick, repeatMeters: [1.15, 1.15] },
+    gardenBrick: {
+        kind: 'standard',
+        textures: textures.brick,
+        patches: { cover: 0.12, meters: 0.5, amount: 0.5, color: '#4b5430', roughness: 0.1 },
+        repeatMeters: [1.15, 1.15],
+    },
     gardenFlags: {
         kind: 'standard',
         textures: textures.flags,
@@ -171,7 +176,12 @@ export const gardenMaterials = {
     azalea: { ...leafCard, textures: textures.azalea, translucency: { color: '#ff4f98', wrap: 0.7 } },
     azaleaPale: { ...leafCard, textures: textures.azaleaPale, translucency: { color: '#ffc4d8', wrap: 0.7 } },
     azaleaShade: plain('#5a2a3a', 0.9),
-    gardenMoss: { kind: 'standard', textures: textures.gardenMoss, repeatMeters: [2.2, 2.2] },
+    gardenMoss: {
+        kind: 'standard',
+        textures: textures.gardenMoss,
+        patches: { cover: 0.3, meters: 0.9, amount: 0.35, color: '#1d2f10' },
+        repeatMeters: [2.2, 2.2],
+    },
     gardenSand: { kind: 'standard', ...textures.gardenSand },
     /** The low stones along a path, the lilies on the ponds and the caps on the bridges' posts: small, and so plain. */
     edgeStone: plain('#83857e', 0.92),

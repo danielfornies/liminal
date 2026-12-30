@@ -95,7 +95,7 @@ const textures = {
     tanTile: tiles({
         seed: 8342,
         columns: 7,
-        swatches: swatches(['#c9a878', 8], ['#bf9b69', 4], ['#8a5a30', 1]),
+        swatches: swatches(['#c9a878', 8], ['#bf9b69', 4], ['#a98350', 2]),
         groutWidth: 0.05,
         grout: grout('#7a6244'),
         roughnessRange: [0.08, 0.22],

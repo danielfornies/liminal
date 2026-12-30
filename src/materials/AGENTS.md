@@ -82,7 +82,8 @@ generator or helper they use empties it on the next load, in development too.
    (`textures/textureWorker.ts`). Give it a `seed` no other texture in the catalog uses, and set
    `repeatMeters` to the metres one repeat covers.
    **Bake nothing broad and distinct into a texture that repeats**, such as a stain, a scuff or a worn
-   patch: across a floor the same blot comes back on a grid. Give the material `patches` instead.
+   patch: across a floor the same blot comes back on a grid. Give the material `patches` instead, `grime` where it
+   is metal, and `standingWater` for puddles. A tile or brick of a far paler or darker tone than its fellows is such a blot too.
 3. If one can stand on it, give it a `footstep` (or list it in `footstepSurfaceOf`). If you leave both out,
    the floor just below it is heard, or, with none within reach, the zone's usual floor. Leave it out of what
    only lies on the ground, such as a painted line or a tuft. Loose stones are `gravel`; cobbles and other set
@@ -123,6 +124,7 @@ needs, since each one costs on every pixel it covers:
 | `caustics` | Shows the ripple of light under or near water |
 | `condensation` | Beads with drops that glint and, on walls, run |
 | `puddles` | Gathers puddles in its hollows in the rain, spreading as the shower builds |
+| `standingWater` | Puddles that stand in the same hollows whether it rains or not, over so great a share of the ground: wet streets, car parks |
 | `wear` | The scuffs and scratches of years of use, from the photograph of a worn floor (see Grain) |
 | `beds` | Rock laid down in beds so many metres thick. A stand-in draws them on it, paler and darker, where it is too far off for the texture |
 | `grime` | Rust and old grease eating into a metal or its paint, from the mottling of the grain. A flat paint may have it and stays a paint |
@@ -215,11 +217,13 @@ and pores come from CC0 photographs of real surfaces from Poly Haven, each liste
 `textures/photoCatalog.ts` with the metres it covers. The generator still draws the layout, so seeded variety stays:
 
 - wood (`textures/woodTextures.ts`) cuts each board, block or panel from a stretch of its own of `oak` or
-  `weatheredWood`, its grain along the board. Floors with a `length` are butted end to end;
+  `weatheredWood`, its grain along the board, which runs along `u`: a plank's `meters` are its length, then the width of
+  all its boards. A board longer than the photograph fades from one stretch of it into another, so no knot comes back
+  every half metre. Floors with a `length` are butted end to end;
 - a ground or bark (`photoGroundTexture`) lays its photograph in patches, each shifted its own way, turned
   too unless it has a grain (bark), and blended into the next, so the photograph's own repeat never shows;
 - rock, bedded strata, cut stone, setts, concrete, asphalt and soil keep their own generators' stains,
-  joints, cracks and puddles, and `overlayPhoto` lays a photograph's pores and fissures over them;
+  joints and cracks, and `overlayPhoto` lays a photograph's pores and fissures over them;
 - crag rock (`cragRockTexture`) lays the photograph of a cliff in patches that are never turned, their borders along
   its own joints, so its ledges and cracks run on level;
 - a photograph is read as the texture's texels see it (`photo(name, texelMeters)`): it is halved until

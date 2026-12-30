@@ -789,7 +789,8 @@ and showers come and go with it:
 - **Rain on the ground and on things** (`materials/nodes/wetness.ts`). Every surface the cover map
   leaves open to the sky gets wet as the rain falls, whatever its material, and dries slowly once it stops:
   - porous surfaces darken and everything takes a film of water, the street lamps glinting in it;
-  - the ground's hollows fill with puddles that spread the longer it rains (`puddles` on a material);
+  - the ground's hollows fill with puddles that spread the longer it rains (`puddles` on a material), outwards from
+    those that stand there in any weather (`standingWater`);
   - while it falls, whatever lies level, and the pools' water, rings with the drops landing on it;
   - drops run down walls, windows and the sides of things, more on the side the wind drives the rain at;
   - drops burst in tiny crowns where they land, on the ground and on cars, benches and walls alike
