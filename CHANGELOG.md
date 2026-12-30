@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, before you are properly awake
+
+This applies to the cards you begin from, pause on and finish at, whichever dream you are in.
+
+- The sign has been taken down. What it said is now written, and some of it is always a little out of focus. This is you, not us.
+- What you look at becomes clear. The rest can wait.
+- Behind the card is the last thing you saw before you left. It comes back to you as the dream does. If you have not left anywhere yet, you will be shown some places. One of them is a wave.
+- You may blink. When you open your eyes it may be somewhere else.
+- The list of keys has gone from the first card. Press Esc in the middle of a dream and it is there. Somebody new will be told this once, on getting up.
+- If you get all the way out, everything is perfectly sharp. That is how you can tell.
+
 ## 30 December 2026, the floor plans
 
 The rooms and what comes into them apply to every place you have not seen yet, including in the dream you are in. The way the rooms are laid out applies to dreams begun from now on.
