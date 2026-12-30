@@ -68,6 +68,5 @@ export const addPhoneBooths = (
                 );
             else sign('porcelain');
         }
-        if (calling !== undefined) context.addEmitter('telephone', [-half + (calling + 0.5) * wide, 1.3, 0]);
         context.addBoxCollider({ x0: -half - 0.04, z0: back, x1: half + 0.04, z1: front + 0.02 });
     });

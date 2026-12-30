@@ -1,6 +1,8 @@
-import { dot, float, sin, smoothstep } from 'three/tsl';
+import { dot, float, sin, smoothstep, vec2 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import type { Vec2 } from '../../types/geometry';
+
 /**
  * The weather over time, the same everywhere: which way the wind blows, how it gusts, and how hard it
  * rains. Places take what reaches them of it (`Weather` in `types/zones.ts`). Each spell of weather
@@ -66,26 +68,49 @@ export const gustAt = (seconds: number, gustiness = 1): number =>
 export const showerAt = (seconds: number): number =>
     drizzle + (1 - drizzle) * smooth(showerBase + waves(showerWaves, seconds));
 
+/** The way the wind blows towards at `seconds`, in radians from +x towards +z, its heading turned by `veer` radians. */
+export const windHeadingAt = (seconds: number, veer = 0): number =>
+    windConfig.heading +
+    veer +
+    windConfig.veer.reduce(
+        (sum, { hertz, amplitude, phase }) => sum + amplitude * Math.sin(2 * Math.PI * hertz * seconds + phase),
+        0,
+    );
+
 /** The unit vector, `[x, z]`, the wind blows towards at `seconds`, its heading turned by `veer` radians. */
-export const windDirectionAt = (seconds: number, veer = 0): [number, number] => {
-    const heading =
-        windConfig.heading +
-        veer +
-        windConfig.veer.reduce(
-            (sum, { hertz, amplitude, phase }) => sum + amplitude * Math.sin(2 * Math.PI * hertz * seconds + phase),
-            0,
-        );
+export const windDirectionAt = (seconds: number, veer = 0): Vec2 => {
+    const heading = windHeadingAt(seconds, veer);
     return [Math.cos(heading), Math.sin(heading)];
+};
+
+/**
+ * What the gusts and the waves of wind over the grass turn about as the heading turns: the world point `at`, the metres
+ * they had come `downwind` to it, and `across` the wind. Turned about the world's origin, kilometres off, they would race
+ * past the player at every degree.
+ */
+export type WindPivot = { at: Vec2; downwind: number; across: number };
+
+/** The wind as it blows now: the unit vector `[x, z]` it blows towards, and what it turns about. */
+export type WindNow = { direction: Vec2; pivot: WindPivot };
+
+/** The wind at `seconds` for someone who has gone nowhere yet, its heading turned by `veer` radians. */
+export const windNowAt = (seconds: number, veer = 0): WindNow => ({
+    direction: windDirectionAt(seconds, veer),
+    pivot: { at: [0, 0], downwind: 0, across: 0 },
+});
+
+/** The same wind turning about `at` from now on: every gust and every wave stays where it is. */
+export const pivotedAt = ({ direction: [x, z], pivot }: WindNow, at: Vec2): WindPivot => {
+    const [dx, dz] = [at[0] - pivot.at[0], at[1] - pivot.at[1]];
+    return { at, downwind: pivot.downwind + dx * x + dz * z, across: pivot.across - dx * z + dz * x };
 };
 
 /**
  * How hard the wind gusts at world point `[x, z]` at `seconds`, as a front sweeping along the wind has
  * brought it there, as {@link windGustAt} gives it in a shader.
  */
-export const gustAtPoint = (seconds: number, [x, z]: [number, number], veer = 0, gustiness = 1): number => {
-    const [dx, dz] = windDirectionAt(seconds, veer);
-    return gustAt(seconds - (x * dx + z * dz) / windConfig.gustSpeed, gustiness);
-};
+export const gustAtPoint = (seconds: number, point: Vec2, wind: WindNow = windNowAt(seconds), gustiness = 1): number =>
+    gustAt(seconds - pivotedAt(wind, point).downwind / windConfig.gustSpeed, gustiness);
 
 /**
  * The wind's speed in metres a second where all of it reaches, before the weather's `wind`, in a gust of
@@ -107,9 +132,16 @@ export const windGust = (t: Node<'float'>, gustiness: Node<'float'>): Node<'floa
     return smoothstep(0, 1, swing.mul(gustiness).add(gustBase));
 };
 
+/** TSL: how far `position` (world x, z) lies along the wind in `x`, and across it in `y`, as {@link pivotedAt} has it. */
+export const alongWind = (shared: SharedUniforms, position: Node<'vec2'>): Node<'vec2'> => {
+    const { u_weather, u_windPivot } = shared;
+    const off = position.sub(u_windPivot.xy).toVar();
+    return vec2(dot(off, u_weather.xy), dot(off, vec2(u_weather.y.negate(), u_weather.x))).add(u_windPivot.zw);
+};
+
 /**
  * TSL: the gust where a front sweeping along the wind (`u_weather.xy`) has got to at `position` (world x, z)
  * now, as {@link gustAtPoint} gives it, as widely as the weather's gustiness (`u_weatherWind.x`) swings it.
  */
 export const windGustAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
-    windGust(shared.u_time.sub(dot(position, shared.u_weather.xy).div(windConfig.gustSpeed)), shared.u_weatherWind.x);
+    windGust(shared.u_time.sub(alongWind(shared, position).x.div(windConfig.gustSpeed)), shared.u_weatherWind.x);

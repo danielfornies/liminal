@@ -32,6 +32,7 @@ import {
     type Knock,
     knockAnswers,
     paces,
+    type Slept,
     seaKeepsakes,
     type Tone,
     tones,
@@ -271,6 +272,8 @@ const knownRecord = ({
     mingles,
     highWater,
     flood,
+    hold,
+    ripens,
     ...record
 }: ChunkRecord): ChunkRecord => ({
     ...record,
@@ -286,6 +289,8 @@ const knownRecord = ({
     ...(mingles === true ? { mingles } : {}),
     ...(highWaters.some((known) => known === highWater) ? { highWater } : {}),
     ...(typeof flood === 'number' && flood > 0 && flood <= floodConfig.depth[1] ? { flood } : {}),
+    ...(typeof hold === 'number' && hold > 0 && hold <= 1 ? { hold } : {}),
+    ...(ripens === true ? { ripens } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -386,10 +391,24 @@ const parseEcho = (value: unknown): DreamEcho | undefined => {
     };
 };
 
+const parseSlept = (value: unknown): Slept | undefined => {
+    if (!isRecord(value) || !Array.isArray(value.beds)) return undefined;
+
+    const called = knockAnswers.find((answer) => answer === value.called);
+    return {
+        beds: value.beds.filter((bed: unknown): bed is string => typeof bed === 'string'),
+        carried: isAmount(value.carried) ? value.carried : 0,
+        ...(called ? { called } : {}),
+    };
+};
+
 const parseDreamer = (value: unknown): Dreamer | undefined => {
     if (!isRecord(value)) return undefined;
 
+    const slept = parseSlept(value.slept);
     return {
+        ...(slept ? { slept } : {}),
+        ...(value.dreads === true ? { dreads: true } : {}),
         knocks: Array.isArray(value.knocks)
             ? value.knocks.filter(isKnock).map(({ door, answer }) => ({ door, answer }))
             : [],

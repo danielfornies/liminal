@@ -1,9 +1,18 @@
 import type { ArchetypeId } from '../../design/archetypes';
+import { axisFrame } from '../../design/archetypes/recipes';
+import {
+    estateRailwayConfig,
+    holdsMast,
+    messengerHeight,
+    overgrownSide,
+    railwayMiddle,
+} from '../../design/estateRailway';
 import {
     estateAxis,
     isAvenueRoom,
     isGreen,
     isHousePlot,
+    isRailRoom,
     isStreetRoom,
     type StreetSection,
     streetPosts,
@@ -11,6 +20,7 @@ import {
 } from '../../design/hillEstate';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
+import type { ChunkInfo } from '../../types/chunk';
 import type { Axis, Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { EdgeOwner } from '../walls';
@@ -60,10 +70,11 @@ const drawTree = (
     mesh.ellipsoid(leaves, [x, height, z], [wide, wide * 0.7, wide], [0, 1, 0], 0, 6);
 };
 
-/** One stretch of street, as `section` has it, its walls left out where `isOpen` says another crosses it. */
+/** One stretch of street, as its section has it, between such of its garden `walls` as it has. */
 const drawStretch = (
     block: Block,
-    { walls, pavements, roads, promenade }: StreetSection,
+    { pavements, roads, promenade }: StreetSection,
+    walls: readonly number[],
     random: SeededRandom,
 ): void => {
     const whole: Vec2 = [0, 16];
@@ -152,12 +163,12 @@ const drawFarRoof = (mesh: MeshBatcher, axis: Axis, plan: Vec2, [eaves, rise]: V
 type FarRoom = { mesh: MeshBatcher; archetype: ArchetypeId; axis: Axis; random: SeededRandom };
 
 /** A street or a crossing of the estate from afar, its poles, lamps and planes in step with the ones that are built. */
-const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom): void => {
+const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom, walls: readonly number[]): void => {
     const block = blockAlong(mesh, axis);
     const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
     const plane = { wide: 3, leaves: 'leaf', stem: 'planeBark' } as const;
     if (archetype === 'planeAvenue') {
-        drawStretch(block, avenue, random);
+        drawStretch(block, avenue, avenue.walls, random);
         for (const along of avenue.promenade.along)
             for (const across of avenue.promenade.rows) drawTree(mesh, point(along, across), { height: 6, ...plane });
         return;
@@ -171,7 +182,7 @@ const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom): void => {
         if (archetype !== 'avenueCrossing') drawTree(mesh, [8, 8], { height: 6.2, ...plane });
         return;
     }
-    drawStretch(block, street, random);
+    drawStretch(block, street, walls, random);
     block('deadwood', around(pole[0], 0.11), around(pole[1], 0.11), [0, 7.6]);
     block('metalPaint', around(lamp[0], 0.07), around(lamp[1], 0.07), [0, 5.6]);
     for (const across of [1.5, 14.5])
@@ -180,6 +191,37 @@ const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom): void => {
             wide: random.range(1, 1.4),
             leaves: random.pick(['foliageOlive', 'leaf', 'azaleaShade'] as const),
         });
+};
+
+/** The garden walls of a street, but for that on a side the railway runs down. */
+const wallsOf = ({ edges, streetAxis }: ChunkInfo): number[] => {
+    const beside = axisFrame(streetAxis ?? 'x').acrossSides;
+    return street.walls.filter((_, index) => !isRailRoom(edges[beside[index]].neighbor.archetype));
+};
+
+/** A room of the railway from afar: its bed, its rails, its mast and wires, and the reeds in one long bank. */
+const drawFarRailway = ({ mesh, archetype }: FarRoom, { worldSeed, coordinates }: ChunkInfo): void => {
+    const axis = estateAxis(worldSeed);
+    const block = blockAlong(mesh, axis);
+    const { bed, masts } = estateRailwayConfig;
+    const side = overgrownSide(worldSeed, coordinates);
+    for (const from of [0, 4, 8, 12]) {
+        const along: Vec2 = [from, from + 4];
+        const middle = railwayMiddle(worldSeed, coordinates, from + 2);
+        block('ballast', along, around(middle, bed.foot - 0.4), [0, bed.high]);
+        for (const rail of [-0.72, 0.72])
+            block('railIron', along, around(middle + rail, 0.05), [bed.high, bed.high + 0.15]);
+        for (const height of [masts.contact, messengerHeight(worldSeed, coordinates, from + 2)])
+            block('metalDark', along, around(middle, 0.02), [height, height + 0.04]);
+        if (archetype !== 'levelCrossing')
+            block('foliageOlive', along, around(middle + side * 5, 1), [0, 3.4 + ((from * 7) % 5) * 0.2]);
+    }
+    if (archetype === 'levelCrossing') block('estateAsphalt', street.roads[0], [0, 2.7], [0, roadLift]);
+    if (archetype === 'levelCrossing') block('estateAsphalt', street.roads[0], [13.3, 16], [0, roadLift]);
+    if (!holdsMast(worldSeed, coordinates)) return;
+
+    const foot = railwayMiddle(worldSeed, coordinates, 8) + side * masts.aside;
+    block('metalPaint', around(8, 0.16), around(foot, 0.06), [0, masts.feeder + 0.35]);
 };
 
 /** A house of the estate from afar, with a small tree on either side of it. */
@@ -212,7 +254,8 @@ export const drawFarEstate = ({ info }: EdgeOwner, mesh: MeshBatcher): void => {
     const { archetype } = info.record;
     const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'estate from afar'));
     const room = { mesh, archetype, axis: info.streetAxis ?? estateAxis(info.worldSeed), random };
-    if (isStreetRoom(archetype)) drawFarStreet(room);
+    if (isRailRoom(archetype)) drawFarRailway(room, info);
+    else if (isStreetRoom(archetype)) drawFarStreet(room, wallsOf(info));
     else if (isHousePlot(archetype)) drawFarHouse(room);
     else if (isGreen(archetype))
         for (const spot of farPines)

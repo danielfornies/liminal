@@ -1,11 +1,13 @@
 import { Color } from 'three';
 import type { ArchetypeId } from '../../design/archetypes';
 import { finishedZone } from '../../design/finishes';
+import { moodAirAt } from '../../design/moodAir';
 import { zoneUnderSky } from '../../design/openYards';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
-import { lerp, smoothstep } from '../../shared/math';
-import type { Vec2 } from '../../types/geometry';
+import { clamp, lerp, smoothstep } from '../../shared/math';
+import type { Vec2, Vec3 } from '../../types/geometry';
+import type { Mood } from '../../types/moods';
 import type { ChunkCoordinates, ChunkRecord, EdgeShape, Side, ZoneId } from '../../types/world';
 import { type ParticleKind, particleKinds, type ZoneDefinition } from '../../types/zones';
 import { defaultDarkness } from '../lightField/bake';
@@ -154,10 +156,10 @@ export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: Archetype
 
 /**
  * Whose air a chunk holds: its zone, the finish its wing is done out in, and its room, since some lie under a sky of
- * their own (`zoneUnderSky`). A shore is `litBy` the place it lies below,
+ * their own (`zoneUnderSky`). Its `mood` colours that as firmly as it has `hold` of it (`design/moodAir.ts`). A shore is `litBy` the place it lies below,
  * by some `share`, from 0 to 1. Where it `isFlooded`, the water mirrors the place, however dull its floors are.
  */
-export type Place = Pick<ChunkRecord, 'zone' | 'finish'> &
+export type Place = Pick<ChunkRecord, 'zone' | 'finish' | 'mood' | 'hold'> &
     Partial<Pick<ChunkRecord, 'archetype'>> & { litBy?: { zone: ZoneId; share: number }; isFlooded?: boolean };
 
 /** What a place lends of its air to the shore below it: its light, its sky and the hour it keeps, but not its haze or its wind. */
@@ -184,13 +186,14 @@ const definitionOf = ({ zone, finish, archetype }: Omit<Place, 'litBy' | 'isFloo
     return archetype ? zoneUnderSky(finished, archetype) : finished;
 };
 
-const placeVectors = new Map<ZoneDefinition, Float32Array>();
+/** The air of each place, by the mood that has hold of it and how firmly. */
+const placeVectors = new Map<ZoneDefinition, Map<string, Float32Array>>();
 
 /** How strongly the still water of a flood mirrors the room over it. */
 const floodMirror = 0.9;
 
-const vectorOf = ({ zone, finish, archetype, litBy, isFlooded }: Place): Float32Array => {
-    const own = ownVectorOf({ zone, finish, archetype });
+const vectorOf = ({ litBy, isFlooded, ...place }: Place): Float32Array => {
+    const own = ownVectorOf(place);
     if (isFlooded) {
         const flooded = own.slice();
         flooded[channels.reflection] = floodMirror;
@@ -204,12 +207,43 @@ const vectorOf = ({ zone, finish, archetype, litBy, isFlooded }: Place): Float32
     return vector;
 };
 
-const ownVectorOf = ({ zone, finish = 0, archetype }: Place): Float32Array => {
+/** Multiplies the colour of `vector` that begins at `channel`. */
+const colour = (vector: Float32Array, channel: number, by: Vec3): void => {
+    for (let index = 0; index < 3; index++) vector[channel + index] *= by[index];
+};
+
+/** The air of a place as `mood` has made it, where it has `hold` of it. */
+const mooded = (own: Float32Array, mood: Mood, hold: number): Float32Array => {
+    const vector = own.slice();
+    const air = moodAirAt(mood, hold);
+    colour(vector, channels.sky, [air.fill, air.fill, air.fill]);
+    colour(vector, channels.ground, [air.fill, air.fill, air.fill]);
+    vector[channels.environment] *= air.fill;
+    colour(vector, channels.sun, [air.sun, air.sun, air.sun]);
+    colour(vector, channels.zenith, air.zenith);
+    colour(vector, channels.fog, air.hazeTint);
+    vector[channels.fogDensity] *= air.haze;
+    colour(vector, channels.tint, air.tint);
+    colour(vector, channels.shade, air.shade);
+    vector[channels.darkness] = lerp(vector[channels.darkness], 1, air.darkness);
+    vector[channels.wind] *= air.wind;
+    for (const kind of particleKinds) vector[particleChannels[kind]] *= air.motes[kind] ?? 1;
+    // An indoor place has no sky of its own to cloud over, but lends its own to whatever stands open beside it.
+    vector[channels.clouds] = clamp(vector[channels.clouds] + air.clouds, 0, 1);
+    vector[channels.stars] = clamp(vector[channels.stars] + air.stars, 0, Math.max(1, vector[channels.stars]));
+    return vector;
+};
+
+const ownVectorOf = ({ zone, finish = 0, archetype, mood, hold = 0 }: Place): Float32Array => {
     const definition = definitionOf({ zone, finish, archetype });
-    let vector = placeVectors.get(definition);
+    const known = placeVectors.get(definition) ?? new Map<string, Float32Array>();
+    placeVectors.set(definition, known);
+    const key = mood && hold ? `${mood} ${hold}` : '';
+    let vector = known.get(key);
     if (!vector) {
-        vector = atmosphereVector(zone, finish, archetype);
-        placeVectors.set(definition, vector);
+        const own = known.get('') ?? atmosphereVector(zone, finish, archetype);
+        vector = mood && hold ? mooded(own, mood, hold) : own;
+        known.set(key, vector);
     }
     return vector;
 };

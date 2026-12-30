@@ -1,0 +1,151 @@
+# Makes what the stores take, and tries it out: the game for itch.io's page, checked against its limits, and the desktop
+# version for Windows, Mac and Linux, each opened, walked in and closed on a machine of its own (scripts/desktop/tryOut.ts),
+# and photographs for a store's page (scripts/thumbnails/capture.ts).
+# By hand from the Actions tab, a phone's too, or with `gh workflow run stores.yml`, and on a push that changes how they
+# are made. Each is on the run's page to download. See desktop/AGENTS.md.
+name: Stores
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - desktop/**
+      - scripts/desktop/**
+      - scripts/stores/**
+      - scripts/thumbnails/**
+      - .github/workflows/stores.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stores-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: infra/fetch-music.sh
+        env:
+          MUSIC_CONTAINER_URL: ${{ secrets.MUSIC_CONTAINER_URL }}
+      - run: pnpm build
+      - run: node scripts/stores/itch.ts | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wake-up-itch
+          path: dist
+          retention-days: 7
+
+  # On a Mac, the one kind of machine GitHub has that lends out a graphics card.
+  pictures:
+    needs: game
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: wake-up-itch
+          path: dist
+      - run: |
+          pnpm preview --port 5173 --strictPort &
+          sleep 5
+          node scripts/thumbnails/capture.ts --store
+        env:
+          CHROME_FLAGS: --enable-unsafe-swiftshader --ignore-gpu-blocklist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store-pictures
+          path: looks/store
+          retention-days: 30
+
+  desktop:
+    needs: game
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - machine: windows-latest
+            system: win
+            program: release/win-unpacked/Wake Up.exe
+          - machine: macos-latest
+            system: mac
+            program: release/mac-universal/Wake Up.app/Contents/MacOS/Wake Up
+          - machine: ubuntu-latest
+            system: linux
+            program: release/linux-unpacked/wake-up
+            # A machine without a screen, a graphics card or the sandbox a player's has. Mesa draws in software, as it draws
+            # on the card of a player with an AMD or an Intel one; Chrome's own way of doing without a card crashes here.
+            before: xvfb-run -a
+            flags: --no-sandbox --use-angle=gl
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            desktop/pnpm-lock.yaml
+      - uses: actions/download-artifact@v8
+        with:
+          name: wake-up-itch
+          path: dist
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+        working-directory: desktop
+      - run: pnpm type-check
+        working-directory: desktop
+      - run: pnpm package --${{ matrix.system }}
+        working-directory: desktop
+      - if: matrix.system == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libglx-mesa0
+      - run: |
+          pnpm preview --port 5173 --strictPort &
+          sleep 10
+          $BEFORE node scripts/desktop/tryOut.ts "desktop/$PROGRAM" --ignore-gpu-blocklist $FLAGS
+        shell: bash
+        env:
+          BEFORE: ${{ matrix.before }}
+          PROGRAM: ${{ matrix.program }}
+          FLAGS: ${{ matrix.flags }}
+          # In software, how fast it draws says nothing of a player's machine.
+          BESIDE: ${{ matrix.system != 'linux' && 'http://localhost:5173' || '' }}
+          CHROME_FLAGS: --ignore-gpu-blocklist ${{ matrix.flags }}
+          CHROME_PATH: ${{ matrix.system == 'linux' && '/usr/bin/google-chrome' || '' }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: looks-${{ matrix.system }}
+          path: looks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wake-up-${{ matrix.system }}
+          path: |
+            desktop/release/wake-up-*.zip
+            desktop/release/wake-up-*.tar.gz
+          retention-days: 7

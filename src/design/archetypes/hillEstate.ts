@@ -55,11 +55,13 @@ import {
     isEstateRoom,
     isGreen,
     isHousePlot,
+    isRailRoom,
     isStreetRoom,
     streetPosts,
     streetSections,
 } from '../hillEstate';
 import type { Archetype } from './archetype';
+import { layVerge } from './estateVerge';
 import { buildTerraces } from './levels';
 import { type AxisFrame, axisFrame, axisFrameTowards, randomTurns, turnsToward } from './recipes';
 
@@ -86,7 +88,7 @@ const pave = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2
     addPlatform(context, rect, { height: kerb, material: 'estatePaving', sideMaterial: 'curb', railing: false });
 };
 
-const layRoad = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2 = road): void => {
+export const layRoad = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2 = road): void => {
     const rect = frame.rect(along, across);
     context.keptClear.push(rect);
     context.placement.reserve(rect);
@@ -420,6 +422,10 @@ const villaStreet: Archetype = {
         const frame = streetFrame(context);
         const whole: Vec2 = [0, size];
         for (const towards of [1, -1] as const) {
+            if (isRailRoom(context.info.edges[frame.acrossSides[towards === 1 ? 0 : 1]].neighbor.archetype)) {
+                layVerge(context, frame, towards);
+                continue;
+            }
             const across = towards === 1 ? pavementEdges[0] - wallInset : pavementEdges[1] + wallInset;
             const post = towards === 1 ? pole[0] : lamp[0];
             const gates = drawGates(context, post);
@@ -476,7 +482,7 @@ const fenceSides = (context: ChunkContext): void => {
 /** Fences a room of the estate that has no walls of its own from the gardens beside it: a green, or whatever else has come to lie there. */
 export const fenceGreen = (context: ChunkContext): void => {
     const { archetype } = context.info.record;
-    if (!isStreetRoom(archetype) && !isHousePlot(archetype)) fenceSides(context);
+    if (!isStreetRoom(archetype) && !isHousePlot(archetype) && !isRailRoom(archetype)) fenceSides(context);
 };
 
 /** Where a climbing street leaves the level at its foot, and where it comes level again at its head. */

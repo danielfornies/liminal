@@ -9,6 +9,8 @@ import { parseSteps } from './design/dreamSteps';
 import { hotelStars } from './design/hotelStars';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
+import { signKinds } from './design/sensing';
+import { sleepTrials } from './design/sleeping';
 import { uneaseKinds } from './design/unease';
 import { Game } from './Game';
 import { isHandheld, watchTouch } from './player/touch';
@@ -67,6 +69,10 @@ const curated = parameters.get('world') === 'curated';
 /** How far nature has turned everywhere, from 0 to 1, to look at it. */
 const overgrowthParameter = parameters.has('overgrowth')
     ? Math.min(1, Math.max(0, Number(parameters.get('overgrowth')) || 0))
+    : undefined;
+/** How firmly every room's mood has hold of it, from 0 to 1, to look at it. */
+const holdParameter = parameters.has('hold')
+    ? Math.min(1, Math.max(0, Number(parameters.get('hold')) || 0))
     : undefined;
 /** How near the great wave stands, from 0 to 1, to look at it. */
 const waveParameter = parameters.has('wave')
@@ -128,6 +134,7 @@ export const openGame = (installOffer?: Event): void => {
                 archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
                 mood: moods.find((mood) => mood === parameters.get('mood')),
                 overgrowth: overgrowthParameter,
+                hold: holdParameter,
                 turned: turnings.find((turning) => turning === parameters.get('turned')),
                 highWater: highWaters.find((mark) => mark === parameters.get('highWater')),
                 stars: hotelStars.find((stars) => String(stars) === parameters.get('stars')),
@@ -136,6 +143,8 @@ export const openGame = (installOffer?: Event): void => {
             flatLight: parameters.get('light') === 'flat',
             statue,
             home: homeMoments.find((moment) => moment === parameters.get('home')),
+            sleep: sleepTrials.find((trial) => trial === parameters.get('sleep')),
+            sign: signKinds.find((kind) => kind === parameters.get('sense')),
             unease:
                 uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),

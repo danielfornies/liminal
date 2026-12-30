@@ -12,7 +12,8 @@ import { zones } from './zones';
 /**
  * The banks of slag round the open yards of the works, with the clinker that shows through the ash, and the banks of mud
  * between two rooms of the swamps. A bank is no thing set down on the ground but the ground itself, heaped along a closed
- * edge, so both chunks beside one, their stand-ins and the feet on it all find the same slope.
+ * edge, so both chunks beside one, their stand-ins and the feet on it all find the same slope. Anyone walks over a bank of
+ * mud, but for a sheer one, which is all that keeps its two rooms apart (`WorldLayout.isSheer`).
  */
 
 /** How a bank is heaped, in metres. */
@@ -51,6 +52,16 @@ const bankForms = {
         toe: 1.4,
         short: 0.9,
     },
+    // Mud that stands as a wall does: higher than anyone, and seen at once to be too steep.
+    sheerMire: {
+        height: 2.7,
+        uneven: { broad: 0.35, broadWavelength: 5.2, fine: 0.2, fineWavelength: 1.6 },
+        run: { from: 1.75, wander: 0.25, wavelength: 2.7 },
+        stray: { reach: 0.3, wavelength: 3.7 },
+        crown: 0.3,
+        toe: 1,
+        short: 0.5,
+    },
 } as const satisfies Record<BankKind, BankForm>;
 
 const bankKinds = Object.keys(bankForms) as BankKind[];
@@ -67,7 +78,7 @@ type Place = Pick<ChunkRecord, 'zone' | 'archetype'>;
  * The bank the closed edge between two chunks is heaped into: of slag where both are yards of the works and one lies open,
  * so that it is seen into and out of, and of mud between two rooms of the swamps.
  */
-export const bankBetween = (a: Place, b: Place): BankKind | undefined => {
+export const bankBetween = (a: Place, b: Place): Exclude<BankKind, 'sheerMire'> | undefined => {
     if (a.zone !== b.zone) return undefined;
     if ([a.archetype, b.archetype].some(isOpenYard)) return 'slag';
 
@@ -98,8 +109,10 @@ export const bankCrests = (edges: readonly CornerEdge[]): BankCrest[] => {
         }),
     );
     return stretches.flatMap(({ edge, start, end, at }) => {
-        const kind = bankBetween(...edge.between);
-        if (!kind) return [];
+        const heaped = bankBetween(...edge.between);
+        if (!heaped) return [];
+
+        const kind = edge.isSheer ? 'sheerMire' : heaped;
 
         // An end that meets another bank or a wall runs on into it.
         const isMet = (point: Vec2) =>

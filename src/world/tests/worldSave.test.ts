@@ -67,6 +67,15 @@ describe('worldSave', () => {
         expect(parsed.chunks['3,0'].mingles).toBeUndefined();
     });
 
+    test('keeps that nature ripens in a place, and takes no other word for it', () => {
+        const chunk = { zone: 'forest', archetype: 'forestPath', variant: 0 };
+        const chunks = { '1,0': { ...chunk, ripens: true }, '2,0': { ...chunk, ripens: 'yes' }, '3,0': chunk };
+        const parsed = parseSave({ ...emptySave(), chunks });
+        expect(parsed.chunks['1,0'].ripens).toBe(true);
+        expect(parsed.chunks['2,0'].ripens).toBeUndefined();
+        expect(parsed.chunks['3,0'].ripens).toBeUndefined();
+    });
+
     test('keeps how the dream turned the strangeness of each place and coloured it, less what this build does not know', () => {
         const chunks = {
             '1,0': {
@@ -194,6 +203,24 @@ describe('worldSave', () => {
             lingering: 0,
         });
         expect(parseSave(emptySave()).dreamer).toBeUndefined();
+    });
+
+    test('keeps where the dreamer slept, how the knock was met and what followed, less what it cannot read', () => {
+        const slept = { beds: ['1.0 0.6 2.0', 4, 'floor'], carried: 2, called: 'passed' };
+        const read = (dreamer: object) => parseSave(JSON.parse(JSON.stringify({ ...emptySave(), dreamer }))).dreamer;
+        expect(read({ slept, dreads: true })).toMatchObject({
+            slept: { beds: ['1.0 0.6 2.0', 'floor'], carried: 2, called: 'passed' },
+            dreads: true,
+        });
+        expect(read({ slept: { ...slept, called: 'ignored', carried: 'twice' } })?.slept).toEqual({
+            beds: ['1.0 0.6 2.0', 'floor'],
+            carried: 0,
+        });
+        // A save from before anyone slept in the dream reads as it did.
+        for (const dreamer of [{}, { slept: 'well', dreads: 'yes' }]) {
+            expect(read(dreamer)).not.toHaveProperty('slept');
+            expect(read(dreamer)).not.toHaveProperty('dreads');
+        }
     });
 
     test('keeps how long the dreamer ran, lingered and looked at each kind of thing, less what it cannot read', () => {

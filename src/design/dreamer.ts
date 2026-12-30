@@ -92,6 +92,8 @@ export const dreamerConfig = {
     wayRecency: [0.6, 0.45, 0.3, 0.2, 0.1],
     /** Seconds of each that count as much as one knock answered. */
     perSign: { rushing: 90, lingering: 75, looking: 15 },
+    /** How much each sleep that carried them on counts, as looking at a wonder does, and how much having slept through every knock does, as knocks walked past do. */
+    slept: { carried: 0.8, dreads: 2.5 },
     /** How much the signs, all told, take to lean the dream as far as it goes. */
     full: 4,
     /** The odds, at most, that a wing takes a mood of the dreamer's rather than its own. */
@@ -227,10 +229,14 @@ export const fade = (dreamer: Dreamer, deltaSeconds: number): void => {
 
 /** Each thing the dreamer did, and how much it counts, a knock answered counting 1 at most. */
 const signsOf = (dreamer: Dreamer): [Sign, number][] => {
-    const { perSign, knockRecency, wayRecency } = dreamerConfig;
+    const { perSign, knockRecency, wayRecency, slept } = dreamerConfig;
     return [
         ['rushing', dreamer.rushing / perSign.rushing],
         ['lingering', dreamer.lingering / perSign.lingering],
+        ...(dreamer.slept?.carried
+            ? [['wondrous', dreamer.slept.carried * slept.carried] satisfies [Sign, number]]
+            : []),
+        ...(dreamer.dreads ? [['passed', slept.dreads] satisfies [Sign, number]] : []),
         ...typedEntries(dreamer.looked).map(([tone, seconds = 0]): [Tone, number] => [tone, seconds / perSign.looking]),
         ...dreamer.knocks
             .slice(-knockRecency.length)

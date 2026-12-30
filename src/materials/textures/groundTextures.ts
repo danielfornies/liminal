@@ -8,8 +8,9 @@ import { overlayPhoto, paintPhoto, type ScatterOptions, scatteredPhoto } from '.
 import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /**
- * Worn asphalt from a photograph of the real thing, with tar seams and, with `wetness`, standing puddles that turn glossy and
- * dark so they mirror neon. `wetness` from 0 (dry) to 1 (flooded).
+ * Worn asphalt from a photograph of the real thing, with thin cracks that come and go, sealed with tar. `wetness` from
+ * 0 (dry) to 1 (soaked) leaves all of it glossier. The puddles on it are the material's `standingWater`, never drawn here,
+ * where each would come back at every repeat.
  */
 export const asphaltTexture = ({
     seed,
@@ -27,14 +28,14 @@ export const asphaltTexture = ({
             const grain = hashUnit(seed, x, y);
             const stone = grain > 0.93 ? 1.35 : grain < 0.08 ? 0.7 : 1;
             const patch = noise.fractal(u, v, 3, 4);
-            const crackField = Math.abs(noise.fractal(u, v, 6, 3, 6) - 0.5);
-            const crack = smoothstep(0.012, 0.003, crackField);
-            const puddle = smoothstep(0.62 - wetness * 0.2, 0.68 - wetness * 0.2, noise.fractal(u, v, 2, 4));
-            const base = mixRgb(color, tar, crack * 0.8 + (patch - 0.5) * 0.3);
-            writeRgb(texel.color, base, stone * (1 - puddle * 0.45) * (0.92 + patch * 0.16));
-            texel.relief = puddle > 0.5 ? 0.3 : grain * 0.5 + (1 - crack) * 0.4 + patch * 0.1;
-            texel.roughness = Math.max(0.04, (0.86 - wetness * 0.35) * (1 - puddle) + puddle * 0.03);
-            overlayPhoto(texel, asphalt, u, v, 1 - puddle * 0.8);
+            const jag = (noise.sample(u, v, 70) - 0.5) * 0.012;
+            const crackField = Math.abs(noise.fractal(u + jag, v - jag, 4, 4) - 0.5);
+            const crack = smoothstep(0.007, 0.001, crackField) * smoothstep(0.42, 0.62, noise.fractal(u, v, 5, 2));
+            const base = mixRgb(color, tar, crack * 0.6 + (patch - 0.5) * 0.14);
+            writeRgb(texel.color, base, stone * (0.96 + patch * 0.08));
+            texel.relief = grain * 0.5 + (1 - crack) * 0.4 + patch * 0.1;
+            texel.roughness = 0.86 - wetness * 0.35;
+            overlayPhoto(texel, asphalt, u, v, 1);
         })
         .toTextureSet(1.6);
 };

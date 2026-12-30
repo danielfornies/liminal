@@ -2,11 +2,157 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 29 December 2026, higher up
+## 30 December 2026, higher up
 
 This applies to every dream with a palace in it, including the one you are in.
 
 - The lion lies a metre higher. It used to look at you. Now it looks down at you.
+
+## 30 December 2026, the telephones
+
+This applies to every dream, including the one you are in.
+
+- The telephones beside you have stopped ringing. You could not have picked them up.
+- One still rings, a long way off. It is not for you either.
+
+## 30 December 2026, for hands that would rather hold something
+
+This applies to every dream, including the one you are in.
+
+- You can walk the whole of it with a gamepad now, from the title card to the front door. Press any button and it will notice.
+- The left stick walks, the right stick looks, and the triggers run. A opens what can be opened. If your pad has shapes on it, the dream knows, and will show you a cross.
+- Put it down and touch the mouse, and it will pretend nothing happened.
+- There is a new word at the foot of the title card: *credits*. The statues came from somewhere. So did the footsteps.
+
+## 30 December 2026, a place to lie down
+
+This applies to every dream, including the one you are in. The beds were always there.
+
+- You may now lie down in most of the beds. If you stay, you will fall asleep. This is what they are for.
+- You will not necessarily wake up in the same one.
+- We would not go back to a bed you have already slept in. Somebody may want you for something. If you hear a knock, there is a door, and it opens. That would be the end of it.
+- You can also go back to sleep. You can do that several times.
+- The chairs are not ours.
+- If you sleep through all of it, you will know when it has stopped. Afterwards some things will be a little darker, wherever you go. Answer the next door that knocks and they will go back to how they were.
+- It is also possible to drop off on a bench, if you stare. Looking about helps.
+
+## 30 December 2026, the photographs are ready
+
+This applies to the gallery where you choose the places of a dream.
+
+- The photographs are already on the wall when you walk in. They used to be hung while you watched.
+- The rooms of each place appear together, and sooner.
+
+## 30 December 2026, sit down for a moment
+
+This applies to every dream, including the one you are in.
+
+- If you do not know where to go, stop looking. Sit down, or crouch where there is nothing to sit on, and keep still for a little while. The place will go quieter. Then something will happen on one side of you.
+- Outdoors it may only be the wind. It does not usually do that.
+- Indoors it may be a lamp, or a telephone, or a song somebody had on. They are all in the same direction.
+- Some places would rather you left. They will still tell you the way. You may not like how.
+- One knock means this way. Three knocks are another matter, and are for you.
+- None of it has ever been wrong. We mention this because of the places that will make you wonder.
+- If you have been opening doors when they knock, it takes less time. If you have been running, it knows.
+
+## 30 December 2026, the trimmings
+
+This applies to every place, including the ones you have seen.
+
+- In the taller rooms, the moulding under the ceiling used to stop wherever a branch had come through the wall below it, and start again further along. It now carries on. The branch has not been asked to move.
+- The same goes for the walls with somebody in them.
+
+## 30 December 2026, it does not go back
+
+This applies to places you have not seen yet. What grew in the others has been left as it was.
+
+- Where nature has turned, it now does so in order. A tree begins with flowers, or with lichen. Some trees go on from there. None of them goes back.
+- The mould on the walls is still spreading. The further out you walk, the longer it has had.
+- Nobody comes through a wall early any more. There are roots first, or mould. If you have seen both, you may like to keep to the middle of the room.
+- In the places that mean you harm, the trees do not flower first.
+
+## 30 December 2026, the same puddle
+
+This applies to every place, including the ones you have seen.
+
+- It has come to our attention that every street had one puddle, used many times. There are now several. The edges are less even, as puddles' are.
+- The car parks have been swept. The stains that are left are where cars have been. The marks that looked like writing were not writing.
+- Boards, tin, canvas, ceiling tiles, blockwork, moss and wrecks have each been stained separately. If you have been finding your way by a stain, it was not the only one.
+- Old planks are now as wide as planks.
+- The hedges in the cemeteries have leaves. The moss on the graves is no longer a pentagon.
+- Ten places have been photographed again for the gallery. Two of them had been photographed with their eyes shut.
+- There is a little less of everything that is too small to notice. You will not notice. Your machine may.
+
+## 30 December 2026, broken stone
+
+This applies to the railway and the metro, including the parts you have seen.
+
+- The railway now lies on stones. Before, it lay on something that looked like stones from a train, and there is no train.
+- The tunnels have been faced in cut stone, and the rails are the shape of rails. This goes for the ones underground as well.
+- The walls of the abandoned stations are tiled again. The dirt has been kept, but it is no longer the same dirt every seventy-six centimetres.
+- The reeds have leaves.
+- All of this together costs your machine slightly less than it did.
+
+## 30 December 2026, look closer
+
+This applies to every dream, including the one you are in, unless you have already been through its tunnel.
+
+- From a few steps away, the hole at the end of the swamp is only a hole. You will have to go right up to it.
+- Something in there has been taught to light its eyes properly. It growls while it does it, and louder afterwards. It used to lose its voice on the first try.
+- It takes a moment before it comes. This is for your benefit. Stepping back is taken as an answer.
+- You are no longer advised to crouch while it is looking at you.
+
+## 29 December 2026, nobody has moved the chairs
+
+This applies to every dream, in the places where you have not been yet.
+
+- Where a mood has settled in, it has started on the building. Dreamy rooms are taller than they have any use for. So are the houses in some of the streets.
+- Some of the furniture has left the floor. Some of it is going the other way. It is not happening while you watch.
+- In the caves, the canyons and the tunnels there was very little to move, so other arrangements have been made. If it has been raining indoors and the rain has stopped, please walk round it.
+- There is a chair out on the hills. It is not for you, but nobody will say anything.
+- The footprints go up the wall. We have checked, and they do not come down.
+- What turns up where it should not be now suits the place it turns up in. The creepy places are very pleased.
+- The green in the eerie places has been turned down a little. It was enjoying itself.
+
+## 29 December 2026, heavy going
+
+This applies to every dream, including the one you are in, but for the first line, which applies to places you have not been.
+
+- There are far fewer people in the Swamps of Sadness still pulling on a horse. There were so many that it had begun to look organised. You may meet one.
+- You can walk over the low banks of mud now. They used to stop you at the top, for no reason they would give. The ones that mean it have been made taller, so you can tell.
+- In a few places the ground at the edge of the swamp stepped up to your chest without mentioning it. It slopes now.
+- The water is black. Nothing has been added to it.
+
+## 29 December 2026, spray
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- The breakers now throw some of themselves into the air. Most of it comes back. The rest is mist, and goes wherever the wind is going. On a quiet day they mostly keep it to themselves.
+- The foam was a honeycomb. It has been stirred.
+- When it blows, the sea turns white a long way out, and the far water goes soft with what the wind has torn off it.
+- The great wave has always had spray along its crest. It was standing behind the wave, where you could not see it. It has been asked to come forward. If the sun is behind it, look up.
+- At its foot, the mist now climbs. One of the waves still has no spray, no foam and no sound. It was asked as well.
+
+## 29 December 2026, the line
+
+This applies to dreams begun from now on that have back gardens in them. Older ones keep the houses they had.
+
+- A railway goes through the estate on the hill. It has one track, a wire over it, and reeds as high as a house down one side.
+- Where a street comes to it, you may cross on foot. There is a sign with an engine on it, and a sign with nothing on it.
+- You may also walk along it. Nothing is coming. At either end it goes into a tunnel, and somebody has chained the gate.
+- There is sometimes a brick hut by the crossing, with a green light over the door. That is the metro. It goes down a long way.
+
+## 29 December 2026, it gets into the air
+
+This applies to every dream, in the places where you have not been yet.
+
+- A place with a mood now lets it into the light and the air as well. It starts so faintly that you will put it down to your eyes. It goes on from there.
+- Dreamy places go milky, and rose-violet in the corners. In some of them the stars are out by day. They were always out by day.
+- Eerie places are a little green, like old glass, and nothing in them moves. If the grass is standing still, so should you be.
+- Creepy places are darker between the lamps. The lamps have gone yellow. We have stopped replacing them.
+- Menacing places have red in their shadows, and a wind getting up.
+- This has been done everywhere: the caves, the canyons, the corn, the baths, the back of the car park. The bedroom has been left alone.
+- The weather has been told which mood it is supposed to be in.
 
 ## 29 December 2026, the stairs are gone
 

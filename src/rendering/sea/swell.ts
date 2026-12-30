@@ -86,6 +86,14 @@ export type Surge = {
     swell: Node<'float'>;
 };
 
+/** How far behind a breaker's crest a point is on the GPU, from 0 at the crest to 1 at the next one out, `atRest` as in `SeaPoint`. */
+export const behindCrest = (at: Node<'vec2'>, atRest: Node<'float'>, seconds: Node<'float'>): Node<'float'> => {
+    const wandering = sin(at.x.mul(0.047).add(at.y.mul(0.031)))
+        .mul(0.32)
+        .add(sin(at.y.mul(0.083).sub(at.x.mul(0.061))).mul(0.2));
+    return fract(atRest.div(breakers.length).add(seconds.div(breakers.seconds)).add(wandering));
+};
+
 /** {@link seaHeight} on the GPU, with the slope of the surface as well. `strength` scales the swell with the wind. */
 export const surgeAt = (
     at: Node<'vec2'>,
@@ -105,10 +113,7 @@ export const surgeAt = (
         swell.addAssign(sin(phase).mul(height));
         slope.addAssign(vec2(...along).mul(cos(phase).mul(height)));
     }
-    const wandering = sin(at.x.mul(0.047).add(at.y.mul(0.031)))
-        .mul(0.32)
-        .add(sin(at.y.mul(0.083).sub(at.x.mul(0.061))).mul(0.2));
-    const behind = fract(atRest.div(breakers.length).add(seconds.div(breakers.seconds)).add(wandering)).toVar();
+    const behind = behindCrest(at, atRest, seconds).toVar();
     const front = smoothstep(0.9, 1, behind).toVar();
     const back = exp(behind.mul(-5.5)).toVar();
     const crest = back.mul(front.oneMinus()).add(front);

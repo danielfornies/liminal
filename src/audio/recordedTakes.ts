@@ -1,4 +1,5 @@
 import { hashUnit } from '../shared/random';
+import { servedUrl } from '../shared/served';
 import type { Output } from './soundEvents';
 
 /** A take sounds from where it first comes within this many dB of its loudest, to where it last does. */
@@ -130,7 +131,7 @@ export class RecordedTakes<Id extends string> {
 
     private async load(id: Id): Promise<void> {
         try {
-            const response = await fetch(`${import.meta.env.BASE_URL}sounds/${this.folder}/${id}.m4a`);
+            const response = await fetch(servedUrl(`sounds/${this.folder}/${id}.m4a`));
             const sprite = await this.context.decodeAudioData(await response.arrayBuffer());
             this.takes.set(id, split(this.context, sprite, this.sets[id].slotSeconds));
         } catch (error) {

@@ -109,23 +109,6 @@ export const rootBankTexture = ({ seed, color, meters, size = 512 }: LaidOptions
         .toTextureSet(2.2);
 };
 
-/** Dense foliage: overlapping leaves in a few tones of `color` shifting to `tint`, dark gaps between. */
-export const thicketTexture = ({ seed, color, tint, size = 512 }: TextureOptions & { tint: Rgb }) => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const leaves = noise.sample(u, v, 36);
-            const fine = noise.sample(u, v, 90);
-            const leaf = smoothstep(0.38, 0.55, leaves);
-            const tone = hashUnit(seed, Math.floor(leaves * 20), Math.floor(fine * 4));
-            const shift = smoothstep(0.4, 0.7, noise.fractal(u, v, 2, 3));
-            writeRgb(texel.color, mixRgb(color, tint, shift * 0.6 + tone * 0.3), 0.25 + leaf * (0.65 + tone * 0.5));
-            texel.relief = leaf * 0.7 + fine * 0.2;
-            texel.roughness = 0.88;
-        })
-        .toTextureSet(1.8);
-};
-
 /** Leaves of a clipped hedge across its texture, and how many of them lie over one another at each. */
 const hedgeCells = 44;
 const hedgeLayers = 3;
@@ -207,8 +190,8 @@ export const strawTexture = ({ seed, color, size = 256 }: TextureOptions) => {
     return new TexelCanvas(size)
         .paint((texel, { u, v, x }) => {
             const strand = hashUnit(seed, x, Math.floor(noise.sample(u, v, 2, 8) * 4));
-            const grey = smoothstep(0.5, 0.8, noise.fractal(u, v, 2, 3));
-            writeRgb(texel.color, mixRgb(color, [0.45, 0.4, 0.28], grey * 0.6), 0.7 + strand * 0.5);
+            const grey = smoothstep(0.5, 0.8, noise.fractal(u, v, 9, 3));
+            writeRgb(texel.color, mixRgb(color, [0.45, 0.4, 0.28], grey * 0.4), 0.7 + strand * 0.5);
             texel.relief = strand * 0.7;
             texel.roughness = 0.95;
         })
@@ -543,11 +526,15 @@ export const mossTexture = ({ seed, color, tint, size = 256 }: TextureOptions & 
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
-            const crowns = noise.fractal(u, v, 6, 3);
+            const crowns = noise.fractal(u, v, 14, 3);
             const stems = hashUnit(seed, x, y);
             const fur = noise.sample(u, v, 64);
             const lit = smoothstep(0.35, 0.7, crowns);
-            writeRgb(texel.color, mixRgb(color, tint, lit * 0.7 + stems * 0.2), 0.55 + 0.35 * fur + 0.25 * stems);
+            writeRgb(
+                texel.color,
+                mixRgb(color, tint, lit * 0.45 + stems * 0.2 + 0.1),
+                0.55 + 0.35 * fur + 0.25 * stems,
+            );
             texel.relief = crowns * 0.5 + fur * 0.35 + stems * 0.15;
             texel.roughness = 0.97;
         })

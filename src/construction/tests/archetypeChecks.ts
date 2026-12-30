@@ -12,6 +12,7 @@ import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes'
  * house and bedroom.
  */
 import { fenceGreen } from '../../design/archetypes/hillEstate';
+import { leaveMark } from '../../design/moodMarks';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
 import { heightFromAfar } from '../../design/standingHeights';
 import { zones } from '../../design/zones';
@@ -26,17 +27,20 @@ import { ChunkContext } from '../ChunkContext';
 import { joinedUp } from '../joinedUp';
 import { buildShell } from '../shell';
 import { buildWalkGraph, cellMeters, flood, isEntered, openingCells, type WalkGraph } from '../walkGraph';
-import { roomsUnderTest, someRoomsOnly, testedAt } from './roomsUnderTest';
+import { heldByTurns, roomsUnderTest, someRoomsOnly, testedAt } from './roomsUnderTest';
 
 const seeds = [3, 41, 977];
 const chunksPerSeed = 8;
 
-/** Chunks of one archetype on realistic edges: a world where every chunk is that archetype. */
+/** Chunks of one archetype on realistic edges, half of them held hard by their mood: a world where every chunk is that archetype. */
 const samples = (id: ArchetypeId): ChunkInfo[] =>
     seeds.flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
         return Array.from({ length: chunksPerSeed }, (_, index) =>
-            layout.commitInfo(testedAt(id, { x: 3 + (index % 4) * 2, z: -5 + Math.floor(index / 4) * 3 })),
+            heldByTurns(
+                layout.commitInfo(testedAt(id, { x: 3 + (index % 4) * 2, z: -5 + Math.floor(index / 4) * 3 })),
+                index,
+            ),
         );
     });
 
@@ -51,6 +55,7 @@ export const build = (info: ChunkInfo, oddity?: OddityId) =>
         fenceGreen(context);
         const oddities = addOddities(context, { always: true, only: oddity });
         placedOddities.set(context, oddities);
+        leaveMark(context);
         buildShell(context);
         return context;
     });

@@ -23,7 +23,7 @@ import { beastOf, beasts, huntConfig } from '../design/huntingBeasts';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { HazedMaterial } from '../materials/surfaceMaterial';
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec3 } from '../types/geometry';
 import type { BeastPose } from './beastPose';
@@ -99,8 +99,8 @@ const eyeSets: Partial<Record<Beast, EyeSet>> = {
     },
 };
 
-/** An eye as it is drawn, and the way it looks from the head that carries it. */
-type DrawnEye = { group: Group; facing: Vector3 };
+/** An eye as it is drawn, the way it looks from the head that carries it, and how far to one side of the middle of that it is. */
+type DrawnEye = { group: Group; facing: Vector3; aside: number };
 
 /** The beast cut from one stone: what its pieces hang from, and how far it is from ready to stand. */
 type CarvedBeast = {
@@ -166,11 +166,20 @@ export class BeastFigure {
         this.version++;
     }
 
-    /** Stands it where and as it is now, its eyes `burning` from 0 to 1 and their `lids` as far open, for someone looking from `eye`. */
+    /**
+     * Stands it where and as it is now, for someone looking from `eye`: its eyes `burning`, 1 as they do while it hunts, their
+     * `lids` open from 0 to 1, and `looming` as far.
+     */
     pose(
         { feet, turn, tilt, roll = 0 }: BeastStanding,
         pose: BeastPose,
-        { burning, isSeen, eye, lids = 1 }: { burning: number; isSeen: boolean; eye: Vector3; lids?: number },
+        {
+            burning,
+            isSeen,
+            eye,
+            lids = 1,
+            looming = 0,
+        }: { burning: number; isSeen: boolean; eye: Vector3; lids?: number; looming?: number },
     ): void {
         if (!this.shown) return;
 
@@ -192,7 +201,7 @@ export class BeastFigure {
         beast.updateMatrixWorld(true);
         const glow = beasts[kind].glow * burning;
         this.glow.color.setHex(huntConfig.eyes.color).multiplyScalar(glow);
-        this.openEyes(this.shown, glow, eye, lids);
+        this.openEyes(this.shown, { glow, eye, lids, looming });
         if (!isSeen || Math.abs(pose.walked - this.walkedShown) < shadowEvery) return;
 
         this.walkedShown = pose.walked;
@@ -207,15 +216,20 @@ export class BeastFigure {
         if (shown) shown.beast.visible = true;
     }
 
-    /** Lights the eyes of `carved`, their `lids` so far open, for someone looking from `eye`, and levels those that keep level. */
-    private openEyes({ kind, beast, eyes, eyeGlows }: CarvedBeast, glow: number, eye: Vector3, lids: number): void {
+    /** Lights the eyes of `carved`, their `lids` so far open and `looming` so far, for someone looking from `eye`, and levels those that keep level. */
+    private openEyes(
+        { kind, beast, eyes, eyeGlows }: CarvedBeast,
+        { glow, eye, lids, looming }: { glow: number; eye: Vector3; lids: number; looming: number },
+    ): void {
         const set = eyeSets[kind];
         if (!set) return;
 
         for (const [index, part] of set.parts.entries())
             eyeGlows[index].color.setHex(part.color).multiplyScalar(part.glow * glow);
-        const size = clamp((eye.distanceTo(beast.position) * set.least) / set.long, 1, set.most);
-        for (const { group, facing } of eyes) {
+        const looms = lerp(1, huntConfig.eyes.looming, looming);
+        const size = clamp((eye.distanceTo(beast.position) * set.least * looms) / set.long, 1, set.most * looms);
+        for (const { group, facing, aside } of eyes) {
+            group.position.x = aside * Math.max(1, size / set.most);
             group.visible = glow > 0 && lids > 0.02;
             group.scale.set(Math.sign(group.position.x) * size, size * lids, size);
             if (set.level && group.parent) {
@@ -241,7 +255,7 @@ export class BeastFigure {
                 const ahead = new Vector3(...facing);
                 group.quaternion.copy(turnedTo(ahead));
                 for (const { shape, glow } of drawn) group.add(new Mesh(shape, glow));
-                return { group, facing: ahead };
+                return { group, facing: ahead, aside: at[0] };
             }),
             eyeGlows: drawn.map(({ glow }) => glow),
         };

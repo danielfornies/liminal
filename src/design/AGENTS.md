@@ -42,6 +42,7 @@ the save, physics, doors and unease.
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
+| `estateRailway.ts` | The railway through the estate on the hill: where its track lies across each room, its masts and how its wires hang |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
@@ -71,11 +72,13 @@ the save, physics, doors and unease.
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, shared out so that every room recipe has one of its own, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
 | `leadingLight.ts` | The lamp over the way on burning brighter for someone who has walked a while and got no further |
+| `sensing.ts` | What shows the way on to someone who sits down or crouches and keeps still, by the mood of the place and how they have walked |
 | `wayLights.ts` | The small lights put up in a dark room wherever a player could stand and see none |
 | `openingLooks.ts` | How each zone cases its doorways and frames its windows |
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
+| `moodHold.ts`, `moodAir.ts`, `moodBends.ts`, `moodMarks.ts` | How firmly a mood has hold of a room, and what it then does to its light and air, to its ceilings and props, and what it leaves there |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
@@ -86,6 +89,7 @@ the save, physics, doors and unease.
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
+| `sleeping.ts` | What comes of falling asleep in the dream: being carried further on, or a knock that comes nearer each time they sleep on |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
 | `bedroomView.ts` | How the real bedroom is photographed for the exit's doorway |
@@ -122,6 +126,10 @@ Every world the player has walked is kept, one save to a world, in two places:
 
 A world in both is newer in `localStorage`. The shelf keeps a small card beside each save, so the gallery of
 dreams (`ui/KeptDreams.ts`) never reads whole worlds.
+
+**In the desktop version the shelf is a folder of files** that a store may copy between computers (`travels` in
+`shelfDatabase.ts`). It then holds the world being walked too, laid down each time the player leaves off, and of two
+copies of a world the one walked longest is taken up.
 
 As the player pauses or closes the tab, `App.leaveOff` draws the view once more and keeps it in the save, as a
 small JPEG with the time (`save.left`). A world left before there were pictures shows a photograph of its room.
@@ -257,6 +265,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **halls of the mainframe that run on**, from the thirty-sixth edition (`longAisles.ts`): its floors are then seven rooms
     wide (`wingIn` in `elevation.ts`), and two in five of them are one hall, with nothing between its rooms and every row in line with
     the next room's. A tower or a chasm stands open in the midst of one now and then.
+  - **a railway through the estate on the hill**, from the thirty-ninth edition (`railways`, `isRailwayRow` in `hillEstate.ts`), in
+    place of a row of its houses;
   - **the metro under the city**, from the thirty-eighth edition (`metro`, `metroLines.ts`): a district of the night streets and
     the neon rain, and a pocket of the megastructure, the works and the clubs. Nothing stands between the rooms of a line but
     where the journey keeps two of its stretches apart. Its floors are nine rooms wide, each at one level under the lowest of the
@@ -283,7 +293,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     passed by. Steps give way over a short `stepBlend`.
   - The back-of-house still runs between unrelated indoor places.
   - The title card chooses steps from a gallery (`ui/DreamGallery.ts`): every place in `stepPlaces`, kin
-    together, then its rooms (`roomsOfPlace`), each pictured by a photograph in `public/thumbnails/`.
+    together, then its rooms (`roomsOfPlace`), each pictured by a photograph in `thumbnails/`.
 - **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
   sometimes end in a chamber of four rooms. **From edition 6 on they are one or two rooms deep, fewer
   and never plain** (`shortBlindWays`): most end in one of their zone's surreal rooms, where it has any
@@ -691,7 +701,8 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
 - **The swamps are one ground of their own** (`mire.ts`), worked out from the world point alone as the downs are.
   Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
   lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
-  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is. A closed edge between two of its rooms is a bank
+  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is. The land is banked up to that water by degrees
+  (`bankedUp`): **no ledge may stand in the ground**, for it stops whoever walks there. A closed edge between two of its rooms is a bank
   heaped out of the same mud (`groundBanks.ts`).
 - **Grounds run into one another, and nowhere along a line.** Where the sand of the desert meets the leaf litter of a
   wood, the border between them wanders a few metres either side of the chunk's own, and the two chunks agree on it
@@ -980,6 +991,33 @@ through others, and a lamp over the opening on the map would lead them to a wall
 and moves from room to room with them until then. Standing still and looking is not getting nowhere, so it counts for
 nothing. A room with no lamp within `within` metres of that place has none.
 
+### Keeping still
+
+**Someone who sits, lies, leans or crouches without a step is shown the way.** After a few seconds the sound of the place draws
+back, and then one thing round them shows where the way on leaves the room (`sensing.ts`, played out by `world/Sensing.ts`).
+Nothing says so.
+
+- **A sign never lies**, as an arrow never does. It goes by the way on foot from where they are (`world/WayThrough.ts`), and where
+  none is found there is no sign. The wind and the push from behind go by a point `shows` metres along that way, so nobody is
+  led into a wall.
+- **The mood gives it its manner** (`manners`). Gentle places draw them on from ahead: the wind comes round to blow that way
+  (`rendering/weather/WindTurner.ts`), the lamp over the way burns brighter (§ The light over the way on), or a bird, a bell, a
+  telephone a long way off or an old song is heard from there. An eerie one falls all but silent first. Dark places push: a door behind swings
+  shut and then somebody knocks ahead, once, or the lamps behind sink.
+- **One sign at a time**, the first the place has what it takes for (`world/signsRound.ts`), and not the same twice running. Only
+  someone who stays on, with nothing yet but a sound, is given something to see as well, so the way can be found with the
+  sound off.
+- **How they have walked turns it.** Someone fleeing is pushed even in a gentle place (`pushedFrom`), and someone who opened the
+  last door that knocked is shown sooner (`keener`).
+- **One knuckle is a sign, three ask to be answered.** The knock ahead is a single one, so it is never taken for a door that
+  knocks (§ Knocking doors), and it is heard through whatever hush there is.
+- **What is seen outlasts their getting up** by `outlasts` seconds, or until they come as far as it shows.
+- The wind keeps its heading while a front or towers of cloud stand upwind, which would swing round the sky with it.
+- Nothing shows while something uneasy plays, beside the statue, or at home.
+
+`?sense=<sign>` has only that one sign come, where the place has what it takes. It needs a whole world, not `?zone=`.
+`world/tests/sensingRooms.test.ts` sits down in rooms of real dreams and holds every sign to the way on.
+
 ### A light in the dark
 
 **Nobody is ever left in the pitch dark.** Lamps fail at random, and in a wing whose power is failing nearly all of
@@ -1177,12 +1215,28 @@ its mood's `strangeness`, and more at the end of a dead end. It is never at home
   - a body sunk into a wall to the shoulders, grown over, the mould ringing out round it;
   - in the open, clumps of flowers of no one kind.
 
+**It ripens.** Whatever has turned at one overgrowth is there at any greater one, and more comes on top of it:
+
+- **A thing has one course** (`courseAt`), the same however far the room has got. It begins with flowers or lichen and may
+  go on to turn stranger, keeping what came first. A menacing room knows neither, so its things go straight to the stranger.
+  Growths swell where they stand, crystal creeps further, and wringing starts from lower down.
+- **Each piece in the walls and floor comes at an overgrowth of its own** (`ripenRoom`), the last to come likely the strangest,
+  and mould goes on spreading. A room holds up to `mostPieces` only where overgrowth is nearly full. Whether it will come to
+  a body in a wall is settled first (`bodyInWallOdds`), and what that costs is saved for it.
+- **What will turn is paid for from the start** (`ripening`), at the price of what it comes to (`costs`), so no tree turns back
+  to make way for another. A new turn needs its price there, measured in the leafiest rooms.
+- **Only rooms planned with it ripen.** A new room keeps `ripens` in its record. In rooms visited before, and the curated
+  world's, each overgrowth is a throw of its own, and they are left as they were.
+
+What grows out of a wall takes only as much of it as it `touches` (`takeWall`): a cornice or a border stops short of whatever
+has taken the wall at its height, and runs on over the rest.
+
 A turn draws the thing as it would be, from the room's own stream, and adds what it adds from a stream of its
 own (`ChunkContext.withRandom`), so no room builds differently after it. `?overgrowth=0..1` turns nature that
 far everywhere, to look at it.
 
 A turned tree costs two or three times its own triangles, so a room has an `allowance` for what nature's
-turning adds over what would stand there untouched. Once it is spent, the rest stays as it was. A body comes
+turning adds over what would stand there untouched (`ripening.allowance` where it ripens). Once it is spent, the rest stays as it was. A body comes
 only while `bodyCost` of it is left, so a room holds one at most, and `budgetChecks.ts` allows the allowance on
 top of a leafy room's average.
 
@@ -1350,6 +1404,27 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
   bend more or fewer of its ways (§ Winding stretches), say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
   place presses towards an uneasy moment. Its row in `sampleConfig.moods` says which recorded sounds
   are heard there (`audio/AGENTS.md` § Recorded sounds).
+- **The mood takes hold of the place** (`moodHold.ts`). A room's `hold`, from 0 to 1, is how far its mood takes it from the
+  ordinary (`reach`: none for a hopeful one, all the way for an eerie one), less where the world is plausible and more where
+  it frays and at the end of a dead end. It is settled for a whole wing and kept in the record, so rooms built before it, and
+  the curated world, have none and stay as they are. Hell has none: it is the end of the way there already (`past`).
+  `?hold=0..1` holds every room so firmly, to look at it with a `?mood=`.
+  - **The air** (`moodAir.ts`, `rendering/AGENTS.md` § Light and air): its haze, its fill, its sun, its shadows' colour, its
+    wind, what drifts in it and the colour its lamps lean to. A dreamy place goes milky and rose-violet, an eerie one a still
+    green like old glass, a creepy one dark and yellow, a menacing one red in its shadows with the wind getting up. They are
+    factors on the zone's own look, so a new zone needs nothing.
+  - **The weather**, which the mood leans up to twice as hard.
+  - **The building** (`moodBends.ts`). Ceilings rise, half as high again in a dreamy room (`ceilings`), and so do the fronts
+    round open ground (`fronts`, through `standingHeight`). They never sink, or a doorway would not fit, and openings go by the zone's own
+    height, as both rooms beside one know that. A room whose recipe raises its ceiling keeps the height it chose.
+  - **What stands in it.** A prop drawn through `withFrame` may have left its place (`postures`): adrift off the floor in a dreamy
+    room, part of the way into it in an eerie one, down at one corner in a menacing one. It is the same prop moved, so it costs
+    a frame nothing. `decay: 'whole'` keeps one where it is. Things on nails hang more askew (`crooked`).
+  - **What is strange in it.** Oddities and the small things left about lean to the tones that suit the mood (`tones`): wonder in a
+    dreamy place, dread in a creepy one. The places kept empty (`keptEmpty`) let one in once the hold is firm (`fillsFrom`).
+  - **A mark** (`moodMarks.ts`), in the places with little of their own to bend, such as caves, canyons, tunnels and open land: stones going up in a
+    winding line with nothing under them, rain that stopped before the floor, black thorns all leaning one way, bare
+    footprints that go on up the wall, or one chair. A whole wing has the same one. A new zone of that kind goes in `sparse`.
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
   tree stands), and it adds dead trunks to a wood's kinds.
@@ -1560,9 +1635,12 @@ uneasy moment that may or may not come: every walk out of a swamp has it, once (
 `world/LurkingWolf.ts`).
 
 - **The hole is pitch dark**, though it stands under the open sky (`rendering/AGENTS.md` § Weather). Nothing in it is heard.
-- **Look in from outside, and two eyes open** (`looksIn`): straight in under the bank, from within a few metres. Someone upright
-  right before the hole sees nothing until they crouch.
-- **It looks back** for a second or two, its growl beginning (`wakes`).
+- **From a few steps off it is only a dark hole.** Come right up to it and face it, or begin to creep in, and two eyes catch
+  fire (`looksIn`): straight in under the bank, from as near as the bank lets anyone come upright, or nearer.
+- **It looks back**, its eyes flaring and dying down to a steady burn (`eyesKindled`). It growls from the moment they open, louder
+  and louder, and creeps on towards them for a few seconds (`wakes`). Whoever backs away has it come at once.
+- **In the dark its eyes loom** larger, further apart and brighter than they are (`looms`), or they would be two specks from there. They
+  come down to their own size as the rest of it comes into the light.
 - **It comes**, on its belly as far as the mouth, and on its feet from there, faster than anyone runs (`comes`). No stare stops
   it. Out of its reach, it is back in its hole once nobody sees it.
 - **It leaps, and all goes dark.** A bough breaks. They come round on the ground before the hole, hurt, with the wolf dead
@@ -1981,6 +2059,32 @@ one, and the dream lets go. What waits behind is the dead end as it was always g
 **On the way**, any other shut door that opens may knock too, in the curated world as well (`knockConfig.onTheWay`): one
 at a time, minutes apart, and near enough to be seen. Those are only company. Neither opening one nor walking past
 is remembered, so they never make the dream press harder. No door of a prop knocks, nor a locked one.
+
+### Asleep in the dream
+
+**A bed in the dream can be lain down in**, and whoever stays there drifts off (`sleeping.ts`, played out by
+`world/Sleeping.ts`), as at home (§ The exit and the house). So does whoever sits so long that they look nowhere else. Nothing
+says so but the lids.
+
+- **The first sleep in a bed carries them on**, up to `carries.times` in a world. They wake 9 to 16 rooms further along the way,
+  in another bed where one of the rooms looked at has one, or else coming round on its floor (`world/placesToWake.ts`), always
+  where a way leads on. The dream is a little stranger ahead for it (`dreamerConfig.slept`).
+- **In a bed they know, somebody knocks**, once in a world. They wake where they lay down, and a soft knock is far off. Each time
+  they sleep on, `calls` has it nearer: at the door of the room, then with a fist, the lamps lower, the colour going, and first
+  one chair and then more standing round the bed, turned to it (`rendering/VigilChairs.ts`).
+- **After the last there is no knock.** For `silence` seconds there is no sound at all. Then comes a bang, the lamps go out, and the
+  door stands open.
+- **Opening that door at any step answers it**, in the silence too, as any knocking door is answered. Walking off leaves it knocking.
+- **Whoever slept through it all carries the dread on** (`dreamer.dreads`): the dream presses as hard as it does on anyone
+  (`insistenceOf`), and every place is darker to them than it is (`dreadedMood`), until they open any door that knocks.
+- **Nothing in the room changes for good.** The chairs, the dimmed lamps and the lost colour are of the moment, come and go only
+  while their eyes are shut or nobody sees, and leave the way out clear.
+- **Nobody's ears are hurt.** The knock and the bang have a loudest (`loudestKnock` in `audio/RecordedSounds.ts`). Keep it.
+- A strewn bed is not offered, nor any bed at home but the player's own. Beside the statue nobody nods off, and nothing else
+  uneasy comes while somebody is at the door.
+
+`?sleep=carried` and `?sleep=called` have every sleep come to that, sooner, and leave the save as it was. Beds are few, so try
+it in a dream of rooms that have one: `?dream=guestRooms,throughFlat,stateBedroom,mattressHall,dormitory`.
 
 ### The fear avoided returns
 

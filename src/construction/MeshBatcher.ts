@@ -148,6 +148,13 @@ const scanFineness = { metres: 20, tallest: 4 } as const;
 /** The geometry detail from which the finest parts of props are drawn: see {@link MeshBatcher.showsFineParts}. */
 const fineDetail = 1;
 
+/** Up to how many metres in radius a ball or a turned piece, and a bar, is too small for finer sides to show. */
+const [smallRadius, slenderRadius] = [0.05, 0.02];
+/** Up to how many metres in radius a bar is a wire, and the sides a wire gets. */
+const [wireRadius, wireSides] = [0.005, 4];
+/** The sides a round thing is drawn with, and those the room's detail would give it, by which it weighs. */
+type Sides = { drawn: number; refined: number };
+
 /** Triangles gathered for a shape, each wound to face away from the origin. */
 type OutwardSoup = { positions: number[]; normals: number[] };
 
@@ -398,16 +405,19 @@ export class MeshBatcher {
     /**
      * Draws `draw` no finer than at detail `most`, for surfaces whose finer facets would cost more than they show:
      * bark, boughs, rock and moss, rough enough to hide them and seen by the hundred in a wood, rounded boxes, whose
-     * every face is a grid as fine as their corners, and one thing set out in ranks, seen as a whole.
+     * every face is a grid as fine as their corners, and one thing set out in ranks, seen as a whole. Where finer
+     * detail would be drawn, it weighs `heavier` times what it has (see {@link layoutTriangles}).
      */
-    withoutRefinement(draw: () => void, most = 1): void {
+    withoutRefinement(draw: () => void, most = 1, heavier = 1): void {
         const previous = this.detailCap;
+        const [isPlainer, held] = [this.detail > most, this.held];
         this.detailCap = Math.min(previous, most);
         try {
             draw();
         } finally {
             this.detailCap = previous;
         }
+        if (isPlainer) this.held += (this.held - held) * (heavier - 1);
     }
 
     /** Whether the finest parts of props are drawn (screws, seams, labels): from detail 1 up, not at the low preset. */
@@ -418,6 +428,19 @@ export class MeshBatcher {
     /** How many segments a curve that wants `wanted` at full detail gets. */
     segments(wanted: number, minimum = 3): number {
         return Math.max(minimum, Math.round(wanted * this.detail));
+    }
+
+    /**
+     * How many sides a round thing `radius` thick gets that wants `wanted`: no more than that where it is so
+     * small, a castor, a tap, a wire, that finer sides would show nowhere, and fewest in a wire. `refined` is
+     * what it would have at the room's detail, by which it weighs.
+     */
+    private sidesOf(wanted: number, minimum: number, radius: number, smallest: number): Sides {
+        const refined = this.segments(wanted, minimum);
+        if (radius > smallest) return { drawn: refined, refined };
+
+        const enough = radius <= wireRadius ? Math.min(wanted, wireSides) : wanted;
+        return { drawn: Math.min(refined, Math.max(minimum, enough)), refined };
     }
 
     /** How many triangles have been drawn so far, in every material. */
@@ -936,7 +959,8 @@ export class MeshBatcher {
         const topRadius = options.topRadius ?? radius;
         const height = y1 - y0;
         const [repeatU, repeatV] = repeatMetersOf(slotOf(input).material);
-        const segments = this.segments(options.segments ?? 20);
+        const sides = this.sidesOf(options.segments ?? 20, 3, Math.max(radius, topRadius), slenderRadius);
+        const segments = sides.drawn;
         const open = options.capped === false;
         const shape = cachedShape(
             `cylinder:${topRadius}:${radius}:${height}:${segments}:${open}`,
@@ -949,6 +973,7 @@ export class MeshBatcher {
             matrix,
             [(Math.PI * 2 * Math.max(radius, topRadius)) / repeatU, height / repeatV],
             1,
+            sides.refined / sides.drawn,
         );
     }
 
@@ -962,12 +987,12 @@ export class MeshBatcher {
         const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
         const middle = start.addScaledVector(direction, length / 2);
         const matrix = scratchShapeMatrix.compose(middle, rotation, unitScale);
-        const around = this.segments(segments);
+        const { drawn: around, refined } = this.sidesOf(segments, 3, radius, slenderRadius);
         const shape = cachedShape(
             `tube:${radius}:${length}:${around}:${capped}`,
             () => new CylinderGeometry(radius, radius, length, around, 1, !capped),
         );
-        this.appendShape(input, shape, matrix, [1, 1], 1);
+        this.appendShape(input, shape, matrix, [1, 1], 1, refined / around);
     }
 
     /**
@@ -983,14 +1008,14 @@ export class MeshBatcher {
         const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
         const middle = start.addScaledVector(direction, length / 2);
         const matrix = scratchShapeMatrix.compose(middle, rotation, unitScale);
-        const around = this.segments(segments, 4);
+        const { drawn: around, refined } = this.sidesOf(segments, 4, Math.max(...radii), slenderRadius);
         // Rounded to a tenth of a millimetre, so tubes alike to that share one mesh, whichever is drawn first.
         const [bottom, top, rounded] = [...radii, length].map((value) => Math.round(value * 1e4) / 1e4);
         const shape = cachedShape(
             `taper:${bottom}:${top}:${rounded}:${around}:${isOpen}`,
             () => new CylinderGeometry(top, bottom, rounded, around, 1, isOpen),
         );
-        this.appendShape(input, shape, matrix, 'planar', 1);
+        this.appendShape(input, shape, matrix, 'planar', 1, refined / around);
     }
 
     /**
@@ -1002,12 +1027,11 @@ export class MeshBatcher {
         const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction);
         if (spin) rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), spin));
         const matrix = scratchShapeMatrix.compose(new Vector3(...center), rotation, new Vector3(...radii));
-        const around = this.segments(segments, 5);
-        const shape = cachedShape(
-            `unitSphere:${around}`,
-            () => new SphereGeometry(1, around, Math.max(4, Math.ceil(around * 0.6))),
-        );
-        this.appendShape(input, shape, matrix, 'planar', 2);
+        const { drawn: around, refined } = this.sidesOf(segments, 5, Math.max(...radii), smallRadius);
+        const rowsOf = (sides: number) => Math.max(4, Math.ceil(sides * 0.6));
+        const shape = cachedShape(`unitSphere:${around}`, () => new SphereGeometry(1, around, rowsOf(around)));
+        const heavier = (refined * (rowsOf(refined) - 1)) / (around * (rowsOf(around) - 1));
+        this.appendShape(input, shape, matrix, 'planar', 2, heavier);
     }
 
     /**
@@ -1035,14 +1059,14 @@ export class MeshBatcher {
 
     sphere(input: SlotInput, center: Vec3, radius: number, segments = 16): void {
         const matrix = scratchShapeMatrix.makeTranslation(...center);
-        const around = this.segments(segments, 4);
-        const wanted = Math.max(3, Math.ceil(around * 0.75));
+        const { drawn: around, refined } = this.sidesOf(segments, 4, radius, smallRadius);
+        const wantedOf = (sides: number) => Math.max(3, Math.ceil(sides * 0.75));
         // Half as many rows as sides leaves it as round seen from beside as from above.
-        const rows = Math.min(wanted, Math.max(8, Math.ceil(around / 2)));
+        const rows = Math.min(wantedOf(around), Math.max(8, Math.ceil(around / 2)));
         const shape = cachedShape(`sphere:${radius}:${around}`, () => new SphereGeometry(radius, around, rows));
         this.withoutHolding(() => this.appendShape(input, shape, matrix));
         // It weighs in a room what one with every row wanted would.
-        this.growing(2, () => this.hold(2 * around * (wanted - 1)));
+        this.growing(2, () => this.hold(2 * refined * (wantedOf(refined) - 1)));
     }
 
     /**
@@ -1282,13 +1306,14 @@ export class MeshBatcher {
      * oval, its radius scaled along x and along z: a toilet bowl, a basin.
      */
     lathe(input: SlotInput, base: Vec3, profile: readonly Vec2[], segments = 24, stretch: Vec2 = [1, 1]): void {
-        const around = this.segments(segments, 5);
+        const widest = Math.max(...profile.map(([radius]) => radius)) * Math.max(...stretch);
+        const { drawn: around, refined } = this.sidesOf(segments, 5, widest, smallRadius);
         const shape = cachedShape(`lathe:${profile.join(';')}:${around}`, () => {
             const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
             return new LatheGeometry(points, around);
         });
         const matrix = scratchShapeMatrix.makeScale(stretch[0], 1, stretch[1]).setPosition(...base);
-        this.appendShape(input, shape, matrix, 'planar', 1);
+        this.appendShape(input, shape, matrix, 'planar', 1, refined / around);
     }
 
     /**
@@ -1313,7 +1338,8 @@ export class MeshBatcher {
         const wanted = Math.max(8, Math.round((radius * 48 * arc) / (Math.PI * 2)));
         // Joints as far apart as leaves a wide ring within 2 mm of a true circle.
         const enough = Math.max(8, Math.round((50 * Math.sqrt(radius) * arc) / (Math.PI * 2)));
-        const around = this.segments(Math.min(wanted, enough), 4);
+        // Finer than that, no detail shows.
+        const around = Math.min(this.segments(Math.min(wanted, enough), 4), Math.max(enough, 4));
         // A thin wire needs few sides round its section: a plate's rim or a napkin ring is a millimetre or two.
         const radial = this.segments(Math.min(8, Math.max(4, Math.round(tube * 400))), 3);
         const shape = cachedShape(
@@ -1614,7 +1640,8 @@ export class MeshBatcher {
 
     /**
      * Copies a non-indexed shape placed by `matrix` (in the current frame) into its bucket, transforming
-     * as it goes. Planar UVs are projected from the shape's place before the frame, as quads' are.
+     * as it goes. Planar UVs are projected from the shape's place before the frame, as quads' are. It weighs
+     * `heavier` times what it has, where it is drawn plainer than the room's detail (see {@link sidesOf}).
      */
     private appendShape(
         input: SlotInput,
@@ -1622,10 +1649,11 @@ export class MeshBatcher {
         matrix: Matrix4,
         uvFactor: Vec2 | 'planar' = [1, 1],
         growth = 0,
+        heavier = 1,
     ) {
         const slot = slotOf(input);
         const bucket = this.bucketOf(slot);
-        this.growing(growth, () => this.hold(shape.attributes.position.count / 3));
+        this.growing(growth, () => this.hold((shape.attributes.position.count / 3) * heavier));
         const transform = this.frame ? scratchTransform.multiplyMatrices(this.frame, matrix) : matrix;
         const t = transform.elements;
         const n = scratchNormalMatrix.getNormalMatrix(transform).elements;

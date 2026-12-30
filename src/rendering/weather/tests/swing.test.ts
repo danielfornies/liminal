@@ -2,9 +2,14 @@ import { describe, expect, test } from 'vitest';
 import type { Vec2, Vec3 } from '../../../types/geometry';
 import type { Hang } from '../../../types/lights';
 import { type SwingWeather, swingConfig, swingTilt, swungPoint } from '../swing';
-import { windDirectionAt } from '../wind';
+import { windDirectionAt, windNowAt } from '../wind';
 
-const weatherAt = (seconds: number): SwingWeather => ({ seconds, veer: 0, gustiness: 1, wind: 1 });
+const weatherAt = (seconds: number): SwingWeather => ({
+    seconds,
+    wind: windNowAt(seconds),
+    gustiness: 1,
+    strength: 1,
+});
 
 /** A tenth of a second apart, for `count` minutes. */
 const minutes = (count: number) => Array.from({ length: count * 600 }, (_, index) => index / 10);
@@ -45,7 +50,12 @@ describe('lamps swinging on their cables', () => {
     });
 
     test('no wind leans a lamp further than the steepest it may', () => {
-        const storm = (seconds: number): SwingWeather => ({ seconds, veer: 0, gustiness: 2, wind: 3 });
+        const storm = (seconds: number): SwingWeather => ({
+            seconds,
+            wind: windNowAt(seconds),
+            gustiness: 2,
+            strength: 3,
+        });
         const tilts = minutes(4).map((seconds) => lengthOf(swingTilt(hook, storm(seconds), 1)));
         const { steepest, buffet, draught } = swingConfig;
         expect(Math.max(...tilts)).toBeLessThan(steepest * (1 + buffet) + draught * 2);

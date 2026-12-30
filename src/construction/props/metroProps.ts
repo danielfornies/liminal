@@ -29,10 +29,20 @@ const barAlong = (
 
 /**
  * A line of track along `points`: two running rails bright with use on sleepers half sunk in the floor, and a pair of rails
- * for the current on white pots, one between them and one outside. Whoever walks it steps over them. It lies on the floor as
- * that lies, down under the water of a flooded tunnel and up out of it.
+ * for the current on white pots, one between them and one outside, unless its current comes by a wire overhead. Whoever walks it
+ * steps over them. It lies on the floor as that lies, down under the water of a flooded tunnel and up out of it, or on a bed
+ * `raised` over it.
  */
-export const addTrack = (context: ChunkContext, points: readonly Vec2[], outer: 1 | -1 = 1): void => {
+export const addTrack = (
+    context: ChunkContext,
+    points: readonly Vec2[],
+    {
+        raised = 0,
+        isWired = false,
+        sleeper = 'minePlank',
+    }: { raised?: number; isWired?: boolean; sleeper?: MaterialKey } = {},
+): void => {
+    const powerRails = isWired ? [] : [0, track.half + 0.38];
     let next = track.sleepers / 2;
     for (let index = 0; index + 1 < points.length; index++) {
         const [a, b] = [points[index], points[index + 1]];
@@ -41,21 +51,28 @@ export const addTrack = (context: ChunkContext, points: readonly Vec2[], outer: 
 
         for (const side of [-1, 1]) {
             const aside = side * track.half;
-            barAlong(context, 'railIron', [a, b], { aside, foot: 0.03, size: [0.05, track.railTop - 0.05] });
-            barAlong(context, 'railBright', [a, b], { aside, foot: track.railTop - 0.02, size: [0.07, 0.02] });
+            // A rail as it is rolled: a broad foot, a thin web and a head, its top bright with use.
+            barAlong(context, 'railIron', [a, b], { aside, foot: raised + 0.05, size: [0.13, 0.014] });
+            barAlong(context, 'railIron', [a, b], { aside, foot: raised + 0.064, size: [0.022, track.railTop - 0.1] });
+            barAlong(context, 'railIron', [a, b], { aside, foot: raised + track.railTop - 0.036, size: [0.07, 0.03] });
+            barAlong(context, 'railBright', [a, b], {
+                aside,
+                foot: raised + track.railTop - 0.006,
+                size: [0.042, 0.006],
+            });
         }
-        for (const aside of [0, outer * (track.half + 0.38)])
+        for (const aside of powerRails)
             barAlong(context, 'railIron', [a, b], { aside, foot: 0.11, size: [0.09, 0.07] });
 
         const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
         const yaw = -Math.atan2(uz, ux);
         for (; next < length; next += track.sleepers) {
             const [x, z] = [a[0] + ux * next, a[1] + uz * next];
-            const ground = context.groundHeight([x, z]);
-            context.mesh.orientedBox('minePlank', [x, ground + 0.02, z], [0.24, 0.06, 2.1], [0, yaw, 0]);
+            const ground = context.groundHeight([x, z]) + raised;
+            context.mesh.orientedBox(sleeper, [x, ground + 0.02, z], [0.24, 0.06, 2.1], [0, yaw, 0]);
         }
         next -= length;
-        for (const aside of [0, outer * (track.half + 0.38)]) {
+        for (const aside of powerRails) {
             const [x, z] = [(a[0] + b[0]) / 2 - uz * aside, (a[1] + b[1]) / 2 + ux * aside];
             const ground = context.groundHeight([x, z]);
             context.mesh.cylinder('limestone', [x, z], 0.045, [ground + 0.03, ground + 0.11], { segments: 6 });
@@ -334,8 +351,15 @@ export const addRelayRack = (context: ChunkContext, placement: PropPlacement, is
 
                     const x = -half + 0.14 + place * 0.165;
                     const [z0, z1] = [side * 0.06, side * (deep - 0.03)];
-                    mesh.box('serverBlack', [x - 0.065, y, z0], [x + 0.065, y + 0.2, z1], ['bottom']);
-                    mesh.box('metalPaint', [x - 0.045, y + 0.03, z1], [x + 0.045, y + 0.17, z1 + side * 0.004]);
+                    // What faces the spine of the rack is never seen, nor are the edges of a pane.
+                    const back = side === 1 ? 'n' : 's';
+                    mesh.box('serverBlack', [x - 0.065, y, z0], [x + 0.065, y + 0.2, z1], ['bottom', back]);
+                    mesh.box(
+                        'metalPaint',
+                        [x - 0.045, y + 0.03, z1],
+                        [x + 0.045, y + 0.17, z1 + side * 0.004],
+                        ['top', 'bottom', 'e', 'w', back],
+                    );
                     if (isAwake && random.chance(0.12))
                         mesh.box(
                             random.chance(0.7) ? 'ledGreen' : 'signalRed',

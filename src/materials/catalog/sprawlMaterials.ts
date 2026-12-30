@@ -143,6 +143,7 @@ export const sprawlMaterials = {
         reflection: { intensity: 1 },
         normalScale: 0.6,
         puddles: true,
+        standingWater: 0.5,
     },
     blockPanel: { kind: 'standard', textures: textures.blockPanel, repeatMeters: [3, 6] },
     blockConcrete: {

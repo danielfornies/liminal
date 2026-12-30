@@ -155,6 +155,20 @@ describe('knocking doors', () => {
         expect(dreamer.knocks).toEqual([]);
     });
 
+    test('someone who slept through every knock has every door knock its hardest, until they open one', () => {
+        for (const behind of ['deadEnd', 'way'] as const) {
+            const dreamer: Dreamer = { ...dreamerOf('opened'), dreads: true };
+            expect(insistenceOf(dreamer)).toBe(knockConfig.odds.length - 1);
+            const { doors, knocks } = listen(dreamer, behind);
+            const door = doorAt(keyWhere(true), [0, 3]);
+            stand(doors, [0, 0], [door], knockConfig.onTheWay.first[1] + 20);
+            expect(knocks.length).toBeGreaterThan(0);
+            expect(doors.opened(door)).toBe(true);
+            expect(dreamer.dreads).toBeUndefined();
+            expect(insistenceOf(dreamer)).toBe(0);
+        }
+    });
+
     test('nothing knocks while the dreamer is not free to move, and a door already answered never knocks again', () => {
         const door = doorAt(keyWhere(true), [0, 0]);
         const paused = listen(dreamerOf());

@@ -1,7 +1,8 @@
-import type { Plugin } from 'vite';
+import { type Plugin, type Rollup, runnerImport } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { EvenShards } from './scripts/tests/evenShards.ts';
 import { neonMarkup } from './src/ui/neon.ts';
+import { packed } from './src/ui/packing.ts';
 
 const textureWorker = new URL('./src/materials/textures/textureWorker.ts', import.meta.url);
 const textureVersionId = 'virtual:texture-version';
@@ -90,6 +91,82 @@ const neonSignature = (): Plugin => ({
     },
 });
 
+const thumbnailPacksId = 'virtual:thumbnail-packs';
+const resolvedThumbnailPacksId = `\0${thumbnailPacksId}`;
+const thumbnailsPath = decodeURIComponent(new URL('./thumbnails/', import.meta.url).pathname);
+/** Where the dev server serves the packs, made as they are asked for. */
+const devPacksPath = '/@thumbnail-packs/';
+
+type Files = Rollup.PluginContext['fs'];
+
+type PackModule = typeof import('./src/ui/thumbnailPack.ts');
+let packModule: Promise<PackModule> | undefined;
+/** The game's own word for which pack a room is in. It takes every room recipe with it, so it is loaded only when asked. */
+const loadPackModule = (): Promise<PackModule> => {
+    packModule ??= runnerImport<PackModule>('./src/ui/thumbnailPack.ts').then(({ module }) => module);
+    return packModule;
+};
+
+/** The photographs in `thumbnails/`, in the packs the gallery asks for. */
+const readThumbnailPacks = async (files: Files): Promise<Map<string, Uint8Array<ArrayBuffer>>> => {
+    const { packOf } = await loadPackModule();
+    const packs = new Map<string, Map<string, Uint8Array>>();
+    for (const file of (await files.readdir(thumbnailsPath)).sort()) {
+        const room = file.replace(/\.webp$/, '');
+        const name = packOf(room);
+        if (!name) continue;
+
+        const pack = packs.get(name) ?? new Map<string, Uint8Array>();
+        packs.set(name, pack.set(room, await files.readFile(`${thumbnailsPath}${file}`)));
+    }
+    return new Map([...packs].map(([name, photographs]) => [name, packed(photographs)]));
+};
+
+/** In development any pack may be asked for, so that a page opens without waiting for the packs to be made. */
+const servedInDevelopment = `export const packUrls = new Proxy({}, {
+    get: (_, name) => '${devPacksPath}' + String(name),
+    has: () => true,
+});`;
+
+/**
+ * `virtual:thumbnail-packs`: where the photographs of the rooms are served, a pack for each page of the gallery. There
+ * are about a thousand, kept one to a file in `thumbnails/`. A store that hosts the game takes no more files than that
+ * in all, and one download brings a page of prints sooner than fifty.
+ */
+const thumbnailPacks = (): Plugin => {
+    let isBuild = false;
+    let files: Files;
+    return {
+        name: 'thumbnail-packs',
+        configResolved: ({ command }) => {
+            isBuild = command === 'build';
+        },
+        buildStart() {
+            files = this.fs;
+        },
+        resolveId: (id) => (id === thumbnailPacksId ? resolvedThumbnailPacksId : undefined),
+        async load(id) {
+            if (id !== resolvedThumbnailPacksId) return undefined;
+            if (!isBuild) return servedInDevelopment;
+
+            const urls = [...(await readThumbnailPacks(files))].map(([name, source]) => {
+                const reference = this.emitFile({ type: 'asset', name: `${name}.pack`, source });
+                return `'${name}': import.meta.ROLLUP_FILE_URL_${reference}`;
+            });
+            return `export const packUrls = { ${urls.join(', ')} };`;
+        },
+        configureServer: ({ middlewares }) => {
+            middlewares.use(async ({ originalUrl = '' }, response, next) => {
+                const pack = originalUrl.startsWith(devPacksPath)
+                    ? (await readThumbnailPacks(files)).get(originalUrl.slice(devPacksPath.length))
+                    : undefined;
+                if (pack) response.end(pack);
+                else next();
+            });
+        },
+    };
+};
+
 const three = { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/, priority: 1 };
 
 /** In a worker of its own, three.js ships in a chunk apart, so a release that changes only the game leaves it in place. */
@@ -120,9 +197,11 @@ const pageOutput = {
 };
 
 export default defineConfig({
+    // Files are named from the page or the worker that asks for them (`src/shared/served.ts`).
+    base: './',
     // Only the texture worker reads the version. A build bundles workers with their own plugins; the dev server
     // serves them with the page's.
-    plugins: [textureVersion(), sharedChunkWorker(), neonSignature()],
+    plugins: [textureVersion(), sharedChunkWorker(), neonSignature(), thumbnailPacks()],
     worker: {
         format: 'es',
         plugins: () => [textureVersion()],

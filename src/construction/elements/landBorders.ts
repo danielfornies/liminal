@@ -197,7 +197,7 @@ const drawRailings = (context: ChunkContext, side: Side, [from, to]: Vec2): void
 const bankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2): number => {
     const { coordinates } = context.info;
     const [worldX, worldZ] = [coordinates.x * context.size + x, coordinates.z * context.size + z];
-    return 1.45 + 0.5 * valueNoise(worldX / 3.1, worldZ / 3.1, 6101) + 0.2 * valueNoise(worldX, worldZ, 6102);
+    return 2.1 + 0.4 * valueNoise(worldX / 3.1, worldZ / 3.1, 6101) + 0.2 * valueNoise(worldX, worldZ, 6102);
 };
 
 /** How long the pieces of a drawn bank of mud are, and how far from a way through it is down to the ground. */
@@ -319,18 +319,20 @@ const buildMireBank = (context: ChunkContext, side: Side, stretch: Vec2): void =
 
 /**
  * What stands on `side` in place of its wall (`ZoneForm.border`), round its opening, stopping a body as the
- * wall would.
+ * wall would, but for a bank of mud between two swamps that is not sheer: that is walked over as any ground is.
  */
 export const buildLandBorder = (context: ChunkContext, side: Side): void => {
     const border = borderOf(context, side);
     if (!border) return;
 
+    const { neighbor, isSheer } = context.info.edges[side];
+    const isWalkedOver = bankBetween(context.info.record, neighbor) === 'mire' && !isSheer;
     for (const [from, to] of stretches(context, side)) {
         const depth = reach[border];
         const [ax, , az] = wallFacePoint(side, from, 0, -wallHalfThickness);
         const [bx, , bz] = wallFacePoint(side, to, 0, depth - wallHalfThickness);
         const rect = { x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) };
-        context.addWallCollider(rect, true);
+        if (!isWalkedOver) context.addWallCollider(rect, true);
         // The rock of a canyon and the slag of the works are part of the ground itself, as mud is between two swamps.
         if (border === 'cliff' || border === 'slagbank') continue;
 

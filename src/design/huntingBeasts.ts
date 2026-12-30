@@ -192,10 +192,12 @@ export const huntConfig = {
     /**
      * What burns in a wreck burns in `color`. The eyes of a wolf (`props/wolfEyes.ts`) and of the goat (`props/goatEyes.ts`)
      * have a colour for each part, `glow` as bright. From afar half an eye looks no less long than `least` as a share of the
-     * distance, though never `most` times as long as it is, or the two would run into one.
+     * distance, though never `most` times as long as it is, or the two would run into one. In a dark that shows nothing
+     * else of it they may loom, up to `looming` times as large as that, and as much further apart.
      */
     eyes: {
         color: 0xff0e06,
+        looming: 2.4,
         wolf: {
             least: 0.0055,
             most: 2.05,

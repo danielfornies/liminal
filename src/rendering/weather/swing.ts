@@ -19,7 +19,7 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Hang } from '../../types/lights';
 import { channels } from '../atmosphere/atmosphereBlend';
-import { gustAtPoint, windConfig, windDirectionAt, windGustAt, windSpeedOf } from './wind';
+import { gustAtPoint, type WindNow, windConfig, windGustAt, windSpeedOf } from './wind';
 
 /**
  * How lamps hanging on cables swing. The wind leans a lamp away from it, harder as the square of its speed,
@@ -42,8 +42,8 @@ export const swingConfig = {
 
 const gravity = 9.81;
 
-/** The weather a lamp swings in: what `WeatherRig` hands the shaders as `u_weather` and `u_weatherWind`. */
-export type SwingWeather = { seconds: number; veer: number; gustiness: number; wind: number };
+/** The weather a lamp swings in, blowing as hard as `strength`: what `WeatherRig` hands the shaders as `u_weather` and `u_weatherWind`. */
+export type SwingWeather = { seconds: number; wind: WindNow; gustiness: number; strength: number };
 
 /** The lamp's phase, from where its hook is: linear, so the shaders' single precision agrees with this. */
 const phaseOf = (x: number, z: number): number => x * 1.37 + z * 2.11;
@@ -55,12 +55,12 @@ const phaseOf = (x: number, z: number): number => x * 1.37 + z * 2.11;
  */
 export const swingTilt = ({ pivot, length }: Hang, weather: SwingWeather, exposure: number): Vec2 => {
     const { drag, steepest, buffet, draught, longest } = swingConfig;
-    const { seconds, veer, gustiness, wind } = weather;
+    const { seconds, wind, gustiness, strength } = weather;
     const cable = Math.max(length, 0.05);
     const rate = Math.sqrt(gravity / cable) * seconds;
     const phase = phaseOf(pivot[0], pivot[2]);
-    const [wx, wz] = windDirectionAt(seconds, veer);
-    const speed = windSpeedOf(gustAtPoint(seconds, [pivot[0], pivot[2]], veer, gustiness)) * wind;
+    const [wx, wz] = wind.direction;
+    const speed = windSpeedOf(gustAtPoint(seconds, [pivot[0], pivot[2]], wind, gustiness)) * strength;
     const push = drag * exposure * speed * speed;
     const lean = push / (1 + push / steepest);
     const along = lean * (1 + buffet * Math.sin(rate + phase));

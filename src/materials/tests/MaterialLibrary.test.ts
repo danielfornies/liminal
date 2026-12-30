@@ -1,5 +1,6 @@
-import type { Mesh, Texture } from 'three';
+import { Color, type Mesh, type Texture } from 'three';
 import { MaterialLibrary, textureKeeping } from '../MaterialLibrary';
+import { meanColors } from '../meanColors';
 import { createSharedUniforms } from '../sharedUniforms';
 import { TextureBaker } from '../textures/TextureBaker';
 
@@ -119,6 +120,13 @@ describe('what is only seen from far off', () => {
         expect(foretold.r).toBeCloseTo(baked.r, 2);
         expect(foretold.g).toBeCloseTo(baked.g, 2);
         expect(foretold.b).toBeCloseTo(baked.b, 2);
+    });
+
+    test('is darker by the share of it that stands under water', () => {
+        const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
+        const dry = new Color(`#${meanColors.wetAsphalt}`);
+        expect(library.distantColor('wetAsphalt').r).toBeLessThan(dry.r * 0.85);
+        expect(library.distantColor('wetAsphalt').r).toBeGreaterThan(dry.r * 0.7);
     });
 });
 

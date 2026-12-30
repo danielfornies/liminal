@@ -902,8 +902,10 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover?: 
         }
         context.withDetail('bedDressing', () => drawBedDetails(context, spread, hw, frame));
         drawHeadboard(context, random.weighted({ arched: 3, panel: 2, rails: 1.4, low: 1 }), hw);
-        if (!leaveOnBed(context, hw))
+        if (!leaveOnBed(context, hw)) {
             context.addSurface({ x0: -(hw - 0.2), z0: unmade ? 0.3 : 0.1, x1: hw - 0.2, z1: 0.8 }, 0.56, 'bed');
+            context.addSeat([0, 0.56, 0], { posture: 'lying', span: hw });
+        }
         context.addBoxCollider({ x0: -(hw + 0.05), z0: -1.12, x1: hw + 0.05, z1: 1.07 });
     });
 

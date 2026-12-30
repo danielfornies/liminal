@@ -33,7 +33,7 @@ import {
 import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
 import { isDarkHall } from '../design/darkHalls';
-import { hasLiftHeads, liftHeads } from '../design/deepLift';
+import { hasLiftHeads, liftHeads, mayHoldLift } from '../design/deepLift';
 import { desertlandConfig } from '../design/desertland';
 import { dipConfig, layoutDips, metroDips, swellOfDip } from '../design/dips';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
@@ -57,7 +57,7 @@ import { floodAt } from '../design/floods';
 import { isOutcrop } from '../design/fronts';
 import { greatHallRooms, hallVariantOf } from '../design/greatHall';
 import { type WaveAshore, waveMannerOf, waveSpan, waveWonder } from '../design/greatWave';
-import { bankCrests } from '../design/groundBanks';
+import { bankBetween, bankCrests } from '../design/groundBanks';
 import {
     type Hallway,
     type HallwayMouth,
@@ -116,6 +116,7 @@ import { type LandForm, seaLevelOf } from '../design/landForm';
 import { isOneHall } from '../design/longAisles';
 import { metOdds } from '../design/meetings';
 import { keepsToLine, metroLineConfig, metroWay } from '../design/metroLines';
+import { moodHold } from '../design/moodHold';
 import {
     bayMood,
     dreamtWingMood,
@@ -125,6 +126,7 @@ import {
     roomMood,
     sameWing,
     wingMood,
+    wingStrangeness,
 } from '../design/moods';
 import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms, onlyWayConfig, wideHallConfig } from '../design/onceOnly';
 import { zoneUnderSky } from '../design/openYards';
@@ -174,6 +176,7 @@ import {
     zonePairKey,
 } from '../design/worldConfig';
 import { zones } from '../design/zones';
+import { homeZones } from '../design/zones/home';
 import { distanceBetween } from '../shared/geometry';
 import { clamp, lerp, smoothstep, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
@@ -284,6 +287,8 @@ export type LayoutOverrides = {
     archetype?: ArchetypeId;
     mood?: Mood;
     overgrowth?: number;
+    /** How firmly every chunk's mood has hold of it, from 0 to 1. */
+    hold?: number;
     turned?: Turning;
     highWater?: HighWater;
     /** Every hotel done out as one of so many stars. */
@@ -779,7 +784,7 @@ export class WorldLayout {
             const room = { x: here.x + dx, z: here.z + dz };
             const zone = this.zoneOf(room);
             const isBelow = zone === 'metro';
-            if (!isBelow && !hasLiftHeads(zone)) continue;
+            if (!isBelow && !mayHoldLift(this.seed, room, zone)) continue;
 
             const random = new SeededRandom(hash(this.seed, room.x, room.z, 'lift'));
             if (random.next() >= liftConfig.odds[isBelow ? 'below' : 'above']) continue;
@@ -813,7 +818,9 @@ export class WorldLayout {
 
             const chunk = chunkOfKey(key);
             const zone = this.zoneOf(chunk);
-            return (isBelow ? hasLiftHeads(zone) : zone === 'metro') ? [{ chunk, isAhead: away > 0 }] : [];
+            return (isBelow ? mayHoldLift(this.seed, chunk, zone) : zone === 'metro')
+                ? [{ chunk, isAhead: away > 0 }]
+                : [];
         });
         const inTurn = random.shuffle(far).sort((a, b) => Number(b.isAhead) - Number(a.isAhead));
         for (const { chunk } of inTurn.slice(0, tries)) {
@@ -828,10 +835,33 @@ export class WorldLayout {
     private mayHoldLiftHead(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {
         const zone = this.zoneOf(chunk);
         return (
-            hasLiftHeads(zone) &&
+            mayHoldLift(this.seed, chunk, zone) &&
             placeOf(plan, chunk)?.deadEnd === undefined &&
             !this.save.lifts?.[chunkKey(chunk)] &&
-            this.mayHoldOnceOnly(plan, chunk, zone)
+            this.mayHoldOnceOnly(plan, chunk, zone) &&
+            (zone !== 'backyards' || this.isWalkedToCrossing(chunk))
+        );
+    }
+
+    /**
+     * Whether a room of the railway is open to a crossing beside it, and that to a street, so that nobody is shut in on the line,
+     * and no other lift comes up beside that crossing.
+     */
+    private isWalkedToCrossing(chunk: ChunkCoordinates): boolean {
+        return this.memoised(() =>
+            sides.some((side) => {
+                const beside = neighborOf(chunk, side);
+                return (
+                    this.chunk(beside).archetype === 'levelCrossing' &&
+                    this.edge(edgeKey(chunk, side)).kind === 'open' &&
+                    !this.save.lifts?.[chunkKey(neighborOf(beside, side))] &&
+                    sides.some(
+                        (way) =>
+                            this.edge(edgeKey(beside, way)).kind !== 'wall' &&
+                            isStreetRoom(this.chunk(neighborOf(beside, way)).archetype),
+                    )
+                );
+            }),
         );
     }
 
@@ -1548,6 +1578,22 @@ export class WorldLayout {
         });
     }
 
+    /**
+     * Whether the bank of mud along edge `key` stands too steep to climb, as it is all that keeps its two rooms apart: they
+     * meet no other way close by, or none but the wolf's tunnel. Anyone may walk over the others.
+     */
+    private isSheer(key: string): boolean {
+        const rooms = chunksOfEdge(key);
+        const [here, beyond] = rooms.map((room) => this.chunk(room));
+        const { kind } = this.edge(key);
+        if (kind === 'open' || bankBetween(here, beyond) !== 'mire') return false;
+        if ([here, beyond].some(({ archetype }) => archetype === 'wolfTunnel')) return true;
+        if (kind === 'wide') return false;
+
+        const tunnel = this.save.once?.wolfTunnel;
+        return !this.meetsWithout(key, tunnel ? sides.map((side) => edgeKey(tunnel, side)) : []);
+    }
+
     /** Whether the edge is the door of one of the journey's dead ends. */
     isDeadEndDoor(key: string): boolean {
         return this.journey?.entrances.has(key) ?? false;
@@ -1806,6 +1852,7 @@ export class WorldLayout {
                 key,
                 shape: isFenced ? { kind: 'open' } : shape,
                 ...(isFenced ? { isFenced } : {}),
+                ...(this.isSheer(key) ? { isSheer: true as const } : {}),
                 neighbor: this.chunk(neighbor),
                 rise,
                 level: crossing ? crossing.level - elevation : 0,
@@ -2392,7 +2439,14 @@ export class WorldLayout {
         const beyond = neighborOf(chunk, side);
         const [from, to] = edgeSegment(chunk, beyond);
         const key = edgeKey(chunk, side);
-        return { key, from, to, shape: this.edge(key), between: [this.chunk(chunk), this.chunk(beyond)] };
+        return {
+            key,
+            from,
+            to,
+            shape: this.edge(key),
+            between: [this.chunk(chunk), this.chunk(beyond)],
+            ...(this.isSheer(key) ? { isSheer: true as const } : {}),
+        };
     }
 
     /**
@@ -3755,9 +3809,19 @@ export class WorldLayout {
     private proceduralChunk(coordinates: ChunkCoordinates): ChunkRecord {
         const known = this.memo?.chunks.get(chunkKey(coordinates));
         if (known) return known;
-        const record = this.ruledChunk(coordinates);
+        const record = this.heldChunk(coordinates);
         this.memo?.chunks.set(chunkKey(coordinates), record);
         return record;
+    }
+
+    /** A chunk by the rules, how firmly its mood has hold of it, and that nature ripens there. A world made by hand is as it was made. */
+    private heldChunk(coordinates: ChunkCoordinates): ChunkRecord {
+        const ruled = this.ruledChunk(coordinates);
+        if (this.plan || ruled.zone in homeZones) return ruled;
+
+        const record: ChunkRecord = { ...ruled, ripens: true };
+        const hold = this.overrides.hold ?? moodHold(record, wingStrangeness({ worldSeed: this.seed, coordinates }));
+        return hold && record.mood ? { ...record, hold } : record;
     }
 
     /**

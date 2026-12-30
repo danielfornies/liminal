@@ -1,12 +1,12 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { SeededRandom } from '../../shared/random';
+import { hash, SeededRandom } from '../../shared/random';
 import { cross, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { DrawnPart } from '../MeshBatcher';
 import { drawFigure, type FigurePose } from '../props/figures';
 import type { Decay } from '../sculpt/degenerate';
-import type { PropDecay, Soup } from '../sculpt/propDecay';
+import { decaySoups, type PropDecay, type Soup } from '../sculpt/propDecay';
 import { addLimb, addLump } from './nature';
 
 /**
@@ -45,9 +45,9 @@ const bandsOf = (random: SeededRandom, count: number): MaterialKey[] => {
 /**
  * Mould spreading over a flat wall from `center` (x along the wall, y up it) in rings of colour, each a band
  * wavering the same way as the one inside it, with spots thrown out beyond the last. Nothing goes below the
- * floor or above `top`.
+ * floor or above `top`. `spread`, from 0 to 1, is how much of the way out to `radius` it has got.
  */
-export const addMouldRings = (context: ChunkContext, center: Vec2, radius: number, top: number): void => {
+export const addMouldRings = (context: ChunkContext, center: Vec2, radius: number, top: number, spread = 1): void => {
     const { mesh, random } = context;
     const bands = random.integer(3, 6);
     const colours = bandsOf(random, bands);
@@ -72,17 +72,19 @@ export const addMouldRings = (context: ChunkContext, center: Vec2, radius: numbe
         const innerRing: Vec3[] = [];
         for (let step = 0; step <= segments; step++) {
             const angle = (step / segments) * Math.PI * 2;
-            outerRing.push(onWall(angle, outer * wobble, z));
-            innerRing.push(onWall(angle, inner * wobble, z));
+            outerRing.push(onWall(angle, outer * wobble * spread, z));
+            innerRing.push(onWall(angle, inner * wobble * spread, z));
         }
         mesh.strip(colours[band], innerRing, outerRing, [0, 0, 1]);
     }
     for (let spot = random.integer(4, 9); spot > 0; spot--) {
         const angle = random.range(0, Math.PI * 2);
-        const [x, y] = onWall(angle, radius * random.range(1.1, 1.45), 0);
-        if (y <= 0.05 || y >= top) continue;
+        const reach = radius * random.range(1.1, 1.45);
+        const [, furthest] = onWall(angle, reach, 0);
+        if (furthest <= 0.05 || furthest >= top) continue;
 
-        const size = radius * random.range(0.04, 0.1);
+        const [x, y] = onWall(angle, reach * spread, 0);
+        const size = radius * spread * random.range(0.04, 0.1);
         mesh.ellipsoid(random.pick(lichens), [x, y, 0], [size, size * 0.9, size * 0.25], [0, 0, 1], 0, 7);
     }
 };
@@ -316,13 +318,22 @@ export const addRootHeave = (context: ChunkContext, radius: number): void => {
     });
 };
 
+/** How high up a wall the chest of a body sunk in it is, where the mould round it rings out from. */
+export const bodyMiddle = 1.25;
+
 /**
  * A body half sunk into a wall, grown over from the feet up, the mould round it spreading over the wall in
- * rings out to `rings` from its chest; nothing reaches above `top`.
+ * rings out to `rings` from its chest, `spread` of the way there so far; nothing reaches above `top`.
  */
 export const addBodyInWall = (
     context: ChunkContext,
-    { pose, material, rings, top }: { pose: FigurePose; material: MaterialKey; rings: number; top: number },
+    {
+        pose,
+        material,
+        rings,
+        top,
+        spread = 1,
+    }: { pose: FigurePose; material: MaterialKey; rings: number; top: number; spread?: number },
 ): void => {
     const { mesh, random } = context;
     // In whole centimetres, as `decayName` remembers the mesh by.
@@ -335,14 +346,18 @@ export const addBodyInWall = (
     };
     // Its back just inside the wall, so the wall's face crosses it behind the shoulders.
     mesh.withFrame({ position: [0, 0.05], turns: 0 }, () => drawFigure(mesh, pose, material, 'classical', decay));
-    addMouldRings(context, [0, 1.25], rings, top);
+    addMouldRings(context, [0, bodyMiddle], rings, top, spread);
     // Veins of root run out from it through the mould, in and out of the wall.
     for (let vein = random.integer(3, 5); vein > 0; vein--) {
         const angle = random.range(0, Math.PI * 2);
         const points: Vec3[] = [0, 1, 2, 3].map((step) => {
-            const reach = 0.25 + step * rings * 0.3;
+            const reach = 0.25 + step * rings * spread * 0.3;
             const bend = angle + random.range(-0.3, 0.3);
-            return [Math.cos(bend) * reach, Math.max(0.05, 1.25 + Math.sin(bend) * reach), step % 2 ? 0.02 : -0.02];
+            return [
+                Math.cos(bend) * reach,
+                Math.max(0.05, bodyMiddle + Math.sin(bend) * reach),
+                step % 2 ? 0.02 : -0.02,
+            ];
         });
         addLimb(context, 'bark', points, { radii: [0.05, 0.008], sides: 5, rings: 9, gnarl: 0.25 });
     }
@@ -482,6 +497,44 @@ export type Turning = {
     ceiling: number;
 };
 
+/** The turns that dress a thing's surface at points spread over it, where the others work on its shape. */
+type SurfaceTurn = 'blooming' | 'lichen' | 'crystal';
+
+/** How many points a turn dresses, on a tree and on anything smaller, halfway to nature turned as far as it goes. */
+const pointCounts = {
+    blooming: { tree: 12, small: 5 },
+    lichen: { tree: 4, small: 2 },
+    crystal: { tree: 6, small: 3 },
+} as const satisfies Record<SurfaceTurn, { tree: number; small: number }>;
+
+const pointCount = (turn: SurfaceTurn, form: NaturalForm, amount: number): number =>
+    Math.round(pointCounts[turn][form === 'tree' ? 'tree' : 'small'] * (0.5 + amount));
+
+/** How far along what was drawn a point lies, from 0 to 1 over `span` of `axis`. */
+const alongOf = ([low, high]: Vec2, axis: 0 | 1, { at }: SurfacePoint): number => (at[axis] - low) / (high - low || 1);
+
+/** Whether flowers, or lichen, would come at a point `along` the way up a thing of `form`, or along one that lies. */
+const suitsPoint = (
+    turn: 'blooming' | 'lichen',
+    form: NaturalForm,
+    { normal: [, up] }: SurfacePoint,
+    along: number,
+): boolean => {
+    if (turn === 'blooming') return form === 'lying' ? up > 0.3 : along > 0.35 && up > -0.3;
+
+    return form === 'tree' ? along < 0.45 && Math.abs(up) < 0.75 : up > -0.2;
+};
+
+/** Dresses one point of a thing `size` high, or long, as `turn` does. */
+const dressPoint = (context: ChunkContext, turn: SurfaceTurn, { at, normal }: SurfacePoint, size: number): void => {
+    if (turn === 'blooming') addBloom(context, at, plus(normal, [0, 0.6, 0]), Math.min(0.3, 0.08 + size * 0.025));
+    else if (turn === 'lichen') addLichen(context, at, normal, Math.min(0.22, 0.05 + size * 0.025));
+    else addCrystals(context, at, plus(normal, [0, 0.5, 0]), Math.min(1.1, 0.15 + size * 0.09));
+};
+
+/** How far crystal has crept up from the ground, or along from one end, from 0 to 1 and past it: it stops partway, ragged. */
+const crystalReach = (amount: number, random: SeededRandom): number => 0.25 + amount * 0.6 + random.range(0, 0.3);
+
 /**
  * Draws a natural thing with its turn worked into it, in the current frame. `draw` draws it as it would be,
  * from the room's own stream, so the room builds on as it would have.
@@ -503,35 +556,99 @@ export const drawTurned = (context: ChunkContext, turning: Turning, draw: () => 
     let points: SurfacePoint[] = [];
     mesh.rework(draw, (drawn) => {
         span = spanOf(drawn, axis);
-        const height = span[1] - span[0];
-        const along = (point: SurfacePoint) => (point.at[axis] - span[0]) / (height || 1);
-        const many = (count: number) => Math.round(count * (0.5 + amount));
-        if (turn === 'blooming') {
-            points = pointsOn(drawn, random, many(form === 'tree' ? 12 : 5), (point) =>
-                form === 'lying' ? point.normal[1] > 0.3 : along(point) > 0.35 && point.normal[1] > -0.3,
+        const count = pointCount(turn, form, amount);
+        if (turn !== 'crystal') {
+            points = pointsOn(drawn, random, count, (point) =>
+                suitsPoint(turn, form, point, alongOf(span, axis, point)),
             );
             return undefined;
         }
-        if (turn === 'lichen') {
-            points = pointsOn(drawn, random, many(form === 'tree' ? 4 : 2), (point) =>
-                form === 'tree' ? along(point) < 0.45 && Math.abs(point.normal[1]) < 0.75 : point.normal[1] > -0.2,
-            );
-            return undefined;
-        }
-        // Crystal creeps up from the ground, or along from one end, and stops partway, ragged.
-        const reach = 0.25 + amount * 0.6 + random.range(0, 0.3);
-        points = pointsOn(drawn, random, many(form === 'tree' ? 6 : 3), (point) => along(point) < reach);
-        return crystallised(drawn, axis, span[0] + height * reach);
+        const reach = crystalReach(amount, random);
+        points = pointsOn(drawn, random, count, (point) => alongOf(span, axis, point) < reach);
+        return crystallised(drawn, axis, span[0] + (span[1] - span[0]) * reach);
     });
-    const size = span[1] - span[0];
     context.withRandom(random, () => {
-        for (const { at, normal } of points) {
-            if (turn === 'blooming')
-                addBloom(context, at, plus(normal, [0, 0.6, 0]), Math.min(0.3, 0.08 + size * 0.025));
-            else if (turn === 'lichen') addLichen(context, at, normal, Math.min(0.22, 0.05 + size * 0.025));
-            else addCrystals(context, at, plus(normal, [0, 0.5, 0]), Math.min(1.1, 0.15 + size * 0.09));
-        }
+        for (const point of points) dressPoint(context, turn, point, span[1] - span[0]);
     });
+};
+
+/**
+ * How a natural thing has ripened: it flowers or gathers lichen `first`, if it does, and may then turn `stranger`, keeping
+ * what came first. What it is at one `amount` is all still there at any greater one. Everything it adds is drawn from `seed`.
+ */
+export type Ripening = Pick<Turning, 'form' | 'amount' | 'girth' | 'ceiling'> & {
+    first?: FirstTurn;
+    stranger?: StrangerTurn;
+    /** How thickly what came first grows, beside a thing that turns no stranger. */
+    thickness: number;
+    seed: number;
+};
+
+/** The turns a thing begins with, and those it may go on to. */
+export type FirstTurn = 'blooming' | 'lichen';
+export type StrangerTurn = Exclude<NatureTurn, FirstTurn>;
+
+/** The decay of a ripening thing at its `amount`, and where it will end up running. */
+const ripeningDecay = (turn: 'wrung' | 'tumorous' | 'doubled', ripening: Ripening): PropDecay => {
+    const at = (amount: number) =>
+        decayOfTurn(turn, { ...ripening, turn, amount, random: new SeededRandom(hash(ripening.seed, 'decay')) });
+    const { from, to } = at(1);
+    return { ...at(ripening.amount), settled: { from, to } };
+};
+
+/** Points spread over what was drawn for `turn` to dress, `count` of them, always the same first few, each with its own seed. */
+const seededPoints = (
+    drawn: readonly DrawnPart[],
+    turn: SurfaceTurn,
+    seed: number,
+    count: number,
+    keep: (point: SurfacePoint) => boolean,
+): (SurfacePoint & { seed: number })[] =>
+    pointsOn(drawn, new SeededRandom(hash(seed, turn)), count, keep).map((point, index) => ({
+        ...point,
+        seed: hash(seed, turn, index),
+    }));
+
+/** Draws a natural thing as far as it has ripened, in the current frame. `draw` draws it as {@link drawTurned}'s does. */
+export const drawRipened = (context: ChunkContext, ripening: Ripening, draw: () => void): void => {
+    const { mesh } = context;
+    const { first, stranger, form, amount, thickness, seed, girth } = ripening;
+    const axis = form === 'lying' ? 0 : 1;
+    const drawDressed = () => {
+        let size = 0;
+        const dressings: { turn: SurfaceTurn; points: ReturnType<typeof seededPoints> }[] = [];
+        // Every point is found on the thing as it grew, so none moves as it turns.
+        mesh.rework(draw, (drawn) => {
+            const span = spanOf(drawn, axis);
+            size = span[1] - span[0];
+            if (first) {
+                const count = Math.round(pointCount(first, form, amount) * thickness);
+                const suits = (point: SurfacePoint) => suitsPoint(first, form, point, alongOf(span, axis, point));
+                dressings.push({ turn: first, points: seededPoints(drawn, first, seed, count, suits) });
+            }
+            if (stranger === 'crystal') {
+                const reach = crystalReach(amount, new SeededRandom(hash(seed, 'reach')));
+                const shards = seededPoints(drawn, 'crystal', seed, pointCount('crystal', form, 1), () => true);
+                dressings.push({
+                    turn: 'crystal',
+                    points: shards.filter((point) => alongOf(span, axis, point) < reach),
+                });
+                return crystallised(drawn, axis, span[0] + size * reach);
+            }
+            if (stranger !== 'tumorous' && stranger !== 'doubled') return undefined;
+
+            const soups = drawn.map(({ soup }) => soup);
+            const decayed = decaySoups(soups, ripeningDecay(stranger, ripening));
+            return decayed.map((soup, index) => ({ slot: drawn[index].slot, soup }));
+        });
+        for (const { turn, points } of dressings)
+            for (const point of points)
+                context.withRandom(new SeededRandom(point.seed), () => dressPoint(context, turn, point, size));
+    };
+    if (stranger === 'wrung') mesh.withDecay(ripeningDecay(stranger, ripening), drawDressed);
+    else drawDressed();
+    if (stranger === 'body')
+        context.withRandom(new SeededRandom(hash(seed, 'body')), () => addBodyInTrunk(context, girth));
 };
 
 /** What was drawn, its every triangle below `below` along `axis` turned to crystal and the rest as it was. */

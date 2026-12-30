@@ -48,6 +48,12 @@ export type Stare = { motif: Motif; seconds: number };
 export type Sight = { position: Vec2; radius: number; tone?: Tone; motif?: Motif; raised?: true };
 
 /**
+ * How the dreamer has slept in the dream (`design/sleeping.ts`): the `beds` they slept or woke in, by where they stand, how
+ * many times sleep `carried` them further on, and how they met the knocking that woke them, once it has.
+ */
+export type Slept = { beds: string[]; carried: number; called?: KnockAnswer };
+
+/**
  * What the dream remembers of how it has been walked, kept in the save. `knocks` are the doors that knocked,
  * in the order they were answered (see `design/knocking.ts`), and `ways` the dead ends met, strayed down or
  * walked past, likewise (see `design/wandering.ts`). `stared` is how long they held the things they looked at
@@ -57,6 +63,10 @@ export type Sight = { position: Vec2; radius: number; tone?: Tone; motif?: Motif
  * things of each tone in view over the whole walk, in seconds that never fade.
  */
 export type Dreamer = {
+    /** How they have slept in the dream, once they have. */
+    slept?: Slept;
+    /** Set once they slept through every knock (`design/sleeping.ts`): the dream presses as hard as it can until they open a door that knocks. */
+    dreads?: true;
     knocks: Knock[];
     ways: Way[];
     stared: Stare[];

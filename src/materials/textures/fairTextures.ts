@@ -17,8 +17,12 @@ export const hoardingTexture = ({ seed, color, size = 512, boards = 4 }: Texture
             const local = u * boards - board;
             const seam = smoothstep(0.045, 0.01, Math.min(local, 1 - local));
             const tone = 0.88 + hashUnit(seed, board) * 0.24;
-            const flake = smoothstep(0.52, 0.66, noise.fractal(u, v, 3, 4) + (hashUnit(seed, board, 7) - 0.5) * 0.25);
-            const grain = noise.sample(u * 0.3 + board * 0.17, v, 6, 90);
+            const flake = smoothstep(
+                0.68,
+                0.73,
+                noise.fractal(u, v, 22, 4, 9) + (hashUnit(seed, board, 7) - 0.5) * 0.08,
+            );
+            const grain = noise.sample(u, v, 90, 5);
             const streak = smoothstep(0.7, 1, noise.sample(u, v, boards * 6, 3)) * 0.3;
             const chalk = 0.15 + noise.fractal(u, v, 5, 3) * 0.2;
             const paint = mixRgb(color, [0.82, 0.8, 0.74], chalk);
@@ -44,7 +48,7 @@ export const corrugatedTinTexture = ({
             const wave = 0.5 + 0.5 * Math.sin(u * ridges * Math.PI * 2);
             const sheet = Math.floor(v * 2);
             const lap = smoothstep(0.05, 0, Math.abs(v * 2 - Math.round(v * 2)));
-            const bloom = smoothstep(0.45, 0.78, noise.fractal(u, v, 3, 5) + lap * 0.25 + (1 - wave) * 0.08);
+            const bloom = smoothstep(0.56, 0.86, noise.fractal(u, v, 12, 4) + lap * 0.22 + (1 - wave) * 0.06);
             const speck = hashUnit(seed, x, y);
             const base = mixRgb(color, rust, bloom * 0.9);
             writeRgb(
@@ -61,21 +65,19 @@ export const corrugatedTinTexture = ({
 /** Tent canvas: a coarse weave, stained in patches and mildewed along its folds. */
 export const canvasTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
-    const mildew: Rgb = [0.18, 0.22, 0.16];
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
             const warp = 0.5 + 0.5 * Math.sin(u * 128 * Math.PI * 2);
             const weft = 0.5 + 0.5 * Math.sin(v * 128 * Math.PI * 2);
             const weave = (warp + weft) * 0.5;
-            const stain = noise.fractal(u, v, 3, 4);
-            const fold = smoothstep(0.012, 0.002, Math.abs(noise.fractal(u, v, 2, 3, 3) - 0.5));
-            const base = mixRgb(
-                mixRgb(color, mildew, smoothstep(0.58, 0.8, stain) * 0.7),
-                [0.2, 0.18, 0.14],
-                fold * 0.4,
+            const wear = noise.fractal(u, v, 9, 3);
+            const sag = noise.sample(u, v, 7, 2);
+            writeRgb(
+                texel.color,
+                color,
+                0.76 + weave * 0.2 + wear * 0.12 + sag * 0.06 + (hashUnit(seed, x, y) - 0.5) * 0.05,
             );
-            writeRgb(texel.color, base, 0.78 + weave * 0.2 + stain * 0.12 + (hashUnit(seed, x, y) - 0.5) * 0.05);
-            texel.relief = weave * 0.6 - fold * 0.4;
+            texel.relief = weave * 0.6 + sag * 0.35;
             texel.roughness = 0.92;
         })
         .toTextureSet(1.5);

@@ -15,6 +15,7 @@ import { isMaterialKey, type MaterialKey, materialCatalog } from './materialCata
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
 import { meanColors } from './meanColors';
 import { laidCover } from './nodes/laidCover';
+import { standingWaterShade } from './nodes/wetness';
 import { type Paint, PaintTable } from './PaintTable';
 import type { PaintKind } from './paints';
 import { createFireMaterial, createSmokeMaterial } from './plumeMaterial';
@@ -434,7 +435,9 @@ export class MaterialLibrary {
     private distantColorOf(spec: MaterialSpec): Color {
         switch (spec.kind) {
             case 'standard':
-                return this.overMeanOf(spec.textures, new Color(spec.color ?? 0xffffff));
+                return this.overMeanOf(spec.textures, new Color(spec.color ?? 0xffffff)).multiplyScalar(
+                    1 - (spec.standingWater ?? 0) * standingWaterShade,
+                );
             case 'emissive':
                 return this.overMeanOf(spec.textures, new Color(spec.color).multiplyScalar(spec.luminance));
             default:

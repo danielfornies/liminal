@@ -7,8 +7,10 @@ import {
     presetIds,
     worldPreset,
 } from '../design/presets';
+import { desktop } from '../shared/desktop';
 import { clamp } from '../shared/math';
 import { randomSeed, seedFromText } from '../shared/random';
+import { Credits } from './Credits';
 import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
 import { canChangeFullScreen, isFullScreen, toggleFullScreen, watchFullScreen } from './fullScreen';
@@ -16,6 +18,7 @@ import { GraphicsMenu, type GraphicsMenuActions } from './GraphicsMenu';
 import { askToInstall, installWay, onInstallChange } from './install';
 import { KeptDreams, type KeptDreamsActions } from './KeptDreams';
 import { neonTitle } from './neon';
+import { fetchPlaces } from './thumbnails';
 import { walkedFor } from './words';
 
 /** How the game sounds and looks. */
@@ -64,6 +67,17 @@ const touchControls = [
     ['left thumb', 'walk, and further out run'],
     ['right thumb', 'look round'],
     ['tap', 'do what the prompt says'],
+] as const;
+
+/** The same on a gamepad, whose buttons Sony marks with shapes and everyone else with letters. */
+const padControls = [
+    ['left stick', 'walk'],
+    ['triggers', 'run'],
+    ['right stick', 'look round'],
+    ['A or ✕', 'do what the prompt says'],
+    ['B or ○', 'crouch'],
+    ['Y or △', 'map'],
+    ['menu', 'pause'],
 ] as const;
 
 const controlsList = (className: string, list: readonly (readonly [string, string])[]): HTMLDListElement =>
@@ -156,21 +170,26 @@ export class TitleScreen {
         this.otherButton,
         this.leaveButton,
     ]);
-    /** For thumbs only, paused: a keyboard has a key for it (`styles.css`). */
-    private readonly musicButton = element('button', { className: 'by-touch' });
+    /** For thumbs and pads only, paused: a keyboard has a key for it (`styles.css`). */
+    private readonly musicButton = element('button', { className: 'by-touch by-pad' });
     private readonly graphicsButton = element('button', { text: 'graphics' });
     private readonly fullScreenButton = element('button');
+    private readonly creditsButton = element('button', { text: 'credits' });
     private readonly installButton = element('button');
+    /** For the desktop version, whose window may cover everything else there is to click. */
+    private readonly quitButton = element('button', { text: 'quit' });
     /** How the game is shown, under whatever else the card offers. */
     private readonly settings = element('div', { className: 'settings' }, [
         this.musicButton,
         this.graphicsButton,
         this.fullScreenButton,
         this.installButton,
+        this.creditsButton,
+        ...(desktop ? [this.quitButton] : []),
     ]);
     private readonly noteText = element('p', { className: 'note' });
     private readonly beginButton = element('button', { text: 'Begin' });
-    private readonly backButton = element('button', { text: 'Back' });
+    private readonly backButton = element('button', { text: 'Back', attributes: { 'data-goes-back': '' } });
     /** For someone with no dream kept in this browser, who may bring one from another. */
     private readonly loadButton = element('button', { text: 'Load a copy' });
     /** What a new world will be, and the way into it or back. */
@@ -188,6 +207,7 @@ export class TitleScreen {
     private readonly custom: CustomDreamEditor;
     private readonly kept: KeptDreams;
     private readonly graphics: GraphicsMenu;
+    private readonly credits = new Credits(() => this.creditsButton.focus());
     /** Whether the graphics menu was opened in the middle of a walk, which goes on once it is shut. */
     private walksOn = false;
     private choice: DreamChoice = defaultPreset;
@@ -240,9 +260,11 @@ export class TitleScreen {
             ]),
             controlsList('by-key', controls),
             controlsList('by-touch', touchControls),
+            controlsList('by-pad', padControls),
             this.custom.gallery.element,
             this.kept.element,
             this.graphics.element,
+            this.credits.element,
         ]);
         // Out of sight until it knows which worlds there are to choose from, or which one loads.
         this.root.hidden = true;
@@ -300,7 +322,8 @@ export class TitleScreen {
             this.graphics.close();
             return;
         }
-        const isCovered = !this.kept.element.hidden || !this.custom.gallery.element.hidden;
+        const covers = [this.kept.element, this.custom.gallery.element, this.credits.element];
+        const isCovered = covers.some(({ hidden }) => !hidden);
         if (this.mode === 'loading' || isCovered) return;
 
         this.walksOn = fromWalk;
@@ -386,6 +409,7 @@ export class TitleScreen {
         this.loadButton.hidden = !!from;
         murmur(this.worldText, 'A new world');
         this.show('newWorld');
+        fetchPlaces();
         this.visible = true;
         this.presetButton.focus();
     }
@@ -415,6 +439,8 @@ export class TitleScreen {
             if (installWay() === 'asked') void askToInstall();
             else murmur(this.installButton, 'Share, then Add to Home Screen');
         });
+        this.creditsButton.addEventListener('click', () => this.credits.open());
+        this.quitButton.addEventListener('click', () => desktop?.quit());
         watchFullScreen(() => this.showSettings());
         onInstallChange(() => this.showSettings());
     }

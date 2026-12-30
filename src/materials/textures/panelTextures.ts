@@ -1,6 +1,6 @@
 import { smoothstep } from '../../shared/math';
-import { hash, hashUnit } from '../../shared/random';
-import { mixRgb, type Rgb, writeRgb } from './colors';
+import { hashUnit } from '../../shared/random';
+import { type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
@@ -11,7 +11,6 @@ export const ceilingTileTexture = (seed: number, size = 512): TextureSet => {
     const barHalf = size * 0.009;
     const tileColor: Rgb = [0.86, 0.85, 0.8];
     const barColor: Rgb = [0.9, 0.9, 0.88];
-    const stainColor: Rgb = [0.72, 0.64, 0.46];
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y, fx, fy }) => {
             const localX = fx % tilePixels;
@@ -23,14 +22,8 @@ export const ceilingTileTexture = (seed: number, size = 512): TextureSet => {
                 texel.roughness = 0.45;
                 return;
             }
-            const tileIndex = hash(seed, Math.floor(fx / tilePixels), Math.floor(fy / tilePixels));
-            const stainAmount = (tileIndex & 7) === 0 ? smoothstep(0.45, 0.7, noise.fractal(u, v, 3, 3)) : 0;
             const pore = hashUnit(seed, x, y) < 0.07 ? 0.82 : 1;
-            writeRgb(
-                texel.color,
-                mixRgb(tileColor, stainColor, stainAmount),
-                pore * (0.97 + noise.sample(u, v, 64) * 0.05),
-            );
+            writeRgb(texel.color, tileColor, pore * (0.97 + noise.sample(u, v, 64) * 0.05));
             texel.relief = 0.45 * smoothstep(barHalf, barHalf + 3, edge) + (pore < 1 ? -0.1 : 0);
             texel.roughness = 0.95;
         })
@@ -48,7 +41,7 @@ export const lockerTexture = (seed: number, paint: Rgb, size = 512): TextureSet 
             const seam = doorU < 0.012 || doorU > 0.988 || v < 0.01 || v > 0.99;
             const vent = v > 0.8 && v < 0.92 && doorU > 0.25 && doorU < 0.75 && (v * 60) % 1 < 0.45;
             const handle = doorU > 0.82 && doorU < 0.88 && v > 0.47 && v < 0.57;
-            const chipped = noise.fractal(u, v, 8, 4) > 0.68;
+            const chipped = noise.fractal(u, v, 26, 4) > 0.71;
             texel.relief = seam || vent ? 0 : handle ? 1 : 0.6;
             texel.roughness = handle || chipped ? 0.35 : 0.55;
             if (seam || vent) writeRgb(texel.color, paint, 0.25);

@@ -194,7 +194,7 @@ const drawCables = (
                 [0.3, 0.7],
                 [0.7, 1],
             ])
-                mesh.tube(cable === 2 ? 'metalPaint' : 'rubber', at(from), at(to), radius, 5);
+                mesh.tube(cable === 2 ? 'metalPaint' : 'rubber', at(from), at(to), radius, 4);
         }
     }
 };

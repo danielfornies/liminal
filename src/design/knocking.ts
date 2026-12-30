@@ -39,8 +39,13 @@ export const knockConfig = {
     home: { level: 1.8, most: 0.75, between: [7, 10] },
 } as const;
 
-/** How many knocking doors in a row the dreamer has walked past, up to the last step of insistence. */
-export const insistenceOf = ({ knocks }: Dreamer): number => {
+/**
+ * How many knocking doors in a row the dreamer has walked past, up to the last step of insistence, which someone who slept
+ * through every knock is at whatever else they did (`sleeping.ts`).
+ */
+export const insistenceOf = ({ knocks, dreads }: Dreamer): number => {
+    if (dreads) return knockConfig.odds.length - 1;
+
     const last = knocks.findLastIndex(({ answer }) => answer === 'opened');
     return Math.min(knocks.length - 1 - last, knockConfig.odds.length - 1);
 };

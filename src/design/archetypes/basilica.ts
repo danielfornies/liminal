@@ -358,7 +358,7 @@ const standOnBracket = (context: ChunkContext, [x, z]: Vec2, figures: readonly S
         mesh.box('basilicaGold', [-0.42, 2.7, -0.4], [0.42, 2.95, 0]);
         mesh.withFrame(
             { position: [0, 0], turns: 0 },
-            () => drawGilded(mesh, figures[which % figures.length], 2.5),
+            () => drawGilded(mesh, figures[which % figures.length], 2.5, true),
             2.95,
         );
     });

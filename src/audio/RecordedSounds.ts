@@ -8,9 +8,11 @@ import {
     sampleConfig,
     samplesFor,
 } from '../design/samples';
+import type { Call } from '../design/sensing';
 import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { anyBetween, randomSeed, SeededRandom } from '../shared/random';
+import { servedUrl } from '../shared/served';
 import type { Mood } from '../types/moods';
 import {
     type Blows,
@@ -83,13 +85,33 @@ const knockPatience = 1;
 /** How loud the knock is, before the door's distance. */
 const knockLevel = 0.7;
 
+/** The loudest any knock is played, however near: nobody's ears are to be hurt. */
+const loudestKnock = 1.1;
+
+/** Seconds into the recording at which each knuckle falls. */
+const knuckles = [0.08, 0.27, 0.47] as const;
+
+/** Where in the recording the first knuckle falls, and how long until the next would, in seconds. */
+const firstKnuckle = { from: 0.05, seconds: 0.2 } as const;
+
+/**
+ * A sound that shows the way on (`design/sensing.ts`): how loud it is and how high its band reaches, in hertz, as far off as
+ * it sounds, or `faint`, from a long way further; the seconds it fades in and out over; and how loud its one knock is.
+ */
+const signVoice = {
+    heard: { level: 0.75, hertz: 2400 },
+    faint: { level: 0.34, hertz: 1300 },
+    fades: [0.4, 1.6],
+    knock: 1.1,
+} as const;
+
 /**
  * Seconds of listening a recording is kept unpacked after anything last wanted it: long enough to come back to a room. A
  * song takes 16 MB unpacked and less than half of one as its file, which is kept to unpack again, however bad the line.
  */
 export const recordingKeeping = { keepsFor: 120, tidiesEvery: 5 } as const;
 
-const sourceOf = (id: SampleId): string => `${import.meta.env.BASE_URL}sounds/${id}.m4a`;
+const sourceOf = (id: SampleId): string => servedUrl(`sounds/${id}.m4a`);
 
 /** A needle in a worn groove: sparse clicks and pops of every size, over a faint hiss. */
 const crackleBuffer = (context: BaseAudioContext): AudioBuffer => {
@@ -118,6 +140,10 @@ export class RecordedSounds {
     private readonly far: GainNode;
     private readonly calls: GainNode;
     private readonly knocks: GainNode;
+    /** What shows the way on is heard whatever hush the place has fallen into. */
+    private readonly signs: GainNode;
+    /** Holds back what is heard far off now and then, so that nothing else draws the ear. */
+    spared = false;
     private readonly buffers = new Map<SampleId, AudioBuffer>();
     private readonly asked = new Set<SampleId>();
     /** The file of each recording, as it was fetched. */
@@ -160,10 +186,12 @@ export class RecordedSounds {
         this.far = gain(context, 1);
         this.calls = gain(context, 1);
         this.knocks = gain(context, 1);
+        this.signs = gain(context, 1);
         output(this.room, 0.8);
         output(this.far, 0.15);
         output(this.calls, 1.5);
         output(this.knocks, 0.5);
+        output(this.signs, 0.9);
         this.buses = [this.room, this.far, this.calls, this.knocks];
         this.buffer(knockSample);
     }
@@ -193,7 +221,7 @@ export class RecordedSounds {
             this.nextWhisper = now + nextInterval(perSecond);
             for (const id of samplesFor('whispers', mood)) this.passingBuffer(id);
         } else if (now >= this.nextWhisper) {
-            if (!underMusic) this.whisper(mood);
+            if (!underMusic && !this.spared) this.whisper(mood);
             this.nextWhisper = now + nextInterval(perSecond);
         }
         const distant = distantSoundsOf(zone, finish);
@@ -277,22 +305,96 @@ export class RecordedSounds {
      */
     knock(at: Heard): void {
         const { context } = this;
-        const deadline = context.currentTime + knockPatience;
-        const sound = (): void => {
-            const buffer = this.buffer(knockSample);
-            if (buffer) {
-                const source = context.createBufferSource();
-                source.buffer = buffer;
-                source
-                    .connect(gain(context, knockLevel * at.level))
-                    .connect(this.passing.place(at.bearing, 0, buffer.duration))
-                    .connect(this.knocks);
-                source.start();
-            } else if (context.currentTime < deadline) {
-                setTimeout(sound, 50);
-            }
+        this.onceLoaded(knockSample, knockPatience, (buffer) => {
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            source
+                .connect(gain(context, knockLevel * at.level))
+                .connect(this.passing.place(at.bearing, 0, buffer.duration))
+                .connect(this.knocks);
+            source.start();
+        });
+    }
+
+    /**
+     * Someone at the door of whoever sleeps (`design/sleeping.ts`), heard from `at`: from far off through walls, dulled over
+     * `muffled` hertz, or right there, with the side of a `fist`.
+     */
+    knockOnSleeper(at: Heard, muffled: number, fist: boolean): void {
+        const { context } = this;
+        this.onceLoaded(knockSample, knockPatience, (buffer) => {
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            source.playbackRate.value = fist ? 0.72 : 0.96;
+            source
+                .connect(filter(context, 'lowpass', muffled))
+                .connect(gain(context, Math.min(loudestKnock, knockLevel * at.level)))
+                .connect(this.passing.place(at.bearing, 0, buffer.duration * 1.5))
+                .connect(this.signs);
+            source.start();
+            if (!fist) return;
+
+            const placed = this.passing.place(at.bearing, 0, 2);
+            placed.connect(this.signs);
+            const level = Math.min(0.5, 0.4 * at.level);
+            for (const delay of knuckles.map((seconds) => seconds / 0.72))
+                thump(context, (node) => node.connect(placed), { frequency: 62, seconds: 0.4, level, delay });
+        });
+    }
+
+    /** One knuckle on a door, once, heard from `at`: nobody asking to be let in. */
+    knockOnce(at: Heard): void {
+        const { context } = this;
+        const { from, seconds } = firstKnuckle;
+        this.onceLoaded(knockSample, knockPatience, (buffer) => {
+            const now = context.currentTime;
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            source.playbackRate.value = 0.86;
+            const envelope = gain(context, signVoice.knock * at.level);
+            envelope.gain.setValueAtTime(signVoice.knock * at.level, now + seconds * 0.7);
+            envelope.gain.linearRampToValueAtTime(0, now + seconds);
+            source
+                .connect(envelope)
+                .connect(this.passing.place(at.bearing, 0, seconds))
+                .connect(this.signs);
+            source.start(now, from, seconds);
+        });
+    }
+
+    /** A recording `call` heard from far off, on the side at `bearing`, to show the way on by. */
+    sign({ sample: id, seconds, faint }: Exclude<Call, 'bird'>, bearing: number): void {
+        const { context } = this;
+        const { fades } = signVoice;
+        const { level, hertz } = faint ? signVoice.faint : signVoice.heard;
+        this.onceLoaded(id, 4, (buffer) => {
+            const now = context.currentTime;
+            const length = Math.min(seconds, buffer.duration - loopPadding);
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            const envelope = gain(context, 0);
+            envelope.gain.setValueAtTime(0, now);
+            envelope.gain.linearRampToValueAtTime(level, now + Math.min(fades[0], length / 4));
+            envelope.gain.setValueAtTime(level, now + Math.max(length - fades[1], length / 2));
+            envelope.gain.linearRampToValueAtTime(0, now + length);
+            source
+                .connect(filter(context, 'lowpass', hertz))
+                .connect(envelope)
+                .connect(this.passing.place(bearing, 0.05, length))
+                .connect(this.signs);
+            source.start(now, loopPadding, length);
+        });
+    }
+
+    /** Has `sound` play a recording at once, or as soon as it has loaded, if that is within `patience` seconds. */
+    private onceLoaded(id: SampleId, patience: number, sound: (buffer: AudioBuffer) => void): void {
+        const deadline = this.context.currentTime + patience;
+        const tries = (): void => {
+            const buffer = id === knockSample ? this.buffer(id) : this.passingBuffer(id);
+            if (buffer) sound(buffer);
+            else if (this.context.currentTime < deadline) setTimeout(tries, 50);
         };
-        sound();
+        tries();
     }
 
     /** The sound of `id` as {@link buffer} has it, kept only while something here goes on wanting it. */
@@ -587,6 +689,8 @@ export class RecordedSounds {
         if (now < this.nextCall) return;
 
         this.nextCall = now + nextInterval(perSecond);
+        if (this.spared) return;
+
         const kind = new SeededRandom(randomSeed()).weighted(this.callOdds);
         if (this.underMusic && heldUnderMusic(kind)) return;
         if (kind === 'organ' && now < this.organEnds) return;

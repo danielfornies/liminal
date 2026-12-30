@@ -1,0 +1,32 @@
+# Packs the built game (../dist) with the program that shows it, for a store to hand to players as it stands: no installer.
+appId: com.danielfornies.wakeup
+productName: Wake Up
+directories:
+  output: release
+  buildResources: resources
+files:
+  - build/**
+  - package.json
+# Beside the program and not inside its archive, so that music is read in parts and an update sends only what changed.
+extraResources:
+  - from: ../dist
+    to: game
+# The names Windows and Linux, and then the Mac, give the one language the game is in.
+electronLanguages: [en-US, en]
+compression: normal
+win:
+  target: [{ target: zip, arch: x64 }]
+  icon: ../public/icons/icon-512.png
+mac:
+  target: [{ target: zip, arch: universal }]
+  icon: ../public/icons/icon-512.png
+  category: public.app-category.adventure-games
+  # Signed for this machine alone: a Mac runs nothing unsigned, and warns of what Apple has not checked.
+  identity: '-'
+  hardenedRuntime: false
+linux:
+  target: [{ target: tar.gz, arch: x64 }]
+  icon: ../public/icons/icon-512.png
+  executableName: wake-up
+  category: Game
+artifactName: wake-up-${os}.${ext}

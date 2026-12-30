@@ -300,6 +300,8 @@ export const createSharedUniforms = () => ({
      * (world x, z), how hard it rains, as a share of a downpour, in `z`, and how hard it blows in `w`, 1 as usual.
      */
     u_weather: sharedVector4(new Vector4(1, 0, 1, 1)),
+    /** What the wind turns about: a world point `x`, `z`, how far along the wind it lies and how far across (`WindPivot`). */
+    u_windPivot: sharedVector4(new Vector4(0, 0, 0, 0)),
     /** What the weather does to the open air (see `WeatherTraits`): `fill`, `sun`, `haze` and `hazeFloor`. */
     u_weatherAir: sharedVector4(new Vector4(1, 1, 1, 0)),
     /** The weather's `hazeTint`, and the cloud cover it adds. */
