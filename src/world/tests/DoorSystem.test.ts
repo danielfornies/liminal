@@ -247,6 +247,25 @@ describe('DoorSystem', () => {
         expect(system.isKnownLocked(shut)).toBe(false);
     });
 
+    test('one knuckle jolts it once, where someone asking to be let in jolts it three times', () => {
+        const jolts = (by: 'knuckle' | 'knuckles') => {
+            const system = new DoorSystem({});
+            const shut = door();
+            const { parts, step } = hung(system, shut);
+            const still = parts.turn.rotation.y;
+            system.knockOn(shut, by);
+            const off = Array.from({ length: 180 }, () => {
+                step(1 / 180);
+                return Math.abs(parts.turn.rotation.y - still);
+            });
+            const most = Math.max(...off);
+            return off.filter((each, frame) => each > most * 0.8 && each >= off[frame - 1] && each > off[frame + 1])
+                .length;
+        };
+        expect(jolts('knuckle')).toBe(1);
+        expect(jolts('knuckles')).toBe(3);
+    });
+
     test('a shutter is heaved up when tried, and falls back', () => {
         const system = new DoorSystem({});
         const { parts, step } = hung(system, { ...door(0, 'sink'), sealed: true, painted: true });

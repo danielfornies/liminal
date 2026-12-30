@@ -42,13 +42,18 @@ export const doorMotion = {
     },
     /** Someone knocking on the far side: when each knuckle falls in the recording, in seconds, and how far it jolts the leaf. */
     knuckles: { at: [0.08, 0.27, 0.47], jolt: 0.02 },
+    /** One knuckle, once. */
+    knuckle: { at: [0.03], jolt: 0.024 },
     /** Seconds someone must stand in a leaf's way before it is said to wait for them: less is only a brush past it. */
     patience: 0.12,
     /** How far from the eyes a door can be reached, in metres. */
     reach: 2.4,
 } as const;
 
-const { handle: grasp, knuckles, patience, rattle } = doorMotion;
+const { handle: grasp, patience, rattle } = doorMotion;
+
+/** How someone on the far side of a door knocks. */
+export type KnockManner = 'knuckles' | 'knuckle';
 
 const movingBy = (door: Door): Moving => movingOf(mannerOf(door), door.motion);
 
@@ -124,7 +129,7 @@ export type DoorBody = { position: Vec2; radius: number; feet: number; yields?: 
 
 /**
  * How a door stands and what a hand is doing to it. `grip` is how far its handle is worked, from 0 to 1. `knocked`
- * is how long ago, in seconds, its leaf was last jolted: by someone who `tried` it locked, by `knuckles` on its far
+ * is how long ago, in seconds, its leaf was last jolted: by someone who `tried` it locked, by a knock on its far
  * side, or by coming to rest, `shut` or `opened` wide. `moving` is the way its leaf is going, and `waited` how long
  * it has waited for someone in its way.
  */
@@ -132,7 +137,7 @@ type DoorState = {
     openness: number;
     target: number;
     grip: number;
-    knocked?: { by: 'tried' | 'knuckles' | 'shut' | 'opened'; seconds: number };
+    knocked?: { by: 'tried' | KnockManner | 'shut' | 'opened'; seconds: number };
     moving?: 'opening' | 'closing';
     waited?: number;
     /** The leaves last posed at rest as this door stands: nothing to do for them until it moves. */
@@ -170,9 +175,11 @@ const recoilOf = ({ knocked }: DoorState, { shut, rest }: Moving): number => {
 };
 
 /** How far a leaf jumps in its frame, `seconds` after someone tried it locked or knocked on its far side. */
-const joltOf = (by: 'tried' | 'knuckles', seconds: number): number => {
+const joltOf = (by: 'tried' | KnockManner, seconds: number): number => {
     const [blows, reach] =
-        by === 'tried' ? [rattle.tugs.map(([from]) => from + rattle.after), rattle.jolt] : [knuckles.at, knuckles.jolt];
+        by === 'tried'
+            ? [rattle.tugs.map(([from]) => from + rattle.after), rattle.jolt]
+            : [doorMotion[by].at, doorMotion[by].jolt];
     // Each blow takes over from the one before, where it stilled.
     const since = blows.map((at) => seconds - at).filter((each) => each > 0);
     return since.length ? bounced({ reach, rate: rattle.rate, stilling: rattle.stilling }, Math.min(...since)) : 0;
@@ -181,7 +188,7 @@ const joltOf = (by: 'tried' | 'knuckles', seconds: number): number => {
 /** How far the leaves of a door stand off where it is said to stand: knocked, springing back, or shaking as they go. */
 const offsetOf = (door: Door, state: DoorState, moving: Moving): Offset => {
     const { knocked } = state;
-    if (knocked?.by === 'tried' || knocked?.by === 'knuckles') {
+    if (knocked && knocked.by !== 'shut' && knocked.by !== 'opened') {
         const jolt = joltOf(knocked.by, knocked.seconds);
         if (door.motion === 'sink') return { ...inPlace, up: jolt };
 
@@ -356,10 +363,10 @@ export class DoorSystem {
         this.toggle(door);
     }
 
-    /** Has someone knock on the far side of a shut door: its leaf jumps in its frame at each knuckle. */
-    knockOn(door: Door): void {
+    /** Has someone knock on the far side of a shut door: its leaf jumps in its frame at each blow. */
+    knockOn(door: Door, by: KnockManner = 'knuckles'): void {
         const state = this.stateOf(door);
-        if (state.openness === 0 && state.target === 0) state.knocked = { by: 'knuckles', seconds: 0 };
+        if (state.openness === 0 && state.target === 0) state.knocked = { by, seconds: 0 };
     }
 
     /**

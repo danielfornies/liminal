@@ -17,7 +17,7 @@ import { RainSplashes } from './RainSplashes';
 import { sunBreakAt } from './sunBreaks';
 import { Thunderheads } from './Thunderheads';
 import { showWeatherAir, squallAt, thickenedByWall } from './weatherAir';
-import { gustAtPoint, showerAt, windDirectionAt, windSpeedOf } from './wind';
+import { gustAtPoint, showerAt, type WindNow, windSpeedOf } from './wind';
 
 /** What the weather reads of the world each frame. */
 export type WeatherWorld = {
@@ -35,8 +35,9 @@ export type WeatherWorld = {
     snowNear: number;
     /** What crows may wheel over in the chunks around (`ChunkContents.crowSigns`). */
     crowSigns: () => Vec3[];
-    /** The weather over the player now (see `WeatherSpells`). */
+    /** The weather over the player now (see `WeatherSpells`), and the wind as it blows in it. */
     sky: WeatherNow;
+    wind: WindNow;
     densityNear: (kind: ParticleKind) => number;
     /** The pools near the player that steam. */
     pools: () => SteamingPool[];
@@ -135,16 +136,17 @@ export class WeatherRig {
     }
 
     update(world: WeatherWorld): WeatherHeard {
-        const { seconds, deltaSeconds, camera, sky } = world;
-        const { traits, veer } = sky;
-        const windDirection = windDirectionAt(seconds, veer);
+        const { seconds, deltaSeconds, camera, sky, wind } = world;
+        const { traits } = sky;
+        const { direction: windDirection, pivot } = wind;
         const { x, z } = camera.position;
         const wall = fogWallAt([x, z], this.wallDrift);
         const squall = squallAt(wall, traits);
         const rain = Math.min(1, traits.rain * showerAt(seconds) * squall);
         this.shared.u_weather.value.set(windDirection[0], windDirection[1], rain, traits.wind);
+        this.shared.u_windPivot.value.set(...pivot.at, pivot.downwind, pivot.across);
         // The gust front where the eye is, as the trees there sway with it and the ears hear it.
-        const gust = gustAtPoint(seconds, [x, z], veer, traits.gustiness);
+        const gust = gustAtPoint(seconds, [x, z], wind, traits.gustiness);
         const windSpeed = windSpeedOf(gust) * traits.wind;
         this.driftFog(deltaSeconds, windDirection, windSpeed);
         this.driftClouds(deltaSeconds, windDirection, windSpeed, world.windHere);

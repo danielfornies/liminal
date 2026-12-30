@@ -8,6 +8,8 @@ export type LeadingState = {
     deltaSeconds: number;
     /** Whether they are out in the dream and on their feet, going somewhere. */
     walking: boolean;
+    /** Whether it is asked for, lost or not: by someone keeping still to find their bearings (`world/Sensing.ts`). */
+    asked?: boolean;
     /** The room they are in, and how far along the band it lies, in chunks, if it is on it. */
     room: string;
     along?: number;
@@ -33,17 +35,18 @@ export class LeadingLight {
         return this.lostFor >= leadingLightConfig.lostAfter;
     }
 
-    update({ deltaSeconds, walking, room, along, lamp }: LeadingState): void {
+    update({ deltaSeconds, walking, asked = false, room, along, lamp }: LeadingState): void {
         const { gains, comes } = leadingLightConfig;
         this.seconds += deltaSeconds;
         if (along !== undefined && along >= this.furthest + gains) {
             this.furthest = along;
             this.lostFor = 0;
         } else if (walking) this.lostFor += deltaSeconds;
-        const leads = this.isLost && this.lamp !== undefined && this.room === room;
+        const isWanted = this.isLost || asked;
+        const leads = isWanted && this.lamp !== undefined && this.room === room;
         this.level = Math.min(1, Math.max(0, this.level + (leads ? deltaSeconds : -deltaSeconds) / comes));
         // The lamp of the room they left goes back to itself before the next one takes over.
-        if (!this.isLost || leads || this.level > 0) return;
+        if (!isWanted || leads || this.level > 0) return;
 
         if (this.room === room) return;
 

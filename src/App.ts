@@ -51,6 +51,7 @@ import { stare } from './design/returning';
 import { roofChimneyConfig } from './design/roofChimneys';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { seaLockConfig } from './design/seaLock';
+import { type Call, type SignKind, sensingConfig } from './design/sensing';
 import { isSkyway } from './design/skyLines';
 import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
@@ -127,6 +128,8 @@ import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
 import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
+import { WindTurner, windTurning } from './rendering/weather/WindTurner';
+import { windNowAt } from './rendering/weather/wind';
 import { distanceBetween } from './shared/geometry';
 import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
 import { recordOf, typedKeys } from './shared/objects';
@@ -140,6 +143,7 @@ import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
+import type { Mood } from './types/moods';
 import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { GlassPlace, Standing, StatueMemory } from './types/statue';
 import { type StoodPlace } from './types/statue';
@@ -203,11 +207,13 @@ import {
     railAhead,
     sittingOn,
 } from './world/restingPlaces';
+import { Sensing } from './world/Sensing';
 import { Shelter, showIndoors } from './world/Shelter';
 import { Stalker } from './world/Stalker';
 import { StandInRing, type StandInWorld, standInRingConfig } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
 import { StoodPlaces } from './world/StoodPlaces';
+import { doorsBehind, lampOverWay, signsRound } from './world/signsRound';
 import {
     isBeside,
     mayStand,
@@ -224,6 +230,7 @@ import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './
 import { WayAhead } from './world/WayAhead';
 import { WayCome } from './world/WayCome';
 import { isWellClear, type WayBody, WayFinder, type WayWish, wayPitch } from './world/WayFinder';
+import { WayThrough } from './world/WayThrough';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type DreamDoor, type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -270,6 +277,8 @@ export type AppOptions = {
     flatLight?: boolean;
     /** Plays this uneasy moment soon after entering and every half minute after, to try it. */
     unease?: UneaseKind;
+    /** Has someone keeping still shown the way by this sign alone, to try it. */
+    sign?: SignKind;
     /** Has the statue of the dreamer come soon and often, where and how this says, to try it. */
     statue?: StatueTrial;
     /** Opens the world at its end, awake at home, the statue taken this way: a preview, never saved. */
@@ -519,8 +528,16 @@ export class App {
     private readonly shelter = new Shelter();
     /** The lamp over the way on, for someone who is getting nowhere. */
     private readonly leadingLight = new LeadingLight();
-    /** The way on foot being looked for out of a room, for the lamp over it. */
-    private leadingWay?: { room: string; finder: WayFinder };
+    /** The way on foot out of the room the player is in. */
+    private readonly wayThrough = new WayThrough((room) => this.beginWayThrough(room));
+    /** What shows the way on to someone keeping still, and the wind that may come round to it. */
+    private readonly sensing: Sensing;
+    private readonly windTurner = new WindTurner();
+    private wind = windNowAt(0);
+    /** How far the wind has risen to be followed, from 0 to 1, and whether the weather stands upwind and would swing round with it. */
+    private windRises = 0;
+    private skyComesFromWind = false;
+    private wasStill = false;
     /** The doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
@@ -788,6 +805,7 @@ export class App {
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
+        this.sensing = this.createSensing(options.sign);
         this.statueEyes = new StatueEyes(this.shared, 0);
         this.glassEyes = new StatueEyes(this.shared, inGlassLayer);
         this.statueFigure = this.createStatueFigure(this.statueEyes);
@@ -2226,8 +2244,11 @@ export class App {
         );
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.skyByTheWave(this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here)));
+        const sky = this.skyWithSign(
+            this.skyByTheWave(this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here))),
+        );
         this.weatherState = sky.state;
+        this.turnWind(deltaSeconds, sky, focus);
         this.audio.emitters(this.heardEmitters(focus), this.seconds);
         this.takeShelter(deltaSeconds, focus);
         this.feelUneasy(deltaSeconds, here, record, strangeness);
@@ -2235,6 +2256,7 @@ export class App {
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease);
         this.moveStatue(deltaSeconds, focus);
         this.watchDreamer(deltaSeconds, focus);
+        this.senseWay(deltaSeconds, here, mood);
         this.leadOn(deltaSeconds, here);
         this.wade(deltaSeconds);
         // Paused, nothing is breathed; with the head under water the breath is held.
@@ -2336,6 +2358,7 @@ export class App {
             sunBreaks: this.atmosphere.sunBreaks,
             snowNear: this.atmosphere.snow,
             sky,
+            wind: this.wind,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
             pools: () => this.steamingPools(focus),
             renderer: this.renderer,
@@ -2424,9 +2447,9 @@ export class App {
         const { fixtures, spots } = this.lampsShining(focus);
         const weather = {
             seconds: this.seconds,
-            veer: sky.veer,
+            wind: this.wind,
             gustiness: sky.traits.gustiness,
-            wind: sky.traits.wind,
+            strength: sky.traits.wind,
         };
         const swing = (hang: Hang) => swingTilt(hang, weather, this.atmosphere.windAt([hang.pivot[0], hang.pivot[2]]));
         this.fixtureLights.update(this.camera.position, fixtures, this.seconds, swing, {
@@ -3610,9 +3633,10 @@ export class App {
         const { warmth } = this.company;
         const { quiet } = this.handInHand;
         const { beside, hand } = statueConfig;
-        const isQuieter = warmth > 0 || quiet > 0;
+        const { soundLeft: sensedLeft } = this.sensing;
+        const isQuieter = warmth > 0 || quiet > 0 || sensedLeft < 1;
         this.audio.spared = isQuieter;
-        const soundLeft = Math.min(lerp(1, beside.quiet, warmth), lerp(1, hand.quiet, quiet));
+        const soundLeft = Math.min(lerp(1, beside.quiet, warmth), lerp(1, hand.quiet, quiet), sensedLeft);
         if (Math.abs(soundLeft - this.soundLeft) < 0.02 && (isQuieter || this.soundLeft === 1)) return;
 
         this.soundLeft = soundLeft;
@@ -3631,7 +3655,8 @@ export class App {
     /** How much more light a lamp at `position` gives as the room warms, or less, if it is the one gone dim. */
     private liftAt(position: Vec3): number {
         const warmed = 1 + statueConfig.beside.brighter * this.warmthAt(position);
-        return this.tiredLamp.levelAt(position) * warmed * this.leadingLight.liftAt(position);
+        const led = this.leadingLight.liftAt(position) * this.sensing.lightLeftAt(position);
+        return this.tiredLamp.levelAt(position) * warmed * led;
     }
 
     /** Has the lamp over the way on burn brighter for someone who has walked a while and got no further. */
@@ -3643,50 +3668,86 @@ export class App {
         this.leadingLight.update({
             deltaSeconds,
             walking: this.outInTheDream && !this.repose && this.player.speed > 0.3 && this.zone !== 'bedroom',
+            asked: this.sensing.asksForLamp,
             room: chunkKey(here),
             along: place && place.deadEnd === undefined ? place.along : undefined,
             lamp: () => this.lampOverWayOn(here),
         });
     }
 
-    /**
-     * The lamp of a room that hangs nearest where the way on foot from the player leaves it, if one is near: not always the
-     * opening the way on goes through, which some rooms can only be gone round to. The way is looked for a little each frame.
-     */
+    /** The lamp of a room that hangs nearest where the way on foot from the player leaves it, if one is near. */
     private lampOverWayOn(room: ChunkCoordinates): Vec2 | 'looking' | undefined {
-        const chunk = this.streamer.chunk(room);
+        const way = this.wayThrough.from(room, leadingLightConfig.looksFor);
+        if (!way || way === 'looking') return way;
+
+        return lampOverWay(way, this.streamer.chunk(room)?.fixtures ?? []);
+    }
+
+    /** Starts looking for the way on foot from the player out of `room`, once what lies past its opening is built. */
+    private beginWayThrough(room: ChunkCoordinates): WayFinder | 'waiting' | undefined {
         const goal = this.goalFrom(room);
-        if (!goal || !chunk) return undefined;
+        if (!goal || !this.streamer.chunk(room)) return undefined;
+        if (!this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], worldConfig.chunkSize))) return 'waiting';
 
-        const { chunkSize } = worldConfig;
-        const key = chunkKey(room);
-        if (this.leadingWay?.room !== key) {
-            if (!this.streamer.isBuiltRound(chunkAt(goal.aim[0], goal.aim[2], chunkSize))) return 'looking';
+        const body = { radius: playerRadius + 0.02, height: worldConfig.bodyHeight, climbs: worldConfig.maximumStep };
+        return this.wayFinder(body, { from: this.feet, ...goal }, () => true, true);
+    }
 
-            const { x, y, z } = this.player.position;
-            const body = {
-                radius: playerRadius + 0.02,
-                height: worldConfig.bodyHeight,
-                climbs: worldConfig.maximumStep,
-            };
-            this.leadingWay = {
-                room: key,
-                finder: this.wayFinder(body, { from: [x, y, z], ...goal }, () => true, true),
-            };
-        }
-        const way = this.leadingWay.finder.advance(leadingLightConfig.looksFor);
-        if (way === 'looking') return way;
+    /** What shows the way on, acting on the doors, the lamps and the sound round the player. */
+    private createSensing(only?: SignKind): Sensing {
+        const { reaches } = sensingConfig.wind;
+        const signs = signsRound({
+            around: (position) => this.streamer.around(position),
+            doors: this.doors,
+            hasWind: () => this.atmosphere.open > 0.5 && this.atmosphere.wind > reaches && !this.skyComesFromWind,
+            isRefuge: () => this.shelter.within,
+            hearKnock: (door) => this.audio.knockOnce(this.placeSound(door.center)),
+        });
+        const call = (heard: Call, from: Vec2) => this.audio.call(heard, this.placeSound(from).bearing);
+        return new Sensing({ ...signs, call }, only);
+    }
 
-        this.leadingWay = undefined;
-        const leaves = way.places.find(([x, , z]) => chunkKey(chunkAt(x, z, chunkSize)) !== key);
-        if (!way.arrives || !leaves) return undefined;
+    /** Whether they keep still to find their bearings: sitting, lying, leaning, or crouched without a step, and nothing else going on. */
+    private get keepsStill(): boolean {
+        if (!this.outInTheDream || this.zone === 'bedroom' || this.sitsBeside || this.holdsHand) return false;
+        if (this.unease.playing !== undefined || this.stalkedNow() || this.taken.plays || this.locks.isWorking)
+            return false;
 
-        const opening: Vec2 = [leaves[0], leaves[2]];
-        const lamps = chunk.fixtures
-            .filter(({ fill, candela }) => !fill && candela > 0)
-            .map(({ position: [x, , z] }): Vec2 => [x, z]);
-        const [nearest] = lamps.sort((a, b) => distanceBetween(a, opening) - distanceBetween(b, opening));
-        return nearest && distanceBetween(nearest, opening) < leadingLightConfig.within ? nearest : undefined;
+        const { repose, player } = this;
+        if (repose) return repose.settled && !repose.rising;
+        return player.crouching > 0.9 && player.speed < dreamerConfig.lingeringSpeed && !player.inWater;
+    }
+
+    private senseWay(deltaSeconds: number, here: ChunkCoordinates, mood: Mood): void {
+        const still = this.keepsStill;
+        // The way is looked for from where they settle, not from where they came into the room.
+        if (still && !this.wasStill) this.wayThrough.forget();
+        this.wasStill = still;
+        this.sensing.update({
+            deltaSeconds,
+            still,
+            position: [this.player.position.x, this.player.position.z],
+            mood,
+            dreamer: this.dreamer,
+            way: () => this.wayThrough.from(here, sensingConfig.looksFor),
+        });
+    }
+
+    /** Has the wind blow as the weather has it, or come round to the way on for someone keeping still. */
+    private turnWind(deltaSeconds: number, sky: WeatherNow, position: Vec2): void {
+        this.skyComesFromWind = sky.front !== undefined || sky.traits.thunderheads > 0;
+        const toward = this.skyComesFromWind ? undefined : this.sensing.wind;
+        this.wind = this.windTurner.update({ seconds: this.seconds, deltaSeconds, veer: sky.veer, position, toward });
+        this.windRises = clamp(this.windRises + (toward ? deltaSeconds : -deltaSeconds) / windTurning.seconds, 0, 1);
+    }
+
+    /** The weather with wind enough in it to be followed, while the wind shows the way on. */
+    private skyWithSign(sky: WeatherNow): WeatherNow {
+        if (this.windRises === 0) return sky;
+
+        const { wind } = sky.traits;
+        const blows = lerp(wind, Math.max(wind, sensingConfig.wind.blows), this.windRises);
+        return { ...sky, traits: { ...sky.traits, wind: blows } };
     }
 
     /**
@@ -3855,19 +3916,13 @@ export class App {
      * It is the nearest such door, or, for a moment come from `far` off, the next.
      */
     private shutDoorBehind(lock: boolean, { far }: Variation): ShutDoor | undefined {
-        const { x, z } = this.player.position;
-        const forward: Vec2 = [-Math.sin(this.player.yaw), -Math.cos(this.player.yaw)];
-        const behind = this.streamer
-            .around([x, z])
+        const { position, yaw } = this.player;
+        const at: Vec2 = [position.x, position.z];
+        const open = this.streamer
+            .around(at)
             .flatMap((chunk) => chunk.doors)
-            .filter((door) => door.key !== bedroomDoorKey && this.doors.isOpening(door))
-            .map((door) => {
-                const [dx, dz] = [door.center[0] - x, door.center[1] - z];
-                const distance = Math.hypot(dx, dz);
-                return { door, distance, facing: (dx * forward[0] + dz * forward[1]) / Math.max(distance, 1e-6) };
-            })
-            .filter(({ distance, facing }) => distance > 3 && distance < 15 && facing < -0.15)
-            .sort((a, b) => a.distance - b.distance);
+            .filter((door) => door.key !== bedroomDoorKey && this.doors.isOpening(door));
+        const behind = doorsBehind(at, [-Math.sin(yaw), -Math.cos(yaw)], open);
         if (!behind.length) return undefined;
 
         const { door, distance } = behind[far > 0.5 && behind.length > 1 ? 1 : 0];

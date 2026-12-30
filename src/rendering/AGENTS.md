@@ -747,7 +747,9 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
 
 Wind blows from one slowly veering heading, turned by the weather's spell, in gust fronts that travel
 across the world (`weather/wind.ts`). The same function runs on the CPU, in the shaders and in the sound,
-and showers come and go with it:
+and showers come and go with it. For someone keeping still it comes round to blow along the way on (`weather/WindTurner.ts`,
+`design/AGENTS.md` § Keeping still). **It always turns about the player** (`WindPivot`): turned about the world's origin, gusts
+and the waves in the grass would race past anyone who had walked far from home.
 
 - **Particles** are one instanced quad mesh per kind, a box of them wrapped round the eye and carried by the
   wind. They are drawn only where the atmosphere map says their kind is in the air, lit by the light field

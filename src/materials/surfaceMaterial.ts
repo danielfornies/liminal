@@ -67,7 +67,7 @@ import {
 } from 'three/webgpu';
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
 import { carriedPosition, shadowsAtRest } from '../rendering/weather/treeSway';
-import { windGustAt } from '../rendering/weather/wind';
+import { alongWind, windGustAt } from '../rendering/weather/wind';
 import type { Motion } from '../types/machinery';
 import type { StandardSpec } from './materialSpec';
 import { movedPosition } from './movedPosition';
@@ -766,8 +766,8 @@ const swaying = (
 const waving = (shared: SharedUniforms, reach: Node<'float'>): Node<'vec3'> => {
     const { u_time, u_weather } = shared;
     const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
-    const along = dot(at.xz, u_weather.xy).toVar();
-    const across = dot(at.xz, vec2(u_weather.y.negate(), u_weather.x)).toVar();
+    const lies = alongWind(shared, at.xz).toVar();
+    const [along, across] = [lies.x, lies.y];
     // The crests wander across the wind, so they never cross the field as ruled lines.
     const crest = sin(
         along

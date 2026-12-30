@@ -34,6 +34,13 @@ describe('the light over the way on', () => {
         expect(walk(new LeadingLight(), lostAfter * 3, { walking: false }).most).toBe(1);
     });
 
+    test('comes at once for someone who keeps still and asks for it, and goes when they no longer do', () => {
+        const light = new LeadingLight();
+        const still = { walking: false, asked: true };
+        expect(walk(light, comes + 2 * swells, still).most).toBeGreaterThan(1 + brighter * 0.9);
+        expect(walk(light, comes + swells + 1, { asked: false }).most).toBe(1);
+    });
+
     test('goes back to itself once they are further along', () => {
         const light = new LeadingLight();
         walk(light, lostAfter + 20);

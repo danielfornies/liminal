@@ -72,6 +72,7 @@ the save, physics, doors and unease.
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, shared out so that every room recipe has one of its own, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
 | `leadingLight.ts` | The lamp over the way on burning brighter for someone who has walked a while and got no further |
+| `sensing.ts` | What shows the way on to someone who sits down or crouches and keeps still, by the mood of the place and how they have walked |
 | `wayLights.ts` | The small lights put up in a dark room wherever a player could stand and see none |
 | `openingLooks.ts` | How each zone cases its doorways and frames its windows |
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
@@ -984,6 +985,33 @@ is looked for from where they stand (`App.lampOverWayOn`): about one room in for
 through others, and a lamp over the opening on the map would lead them to a wall. It goes back to itself as they get on,
 and moves from room to room with them until then. Standing still and looking is not getting nowhere, so it counts for
 nothing. A room with no lamp within `within` metres of that place has none.
+
+### Keeping still
+
+**Someone who sits, lies, leans or crouches without a step is shown the way.** After a few seconds the sound of the place draws
+back, and then one thing round them shows where the way on leaves the room (`sensing.ts`, played out by `world/Sensing.ts`).
+Nothing says so.
+
+- **A sign never lies**, as an arrow never does. It goes by the way on foot from where they are (`world/WayThrough.ts`), and where
+  none is found there is no sign. The wind and the push from behind go by a point `shows` metres along that way, so nobody is
+  led into a wall.
+- **The mood gives it its manner** (`manners`). Gentle places draw them on from ahead: the wind comes round to blow that way
+  (`rendering/weather/WindTurner.ts`), the lamp over the way burns brighter (§ The light over the way on), or a bird, a bell, a
+  telephone or an old song is heard from there. An eerie one falls all but silent first. Dark places push: a door behind swings
+  shut and then somebody knocks ahead, once, or the lamps behind sink.
+- **One sign at a time**, the first the place has what it takes for (`world/signsRound.ts`), and not the same twice running. Only
+  someone who stays on, with nothing yet but a sound, is given something to see as well, so the way can be found with the
+  sound off.
+- **How they have walked turns it.** Someone fleeing is pushed even in a gentle place (`pushedFrom`), and someone who opened the
+  last door that knocked is shown sooner (`keener`).
+- **One knuckle is a sign, three ask to be answered.** The knock ahead is a single one, so it is never taken for a door that
+  knocks (§ Knocking doors), and it is heard through whatever hush there is.
+- **What is seen outlasts their getting up** by `outlasts` seconds, or until they come as far as it shows.
+- The wind keeps its heading while a front or towers of cloud stand upwind, which would swing round the sky with it.
+- Nothing shows while something uneasy plays, beside the statue, or at home.
+
+`?sense=<sign>` has only that one sign come, where the place has what it takes. It needs a whole world, not `?zone=`.
+`world/tests/sensingRooms.test.ts` sits down in rooms of real dreams and holds every sign to the way on.
 
 ### A light in the dark
 

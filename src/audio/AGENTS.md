@@ -39,6 +39,8 @@ evenly in both ears (`heard` in `bedVoices`):
   world (`Somewhere` in `soundEvents.ts`), which holds still as the player turns and wanders slowly round;
 - what sounds once from somewhere (a telephone far off, a thud, a whisper, a breath, a knock) keeps its place in the
   world while it lasts, so turning the head towards it brings it in front (`PassingSounds`);
+- what shows the way on to someone keeping still (`design/sensing.ts`) is heard from that side through whatever hush there is,
+  on a bus of its own (`RecordedSounds.sign`, `knockOnce`), and nothing else calls from far off meanwhile (`spared`);
 - only what fills the air everywhere, the rain, the wind, the building's low drone and the clubs' beat, is
   spread around the head.
 

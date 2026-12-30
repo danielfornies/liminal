@@ -2,6 +2,7 @@ import { finishedZone } from '../design/finishes';
 import type { WaveManner } from '../design/greatWave';
 import type { BeastCry } from '../design/huntingBeasts';
 import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
+import type { Call } from '../design/sensing';
 import { zones } from '../design/zones';
 import { lerp, smoothstep } from '../shared/math';
 import { typedEntries } from '../shared/objects';
@@ -645,6 +646,19 @@ export class AudioEngine {
         this.recorded?.knock(at);
     }
 
+    /** One knuckle on the door ahead, heard from `at`. */
+    knockOnce(at: Heard): void {
+        this.recorded?.knockOnce(at);
+    }
+
+    /** Something heard far off on the side of the way on, at `bearing`, whatever hush the place has fallen into. */
+    call(call: Call, bearing: number): void {
+        const { context } = this;
+        if (!context) return;
+        if (call === 'bird') birdsong(context, this.around(false, 0.25, bearing), { pan: 0, level: 1.6 });
+        else this.recorded?.sign(call.sample, call.seconds, bearing);
+    }
+
     /**
      * Like `output`, but heard around the head (`aroundTheHead`): each sound's pan turns it through the front
      * or, `behind`, through the back, `elevation` radians above the ears, unless `bearing` says where it is. It keeps
@@ -681,6 +695,7 @@ export class AudioEngine {
         const { context, noise } = this;
         if (!context || !noise) return;
 
+        if (this.recorded) this.recorded.spared = this.spared;
         this.recorded?.update(zone, mood, this.music?.playing ?? false, this.birdsong, finish);
         this.music?.update({ zone, strangeness, mood, tint }, this.recorded?.presence ?? 0, resting);
         if (zone !== this.mixedZone || finish !== this.mixedFinish) this.setZone(zone, finish);
