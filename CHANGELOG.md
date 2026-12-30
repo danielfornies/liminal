@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, the photographs are ready
+
+This applies to the gallery where you choose the places of a dream.
+
+- The photographs are already on the wall when you walk in. They used to be hung while you watched.
+- The rooms of each place appear together, and sooner.
+
 ## 30 December 2026, sit down for a moment
 
 This applies to every dream, including the one you are in.
