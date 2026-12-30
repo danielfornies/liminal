@@ -1,3 +1,4 @@
+import { greatWaveConfig } from '../design/greatWave';
 import { type Quake, quakeAt } from '../design/quake';
 import {
     advanceWaveFall,
@@ -6,8 +7,9 @@ import {
     type WaveFall,
     waveFallConfig,
     waveHanging,
+    waveRun,
 } from '../design/waveFall';
-import { lerp, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 
 export type WaveFallingHooks = {
     /** It goes over whoever is out of its reach, for so many seconds. */
@@ -23,6 +25,8 @@ export type WaveFallingHooks = {
 /** The great wave, as it comes in over the last shore of a creepy dream (`design/waveFall.ts`). */
 export class WaveFalling {
     private fall: WaveFall;
+    /** How far off it hung before it set out, in metres. */
+    hungAway: number = greatWaveConfig.stances[2].away;
 
     constructor(
         isOver: boolean,
@@ -36,15 +40,17 @@ export class WaveFalling {
         return this.fall.come;
     }
 
-    /** How much of the way from where it hung to as near as it ever hangs it has come: slowly at first, so far off is it. */
-    get nears(): number {
-        return Math.min(1, this.fall.come / waveFallConfig.nears) ** 1.5;
+    /** How far off it stands now, in metres. */
+    get away(): number {
+        const { over } = waveFallConfig;
+        return lerp(this.hungAway, over.away, waveRun(this.fall.come));
     }
 
-    /** How far it has come in over the shore, from 0 to 1. */
+    /** How far it has come in over the shore, from 0 as near as it ever hangs to 1, as that is seen from the beach. */
     get overShore(): number {
-        const { overs } = waveFallConfig;
-        return Math.max(0, (this.fall.come - overs) / (1 - overs));
+        const { over } = waveFallConfig;
+        const nearest = greatWaveConfig.stances[greatWaveConfig.stances.length - 1].away;
+        return this.fall.come === 0 ? 0 : clamp(Math.log(nearest / this.away) / Math.log(nearest / over.away), 0, 1);
     }
 
     get isOver(): boolean {
@@ -96,7 +102,7 @@ export class WaveFalling {
         if (state !== 'comes' && state !== 'breaks') return 1;
 
         return state === 'comes'
-            ? lerp(1, over, smoothstep(0.1, 0.8, this.overShore))
+            ? lerp(1, over, smoothstep(0.25, 0.95, this.fall.come))
             : lerp(over, shut, this.broken ** 1.5);
     }
 

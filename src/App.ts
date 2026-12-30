@@ -35,7 +35,7 @@ import { drainConfig } from './design/draining';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
-import { underWave, type WaveWonder } from './design/greatWave';
+import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
 import { placeOf } from './design/journey';
@@ -456,8 +456,6 @@ export class App {
     private readonly ocean: Ocean;
     /** The great wave, where it comes in over the last shore. */
     private readonly waveFalling: WaveFalling;
-    /** How near it hung as it was last seen to, before it set out. */
-    private waveHungAt = 0;
     private readonly seaDraining: SeaDraining;
     /** What waits past the lip of the sea's abyss. */
     private readonly abyss = new Abyss({
@@ -1321,10 +1319,9 @@ export class App {
             isFaced: tsunami.facing > Math.cos(gaze),
         });
         // It comes from wherever it hung.
-        if (waveFalling.come === 0) this.waveHungAt = tsunami.near;
-        else if (waveFalling.isComing)
-            tsunami.near = Math.max(tsunami.near, lerp(this.waveHungAt, 1, waveFalling.nears));
-        tsunami.hasSetOut = waveFalling.isComing;
+        if (waveFalling.come === 0) waveFalling.hungAway = waveStance(tsunami.near)?.away ?? waveFalling.hungAway;
+        else if (waveFalling.isComing) tsunami.near = Math.max(tsunami.near, nearnessAt(waveFalling.away));
+        tsunami.comes = this.options.falls ?? (waveFalling.isComing ? waveFalling.come : 0);
         tsunami.fall = this.options.falls ?? waveFalling.overShore;
         tsunami.isOver = waveFalling.isOver;
         tsunami.closes = waveFalling.closes;

@@ -626,7 +626,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
 - **In a creepy dream it comes in** (`fall`, from `design/waveFall.ts`): it stands nearer and steeper, its crest out over the beach, with
   only so much of the air before it as there is way left (`whole` in `waveAir`). It is the one thing that may be seen to come.
-  - Close by it is drawn up into `fluted` black water with torrents of froth between, which pour up it (`pours`).
+  - As it runs in it darkens, is drawn up into `fluted` black water with torrents of froth between, which pour up it (`pours`),
+    and ploughs the sea up white at its foot (`boils`).
+  - **Never let a pattern on it be read at a size that goes by how far off it is.** It is watched as it comes, and all of the
+    pattern would slide along the face. Read each at its own size, and let one give way to the other.
   - **Its crest comes down in a barrel** (`closes`), one curve from its foot up its face, over the eye and down to the ground
     inland (`round` in `materials/tsunamiMaterial.ts`), a curtain of water falling before it. It shuts the sky out, so what is
     left of that is a slit ahead, and `light` in `world/WaveFalling.ts` dims the rest.

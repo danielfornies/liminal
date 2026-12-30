@@ -236,6 +236,17 @@ export type WaveAshore = {
     comesIn?: true;
 };
 
+/** How near it has come where it stands `away` metres off: what `waveStance` takes to stand it there. */
+export const nearnessAt = (away: number): number => {
+    const { stances } = greatWaveConfig;
+    const next = stances.findIndex((stance) => stance.away <= away);
+    if (next === -1) return 1;
+    if (next === 0) return stances[0].at;
+
+    const [from, to] = [stances[next - 1], stances[next]];
+    return lerp(from.at, to.at, Math.log(from.away / away) / Math.log(from.away / to.away));
+};
+
 /** How the wave stands once it has come so `near`; none where there is only the sea. */
 export const waveStance = (near: number): WaveStance | undefined => {
     const { stances } = greatWaveConfig;

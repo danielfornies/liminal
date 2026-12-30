@@ -4,6 +4,7 @@ import { layBays } from '../coastBays';
 import { freshDreamer, leaningOf } from '../dreamer';
 import {
     greatWaveConfig,
+    nearnessAt,
     underWave,
     waveEbb,
     waveMannerOf,
@@ -89,4 +90,10 @@ describe('the great wave', () => {
         for (const manner of new Set(Object.values(waveMannerOf))) expect(met.last.get(manner)).toBeGreaterThan(40);
         expect(met.last.get('black')).toBeGreaterThan((met.first.get('black') ?? 0) * 1.5);
     });
+});
+
+test('how near it has come is told from how far off it stands', () => {
+    for (const near of [0.2, 0.45, 0.66, 0.8, 0.93, 1])
+        expect(nearnessAt(waveStance(near)?.away ?? 0)).toBeCloseTo(near);
+    expect(nearnessAt(100)).toBe(1);
 });

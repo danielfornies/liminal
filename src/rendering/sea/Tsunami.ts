@@ -119,8 +119,8 @@ export class Tsunami {
     /** How far it has come in over the shore, from 0 where it hangs to 1 (`design/waveFall.ts`), and whether it has gone over for good. */
     fall = 0;
     isOver = false;
-    /** Whether it has set out: no stare holds its water any longer. */
-    hasSetOut = false;
+    /** For how much of its way in it has been coming, from 0 to 1. From when it sets out no stare holds its water. */
+    comes = 0;
     /** How far its crest has come down over the eye, from 0 to 1. */
     closes = 0;
     /** Whether the weather hides all of it, however near it is. */
@@ -242,10 +242,11 @@ export class Tsunami {
     private stop(deltaSeconds: number, facing: number): void {
         const { middle, after, slows, resumes } = tsunamiConfig.stops;
         this.stared =
-            this.wonder === 'stops' && !this.hasSetOut && facing > Math.cos(middle) ? this.stared + deltaSeconds : 0;
+            this.wonder === 'stops' && this.comes === 0 && facing > Math.cos(middle) ? this.stared + deltaSeconds : 0;
         const by = this.stared > after ? -deltaSeconds / slows : deltaSeconds / resumes;
         this.moves = clamp(this.moves + by, 0, 1);
-        this.state.time.value += deltaSeconds * smoothstep(0, 1, this.moves);
+        this.state.time.value +=
+            deltaSeconds * smoothstep(0, 1, this.moves) * lerp(1, waveFallConfig.hastens, this.comes);
     }
 
     /** Has something swim in it, where that is what is wrong with it. */
@@ -260,15 +261,18 @@ export class Tsunami {
         const stance = waveStance(this.near);
         if (!stance) return;
 
-        const { height, away, apron, leans, veiled, look, closes } = this.state;
-        const { over, shut, look: near } = waveFallConfig;
+        const { height, away, apron, leans, veiled, look, closes, boils } = this.state;
+        const { over, shut, look: near, rears } = waveFallConfig;
         const { fall } = this;
         const shuts = this.closes ** 2;
         // As it is seen, twice as near is as big a step from far off as from close by.
         const comesTo = lerp(stance.away * (over.away / stance.away) ** fall, shut.away, shuts);
-        const tall = stance.height * this.manner.tall;
+        const tall = stance.height * this.manner.tall * lerp(1, rears, smoothstep(0.1, 1, this.comes));
+        boils.value = smoothstep(0, 0.45, this.comes);
         for (const [name, uniform] of typedEntries(look)) if (uniform) uniform.value = this.manner.look[name];
-        look.shade.value *= lerp(1, near.shade, fall);
+        // It darkens, and comes out of the haze, all the way in.
+        const looms = Math.max(fall, smoothstep(0.12, 0.8, this.comes));
+        look.shade.value *= lerp(1, near.shade, looms);
         look.glow.value = lerp(look.glow.value, near.glow, fall ** 2);
         closes.value = this.closes;
         height.value = tall;
@@ -276,6 +280,6 @@ export class Tsunami {
         // Its foot never reaches the eye, so it stands the steeper the nearer it is.
         apron.value = Math.min(stance.apron / this.manner.tall, (comesTo * footShare) / (waveShape.runsOut * tall));
         leans.value = lerp(stance.leans, over.leans, fall ** 2);
-        veiled.value.set(lerp(stance.veiled.crest, over.veiled, fall), lerp(stance.veiled.foot, over.veiled, fall));
+        veiled.value.set(lerp(stance.veiled.crest, over.veiled, looms), lerp(stance.veiled.foot, over.veiled, looms));
     }
 }

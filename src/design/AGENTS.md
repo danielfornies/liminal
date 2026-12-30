@@ -612,6 +612,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     the seed gave that bay. All the walk it came nearer only while nobody looked, so by now they know to look.
   - **Then it sets out before their eyes** (`grace`, or `patience` for someone who never looks), from far off and in one run.
     Nothing they do holds it. It never sets out in a fog, for nobody could have looked at it.
+  - **It is one run, never a jerk** (`waveRun`): it gathers way, slows where the sea shoals and rears up there (`rears`), and all
+    the way in its water climbs the faster (`hastens`).
   - **There is time to get away for someone who goes at once** (`comes`). Whoever is off the shore as it lands, or shut in a lock
     on the bed of the sea, hears it go over. The lamps fail, the ground shakes, and from then on there is only the sea (`save.waveOver`).
   - **Its crest comes down over them** (`begins`, `shut`), over the beach and the houses, until the last of the sky is shut out

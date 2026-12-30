@@ -42,9 +42,14 @@ export const waveFallConfig = {
     gaze: 0.7,
     /** How long it takes from there until it stands over the beach: long enough to get away for someone who goes at once. */
     comes: 27,
-    /** By what share of that it is as near as it ever hung, and from what share it comes in over the shore. */
-    nears: 0.5,
-    overs: 0.4,
+    /**
+     * How fast it sets out, and how fast it still runs as it comes over the beach, to its speed over all of the way. It gathers
+     * way between, slows where the sea shoals, and there rears up so many times as high.
+     */
+    runs: { first: 0.22, last: 0.3 },
+    rears: 1.24,
+    /** How many times as fast its water climbs by then. */
+    hastens: 3,
     /** How long it takes to go over someone who is out of its reach as it lands. */
     passes: 9,
     /** How long its crest takes to come down over them, and for how much of the end of that it is quiet. */
@@ -77,6 +82,13 @@ export const waveFallConfig = {
 } as const;
 
 export const waveHanging = (): WaveFall => ({ state: 'hangs', come: 0, seconds: 0 });
+
+/** How much of its way it has run, once it has been coming for the share `come` of the time that takes: one run, never a jerk. */
+export const waveRun = (come: number): number => {
+    const { first, last } = waveFallConfig.runs;
+    const [square, cube] = [come ** 2, come ** 3];
+    return 3 * square - 2 * cube + first * (cube - 2 * square + come) + last * (cube - square);
+};
 
 /** The wave as it goes on over a shore. Once it has set out it neither waits nor draws back. */
 export const advanceWaveFall = (

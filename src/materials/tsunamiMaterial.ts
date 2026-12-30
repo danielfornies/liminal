@@ -58,10 +58,10 @@ export const waveShape = { aside: 1.5, widest: 900, crestAt: 0.76, lipAt: 0.84, 
  * - `rush` is how fast its water climbs at the foot, in metres a second; it is drawn up faster the steeper it stands.
  * - A swell is swallowed at the foot every `swell` seconds, and climbs until it lifts the crest.
  * - From `fineFrom` metres off and nearer it shows the small ripples and threads of foam that are lost further away.
- * - Between the two distances of `fluted`, in metres, it is seen to be drawn up into flutes from foot to crest, black between
+ * - Between the two distances of `fluted`, in metres, once it has set out, it is seen to be drawn up into flutes from foot to crest, black between
  *   and torn white along their edges. That pours up it `pours` times as fast again, for this near its speed is seen.
  */
-const waveLook = { rush: 24, swell: 19, fineFrom: 2600, fluted: [420, 90], pours: 2.6 } as const;
+const waveLook = { rush: 24, swell: 19, fineFrom: 2600, fluted: [1050, 130], pours: 2.6 } as const;
 
 /**
  * How the weather takes it, by the depth of the haze and the smog as far as `horizonReach`, over 1 of which a roof on land is
@@ -94,6 +94,8 @@ export const createTsunamiState = () => ({
     away: uniform(5000),
     apron: uniform(1),
     leans: uniform(0.04),
+    /** How hard its foot boils as it runs in, from 0 where it hangs to 1. */
+    boils: uniform(0),
     /** How far its crest has come down over the eye, from 0 to 1. */
     closes: uniform(0),
     /** What it is like: see `WaveManner` in `design/greatWave.ts`. */
@@ -228,7 +230,7 @@ type Shaded = {
  */
 const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Shaded) => {
     const { u_seaPattern, u_seaLight, u_sunDirection, u_hourSun } = shared;
-    const { time, way, height, away, swimmer, closes, look: manner } = state;
+    const { time, way, height, away, swimmer, closes, boils, look: manner } = state;
     const { crestAt, lipAt } = waveShape;
     const { rush, fineFrom, fluted } = waveLook;
     const face = clamp(up.div(crestAt), 0, 1).toVar();
@@ -248,7 +250,9 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
     const grain = read(53, 37, 1.1);
     const fine = read(17, 13, 1.16);
     const near = smoothstep(fineFrom, 1000, away).toVar();
-    const upon = smoothstep(...fluted, away).toVar();
+    const upon = smoothstep(...fluted, away)
+        .mul(boils)
+        .toVar();
     // Drawn up so fast, what is on it runs out into lines. They bend a little with the broad water.
     const bend = broad.y.sub(0.5).mul(6).toVar();
     const poured = climbed.sub(time.mul(rush * waveLook.pours)).toVar();
@@ -351,19 +355,14 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
 
     // Foam lies in thin veins that the climb draws out, thicker where a swell is on its way up, in some stretches only.
     const patches = smoothstep(0.42, 0.75, broad.y.mul(0.6).add(waves.y.mul(0.4))).toVar();
-    // Close by, the threads wander and part, or their repeat shows as the teeth of a comb.
-    const strays = waves.y.sub(0.5).mul(150).add(chop.y.sub(0.5).mul(46)).mul(near).toVar();
-    const threads = u_seaPattern
-        .sample(
-            vec2(
-                flow.add(strays).div(mix(37, 83, near)),
-                climbed
-                    .mul(1.05)
-                    .add(strays.mul(1.7))
-                    .div(mix(310, 190, near)),
-            ),
-        )
-        .toVar();
+    // Close by, the threads wander and part, or their repeat shows as the teeth of a comb. Each is read at its own size and one
+    // gives way to the other: were the size itself to change as it comes, all of them would slide along the face.
+    const strays = waves.y.sub(0.5).mul(150).add(chop.y.sub(0.5).mul(46)).toVar();
+    const threads = mix(
+        u_seaPattern.sample(vec2(flow.div(37), climbed.mul(1.05).div(310))),
+        u_seaPattern.sample(vec2(flow.add(strays).div(83), climbed.mul(1.05).add(strays.mul(1.7)).div(190))),
+        near,
+    ).toVar();
     const lace = threads.x
         .mul(0.5)
         .add(waves.x.mul(0.25))
@@ -406,7 +405,10 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(mix(1, rags.mul(0.8).add(0.1), near))
         .mul(manner.ragged.mul(0.8).add(0.2).min(1));
     const spray = smoothstep(lipAt - 0.03, lipAt + 0.015, up).toVar();
-    const white = clamp(max(max(max(sheet, veins), torrents), spray), 0, 1).toVar();
+    // Running in, it ploughs the sea up before it: its foot is white water, thrown up in heads that climb and fall back into it.
+    const ploughed = waves.y.mul(0.34).add(chop.y.mul(0.3)).add(grain.y.mul(0.22)).add(fine.y.mul(0.14)).toVar();
+    const bore = smoothstep(0.3, 0.62, ploughed.add(face.mul(-3.4)).add(0.2)).mul(boils);
+    const white = clamp(max(max(max(max(sheet, veins), torrents), bore), spray), 0, 1).toVar();
     const froth = haze.rgb
         .mul(0.5)
         .add(zenith.mul(0.36))
@@ -557,7 +559,7 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const ray = positionWorld.sub(cameraPosition).toVar();
         const distance = length(ray).toVar();
         const look = ray.div(distance).toVar();
-        const upon = smoothstep(...waveLook.fluted, away);
+        const upon = smoothstep(...waveLook.fluted, away).mul(state.boils);
         const { color, shows, face, heads, falls } = waterOf({
             shared,
             state,

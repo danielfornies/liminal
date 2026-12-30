@@ -46,7 +46,7 @@ test('its crest comes down and never goes back up, quiet once, before it strikes
     expect(before.at(-1)?.isQuiet).toBe(true);
 });
 
-test('it is as near as it ever hung before it is over the shore, and never draws back', () => {
+test('it comes in one run, never drawing back and never by jerks', () => {
     const wave = new WaveFalling(false, {
         breaks: () => undefined,
         strikes: () => undefined,
@@ -54,14 +54,18 @@ test('it is as near as it ever hung before it is over the shore, and never draws
         pass: () => undefined,
         gone: () => undefined,
     });
-    const { grace, comes } = waveFallConfig;
-    let [nears, overShore] = [0, 0];
-    for (let t = 0; t < grace + comes; t += step) {
+    const { grace, comes, over } = waveFallConfig;
+    const off: number[] = [];
+    for (let t = 0; t < grace + comes - step; t += step) {
         wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true });
-        expect(wave.nears).toBeGreaterThanOrEqual(nears);
-        expect(wave.overShore).toBeGreaterThanOrEqual(overShore);
-        [nears, overShore] = [wave.nears, wave.overShore];
-        if (overShore > 0.25) expect(nears).toBe(1);
+        if (wave.come > 0) off.push(wave.away);
     }
-    expect(overShore).toBe(1);
+    expect(off[0]).toBeGreaterThan(wave.hungAway * 0.99);
+    expect(off.at(-1)).toBeLessThan(over.away * 1.1);
+    expect(wave.overShore).toBeGreaterThan(0.95);
+    const paces = off.slice(1).map((away, index) => (off[index] - away) / step);
+    for (const [index, pace] of paces.entries()) {
+        expect(pace).toBeGreaterThan(0);
+        if (index > 0) expect(Math.abs(pace - paces[index - 1])).toBeLessThan(1.5);
+    }
 });
