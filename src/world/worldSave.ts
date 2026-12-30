@@ -114,6 +114,10 @@ export type WorldSave = {
     highWaterFrom?: number;
     /** How near the great wave has come, from 0 to 1 (`design/greatWave.ts`): it never draws back. */
     wave?: number;
+    /** Set once it has come in and gone over (`design/waveFall.ts`): there is only the sea after that. */
+    waveOver?: true;
+    /** Set in a dream begun again after the wave broke over the last: the sea stands in all of it (`design/sunkenDream.ts`). */
+    sunken?: true;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
     locks?: Record<string, LockRoom>;
     /** Where each lift out of the metro goes down to (`design/deepLift.ts`), by the chunk of open country its hut stands in. */
@@ -588,10 +592,11 @@ const isShutIn = ({ exit, exitFrom, journey, escaped }: WorldSave): boolean =>
     Math.abs(exit.x) + Math.abs(exit.z) <= hallwayConfig.rooms + 1;
 
 /** The same dream from its start, keeping what is known of the dreamer: a world shut in held nothing past the hallway. */
-const begunAgain = ({ preset, steps, playSeconds, reactions, dreamer, left }: WorldSave): WorldSave => ({
+const begunAgain = ({ preset, steps, sunken, playSeconds, reactions, dreamer, left }: WorldSave): WorldSave => ({
     ...emptySave(),
     preset,
     steps,
+    ...(sunken ? { sunken } : {}),
     playSeconds,
     reactions,
     dreamer,
@@ -639,6 +644,8 @@ const readSave = (value: unknown): WorldSave => {
         steps: steps.length ? steps : undefined,
         curated: Number.isInteger(value.curated) ? Number(value.curated) : undefined,
         wave: finiteOrUndefined(value.wave),
+        ...(value.waveOver === true ? { waveOver: true as const } : {}),
+        ...(value.sunken === true ? { sunken: true as const } : {}),
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,

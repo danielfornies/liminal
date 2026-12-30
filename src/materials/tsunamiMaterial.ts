@@ -66,6 +66,7 @@ const waveLook = { rush: 24, swell: 19, fineFrom: 2600 } as const;
  * - `sheets` is how much more of it the air has in some places than in others, on a dry day and in a downpour.
  * - Under heavy cloud its crest goes up into the cloud from `crest` of the way up its sheet.
  * - However plainly a wave stands (`clear` in `WaveManner`), the air keeps `least` of its usual share: nothing so far off is black.
+ * - From `whole` metres off and further, all of that air is before it.
  * - A `trace` of it is left in any rain or snow. From `hiddenIn` haze a metre, as in fog, nothing is: then it may come nearer.
  */
 export const waveAir = {
@@ -76,6 +77,7 @@ export const waveAir = {
     least: 0.6,
     trace: 0.36,
     hiddenIn: 0.05,
+    whole: 1000,
 } as const;
 
 /** What the wave's shader is told of it. */
@@ -484,7 +486,9 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
             .sample(vec2(along.add(u_time.mul(13)).div(9700), face.mul(height).div(5200).add(u_time.mul(0.0012))))
             .y.toVar();
         const uneven = mix(...waveAir.sheets, clamp(u_weather.z, 0, 1));
-        const deep = airBefore(look, sheet).toVar();
+        // Once it comes in over the shore, only so much of the air is left before it as there is way.
+        const left = clamp(away.div(waveAir.whole), 0, 1).toVar();
+        const deep = airBefore(look, sheet).mul(left).toVar();
         const veil = plain
             .oneMinus()
             .mul(smoothstep(0.35, 0.75, sheet).mul(uneven).oneMinus())
@@ -497,7 +501,7 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const solid = smoothstep(0, 0.02, face)
             .mul(smoothstep(1, 0.92, side))
             .mul(max(exp(pow(deep.div(waveAir.gone), 1.3).negate()), waveAir.trace).mul(isInSight))
-            .mul(belowCloud(face.mul(crestAt).max(up), sheet));
+            .mul(mix(1, belowCloud(face.mul(crestAt).max(up), sheet), left));
         return vec4(
             mix(color, haze.rgb.mul(billow.mul(0.3).add(1)), clamp(thick, 0, 1)),
             solid.mul(shows).mul(u_greatWave.z).mul(step(0.001, height)),

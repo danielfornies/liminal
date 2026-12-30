@@ -27,6 +27,13 @@ const flotsamConfig = {
     /** The odds of a spill of papers, and of something as large as a door, which needs water this deep. */
     papers: 0.6,
     large: { odds: 0.75, deep: 0.45 },
+    /** Half how wide a mat of weed is, in metres, and how many, how wide, close the water over where duckweed has it. */
+    mat: [0.4, 1.05],
+    carpet: { count: [16, 24], half: [0.9, 1.6] },
+    /** How often a room holds one of the {@link scenes}, and how many lanterns or spills of paper make one up. */
+    scene: 0.36,
+    lanterns: [6, 10],
+    spills: [6, 9],
     /** How far each way they go, in metres, in still water and where it drains. */
     strays: { still: [0.05, 0.22], drained: [0.35, 0.7] },
     /** Turns of their drift a second. */
@@ -99,10 +106,12 @@ const scumOf: Partial<Record<ZoneId, Partial<Record<Scum, number>>>> = {
     winterGarden: { duckweed: 5, blanket: 2 },
 };
 
-/** A mat of weed or froth, flat on the water. */
-const drawScum = (context: ChunkContext, random: SeededRandom): void => {
-    const half = random.range(0.4, 1.05);
-    const cell = scumCells[scums.indexOf(random.weighted(scumOf[context.info.record.zone] ?? anyScum))];
+/** A mat of weed or froth, flat on the water: of `kind`, or whatever gathers in such a place. */
+const drawScum = (context: ChunkContext, random: SeededRandom, kind?: Scum): void => {
+    const [least, most] = kind ? flotsamConfig.carpet.half : flotsamConfig.mat;
+    const half = random.range(least, most);
+    const gathered = kind ?? random.weighted(scumOf[context.info.record.zone] ?? anyScum);
+    const cell = scumCells[scums.indexOf(gathered)];
     context.mesh.quad(
         'pondScum',
         [
@@ -172,9 +181,77 @@ const openWater = (context: ChunkContext, { current }: Water, random: SeededRand
     return spots.sort((a, b) => away(a) - away(b))[0];
 };
 
+/** A paper lantern on a little board, as they are set on a river for the dead, still lit. */
+const drawLantern = ({ mesh }: ChunkContext): void => {
+    mesh.box('pavilionTimber', [-0.11, -0.012, -0.11], [0.11, 0.012, 0.11]);
+    mesh.box('paperLantern', [-0.07, 0.014, -0.07], [0.07, 0.2, 0.07]);
+    for (const x of [-0.072, 0.072])
+        for (const z of [-0.072, 0.072]) mesh.tube('pavilionTimber', [x, 0, z], [x, 0.215, z], 0.006, 4);
+};
+
+/** A bed as it was made this morning, riding low. */
+const drawBed = ({ mesh }: ChunkContext): void => {
+    mesh.roundedBox('mattressTicking', [-0.48, -0.16, -0.98], [0.48, 0.07, 0.98], 0.05);
+    mesh.roundedBox('linen', [-0.5, 0.03, -0.42], [0.5, 0.1, 0.99], 0.03);
+    mesh.roundedBox('linen', [-0.32, 0.07, -0.92], [0.32, 0.19, -0.55], 0.055);
+};
+
+/** Puts something afloat somewhere on open water. */
+type Float = (draw: () => void) => Vec2 | undefined;
+
+/** What a room is remembered by, over and above what drifts in all of them. */
+const scenes = {
+    /** Lanterns somebody has lit and let go. Nobody is there. */
+    lanterns: (context, random, water, float) => {
+        const lit = Array.from({ length: random.integer(...flotsamConfig.lanterns) }, () =>
+            float(() => drawLantern(context)),
+        ).flatMap((at) => (at ? [at] : []));
+        // One light to every few of them is all a room can spare.
+        for (const [x, z] of lit.filter((_, index) => index % 3 === 0))
+            context.addLight([x, water.surface + 0.45, z], {
+                color: 0xff9a4a,
+                candela: 2.6,
+                behavior: { kind: 'flicker' },
+            });
+    },
+    /** Every sheet of paper there was, all over the water. */
+    papers: (context, random, _, float) => {
+        for (let spill = random.integer(...flotsamConfig.spills); spill > 0; spill--)
+            float(() => drawPapers(context, random));
+    },
+    /** Duckweed from wall to wall, so that it could be a floor. */
+    carpet: (context, random, _, float) => {
+        for (let mat = random.integer(...flotsamConfig.carpet.count); mat > 0; mat--)
+            float(() => drawScum(context, random, 'duckweed'));
+    },
+    /** A bed in the middle of it all. */
+    bed: (context, random, water) => {
+        const position = claimFreeSpot(context, random, [1, 1], { clearance: 0.5, underOpenings: true });
+        if (position) afloat(context, position, water, random, () => drawBed(context));
+    },
+} as const satisfies Record<string, (context: ChunkContext, random: SeededRandom, water: Water, float: Float) => void>;
+
+type Scene = keyof typeof scenes;
+
+/** The scenes that suit each place, and how often; elsewhere the `usual` ones. */
+const usual: Partial<Record<Scene, number>> = { lanterns: 1, papers: 1, carpet: 1 };
+const scenesOf: Partial<Record<ZoneId, Partial<Record<Scene, number>>>> = {
+    hotel: { bed: 2.5, lanterns: 1, carpet: 1 },
+    flats: { bed: 1.5, papers: 1, carpet: 1 },
+    houses: { bed: 2, carpet: 1.5 },
+    office: { papers: 4, carpet: 0.6 },
+    school: { papers: 3, lanterns: 1, carpet: 0.6 },
+    cathedral: { lanterns: 4, carpet: 1 },
+    catacombs: { lanterns: 4 },
+    cave: { lanterns: 1 },
+    winterGarden: { carpet: 4, lanterns: 1 },
+    metro: { papers: 1.5, lanterns: 1 },
+    furnitureStore: { bed: 3, papers: 1 },
+};
+
 /** Sets adrift in a finished room what the sea carried into it. */
 export const setAdrift = (context: ChunkContext, water: Water, random: SeededRandom): void => {
-    const { small, scum, papers, large } = flotsamConfig;
+    const { small, scum, papers, large, scene } = flotsamConfig;
     const { zone } = context.info.record;
     if (water.surface >= large.deep && random.chance(large.odds)) {
         const { half, draw } = random.pick([...(larges.anywhere ?? []), ...(larges[zone] ?? [])]);
@@ -182,10 +259,12 @@ export const setAdrift = (context: ChunkContext, water: Water, random: SeededRan
         const position = claimFreeSpot(context, random, [reach, reach], { clearance: 0.5, underOpenings: true });
         if (position) afloat(context, position, water, random, () => draw(context, random));
     }
-    const float = (draw: () => void) => {
+    const float: Float = (draw) => {
         const position = openWater(context, water, random);
         if (position) afloat(context, position, water, random, draw);
+        return position;
     };
+    if (random.chance(scene)) scenes[random.weighted(scenesOf[zone] ?? usual)](context, random, water, float);
     for (let mat = random.integer(...scum); mat > 0; mat--) float(() => drawScum(context, random));
     if (random.chance(papers)) float(() => drawPapers(context, random));
     const things = [...anywhere, ...(ofPlace[zone] ?? []), ...(ofPlace[zone] ?? [])];

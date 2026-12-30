@@ -56,9 +56,11 @@ import { type Call, type SignKind, sensingConfig } from './design/sensing';
 import { isSkyway } from './design/skyLines';
 import { calls, dreadedMood, type SleepTrial, sleepingConfig } from './design/sleeping';
 import { strangenessAt } from './design/strangeness';
+import { sunkenSteps } from './design/sunkenDream';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
+import { waveFallConfig } from './design/waveFall';
 import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
@@ -140,7 +142,7 @@ import { recordOf, typedKeys } from './shared/objects';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
-import { toPlan } from './shared/vectors';
+import { plus, toPlan } from './shared/vectors';
 import { WorldClock } from './shared/WorldClock';
 import type { Beast, Lair } from './types/chunk';
 import type { Door } from './types/doors';
@@ -236,6 +238,7 @@ import {
 } from './world/statuePlaces';
 import { TakenByDark } from './world/TakenByDark';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
+import { WaveFalling } from './world/WaveFalling';
 import { WayAhead } from './world/WayAhead';
 import { WayCome } from './world/WayCome';
 import { isWellClear, type WayBody, WayFinder, type WayWish, wayPitch } from './world/WayFinder';
@@ -300,6 +303,8 @@ export type AppOptions = {
     weather?: WeatherState;
     /** Holds the great wave this near, from 0 to 1, to look at it. */
     wave?: number;
+    /** Holds the great wave so far along its coming in, from 0 where it hangs to 1 over the beach. */
+    falls?: number;
     /** Starts by the lip of the sea's abyss, under `?zone=sea`, to look into it. */
     abyss?: boolean;
     /** Has the great wave do this impossible thing off every shore, to look at it. */
@@ -445,6 +450,8 @@ export class App {
     private readonly lockSigns: LockSigns;
     /** The sea, seen and walked down into. */
     private readonly ocean: Ocean;
+    /** The great wave, where it comes in over the last shore. */
+    private readonly waveFalling: WaveFalling;
     /** What waits past the lip of the sea's abyss. */
     private readonly abyss = new Abyss({
         call: (far) => this.audio.fromTheAbyss?.call(this.abyssBearing, far),
@@ -732,6 +739,7 @@ export class App {
             this.renderer,
             this.cloudNoise,
         );
+        this.waveFalling = this.createWaveFalling();
         this.weatherSpells = new WeatherSpells(new SeededRandom(hash(options.seed, 'weather')), options.weather);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
@@ -1265,6 +1273,52 @@ export class App {
         streamer.ahead ??= beach && chunkAt(...beach.position, worldConfig.chunkSize);
     }
 
+    /** The great wave as this dream has it: gone over already, in one that began after it. */
+    private createWaveFalling(): WaveFalling {
+        const { save } = this.layout;
+        return new WaveFalling(!!(save.waveOver || save.sunken), {
+            // The dream is kept with the last that was seen of it.
+            breaks: () => this.leaveOff(),
+            take: () => this.takenByTheWave(),
+            pass: (seconds) => {
+                this.audio.fromTheAbyss?.carry(seconds);
+                save.waveOver = true;
+            },
+            gone: () => this.save(),
+        });
+    }
+
+    /** Has the great wave come in over whoever stands on the last shore, or go over whoever has got away from it. */
+    private standUnderTheWave(deltaSeconds: number): void {
+        const { ocean, waveFalling } = this;
+        const { x, z } = this.player.position;
+        const isAbout = this.input.locked && !this.architecting && !this.bedScene && !this.homecoming;
+        const { near, gaze } = waveFallConfig;
+        const hangs = ocean.tsunami.near >= near && ocean.surfOff !== undefined && !ocean.tsunami.isLostInFog;
+        const isDue = hangs && !!this.layout.waveBy(chunkAt(x, z, worldConfig.chunkSize)).comesIn;
+        if (isDue || waveFalling.isComing) this.audio.fromTheAbyss?.prepare();
+        waveFalling.update({
+            deltaSeconds: isAbout ? deltaSeconds : 0,
+            isDue,
+            isExposed: ocean.isExposed && !this.locks.isWorking,
+            isFaced: ocean.tsunami.facing > Math.cos(gaze),
+        });
+        ocean.tsunami.fall = this.options.falls ?? waveFalling.come;
+        ocean.tsunami.isOver = waveFalling.isOver;
+    }
+
+    /** The wave has the player: they are carried in the dark, and begin again in a dream it has been through. */
+    private takenByTheWave(): void {
+        const { carries } = waveFallConfig;
+        this.audio.fromTheAbyss?.carry(carries);
+        this.playScene(allDark(this.eyePose, carries), () => {
+            const seed = randomSeed();
+            const steps = sunkenSteps(Object.values(this.layout.save.chunks), new SeededRandom(seed));
+            if (!this.options.debugView && !this.previewing) storeSave(seed, { ...emptySave(), steps, sunken: true });
+            this.host.openWorld(seed, { kind: 'custom', steps });
+        });
+    }
+
     /** The jaws shut on the player: they are carried off through the water, and come round on the beach, facing the sea. */
     private takenByTheGreatThing(): void {
         const beach = this.beachAbove?.beach;
@@ -1656,7 +1710,7 @@ export class App {
             this.camera.layers.enable(standInLayer);
         }
         const { near, manner } = this.ocean.tsunami;
-        this.audio.farWave(this.ocean.dread, manner.sound);
+        this.audio.farWave(Math.max(this.ocean.dread, this.waveFalling.roar), manner.sound);
         // No sea is heard at home, nor from over the clouds.
         const hasSurf = !(this.zone in homeZones) && !isSkyway(this.zone);
         const [outX, outZ] = this.ocean.outward;
@@ -1818,7 +1872,8 @@ export class App {
 
         this.playScene(wakingUp(spawn.bed, spawn, !this.homecoming), (stood) => {
             this.standUp(stood);
-            if (!this.homecoming) this.sayHowToWalk();
+            // Nobody who has met the wave needs telling.
+            if (!this.homecoming && !this.layout.save.sunken) this.sayHowToWalk();
         });
     }
 
@@ -2338,6 +2393,7 @@ export class App {
         this.checkWayToShore(focus);
         this.passLocks(deltaSeconds, focus);
         this.lookIntoTheAbyss(deltaSeconds);
+        this.standUnderTheWave(deltaSeconds);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
         this.tidyTextures();
@@ -2393,9 +2449,10 @@ export class App {
         if (omen <= 0) return sky;
 
         const { shore } = tsunami.manner;
+        const light = shore.light * lerp(1, waveFallConfig.light, tsunami.fall);
         return {
             ...sky,
-            traits: underWave(sky.traits, omen, shore),
+            traits: underWave(sky.traits, omen, { ...shore, light }),
             birdsong: sky.birdsong * lerp(1, shore.birds, omen),
         };
     }
@@ -3106,7 +3163,7 @@ export class App {
         const { x, y, z } = this.player.position;
         const jolts = this.streamer.around([x, z]).flatMap((chunk) => chunk.jolts);
         const [across, up, along] = tremorAt(jolts, [x, y, z], this.seconds);
-        const shaken = this.abyss.shakes(this.seconds);
+        const shaken = plus(this.abyss.shakes(this.seconds), this.waveFalling.shakes(this.seconds));
         const lift = this.locks.lock.shudder * (Math.sin(this.seconds * 61) + Math.sin(this.seconds * 23.7)) * 0.0016;
         return [across + shaken[0] + lift * 0.6, up + shaken[1] + lift, along + shaken[2]];
     }
@@ -3325,8 +3382,8 @@ export class App {
         this.takeStatue(deltaSeconds, position, roofed);
         this.uneaseEffects = {
             ...this.uneaseEffects,
-            power: Math.min(this.uneaseEffects.power, this.abyss.power, this.sleepLamps),
-            dread: Math.max(this.uneaseEffects.dread, this.abyss.dread, this.sleepDread),
+            power: Math.min(this.uneaseEffects.power, this.abyss.power, this.waveFalling.power, this.sleepLamps),
+            dread: Math.max(this.uneaseEffects.dread, this.abyss.dread, this.waveFalling.dread, this.sleepDread),
         };
         this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);

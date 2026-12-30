@@ -10,8 +10,21 @@ This applies to the cards you begin from, pause on and finish at, whichever drea
 - What you look at becomes clear. The rest can wait.
 - Behind the card is the last thing you saw before you left. It comes back to you as the dream does. If you have not left anywhere yet, you will be shown some places. One of them is a wave.
 - You may blink. When you open your eyes it may be somewhere else.
-- The list of keys has gone from the first card. Press Esc in the middle of a dream and it is there. Somebody new will be told this once, on getting up.
+- The list of keys has gone from the first card. Press Esc in the middle of a dream and it is there. At the start of a new dream you will be told so, on getting up.
 - If you get all the way out, everything is perfectly sharp. That is how you can tell.
+
+## 30 December 2026, it was always going to
+
+This applies to dreams whose last shore you have not left yet.
+
+- The great wave never arrives. In a few of the darker dreams, it does.
+- It does not like to be watched. While you look at it, it hardly moves. We would walk backwards.
+- You may also run. You may also find a door on the bed of the sea, if you would rather be underneath.
+- If it goes over you and you are somewhere else, you will hear it. That is the last you will hear of it.
+- If it goes over you and you are not somewhere else, you will wake up in your bed. This does not mean what you think. It is a shorter dream than the last one, and you have been to most of it, but so has the sea.
+- The dream you were in is still where you left it. So is the wave.
+- Somebody has been putting lanterns on the water. We have asked, and it is nobody.
+- After a shore like that, the places that follow are places that were wet already. There are very few deserts.
 
 ## 30 December 2026, the floor plans
 

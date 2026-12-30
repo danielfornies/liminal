@@ -83,6 +83,10 @@ const drownedParameter = parameters.has('drowned')
 const waveParameter = parameters.has('wave')
     ? Math.min(1, Math.max(0, Number(parameters.get('wave')) || 0))
     : undefined;
+/** How far the great wave has come in over the shore, from 0 to 1, to look at it. */
+const fallsParameter = parameters.has('falls')
+    ? Math.min(1, Math.max(0, Number(parameters.get('falls')) || 0))
+    : undefined;
 /** Has the dream walk itself, photographing one room in so many: every one unless the URL says how many. */
 const playthroughParameter = parameters.has('playthrough')
     ? Math.max(1, Math.round(Number(parameters.get('playthrough'))) || 1)
@@ -155,6 +159,7 @@ export const openGame = (installOffer?: Event): void => {
                 uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),
             wave: waveParameter,
+            falls: fallsParameter,
             abyss: parameters.has('abyss'),
             wonder: waveWonders.find((wonder) => wonder === parameters.get('wonder')),
             hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),

@@ -21,7 +21,13 @@ const worldParameters = ['seed', 'preset', 'dream', 'world'] as const;
 /** A world as the card names it, saying how long it has been walked if it was walked before. */
 const worldOnCard = (seed: number, dream: Dream): WorldOnCard => {
     const save = loadSave(seed, dream);
-    return { seed, dream, walkedSeconds: save.player && (save.playSeconds ?? 0), left: save.left };
+    return {
+        seed,
+        dream,
+        walkedSeconds: save.player && (save.playSeconds ?? 0),
+        left: save.left,
+        ...(save.sunken ? { sunken: true as const } : {}),
+    };
 };
 
 /**
