@@ -7,9 +7,10 @@ import {
     waveManners,
     waveStance,
 } from '../../design/greatWave';
+import { waveFallConfig } from '../../design/waveFall';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { createTsunamiMaterial, createTsunamiState, waveAir, waveShape } from '../../materials/tsunamiMaterial';
-import { clamp, smoothstep } from '../../shared/math';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { typedEntries } from '../../shared/objects';
 import type { Vec2 } from '../../types/geometry';
 import { FarShip } from './FarShip';
@@ -36,6 +37,9 @@ export const tsunamiConfig = {
     turnedAway: 2.3,
     stops: { middle: 0.6, after: 4.5, slows: 5, resumes: 1.6 },
 } as const;
+
+/** The most of the way to the eye its foot runs out over. */
+const footShare = 0.72;
 
 /** The points across it, and up its face and over its crest. */
 const mesh = { across: 420, up: 38 } as const;
@@ -98,6 +102,13 @@ export class Tsunami {
     manner: WaveManner = waveManners.glassy;
     /** How fast its water climbs, from 0 where it stands still to 1. */
     moves = 1;
+    /** How far it has come in over the shore, from 0 where it hangs to 1 (`design/waveFall.ts`), and whether it has gone over for good. */
+    fall = 0;
+    isOver = false;
+    /** Whether the weather hides all of it, however near it is. */
+    isLostInFog = false;
+    /** How squarely the eye looks out to it: the cosine of how far round from it. */
+    facing = 0;
     private wonder?: WaveWonder;
     private readonly swimmer = new WaveSwimmer();
     /** Seconds it has been stared at without a break. */
@@ -157,6 +168,10 @@ export class Tsunami {
      * that bay has it.
      */
     update(deltaSeconds: number, camera: Camera, level: number, { span, manner, wonder, ship }: WaveAshore): void {
+        if (this.isOver) {
+            this.hide();
+            return;
+        }
         const [least, most] = span;
         const { unseen, after, turnedAway } = tsunamiConfig;
         const { comes, creeps } = greatWaveConfig;
@@ -167,7 +182,9 @@ export class Tsunami {
         camera.getWorldDirection(this.ahead);
         const [x, z] = this.way;
         const facing = (this.ahead.x * x + this.ahead.z * z) / (Math.hypot(this.ahead.x, this.ahead.z) || 1);
-        const isHidden = this.shared.u_weatherAir.value.w >= waveAir.hiddenIn;
+        this.facing = facing;
+        this.isLostInFog = this.shared.u_weatherAir.value.w >= waveAir.hiddenIn;
+        const isHidden = this.isLostInFog;
         const isUnseen = !isOut || isHidden || facing < Math.cos(turnedAway);
         walked.value = camera.position.z * x - camera.position.x * z;
         const { hasRisen } = this;
@@ -225,11 +242,17 @@ export class Tsunami {
         if (!stance) return;
 
         const { height, away, apron, leans, veiled, look } = this.state;
+        const { over } = waveFallConfig;
+        const { fall } = this;
+        // As it is seen, twice as near is as big a step from far off as from close by.
+        const comesTo = stance.away * (over.away / stance.away) ** fall;
+        const tall = stance.height * this.manner.tall;
         for (const [name, uniform] of typedEntries(look)) if (uniform) uniform.value = this.manner.look[name];
-        height.value = stance.height * this.manner.tall;
-        away.value = stance.away;
-        apron.value = stance.apron / this.manner.tall;
-        leans.value = stance.leans;
-        veiled.value.set(stance.veiled.crest, stance.veiled.foot);
+        height.value = tall;
+        away.value = comesTo;
+        // Its foot never reaches the eye, so it stands the steeper the nearer it is.
+        apron.value = Math.min(stance.apron / this.manner.tall, (comesTo * footShare) / (waveShape.runsOut * tall));
+        leans.value = lerp(stance.leans, over.leans, fall ** 2);
+        veiled.value.set(lerp(stance.veiled.crest, over.veiled, fall), lerp(stance.veiled.foot, over.veiled, fall));
     }
 }

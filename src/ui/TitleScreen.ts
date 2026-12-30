@@ -38,7 +38,13 @@ export type TitleScreenActions = {
 };
 
 /** A world as the card names it: its dream, and how long it was walked, or undefined if it is new. */
-export type WorldOnCard = { seed: number; dream: Dream; walkedSeconds?: number };
+export type WorldOnCard = {
+    seed: number;
+    dream: Dream;
+    walkedSeconds?: number;
+    /** Set where the great wave has been through it (`design/sunkenDream.ts`). */
+    sunken?: true;
+};
 
 /**
  * What the card shows: the choice of the world played last or a new one, what a new world will be, the
@@ -129,11 +135,12 @@ export const murmur = (line: HTMLElement, text: string): void => {
 };
 
 /** Which world the card is about: its dream, and whether it is new or taken up where it was left. */
-const worldLine = ({ dream, walkedSeconds }: WorldOnCard): string => {
-    if (walkedSeconds === undefined) return `${dreamName(dream)} · a new world`;
+const worldLine = ({ dream, walkedSeconds, sunken }: WorldOnCard): string => {
+    const name = sunken ? 'You have been here' : dreamName(dream);
+    if (walkedSeconds === undefined) return sunken ? `${name} · so has the sea` : `${name} · a new world`;
 
     const walked = walkedFor(walkedSeconds);
-    return `${dreamName(dream)} · where you left off${walked ? ` · ${walked} in` : ''}`;
+    return `${name} · where you left off${walked ? ` · ${walked} in` : ''}`;
 };
 
 /**

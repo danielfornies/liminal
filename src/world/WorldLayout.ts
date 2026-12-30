@@ -39,7 +39,7 @@ import { dipConfig, layoutDips, metroDips, swellOfDip } from '../design/dips';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
-import { comesIn, seaStandsAt, takesTheSea } from '../design/drowned';
+import { comesIn, seaStandsAt, soakedOdds, sunkenOdds, takesTheSea } from '../design/drowned';
 import {
     elevationConfig,
     groundConfig,
@@ -98,6 +98,7 @@ import {
     type JourneyEdition,
     type JourneyPlan,
     journeyConfig,
+    journeyEditionOf,
     journeyEditions,
     journeyPlan,
     keepsLevels,
@@ -161,6 +162,7 @@ import { layoutSwell, swellHeight, swellReach } from '../design/skySwells';
 import { runsOver } from '../design/soils';
 import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
+import { sunkenConfig } from '../design/sunkenDream';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
@@ -1628,21 +1630,20 @@ export class WorldLayout {
         if (cove !== undefined && isSettled) this.settleWayOut(cove);
         if (!plan || !place || isSettled) return false;
 
-        const ruled = plan.stretches[next.index].family;
+        const isSoaked = this.isPastTheWave(next.border);
+        const odds = familyOddsAt(this.seed, next.index);
+        const kept = isSoaked ? soakedOdds(odds, journeyEditionOf(this.seed)) : odds;
+        const own = plan.stretches[next.index].family;
+        const stream = new SeededRandom(hash(this.seed, 'soaked family', next.index));
+        const ruled = isSoaked && Object.values(kept).some((weight) => weight > 0) ? stream.weighted(kept) : own;
         const choice =
             next.border - ahead < from
                 ? { family: ruled }
-                : dreamtStretch(
-                      this.seed,
-                      next.index,
-                      familyOddsAt(this.seed, next.index),
-                      ruled,
-                      leaningOf(this.save.dreamer ?? freshDreamer()),
-                  );
+                : dreamtStretch(this.seed, next.index, kept, ruled, leaningOf(this.save.dreamer ?? freshDreamer()));
         this.save.stretches = [...(this.save.stretches ?? []), choice];
         useDreamtStretches(this.seed, this.save.stretches);
         this.dirty = true;
-        if (choice.family === ruled && !choice.themes) return false;
+        if (choice.family === own && !choice.themes) return false;
 
         this.layAhead(here, next.border);
         return true;
@@ -2131,6 +2132,9 @@ export class WorldLayout {
     private infoOf(coordinates: ChunkCoordinates): ChunkInfo {
         const record = this.chunk(coordinates);
         const archetype: Archetype = archetypes[record.archetype];
+        // What the sea has been through everywhere has had longest to turn.
+        const overgrowth =
+            this.overrides.overgrowth ?? (this.save.sunken && record.drowned ? sunkenConfig.overgrowth : undefined);
         return {
             coordinates,
             record,
@@ -2159,7 +2163,7 @@ export class WorldLayout {
                 : {}),
             ...(record.archetype === 'house' && this.isBackAtNight ? { returned: true as const } : {}),
             ...this.hallwayInfo(coordinates),
-            ...(this.overrides.overgrowth === undefined ? {} : { overgrowth: this.overrides.overgrowth }),
+            ...(overgrowth === undefined ? {} : { overgrowth }),
         };
     }
 
@@ -2733,12 +2737,26 @@ export class WorldLayout {
         const answer = this.waveAnswerBy(chunk);
         const manner = answer ? waveAnswerConfig.manners[answer] : waveMannerOf[this.bayMoodBy(chunk)];
         const ship = answer ? waveAnswerConfig.ships[answer] : 'out';
-        if (!coast || !journey?.bays) return { span: [0, 1], manner, ship };
+        // A preview of the sea alone is its own last shore.
+        if (!coast || !journey?.bays)
+            return {
+                span: [0, 1],
+                manner,
+                ship,
+                ...(comesIn(this.bayMoodBy(chunk)) ? { comesIn: true as const } : {}),
+            };
 
         const bay = coast.bayOf(chunk);
         const isLast = bay === journey.bays.bays.length - 1;
         const span = waveSpan(journey.bays, bay, (isLast ? answer : this.walkedAs()) === 'fled');
-        return { span, manner, ship, wonder: waveWonder(this.seed, journey.bays, bay) };
+        const isComing = isLast && comesIn(this.bayMoodBy(chunk)) && !this.save.sunken && !this.plan;
+        return {
+            span,
+            manner,
+            ship,
+            wonder: waveWonder(this.seed, journey.bays, bay),
+            ...(isComing ? { comesIn: true as const } : {}),
+        };
     }
 
     /** Whether the walk comes by the sea anywhere. */
@@ -3167,12 +3185,22 @@ export class WorldLayout {
         return { ...dry, drowned };
     }
 
+    /** Whether the walk is past the last shore from `along` on, as good as, and the great wave comes in there. */
+    private isPastTheWave(along: number): boolean {
+        const { bays = [] } = this.journey?.bays ?? {};
+        const last = bays.length - 1;
+        const mood = this.save.bayMoods?.[last];
+        return last >= 0 && along >= bays[last].from && !!mood && comesIn(mood) && !this.save.sunken;
+    }
+
     /** How high the sea stands over the floors where a chunk lies along the walk, where it has come in at all. */
     private seaStandsIn(chunk: ChunkCoordinates): number | undefined {
         const { journey, save } = this;
         const { bays = [] } = journey?.bays ?? {};
         const along = journey && placeOf(journey, chunk)?.along;
         if (!journey || along === undefined) return undefined;
+
+        if (save.sunken) return seaStandsAt(Math.max(0, along), journey.length);
 
         const last = bays.length - 1;
         const mood = save.bayMoods?.[last];
@@ -3903,7 +3931,8 @@ export class WorldLayout {
         const plan = this.journey;
         const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
         const ruledWing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
-        const odds = this.archetypeOdds(coordinates, zone, elevation, { mood: ruledWing, deadEnd });
+        const ownOdds = this.archetypeOdds(coordinates, zone, elevation, { mood: ruledWing, deadEnd });
+        const odds = this.save.sunken ? sunkenOdds(zone, ownOdds) : ownOdds;
         const rarest = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
         const wondrous = deadEnd && !!plan && endsInWonder(plan.edition);
         const roomOdds = wondrous ? wondrousOdds(zone, rarest) : rarest;

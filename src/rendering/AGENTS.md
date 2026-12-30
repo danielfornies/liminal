@@ -624,6 +624,8 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   only while the player looks away or the sea is out of sight, and by less than they could swear to while they watch.
   It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
+- **In a creepy dream it comes in** (`fall`, from `design/waveFall.ts`): it stands nearer and steeper, its crest out over the beach, with
+  only so much of the air before it as there is way left (`whole` in `waveAir`). It is the one thing that may be seen to come.
 - **It is always coming.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
   `materials/tsunamiMaterial.ts`), and swells swallowed at its foot climb with it and lift the crest as they arrive. The crest
   gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.
