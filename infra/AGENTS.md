@@ -53,10 +53,9 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   interface (`main`) keep their names. **No other part may import `src/App.ts`, `src/ui/`, `src/audio/` or
   `src/player/` for its code**, or the interface joins the circle and the worker loads it too.
 - **The texture and music workers stay whole**, apart from three.js: they share little with the page, and start sooner so.
-- **The signature needs nothing but `index.html`.** `neonSignature` in `vite.config.ts` writes its four letters
-  into the page, and the build puts `src/ui/neon.css` and the pointer inside it, about 11 kB in all and 3 kB
-  compressed. `src/boot.ts` holds it up while the game downloads. Keep both free of anything that has to be
-  fetched first.
+- **The signature needs nothing but `index.html`.** The build puts its typeface, cut down to its four
+  letters, and the pointer inside the page, since both are under Vite's 4 kB. `src/boot.ts` holds it up while the
+  game downloads. Keep both free of anything that has to be fetched first.
 - **The game installs as an app without a service worker.** `public/manifest.webmanifest` and its icons are all a browser
   asks for. A service worker could go on serving an old build after a deploy, and the game is too large to keep whole
   for playing offline.
