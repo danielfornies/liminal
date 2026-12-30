@@ -623,13 +623,16 @@ const warehouse: Archetype = {
  * The bed department: ranks of beds, every one made up exactly as the last and all facing one way, and a single lamp
  * lit over one of them.
  */
+/** How many times over a bed weighs in its room when drawn at the finest detail, its cushions being grids. */
+const bedHeavier = 1.75;
+
 const bedDepartment: Archetype = {
     zone: 'furnitureStore',
     label: 'Bed department',
     weight: 1.3,
     build: (context) => {
         context.standAlone();
-        const { size, random } = context;
+        const { size, random, mesh } = context;
         const frame = axisFrame(preferredAxis(context));
         const cover = random.pick(['quilt', 'linen', 'sofaOat', 'damask', 'fabric', 'sofaGrey'] as const);
         const alike = twinsIn(context);
@@ -640,7 +643,7 @@ const bedDepartment: Archetype = {
                 const bed: PropPlacement = { position, turns: frame.facingAlong(1), decay: 'whole' };
                 if (!context.placement.claim(footprintOf(bed, [1.7, 2.25]))) continue;
 
-                alike(() => addBed(context, bed, cover));
+                alike(() => mesh.withoutRefinement(() => addBed(context, bed, cover), 1, bedHeavier));
                 beds.push(position);
             }
         if (beds.length)
