@@ -37,6 +37,8 @@ the save, physics, doors and unease.
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `courts.ts` | Which kind of court stands in the middle of which building |
 | `fronts.ts` | What each building is from the open place it stands in: its front, how high its wall is, and what of. The rock a deep place opens out of |
+| `circulation.ts` | The plan each built place's ways make from room to room: doors in line, a spine, one winding path, a trunk and its branches |
+| `roomShapes.ts` | What shape the halls of each built place are cut to |
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
 | `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
@@ -1323,6 +1325,41 @@ rooms, its mood and how its walls are worked.
   already visited in it.
 - **The golden spires are another place.** They are white and gold with a light from nowhere, and climb. A basilica is what people
   built: gold laid stone by stone on marble in every colour, daylight from its windows, all on one floor.
+
+## The plan of each place
+
+**No two built places are walked alike** (`circulation.ts`), in worlds planned by edition 40 or later. Seen from above, each has a
+plan of its own, and the plan decides the edges between two of its rooms that lie level:
+
+| Plan | Where | What it is |
+| --- | --- | --- |
+| `roundTheHeart` | baths | Rooms round one great room at the heart of the wing, open to it |
+| `pilgrimage` | golden spires | One way that goes once about the heart, and comes into it only at the last room |
+| `roundTheCore` | offices | A ring of open floor round a core with one door |
+| `spine` | back-of-house, school | One long straight way in three, its rooms off either side by a door |
+| `enfilade` | palace | Doors in line from room to room, and few ways to the next row |
+| `vistas` | gallery | Every way wide and at the middle of its wall, so one sees through on all four sides |
+| `meander` | furniture store, arcade, night pools, sauna | One path that winds past everything, with a few doors that cut through |
+| `trunkAndBranches` | sewers | A trunk every four lines, and branches that run down to it and seldom join |
+| `greatHalls` | concrete halls, clubs | Halls of four rooms or two, laid like bricks |
+| `decks` | car park, works | Long floors open from end to end, a wall between one and the next |
+| `range` | glasshouses | One middle path from house to house that never turns |
+| `procession` | amber halls | Ways that narrow from room to room to a small door, and begin again |
+| `nave` | cathedral | One hall from end to end, with chapels off it |
+| `warren` | catacombs | Many small doors, none opposite another |
+| `sieve` | tiled dream | Hardly a whole wall |
+
+- **A plan never walls anybody in.** Walls across the way on are still halved, and pockets still opened. Keep a new plan's rooms
+  joined, and unlike every other plan: `tests/circulation.test.ts` compares them all.
+- **A stair keeps its freedom**: where two floors differ, the edge goes by the zone's own odds and places.
+- A plan runs on from wing to wing only with `runsOn`. The rest, such as the metro, the streets and the caves, have ways of their own.
+
+**Nor are their halls one shape** (`roomShapes.ts`, built by `construction/elements/roomShape.ts`). Every hall is laid on the same
+square, and each place cuts it down in its own way: the baths to rounds and exedrae, the sewers to tanks, the amber halls to
+setbacks, the palace to octagons, the catacombs to what the picks left.
+
+- Only halls whose record is `shaped` are cut, so no room visited before is, nor any of the curated world's.
+- A new indoor zone needs an entry, unless it is cut from rock or laid out by plans of its own.
 
 ## Quarters
 

@@ -331,6 +331,11 @@ timber skirting with a picture rail and cornice at home, a low skirting in offic
 the gallery and the club, a rubber base in schools, a kerb in car parks and arcades. Caves, the underworld,
 catacombs and every outdoor zone have none.
 
+**A hall is taken out of its square first** (`elements/roomShape.ts`), as `design/roomShapes.ts` asks: masses of its own wall stand in its
+corners and along its sides, floor to ceiling. It happens after the recipe and before the wall orders, only on free floor, and
+leaves 1.1 m of walk before each mass, so a recipe need not think of it. A room divided by walls of its own, one that works its
+own walls and a flooded one have none.
+
 A zone's `form.order` works its walls in an architectural order (`elements/wallOrders.ts`):
 
 - **Mouldings** run round every room indoors (`elements/mouldings.ts`): skirtings, dado and picture rails,

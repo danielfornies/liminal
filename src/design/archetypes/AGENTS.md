@@ -25,9 +25,9 @@ world. Where another zone has the name, start with the zone: `spaColonnade`, `br
 `src/design/tests/archetypes.test.ts` checks it.
 
 The registry (`index.ts`) spreads each file's `…Archetypes` object into `archetypes`. It wraps every
-recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall raises
-its zone's order along its walls, and the room is dressed, has things left on its furniture and, on open
-land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
+recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall is cut to its
+zone's shape (`construction/elements/roomShape.ts`) and raises its zone's order along its walls, and the room is dressed, has things left on its furniture and, on open
+land, grows its grass and moss. A recipe never calls `shapeRoom`, `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
 `coverGround` itself. A hall of statues found turned gets its crowd instead of the dressing and what follows it
 (`src/design/AGENTS.md` § Statues turned away).
 **A new room of an old zone is spread last.** A room's stairs follow its place among its zone's rooms, so one put in
