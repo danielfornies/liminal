@@ -30,6 +30,7 @@ const reach = {
     cliff: 0.12,
     mire: 1.1,
     slagbank: 1.1,
+    terraceRail: 0.3,
 } as const satisfies Record<LandBorder, number>;
 
 /** The stretches of the edge at `side` that stand, round its opening. */
@@ -193,6 +194,61 @@ const drawRailings = (context: ChunkContext, side: Side, [from, to]: Vec2): void
     }
 };
 
+/** A terrace's railing between its posts: how high its kerb and its rails stand, how long a bay is, and how thick a post. */
+const terraceRail = { kerb: 0.18, foot: 0.3, frieze: 0.92, top: 1.08, bay: 4, post: 0.26, high: 1.24 } as const;
+
+/**
+ * The end of a terrace from `from` to `to` along `side`: a railing of grey iron on a plastered kerb, a zigzag running along
+ * under its top rail, between square white posts. Whoever leans on it sees the next terrace down, or the sea.
+ */
+const drawTerraceRail = (context: ChunkContext, side: Side, [from, to]: Vec2): void => {
+    const { bay, post, high } = terraceRail;
+    const bays = Math.max(1, Math.round((to - from) / bay));
+    const width = (to - from) / bays;
+    const at = (along: number, up: number): Vec3 => {
+        const [x, , z] = wallFacePoint(side, along, 0, 0.06);
+        return [x, context.groundHeight([x, z]) + up, z];
+    };
+    for (let index = 0; index < bays; index++) {
+        const start = from + index * width;
+        drawZigzagRail(context, at, [start + post / 2, start + width - post / 2]);
+        for (const along of index + 1 === bays ? [start, to] : [start]) {
+            const [x, y, z] = at(Math.min(to - post / 2, Math.max(from + post / 2, along)), 0);
+            const half = post / 2;
+            context.mesh.box('conventWhite', [x - half, y - 0.4, z - half], [x + half, y + high, z + half], ['bottom']);
+        }
+    }
+};
+
+/**
+ * A stretch of the convent's railing between two posts, `at` giving a point so far along it and so high over the ground there:
+ * a kerb, close upright bars, and between the two top rails a zigzag that comes down on every second bar.
+ */
+export const drawZigzagRail = (
+    { mesh }: ChunkContext,
+    at: (along: number, up: number) => Vec3,
+    [from, to]: Vec2,
+): void => {
+    const { kerb, foot, frieze, top } = terraceRail;
+    const bars = Math.max(2, Math.round((to - from) / 0.28) * 2);
+    const along = (bar: number) => from + ((to - from) * bar) / bars;
+    // The kerb, in two so that it keeps to the ground.
+    const middle = (from + to) / 2;
+    for (const [start, end] of [
+        [from, middle],
+        [middle, to],
+    ])
+        mesh.tube('conventPlaster', at(start, kerb - 0.12), at(end, kerb - 0.12), 0.13, 4);
+    for (const height of [foot, frieze, top])
+        mesh.tube('terraceIron', at(from, height), at(to, height), height === top ? 0.026 : 0.015, 5);
+    for (let bar = 0; bar <= bars; bar++)
+        mesh.tube('terraceIron', at(along(bar), foot), at(along(bar), frieze), 0.009, 3);
+    for (let bar = 0; bar < bars; bar++) {
+        const [start, end] = bar % 2 ? [frieze, top] : [top, frieze];
+        mesh.tube('terraceIron', at(along(bar), start), at(along(bar + 1), end), 0.01, 3);
+    }
+};
+
 /** How high a drawn bank of mud stands at a point of the world. */
 const bankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2): number => {
     const { coordinates } = context.info;
@@ -340,6 +396,7 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
             if (border === 'hedgebank') drawHedgeBank(context, side, [from, to]);
             else if (border === 'flowerbank') drawFlowerBank(context, side, [from, to]);
             else if (border === 'railings') drawRailings(context, side, [from, to]);
+            else if (border === 'terraceRail') drawTerraceRail(context, side, [from, to]);
             else if (border === 'mire') buildMireBank(context, side, [from, to]);
             else {
                 const isLengthwise = side === 'n' || side === 's';
@@ -442,6 +499,7 @@ export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
             band('cornStand', cornStandSolid, cornStandSize[1] - 0.01);
         } else if (border === 'flowerbank') bank('heavenLawn', 1);
         else if (border === 'railings') band('graveStone', -0.3, railing.wall);
+        else if (border === 'terraceRail') band('conventWhite', -0.3, 0.2);
         else if (border === 'mire') bank('swampMud', 1.5);
         else bank('clippedHedge', 1.2);
     }

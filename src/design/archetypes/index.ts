@@ -55,9 +55,11 @@ import { cemeteryArchetypes } from './cemetery';
 import { chairWhirlArchetypes } from './chairWhirl';
 import { chessHallArchetypes } from './chessHall';
 import { clawPitArchetypes } from './clawPit';
+import { cliffTerraceArchetypes } from './cliffTerraces';
 import { cloudLighthouseArchetypes } from './cloudLighthouse';
 import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
+import { conventCourtArchetypes, conventRoomArchetypes } from './conventRooms';
 import { cornAirlinerArchetypes } from './cornAirliner';
 import { cornfieldArchetypes } from './cornfield';
 import { courtArchetypes } from './courts';
@@ -175,12 +177,13 @@ import { schoolSetArchetypes } from './schoolSets';
 import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { seaBedArchetypes } from './seaBed';
-import { seaCliffArchetypes } from './seaCliff';
+import { cliffColonnadeArchetypes, seaCliffArchetypes } from './seaCliff';
 import { seaDeepArchetypes } from './seaDeep';
 import { seafrontArchetypes } from './seafrontRooms';
 import { seaLockArchetypes } from './seaLocks';
 import { seaRoomArchetypes } from './seaRooms';
 import { seaSpurArchetypes } from './seaSpur';
+import { seaWindingArchetypes } from './seaWinding';
 import { serviceArchetypes } from './service';
 import { serviceStepArchetypes } from './serviceSteps';
 import { sewerArchetypes } from './sewer';
@@ -486,6 +489,11 @@ export const archetypes = dressed({
     ...metroArchetypes,
     ...metroRoomArchetypes,
     ...liftArchetypes,
+    ...cliffTerraceArchetypes,
+    ...conventCourtArchetypes,
+    ...conventRoomArchetypes,
+    ...cliffColonnadeArchetypes,
+    ...seaWindingArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

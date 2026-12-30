@@ -11,6 +11,20 @@ This applies to places you have not seen yet, in dreams begun since the floor pl
 - The indoor fair is a wheel. The ride is in the middle. You will find that you are too.
 - In some of the hotel's flats the dining table stood between the front door and the bedroom. Somebody has moved it. They have not moved the suitcase.
 
+## 30 December 2026, a room with a view
+
+This applies to dreams you begin from now on. The rooms indoors may turn up in the one you are in.
+
+- There is a convent on a cliff over the sea. It has been a hotel for some time. The friars were not told, and have kept their benches out.
+- It is noon there. You may sit under the white columns, among the lemons, and look at the water. Every other bench is taken by nobody.
+- It is built against the cliff, and most of it is looking down. There are white houses in the rock, with their shutters open. Their doors are for the other side.
+- The second time you see the sea it will be from a long way above it. There is a path. It goes down the face of the cliff and back on itself, and there is a bench each time it changes its mind.
+- The path does not reach the water. We think it did. You can come up a different way from the way you went down.
+- One cloister still has its roof, and a Christmas tree. The other has only its arches, and somebody has put sofas in it.
+- Inside, everything opens onto everything else: a hall of lanterns, baths under the vaults, a church with the flowers already changed. You can go in at a hotel and come out at a grave.
+- One corridor of any hotel may now be theirs. It is whitewashed, and the lamps are all on one side. The cushions are red. The doors are locked, as doors are.
+- It has a dream of its own, *Vespers*. Nobody has heard the bell.
+
 ## 30 December 2026, before you are properly awake
 
 This applies to the cards you begin from, pause on and finish at, whichever dream you are in.

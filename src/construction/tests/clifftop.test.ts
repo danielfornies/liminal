@@ -1,4 +1,5 @@
-import { coastConfig, guardOut } from '../../design/coastLand';
+import { coastConfig, guardOut, pastBrink } from '../../design/coastLand';
+import { legAcross, windingWay } from '../../design/windingWay';
 import { type ChunkCoordinates, sides } from '../../types/world';
 import { neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
@@ -22,8 +23,12 @@ const clifftopOf = (seed: number, bay: number) => {
             if (!layout.isSea(beside) || layout.edgesOf({ x, z })[side].shape.kind === 'wall') continue;
 
             ways++;
-            for (const each of [beside, ...sides.map((next) => neighborOf(beside, next))])
-                if (layout.isSea(each) && ['seaCliff', 'seaBank'].includes(layout.chunk(each).archetype))
+            const next = [beside, ...sides.map((way) => neighborOf(beside, way))];
+            for (const each of next.flatMap((chunk) => [chunk, ...sides.map((way) => neighborOf(chunk, way))]))
+                if (
+                    layout.isSea(each) &&
+                    ['seaCliff', 'seaBank', 'windingCliff'].includes(layout.chunk(each).archetype)
+                )
                     rooms.set(`${each.x},${each.z}`, each);
         }
     }
@@ -43,20 +48,31 @@ const bedsOff = (layout: WorldLayout, rooms: readonly ChunkCoordinates[]): Chunk
         .filter((bed) => layout.isSea(bed));
 };
 
+/** How far out nobody gets, and up to where the land is as it stands on top, by how it ends there. */
+const limits = {
+    bank: { brink: guardOut('bank'), guard: guardOut('bank') },
+    winding: { brink: -pastBrink(0), guard: legAcross(windingWay.legs - 1)[1] - 0.12 - pastBrink(0) },
+};
+
 describe('the first two bays of a drift', () => {
     const bays = [
         { bay: 0, kind: 'glimpsed', end: 'bank' },
-        { bay: 1, kind: 'clifftop', end: 'cliff' },
+        { bay: 1, kind: 'winding', end: 'winding' },
     ] as const;
     test.each([2, 5].flatMap((seed) => bays.map((each) => ({ seed, ...each }))))(
-        'seed $seed: the $kind one is walked out to on top of its cliffs, and never got down to, nor come up under',
+        'seed $seed: the $kind one is walked out to on top of its cliffs, and never got down to the water from, nor come up under',
         ({ seed, bay, kind, end }) => {
             const { layout, kind: laid, ways, rooms } = clifftopOf(seed, bay);
             expect(laid).toBe(kind);
             expect(ways).toBeGreaterThan(2);
             expect(bedsOff(layout, rooms).map((bed) => layout.chunk(bed).archetype)).not.toContain('seaHatch');
             let railed = 0;
-            for (const chunk of rooms.slice(0, 6)) {
+            const { brink, guard } = limits[end];
+            const off = (chunk: ChunkCoordinates) => {
+                const middle: [number, number] = [(chunk.x + 0.5) * 16, (chunk.z + 0.5) * 16];
+                return Math.abs(layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0).out - guard);
+            };
+            for (const chunk of rooms.sort((a, b) => off(a) - off(b)).slice(0, 6)) {
                 const context = build(layout.commitInfo(chunk));
                 const graph = walkGraph(context);
                 const level = layout.seaLevelNear(chunk) ?? 0;
@@ -65,21 +81,22 @@ describe('the first two bays of a drift', () => {
                     const [x, z] = [(i + 0.5) * cellMeters, (j + 0.5) * cellMeters];
                     return layout.seaAt([x + chunk.x * context.size, z + chunk.z * context.size], level).out;
                 });
+                // On the path as well as on top: whoever is on any leg of it gets no further either.
                 const top = outs.flatMap((out, index): [number, number][] =>
-                    out < guardOut(end) - 0.8 ? [[index, graph.grounds[index]]] : [],
+                    out < guard - 0.8 ? [[index, graph.grounds[index]]] : [],
                 );
                 const reached = flood(graph, top);
                 const where = `seed ${seed} at ${chunk.x},${chunk.z}`;
                 for (const [index, out] of outs.entries()) {
-                    if (Math.abs(out - guardOut(end)) < 0.2) railed++;
-                    if (out < guardOut(end) + 0.6) continue;
+                    if (Math.abs(out - guard) < 0.2) railed++;
+                    if (out < guard + 0.6) continue;
 
                     expect(
                         graph.surfaces[index].some((surface) => reached.has(surface)),
                         where,
                     ).toBe(false);
                 }
-                for (const [index] of top)
+                for (const [index] of top.filter(([index]) => outs[index] < brink - 0.8))
                     expect(graph.grounds[index] - level, where).toBeGreaterThan(coastConfig.cliff.least - 3);
             }
             expect(railed).toBeGreaterThan(20);

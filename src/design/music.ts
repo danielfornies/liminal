@@ -130,6 +130,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     downs: { brightness: 0.95, depth: 0.25, motion: 0.45, intensity: 0.35, texture: 0.3 },
     cornfield: { brightness: 0.55, depth: 0.55, motion: 0.3, intensity: 0.5, texture: 0.65 },
     courtyard: { brightness: 0.55, depth: 0.5, motion: 0.2, intensity: 0.2, texture: 0.4 },
+    cliffTerraces: { brightness: 0.8, depth: 0.45, motion: 0.2, intensity: 0.3, texture: 0.4 },
     backyards: { brightness: 0.45, depth: 0.5, motion: 0.2, intensity: 0.3, texture: 0.55 },
     desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
     forest: { brightness: 0.2, depth: 0.75, motion: 0.25, intensity: 0.55, texture: 0.75 },
@@ -427,7 +428,17 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'solitary', 'dreamy'],
     },
     'the-breeze-above-the-horizon': {
-        zones: ['sea', 'field', 'cornfield', 'backyards', 'desert', 'canyon', 'winter', 'japaneseGarden'],
+        zones: [
+            'sea',
+            'cliffTerraces',
+            'field',
+            'cornfield',
+            'backyards',
+            'desert',
+            'canyon',
+            'winter',
+            'japaneseGarden',
+        ],
         moods: ['hopeful', 'serene', 'solitary'],
     },
     'the-end-of-summer': {

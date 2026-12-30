@@ -120,6 +120,13 @@ export const worldPresets = {
         start: 'grand',
         families: { grand: 1, baths: 1 },
     },
+    /** The convent on the cliff: its terraces over the sea, the hotel and the baths kept in it now, and the church and graves it was built for. */
+    vespers: {
+        name: 'Vespers',
+        start: 'grand',
+        families: { grand: 1.4, baths: 1, sacred: 1 },
+        themes: { cliffTerraces: 2.6, arcade: 0, amberHalls: 0.4, nightPools: 0.5, sauna: 0.5, poolrooms: 0.4 },
+    },
     /** The city after the last train: streets and alleys, then the megablocks in the rain and the sewers under them. */
     lastTrain: {
         name: 'Last Train',

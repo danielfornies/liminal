@@ -86,6 +86,10 @@ const lamps = {
         pendant: { fitting: 'lantern', frame: 'metalDark' },
         bulb: { fitting: 'lantern', frame: 'metalDark' },
     },
+    cliffTerraces: {
+        pendant: { fitting: 'enamel', frame: 'metalDark' },
+        bulb: { fitting: 'enamel', frame: 'metalDark' },
+    },
     backyards: {
         pendant: { fitting: 'lantern', frame: 'metalDark' },
         bulb: { fitting: 'lantern', frame: 'metalDark' },

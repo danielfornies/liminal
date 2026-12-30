@@ -9,7 +9,8 @@ import type { LandsEnd } from './coastLand';
  * a bay has a `shoulder`, it cuts into the band until no more than that lies between the band's middle and the shore.
  * The headlands hold the sea `bayConfig.reach` off the band, or `reach` where a lie has one of its own.
  * One that `unveils` the sea comes to it little by little (`BayKind`), and its first bays may have lengths and gaps of
- * their own (`firsts`). One that also `encloses` it shuts some of the shores that can be walked, by headlands and rock.
+ * their own (`firsts`). One that also `encloses` it shuts some of the shores that can be walked, by headlands and rock,
+ * and one that `winds` has a path down some of its cliffs in place of a drop, or of an open beach.
  */
 type BayLie = {
     from: Vec2;
@@ -19,7 +20,7 @@ type BayLie = {
     over: number;
     shoulder?: number;
     reach?: number;
-    unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[]; encloses?: true };
+    unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[]; encloses?: true; winds?: true };
 };
 
 /**
@@ -94,6 +95,35 @@ export const bayConfig = {
             reach: 2.5,
             unveils: { firsts: [], encloses: true },
         },
+        /** As the enclosed ones, with paths that wind down some of the cliffs. */
+        driftWinding: {
+            from: [7, 11],
+            length: [17, 25],
+            gap: [15, 25],
+            before: 8,
+            over: 3.2,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: {
+                firsts: [
+                    { length: [10, 12], gap: [8, 11] },
+                    { length: [13, 17], gap: [10, 14] },
+                    { length: [9, 11], gap: [13, 20] },
+                ],
+                encloses: true,
+                winds: true,
+            },
+        },
+        customWinding: {
+            from: [2, 3.5],
+            length: [9, 14],
+            gap: [6, 10],
+            before: 2,
+            over: 1.8,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: { firsts: [], encloses: true, winds: true },
+        },
     } satisfies Record<string, BayLie>,
     /** How many bays a walk that unveils the sea has at the least for the first, then the first two, to be out of reach. */
     withheld: [3, 4],
@@ -117,14 +147,16 @@ export type Bay = { from: number; to: number };
  * - a `clifftop`, the whole of it seen from above, the beach at its foot out of reach;
  * - a `cove`, a short beach shut in between headlands, with one way down to it, which is the way back up;
  * - `cutOff`, a beach with ways down to it all along, and a spur of rock across it, to be passed inland or along the bed;
- * - `open`, the same with nothing across it.
+ * - `open`, the same with nothing across it;
+ * - `winding`, a high cliff right over the water, with a path that winds down its face and ends before it is down.
  */
-export type BayKind = 'glimpsed' | 'clifftop' | 'cove' | 'cutOff' | 'open';
+export type BayKind = 'glimpsed' | 'clifftop' | 'winding' | 'cove' | 'cutOff' | 'open';
 
 /** How the land meets the sea in each kind of bay. */
 export const landsEndOf = {
     glimpsed: 'bank',
     clifftop: 'cliff',
+    winding: 'winding',
     cove: 'beach',
     cutOff: 'beach',
     open: 'beach',
@@ -160,7 +192,14 @@ const kindsOf = (seed: number, count: number, { unveils }: BayLie): BayKind[] =>
         const first = hashUnit(seed, 'coast', 'cut off') < 0.5 ? 1 : 2;
         for (let bay = first; bay < walked.length - 1; bay += 2) walked[bay] = 'cutOff';
     }
-    return [...withheld, ...walked];
+    if (!unveils?.winds) return [...withheld, ...walked];
+
+    // The second view of the sea is from the path, and there is one more such cliff among the open shores past the cove.
+    const another = walked.findIndex((kind, bay) => kind === 'open' && bay > 1 && bay < walked.length - 1);
+    return [
+        ...withheld.map((kind) => (kind === 'clifftop' ? 'winding' : kind)),
+        ...walked.map((kind, bay) => (bay === another ? 'winding' : kind)),
+    ];
 };
 
 /** The bays of a walk `length` long. */

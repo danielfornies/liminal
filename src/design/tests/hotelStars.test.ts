@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChunkCoordinates } from '../../types/world';
+import { isInConvent } from '../convent';
 import { finishOf } from '../finishes';
 import { hotelStarConfig, hotelStars, starsOfFinish, wingStars } from '../hotelStars';
 import { sameWing, wingMood } from '../moods';
@@ -24,7 +25,8 @@ describe('hotel stars', () => {
             const stars = wingStars(11, chunk);
             expect(starsOfFinish(finishOf(11, chunk, 'hotel'))).toBe(stars);
             const beside = { x: chunk.x + 1, z: chunk.z };
-            if (sameWing(11, chunk, beside)) expect(wingStars(11, beside)).toBe(stars);
+            const isOneHouse = isInConvent(11, chunk, 'hotel') === isInConvent(11, beside, 'hotel');
+            if (isOneHouse && sameWing(11, chunk, beside)) expect(wingStars(11, beside)).toBe(stars);
         }
     });
 

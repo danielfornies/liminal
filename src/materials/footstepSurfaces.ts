@@ -169,6 +169,7 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     amberCeiling: 'concrete',
     megaStone: 'concrete',
     canyonRock: 'concrete',
+    cragPale: 'concrete',
     canyonRockPale: 'concrete',
     caveRock: 'concrete',
     caveRockWet: 'concrete',

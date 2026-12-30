@@ -7,6 +7,7 @@ import { type Clifftop, clifftops, isBanked, spurRock } from './clifftops';
 import { roadCut } from './coastRoads';
 import { bedLift, type ShoreShares, sharesOf } from './seaFloors';
 import type { ShoreStyle } from './shores';
+import { isOnWay, windingDown, windingFace, windingWay } from './windingWay';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -30,6 +31,11 @@ export const coastConfig = {
      * length, and how far the face runs from there to its foot.
      */
     cliff: { top: 17, least: 12, brink: 2.4, wanders: 1.1, wavelength: 9, face: 4.2 },
+    /**
+     * Where a path winds down the cliff (`windingWay.ts`), it stands higher, and nearly out of the water: how high its `top`
+     * lies over the sea, and at the `least`, and how wide the `beach` at its foot is.
+     */
+    winding: { top: 25, least: 20, beach: 2.5 },
     /**
      * Where the sea is only glimpsed: a bank between the land and its cliff, how `high` it stands over the land and how
      * `wide` it is at its foot, and how far that sets the brink back. The `gaps` in it come this far `apart` along the
@@ -118,9 +124,9 @@ export type Spur = { along: number; until: number };
 
 /**
  * How the land meets the sea: it runs down to the `beach`, or breaks off in a `cliff` that nobody gets down, or does so
- * behind a `bank` that hides all but a strip of the water.
+ * behind a `bank` that hides all but a strip of the water, or in a cliff that a path is `winding` down.
  */
-export type LandsEnd = 'beach' | 'cliff' | 'bank';
+export type LandsEnd = 'beach' | 'cliff' | 'bank' | 'winding';
 
 /** The coast at a point of the world: how far offshore it lies, how wild its land is, the sea, its level, and its shores. */
 export type CoastPoint = {
@@ -140,11 +146,16 @@ export type CoastPoint = {
 const setBack = (end: LandsEnd): number => (end === 'bank' ? coastConfig.bank.back : 0);
 
 /** How high the coast's own ground lies over the sea beside buildings, where nothing wild holds the land higher. */
-export const backshoreOf = (end: LandsEnd): number => (end === 'beach' ? coastConfig.backshore : coastConfig.cliff.top);
+export const backshoreOf = (end: LandsEnd): number => {
+    if (end === 'winding') return coastConfig.winding.top;
+
+    return end === 'beach' ? coastConfig.backshore : coastConfig.cliff.top;
+};
 
 /** Where the water begins, in metres offshore, below land standing at `land` over a sea at `level`. */
 export const waterlineOf = (land: number, level: number, end: LandsEnd = 'beach'): number => {
-    const { bends, crest, beach, descent, cliff } = coastConfig;
+    const { bends, crest, beach, descent, cliff, winding } = coastConfig;
+    if (end === 'winding') return bends + cliff.brink + windingFace + winding.beach;
     if (end !== 'beach') return bends + setBack(end) + cliff.brink + cliff.face + beach;
 
     const over = Math.max(0, land - level - crest);
@@ -152,7 +163,7 @@ export const waterlineOf = (land: number, level: number, end: LandsEnd = 'beach'
 };
 
 /** How far `out` from the waterline nobody gets past: a stride back from the furthest in a brink wanders, or the foot of a bank. */
-export const guardOut = (end: Exclude<LandsEnd, 'beach'>): number =>
+export const guardOut = (end: Exclude<LandsEnd, 'beach' | 'winding'>): number =>
     -coastConfig.beach - coastConfig.cliff.face - coastConfig.cliff.wanders - 0.9 - setBack(end);
 
 /** How far along a shore whose sea lies `outward` a world point is, in metres. */
@@ -234,6 +245,17 @@ const bankOver = (point: Vec2, out: number, { shores, outward }: Pick<CoastPoint
     );
 };
 
+/** How far a point `out` from the waterline lies past the brink of a cliff that a path winds down. */
+export const pastBrink = (out: number): number => out + coastConfig.winding.beach + windingFace;
+
+/** The world height of a cliff that a path winds down, at a point `along` the shore and so far `out`, under land at `land`. */
+const windingLand = (land: number, level: number, along: number, out: number): number => {
+    const { crest, winding } = coastConfig;
+    const { down, toFoot } = windingDown(along, pastBrink(out));
+    const way = lerp(land, level + windingWay.lowest, down);
+    return lerp(way, level + crest * smoothstep(0, winding.beach, -out), toFoot);
+};
+
 /** How far out from the waterline a cliff's foot is at a world point. */
 export const cliffFoot = ([x, z]: Vec2): number => {
     const { beach, cliff } = coastConfig;
@@ -249,12 +271,14 @@ export const coastLand = (natural: number, coast: CoastPoint, [x, z]: Vec2): num
     const { offshore, wild, level, shores, profile, end, outward } = coast;
     const { bends, crest, beach, ripple, cliff } = coastConfig;
     const lies = lerp(level + backshoreOf(end), natural, wild);
+    const { least } = end === 'winding' ? coastConfig.winding : cliff;
     // Low land comes up to a cliff's brink before the band's edge is far behind, or it would be no cliff.
-    const land =
-        end !== 'beach' ? Math.max(lies, lerp(lies, level + cliff.least, smoothstep(0, bends, offshore))) : lies;
+    const land = end !== 'beach' ? Math.max(lies, lerp(lies, level + least, smoothstep(0, bends, offshore))) : lies;
     const waterline = waterlineOf(land, level, end);
     const out = offshore - waterline;
     if (offshore <= bends) return underSpur(land, coast, [x, z], out);
+
+    if (end === 'winding' && out < 0) return windingLand(land, level, alongShore([x, z], outward), out);
 
     const deep = bedDepth(out, profile);
     const rolling =
@@ -311,9 +335,20 @@ export const outAt = (
     return { out, deep: bedDepth(out, profile) };
 };
 
-/** What a cliff is of at a point `out` from the waterline; undefined at its foot, where the beach begins. */
-export const cliffSoil = (style: ShoreStyle, out: number, end: Exclude<LandsEnd, 'beach'>): MaterialKey | undefined => {
-    const { top, rock }: Clifftop = clifftops[style];
+/**
+ * What a cliff is of at a point `out` from the waterline and `along` the shore; undefined at its foot, where the beach begins.
+ */
+export const cliffSoil = (
+    style: ShoreStyle,
+    { out, along, end }: { out: number; along: number; end: Exclude<LandsEnd, 'beach'> },
+): MaterialKey | undefined => {
+    const { top, rock, way = 'conventPaving' }: Clifftop = clifftops[style];
+    if (end === 'winding') {
+        const across = pastBrink(out);
+        if (across > windingFace) return undefined;
+        if (across <= 0) return top;
+        return isOnWay(along, across) ? way : rock;
+    }
     if (out > -coastConfig.beach - 0.4) return undefined;
     // The turf runs out just past a railing, and over the whole of a bank.
     return out > guardOut('cliff') + (end === 'bank' ? 0.9 : 0.7) ? rock : top;

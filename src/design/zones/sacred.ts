@@ -44,6 +44,27 @@ const basilica = {
     soundscape: { beds: { drone: 0.25 }, reverb: 1, eventsPerMinute: 0.5 },
 } as const;
 
+/** The church of the convent on the cliff, which has no height of its own and no coloured glass. */
+const friarsChurch = {
+    ceilingHeight: 8.8,
+    form: {
+        cornerRadius: 0.3,
+        ceilingCove: 0.4,
+        arches: true,
+        edgeRadius: 0.04,
+        propEdgeRadius: 0.015,
+    } satisfies ZoneForm,
+    atmosphere: {
+        ...basilicaAir,
+        fog: { color: '#cfc8ba', densityPerMeter: 0.003 },
+        hemisphere: { skyColor: '#f2ece0', groundColor: '#8d6a50', intensity: 1.15 },
+        darkness: 0.25,
+        grade: { tint: [1.02, 1, 0.97], shade: [0.98, 0.97, 1], saturation: 1.05, contrast: 1.05, vignette: 0.35 },
+        particles: { dust: 0.35 },
+    } satisfies Atmosphere,
+    soundscape: { beds: { drone: 0.06, wind: 0.12, birds: 0.12 }, reverb: 0.85, eventsPerMinute: 0.4 },
+} as const;
+
 /**
  * Holy ground, from the grave to the heavens: a gothic cathedral of grey stone under pointed vaults, lit
  * through coloured glass; the catacombs beneath it, walled with the bones of the dead; an old cemetery at
@@ -120,6 +141,14 @@ export const sacredZones = {
                         grade: { ...basilicaAir.grade, tint: [1.03, 1.01, 0.93], shade: [0.98, 0.95, 0.82] },
                     },
                 },
+            },
+            // The friars' church in the convent on the cliff: low, white and full of day (`design/convent.ts`).
+            {
+                floor: 'conventCotto',
+                ceiling: 'conventWhite',
+                wallLower: 'conventWhite',
+                wallUpper: 'conventWhite',
+                place: friarsChurch,
             },
         ],
         edges: { wide: 0.45, door: 0.3, open: 0.1, wall: 0.15 },

@@ -5,6 +5,7 @@ import { backlitMaterials } from './catalog/backlitMaterials';
 import { bathMaterials } from './catalog/bathMaterials';
 import { cityMaterials } from './catalog/cityMaterials';
 import { clubMaterials } from './catalog/clubMaterials';
+import { conventMaterials } from './catalog/conventMaterials';
 import { coreMaterials } from './catalog/coreMaterials';
 import { dreamMaterials } from './catalog/dreamMaterials';
 import { fairMaterials } from './catalog/fairMaterials';
@@ -69,6 +70,7 @@ export const materialCatalog = {
     ...gardenMaterials,
     ...mainframeMaterials,
     ...metroMaterials,
+    ...conventMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;

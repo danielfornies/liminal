@@ -337,6 +337,16 @@ export const statueLooks = {
             { hat: 'tall', garment: 'coat' },
         ],
     },
+    // Saints of the convent, out in the weather.
+    cliffTerraces: {
+        stone: ['conventStone', 'limestone', 'marbleStatuary'],
+        metal: ['verdigris', 'bronze'],
+        plinth: ['conventStone', 'conventWhite'],
+        cast: 'conventStone',
+        manners: { plain: 2, worn: 2 },
+        poses: ['standing', 'bowing', 'kneeling', 'reaching'],
+        plinths: { plain: 1 },
+    },
     backyards: {
         stone: ['concrete', 'mossStone', 'limestone'],
         metal: ['metalRust'],

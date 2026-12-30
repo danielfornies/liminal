@@ -79,6 +79,14 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     field: { fairHall: { style: 'fair' }, cathedral: minster },
     backyards: { cathedral: minster, school: inTheWild.school, winterGarden: inTheWild.winterGarden },
     cemetery: inTheWild,
+    // The convent is one house, whatever is kept in this part of it: low, plastered and the colour of the cliff.
+    cliffTerraces: {
+        ...inTheWild,
+        hotel: great(10.4, 'conventOchre'),
+        spa: great(8.2, 'conventPlaster'),
+        cathedral: great(11.2, 'conventWhite'),
+        palace: great(12.4, 'conventOchre'),
+    },
     swamp: inTheWild,
     meadow: { ...inTheWild, ...outcrops },
     forest: inTheWild,

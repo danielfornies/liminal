@@ -8,6 +8,7 @@ import {
     laysClimates,
     laysKindredBands,
     type Stretch,
+    seasideThemes,
     skyLinesOf,
     stretchMixAt,
     worldKey,
@@ -103,6 +104,13 @@ const presetOf = (seed: number): WorldPreset | undefined => {
     return dream.kind === 'preset' ? worldPreset(dream.preset) : undefined;
 };
 
+/** How much likelier each theme is at a district's point than its family has it: by the world's preset, and by the sea. */
+const leanedThemes = (seed: number, point: Point): Partial<Record<ZoneId, number>> | undefined => {
+    const own = presetOf(seed)?.themes;
+    const { cliffTerraces: bySea } = seasideThemes(seed, point);
+    return bySea ? { ...own, cliffTerraces: (own?.cliffTerraces ?? 1) * bySea } : own;
+};
+
 type Theme = { stretch: Stretch; zone: ZoneId };
 
 /** Themes already drawn for districts, by world and district cell; the rules are pure, so they never go stale. */
@@ -121,7 +129,7 @@ const districtTheme = (seed: number, cell: Cell, point: Point): Theme => {
         theme = drawTheme(
             stretchMixAt(seed, point),
             new SeededRandom(hash(seed, 'district', cell.x, cell.z)),
-            presetOf(seed)?.themes,
+            leanedThemes(seed, point),
         );
         districtThemes.set(key, theme);
     }

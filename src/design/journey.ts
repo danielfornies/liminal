@@ -39,7 +39,7 @@ export const journeyConfig = {
      * Zones that came to families which had their order already: they say nothing about it either, so that worlds
      * being walked keep the course they set out on.
      */
-    latecomers: ['mainframe', 'metro'] as readonly ZoneId[],
+    latecomers: ['mainframe', 'metro', 'cliffTerraces'] as readonly ZoneId[],
     /** Walls across the band's run, between rooms one after the other on the way, are this much rarer. */
     forwardWalls: 0.5,
     /**
@@ -132,6 +132,8 @@ type JourneyShape = {
     metro?: true;
     /** Whether a railway runs through the estate on the hill (`hillEstate.ts`), out of one tunnel and into another. */
     railways?: true;
+    /** Whether a convent stands on the cliffs between the hotels, the baths and the church (`cliffs.ts`). */
+    cliffs?: true;
     /** Whether each built place has a plan of its own for the ways from room to room (`circulation.ts`). */
     circulation?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
@@ -150,9 +152,9 @@ type JourneyShape = {
     inlets?: true;
     /**
      * Whether the sea is come to little by little, each bay of the walk another kind of place (`BayKind` in `coastBays.ts`): in
-     * `views` from out of its reach at first, and then in `shores` that shut the walk in, too.
+     * `views` from out of its reach at first, then in `shores` that shut the walk in, too, and then from `paths` down its cliffs.
      */
-    unveils?: 'views' | 'shores';
+    unveils?: 'views' | 'shores' | 'paths';
     /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
     oneSea?: true;
     /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
@@ -1156,6 +1158,48 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the fortieth, a convent on the cliffs between the hotels, the baths and the church, and paths that wind down to the sea. */
+    41: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'paths',
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1337,6 +1381,12 @@ export const laysMetro = (edition: JourneyEdition): boolean => {
     return shape.metro === true;
 };
 
+/** Whether a convent stands on the cliffs in worlds planned by `edition`. */
+export const laysCliffs = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.cliffs === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1344,10 +1394,10 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** Which of the ways bays can lie unveils the sea in views alone, and which in shores too. */
-const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
+const unveiledLies = { views: 'Unveiled', shores: 'Enclosed', paths: 'Winding' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 40;
+export const latestJourney: JourneyEdition = 41;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1571,14 +1621,18 @@ const chooseFamilies = (
     return order;
 };
 
-const withoutMetro = ({ metro: _, ...odds }: ZoneOdds): ZoneOdds => odds;
+/** The odds of the places worlds planned by `edition` have: the metro and the convent on the cliffs came later than the rest. */
+const laidIn = (odds: ZoneOdds, edition: JourneyEdition): ZoneOdds =>
+    Object.fromEntries(
+        typedEntries(odds).filter(
+            ([zone]) => (zone !== 'metro' || laysMetro(edition)) && (zone !== 'cliffTerraces' || laysCliffs(edition)),
+        ),
+    );
 
-/** The districts and pockets of a family in worlds planned by `edition`: only those that lay the metro have any. */
+/** The districts and pockets of a family in worlds planned by `edition`. */
 export const familyThemes = (id: FamilyId, edition: JourneyEdition): { zones: ZoneOdds; pockets: ZoneOdds } => {
     const { zones: districts, pockets } = regionConfig.families[id];
-    return laysMetro(edition)
-        ? { zones: districts, pockets }
-        : { zones: withoutMetro(districts), pockets: withoutMetro(pockets) };
+    return { zones: laidIn(districts, edition), pockets: laidIn(pockets, edition) };
 };
 
 /** A family's stretch, its themes each made likelier by `themes`, as a dreamer may have chosen. */
@@ -1902,6 +1956,19 @@ export const isDeadEndEntrance = (seed: number, key: string): boolean => journey
 /** How far along the band a point lies, in chunks from the bedroom, by the nearest point of its middle line. */
 export const alongAt = (seed: number, point: { x: number; z: number }): number =>
     nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
+
+/** How far from the end of a bay, in chunks along the band, and how many times as likely the convent on the cliff is beside one. */
+const seaside = { within: 1.5, times: 3 } as const;
+
+/** What the sea makes likelier of the places a district at `point` may take: the convent stands where there is sea under it. */
+export const seasideThemes = (seed: number, point: { x: number; z: number }): Partial<Record<ZoneId, number>> => {
+    const { bays } = journeyPlan(seed);
+    if (!bays || !laysCliffs(journeyEditionOf(seed))) return {};
+
+    const along = alongAt(seed, point);
+    const isBeside = bays.bays.some(({ from, to }) => along > from - seaside.within && along < to + seaside.within);
+    return isBeside ? { cliffTerraces: seaside.times } : {};
+};
 
 /**
  * How far along the band a point lies and how far to the right of its middle line, both in chunks, looking the way

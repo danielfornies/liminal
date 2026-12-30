@@ -73,6 +73,7 @@ export const shoreOf = {
     sauna: 'resort',
     office: 'resort',
     hotel: 'resort',
+    cliffTerraces: 'resort',
     palace: 'resort',
     gallery: 'resort',
     fair: 'pier',

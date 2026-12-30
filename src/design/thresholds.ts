@@ -119,6 +119,7 @@ const comesIn: Record<ZoneId, ComingIn> = {
         into: {
             nightPools: 'mingles',
             poolrooms: 'mingles',
+            cliffTerraces: 'mingles',
             palace: 'sill',
             gallery: 'sill',
             mainframe: 'sill',
@@ -147,7 +148,7 @@ const comesIn: Record<ZoneId, ComingIn> = {
         },
     },
     school: { as: 'heralds', into: { gallery: 'sill', palace: 'sill', field: 'drifts' } },
-    hotel: { as: 'heralds', into: { palace: 'mingles', alley: 'sill', gallery: 'sill' } },
+    hotel: { as: 'heralds', into: { palace: 'mingles', cliffTerraces: 'mingles', alley: 'sill', gallery: 'sill' } },
     palace: {
         as: 'sill',
         into: {
@@ -227,7 +228,15 @@ const comesIn: Record<ZoneId, ComingIn> = {
     fairHall: { as: 'heralds', into: { fair: 'mingles', nightFair: 'mingles', megastructure: 'mingles' } },
     winterGarden: { as: 'seeps', into: { gallery: 'sill', japaneseGarden: 'mingles', palace: 'heralds' } },
     japaneseGarden: { as: 'drifts', into: { winterGarden: 'mingles', forest: 'mingles', palace: 'heralds' } },
-    cathedral: { as: 'heralds', into: { catacombs: 'mingles', cemetery: 'mingles', palace: 'mingles', hell: 'sill' } },
+    cathedral: {
+        as: 'heralds',
+        into: { catacombs: 'mingles', cemetery: 'mingles', palace: 'mingles', hell: 'sill', cliffTerraces: 'mingles' },
+    },
+    // One house, and nobody has shut a door in it since the morning.
+    cliffTerraces: {
+        as: 'drifts',
+        into: { hotel: 'mingles', spa: 'mingles', cathedral: 'mingles', cemetery: 'mingles', backyards: 'mingles' },
+    },
     celestial: { as: 'heralds', into: { hell: 'cuts', palace: 'mingles', meadow: 'drifts', catacombs: 'cuts' } },
     meadow: { as: 'drifts', into: { hell: 'sill', cemetery: 'swallows', downs: 'mingles', field: 'mingles' } },
     skyway: { as: 'sill' },

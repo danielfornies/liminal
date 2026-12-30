@@ -1,3 +1,4 @@
+import { endsInRail } from '../../design/cliffs';
 import { planDoor } from '../../design/doors';
 import { finishedZone } from '../../design/finishes';
 import { frontOn } from '../../design/fronts';
@@ -164,12 +165,12 @@ const touches = (edge: NearEdge, [x, z]: Vec2): boolean =>
  * takes over, less where it runs out into the open woods, and little by a place without crags, which would
  * otherwise see it cut off flat.
  */
-const endShare = (edge: NearEdge, corner: Vec2, edges: readonly NearEdge[]): number => {
+const endShare = (seed: number, edge: NearEdge, corner: Vec2, edges: readonly NearEdge[]): number => {
     const others = edges.filter((other) => other !== edge && touches(other, corner));
     // Only the corners of the chunk itself have all their edges known, and the others lie too far off to show.
     if (others.length < 3) return 1;
     if (others.some(({ shape, between }) => shape.kind === 'open' && !between.every(standsInCrags))) return 0.16;
-    return others.some(({ shape }) => shape.kind !== 'open') ? 0.85 : 0.4;
+    return others.some((other) => other.shape.kind !== 'open' && !isRailed(seed, other)) ? 0.85 : 0.4;
 };
 
 /** Whether a door hangs in an edge: then a wall stands round it, and the rock stands back. */
@@ -179,9 +180,12 @@ const hasDoor = (seed: number, { key, shape, between: [a, b] }: NearEdge): boole
 /** Whether a building shows its front along an edge, and no rock stands before it. */
 const showsFront = ({ between: [a, b] }: NearEdge): boolean => !!(frontOn(a.zone, b.zone) ?? frontOn(b.zone, a.zone));
 
+/** Whether a terrace ends in a railing along an edge, and no rock stands there (`design/cliffs.ts`). */
+const isRailed = (seed: number, { key, between: [a, b] }: NearEdge): boolean => endsInRail(seed, key, [a.zone, b.zone]);
+
 /** Whether the wall of an edge is lost in the rock: crags stand on both sides of it, and no door hangs in it. */
 const isLost = (seed: number, edge: NearEdge): boolean =>
-    edge.shape.kind !== 'open' && edge.between.every(standsInCrags) && !hasDoor(seed, edge);
+    !isRailed(seed, edge) && edge.shape.kind !== 'open' && edge.between.every(standsInCrags) && !hasDoor(seed, edge);
 
 const pointAlong = ({ from, to }: NearEdge, along: number): Vec2 => [
     lerp(from[0], to[0], along / size),
@@ -203,13 +207,13 @@ const raiseEdge = (
     edges: readonly NearEdge[],
 ): { ridges: Ridge[]; tunnels: Tunnel[] } => {
     const { shape } = edge;
-    if (shape.kind === 'open' || !edge.between.some(standsInCrags) || showsFront(edge))
+    if (shape.kind === 'open' || !edge.between.some(standsInCrags) || showsFront(edge) || isRailed(seed, edge))
         return { ridges: [], tunnels: [] };
 
     const roll = (draw: number) => hashUnit(hash(seed, edge.key, 'crag'), draw);
     const radius = within(ridgeRadius, roll(0));
     const height = ridgeHeightOf(seed, edge.key, edge.between);
-    const ends: Vec2 = [endShare(edge, edge.from, edges), endShare(edge, edge.to, edges)];
+    const ends: Vec2 = [endShare(seed, edge, edge.from, edges), endShare(seed, edge, edge.to, edges)];
     const whole: Ridge = { from: edge.from, to: edge.to, radius, height, ends };
     if (shape.kind === 'wall') return { ridges: [whole], tunnels: [] };
 

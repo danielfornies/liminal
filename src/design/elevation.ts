@@ -107,6 +107,8 @@ export const elevationConfig = {
         celestial: { perChunk: 3, limit: 27, jitter: 0.4 },
         /** Flower hills roll with the land. */
         meadow: { perChunk: 0, limit: 0, jitter: 0 },
+        /** The terraces of the convent go down the hill to the sea as the land does. */
+        cliffTerraces: { perChunk: 0, limit: 0, jitter: 0 },
         /**
          * The ways above the clouds climb steadily, two storeys for every three chunks in, up to twelve, and
          * never stagger: so a straight stair, or a slanting one, climbs from each room to the next.

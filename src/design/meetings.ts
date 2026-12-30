@@ -23,6 +23,21 @@ export const meetingConfig = {
 
 /** The zones each room belongs beside. A room left out suits no border more than another. */
 const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
+    // The convent on the cliff, where a hotel, a church, a bath and a ruin are all one house
+    conventCloister: ['cliffTerraces', 'hotel', 'spa', 'cathedral'],
+    conventHall: ['cliffTerraces', 'cathedral', 'spa'],
+    friarsCorridor: ['cathedral', 'cliffTerraces', 'catacombs'],
+    undercroftBaths: ['cliffTerraces', 'hotel', 'cathedral', 'catacombs'],
+    friarsChapel: ['cliffTerraces', 'hotel', 'spa'],
+    colonnadeWalk: ['hotel', 'sea', 'palace'],
+    windingPath: ['sea', 'cathedral', 'canyon'],
+    lemonTerrace: ['hotel', 'backyards', 'meadow'],
+    caneDeck: ['hotel', 'sea', 'backyards'],
+    ruinedCloister: ['cathedral', 'cemetery', 'desert'],
+    steamingTerrace: ['spa', 'sauna', 'poolrooms'],
+    waysideChapel: ['cathedral', 'cemetery', 'field'],
+    cliffColonnade: ['cliffTerraces', 'hotel', 'palace'],
+    windingCliff: ['cliffTerraces', 'hotel', 'palace'],
     // The baths and what serves them
     reception: ['service', 'hotel', 'office', 'palace'],
     footBathCorridor: ['service', 'sauna', 'poolrooms'],
