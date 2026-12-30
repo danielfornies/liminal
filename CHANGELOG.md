@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 30 December 2026, the trimmings
+
+This applies to every place, including the ones you have seen.
+
+- In the taller rooms, the moulding under the ceiling used to stop wherever a branch had come through the wall below it, and start again further along. It now carries on. The branch has not been asked to move.
+- The same goes for the walls with somebody in them.
+
 ## 30 December 2026, it does not go back
 
 This applies to places you have not seen yet. What grew in the others has been left as it was.
