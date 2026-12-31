@@ -221,6 +221,8 @@ export class AudioEngine {
     private musicOn = true;
     private reverbSend?: GainNode;
     private beds?: Map<SoundBed, GainNode>;
+    /** What has a bed that takes working out begin, before it is first heard. */
+    private readonly begins = new Map<SoundBed, () => void>();
     /** What drains out when the place falls silent: every bed, the room tone and the music. */
     private readonly hushes: GainNode[] = [];
     /** Whether the place keeps its distant noises to itself for now: whatever slams, drips or falls far off. */
@@ -342,9 +344,12 @@ export class AudioEngine {
         this.inLock = new LockSound(context, this.output, (id) => recorded.buffer(id));
         const beast = (kind: Beast) => new BeastVoice(kind, context, noise, this.output, (id) => recorded.buffer(id));
         this.beasts = { wolf: beast('wolf'), goat: beast('goat'), wreck: beast('wreck') };
-        const deepEcho = context.createConvolver();
-        deepEcho.buffer = impulseResponse(context, 6.5);
-        deepEcho.connect(filter(context, 'lowpass', 700)).connect(context.destination);
+        const deepEcho = () => {
+            const echo = context.createConvolver();
+            echo.buffer = impulseResponse(context, 6.5);
+            echo.connect(filter(context, 'lowpass', 700)).connect(context.destination);
+            return echo;
+        };
         this.abyss = new AbyssVoice(context, throughWater, deepEcho, this.passing, (id) => recorded.buffer(id));
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone, this.finish);
@@ -470,6 +475,7 @@ export class AudioEngine {
 
         const indoors = zone !== undefined && zones[zone].enclosure === 'indoor';
         const { level, hertz, afar } = surfHeard(meters ?? Number.POSITIVE_INFINITY, indoors);
+        if (level > 0) this.begins.get('surf')?.();
         const now = context.currentTime;
         surfWay.allRound.gain.setTargetAtTime(level * Math.sqrt(1 - afar), now, 0.8);
         surfWay.fromAfar.gain.setTargetAtTime(level * Math.sqrt(afar), now, 0.8);
@@ -793,8 +799,11 @@ export class AudioEngine {
         const { beds, reverb } = finishedZone(zones[zone], finish).soundscape;
         const now = this.context.currentTime;
         // How far off the water is says how loud the surf is, in whatever place (`hearSurf`).
-        for (const [bed, level] of this.beds)
-            level.gain.setTargetAtTime(bed === 'surf' ? 1 : (beds[bed] ?? 0), now, 1.2);
+        for (const [bed, level] of this.beds) {
+            const share = bed === 'surf' ? 1 : (beds[bed] ?? 0);
+            if (bed !== 'surf' && share > 0) this.begins.get(bed)?.();
+            level.gain.setTargetAtTime(share, now, 1.2);
+        }
         this.reverbSend.gain.setTargetAtTime(reverb, now, 1.2);
     }
 
@@ -818,7 +827,8 @@ export class AudioEngine {
         this.bedScales.set(bed, scale);
         const hush = gain(context, 1);
         this.hushes.push(hush);
-        const made = makeBed(context, noise, bed);
+        const { node: made, begin } = makeBed(context, noise, bed);
+        this.begins.set(bed, begin);
         if (bed === 'wind') {
             this.windWalls = filter(context, 'lowpass', openAir);
             made.connect(this.windWalls).connect(scale);
