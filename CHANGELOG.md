@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, nobody saw it start
+
+This applies to the same water as below.
+
+- It no longer makes up its mind all at once. It begins at the door, and gets to you later.
+- The room next door is quiet. It was not its door.
+- Paper stays on top now.
+
 ## 31 December 2026, it is still going out
 
 This applies to dreams the sea has come into, including the one you may have woken in after it, and to flooded tunnels, sewers and caves.

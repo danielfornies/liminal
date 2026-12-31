@@ -660,6 +660,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     left knocking lets nothing out, and doors on the way knock `sooner` there while any is left.
     - **The rooms stay as they were built.** Only the level moves (`save.drained`, `u_drained`), so the algae still shows
       where it stood. Its materials say so with `drains`, a room of it with `holdsSea`, and what floats comes to rest on the floor.
+    - **No quiet water is ever seen to start.** A current gathers and slackens by `gathers` and no faster, spreads out from its door
+      (`drawConfig` in `seaCurrents.ts`), and keeps to the rooms that door belongs to. It dies away at one door before it sets in at
+      another, and takes hold of whoever wades into it little by little.
     - **What it leaves is wet** (`drying`): as high as it stood, the walls run with it, and a floor it has left keeps its puddles.
     - `?drowned=0.88&drained=0.36` has that much of it gone already.
   - **Now and then it comes back** (`floodingConfig` in `draining.ts`), one of the uneasy moments (`flood` in `unease.ts`). It runs in by the

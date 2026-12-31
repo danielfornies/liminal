@@ -225,7 +225,7 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                 facing.assign(turnedRound(facing, axis, angle));
             })
             .ElseIf(is('float'), () => {
-                const { bobs, lift, tips, tilt, sway, grounds, wide, hurries, spins, drawn } = floatConfig;
+                const { bobs, lift, tips, tilt, sway, grounds, wide, hurries, spins, drawn, thin } = floatConfig;
                 // It goes down with the water until it lies on the floor, and there it stays.
                 const over = max(first.y.sub(along.y), 0).toVar();
                 const afloat = smoothstep(0, grounds, over.sub(shared.u_drained)).toVar();
@@ -244,7 +244,8 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                 const leans = seaDrawAt(shared, at.xz).mul(u_seaDraw.z.mul(3).clamp(-1, 1)).mul(afloat).mul(drawn);
                 const sunk = min(shared.u_drained, over);
                 // On the wake of whoever wades by, too.
-                const heaves = sin(angle.mul(bobs)).mul(lift).add(waterHeightAt(shared, at).mul(1.4));
+                const wake = waterHeightAt(shared, at).toVar();
+                const heaves = sin(angle.mul(bobs)).mul(lift).add(wake.mul(1.4));
                 const rides = heaves.mul(afloat).sub(sunk);
                 const ride = vec3(
                     along.x.mul(down).sub(along.z.mul(aside)).add(leans.x),
@@ -252,6 +253,10 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                     along.z.mul(down).add(along.x.mul(aside)).add(leans.y),
                 );
                 moved.assign(first.xyz.add(turnedRound(turnedRound(offset, up, turned), across, tipped)).add(ride));
+                // What lies flat on the water, a sheet of paper or a mat of weed, gives with it and is never washed over.
+                const isFlat = offset.y.greaterThan(5e-4).and(offset.y.lessThan(thin));
+                const lies = first.y.sub(sunk).add(wake).add(offset.y);
+                moved.y.assign(isFlat.select(max(moved.y, lies), moved.y));
                 facing.assign(turnedRound(turnedRound(facing, up, turned), across, tipped));
             })
             .ElseIf(is('convey'), () => {

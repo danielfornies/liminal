@@ -69,7 +69,8 @@ export const strungConfig = {
  *
  * It goes round rather than to and fro, down one side with the current and back up the other in the slack, `wide` as far across
  * as along, and `hurries` on the way down. One whose way is longer than `spins` metres turns right round with it. While the sea goes
- * out by a door, or comes in by one, it leans up to `drawn` metres that way.
+ * out by a door, or comes in by one, it leans up to `drawn` metres that way. What of it lies no more than `thin` metres
+ * over the water stays on top of it.
  */
 export const floatConfig = {
     bobs: 9,
@@ -82,6 +83,7 @@ export const floatConfig = {
     hurries: 0.45,
     spins: [0.3, 0.7],
     drawn: 0.28,
+    thin: 0.02,
 } as const;
 
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
