@@ -55,8 +55,10 @@ export class GalleryFrame {
         this.element.hidden = false;
     }
 
+    /** Shuts it and lets go of its prints: a page of photographs takes tens of megabytes unpacked, seen or not. */
     hide(): void {
         this.element.hidden = true;
+        this.grid.replaceChildren();
     }
 
     close(): void {

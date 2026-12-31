@@ -3,6 +3,7 @@ import { servedUrl } from '../shared/served';
 import type { NoiseBank } from './soundBeds';
 import type { Output } from './soundEvents';
 import { type ThunderDistance, thunderRecordings } from './thunderRecordings';
+import { unpacked } from './unpacking';
 
 export const thunderConfig = {
     /** Metres a second: how long the thunder takes to reach the player after the flash. */
@@ -34,28 +35,46 @@ export type Peal = { meters: number; pan: number; open: number; below?: true };
 export const thunderBelow = -0.7;
 
 /**
- * Thunder after lightning. It plays recordings once they have loaded, and until then, or if they cannot
- * load, a rumble of filtered noise. Near strikes crack and roll; far ones only rumble, low and dull.
+ * Thunder after lightning. Its recordings load at the first strike that wants them, mostly before the sound of it has
+ * come. If they have not, or cannot, a rumble of filtered noise stands in. Near strikes crack and roll; far ones only
+ * rumble, low and dull.
  */
 export class Thunder {
     /** The recordings loaded, the one heard last at the end. */
     private readonly recordings: Record<ThunderDistance, AudioBuffer[]> = { near: [], far: [] };
+    /** Settled once the first of the recordings asked for has loaded, or could not. */
+    private readonly loading: Partial<Record<ThunderDistance, Promise<void>>> = {};
 
     constructor(
         private readonly context: AudioContext,
         private readonly output: Output,
         private readonly noise: NoiseBank,
-    ) {
-        for (const distance of ['near', 'far'] as const)
-            for (const name of thunderRecordings[distance]) void this.load(distance, name);
+    ) {}
+
+    /** Has the recordings of thunder that far off loaded, and says when there is one to play. */
+    ready(distance: ThunderDistance): Promise<void> {
+        this.loading[distance] ??= Promise.race(thunderRecordings[distance].map((name) => this.load(distance, name)));
+        return this.loading[distance];
     }
 
     /** Sounds the thunder of `peal` into `output`, as long after its flash as the sound takes to come. */
-    peal({ meters, pan, open }: Peal, output: Output = this.output): void {
+    peal(peal: Peal, output: Output = this.output): void {
+        const seconds = Math.min(peal.meters / thunderConfig.speedOfSound, thunderConfig.longestDelay);
+        const start = this.context.currentTime + seconds;
+        const distance: ThunderDistance = peal.meters < thunderConfig.nearMeters ? 'near' : 'far';
+        const loading = this.ready(distance);
+        if (distance === 'near') void this.ready('far');
+        if (this.recordings[distance].length) {
+            this.sound(peal, distance, start, output);
+            return;
+        }
+        const arrives = new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+        void Promise.race([loading, arrives]).then(() => this.sound(peal, distance, start, output));
+    }
+
+    private sound({ meters, pan, open }: Peal, distance: ThunderDistance, start: number, output: Output): void {
         const { context } = this;
-        const start = context.currentTime + Math.min(meters / thunderConfig.speedOfSound, thunderConfig.longestDelay);
         const { loudest, brightest, dullest, indoors, echo, roll } = thunderConfig;
-        const distance: ThunderDistance = meters < thunderConfig.nearMeters ? 'near' : 'far';
         const away = loudest.meters / Math.max(meters, loudest.meters);
         const level = loudest.level * away ** loudest.falloff * lerp(indoors.level, 1, open);
         const highs = (dullest + brightest * away) * lerp(indoors.highs, 1, open);
@@ -144,7 +163,7 @@ export class Thunder {
             const response = await fetch(servedUrl(`sounds/thunder/${name}.m4a`));
             if (!response.ok) return;
 
-            this.recordings[distance].push(await this.context.decodeAudioData(await response.arrayBuffer()));
+            this.recordings[distance].push(await unpacked(this.context, await response.arrayBuffer()));
         } catch {
             // The rumble of noise stands in.
         }

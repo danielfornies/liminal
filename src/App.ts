@@ -2416,6 +2416,7 @@ export class App {
         this.takeShelter(deltaSeconds, focus);
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
+        this.audio.readyDoors(nearbyDoors, focus);
         const haste = this.isInDrownedRoom && this.seaDraining.isLeft ? drainConfig.sooner : 1;
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease, haste);
         this.drainSea(deltaSeconds);

@@ -12,6 +12,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `thunder.ts`, `thunderRecordings.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
+| `unpacking.ts` | Unpacks sound files one at a time, for a phone short of memory |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
 | `surfHeard.ts` | How the surf carries inland |
 | `soundBeds.ts`, `water.ts`, `waveUpon.ts`, `lockSound.ts`, `deepVoices.ts`, `abyssVoice.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
@@ -149,8 +150,13 @@ Thunder follows each strike of lightning as long after the flash as sound takes 
 
 The peals are recordings, CC0 from Freesound (`thunderRecordings.ts`), credited in `public/sounds/thunder/CREDITS.md`.
 `scripts/sounds/thunder.ts` cuts the near ones, from recordings of strikes close to the microphone. It
-keeps them in stereo with their lows, highs and peaks whole: a mono, dulled or squashed crack sounds cheap. Until they
-have loaded, or if they cannot, a rumble of filtered noise stands in.
+keeps them in stereo with their lows, highs and peaks whole: a mono, dulled or squashed crack sounds cheap. They load at
+the first strike that wants them, while its sound is on the way. If they have not come by then, or cannot, a rumble of
+filtered noise stands in.
+
+**Entering a dream asks for as little sound as it can, one file at a time** (`unpacking.ts`). A phone holds the most just
+then, and closes the page if every recording is unpacked at once. Unpack a new recording through `unpacked`, and only
+once something near could make it heard.
 
 ## The player's body
 
@@ -204,7 +210,7 @@ door does (`DoorDeed`), so nothing is heard before it is seen:
 - it meets its frame, with a low thud under the recording for its weight, and a bolted door throws its bolts again;
 - tried when locked, its leaf knocks at each tug its handle makes.
 
-What each kind sounds like is in `voices`. **A door is known by its sound**: whether its hinges complain, which creak is
+What each kind sounds like is in `voices`, and loads once a door of the kind is a few strides off (`ready`). **A door is known by its sound**: whether its hinges complain, which creak is
 its own and how deep it sounds all come from its key, so it sounds alike each time. It is heard from where it stands.
 
 The levels are set against a walking step, by the ear's own weighting (A-weighted): a latch about as loud as the step,
