@@ -1,0 +1,134 @@
+[
+ {
+  "place": "chess",
+  "quality": "high",
+  "build": "old",
+  "turn": 0,
+  "opened": true,
+  "seconds": 72,
+  "frames": 287,
+  "ms": 1946.6,
+  "cpu": 7.9,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "chess",
+  "quality": "high",
+  "build": "new",
+  "turn": 1,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "chess",
+  "quality": "high",
+  "build": "new",
+  "turn": 2,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "chess",
+  "quality": "high",
+  "build": "old",
+  "turn": 3,
+  "opened": true,
+  "seconds": 17,
+  "frames": 303,
+  "ms": 1848,
+  "cpu": 7.9,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "chess",
+  "quality": "high",
+  "build": "old",
+  "turn": 4,
+  "opened": true,
+  "seconds": 22,
+  "frames": 290,
+  "ms": 1825.2,
+  "cpu": 0.1,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "chess",
+  "quality": "high",
+  "build": "new",
+  "turn": 5,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "chess",
+  "quality": "medium",
+  "build": "old",
+  "turn": 0,
+  "opened": true,
+  "seconds": 26,
+  "frames": 281,
+  "ms": 1573.7,
+  "cpu": 0.1,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "chess",
+  "quality": "medium",
+  "build": "new",
+  "turn": 1,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "chess",
+  "quality": "medium",
+  "build": "new",
+  "turn": 2,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "chess",
+  "quality": "medium",
+  "build": "old",
+  "turn": 3,
+  "opened": true,
+  "seconds": 12,
+  "frames": 289,
+  "ms": 1527.9,
+  "cpu": 0.1,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "chess",
+  "quality": "medium",
+  "build": "old",
+  "turn": 4,
+  "opened": true,
+  "seconds": 11,
+  "frames": 278,
+  "ms": 1569.2,
+  "cpu": 0.3,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "chess",
+  "quality": "medium",
+  "build": "new",
+  "turn": 5,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ }
+]
