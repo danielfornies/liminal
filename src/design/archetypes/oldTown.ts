@@ -1,10 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { FixtureState } from '../../construction/elements/lighting';
+import { archBandOutline } from '../../construction/elements/ruins';
 import { stepCount } from '../../construction/elements/stairs';
 import { addClayPot } from '../../construction/props/conventProps';
 import { addWell } from '../../construction/props/farmProps';
 import {
     pushedOut,
+    raiseBellTower,
     raiseTownHouse,
     type TownFront,
     type TownHouse,
@@ -282,6 +284,32 @@ const buildOver = (
     }
 };
 
+/** Arches thrown from house to house over the lanes, to keep them from falling into each other's arms. */
+const throwArches = (
+    context: ChunkContext,
+    { lanes, covered, most }: { lanes: readonly LanePiece[]; covered: readonly Rect[]; most: number },
+    { bend, stone }: { bend: (at: Vec2) => Vec2; stone: MaterialKey },
+): void => {
+    const { random } = context;
+    let thrown = 0;
+    for (const piece of random.shuffle([...lanes])) {
+        if (thrown >= most) return;
+
+        const { x0, z0, x1, z1 } = piece.rect;
+        const isAlongX = x1 - x0 > z1 - z0;
+        const across = isAlongX ? z1 - z0 : x1 - x0;
+        const at = rectCenter(piece.rect);
+        const isShut = covered.some((over) => rectContains(expandRect(over, 0.5), at));
+        if (across > 1.9 || Math.max(x1 - x0, z1 - z0) < 1 || isShut) continue;
+
+        const level = piece.kind === 'flat' ? piece.level : Math.max(piece.from, piece.to);
+        const placement = { position: bend(at), turns: isAlongX ? 0 : 1, elevation: 0, decay: 'whole' } as const;
+        const outline = archBandOutline(across + 0.3, level + random.range(2.5, 4.4), 0.3);
+        context.withFrame(placement, () => context.mesh.extrudeSide(stone, outline, [-0.17, 0.17]));
+        thrown++;
+    }
+};
+
 /** Washing hung from house to house, over anybody's reach. */
 const hangWashing = (
     context: ChunkContext,
@@ -319,8 +347,22 @@ type TownRecipe = TownStyle & {
     /** How many houses stand right over its lanes. */
     over: number;
     storeys: Vec2;
+    /** How many arches are thrown over them. */
+    arches: number;
+    /** Whether the bell tower stands by its yard, in place of a house. */
+    hasTower?: true;
     /** Whatever stands in the yard, on the level of it. */
     furnish?: (context: ChunkContext, plan: Omit<TownPlan, 'houses'>, manner: TownManner) => void;
+};
+
+/** Which house gives its ground to the bell tower: the broadest there is, and one by the yard before any other. */
+const towerGround = (houses: readonly Rect[], yard: Rect): Rect | undefined => {
+    const suits = (rect: Rect) =>
+        Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0) * (rectsOverlap(rect, expandRect(yard, 0.1)) ? 2 : 1);
+    return houses.reduce<Rect | undefined>(
+        (best, rect) => (best && suits(best) >= suits(rect) ? best : rect),
+        undefined,
+    );
 };
 
 const buildTown = (context: ChunkContext, recipe: TownRecipe): void => {
@@ -340,9 +382,15 @@ const buildTown = (context: ChunkContext, recipe: TownRecipe): void => {
     const coverings = planOver(context, lanes, recipe.over);
     const lampOf = lampsFor(context, manner.warmth);
     for (const side of sides) context.builtOver.add(side);
-    for (const rect of planHouses(context, lanes)) {
+    const houses = planHouses(context, lanes);
+    const tower = recipe.hasTower ? towerGround(houses, plan.yard) : undefined;
+    for (const rect of houses) {
         context.placement.reserve(rect);
         const house = houseAt(rect, { lanes, size, coverings }, bend);
+        if (rect === tower) {
+            raiseBellTower(context, house, manner, lampOf);
+            continue;
+        }
         // What stands behind the front row goes up over it, so that there is always more town above.
         const isBehind = !house.fronts.some(Boolean);
         const storeys = random.integer(...recipe.storeys) + (isBehind ? 1 : 0);
@@ -350,6 +398,7 @@ const buildTown = (context: ChunkContext, recipe: TownRecipe): void => {
     }
     buildOver(context, coverings, { lanes, bend, manner });
     const covered = coverings.map(({ rect }) => rect);
+    throwArches(context, { lanes, covered, most: recipe.arches }, { bend, stone: manner.stones[1] });
     hangWashing(
         context,
         { ...plan, houses: [] },
@@ -387,7 +436,8 @@ const oldTownLanes: Archetype = {
     weight: 4,
     connector: 4,
     holdsOddities: false,
-    build: (context) => buildTown(context, { yard: [0.75, 1.1], hill: [1.4, 3.2], over: 2, storeys: [3, 5] }),
+    build: (context) =>
+        buildTown(context, { yard: [0.75, 1.1], hill: [1.4, 3.2], over: 2, arches: 2, storeys: [3, 5] }),
 };
 
 /** A knot of stairs over the top of the hill: every lane goes up into the middle of it, and there is no other way across. */
@@ -397,7 +447,7 @@ const oldTownStairs: Archetype = {
     weight: 3,
     connector: 3,
     holdsOddities: false,
-    build: (context) => buildTown(context, { yard: [0.75, 0.95], hill: [3.6, 6], over: 1, storeys: [3, 6] }),
+    build: (context) => buildTown(context, { yard: [0.75, 0.95], hill: [3.6, 6], over: 1, arches: 3, storeys: [3, 6] }),
 };
 
 /** A yard with a well in it, at the bottom of as many windows as anywhere in the town. */
@@ -412,11 +462,31 @@ const oldTownWell: Archetype = {
             yard: [2.1, 2.5],
             hill: [0.9, 2.2],
             over: 2,
+            arches: 1,
             storeys: [4, 6],
             furnish: (room, plan, manner) => {
                 addWell(room, { position: rectCenter(plan.yard), turns: 0, elevation: plan.level });
                 potsIn(room, plan, manner);
             },
+        }),
+};
+
+/** The square under the bell tower, which leans over every roof in the town. Its clock has stopped, and its bell is heard all the same. */
+const oldTownBelfry: Archetype = {
+    zone: 'oldTown',
+    label: 'Under the bell tower',
+    weight: 1,
+    connector: 0.6,
+    holdsOddities: false,
+    build: (context) =>
+        buildTown(context, {
+            yard: [2, 2.6],
+            hill: [1.4, 3],
+            over: 1,
+            arches: 2,
+            storeys: [3, 5],
+            hasTower: true,
+            furnish: potsIn,
         }),
 };
 
@@ -427,10 +497,13 @@ const oldTownArchways: Archetype = {
     weight: 2,
     connector: 1,
     holdsOddities: false,
-    build: (context) => buildTown(context, { yard: [0.75, 1], hill: [0.8, 2.4], over: 6, storeys: [3, 5] }),
+    build: (context) => buildTown(context, { yard: [0.75, 1], hill: [0.8, 2.4], over: 6, arches: 0, storeys: [3, 5] }),
 };
 
-export const oldTownArchetypes = { oldTownLanes, oldTownStairs, oldTownWell, oldTownArchways } satisfies Record<
-    string,
-    Archetype
->;
+export const oldTownArchetypes = {
+    oldTownLanes,
+    oldTownStairs,
+    oldTownWell,
+    oldTownArchways,
+    oldTownBelfry,
+} satisfies Record<string, Archetype>;

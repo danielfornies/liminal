@@ -356,6 +356,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **Nothing in it is square.** It is planned on a grid and then bent (`bendOf`). Lay whatever you add through `bend`, or it stands
     in a wall.
   - Some houses stand right over a lane (`planOver`), which goes under them at just over head height. In `oldTownArchways` nearly all do.
+  - **One thing stands over all the roofs**: the bell tower of `oldTownBelfry` (`raiseBellTower`), a great sight. It takes the ground of
+    a house by the yard and leans, further where nobody lives. Its clock has stopped, or has no hands at all.
+  - A room is walked before it is let stand (`context.isWarren`), and laid again where two houses pinch a lane shut.
   - **Its mood decides who lives there** (`warmthOf`). In a serene or hopeful wing the windows are lit, the shutters open, and flowers
     hang from every sill. In a creepy or menacing one the shutters are to, or hang by one hinge, and few of the lamps still burn. The houses are the same.
   - The doors rattle and never open. Nobody is ever seen, and nothing stands about in the lanes, for there is no room to pass it.

@@ -255,6 +255,7 @@ export const greatSights = [
     'fallenBell',
     'tombCircle',
     'stairInTheWoods',
+    'oldTownBelfry',
     'poisedStones',
     'wedgedCarriage',
     'strandedShip',

@@ -522,3 +522,182 @@ export const raiseTownHouse = (
     );
     context.addPolygonCollider(house.outline, isOver ? { bottom: house.over } : {});
 };
+
+const middleOf = (outline: readonly Vec2[]): Vec2 => [
+    outline.reduce((sum, [x]) => sum + x, 0) / outline.length,
+    outline.reduce((sum, [, z]) => sum + z, 0) / outline.length,
+];
+
+/** A slice of a tower: its outline drawn in towards the middle as it goes up, and carried over to one side as it leans. */
+const sliceOf = (outline: readonly Vec2[], share: number, lean: Vec2): Vec2[] => {
+    const middle = middleOf(outline);
+    const kept = 1 - 0.14 * share;
+    return outline.map(
+        ([x, z]): Vec2 => [
+            middle[0] + (x - middle[0]) * kept + lean[0] * share ** 1.6,
+            middle[1] + (z - middle[1]) * kept + lean[1] * share ** 1.6,
+        ],
+    );
+};
+
+/** The clock of the tower: a pale face with a stroke for each hour, its hands stopped, or gone where nobody lives under it. */
+const addTownClock = ({ mesh, random }: ChunkContext, warmth: number): void => {
+    const radius = 0.72;
+    mesh.withFrame({ position: [0, 0.02], turns: 0, pose: { pitch: Math.PI / 2 } }, () => {
+        mesh.cylinder('estateStone', [0, 0], radius + 0.1, [0, 0.07], { segments: 24, capped: true });
+        mesh.cylinder('adobeWhite', [0, 0], radius, [0.07, 0.085], { segments: 24, capped: true });
+    });
+    for (let hour = 0; hour < 12; hour++) {
+        const angle = (hour / 12) * Math.PI * 2;
+        const at = (reach: number): Vec3 => [Math.sin(angle) * reach, Math.cos(angle) * reach, 0.115];
+        mesh.tube('metalDark', at(radius * 0.78), at(radius * 0.92), 0.018, 4);
+    }
+    if (warmth < 0.1) return;
+
+    const minutes = random.range(0, Math.PI * 2);
+    for (const [angle, reach, thick] of [
+        [minutes, radius * 0.74, 0.016],
+        [minutes / 12 + (random.integer(0, 11) / 12) * Math.PI * 2, radius * 0.48, 0.026],
+    ])
+        mesh.tube('metalDark', [0, 0, 0.13], [Math.sin(angle) * reach, Math.cos(angle) * reach, 0.13], thick, 4);
+};
+
+/** The open room at the head of a tower on `foot`: four piers, a bell between them, and a steep roof over it. */
+const raiseBelfry = (context: ChunkContext, slice: readonly Vec2[], foot: number, manner: TownManner): void => {
+    const { mesh } = context;
+    const [x, z] = middleOf(slice);
+    const [stone, trim] = manner.stones;
+    const head = foot + 2.5;
+    mesh.prism(
+        trim,
+        pushedOut(
+            slice,
+            slice.map(() => 0.14),
+        ),
+        [foot - 0.16, foot],
+        {},
+    );
+    for (const [index, corner] of slice.entries()) {
+        const next = slice[(index + 1) % slice.length];
+        const before = slice[(index + slice.length - 1) % slice.length];
+        const towards = (to: Vec2, by: number): Vec2 => {
+            const long = Math.hypot(to[0] - corner[0], to[1] - corner[1]);
+            return [((to[0] - corner[0]) / long) * by, ((to[1] - corner[1]) / long) * by];
+        };
+        const [a, b] = [towards(before, 0.5), towards(next, 0.5)];
+        const pier: Vec2[] = [
+            corner,
+            [corner[0] + b[0], corner[1] + b[1]],
+            [corner[0] + a[0] + b[0], corner[1] + a[1] + b[1]],
+            [corner[0] + a[0], corner[1] + a[1]],
+        ];
+        mesh.prism(stone, pier, [foot, head], { hidden: ['top', 'bottom'] });
+    }
+    mesh.prism(
+        trim,
+        pushedOut(
+            slice,
+            slice.map(() => 0.08),
+        ),
+        [head, head + 0.4],
+        {},
+    );
+    mesh.box(manner.timber, [x - 1.1, head - 0.2, z - 0.08], [x + 1.1, head, z + 0.08]);
+    mesh.lathe(
+        'verdigris',
+        [x, head - 1.5, z],
+        [
+            [0.52, 0],
+            [0.49, 0.1],
+            [0.37, 0.5],
+            [0.29, 0.9],
+            [0.12, 1.15],
+            [0.1, 1.32],
+            [0, 1.32],
+        ],
+        14,
+    );
+    const eaves = pushedOut(
+        slice,
+        slice.map(() => 0.34),
+    );
+    const top: Vec3 = [x, head + 3.6, z];
+    for (const [index, a] of eaves.entries()) {
+        const b = eaves[(index + 1) % eaves.length];
+        const [nx, nz] = outwardOf(a, b);
+        mesh.triangle(manner.roof, [[a[0], head + 0.36, a[1]], [b[0], head + 0.36, b[1]], top], [nx, 0.5, nz]);
+    }
+    mesh.polygon('plankOld', eaves, head + 0.35, 'down');
+    mesh.tube('metalDark', [x, head + 3.5, z], [x, head + 4.6, z], 0.03, 5);
+    mesh.box('metalDark', [x - 0.32, head + 4.1, z - 0.02], [x + 0.32, head + 4.15, z + 0.02]);
+};
+
+/** How many slices a tower is raised in, the more the smoother it leans. */
+const slices = 7;
+
+/**
+ * Raises the bell tower on the ground of a house. It is the one thing in the town that stands over all the roofs, it leans, and its
+ * clock has stopped.
+ */
+export const raiseBellTower = (
+    context: ChunkContext,
+    house: Pick<TownHouse, 'outline' | 'fronts'>,
+    manner: TownManner,
+    lampOf: (at: Vec2) => FixtureState | undefined,
+): void => {
+    const { mesh, random } = context;
+    const [stone, trim] = manner.stones;
+    const high = random.range(14.5, 17);
+    const angle = random.range(0, Math.PI * 2);
+    const leans = lerp(1.5, 0.6, manner.warmth);
+    const lean: Vec2 = [Math.cos(angle) * leans, Math.sin(angle) * leans];
+    for (let slice = 0; slice < slices; slice++) {
+        const [low, up] = [slice / slices, (slice + 1) / slices];
+        const [below, above] = [sliceOf(house.outline, low, lean), sliceOf(house.outline, up, lean)];
+        for (const [index, a] of below.entries()) {
+            const next = (index + 1) % below.length;
+            const [nx, nz] = outwardOf(a, below[next]);
+            const corners: Quad = [
+                [a[0], low * high, a[1]],
+                [below[next][0], low * high, below[next][1]],
+                [above[next][0], up * high, above[next][1]],
+                [above[index][0], up * high, above[index][1]],
+            ];
+            mesh.quad(stone, corners, [nx, 0.03, nz]);
+        }
+        if (slice % 2 === 1)
+            mesh.prism(
+                trim,
+                pushedOut(
+                    above,
+                    above.map(() => 0.07),
+                ),
+                [up * high - 0.08, up * high + 0.08],
+                {},
+            );
+    }
+    for (const [side, front] of house.fronts.entries()) {
+        if (!front) continue;
+
+        const middle: Vec2 = [(front.from[0] + front.to[0]) / 2, (front.from[1] + front.to[1]) / 2];
+        const [nx, nz] = outwardOf(front.from, front.to);
+        const yaw = Math.atan2(nx, nz);
+        context.withFrame({ position: middle, turns: 0, decay: 'whole', elevation: 0, pose: { yaw } }, () =>
+            dressFoot(context, { front, long: lengthOf(front) }, manner, lampOf),
+        );
+        const share = 0.62;
+        const around = sliceOf(house.outline, share, lean);
+        const [from, to] = [around[side], around[(side + 1) % around.length]];
+        mesh.withFrame(
+            {
+                position: [(from[0] + to[0]) / 2 + nx * 0.03, (from[1] + to[1]) / 2 + nz * 0.03],
+                turns: 0,
+                pose: { yaw },
+            },
+            () => addTownClock(context, manner.warmth),
+            share * high,
+        );
+    }
+    raiseBelfry(context, sliceOf(house.outline, 1, lean), high, manner);
+    context.addPolygonCollider(house.outline);
+};
