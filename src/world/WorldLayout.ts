@@ -2259,14 +2259,27 @@ export class WorldLayout {
         };
     }
 
-    /** What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere, and the lamps that lead to one. */
-    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto' | 'lampsOut'> {
+    /**
+     * What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere, the lamps that lead to one, and
+     * whether the great wave has come in over it.
+     */
+    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto' | 'lampsOut' | 'isStruck'> {
         const lock = this.save.locks?.[chunkKey(coordinates)];
         const lamps = this.lampsIn(coordinates);
         return {
             ...(lock ? { letsInto: this.zoneOf(neighborOf(lock.room, lock.opens)) } : {}),
             ...(lamps ? { lampsOut: lamps } : {}),
+            ...(this.isStruck(coordinates) ? { isStruck: true as const } : {}),
         };
+    }
+
+    /** Whether a chunk is of the beach of the last bay, once the great wave has come down on it. */
+    isStruck(coordinates: ChunkCoordinates): boolean {
+        if (!this.save.struck || !this.isSea(coordinates) || this.landsEndBy(coordinates) !== 'beach') return false;
+
+        const last = this.journey?.bays?.bays.length;
+        const isLast = last === undefined || this.coast?.bayOf(coordinates) === last - 1;
+        return isLast && this.offshoreIn(coordinates) < washedUpConfig.strewn;
     }
 
     /** The slides out of the sky across a room over the clouds, and how deep a crater it lies in, where the ways come to the ground. */

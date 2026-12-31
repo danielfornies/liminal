@@ -137,3 +137,23 @@ test('where it left them is kept until they are ashore', () => {
         parseSave(JSON.parse(JSON.stringify({ ...emptySave(), washedUp: { position: 'x' } }))).washedUp,
     ).toBeUndefined();
 });
+
+test('only the beach it came in over is strewn with what it had with it, and only once it has', () => {
+    for (const { layout, from, rooms, journey } of ashore) {
+        const beach = layout.beachNear(from);
+        expect(beach).toBeDefined();
+        if (!beach) continue;
+
+        const chunk = chunkAt(...beach.position, worldConfig.chunkSize);
+        layout.save.struck = undefined;
+        expect(layout.isStruck(chunk)).toBe(false);
+        layout.save.struck = true;
+        expect(layout.isStruck(chunk)).toBe(true);
+        expect(layout.isStruck(from)).toBe(layout.zoneOf(from) === 'sea');
+        const bays = journey.bays?.bays ?? [];
+        const early = rooms.find((room) => (placeOf(journey, room)?.along ?? 0) >= bays[0].from);
+        const other = early && bays.length > 1 ? layout.beachNear(early) : undefined;
+        if (other) expect(layout.isStruck(chunkAt(...other.position, worldConfig.chunkSize))).toBe(false);
+        expect(parseSave(JSON.parse(JSON.stringify(layout.save))).struck).toBe(true);
+    }
+});

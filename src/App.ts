@@ -332,8 +332,11 @@ export type AppOptions = {
     drained?: number;
     /** Starts by the lip of the sea's abyss, under `?zone=sea`, to look into it. */
     abyss?: boolean;
-    /** Has the great wave leave the player there as the walk begins, or in what that shore has on its bed, to look at it (`design/washedUp.ts`). */
-    washed?: WashedUp | ShoreStyle;
+    /**
+     * Has the great wave leave the player there as the walk begins, or in what that shore has on its bed, or on its beach with all
+     * it has left there, to look at it (`design/washedUp.ts`).
+     */
+    washed?: WashedUp | ShoreStyle | 'beach';
     /** Has the great wave do this impossible thing off every shore, to look at it. */
     wonder?: WaveWonder;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
@@ -1345,6 +1348,8 @@ export class App {
                 this.audio.waveLands();
                 this.audio.fromTheAbyss?.carry(seconds);
                 save.waveOver = true;
+                const seen = this.streamer.inSight(this.camera.position.toArray());
+                this.strewTheBeach((coordinates) => !seen.has(chunkKey(coordinates)));
             },
             gone: () => this.save(),
         });
@@ -1432,6 +1437,7 @@ export class App {
         this.playScene(allDark(this.eyePose, waveFallConfig.carries), () => {
             const { x, z } = this.player.position;
             const here = chunkAt(x, z, worldConfig.chunkSize);
+            this.strewTheBeach(() => true);
             const inland = place === 'inland' ? this.throwInland(here) : undefined;
             const onBed = inland ? undefined : this.leaveOnBed(here, place === 'inland' ? 'shore' : place);
             const left = inland ?? onBed ?? this.leaveOnBeach(here);
@@ -1440,6 +1446,12 @@ export class App {
             this.layout.save.washedUp = onBed && { position, yaw: left.yaw };
             this.comeRoundFromSea(left, washedUpConfig);
         });
+    }
+
+    /** The beach it came in over lies strewn with what it had with it from now on: what is built of that and `mayChange` is built again. */
+    private strewTheBeach(mayChange: (coordinates: ChunkCoordinates) => boolean): void {
+        this.layout.save.struck = true;
+        this.streamer.takeDown((coordinates) => mayChange(coordinates) && this.layout.isStruck(coordinates));
     }
 
     /** Open floor in a room past the shore for someone it threw so far, looking the way on. */
@@ -2101,6 +2113,7 @@ export class App {
         const saved = this.layout.save.player;
         const isBack = this.homecoming === 'home' && this.layout.hasHome && !saved;
         if (isBack) this.returnHome();
+        if (this.options.washed === 'beach') this.layout.save.struck = true;
         if (debugView) {
             const [x, z] = debugView.position;
             const ground = this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize)).ground([x, z]);
@@ -2139,14 +2152,16 @@ export class App {
 
     /**
      * Puts the player on a beach, for the wave to leave them at `place` from there: the last of a whole dream, or off a shore
-     * of a preview of the sea, for that shore's own.
+     * of a preview of the sea, for that shore's own. By 'beach' they begin there, once it has gone.
      */
-    private startWashedUp(place: WashedUp | ShoreStyle): void {
+    private startWashedUp(place: WashedUp | ShoreStyle | 'beach'): void {
         const { layout } = this;
         const isShore = isShoreStyle(place);
         const beach = layout.beachNear(layout.comeToLastShore() ?? { x: isShore ? previewedShoreAt(place) : 0, z: 0 });
         if (beach) this.player.teleport([beach.position[0], 0, beach.position[1]], 0);
         Object.assign(layout.save, { waveOver: true, waveTook: true });
+        if (place === 'beach') return;
+
         this.washUp(isShore ? 'shore' : place);
     }
 

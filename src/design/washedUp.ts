@@ -42,6 +42,8 @@ export const washedUpConfig = {
     undertow: { pace: 0.42, every: 8.5, depth: [1.5, 5], murk: 1.4 },
     /** The most of the way up a creepy shore the lamps stand along, in metres from where they lead from. */
     lampsReach: 250,
+    /** What the wave had with it lies on its beach up to so far out from the waterline to the middle of a room, in metres. */
+    strewn: 7,
     /** How many times as slowly the sea drains from the rooms past the shore for someone it took. */
     drains: 2,
     /** How far nature has turned in those rooms for them, from 0 to 1 (`overgrowth.ts`). */
