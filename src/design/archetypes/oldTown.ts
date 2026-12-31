@@ -51,12 +51,12 @@ const builds = {
     },
     chalk: {
         stones: ['fieldStone', 'estateStone'],
-        plasters: ['conventLime', 'conventPlaster', 'renderOchre'],
+        plasters: ['adobeWhite', 'conventPlaster', 'renderOchre'],
         roof: 'slate',
     },
     moss: {
         stones: ['fieldStone', 'estateStone'],
-        plasters: ['renderSage', 'conventLime', 'conventOchre'],
+        plasters: ['renderSage', 'adobeWhite', 'conventOchre'],
         roof: 'pantile',
     },
 } as const satisfies Record<string, { stones: MaterialKey[]; plasters: MaterialKey[]; roof: MaterialKey }>;
@@ -220,21 +220,25 @@ const houseAt = (
     return { outline: corners.map(bend) as unknown as TownHouse['outline'], fronts };
 };
 
-/** The most lamps a room of the town has over its doors. */
-const mostLamps = 6;
+/** The most lamps a room of the town has over its doors, and how far apart they hang at the least, in metres. */
+const lampConfig = { most: 7, apart: 4.2 } as const;
 
-/** Deals out the lamps over the doors: many and warm where the town is lived in, few and failing where it is not. */
-const lampsFor = (context: ChunkContext, warmth: number): (() => FixtureState | undefined) => {
-    let lamps = 0;
-    return () => {
-        if (lamps >= mostLamps || !context.random.chance(0.5 + warmth * 0.35)) return undefined;
+/** Deals out the lamps over the doors, none near another: all of them warm where the town is lived in, and hardly one whole where it is not. */
+const lampsFor = (context: ChunkContext, warmth: number): ((at: Vec2) => FixtureState | undefined) => {
+    const hung: Vec2[] = [];
+    return (at) => {
+        const [x, , z] = context.mesh.toChunk([at[0], 0, at[1]]);
+        if (hung.length >= lampConfig.most) return undefined;
+        if (hung.some((lamp) => Math.hypot(lamp[0] - x, lamp[1] - z) < lampConfig.apart)) return undefined;
+        if (!context.random.chance(0.6 + warmth * 0.4)) return undefined;
 
-        lamps++;
-        return context.random.weighted({
-            lit: 1 + warmth * 6,
-            flickering: 0.5,
-            dead: 1.4 * (1 - warmth),
-        } satisfies Record<FixtureState, number>);
+        hung.push([x, z]);
+        const odds: Record<FixtureState, number> = {
+            lit: 1.2 + warmth * 8,
+            flickering: 0.6 * (1 - warmth),
+            dead: 1.6 * (1 - warmth),
+        };
+        return context.random.weighted(odds);
     };
 };
 

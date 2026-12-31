@@ -180,7 +180,7 @@ const addWindow = (
 ): void => {
     const { mesh, random } = context;
     const [left, right, top] = [middle - wide / 2, middle + wide / 2, bottom + high];
-    const isLit = random.chance(0.08 + warmth * 0.42);
+    const isLit = random.chance(0.06 + warmth * 0.54);
     mesh.box(isLit ? 'litWindow' : 'darkWindow', [left, bottom, out], [right, top, out + 0.015], ['n']);
     for (const [x0, y0, x1, y1] of [
         [left - 0.07, bottom - 0.06, left, top + 0.07],
@@ -431,7 +431,7 @@ const dressFoot = (
     context: ChunkContext,
     { front, long }: Pick<Storey, 'front' | 'long'>,
     manner: TownManner,
-    lampOf: () => FixtureState | undefined,
+    lampOf: (at: Vec2) => FixtureState | undefined,
 ): void => {
     const { mesh, random } = context;
     const places: { at: number; low: number; high: number }[] = [];
@@ -452,12 +452,12 @@ const dressFoot = (
     mesh.box(manner.stones[0], [x - half, door.low - 0.3, 0], [x + half, door.high + 0.05, 0.13], ['n', 'bottom']);
     // The lamp hangs on whichever side of the door the wall goes on.
     const lampX = [x + 0.72, x - 0.72].find((at) => Math.abs(at) < long / 2 - 0.12);
-    const state = lampX === undefined ? undefined : lampOf();
+    const state = lampX === undefined ? undefined : lampOf([lampX, 0.32]);
     if (state && lampX !== undefined) {
         const lampY = door.high + 2.2;
         mesh.tube('metalDark', [lampX, lampY + 0.24, 0], [lampX, lampY + 0.24, 0.34], 0.014, 5);
         mesh.tube('metalDark', [lampX, lampY, 0], [lampX, lampY + 0.24, 0.24], 0.011, 4);
-        addBulb(context, [lampX, lampY, 0.32], { state, candela: 1.5, cableTop: lampY + 0.24 });
+        addBulb(context, [lampX, lampY, 0.32], { state, candela: 0.8 + manner.warmth * 0.4, cableTop: lampY + 0.24 });
     }
     const spare = places.filter(({ at }) => Math.abs(at - door.at) > 1.3);
     if (!spare.length || !random.chance(0.6)) return;
@@ -477,7 +477,7 @@ export const raiseTownHouse = (
     context: ChunkContext,
     house: TownHouse,
     manner: TownManner,
-    lampOf: () => FixtureState | undefined,
+    lampOf: (at: Vec2) => FixtureState | undefined,
 ): void => {
     const { mesh, random } = context;
     const tiers = tiersOf(random, house);

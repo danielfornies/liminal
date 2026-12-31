@@ -322,11 +322,6 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('barred', 'metalDark', railing('metalDark'), { side: 'metalDark', trim: 'metalDark' }),
         made('block', 'concrete', railing('metalRust')),
     ],
-    oldTown: [
-        made('hewn', 'estateStone', railing('metalDark', 0.95)),
-        made('hewn', 'fieldStone', railing('metalDark', 0.95)),
-        made('block', 'abbeyStone', railing('metalDark', 0.95)),
-    ],
     flats: [
         made('whitened', 'grimeConcrete', bars('metalDark'), { side: 'plaster', trim: 'whitewash', raked }),
         made('whitened', 'schoolTerrazzo', balusters('enamelGreen'), { side: 'plaster', trim: 'whitewash', raked }),
