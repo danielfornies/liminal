@@ -16,9 +16,9 @@ import type { TownPlan } from './oldTownPlan';
 
 /** The brick a wing of them is built of, the pale kind and the dark. */
 const builds = {
-    soot: { stones: ['brickDark', 'grimeConcrete'], plasters: ['brickDark', 'brickRed', 'grimeConcrete'] },
-    rust: { stones: ['brickRed', 'grimeConcrete'], plasters: ['brickRed', 'brickDark', 'yellowBrick'] },
-    lime: { stones: ['grimeConcrete', 'brickDark'], plasters: ['whitewash', 'yellowBrick', 'brickRed'] },
+    soot: { stones: ['sootBrick', 'flakedConcrete'], plasters: ['sootBrick', 'wornBrick', 'flakedConcrete'] },
+    rust: { stones: ['wornBrick', 'carvedRock'], plasters: ['wornBrick', 'sootBrick', 'stockBrick'] },
+    lime: { stones: ['sootBrick', 'carvedRock'], plasters: ['stockBrick', 'washCream', 'wornBrick'] },
 } as const satisfies Record<string, { stones: MaterialKey[]; plasters: MaterialKey[] }>;
 
 /** The most signs over the lanes of one room. */
@@ -34,7 +34,8 @@ const mannerOf = ({ info, random }: ChunkContext): TownManner => {
         ...builds[wing.pick(['soot', 'rust', 'lime'] as const)],
         timber: 'metalDark',
         roof: 'slate',
-        paints: ['metalPaint', 'darkPaint', 'metalRust', 'paintBlue', 'paintRed'],
+        paints: ['oldEnamelGrey', 'oldEnamelGreen', 'metalRust', 'oldEnamelBlue', 'oldEnamelRed'],
+        paving: 'riverCobble',
         // No sky reaches the bottom of these, so somebody always keeps a lamp or two going.
         warmth: lerp(leastWarmth, 0.85, info.record.mood ? warmthOf[info.record.mood] : 0.5),
         fittings: {

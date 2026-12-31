@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, its age
+
+This applies to the old town and the back alleys, in all your dreams.
+
+- Everything in the old town is now as old as it says it is. The steps have been cut out of the hill, by somebody with a chisel and a great deal of time.
+- The paint is coming off the doors. There is other paint under it.
+- The bricks of the back alleys have gone round at the corners. Some of the mortar has left.
+- There are cobbles. They have been polished by feet, though we have never seen whose.
+
 ## 31 December 2026, letting go
 
 This applies to every dream, including the one you are in. It matters most on a phone or a tablet.

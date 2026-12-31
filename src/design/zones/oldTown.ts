@@ -13,10 +13,10 @@ export const oldTownZones = {
         ceilingHeight: 7,
         wainscotHeight: 0,
         form: { arches: true, edgeRadius: 0.05, cornerRadius: 0 },
-        materials: { floor: 'cobbleAlley', ceiling: 'plaster', wallLower: 'fieldStone', wallUpper: 'fieldStone' },
+        materials: { floor: 'riverCobble', ceiling: 'plaster', wallLower: 'fieldStone', wallUpper: 'fieldStone' },
         finishes: [
             {
-                floor: 'cobbleStreet',
+                floor: 'riverCobble',
                 ceiling: 'plaster',
                 wallLower: 'estateStone',
                 wallUpper: 'estateStone',
