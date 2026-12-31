@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, travelling light
+
+This applies to every dream, including the one you are in. It matters most on a phone or a tablet.
+
+- Some phones let go of the dream just as you pressed Enter. The dream was reaching for every sound it has at once: all the thunder, and every door there is. It now takes only what is near you, one thing at a time. We think that was it.
+- A door gets its voice ready when you are a few steps away. It knows you are coming.
+- The photographs in the gallery of places are put away when you close it. They used to stay up all night.
+- If a phone still lets go, the card tells you where. Please tell us what it says.
+
 ## 31 December 2026, the water comes back
 
 This applies to the last shore of the creepier dreams.
