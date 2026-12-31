@@ -252,6 +252,7 @@ import {
     sideToward,
 } from './chunkKeys';
 import { onlyWayBetween } from './onlyWay';
+import { roomsAhead } from './placesToWake';
 import { pocketsOf } from './pockets';
 import { blockOnGrid, blocksRound, pairsRound, type RoomBlock, squaresRound } from './roomBlocks';
 import { layoutSkyWalk, type SkyWalk } from './skyWalk';
@@ -2960,6 +2961,26 @@ export class WorldLayout {
         save.wave = 1;
         save.bayMoods = { ...save.bayMoods, [bays.length - 1]: this.overrides.mood ?? 'creepy' };
         return chunkOfKey(key);
+    }
+
+    /**
+     * The rooms further along the walk the great wave may throw someone into from the shore `here`, those the sea stands in
+     * first (`design/washedUp.ts`), each time in the same order.
+     */
+    roomsThrownInto(here: ChunkCoordinates): ChunkCoordinates[] {
+        const { journey } = this;
+        const from = this.isSea(here) ? this.coast?.inlandOf(here) : here;
+        if (!journey || !from) return [];
+
+        const rooms = roomsAhead(journey, from, hash(this.seed, 'washed up'), washedUpConfig.inland);
+        const isFlooded = (room: ChunkCoordinates) => {
+            const record = this.chunk(room);
+            return record.drowned !== undefined || (this.seaStandsIn(room) !== undefined && takesTheSea(record));
+        };
+        return this.memoised(() => {
+            const [flooded, dry] = [rooms.filter(isFlooded), rooms.filter((room) => !isFlooded(room))];
+            return [...flooded, ...dry].slice(0, washedUpConfig.inland.looked);
+        });
     }
 
     /** What waits on the climb up the bay a chunk lies in, for someone the great wave left there. */

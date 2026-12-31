@@ -11,7 +11,8 @@ import type { ShoreStyle } from './shores';
  * - `lip`: at the edge of the abyss, looking over it. For someone who stared at the wave until it struck.
  * - `descent`: among the people of stone going down into the dark, who come towards them. For someone who fled the dream.
  * - `shore`: in what this shore has on its bed (`ownRooms`). For anyone else.
- * - `inland`: in a flooded room further along the walk. For someone who ran, and all but got away.
+ * - `inland`: in a flooded room further along the walk, or on the ground of a place no sea stands in. For someone who ran, and
+ *   all but got away.
  */
 export const washedUpPlaces = ['lip', 'descent', 'shore', 'inland'] as const;
 export type WashedUp = (typeof washedUpPlaces)[number];
@@ -26,8 +27,8 @@ export const washedUpConfig = {
     stared: 0.75,
     /** How far short of the lip they come round there, in metres: in sight of what lies past it, and in its reach. */
     shortOfLip: 6,
-    /** The rooms inland are so many chunks further along the walk, and the best of so many of them is taken. */
-    inland: { ahead: [4, 11] as [number, number], short: [6, 0.1] as [number, number], tries: 8 },
+    /** The rooms inland are so many chunks further along the walk; so many are asked whether the sea stands in them, and so many `looked` at for a place to lie. */
+    inland: { ahead: [4, 14] as [number, number], short: [6, 0.1] as [number, number], tries: 40, looked: 7 },
     /** How many chunks along the shore from straight out before them a place on the bed may lie. */
     aside: 12,
     /** Seconds in the dark before their eyes open there, and how long they are hurt. */

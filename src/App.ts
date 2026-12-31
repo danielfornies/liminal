@@ -1442,15 +1442,14 @@ export class App {
         });
     }
 
-    /** Open floor in a room past the shore the sea stands in, for someone it threw so far. */
+    /** Open floor in a room past the shore for someone it threw so far, looking the way on. */
     private throwInland(here: ChunkCoordinates): LeftBySea | undefined {
-        const { journey, seed } = this.layout;
-        if (!journey) return undefined;
+        for (const room of this.layout.roomsThrownInto(here)) {
+            if (this.layout.isNearExit(room, 3)) continue;
 
-        for (const room of roomsAhead(journey, here, hash(seed, 'washed up'), washedUpConfig.inland)) {
             const { elevation } = this.streamer.ensure(room);
             const side = this.layout.wayOn(room);
-            if (!side || !this.layout.chunk(room).drowned) continue;
+            if (!side) continue;
 
             this.streamer.ensure(neighborOf(room, side));
             const leadsOut = (feet: Vec3) => this.leadsOutAt(room, side, feet);

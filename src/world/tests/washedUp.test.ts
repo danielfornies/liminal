@@ -7,7 +7,7 @@ import { distanceBetween } from '../../shared/geometry';
 import type { Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { chunkAt, edgeKey, neighborOf, sideFacing } from '../chunkKeys';
-import { bedToComeRoundOn, bedToWakeIn, roomsAhead } from '../placesToWake';
+import { bedToComeRoundOn, bedToWakeIn, floorToWakeOn } from '../placesToWake';
 import { emptySave, parseSave } from '../worldSave';
 import { builtDream } from './builtDream';
 
@@ -107,15 +107,25 @@ test('off a creepy shore lamps lead up from there, through nothing already built
     }
 });
 
-test('whoever it throws inland lands past where they stood, and well short of the end', () => {
-    for (const { layout, from, journey } of ashore) {
-        const [least, most] = washedUpConfig.inland.ahead;
+test('whoever it throws inland from the beach lands past the shore, in a room the sea stands in wherever one is near', () => {
+    for (const { layout, from, journey, enter, physics, wayFrom } of ashore) {
         const here = placeOf(journey, from)?.along ?? 0;
-        for (const room of roomsAhead(journey, from, layout.seed, washedUpConfig.inland)) {
-            const along = placeOf(journey, room)?.along ?? 0;
-            expect(along - here).toBeGreaterThanOrEqual(least);
-            expect(along - here).toBeLessThanOrEqual(most);
-        }
+        layout.comeToLastShore();
+        layout.save.waveTook = true;
+        const beach = layout.beachNear(from);
+        const rooms = beach ? layout.roomsThrownInto(chunkAt(...beach.position, worldConfig.chunkSize)) : [];
+        expect(rooms.length).toBeGreaterThan(0);
+        const records = rooms.map((room) => {
+            const { elevation } = enter(room);
+            expect((placeOf(journey, room)?.along ?? 0) - here).toBeGreaterThan(0);
+            const leadsOut = (feet: Vec3) => wayFrom(feet) !== undefined;
+            return { place: floorToWakeOn(room, elevation, physics, leadsOut, true), record: layout.chunk(room) };
+        });
+        expect(records.some(({ place }) => place)).toBe(true);
+        const floods = records.map(({ record }) => record.drowned !== undefined);
+        // Those that hold the sea come first.
+        expect(floods.lastIndexOf(true)).toBe(floods.filter(Boolean).length - 1);
+        for (const { record } of records) if (record.drowned) expect(record.steeped).toBe(true);
     }
 });
 
