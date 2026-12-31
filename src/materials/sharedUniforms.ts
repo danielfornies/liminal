@@ -18,7 +18,7 @@ import { CubeRenderTarget } from 'three/webgpu';
 import { windowPaletteIds, windowPalettes } from '../shared/windowDesign';
 
 /** The light field's slots, one a chunk: `lightFieldConfig.slots` squared. */
-export const lightFieldSlotCount = 100;
+const lightFieldSlotCount = 100;
 
 /** The level `u_seaRooms` holds for a chunk with no water standing in it: under everything there is. */
 export const noSea = -1e4;

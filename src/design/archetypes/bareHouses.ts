@@ -4,6 +4,7 @@ import { addLockedDoor } from '../../construction/elements/doors';
 import { addBulb } from '../../construction/elements/lighting';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { edgeOpeningTop } from '../../construction/walls';
+import { headingTo } from '../../shared/geometry';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
@@ -166,7 +167,7 @@ const addHouseStair = (context: ChunkContext, frame: AxisFrame, side: Side, alon
     const [start, end] = [frame.point(along, out(landing + run)), frame.point(along, out(0))];
     addFlight(context, {
         start,
-        heading: Math.atan2(end[1] - start[1], end[0] - start[0]),
+        heading: headingTo(start, end),
         width: wide,
         from: 0,
         to: up,
@@ -209,7 +210,7 @@ const everyStair: Archetype = {
         context.raiseCeiling(flights.up + 2.5);
         const frame = axisFrame(otherAxis(throughAxis(context)));
         // Against the wall with the fewest ways in, so that the row is as whole as it can be.
-        const isWall = (side: Side) => context.info.edges[side].shape.kind === 'wall';
+        const isWall = (side: Side) => context.edgeKind(side) === 'wall';
         const [low, high] = frame.acrossSides;
         const side = isWall(low) === isWall(high) ? random.pick([low, high]) : isWall(low) ? low : high;
         const climbed: number[] = [];
@@ -290,7 +291,7 @@ const lightRooms = (context: ChunkContext): void => {
 
 /** Leaves the marks along the edge wall at `side`, wherever nothing opens through it and no window is. */
 const markEdge = (context: ChunkContext, side: Side): void => {
-    if (context.info.edges[side].shape.kind === 'open') return;
+    if (context.edgeKind(side) === 'open') return;
 
     const isAlongX = side === 'n' || side === 's';
     const [x, , z] = wallFacePoint(side, 0, 0, 0);

@@ -7,8 +7,8 @@ import { addBalcony, addOpening, addShutters, fillOutline, type Opening } from '
 import { addClayPot, addDishLamp, addPottedOlive } from '../../construction/props/conventProps';
 import { addWashingLine } from '../../construction/props/streetProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { lerp } from '../../shared/math';
-import { rectAround, rectCorners, subtractRects } from '../../shared/rect';
+import { clamp, lerp, middleOfSpan } from '../../shared/math';
+import { rectAround, rectBetween, rectCenter, rectCorners, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { type Ground, layOver, type SeaFrame, seaFrame } from './arrivalGround';
@@ -28,12 +28,7 @@ const plasters = { conventWhite: 7, conventPlaster: 2.2, conventOchre: 1.6, hous
     Record<MaterialKey, number>
 >;
 
-const rectOf = (one: Vec2, other: Vec2): Rect => ({
-    x0: Math.min(one[0], other[0]),
-    z0: Math.min(one[1], other[1]),
-    x1: Math.max(one[0], other[0]),
-    z1: Math.max(one[1], other[1]),
-});
+const rectOf = (one: Vec2, other: Vec2): Rect => rectBetween(one, other);
 
 /** Which way a side of a rect faces, and where the middle of it is. */
 const facings = {
@@ -114,7 +109,7 @@ const dressFront = (context: ChunkContext, { rect, storeys }: House, side: Side,
 const raiseHouse = (context: ChunkContext, { rect, storeys, plaster }: House): void => {
     const { mesh, random } = context;
     const ground = Math.min(...rectCorners(rect).map((corner) => context.groundHeight(corner)));
-    const base = context.groundHeight([(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2]);
+    const base = context.groundHeight(rectCenter(rect));
     const top = base + storeys * storey + 0.3;
     mesh.roundedBox(plaster, [rect.x0, ground - 0.8, rect.z0], [rect.x1, top, rect.z1], 0.1);
     context.addBoxCollider(rect, { top: top + 2 });
@@ -145,7 +140,7 @@ const raiseHouse = (context: ChunkContext, { rect, storeys, plaster }: House): v
             pergola: wide > 2.6 && deep > 2.6 ? 1.4 : 0,
             chimney: 1.6,
         });
-        const [x, z] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+        const [x, z] = rectCenter(rect);
         if (crown === 'vault')
             mesh.withFrame(
                 { position: [x, z], turns: random.chance(0.5) ? 1 : 0 },
@@ -247,8 +242,8 @@ const waysIn = (context: ChunkContext): Rect[] => {
         const span = openSpanOf(info.edges[side].shape);
         if (!span || info.edges[side].shape.kind === 'open') return [];
 
-        const middle = (span[0] + span[1]) / 2;
-        const half = Math.min(1.5, Math.max(1.05, (span[1] - span[0]) / 2));
+        const middle = middleOfSpan(span);
+        const half = clamp((span[1] - span[0]) / 2, 1.05, 1.5);
         if (Math.abs(middle - lanes.middle) < 0.4) return [];
 
         const [low, high] = side === 'n' || side === 'w' ? [0, lanes.middle] : [lanes.middle, size];

@@ -1,4 +1,4 @@
-import type { ZoneDefinition } from '../../types/zones';
+import type { Atmosphere, ZoneDefinition } from '../../types/zones';
 
 const bedroomMaterials = {
     floor: 'floorboards',
@@ -9,6 +9,19 @@ const bedroomMaterials = {
 
 /** The hallway home: the same paper, long past its best. */
 const wornMaterials = { ...bedroomMaterials, wallUpper: 'bedroomWallpaperWorn' } as const;
+
+/** The light of a clear morning through its windows. */
+const morning = {
+    fog: { color: '#d9d2c6', densityPerMeter: 0.004 },
+    sky: { zenithColor: '#cfe0f0', stars: 0, clouds: 0 },
+    hemisphere: { skyColor: '#fff6e8', groundColor: '#8a6a4c', intensity: 0.85 },
+    sun: { intensity: 6, color: '#fff1dc' },
+    environment: { intensity: 0.3 },
+    exposure: 1,
+    darkness: 0.3,
+    reflection: { intensity: 0.3 },
+    grade: { tint: [1.04, 1.01, 0.96], shade: [1, 0.94, 0.84], saturation: 1, contrast: 1, vignette: 0.3 },
+} satisfies Omit<Atmosphere, 'particles'>;
 
 const homeForm = { propEdgeRadius: 0.015, trim: 'timber' } as const;
 
@@ -66,18 +79,7 @@ export const homeZones = {
         edges: { wall: 1 },
         footsteps: 'wood',
         soundscape: { beds: { wind: 0.05, birds: 1, clock: 1 }, reverb: 0.04, eventsPerMinute: 0 },
-        atmosphere: {
-            fog: { color: '#d9d2c6', densityPerMeter: 0.004 },
-            sky: { zenithColor: '#cfe0f0', stars: 0, clouds: 0 },
-            hemisphere: { skyColor: '#fff6e8', groundColor: '#8a6a4c', intensity: 0.85 },
-            sun: { intensity: 6, color: '#fff1dc' },
-            environment: { intensity: 0.3 },
-            exposure: 1,
-            darkness: 0.3,
-            reflection: { intensity: 0.3 },
-            grade: { tint: [1.04, 1.01, 0.96], shade: [1, 0.94, 0.84], saturation: 1, contrast: 1, vignette: 0.3 },
-            particles: { dust: 0.4 },
-        },
+        atmosphere: { ...morning, particles: { dust: 0.4 } },
     },
     house: {
         label: 'Home',
@@ -90,17 +92,6 @@ export const homeZones = {
         edges: { wall: 1 },
         footsteps: 'wood',
         soundscape: { beds: { wind: 0.04, birds: 0.6 }, reverb: 0.05, eventsPerMinute: 0 },
-        atmosphere: {
-            fog: { color: '#d9d2c6', densityPerMeter: 0.004 },
-            sky: { zenithColor: '#cfe0f0', stars: 0, clouds: 0 },
-            hemisphere: { skyColor: '#fff6e8', groundColor: '#8a6a4c', intensity: 0.85 },
-            sun: { intensity: 6, color: '#fff1dc' },
-            environment: { intensity: 0.3 },
-            exposure: 1,
-            darkness: 0.3,
-            reflection: { intensity: 0.3 },
-            grade: { tint: [1.04, 1.01, 0.96], shade: [1, 0.94, 0.84], saturation: 1, contrast: 1, vignette: 0.3 },
-            particles: { dust: 0.3 },
-        },
+        atmosphere: { ...morning, particles: { dust: 0.3 } },
     },
 } as const satisfies Record<string, ZoneDefinition>;

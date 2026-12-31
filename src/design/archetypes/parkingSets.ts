@@ -6,6 +6,8 @@ import { addPuddle } from '../../construction/elements/puddles';
 import { addCar, carPaints, openDoorTip } from '../../construction/props/car';
 import { addTree } from '../../construction/props/forestProps';
 import { addCarWashGantry, addTicketBarrier } from '../../construction/props/parkingProps';
+import { onAxis } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -69,7 +71,7 @@ const carWash: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
         for (let along = 1.8; along < size - 1.6; along += 1.5)
-            addPuddle(context, frame.point(along, middle), frame.axis === 'x' ? [1.4, 1.9] : [1.9, 1.4]);
+            addPuddle(context, frame.point(along, middle), onAxis(frame.axis, 1.4, 1.9));
         const alike = twinsIn(context);
         for (const along of [4.2, middle, size - 4.2]) {
             if (!context.placement.claim(frame.rect([along - 0.45, along + 0.45], [middle - 2.3, middle + 2.3])))
@@ -115,7 +117,7 @@ const rooftopDeck: Archetype = {
         for (const row of rows) {
             paintBays(context, frame, row, start);
             for (let bay = 0; bay < 6; bay++) {
-                const position = frame.point(start + (bay + 0.5) * bayWidth, (row.across[0] + row.across[1]) / 2);
+                const position = frame.point(start + (bay + 0.5) * bayWidth, middleOfSpan(row.across));
                 const soil = rectAround(position, 0.6);
                 if (!context.placement.claim(soil, { ignoreCorners: true })) continue;
 

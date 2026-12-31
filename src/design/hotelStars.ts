@@ -1,8 +1,8 @@
-import { typedEntries } from '../shared/objects';
+import { leaned } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
-import type { Mood } from '../types/moods';
+import type { MoodOdds } from '../types/moods';
 import type { ChunkCoordinates } from '../types/world';
-import type { ArchetypeId } from './archetypes';
+import type { RoomOdds } from './archetypes';
 import { isInConvent } from './convent';
 import { worldKey } from './journey';
 import { wingCellOf } from './moods';
@@ -65,10 +65,10 @@ export const hotelStarConfig = {
         },
     },
 } as const satisfies StandingRule & {
-    rooms: Record<HotelStars, Partial<Record<ArchetypeId, number>>>;
+    rooms: Record<HotelStars, RoomOdds>;
     finishes: Record<HotelStars, readonly number[]>;
     from: Record<Exclude<HotelStars, 1>, number>;
-    moods: Record<HotelStars, Partial<Record<Mood, number>>>;
+    moods: Record<HotelStars, MoodOdds>;
 };
 
 /** The stars of a hotel done out in `finish`, as a chunk's record keeps it. */
@@ -105,23 +105,15 @@ export const hotelFinishOf = (seed: number, coordinates: ChunkCoordinates, stars
 };
 
 /** `odds` of each mood, leaned as the stars of the wing of a hotel a chunk lies in lean them. */
-export const starredMoods = (
-    seed: number,
-    coordinates: ChunkCoordinates,
-    odds: Partial<Record<Mood, number>>,
-): Partial<Record<Mood, number>> => {
-    const leans: Partial<Record<Mood, number>> = hotelStarConfig.moods[wingStars(seed, coordinates)];
-    return Object.fromEntries(typedEntries(odds).map(([mood, weight = 0]) => [mood, weight * (leans[mood] ?? 1)]));
+export const starredMoods = (seed: number, coordinates: ChunkCoordinates, odds: MoodOdds): MoodOdds => {
+    const leans: MoodOdds = hotelStarConfig.moods[wingStars(seed, coordinates)];
+    return leaned(odds, (mood) => leans[mood] ?? 1);
 };
 
 /** `odds` of each room of the hotel, leaned as the stars of the wing a chunk lies in lean them. */
-export const starredRooms = (
-    seed: number,
-    coordinates: ChunkCoordinates,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> => {
-    const leans: Partial<Record<ArchetypeId, number>> = hotelStarConfig.rooms[wingStars(seed, coordinates)];
-    return Object.fromEntries(typedEntries(odds).map(([id, weight = 0]) => [id, weight * (leans[id] ?? 1)]));
+export const starredRooms = (seed: number, coordinates: ChunkCoordinates, odds: RoomOdds): RoomOdds => {
+    const leans: RoomOdds = hotelStarConfig.rooms[wingStars(seed, coordinates)];
+    return leaned(odds, (id) => leans[id] ?? 1);
 };
 
 /** How a wing numbers its doors (`construction/elements/doorNumbers.ts`): as a hotel would, or as one in a dream. */

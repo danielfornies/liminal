@@ -1,3 +1,4 @@
+import { clamp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
 import { type Rgb } from './colors';
 
@@ -19,6 +20,10 @@ export type TextureSet = { map: PixelImage; normalMap?: PixelImage; roughnessMap
 
 /** What a texture of one colour is painted from, `size` texels a side. */
 export type TextureOptions = { seed: number; color: Rgb; size?: number };
+
+/** What a pattern is painted from: its ink, or two of them, over a ground. */
+export type InkedOptions = { seed: number; ground: Rgb; ink: Rgb; size?: number };
+export type TwiceInkedOptions = { seed: number; ground: Rgb; inks: [Rgb, Rgb]; size?: number };
 
 /**
  * One texel being painted. `color` is sRGB in `[0, 1]`; `relief` is height in `[0, 1]`; `alpha` is coverage.
@@ -86,7 +91,7 @@ export const halvedSet = ({ map, normalMap, roughnessMap }: TextureSet): Texture
     roughnessMap: roughnessMap && halved(roughnessMap),
 });
 
-const toByte = (value: number) => Math.max(0, Math.min(255, Math.round(value * 255)));
+const toByte = (value: number) => clamp(Math.round(value * 255), 0, 255);
 
 /**
  * CPU buffers for colour, relief, roughness and alpha, painted texel by texel and turned into tiling images.

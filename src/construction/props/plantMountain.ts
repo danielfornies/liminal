@@ -1,4 +1,5 @@
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { claddingOf, drawPlantFace, drawStack, type PlantSite, spires } from '../elements/plantFacades';
@@ -38,7 +39,7 @@ const drawWay = (context: ChunkContext, foot: Step): void => {
         [1, random.range(1, 3.4)],
     ] as const) {
         const face = side * (wide - 0.02);
-        const behavior = { kind: 'fire' } as const;
+        const behavior = fireLight;
         addGlow(
             context,
             'furnaceMouth',

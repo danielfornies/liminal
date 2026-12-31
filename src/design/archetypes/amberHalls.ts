@@ -5,6 +5,8 @@ import { addPlatform } from '../../construction/elements/platforms';
 import { addPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
 import { addDeck, addGreatPlinth, addLightSlit, addStoneBench, slotAbove } from '../../construction/props/amberProps';
+import { onAxis } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -49,7 +51,7 @@ const bandAlong = (context: ChunkContext, side: Side, depth: number): Rect => {
 const slitsInWalls = (context: ChunkContext, count: number): void => {
     const { random, size, ceilingHeight } = context;
     for (const side of sides) {
-        if (context.info.edges[side].shape.kind !== 'wall') continue;
+        if (context.edgeKind(side) !== 'wall') continue;
 
         for (let slit = 0; slit < count; slit++) {
             const along = ((slit + 0.5) / count) * size + random.range(-0.6, 0.6);
@@ -78,8 +80,8 @@ const layCauseways = (context: ChunkContext, island: Rect, width: number): void 
         const span = openSpanOf(context.info.edges[side].shape);
         if (!span || raised.includes(side)) continue;
 
-        const open = context.info.edges[side].shape.kind === 'open';
-        const along = open ? random.range(4, size - 4) : (span[0] + span[1]) / 2;
+        const open = context.edgeKind(side) === 'open';
+        const along = open ? random.range(4, size - 4) : middleOfSpan(span);
         const lower = Math.min(along, middle);
         const upper = Math.max(along, middle);
         if (side === 'n') deck(rectOf(along - half, 0, along + half, middle + half));
@@ -104,7 +106,7 @@ const waterHall: Archetype = {
         const { random, size } = context;
         const inset = random.range(2.6, 3.2);
         const pool = rectOf(inset, inset, size - inset, size - inset);
-        const stepsFrom = sides.find((side) => context.info.edges[side].shape.kind === 'wall');
+        const stepsFrom = sides.find((side) => context.edgeKind(side) === 'wall');
         addPool(context, pool, { depth: 1.1, copingWidth: 0.35, stepsFrom, finish: amberPool });
         const middle = size / 2;
         const island = rectAround([middle, middle], random.range(1.6, 2.1));
@@ -197,7 +199,7 @@ const steppedAtrium: Archetype = {
         addSkylight(context, slot, { mullionSpacing: 30, shaftHeight: 2, beam: beamMaterial });
         if (standing) showOnPlinth(context, standing);
         for (const side of sides) {
-            if (context.info.edges[side].shape.kind !== 'wall' && raisedSides(context).includes(side)) continue;
+            if (context.edgeKind(side) !== 'wall' && raisedSides(context).includes(side)) continue;
             alongWall(context, side, 5, [2.4, 0.6], (position, turns) => {
                 if (random.chance(0.7)) addStoneBench(context, { position, turns }, 2.4);
             });
@@ -223,7 +225,7 @@ const slitGallery: Archetype = {
         const finsLow = finSide === frame.acrossSides[0];
         const fromWall = (distance: number) => (finsLow ? distance : size - distance);
         const raised = raisedSides(context);
-        const slotsHalf: Vec2 = frame.axis === 'x' ? [0.35, 1.5] : [1.5, 0.35];
+        const slotsHalf = onAxis(frame.axis, 0.35, 1.5);
         if (!raised.includes(channelSide)) {
             const channel = frame.rect([2, size - 2], finsLow ? [size - 4.8, size - 3.2] : [3.2, 4.8]);
             addPool(context, channel, { depth: 0.9, copingWidth: 0.3, finish: amberPool });

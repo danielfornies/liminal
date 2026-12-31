@@ -1,4 +1,6 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { lerp } from '../../shared/math';
+import { minus } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 
 /**
@@ -87,7 +89,7 @@ export const ellipsoid = (center: Vec3, radii: Vec3, up: Vec3 = [0, 1, 0], spin 
  */
 export const roundCone = (a: Vec3, b: Vec3, ra: number, rb: number): Solid => {
     const [ax, ay, az] = a;
-    const [bax, bay, baz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [bax, bay, baz] = minus(b, a);
     const l2 = bax * bax + bay * bay + baz * baz;
     const rr = ra - rb;
     const a2 = l2 - rr * rr;
@@ -158,7 +160,7 @@ export const torus = (center: Vec3, radius: number, tube: number, up: Vec3 = [0,
 /** A cylinder of `radius` around the axis from `a` to `b`, cut flat at both ends: bores and drill holes. */
 export const cylinder = (a: Vec3, b: Vec3, radius: number): Solid => {
     const [ax, ay, az] = a;
-    const [bax, bay, baz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [bax, bay, baz] = minus(b, a);
     const length = length3(bax, bay, baz);
     const [ux, uy, uz] = [bax / length, bay / length, baz / length];
     return {
@@ -324,7 +326,6 @@ export const valueNoise = (x: number, y: number, z: number): number => {
         h = Math.imul(h ^ (h >>> 13), 1274126177);
         return ((h ^ (h >>> 16)) & 0xffff) / 0x8000 - 1;
     };
-    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
     const x00 = lerp(hash(ix, iy, iz), hash(ix + 1, iy, iz), sx);
     const x10 = lerp(hash(ix, iy + 1, iz), hash(ix + 1, iy + 1, iz), sx);
     const x01 = lerp(hash(ix, iy, iz + 1), hash(ix + 1, iy, iz + 1), sx);

@@ -11,13 +11,23 @@ import {
     addWhiteSlab,
 } from '../../construction/props/heavenProps';
 import { addBlossomTree } from '../../construction/props/sacredProps';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { flowerAt } from '../flowerFields';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import { axisFrame, claimAcrossWays, layTrails, preferredAxis, type Trail, turnsToward } from './recipes';
+import {
+    anywhere,
+    axisFrame,
+    claimAcrossWays,
+    layTrails,
+    nearMiddle,
+    preferredAxis,
+    type Trail,
+    turnsToward,
+} from './recipes';
 
 /**
  * The Flower Hills: rolling grass thick with flowers, pale paths winding over the hills from one chunk to the
@@ -72,7 +82,7 @@ export const bloom = (context: ChunkContext, center: Vec2, radius: number, densi
     for (let tuft = 0; tuft < count; tuft++) {
         const reach = radius * Math.sqrt(random.next());
         const angle = random.range(0, Math.PI * 2);
-        const point: Vec2 = [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
+        const point = polar(center, angle, reach);
         if (isOpenGround(context, point))
             addGrassTuft(context, random, point, random.range(0.3, 0.62), flowerAt(context, point));
     }
@@ -80,22 +90,17 @@ export const bloom = (context: ChunkContext, center: Vec2, radius: number, densi
 
 /** Beds of flowers in drifts over the free ground, `count` of them. */
 export const flowerBeds = (context: ChunkContext, count: number): void => {
-    const { random, size } = context;
+    const { random } = context;
     for (let bed = 0; bed < count; bed++)
-        bloom(
-            context,
-            [random.range(1, size - 1), random.range(1, size - 1)],
-            random.range(1.2, 2.6),
-            random.range(2.5, 4.5),
-        );
+        bloom(context, anywhere(context, 1), random.range(1.2, 2.6), random.range(2.5, 4.5));
 };
 
 /** Trees in blossom, all pink or all white over a stretch of the hills, `count` of them at most where there is room. */
 export const blossomTrees = (context: ChunkContext, count: number): void => {
-    const { random, size } = context;
+    const { random } = context;
     const foliage = wingRandom(context.info, 'blossom').chance(0.65) ? 'blossomPink' : 'blossom';
     for (let tree = 0; tree < count; tree++) {
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const position = anywhere(context, 2);
         if (!context.placement.claim(rectAround(position, 1.3), { borderMargin: 0.4 })) continue;
         const height = random.range(3.2, 4.6);
         context.withFrame({ position, turns: 0 }, () => addBlossomTree(context, [0, 0], height, foliage));
@@ -107,7 +112,7 @@ const benchBy = (context: ChunkContext, hub: Vec2): void => {
     const { random } = context;
     for (let attempt = 0; attempt < 6; attempt++) {
         const angle = random.range(0, Math.PI * 2);
-        const position: Vec2 = [hub[0] + Math.cos(angle) * 3.4, hub[1] + Math.sin(angle) * 3.4];
+        const position = polar(hub, angle, 3.4);
         if (!claimAcrossWays(context, rectAround(position, 0.9), { borderMargin: 0.6, round: 0.7 })) continue;
         addWhiteBench(context, { position, turns: turnsToward([hub[0] - position[0], hub[1] - position[1]]) });
         return;
@@ -115,8 +120,7 @@ const benchBy = (context: ChunkContext, hub: Vec2): void => {
 };
 
 const hubNear = (context: ChunkContext, spread: number): Vec2 => {
-    const { random, size } = context;
-    return [size / 2 + random.range(-spread, spread), size / 2 + random.range(-spread, spread)];
+    return nearMiddle(context, spread);
 };
 
 /**
@@ -147,8 +151,8 @@ const gardenTemple: Archetype = {
     label: 'Temple in the flowers',
     weight: 1.3,
     build: (context) => {
-        const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const { random } = context;
+        const hub = nearMiddle(context, 1);
         context.flatten(rectAround(hub, templeReach + 0.5));
         const trails = layPaths(context, hub);
         context.placement.reserve(rectAround(hub, templeReach + 0.2));

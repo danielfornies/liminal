@@ -1,14 +1,14 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal } from '../../construction/edgeFrame';
 import { addCarving, mirrored, splinter } from '../../construction/elements/carving';
-import { polar } from '../../construction/elements/organic';
 import { type Keepout, rectKeepout } from '../../construction/elements/rock';
+import { polar } from '../../shared/geometry';
 import { rectAround, rectsOverlap } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { chamberWithPassages, clearings, hollow, hubOf, lightTheWay, mossOn } from './cave';
-import { layTrails, type Trail, turnsToward } from './recipes';
+import { layTrails, solidSides, type Trail, turnsToward } from './recipes';
 
 /** The creature's spine in its own frame, along x: where it lies, how far apart its ribs are and how high they arch. */
 const beast = { half: 5.2, ribs: 9, span: 2.9, arch: 5.6 };
@@ -232,7 +232,7 @@ const skullGround: Rect = { x0: beast.half - 3.7, z0: -1.4, x1: beast.half + 1.6
  * where a stair stands in the way of its skull.
  */
 const lookingAtAWall = (context: ChunkContext, hub: Vec2): QuarterTurns => {
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const walls = solidSides(context);
     const wanted = context.random.pick(walls.length > 0 ? walls : sides);
     const lies = (side: Side) => {
         const turns = noseTo(side);

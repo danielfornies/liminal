@@ -1,5 +1,4 @@
 import { cross, dot, minus, plus, times, unit } from '../../../shared/vectors';
-import type { Vec3 } from '../../../types/geometry';
 import { type Bounds, ellipsoid, roundCone, type Solid, smoothUnion } from '../../sculpt/sdf';
 import type { DreamerBody } from './poses';
 
@@ -60,7 +59,7 @@ export const footSolid = ({ legs }: DreamerBody, index: number): Solid => {
     ) as Bounds;
     return {
         field: (x, y, z) => {
-            const offset: Vec3 = minus([x, y, z], base);
+            const offset = minus([x, y, z], base);
             return Math.max(field(dot(offset, across), dot(offset, up), dot(offset, ahead)), -y);
         },
         bounds,

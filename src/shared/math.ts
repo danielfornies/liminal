@@ -1,3 +1,5 @@
+import type { Vec2 } from '../types/geometry';
+
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 export const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -13,6 +15,15 @@ export const smoothstep = (edge0: number, edge1: number, value: number) =>
 
 /** Frame-rate independent blend factor for exponential smoothing at `ratePerSecond`. */
 export const dampFactor = (ratePerSecond: number, deltaSeconds: number) => 1 - Math.exp(-ratePerSecond * deltaSeconds);
+
+/** Two numbers as a span, the lower first. */
+export const spanOf = (a: number, b: number): Vec2 => [Math.min(a, b), Math.max(a, b)];
+
+/** The middle of a span. */
+export const middleOfSpan = ([from, to]: Readonly<Vec2>): number => (from + to) / 2;
+
+/** How far below its ends a slack line hangs `t` of the way along, `sag` in its middle. */
+export const sagAt = (sag: number, t: number): number => sag * 4 * t * (1 - t);
 
 /** Rounds to centimetres, which keeps saved layouts compact. */
 export const toCentimetres = (metres: number) => Math.round(metres * 100) / 100;

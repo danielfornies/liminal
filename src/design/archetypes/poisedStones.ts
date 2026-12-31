@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { discKeepout, trailKeepouts } from '../../construction/elements/rock';
 import { addRockBlob, addSandDrift } from '../../construction/props/rockProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar, polarOffset } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -27,7 +28,7 @@ const drawWaist = (context: ChunkContext): void => {
         Array.from({ length: 11 }, (_, corner) => {
             const angle = (corner / 11) * Math.PI * 2;
             const reach = radius * random.range(0.84, 1.16);
-            return [Math.cos(angle) * reach, Math.sin(angle) * reach];
+            return polarOffset(angle, reach);
         });
     const bands: [number, number, number][] = [
         [-0.3, 0.55, 1.25],
@@ -66,7 +67,7 @@ const poisedStones: Archetype = {
         });
         for (let drift = 0; drift < 3; drift++) {
             const angle = random.range(0, Math.PI * 2);
-            const at: Vec2 = [hub[0] + Math.cos(angle) * 5.5, hub[1] + Math.sin(angle) * 5.5];
+            const at = polar(hub, angle, 5.5);
             addSandDrift(context, at, random.range(1, 1.8), angle);
         }
         sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);

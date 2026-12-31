@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -102,7 +103,7 @@ export const supperBooth = { back: 1.28, seat: [0.68, 1.16], open: 1.9 } as cons
 const roundBooth = (radius: number, steps: number): Vec2[] =>
     Array.from({ length: steps + 1 }, (_, step) => {
         const angle = Math.PI / 2 + supperBooth.open / 2 + ((Math.PI * 2 - supperBooth.open) * step) / steps;
-        return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        return polarOffset(angle, radius);
     });
 
 /**

@@ -18,7 +18,7 @@ import { mireGround, mireWater } from '../design/mire';
 import { bedSoil } from '../design/seaFloors';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { closestOnSegment, pointInPolygon } from '../shared/geometry';
+import { closestOnSegment, distanceBetween, pointInPolygon } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
 import { swellAt } from '../shared/swell';
@@ -115,7 +115,7 @@ const flattenMeters = 3.5;
 const apronMeters = 1.4;
 
 /** Rolling dunes in `[0, 1]`: broad swells with sharper wind-cut crests. */
-export const duneNoise = (x: number, z: number, seed: number): number => {
+const duneNoise = (x: number, z: number, seed: number): number => {
     const swell = 0.5 + 0.5 * valueNoise(x * 0.045, z * 0.045, seed);
     const crest = 1 - Math.abs(valueNoise(x * 0.085 + swell * 0.9, z * 0.11, seed + 1));
     const ripple = 0.5 + 0.5 * valueNoise(x * 0.35, z * 0.35, seed + 2);
@@ -321,7 +321,7 @@ const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2
     const natural = landUnder(seed, origin, ground, point);
     const near = ground.anchors.flatMap(({ from, to, height }) => {
         const nearest = closestOnSegment(point, from, to);
-        const distance = Math.hypot(point[0] - nearest[0], point[1] - nearest[1]);
+        const distance = distanceBetween(nearest, point);
         if (distance >= 15) return [];
 
         const gap = Math.abs(height - landUnder(seed, origin, ground, nearest));

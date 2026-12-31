@@ -4,12 +4,12 @@ import { addBeehives, addFruitTree, addWell, addWheelbarrow } from '../../constr
 import { addStump } from '../../construction/props/forestProps';
 import { addRowBoat } from '../../construction/props/rockProps';
 import { addForestSignpost, addMushroomRing, addWoodpile } from '../../construction/props/woodlandProps';
-import { clamp } from '../../shared/math';
+import { clamp, lerp } from '../../shared/math';
 import { expandRect, rectAround, rectCorners } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { freeSpot, scatterTrees } from './openLand';
-import { anyWay, footprintOf, layTrails, randomTurns, type Trail, turnsToward } from './recipes';
+import { anyWay, footprintOf, layTrails, nearMiddle, randomTurns, type Trail, turnsToward } from './recipes';
 
 /**
  * Cabins alone in open country, each with a door that shuts out the weather and somebody's whole life indoors: in the
@@ -27,10 +27,7 @@ export const layRound = (context: ChunkContext, hub: Vec2, block: Rect): Trail[]
         for (let t = 0; t < 1; t += 0.06)
             placement.reserve(
                 rectAround(
-                    [
-                        clamp(from[0] + (to[0] - from[0]) * t, 0.8, size - 0.8),
-                        clamp(from[1] + (to[1] - from[1]) * t, 0.8, size - 0.8),
-                    ],
+                    [clamp(lerp(from[0], to[0], t), 0.8, size - 0.8), clamp(lerp(from[1], to[1], t), 0.8, size - 0.8)],
                     0.55,
                 ),
             );
@@ -43,8 +40,8 @@ export const layRound = (context: ChunkContext, hub: Vec2, block: Rect): Trail[]
  * round it, and its wood stacked against the back wall unless it is `lost`. Returns the ways.
  */
 export const standCabin = (context: ChunkContext, state: CabinState): Trail[] => {
-    const { random, size, placement } = context;
-    const centre: Vec2 = [size / 2 + random.range(-0.8, 0.8), size / 2 + random.range(-0.8, 0.8)];
+    const { random, placement } = context;
+    const centre = nearMiddle(context, 0.8);
     const placed = { position: centre, turns: randomTurns(random) };
     const footprint = footprintOf(placed, cabinSize);
     context.flatten(expandRect(footprint, 1.3));

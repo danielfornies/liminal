@@ -34,6 +34,7 @@ import type { Node } from 'three/webgpu';
 import { openSkyAt } from '../../rendering/weather/CoverMap';
 import type { SharedUniforms } from '../sharedUniforms';
 import { rainAt } from './air';
+import { cellHash } from './spaceNoise';
 
 /** A direction in view space turned into world space. */
 export const viewToWorld = (direction: Node<'vec3'>): Node<'vec3'> =>
@@ -43,14 +44,7 @@ export const viewToWorld = (direction: Node<'vec3'>): Node<'vec3'> =>
 export const worldToView = (direction: Node<'vec3'>): Node<'vec3'> =>
     normalize(cameraViewMatrix.mul(vec4(direction, 0)).xyz);
 
-const wetHash = Fn(
-    ([cell]: [Node<'vec2'>]) => {
-        const p = fract(vec3(cell.x, cell.y, cell.x).mul(vec3(0.1031, 0.103, 0.0973))).toVar();
-        p.addAssign(dot(p, p.yxz.add(33.33)));
-        return fract(p.xxy.add(p.yzz).mul(p.zyx));
-    },
-    { cell: 'vec2', return: 'vec3' },
-);
+const wetHash = (cell: Node<'vec2'>): Node<'vec3'> => cellHash(cell.xyx);
 
 /** Smooth noise from 0 to 1, for where condensation gathers thicker and thinner. */
 export const wetNoise = Fn(

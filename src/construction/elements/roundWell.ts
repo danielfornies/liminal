@@ -1,7 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addEdgeGuard, addPathGuard, addSlab, arcPath, type GuardOptions, polar } from './organic';
+import { addEdgeGuard, addPathGuard, addSlab, arcPath, type GuardOptions } from './organic';
 import { addSpiralStair } from './stairs';
 
 export type RoundWellStair = {

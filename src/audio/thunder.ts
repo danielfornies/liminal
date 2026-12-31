@@ -5,7 +5,7 @@ import type { Output } from './soundEvents';
 import { type ThunderDistance, thunderRecordings } from './thunderRecordings';
 import { unpacked } from './unpacking';
 
-export const thunderConfig = {
+const thunderConfig = {
     /** Metres a second: how long the thunder takes to reach the player after the flash. */
     speedOfSound: 343,
     /** The most seconds a peal comes after its flash, however far off the strike. */

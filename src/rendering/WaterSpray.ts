@@ -31,7 +31,7 @@ import { particleLight } from './weather/particleLight';
 import { createParticleGeometry } from './weather/particleMaterial';
 
 /** How the water thrown up by something breaking into a pool flies and falls back. */
-export const sprayConfig = {
+const sprayConfig = {
     /** Droplets in all the bursts together, at full quality. */
     droplets: 1024,
     /** Bursts in flight at once; a new one takes the oldest's droplets. */

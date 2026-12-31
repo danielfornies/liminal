@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SheetCell } from '../../materials/wallSheets';
 import type { SeededRandom } from '../../shared/random';
+import { plus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Cave, RockSpot } from './caveHollow';
@@ -54,7 +55,7 @@ export const paintRock = (
 
         const corner = (row: number, column: number): Vec3 => {
             const { position, normal } = rows[row][column];
-            return [position[0] + normal[0] * lift, position[1] + normal[1] * lift, position[2] + normal[2] * lift];
+            return plus(position, normal, lift);
         };
         const at = (row: number, column: number): Vec2 => [
             u[0] + ((u[1] - u[0]) * column) / squares,

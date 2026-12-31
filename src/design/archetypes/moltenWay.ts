@@ -3,12 +3,13 @@ import { type Cave, distanceToPath, openMouthAt } from '../../construction/eleme
 import { addPathGuard } from '../../construction/elements/organic';
 import { addMoltenFigure, addSunkFigure } from '../../construction/props/hellProps';
 import { addFaceInRock } from '../../construction/props/screamingHead';
+import { lerp2, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { chamberAt, headingAt, passagesAlong } from './cave';
 import { carve, dressRock, glowOver, runRill } from './hell';
-import { layTrails, type Trail } from './recipes';
+import { layTrails, nearMiddle, type Trail } from './recipes';
 
 /** The way between the lava, either side of its middle, and how far out the rock stands behind the lava. */
 const [crust, reach] = [1.2, 2.7];
@@ -78,11 +79,8 @@ const crowdBank = (context: ChunkContext, { shore, back }: Bank): void => {
     const { random } = context;
     for (let index = random.integer(1, 3); index < shore.length - 1; index += random.integer(3, 5)) {
         const out = random.range(0.35, 0.62);
-        const at: Vec2 = [
-            shore[index][0] + (back[index][0] - shore[index][0]) * out,
-            shore[index][1] + (back[index][1] - shore[index][1]) * out,
-        ];
-        const yaw = Math.atan2(shore[index][0] - at[0], shore[index][1] - at[1]) + random.range(-0.5, 0.5);
+        const at = lerp2(shore[index], back[index], out);
+        const yaw = yawTo(at, shore[index]) + random.range(-0.5, 0.5);
         addMoltenFigure(context, at, yaw);
     }
 };
@@ -109,7 +107,7 @@ const moltenWay: Archetype = {
         const { random, size } = context;
         const roof = random.range(4.2, 5);
         context.raiseCeiling(roof + 1.2);
-        const hub: Vec2 = [size / 2 + random.range(-3, 3), size / 2 + random.range(-3, 3)];
+        const hub = nearMiddle(context, 3);
         const trails = layTrails(context, hub, crust, 0.4, (side) => openMouthAt(context.info, side));
         const banks = banksAlong(context, trails);
         const cave = carve(

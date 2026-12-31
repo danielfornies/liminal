@@ -1,10 +1,10 @@
-import type { Rect, Vec2, Vec3 } from '../types/geometry';
+import type { Axis, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import { clamp } from './math';
 import { expandRect, rectOf } from './rect';
 
 /** Straight-line distance between two points on the floor plane. */
-export const distanceBetween = (a: Vec2, b: Vec2): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const distanceBetween = (a: Readonly<Vec2>, b: Readonly<Vec2>): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** The point of segment `a`–`b` nearest to `p`. */
 export const closestOnSegment = ([x, z]: Vec2, a: Vec2, b: Vec2): Vec2 => {
@@ -86,6 +86,15 @@ export const cubicPath = (p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, segments = 20)
         return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
     });
 
+/** The part of a convex outline on the near side of one line across it, where `inside` is at least 0. */
+export const clippedBy = (outline: readonly Vec2[], inside: (point: Vec2) => number): Vec2[] =>
+    outline.flatMap((point, index) => {
+        const next = outline[(index + 1) % outline.length];
+        const [here, there] = [inside(point), inside(next)];
+        const kept = here >= 0 ? [point] : [];
+        return here >= 0 === there >= 0 ? kept : [...kept, lerp2(point, next, here / (here - there))];
+    });
+
 /** What of a convex outline lies within a rect: nothing, or an outline of fewer than three corners, where none does. */
 export const clippedTo = (outline: readonly Vec2[], { x0, z0, x1, z1 }: Rect): Vec2[] => {
     const halves: [axis: 0 | 1, limit: number, sign: 1 | -1][] = [
@@ -95,17 +104,7 @@ export const clippedTo = (outline: readonly Vec2[], { x0, z0, x1, z1 }: Rect): V
         [1, z1, -1],
     ];
     return halves.reduce<Vec2[]>(
-        (points, [axis, limit, sign]) =>
-            points.flatMap((point, index) => {
-                const next = points[(index + 1) % points.length];
-                const [here, there] = [point, next].map((each) => (each[axis] - limit) * sign);
-                const kept = here >= 0 ? [point] : [];
-                if (here >= 0 === there >= 0) return kept;
-
-                const share = here / (here - there);
-                const cut: Vec2 = [point[0] + (next[0] - point[0]) * share, point[1] + (next[1] - point[1]) * share];
-                return [...kept, cut];
-            }),
+        (points, [axis, limit, sign]) => clippedBy(points, (point) => (point[axis] - limit) * sign),
         [...outline],
     );
 };
@@ -129,16 +128,103 @@ export const shareWithin = (from: Vec2, to: Vec2, { x0, z0, x1, z1 }: Rect): Vec
     return leave > enter ? [enter, leave] : undefined;
 };
 
-export const lerp2 = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const lerp2 = (a: Readonly<Vec2>, b: Readonly<Vec2>, t: number): Vec2 => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+];
+
+/** Halfway from one point to another. */
+export const midpoint = (a: Readonly<Vec2>, b: Readonly<Vec2>): Vec2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
 /** How far apart two points stand on the floor plan, whatever their heights. */
-export const groundDistance = (a: Vec3, b: Vec3): number => distanceBetween([a[0], a[2]], [b[0], b[2]]);
+export const groundDistance = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[2] - b[2]);
+
+/** The point `distance` metres from `origin` in direction `angle`. */
+export const polar = (origin: Readonly<Vec2>, angle: number, distance: number): Vec2 => [
+    origin[0] + Math.cos(angle) * distance,
+    origin[1] + Math.sin(angle) * distance,
+];
+
+/** How far across and along `distance` metres in direction `angle` lead. */
+export const polarOffset = (angle: number, distance: number): Vec2 => [
+    Math.cos(angle) * distance,
+    Math.sin(angle) * distance,
+];
 
 /** The heading from one point to another, measured from +x towards +z, as flights and trails take it. */
-export const headingTo = (from: Vec2, to: Vec2): number => Math.atan2(to[1] - from[1], to[0] - from[0]);
+export const headingTo = (from: Readonly<Vec2>, to: Readonly<Vec2>): number =>
+    Math.atan2(to[1] - from[1], to[0] - from[0]);
 
 /** The yaw that turns something facing +z at `from` towards `to`. */
-export const yawTo = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
+export const yawTo = (from: Readonly<Vec2>, to: Readonly<Vec2>): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
+
+/** The yaw that looks along a heading. */
+export const yawAlong = ([dx, dz]: Readonly<Vec2>): number => Math.atan2(-dx, -dz);
+
+/** The unit vector `[x, z]` along the floor that `yaw` looks along. */
+export const headingOf = (yaw: number): Vec2 => [-Math.sin(yaw), -Math.cos(yaw)];
+
+/** `v` a metre long, or `v` itself if it has no length. */
+export const unit2 = ([x, z]: Readonly<Vec2>): Vec2 => {
+    const length = Math.hypot(x, z) || 1;
+    return [x / length, z / length];
+};
+
+/** The unit vector that leads from one point to another. */
+export const directionTo = (from: Readonly<Vec2>, to: Readonly<Vec2>): Vec2 =>
+    unit2([to[0] - from[0], to[1] - from[1]]);
+
+/** `v` turned a quarter, from +x towards +z. */
+export const quarterTurned = ([x, z]: Readonly<Vec2>): Vec2 => [-z, x];
+
+/** How sharply a path turns at `b` on its way from `a` to `c`, in radians, whichever way. */
+export const turnAt = (a: Vec2, b: Vec2, c: Vec2): number =>
+    Math.abs(
+        Math.atan2(
+            (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]),
+            (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]),
+        ),
+    );
+
+/** Points at most `step` metres apart along the straight legs through `corners`. */
+export const pacedAlong = (corners: readonly Vec2[], step: number): Vec2[] =>
+    corners.slice(1).reduce<Vec2[]>(
+        (points, to, leg) => {
+            const from = corners[leg];
+            const steps = Math.max(1, Math.ceil(distanceBetween(from, to) / step));
+            for (let index = 1; index <= steps; index++) points.push(lerp2(from, to, index / steps));
+            return points;
+        },
+        [corners[0]],
+    );
+
+/** A point of the floor plane by its places along and across `axis`. */
+export const onAxis = (axis: Axis, along: number, across: number): Vec2 =>
+    axis === 'x' ? [along, across] : [across, along];
+
+/** The four ways out from a point along the axes. */
+export const compass: readonly Vec2[] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+];
+
+/** Which way the corners of a square lie from its middle, in order round it. */
+export const cornersRound: readonly [x: 1 | -1, z: 1 | -1][] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+];
+
+/** Which way the corners of a square lie from its middle, row by row. */
+export const cornersByRow: readonly [x: 1 | -1, z: 1 | -1][] = [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+];
 
 /** The parts of `range` outside every one of `gaps`, but for slivers. */
 export const outsideOf = ([start, end]: Vec2, gaps: readonly Vec2[]): Vec2[] => {
@@ -165,8 +251,7 @@ export const colliderWithin = (collider: Collider, floor: Rect): Collider[] => {
         const within = shareWithin(from, to, floor);
         if (!within) return [];
 
-        const at = (share: number): Vec2 => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
-        return [{ ...collider, from: at(within[0]), to: at(within[1]) }];
+        return [{ ...collider, from: lerp2(from, to, within[0]), to: lerp2(from, to, within[1]) }];
     }
     if (collider.shape === 'polygon') {
         const points = clippedTo(collider.points, floor);

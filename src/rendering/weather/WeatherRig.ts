@@ -230,7 +230,7 @@ export class WeatherRig {
      */
     private driftClouds(deltaSeconds: number, [x, z]: [number, number], windSpeed: number, windHere: number): void {
         const { calmDrift, driftPerWind, sheltered, calmChurn, churnPerDrift, followRate } = cloudConfig;
-        const exposed = sheltered + (1 - sheltered) * windHere;
+        const exposed = lerp(sheltered, 1, windHere);
         const target = calmDrift + driftPerWind * windSpeed * exposed;
         this.cloudRate += (target - this.cloudRate) * dampFactor(followRate, deltaSeconds);
         const drift = this.shared.u_cloudDrift.value;

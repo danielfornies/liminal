@@ -60,33 +60,24 @@ Several sessions change this repository at once, and `main` moves many times a d
 | Path | What it holds | Read |
 | --- | --- | --- |
 | `src/types/` | Shared types: geometry, world, chunk, zones, lights | |
-| `src/shared/` | Pure helpers: seeded random, maths, vectors, rects, door motion, IndexedDB requests, `served.ts`, which names every file under `public/` wherever the game is served from, `desktop.ts`, what the desktop version lends the game, and `WorldClock.ts`, which keeps the world to its time where pictures come slowly | |
-| `src/design/` | World rules: layout, journey, zones, oddities, unease, doors, dressing, music tuning | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
+| `src/shared/` | Pure helpers: maths, points, rects, seeded random, and what two parts of the game must agree on | [`src/shared/AGENTS.md`](src/shared/AGENTS.md) |
+| `src/design/` | World rules: layout, journey, zones, oddities, doors, dressing, music tuning | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `src/design/archetypes/` | Room recipes, one file per place | [`src/design/archetypes/AGENTS.md`](src/design/archetypes/AGENTS.md) |
-| `src/world/` | `WorldLayout` (the plan), saves, the shelf of worlds kept, `ChunkStreamer`, physics, doors at runtime, unease at runtime | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
-| `src/construction/` | Chunk building: `ChunkContext`, `MeshBatcher`, shell, elements, props, floor plans | [`src/construction/AGENTS.md`](src/construction/AGENTS.md) |
+| `src/world/` | The world as it is walked: the plan and its saves, streaming, physics, doors, unease, the beasts and the statue | [`src/world/AGENTS.md`](src/world/AGENTS.md) |
+| `src/construction/` | Chunk building: `ChunkContext`, `MeshBatcher`, shell, floor plans | [`src/construction/AGENTS.md`](src/construction/AGENTS.md) |
+| `src/construction/elements/` | Building pieces: stairs, walls, vaults, facades, rock, water, light | [`src/construction/elements/AGENTS.md`](src/construction/elements/AGENTS.md) |
+| `src/construction/props/` | Furniture and objects, and the statue of the dreamer | [`src/construction/props/AGENTS.md`](src/construction/props/AGENTS.md) |
 | `src/materials/` | Material catalog, procedural textures, node materials, water | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
-| `src/rendering/` | Atmosphere, light field, spots, reflection, weather, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
+| `src/rendering/` | Atmosphere, light field, spots, reflection, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
+| `src/rendering/sea/`, `src/rendering/weather/` | The sea, and the weather in the air | [`src/rendering/sea/AGENTS.md`](src/rendering/sea/AGENTS.md), [`src/rendering/weather/AGENTS.md`](src/rendering/weather/AGENTS.md) |
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
-| `src/player/` | Input by keys and mouse, by thumbs (`touch.ts`) or by a gamepad (`pad.ts`), controller, stamina, wading, climbing out of pools, wet feet, sitting, waking up, the ground shaking underfoot | |
-| `src/ui/` | Title, the view out of focus behind it (`Backdrop.ts`, its places in `backdrops/`), the gallery of dreams kept, eyelids, HUD, minimap, prompts, touch controls, the gamepad on the cards and in the world (`PadControls.ts`), the graphics menu (`GraphicsMenu.ts`), architect tools, full screen (`fullScreen.ts`) and installing the game as an app (`install.ts`); the cards' titles (`cardTitle.ts`), the pointers (`pointers/`), and the typefaces, Spectral for what the cards offer and Ysabeau for small print and the walk. On the cards, asleep is out of focus and awake is plain: what is chosen comes into focus, and the last card is daylight | |
+| `src/player/` | The body: input, walking, stamina, water, resting, sleep | [`src/player/AGENTS.md`](src/player/AGENTS.md) |
+| `src/ui/` | The cards, the galleries, the map, prompts, touch and gamepad controls, architect mode | [`src/ui/AGENTS.md`](src/ui/AGENTS.md) |
 | `index.html`, `src/boot.ts` | The signature, DAFO, shown while the game downloads, and the way from it to the title card | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
+| `scripts/` | Tools: imports, photographs, playthroughs, the tests' helpers | [`scripts/AGENTS.md`](scripts/AGENTS.md) |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `desktop/` | The game as a program for Windows, Mac and Linux | [`desktop/AGENTS.md`](desktop/AGENTS.md) |
-| `scripts/desktop/`, `scripts/stores/` | Try out the desktop version, and check the build against a store's limits | [`desktop/AGENTS.md`](desktop/AGENTS.md) |
-| `scripts/music/` | The music import (README → Music) | |
-| `scripts/sounds/` | The imports of the player's recorded steps and breathing, of doors, of near thunder, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
-| `scripts/photos/` | The import of the photographs of real surfaces some textures lay | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
-| `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
-| `scripts/scans/` | The import of sculptures scanned in museums into `public/scans/` | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
-| `scripts/surfaces/` | Bakes every texture and writes its mean colour into `src/materials/meanColors.ts` | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
-| `scripts/bedroom/` | Photographs the real bedroom for the exit's doorway, into `public/bedroom/` | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
-| `scripts/playthrough/` | Follows a dream that walks itself (`world/Autopilot.ts`, `world/Playthrough.ts`), photographs it and writes the report, with what `findings.ts` makes of it | [`README.md`](README.md) § Playthroughs |
-| `scripts/looks/` | Opens a few places that use most of what the game draws with, and fails if one does not open, complains or stays blank | |
-| `scripts/icons/` | Draws the icons of the game as an app and in a tab into `public/icons/`, which `public/manifest.webmanifest` names | |
-| `scripts/backdrops/` | Photographs the places behind the title card, into `src/ui/backdrops/` | |
-| `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `thumbnails/`. The build packs them (`thumbnailPacks` in `vite.config.ts`) | |
 
 ## Rules that hold everywhere
 
@@ -102,7 +93,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 - **Every room stays walkable.** Every opening must reach every other on foot, and the deepest and highest
   floors must be in reach. `src/construction/tests/archetypeChecks.ts` checks this for every archetype and
   oddity. **Nobody may ever be held anywhere**: should a place shut someone in all the same, `world/HeldFast.ts` brings
-  them away (`src/design/AGENTS.md` § Nobody is held).
+  them away (`src/world/AGENTS.md` § Nobody is held).
 - **Every chunk stays in budget.** `src/construction/tests/budgetChecks.ts` caps triangles and lights per
   chunk.
 - **Chunks build at floor 0, in chunk coordinates from 0 to 16 m.** Elevation is applied afterwards.

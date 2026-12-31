@@ -100,7 +100,7 @@ export type BakeSource = {
 };
 
 /** How bright a light is on average over time, as a fraction of full. */
-export const averageLevel = (behavior: LightBehavior): number => {
+const averageLevel = (behavior: LightBehavior): number => {
     switch (behavior.kind) {
         case 'steady':
         case 'cycle':

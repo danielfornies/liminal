@@ -34,7 +34,7 @@ import { type AirAt, clearThrough } from './skyAir';
  * of it, and in the storey at the ground its top lies at the floor. A ray starts `start` metres out and
  * crosses at most `cells` bays.
  */
-export const structureBeyondConfig = {
+const structureBeyondConfig = {
     span: 48,
     storey: 36,
     slab: 3,

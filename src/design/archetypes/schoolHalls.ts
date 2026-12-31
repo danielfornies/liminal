@@ -311,7 +311,7 @@ const campusQuad: Archetype = {
         ];
         for (const [side, [x, z]] of bulbs) {
             const state = fixtureState(random, { flickering: 0.1, dead: 0.2 }, context.blackoutAt([x, z]));
-            if (context.info.edges[side].shape.kind === 'wall') continue;
+            if (context.edgeKind(side) === 'wall') continue;
 
             addBulb(context, [x, 3.0, z], { cableTop: context.info.zone.ceilingHeight, state });
         }

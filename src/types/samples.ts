@@ -1,4 +1,5 @@
 import type { Vec3 } from './geometry';
+import type { Beat } from './machinery';
 
 /**
  * What things in a room play or make, each looping: voices whispering, a crowd murmuring far off, an old song
@@ -162,8 +163,8 @@ export const emitterKinds = [
  */
 export type EmitterKind = (typeof emitterKinds)[number];
 
-/** When a machine strikes: how many times a second, and where in its turn it is at the start, from 0 to 1, a blow landing at 0. */
-export type Blows = { rate: number; phase: number };
+/** When a machine strikes: how often it goes round, a blow landing each time it is at the start of its turn. */
+export type Blows = Beat;
 
 /** Where something may sound, in world metres, and when, if it is heard only as it strikes. */
 export type SoundEmitter = { kind: EmitterKind; position: Vec3; blows?: Blows };

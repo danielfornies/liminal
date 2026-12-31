@@ -1,13 +1,13 @@
+import { polar } from '../../shared/geometry';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawRecumbent, type Repose } from './recumbent';
 import { drawHumanSkull } from './skulls';
-
-/** A candle's flame is the only light a gallery of the dead is given, and most have burned out. */
-const flame = { kind: 'fire' } as const;
 
 /** How far a candle's light reaches before the rock stops it: dim, so a lit niche lights only itself. */
 const candleCandela = 2.4;
@@ -27,7 +27,7 @@ export const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, lit: boolean 
         context,
         'nakedFlame',
         {
-            behavior: flame,
+            behavior: fireLight,
             ...(lit === 'glows' ? {} : { lightPosition: [x, y + height + 0.12, z], candela: candleCandela }),
         },
         (slot) => mesh.flame(slot, [x, y + height, z], 0.055, 30),
@@ -116,7 +116,7 @@ const scatterBones = (
     for (let bone = 0; bone < count; bone++) {
         const angle = random.range(0, Math.PI * 2);
         const reach = random.range(0, radius);
-        const [x, z] = [centre[0] + Math.cos(angle) * reach, centre[1] + Math.sin(angle) * reach];
+        const [x, z] = polar(centre, angle, reach);
         const heading = random.range(0, Math.PI);
         const length = random.range(low, high) / 2;
         const y = 0.02 + random.range(0, 0.06) * (1 - reach / radius);
@@ -139,7 +139,7 @@ export const addBoneHeap = (context: ChunkContext, placement: PropPlacement, rad
             const reach = random.range(0, radius * 0.6);
             drawSkull(
                 mesh,
-                [Math.cos(angle) * reach, radius * 0.1, Math.sin(angle) * reach],
+                onCircle(angle, reach, radius * 0.1),
                 random.range(0, Math.PI * 2),
                 random.range(0.85, 1.05),
                 random.range(-0.5, 0.2),
@@ -316,7 +316,7 @@ export const addBoneChandelier = (
     const sockets = 6;
     for (let socket = 0; socket < sockets; socket++) {
         const angle = (socket / sockets) * Math.PI * 2 + 0.3;
-        const [px, pz] = [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
+        const [px, pz] = polar([x, z], angle, radius);
         drawSkull(mesh, [px, y + 0.03, pz], -angle + Math.PI / 2, 0.7, 0.4);
         drawCandle(context, [px, y + 0.17, pz], options.lit && socket === 0, random.range(0.06, 0.14));
         const fall = random.range(0.2, 0.45);
@@ -328,7 +328,7 @@ export const addBoneChandelier = (
         );
     }
     if (options.lit)
-        context.addLight([x, y + 0.5, z], { color: 0xffbb70, candela: options.candela ?? 5, behavior: flame });
+        context.addLight([x, y + 0.5, z], { color: 0xffbb70, candela: options.candela ?? 5, behavior: fireLight });
 };
 
 /** A pier on a stone foot and under a stone capital, its shaft faced with bones or plain cut stone. */

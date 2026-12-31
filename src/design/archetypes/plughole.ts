@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addFall } from '../../construction/elements/fallingWater';
 import { addLightCone } from '../../construction/elements/lightVolumes';
-import { polar } from '../../construction/elements/organic';
 import { addPuddle } from '../../construction/elements/puddles';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -68,7 +69,7 @@ const lostPlug = (context: ChunkContext, centre: Vec2, plug: Vec2): void => {
         const point: Vec3 = [
             centre[0] + 0.5 + (plug[0] - centre[0] - 0.5) * (1 - slack),
             0.9 + (bath.bottom + 0.4) * slack - Math.sin(t * Math.PI) * 0.35 * t,
-            centre[1] + (plug[1] - centre[1]) * (1 - slack),
+            lerp(centre[1], plug[1], 1 - slack),
         ];
         mesh.sphere('chrome', point, 0.085, 7);
         if (before) mesh.tube('chrome', before, point, 0.018, 4);

@@ -1,4 +1,5 @@
 import { distanceToSegment, pointInPolygon } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Bounds, Field, Solid } from '../sculpt/sdf';
@@ -108,9 +109,9 @@ export const slabOfRock = (from: Vec2, to: Vec2, half: number, bottom: Vec2, top
         const [px, pz] = [x - from[0], z - from[1]];
         const along = px * ux + pz * uz;
         const across = Math.abs(px * uz - pz * ux);
-        const t = Math.max(0, Math.min(1, along / length));
-        const foot = bottom[0] + (bottom[1] - bottom[0]) * t;
-        const head = top[0] + (top[1] - top[0]) * t;
+        const t = clamp(along / length, 0, 1);
+        const foot = lerp(bottom[0], bottom[1], t);
+        const head = lerp(top[0], top[1], t);
         return Math.max(across - half, -along, along - length, foot - y, y - head);
     };
     const [nx, nz] = [-uz * half, ux * half];

@@ -1,4 +1,4 @@
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import type { WayFinder } from './WayFinder';
@@ -192,7 +192,7 @@ export class Autopilot {
     private towards([aimX, , aimZ]: Vec3): Vec3 {
         const [x, y, z] = this.host.feet();
         const share = Math.min(1, autopilotConfig.pushesFor / Math.max(Math.hypot(aimX - x, aimZ - z), 1e-6));
-        return [x + (aimX - x) * share, y, z + (aimZ - z) * share];
+        return [lerp(x, aimX, share), y, lerp(z, aimZ, share)];
     }
 
     /** Lets a door swing open before walking on: it stops against whoever stands in its way, so they step back from it. */

@@ -1,8 +1,9 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
-import { lerp } from '../../shared/math';
-import { rectOf } from '../../shared/rect';
-import { cross, minus, unit } from '../../shared/vectors';
+import { distanceBetween, lerp2, onAxis } from '../../shared/geometry';
+import { lerp, middleOfSpan } from '../../shared/math';
+import { rectCenter, rectOf, rectSpan } from '../../shared/rect';
+import { cross, minus, onCircle, plus, unit } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -79,7 +80,7 @@ export const addBeam = (
     };
     const ring = (centre: Vec3, radius: number, step: number): Vec3 => {
         const out = around(step);
-        return [centre[0] + out[0] * radius, centre[1] + out[1] * radius, centre[2] + out[2] * radius];
+        return plus(centre, out, radius);
     };
     for (let side = 0; side < sides; side++) {
         const quad: Quad = [
@@ -102,7 +103,7 @@ export const addBeam = (
 const reachInRoom = (context: ChunkContext, origin: Vec3, direction: Vec3, limit: number): number => {
     const inner = worldConfig.wallHalfThickness + 0.03;
     const { size } = context;
-    const walled = (side: Side) => context.info.edges[side].shape.kind !== 'open';
+    const walled = (side: Side) => context.edgeKind(side) !== 'open';
     const bounds: [number, number][] = [
         [walled('w') ? inner : Number.NEGATIVE_INFINITY, walled('e') ? size - inner : Number.POSITIVE_INFINITY],
         [0.04, context.ceilingHeight - 0.04],
@@ -325,7 +326,7 @@ export const addLedWall = (context: ChunkContext, side: Side, along: Vec2, heigh
         wallFacePoint(side, along[1] + 0.05, heights[1] + 0.05, 0.015),
         [side],
     );
-    const middle = wallFacePoint(side, (along[0] + along[1]) / 2, (heights[0] + heights[1]) / 2, 1.2);
+    const middle = wallFacePoint(side, middleOfSpan(along), middleOfSpan(heights), 1.2);
     context.addLight(middle, { color: 0x6a50ff, candela: 14, behavior: clubCycle(1, 1.3) });
     return true;
 };
@@ -403,9 +404,9 @@ export const addSpeakerStack = (context: ChunkContext, placement: PropPlacement,
 /** A rope of velvet slung between brass posts from `from` to `to`, a post every metre and a half or so. */
 export const addVelvetRope = (context: ChunkContext, from: Vec2, to: Vec2): void => {
     const { mesh } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const posts = Math.max(2, Math.round(length / 1.5) + 1);
-    const point = (t: number): Vec2 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+    const point = (t: number): Vec2 => lerp2(from, to, t);
     for (let post = 0; post < posts; post++) {
         const [x, z] = point(post / (posts - 1));
         mesh.cylinder('brass', [x, z], 0.15, [0, 0.03], { segments: 10 });
@@ -422,8 +423,8 @@ export const addVelvetRope = (context: ChunkContext, from: Vec2, to: Vec2): void
             const drop = (t: number) => 0.88 - sag * Math.sin(Math.PI * t);
             mesh.tube(
                 'clubRope',
-                [x + (nx - x) * t0, drop(t0), z + (nz - z) * t0],
-                [x + (nx - x) * t1, drop(t1), z + (nz - z) * t1],
+                [lerp(x, nx, t0), drop(t0), lerp(z, nz, t0)],
+                [lerp(x, nx, t1), drop(t1), lerp(z, nz, t1)],
                 0.025,
                 5,
             );
@@ -496,18 +497,10 @@ const addBallBurst = (context: ChunkContext, centre: Vec3, radius: number, beams
         // Spread over the lower part of a sphere, from straight down to a little above level.
         const down = -0.95 + (beam / Math.max(1, beams - 1)) * 1.2;
         const ring = Math.sqrt(1 - down * down);
-        const direction: Vec3 = [Math.cos(beam * golden) * ring, down, Math.sin(beam * golden) * ring];
-        const from: Vec3 = [
-            centre[0] + direction[0] * radius,
-            centre[1] + direction[1] * radius,
-            centre[2] + direction[2] * radius,
-        ];
+        const direction = onCircle(beam * golden, ring, down);
+        const from = plus(centre, direction, radius);
         const reach = reachInRoom(context, from, direction, 18);
-        const to: Vec3 = [
-            from[0] + direction[0] * reach,
-            from[1] + direction[1] * reach,
-            from[2] + direction[2] * reach,
-        ];
+        const to = plus(from, direction, reach);
         const animation = clubBlink(beam, 6, 1.6, 0.45);
         addBeam(context, from, to, [0.02, 0.16], { material: 'beamGlare', animation }, { fade: 0.35 });
     }
@@ -578,14 +571,14 @@ export const addLedDots = (
 ): void => {
     const [rowGap, dotGap] = spacing;
     const [rowFrom, rowTo] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
-    const [dotFrom, dotTo] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const [dotFrom, dotTo] = rectSpan(rect, axis);
     const half = 0.025;
     const rows = Math.floor((rowTo - rowFrom) / rowGap);
     for (let row = 0; row <= rows; row++) {
         const across = rowFrom + row * rowGap;
         const slot = { material: 'ledDot' as const, animation: clubCycle(row % 6, 0.9) };
         for (let along = dotFrom + ((row % 2) * dotGap) / 2; along <= dotTo; along += dotGap) {
-            const [x, z] = axis === 'x' ? [along, across] : [across, along];
+            const [x, z] = onAxis(axis, along, across);
             context.mesh.quad(
                 slot,
                 [
@@ -599,7 +592,7 @@ export const addLedDots = (
         }
     }
     for (let lamp = 0; lamp < 2; lamp++)
-        context.addLight([rect.x0 + (rect.x1 - rect.x0) * (0.3 + lamp * 0.4), height - 1.2, (rect.z0 + rect.z1) / 2], {
+        context.addLight([lerp(rect.x0, rect.x1, 0.3 + lamp * 0.4), height - 1.2, (rect.z0 + rect.z1) / 2], {
             color: clubColors[lamp * 4],
             candela: 10,
             behavior: clubCycle(lamp * 3, 0.9),
@@ -611,7 +604,7 @@ export const addLedDots = (
  * row after the next down it.
  */
 export const addLightBars = (context: ChunkContext, rect: Rect, height: number, axis: 'x' | 'z', gap = 1.1): void => {
-    const [from, to] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const [from, to] = rectSpan(rect, axis);
     const [left, right] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
     const middle = (left + right) / 2;
     const point = (along: number, across: number): Vec3 =>
@@ -629,7 +622,7 @@ export const addLightBars = (context: ChunkContext, rect: Rect, height: number, 
 
 /** Clouds of smoke: slabs of glowing air at several heights over `rect`, seen best from below or above. */
 export const addSmokeBank = (context: ChunkContext, rect: Rect, heights: readonly number[]): void => {
-    const centre: Vec2 = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+    const centre = rectCenter(rect);
     const radii: Vec2 = [(rect.x1 - rect.x0) / 2, (rect.z1 - rect.z0) / 2];
     const segments = 12;
     heights.forEach((height, layer) => {

@@ -1,4 +1,4 @@
-import { clamp, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { landHeight } from './elevation';
@@ -10,7 +10,7 @@ import { landKey } from './landForm';
  * so the swamp goes down the land in broad flats, each with water at its own height behind a lip of mud. All of it is
  * worked out from a point of the world alone, so it runs on through as many chunks as there are swamps. Metres.
  */
-export const mireConfig = {
+const mireConfig = {
     /** The flats: how far apart their middles lie, and how far their edges stray over how many metres. */
     flat: { across: 34, strays: 4, straysOver: 13 },
     /** How steeply a flat comes down to the next, how high the lip that holds its water is, and how wide. */
@@ -100,7 +100,7 @@ const flatsAt = (seed: number, [x, z]: Vec2): { flat: Flat; further: number }[] 
 };
 
 /** The mud and the water of the swamps at a world point. */
-export const mireAt = (seed: number, point: Vec2): Mire => {
+const mireAt = (seed: number, point: Vec2): Mire => {
     const { bank, water, mud } = mireConfig;
     const own = streamsOf(seed);
     const [nearest, ...others] = flatsAt(seed, point);
@@ -136,7 +136,7 @@ const watered = (share: number): number => smoothstep(mireConfig.watersFrom, 1, 
 export const mireGround = (seed: number, point: Vec2, land: number, share: number): number => {
     const { base, ground, sunk } = mireAt(seed, point);
     const settled = ground + sunk * (1 - watered(share));
-    const between = land + (settled - land) * clamp(share, 0, 1);
+    const between = lerp(land, settled, clamp(share, 0, 1));
     // By the edge of the water that is let lie, the land may still come up from below it: it is banked over it, and by
     // degrees, since a ledge in the ground stops whoever walks there.
     const banked = smoothstep(...mireConfig.bankedUp, share) * (1 - watered(share));

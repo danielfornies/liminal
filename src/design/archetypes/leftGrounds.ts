@@ -1,4 +1,6 @@
 import { type Landform, shapeGround } from '../../construction/elements/relief';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { hash } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -22,10 +24,7 @@ const whereARideStood: Archetype = {
         const { mesh } = context;
         const center = nearMiddle(context, 0.8);
         const [cx, cz] = center;
-        const at = (turn: number, out: number): Vec2 => [
-            cx + Math.cos(turn * Math.PI * 2) * out,
-            cz + Math.sin(turn * Math.PI * 2) * out,
-        ];
+        const at = (turn: number, out: number): Vec2 => polar([cx, cz], turn * Math.PI * 2, out);
         const ground = rectAround(center, round.bare + 0.4);
         context.flatten(ground);
         context.placement.reserve(ground);
@@ -37,7 +36,7 @@ const whereARideStood: Archetype = {
         mesh.disc('fieldRender', center, [...round.track], 0.014);
         mesh.disc('fieldRender', center, [0, round.hub], 0.014);
         for (let bolt = 0; bolt < round.bolts; bolt++) {
-            const [x, z] = at(bolt / round.bolts, (round.track[0] + round.track[1]) / 2);
+            const [x, z] = at(bolt / round.bolts, middleOfSpan(round.track));
             mesh.box('metalRust', [x - 0.12, 0.01, z - 0.12], [x + 0.12, 0.035, z + 0.12], ['bottom']);
             mesh.cylinder('metalRust', [x, z], 0.022, [0.03, 0.13], { segments: 6 });
         }

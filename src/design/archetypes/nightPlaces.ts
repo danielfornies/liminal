@@ -1,10 +1,12 @@
-import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
 import { addShutCabins } from '../../construction/props/serviceProps';
 import { addBench, addKickboardRack, addLifeguardChair, addStoneLantern } from '../../construction/props/spaProps';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import { facingAlong } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
@@ -102,7 +104,7 @@ const lanternBath: Archetype = {
             });
             context.mesh.disc('metalDark', at, [0, 0.16], worldConfig.waterLevel + 0.005);
             if (lantern < 4)
-                context.addLight([at[0], 0.4, at[1]], { color: 0xffc47a, candela: 2.6, behavior: { kind: 'flicker' } });
+                context.addLight([at[0], 0.4, at[1]], { color: 0xffc47a, candela: 2.6, behavior: flickeringLight });
         }
         for (const sign of [-1, 1] as const)
             for (const along of gridCenters(size, 5.3)) {
@@ -177,7 +179,7 @@ const nightLanes: Archetype = {
         glowFromBelow(context, pool, 3);
         addRaceFittings(context, frame, { along, across, width, lanes, flags: true });
         addPaceClockOn(context, frame.endSide, across);
-        const chair = frame.point((along[0] + along[1]) / 2, across + width / 2 + 1.5);
+        const chair = frame.point(middleOfSpan(along), across + width / 2 + 1.5);
         if (context.placement.claim(rectAround(chair, 0.6)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
         const rack = frame.point(size - 2.2, 0.5);

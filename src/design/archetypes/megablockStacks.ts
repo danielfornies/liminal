@@ -1,10 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { endSides, openSpanOf } from '../../construction/edgeFrame';
 import { addSlab } from '../../construction/elements/organic';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addWindowRows } from '../../construction/props/sprawlProps';
 import { headingTo, outsideOf } from '../../shared/geometry';
-import { rectCenter, rectOf } from '../../shared/rect';
+import { clamp, middleOfSpan } from '../../shared/math';
+import { rectBetween, rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -107,14 +108,14 @@ const addBank = (context: ChunkContext, side: Side, depth: number): Bank => {
         bank.low.push(elevation);
         bank.high.push(upperBlock(context, side, along, { depth, from: shoulder, top }));
         plainWindows(context, faceOfRect(rect, oppositeSide[side], size), [along[0] + 0.4, along[1] - 0.4], [4, top]);
-        const ends = side === 'n' || side === 's' ? (['w', 'e'] as const) : (['n', 's'] as const);
+        const ends = endSides[side];
         for (const end of ends) {
             const [from, to] = alongOfRect(rect, end);
             plainWindows(context, faceOfRect(rect, end, size), [from + 0.3, to - 0.3], [4.4, top]);
         }
     };
     for (const piece of outsideOf(span, passages)) {
-        const cuts = piece[1] - piece[0] > 7 ? [piece[0], (piece[0] + piece[1]) / 2 + random.range(-1, 1)] : [piece[0]];
+        const cuts = piece[1] - piece[0] > 7 ? [piece[0], middleOfSpan(piece) + random.range(-1, 1)] : [piece[0]];
         cuts.forEach((from, index) => raise([from, cuts[index + 1] ?? piece[1]], 0));
         context.placement.reserve(bandRect(side, piece, depth, size));
     }
@@ -153,7 +154,7 @@ const highBridges = (context: ChunkContext, frame: AxisFrame, count: number): vo
         const along = random.range(3, size - 3);
         const slant = random.range(-3, 3);
         const height = 17.5 + bridge * 5.5 + random.range(0, 2);
-        const [from, to] = [frame.point(along, 1), frame.point(Math.min(15, Math.max(1, along + slant)), size - 1)];
+        const [from, to] = [frame.point(along, 1), frame.point(clamp(along + slant, 1, 15), size - 1)];
         airBridge(context, from, to, height, random.range(1.8, 2.8));
     }
 };
@@ -276,7 +277,7 @@ const hangBlocks = (context: ChunkContext): Elevation[] => {
             context.addCircleCollider([x, z], 0.36);
         }
     return sides.flatMap((side) => {
-        if (context.info.edges[side].shape.kind !== 'open') return [];
+        if (context.edgeKind(side) !== 'open') return [];
 
         const [foot, reach] = [random.range(13, 16), random.range(1.6, 3.6)];
         const middle = random.range(6, 10);
@@ -315,7 +316,7 @@ const knotOf = (context: ChunkContext, fronts: readonly Rect[]): Knot => {
     const turn = quarterTurns(context.size, context.random.integer(0, 3));
     const turned = ({ x0, z0, x1, z1 }: Rect): Rect => {
         const [a, b] = [turn([x0, z0]), turn([x1, z1])];
-        return rectOf(a[0], a[1], b[0], b[1]);
+        return rectBetween(a, b);
     };
     return {
         turn,
@@ -397,7 +398,7 @@ const bridgeKnot: Archetype = {
     build: (context) => {
         const { random } = context;
         const banks = sides
-            .filter((side) => context.info.edges[side].shape.kind !== 'open')
+            .filter((side) => context.edgeKind(side) !== 'open')
             .map((side) => addBank(context, side, ring[0]));
         const knot = knotOf(
             context,

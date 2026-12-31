@@ -1,6 +1,8 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { lerp2 } from '../../shared/geometry';
+import { distanceBetween, lerp2, quarterTurned, turnAt, yawTo } from '../../shared/geometry';
+import { lerp, sagAt } from '../../shared/math';
+import { raised } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -76,8 +78,7 @@ type Mark = { at: Vec2; heading: Vec2 };
 /** How long `path` is, and where on it a distance from its start falls. */
 const measure = (path: readonly Vec2[]): { total: number; markAt: (distance: number) => Mark } => {
     const starts = [0];
-    for (let i = 1; i < path.length; i++)
-        starts.push(starts[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+    for (let i = 1; i < path.length; i++) starts.push(starts[i - 1] + distanceBetween(path[i - 1], path[i]));
     return {
         total: starts[starts.length - 1],
         markAt: (distance) => {
@@ -100,11 +101,6 @@ const markAlong = (path: readonly Vec2[], spacing: number): Mark[] => {
     return Array.from({ length: count }, (_, mark) => markAt(((mark + 0.5) * total) / count));
 };
 
-/** The way out of the wall, square to `heading`, on the side `traceField` leaves open. */
-const inwardOf = ([x, z]: Vec2): Vec2 => [-z, x];
-
-const lift = ([x, z]: Vec2, y: number): Vec3 => [x, y, z];
-
 /** A bar along `path` at height `y`, an elbow wherever it turns enough to gape. */
 const barAlong = (
     context: ChunkContext,
@@ -115,16 +111,11 @@ const barAlong = (
     segments: number,
 ): void => {
     for (let i = 0; i + 1 < path.length; i++)
-        context.mesh.tube(slot, lift(path[i], y), lift(path[i + 1], y), radius, segments);
+        context.mesh.tube(slot, raised(path[i], y), raised(path[i + 1], y), radius, segments);
     for (let i = 1; i + 1 < path.length; i++) {
         const [a, b, c] = [path[i - 1], path[i], path[i + 1]];
-        const turn = Math.abs(
-            Math.atan2(
-                (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]),
-                (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]),
-            ),
-        );
-        if (turn * radius > 0.006) context.mesh.sphere(slot, lift(b, y), radius * 1.02, segments);
+        const turn = turnAt(a, b, c);
+        if (turn * radius > 0.006) context.mesh.sphere(slot, raised(b, y), radius * 1.02, segments);
     }
 };
 
@@ -137,10 +128,10 @@ const bracketsAlong = (
     [material, thickness]: [MaterialKey, number],
 ): void => {
     for (const { at, heading } of markAlong(path, spacing)) {
-        const inward = inwardOf(heading);
+        const inward = quarterTurned(heading);
         const back = behind[0] - middle[0];
         const foot: Vec2 = [at[0] + inward[0] * back, at[1] + inward[1] * back];
-        context.mesh.tube(material, lift(foot, behind[1]), lift(at, middle[1]), thickness, 4);
+        context.mesh.tube(material, raised(foot, behind[1]), raised(at, middle[1]), thickness, 4);
     }
 };
 
@@ -160,7 +151,7 @@ const drawPipe = (
         mesh.tube(run.material, end(-0.035), end(0.035), run.radius * 1.3, 9, true);
         if (run.radius < 0.035 || !context.random.chance(0.12)) continue;
 
-        const inward = inwardOf(heading);
+        const inward = quarterTurned(heading);
         const out = run.radius + 0.09;
         const wheel: Vec3 = [at[0] + inward[0] * out, y, at[1] + inward[1] * out];
         mesh.tube('metalDark', end(0), wheel, 0.011, 5);
@@ -188,7 +179,7 @@ const drawCables = (
         for (let i = 0; i + 1 < stops.length; i++) {
             const sag = random.range(0.015, 0.09);
             const at = (share: number): Vec3 =>
-                lift(markAt(stops[i] + (stops[i + 1] - stops[i]) * share).at, y - drop - sag * 4 * share * (1 - share));
+                raised(markAt(lerp(stops[i], stops[i + 1], share)).at, y - drop - sagAt(sag, share));
             for (const [from, to] of [
                 [0, 0.3],
                 [0.3, 0.7],
@@ -206,8 +197,8 @@ const drawTray = (context: ChunkContext, path: readonly Vec2[], place: { middle:
     const half = 0.15;
     for (let i = 0; i + 1 < path.length; i++) {
         const [a, b] = [path[i], path[i + 1]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
+        const length = distanceBetween(a, b);
+        const yaw = yawTo(a, b);
         mesh.withFrame({ position: lerp2(a, b, 0.5), turns: 0, pose: { yaw } }, () => {
             for (const side of [-half, half])
                 mesh.box('metalPaint', [side - 0.008, y - 0.03, -length / 2], [side + 0.008, y + 0.03, length / 2]);
@@ -220,7 +211,7 @@ const drawTray = (context: ChunkContext, path: readonly Vec2[], place: { middle:
         });
     }
     for (const { at, heading } of markAlong(path, 0.42)) {
-        const [x, z] = inwardOf(heading);
+        const [x, z] = quarterTurned(heading);
         mesh.tube(
             'metalPaint',
             [at[0] - x * half, y - 0.02, at[1] - z * half],
@@ -230,7 +221,7 @@ const drawTray = (context: ChunkContext, path: readonly Vec2[], place: { middle:
         );
     }
     for (const { at, heading } of markAlong(path, 1.9)) {
-        const [x, z] = inwardOf(heading);
+        const [x, z] = quarterTurned(heading);
         for (const side of [-half, half])
             mesh.tube(
                 'metalDark',
@@ -246,7 +237,7 @@ const drawTray = (context: ChunkContext, path: readonly Vec2[], place: { middle:
 export const spotsOnLining = (lining: Lining, at: RunPlace, spacing: number, out: number): Vec3[] => {
     const { middle } = placeOf(lining.points, at, out);
     return pathsAlong(lining, middle[0]).flatMap((path) =>
-        markAlong(path, spacing).map((mark) => lift(mark.at, middle[1])),
+        markAlong(path, spacing).map((mark) => raised(mark.at, middle[1])),
     );
 };
 
@@ -301,7 +292,7 @@ const hoopLines = (points: readonly Vec2[], right: number, left: number, drop: n
     const outer = [...wallOf(right, 1), ...wallOf(left, -1).slice(0, -1).reverse()];
     const inwards = outer.map((_, index): Vec2 => {
         const [a, b] = [outer[Math.max(0, index - 1)], outer[Math.min(outer.length - 1, index + 1)]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const length = distanceBetween(a, b) || 1;
         return [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
     });
     const inner = outer.map(

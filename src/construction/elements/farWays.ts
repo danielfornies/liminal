@@ -1,7 +1,7 @@
 import { plainWays, skyFeet, skyThresholds } from '../../design/skyLines';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { distanceBetween } from '../../shared/geometry';
+import { distanceBetween, headingTo } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -61,7 +61,7 @@ const drawDeck = (room: SkyRoom, mesh: MeshBatcher, { path, halves }: Ribbon, le
     const edge = (hand: number, up: number): Vec3[] =>
         line.map(([x, z], index) => {
             const [before, after] = [line[Math.max(0, index - 1)], line[Math.min(last, index + 1)]];
-            const heading = Math.atan2(after[1] - before[1], after[0] - before[0]);
+            const heading = headingTo(before, after);
             const half = halves[0] + ((halves[1] - halves[0]) * index) / last;
             return [x - Math.sin(heading) * half * hand, level + up, z + Math.cos(heading) * half * hand];
         });

@@ -317,7 +317,7 @@ const foldedSkirts = (body: DreamerBody): Stone[] => {
 };
 
 /** Whether a body stands, so that its coat hangs plumb from the waist. */
-export const isStanding = ({ legs }: DreamerBody): boolean =>
+const isStanding = ({ legs }: DreamerBody): boolean =>
     legs.every(({ bones: { root, joint } }) => unit(minus(joint, root))[1] < -0.6);
 
 export const coatStones = (body: DreamerBody): Stone[] => [

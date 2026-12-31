@@ -1,7 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
-import type { LightBehavior } from '../../types/lights';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { drawAnimal } from '../props/animals';
 import { addEasel, addHarp, addMusicStand } from '../props/homeFurniture';
@@ -342,8 +342,6 @@ const addPinnedPhotographs = (context: ChunkContext, at: Vec3, turns: QuarterTur
     );
 };
 
-const flame = { kind: 'fire' } as const satisfies LightBehavior;
-
 /** Candles let burn down on whatever they stand on, in a pool of their own wax. */
 const addCandles = (context: ChunkContext, [x, y, z]: Vec3, count: number, candela: number): void => {
     const { mesh, random } = context;
@@ -353,7 +351,7 @@ const addCandles = (context: ChunkContext, [x, y, z]: Vec3, count: number, cande
         mesh.cylinder('candleWax', at, 0.017, [y, top], { segments: 8, topRadius: 0.015 });
         mesh.ellipsoid('candleWax', [at[0], y, at[1]], [0.034, 0.008, 0.03]);
         const light = candle ? {} : { lightPosition: [x, top + 0.25, z] as Vec3, candela };
-        addGlow(context, 'nakedFlame', { behavior: flame, ...light }, (slot) =>
+        addGlow(context, 'nakedFlame', { behavior: fireLight, ...light }, (slot) =>
             mesh.flame(slot, [at[0], top, at[1]], 0.055, 30),
         );
     }

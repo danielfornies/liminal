@@ -1,12 +1,15 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
+import { lerp3, onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import type { Canvas } from '../elements/fairStructures';
 import { addGlow } from '../elements/lighting';
 import type { SlotInput } from '../MeshBatcher';
 import { parted } from '../sculpt/cuts';
 import { inPlanes } from '../sculpt/planes';
 import { meshSolid, type SculptedMesh } from '../sculpt/surfaceNets';
-import { bulbFringe, type FairLights, type FairStripe } from './fairProps';
+import { bulbFringe, type FairLights } from './fairProps';
 import { planeSize, screamingFace } from './screamingHead';
 
 /** Points round an ellipse of `radii` centred at `centre` in the plane of x and y, from `from` to `to` radians. */
@@ -20,7 +23,7 @@ const arcPoints = (centre: Vec3, [rx, ry]: Vec2, [from, to]: Vec2, count: number
 const linePoints = (a: Vec3, b: Vec3, count: number): Vec3[] =>
     Array.from({ length: count }, (_, index) => {
         const t = index / Math.max(1, count - 1);
-        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        return lerp3(a, b, t);
     });
 
 /**
@@ -67,7 +70,7 @@ export const addMarqueeGate = (
     context: ChunkContext,
     placement: PropPlacement,
     span: number,
-    options: { stripe: FairStripe; lights: FairLights },
+    options: { stripe: Canvas; lights: FairLights },
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
@@ -182,7 +185,7 @@ const drawTeethAndEyes = (context: ChunkContext, lights: FairLights): void => {
 };
 
 /** Striped boards standing out behind the face like the rays of a sun, long and short in turn, leaning by `lean`. */
-const drawSunburst = ({ mesh }: ChunkContext, stripe: FairStripe, lean: number): void => {
+const drawSunburst = ({ mesh }: ChunkContext, stripe: Canvas, lean: number): void => {
     const rays = 17;
     for (let ray = 0; ray < rays; ray++) {
         const angle = -0.32 + ((Math.PI + 0.64) * ray) / (rays - 1) + lean * 0.25;
@@ -206,7 +209,7 @@ const drawSunburst = ({ mesh }: ChunkContext, stripe: FairStripe, lean: number):
 export const addPaintedFace = (
     context: ChunkContext,
     placement: PropPlacement,
-    { stripe, lights }: { stripe: FairStripe; lights: FairLights },
+    { stripe, lights }: { stripe: Canvas; lights: FairLights },
 ): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
@@ -303,7 +306,7 @@ const drawTub = (
             // The high back, curved round behind the seat in five panels.
             for (let panel = 0; panel < 5; panel++) {
                 const turn = -Math.PI / 2 + ((panel - 2) * Math.PI) / 7;
-                const [px, pz] = [Math.cos(turn) * 0.62, Math.sin(turn) * 0.62];
+                const [px, pz] = polarOffset(turn, 0.62);
                 mesh.orientedBox(
                     panel % 2 ? trim : paint,
                     [px, deck + 0.95, pz],
@@ -367,7 +370,7 @@ export const addWaltzer = (
     context: ChunkContext,
     center: Vec2,
     radius: number,
-    options: { stripe: FairStripe; lights: FairLights },
+    options: { stripe: Canvas; lights: FairLights },
 ): void =>
     context.withFrame({ position: center, turns: 0, pose: { yaw: context.random.range(0, Math.PI) } }, () => {
         const { mesh, random } = context;
@@ -378,7 +381,7 @@ export const addWaltzer = (
         context.addFloorPolygon(
             Array.from({ length: 28 }, (_, index): Vec3 => {
                 const angle = (index / 28) * Math.PI * 2;
-                return [Math.cos(angle) * radius, deck, Math.sin(angle) * radius];
+                return onCircle(angle, radius, deck);
             }),
         );
         mesh.cylinder(trim, [0, 0], 0.9, [deck, 2.4], { segments: 14 });
@@ -394,21 +397,14 @@ export const addWaltzer = (
         for (let tub = 0; tub < tubs; tub++) {
             const angle = first + (tub / tubs) * Math.PI * 2;
             const reach = radius * 0.64;
-            drawTub(
-                context,
-                [Math.cos(angle) * reach, Math.sin(angle) * reach],
-                deck,
-                angle,
-                colours[tub % 2],
-                colours[(tub + 1) % 2],
-            );
+            drawTub(context, polarOffset(angle, reach), deck, angle, colours[tub % 2], colours[(tub + 1) % 2]);
         }
         drawArch(context, [radius + 0.3, radius + 2.6], deck, options.lights);
         bulbFringe(
             context,
             Array.from({ length: 16 }, (_, index): Vec3 => {
                 const angle = (index / 16) * Math.PI * 2;
-                return [Math.cos(angle) * 1.16, 2.45, Math.sin(angle) * 1.16];
+                return onCircle(angle, 1.16, 2.45);
             }),
             0.04,
             options.lights,

@@ -3,9 +3,12 @@
  * between them, whose bars and arches cut the low sun into shafts (`rendering/SunShafts.ts`). The glass itself is the
  * zone's upper wall (`hothouseGlass`), which lets the sun through.
  */
+
 import { openingConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
@@ -37,7 +40,7 @@ const openToSky = (context: ChunkContext, light: Skylight): Vec2 => {
     context.addNaturalLight(rect, 3 + size * 1.2);
     for (const x of [size / 4, (size * 3) / 4])
         for (const z of [size / 4, (size * 3) / 4])
-            context.addLight([x, ceilingHeight - 0.5, z], { ...light, behavior: { kind: 'steady' } });
+            context.addLight([x, ceilingHeight - 0.5, z], { ...light, behavior: steadyLight });
     return reach;
 };
 
@@ -287,7 +290,7 @@ const windowIron = (
 const archedWindow = (context: ChunkContext, { iron, brick }: GlasshouseWalls, drawn: Bay): void => {
     const { mesh } = context;
     const { at, facing, along, heights } = drawn;
-    const middle = (along[0] + along[1]) / 2;
+    const middle = middleOfSpan(along);
     const half = (along[1] - along[0]) / 2 - glasshouseBay.pier;
     const top = heights[1];
     // A window too low for its width takes a flatter arch.

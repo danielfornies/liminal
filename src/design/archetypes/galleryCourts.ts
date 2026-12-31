@@ -4,7 +4,9 @@ import { addAnimal, animalPoses } from '../../construction/props/animals';
 import { addGalleryBench } from '../../construction/props/galleryProps';
 import { addOrangeTree } from '../../construction/props/salonProps';
 import { addStatue } from '../../construction/props/sculptureProps';
+import { cornersByRow } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
+import { lerp3, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -73,12 +75,7 @@ const sculptureCourt: Archetype = {
                     },
                 );
         }
-        for (const corner of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-        ] as const) {
+        for (const corner of cornersByRow) {
             const at: Vec2 = [centre[0] + corner[0] * 3.4, centre[1] + corner[1] * 3.4];
             if (!raised || !random.chance(0.7) || !context.placement.claim(rectAround(at, 0.7))) continue;
 
@@ -139,23 +136,13 @@ const pyramidHall: Archetype = {
                 (a[2] + b[2] + apex[2] * 2) / 4,
             ];
             const inward: Vec3 = [centre[0] - middle[0], -2, centre[1] - middle[2]];
-            const length = Math.hypot(...inward);
-            context.mesh.quad(
-                'backlitPanes',
-                [a, b, apex, apex],
-                [inward[0] / length, inward[1] / length, inward[2] / length],
-            );
-            const lerp = (from: Vec3, to: Vec3, amount: number): Vec3 => [
-                from[0] + (to[0] - from[0]) * amount,
-                from[1] + (to[1] - from[1]) * amount,
-                from[2] + (to[2] - from[2]) * amount,
-            ];
+            context.mesh.quad('backlitPanes', [a, b, apex, apex], unit(inward));
             for (let line = 0; line <= lattice; line++) {
-                const foot = lerp(a, b, line / lattice);
+                const foot = lerp3(a, b, line / lattice);
                 context.mesh.tube('metalDark', foot, apex, 0.035, 5);
                 const height = line / lattice;
                 if (line < lattice)
-                    context.mesh.tube('metalDark', lerp(a, apex, height), lerp(b, apex, height), 0.03, 5);
+                    context.mesh.tube('metalDark', lerp3(a, apex, height), lerp3(b, apex, height), 0.03, 5);
             }
         }
         context.addDaylight(rectAround(centre, 6), ceiling + 3);

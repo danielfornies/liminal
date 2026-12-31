@@ -1,5 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { groundDistance } from '../../shared/geometry';
+import { smoothstep } from '../../shared/math';
 import { SeededRandom } from '../../shared/random';
+import { unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import {
@@ -33,13 +36,11 @@ export type Decay = { kind: DecayKind; seed: number; from: number; to: number; a
 export const decayName = ({ kind, seed, from, to, axis }: Decay): string =>
     `${kind}:${seed}:${from.toFixed(2)}:${to.toFixed(2)}:${axis.map((value) => value.toFixed(2)).join(',')}`;
 
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-
 /** How far along its decay a point is, from 0 (whole) to 1 (wholly changed). */
 const progressOf =
     ({ from, to, axis }: Decay) =>
     (x: number, y: number, z: number): number =>
-        smooth((x * axis[0] + y * axis[1] + z * axis[2] - from) / (to - from));
+        smoothstep(0, 1, (x * axis[0] + y * axis[1] + z * axis[2] - from) / (to - from));
 
 const sizeOf = ([min, max]: Bounds): number => Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
 
@@ -51,8 +52,7 @@ const outward = (solid: Solid, [x, y, z]: Vec3, step: number): Vec3 => {
         f(x, y + step, z) - f(x, y - step, z),
         f(x, y, z + step) - f(x, y, z - step),
     ];
-    const length = Math.hypot(...g) || 1;
-    return [g[0] / length, g[1] / length, g[2] / length];
+    return unit(g);
 };
 
 /** Tumours swelling out of the surface and spines thrusting from them, more and bigger the further it goes. */
@@ -96,7 +96,7 @@ const twisted = (solid: Solid, decay: Decay): Solid => {
     const middle: Vec3 = [0, 1, 2].map((axis) => (min[axis] + max[axis]) / 2) as Vec3;
     const turns = 1.4 + (decay.seed % 3) * 0.7;
     const swell = size * 0.07;
-    const reach = Math.hypot(max[0] - min[0], max[2] - min[2]) / 2 + swell;
+    const reach = groundDistance(min, max) / 2 + swell;
     return warp(
         solid,
         ([x, y, z]) => {

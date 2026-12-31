@@ -1,4 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
+import { lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkAt, chunkKey } from './chunkKeys';
@@ -62,7 +63,7 @@ export const placeAlong = ({ places }: Pick<FoundWay, 'places'>, metres: number)
         const length = Math.hypot(x1 - x0, z1 - z0);
         if (length >= left) {
             const share = left / Math.max(length, 1e-6);
-            return [x0 + (x1 - x0) * share, z0 + (z1 - z0) * share];
+            return [lerp(x0, x1, share), lerp(z0, z1, share)];
         }
         left -= length;
     }

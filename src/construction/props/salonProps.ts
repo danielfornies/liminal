@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addLeafClump } from '../elements/nature';
@@ -98,71 +99,6 @@ export const addGrandPiano = (context: ChunkContext, placement: PropPlacement, w
         context.addBoxCollider({ x0: -0.8, z0: -2.15, x1: 0.8, z1: 0.8 });
         context.addBoxCollider({ x0: -0.25, z0: 0.95, x1: 0.35, z1: 1.45 });
         context.addSeat([0.05, 0.52, 1.2], { backless: true });
-    });
-
-/** The finer parts of a harp, drawn only where detail allows. */
-const drawHarpDetails = (context: ChunkContext, frame: 'brass' | 'gold' | 'grandEbony', column: number): void => {
-    const { mesh } = context;
-    mesh.roundedBox(frame, [-0.32, 0, -0.22], [0.32, 0.04, 0.3], 0.01, 1);
-    for (let flute = 0; flute < 6; flute++) {
-        const angle = (flute / 6) * Math.PI * 2;
-        mesh.tube(
-            frame,
-            [column + Math.cos(angle) * 0.036, 0.15, Math.sin(angle) * 0.036],
-            [column + Math.cos(angle) * 0.036, 1.65, Math.sin(angle) * 0.036],
-            0.004,
-            3,
-        );
-    }
-    mesh.cylinder(frame, [column, 0], 0.055, [0.1, 0.16], { segments: 8 });
-    mesh.orientedBox('gold', [-0.05, 0.75, 0.062], [0.04, 1.5, 0.004], [0, 0, 0.12]);
-    for (let pedal = 0; pedal < 7; pedal++)
-        mesh.box('brass', [-0.24 + pedal * 0.07 - 0.015, 0.04, 0.28], [-0.24 + pedal * 0.07 + 0.015, 0.06, 0.36]);
-    mesh.torus('gold', [column, 1.0, 0], 0.04, 0.008, { axis: 'y' });
-};
-
-/**
- * A concert harp standing on its pedestal, facing +z: a fluted column, a bowed neck over its strings and a
- * soundboard swelling to the floor. Gilt, or dark wood with gilt about its crown.
- */
-export const addHarp = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const frame = random.pick(['gold', 'gold', 'grandEbony', 'brass'] as const);
-        const column = 0.32;
-        mesh.box(frame, [-0.3, 0, -0.2], [0.3, 0.1, 0.28]);
-        mesh.tube(frame, [column, 0.1, 0], [column, 1.7, 0], 0.035, 8);
-        mesh.lathe(
-            frame,
-            [column, 1.7, 0],
-            [
-                [0.05, 0],
-                [0.07, 0.03],
-                [0.05, 0.08],
-                [0, 0.08],
-            ],
-            8,
-        );
-        // The soundboard, a tall wedge swelling at the foot and leaning back to the neck.
-        mesh.orientedBox(frame, [-0.05, 0.75, 0], [0.22, 1.5, 0.12], [0, 0, 0.12]);
-        mesh.torus(frame, [0, 1.62, 0], 0.32, 0.018, { arc: Math.PI * 0.6, turn: 0.2 });
-        for (let string = 0; string < 8; string++) {
-            const x = -0.3 + string * 0.082;
-            mesh.tube('grandIvory', [x, 0.2 + string * 0.02, 0], [x * 0.5 + 0.1, 1.55 - string * 0.01, 0], 0.004, 3);
-        }
-        context.withDetail('concertHarpFittings', () => drawHarpDetails(context, frame, column));
-        context.withDetail(
-            'concertHarpPegs',
-            () => {
-                for (let string = 0; string < 8; string++) {
-                    const x = -0.3 + string * 0.082;
-                    mesh.sphere('brass', [x * 0.5 + 0.1, 1.56 - string * 0.01, 0.012], 0.01, 4);
-                    mesh.sphere('brass', [x, 0.2 + string * 0.02, 0.012], 0.008, 4);
-                }
-            },
-            true,
-        );
-        context.addBoxCollider({ x0: -0.35, z0: -0.25, x1: 0.4, z1: 0.3 });
     });
 
 /** The finer parts of a console table, drawn only where detail allows. */
@@ -295,116 +231,6 @@ export const addConsoleTable = (context: ChunkContext, placement: PropPlacement,
         context.addBoxCollider({ x0: -half, z0: -0.22, x1: half, z1: 0.22 });
     });
 
-/** The finer parts of a card table, drawn only where detail allows. */
-const drawCardTableDetails = (
-    context: ChunkContext,
-    round: boolean,
-    wood: 'grandEbony' | 'grandLacquer' | 'grandOak' | 'teak' | 'woodPanel',
-    cloth: 'grandFelt' | 'grandVelvetBlue' | 'grandVelvetGreen',
-): void => {
-    const { mesh } = context;
-    if (round) {
-        mesh.torus(wood, [0, 0.76, 0], 0.5, 0.012, { axis: 'y' });
-        mesh.torus(cloth, [0, 0.785, 0], 0.46, 0.005, { axis: 'y' });
-        mesh.cylinder(wood, [0, 0], 0.16, [0.7, 0.74], { segments: 10 });
-        for (let leg = 0; leg < 3; leg++) {
-            const angle = (leg / 3) * Math.PI * 2 + 0.5;
-            mesh.tube(wood, [0, 0.05, 0], [Math.cos(angle) * 0.3, 0, Math.sin(angle) * 0.3], 0.02, 5);
-        }
-        for (let well = 0; well < 4; well++) {
-            const angle = (well / 4) * Math.PI * 2 + Math.PI / 4;
-            mesh.torus('brass', [Math.cos(angle) * 0.36, 0.787, Math.sin(angle) * 0.36], 0.03, 0.004, {
-                axis: 'y',
-            });
-        }
-    } else {
-        for (const z of [-0.43, 0.43]) mesh.box(wood, [-0.4, 0.67, z - 0.012], [0.4, 0.74, z + 0.012]);
-        for (const x of [-0.43, 0.43]) mesh.box(wood, [x - 0.012, 0.67, -0.4], [x + 0.012, 0.74, 0.4]);
-        for (const [x, z] of [
-            [-0.4, -0.4],
-            [0.4, -0.4],
-            [-0.4, 0.4],
-            [0.4, 0.4],
-        ] as Vec2[]) {
-            mesh.torus('brass', [x * 0.9, 0.787, z * 0.9], 0.03, 0.004, { axis: 'y' });
-            mesh.cylinder('brass', [x, z], 0.022, [0, 0.015], { segments: 6 });
-        }
-        mesh.tube(wood, [-0.4, 0.2, -0.4], [0.4, 0.2, -0.4], 0.01, 4);
-        mesh.tube(wood, [-0.4, 0.2, 0.4], [0.4, 0.2, 0.4], 0.01, 4);
-    }
-};
-
-/** The chairs drawn up to a card table: a padded seat on four legs and a tall back, each turned a little from the last. */
-const drawCardChairs = (context: ChunkContext, chairs: number, wood: MaterialKey): void => {
-    const { mesh, random } = context;
-    for (let chair = 0; chair < chairs; chair++) {
-        const angle = (chair / 4) * Math.PI * 2 + random.range(-0.15, 0.15);
-        const [x, z] = [Math.sin(angle) * 0.85, Math.cos(angle) * 0.85];
-        const seatCover = random.pick(covers);
-        mesh.roundedBox(seatCover, [x - 0.2, 0.4, z - 0.2], [x + 0.2, 0.46, z + 0.2], 0.02, 1);
-        context.withDetail(
-            'cardChairFittings',
-            () => {
-                for (const side of [-1, 1]) {
-                    mesh.tube(seatCover, [x - 0.2, 0.46, z + side * 0.2], [x + 0.2, 0.46, z + side * 0.2], 0.008, 4);
-                    mesh.tube(wood, [x - 0.17, 0.18, z + side * 0.17], [x + 0.17, 0.18, z + side * 0.17], 0.008, 4);
-                    mesh.tube(wood, [x + side * 0.17, 0.18, z - 0.17], [x + side * 0.17, 0.18, z + 0.17], 0.008, 4);
-                }
-            },
-            true,
-        );
-        for (const [lx, lz] of [
-            [-0.17, -0.17],
-            [0.17, -0.17],
-            [-0.17, 0.17],
-            [0.17, 0.17],
-        ] as Vec2[])
-            mesh.box(wood, [x + lx - 0.015, 0, z + lz - 0.015], [x + lx + 0.015, 0.4, z + lz + 0.015]);
-        mesh.box(
-            wood,
-            [x - 0.2 + Math.sin(angle) * 0.18, 0.46, z - 0.2 + Math.cos(angle) * 0.18],
-            [x + 0.2 + Math.sin(angle) * 0.18, 0.9, z + 0.2 + Math.cos(angle) * 0.18],
-            [],
-        );
-        context.addSeat([x, 0.46, z], { span: 0 });
-    }
-};
-
-/** A card table, round or square, baize-topped on folding legs, with a hand dealt and four chairs drawn up. */
-export const addCardTable = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const round = random.chance(0.5);
-        const wood = random.pick(finewoods);
-        const cloth = random.pick(['grandFelt', 'grandFelt', 'grandVelvetBlue', 'grandVelvetGreen'] as const);
-        if (round) {
-            mesh.cylinder(wood, [0, 0], 0.05, [0, 0.74], { segments: 8 });
-            mesh.cylinder(wood, [0, 0], 0.5, [0.74, 0.78], { segments: 20 });
-            mesh.cylinder(cloth, [0, 0], 0.46, [0.78, 0.785], { segments: 20 });
-        } else {
-            for (const [x, z] of [
-                [-0.4, -0.4],
-                [0.4, -0.4],
-                [-0.4, 0.4],
-                [0.4, 0.4],
-            ] as Vec2[])
-                mesh.box(wood, [x - 0.025, 0, z - 0.025], [x + 0.025, 0.74, z + 0.025]);
-            mesh.box(wood, [-0.47, 0.74, -0.47], [0.47, 0.78, 0.47]);
-            mesh.box(cloth, [-0.43, 0.78, -0.43], [0.43, 0.785, 0.43]);
-        }
-        for (let card = 0; card < 5; card++)
-            mesh.orientedBox(
-                'grandIvory',
-                [random.range(-0.25, 0.25), 0.79, random.range(-0.25, 0.25)],
-                [0.06, 0.002, 0.09],
-                [0, random.range(-1.5, 1.5), 0],
-            );
-        const chairs = random.pick([2, 3, 4]);
-        drawCardChairs(context, chairs, wood);
-        context.withDetail('cardTableFittings', () => drawCardTableDetails(context, round, wood, cloth));
-        context.addCircleCollider([0, 0], 0.52);
-    });
-
 /** The finer parts of a lectern, drawn only where detail allows. */
 const drawLecternDetails = (context: ChunkContext, body: MaterialKey, make: 'box' | 'brass' | 'column'): void => {
     const { mesh } = context;
@@ -424,7 +250,7 @@ const drawLecternDetails = (context: ChunkContext, body: MaterialKey, make: 'box
         mesh.sphere('brass', [0, 1.07, 0], 0.035, 7);
         for (let foot = 0; foot < 3; foot++) {
             const angle = (foot / 3) * Math.PI * 2;
-            mesh.sphere('brass', [Math.cos(angle) * 0.22, 0.02, Math.sin(angle) * 0.22], 0.025, 5);
+            mesh.sphere('brass', onCircle(angle, 0.22, 0.02), 0.025, 5);
         }
     }
 };

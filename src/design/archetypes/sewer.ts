@@ -9,8 +9,11 @@ import { addPool, type PoolFinish } from '../../construction/elements/pool';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addCrateStack, addWheelieBin } from '../../construction/props/cityProps';
 import { addGrating, addPumpUnit, addValveWheel, addWorkLamp } from '../../construction/props/sprawlProps';
+import { distanceBetween, headingTo } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
 import { worldConfig } from '../worldConfig';
@@ -160,7 +163,7 @@ const bridgeSpots = (context: ChunkContext, frame: AxisFrame, reach: Vec2): numb
         const span = openSpanOf(context.info.edges[side].shape);
         if (!span) continue;
 
-        const middle = Math.min(reach[1] - 1.2, Math.max(reach[0] + 1.2, (span[0] + span[1]) / 2));
+        const middle = Math.min(reach[1] - 1.2, Math.max(reach[0] + 1.2, middleOfSpan(span)));
         if (spots.every((spot) => Math.abs(spot - middle) > 2.2)) spots.push(middle);
     }
     if (!spots.length) spots.push(random.range(reach[0] + 1.5, reach[1] - 1.5));
@@ -317,7 +320,7 @@ const sewerJunction: Archetype = {
         for (const side of sides) addCulvert(context, side, size / 2, height, 2.9);
         const middle: Vec2 = [size / 2, size / 2];
         addStreetLeak(context, middle, [0.8, 0.8], 'streetBeam');
-        context.addLight([middle[0], 2.4, middle[1]], { color: 0xa8c8e0, candela: 46, behavior: { kind: 'steady' } });
+        context.addLight([middle[0], 2.4, middle[1]], { color: 0xa8c8e0, candela: 46, behavior: steadyLight });
     },
 };
 
@@ -571,11 +574,8 @@ const addCabinet = (context: ChunkContext, [x, z]: Vec2): void => {
             [1.4 + Math.floor(dial / 3) * 0.3 - 0.08, 1.4 + Math.floor(dial / 3) * 0.3 + 0.08],
             { segments: 6, capped: false },
         );
-    addGlow(
-        context,
-        'signalAmber',
-        { behavior: random.chance(0.5) ? { kind: 'flicker' } : { kind: 'steady' } },
-        (slot) => mesh.sphere(slot, [x, 1.7, z + 0.32], 0.05, 6),
+    addGlow(context, 'signalAmber', { behavior: random.chance(0.5) ? flickeringLight : steadyLight }, (slot) =>
+        mesh.sphere(slot, [x, 1.7, z + 0.32], 0.05, 6),
     );
     context.addBoxCollider(rectAround([x, z], 0.5, 0.3));
 };
@@ -599,12 +599,12 @@ const addEggRib = (context: ChunkContext, frame: AxisFrame, along: number): void
     mesh.withFrame({ position: [x, z], turns: frame.axis === 'x' ? 1 : 0 }, () => {
         for (let step = 0; step < steps; step++) {
             const [a, b] = [profile[step], profile[step + 1]];
-            const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            const length = distanceBetween(a, b);
             mesh.orientedBox(
                 'sewerBrick',
                 [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0],
                 [length + 0.02, 0.4, 0.45],
-                [0, 0, Math.atan2(b[1] - a[1], b[0] - a[0])],
+                [0, 0, headingTo(a, b)],
             );
         }
     });

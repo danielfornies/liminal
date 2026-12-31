@@ -3,7 +3,7 @@ import { addDais } from '../construction/elements/dais';
 import { hash, SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
-import type { ArchetypeId } from './archetypes';
+import type { RoomOdds } from './archetypes';
 import { gridCenters } from './archetypes/recipes';
 import { furniturePoolOf } from './dressing';
 import { furnishSpot } from './furnishings';
@@ -13,7 +13,7 @@ import { furnishSpot } from './furnishings';
  * an altar or a bed of state, a stage for a band, a speaker or a lecturer, a podium in a showroom, a deck
  * or a paved terrace beside a lido, a monument or a picnic.
  */
-const daisRooms: Partial<Record<ArchetypeId, number>> = {
+const daisRooms: RoomOdds = {
     throneHall: 0.9,
     chapel: 0.85,
     stateBedroom: 0.8,
@@ -50,7 +50,7 @@ const daisRooms: Partial<Record<ArchetypeId, number>> = {
  * rounded dais in a hall, a paved terrace out in the open, now and then with a piece of the place's
  * furniture standing on it.
  */
-export const daisConfig = {
+const daisConfig = {
     rooms: daisRooms,
     /** Metres each step rises, and how deep the lower of two steps is. */
     rise: [0.14, 0.17] as Vec2,

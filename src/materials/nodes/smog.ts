@@ -26,7 +26,7 @@ import { namedLoop } from './namedLoop';
  * places than in others. `perMeter` is how thick that is, `billow` how many metres across its bellies are, and `rolls`
  * how many metres a second they churn. `glow` is the fires of the yards on its belly, and `beats` how fast they flare.
  */
-export const smogConfig = {
+const smogConfig = {
     from: 19,
     deepens: 13,
     hangs: 8,

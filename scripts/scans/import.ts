@@ -13,13 +13,12 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { createServer, createServerModuleRunner } from 'vite';
+import { root, runner, server } from '../gameModules.ts';
 import { lookingAhead } from './lookingAhead.ts';
 import { boundsOf, distanceGrid, drawLook, facingOut, levels, readMesh, reduced, stoodUp, welded } from './meshes.ts';
 
-const root = resolve(import.meta.dirname, '../..');
 const cacheFolder = join(root, 'node_modules/.cache/liminal-scans');
 const looksFolder = join(cacheFolder, 'looks');
 const scansFolder = join(root, 'public/scans');
@@ -29,13 +28,6 @@ const workingTriangles = 400_000;
 /** Grid points along a scan's longest side for its field. */
 const fieldResolution = 80;
 
-const server = await createServer({
-    root,
-    appType: 'custom',
-    logLevel: 'error',
-    server: { middlewareMode: true, hmr: false, watch: null },
-});
-const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
 const { scans, scanIds } = await runner.import('/src/design/scans.ts');
 const { encodeScan, scanFile } = await runner.import('/src/construction/sculpt/scans.ts');
 

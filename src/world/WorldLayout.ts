@@ -1,3 +1,4 @@
+import { edgeAxis } from '../construction/edgeFrame';
 import {
     type ArchetypeId,
     archetypes,
@@ -7,6 +8,7 @@ import {
     descenderWeights,
     isArchetypeId,
     plausibleOdds,
+    type RoomOdds,
     seafrontRooms,
     stairSeatOf,
     wondrousOdds,
@@ -188,8 +190,8 @@ import {
 } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { homeZones } from '../design/zones/home';
-import { distanceBetween } from '../shared/geometry';
-import { clamp, lerp, smoothstep, toCentimetres } from '../shared/math';
+import { distanceBetween, lerp2, midpoint } from '../shared/geometry';
+import { clamp, lerp, middleOfSpan, smoothstep, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
 import { plannedEdgesOf, roomsOf } from '../shared/plans';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
@@ -273,7 +275,7 @@ const edgeSegment = (a: ChunkCoordinates, b: ChunkCoordinates): [Vec2, Vec2] => 
 
 /** The doorway at the foot of a shaft: a door in the middle of the edge, where every shaft meets it. */
 export const sunkDoor = (): EdgeShape => {
-    const width = (openingConfig.door.widthRange[0] + openingConfig.door.widthRange[1]) / 2;
+    const width = middleOfSpan(openingConfig.door.widthRange);
     const start = toCentimetres((worldConfig.chunkSize - width) / 2);
     return { kind: 'door', start, end: toCentimetres(start + width) };
 };
@@ -311,7 +313,7 @@ export type LayoutOverrides = {
 
 /** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
 /** The odds of the rooms that leave floor for something strange, or all of them where none does. */
-const roomForOddities = (odds: Partial<Record<ArchetypeId, number>>): Partial<Record<ArchetypeId, number>> => {
+const roomForOddities = (odds: RoomOdds): RoomOdds => {
     const roomy = typedEntries(odds).filter(([id, weight]) => weight && archetypes[id].holdsOddities !== false);
     return roomy.length ? Object.fromEntries(roomy) : odds;
 };
@@ -370,7 +372,7 @@ type WayIntoBlock = { room: ChunkCoordinates; side: Side; edge: string; isOnTheW
 const doorByMiddle = ({ rooms }: RoomBlock, { room, side }: WayIntoBlock): EdgeShape => {
     const { sideMargin, width } = wideHallConfig.door;
     const { chunkSize } = worldConfig;
-    const axis = side === 'n' || side === 's' ? 'x' : 'z';
+    const axis = edgeAxis(side);
     const along = rooms.map((each) => each[axis]);
     const middle = ((Math.min(...along) + Math.max(...along) + 1) / 2 - room[axis]) * chunkSize;
     const start = toCentimetres(clamp(middle - width / 2, sideMargin, chunkSize - sideMargin - width));
@@ -379,7 +381,7 @@ const doorByMiddle = ({ rooms }: RoomBlock, { room, side }: WayIntoBlock): EdgeS
 
 /** Whether a way comes into a block of rooms by the middle one of a wall of it. */
 const isByMiddle = ({ rooms }: RoomBlock, { room, side }: WayIntoBlock): boolean => {
-    const axis = side === 'n' || side === 's' ? 'x' : 'z';
+    const axis = edgeAxis(side);
     return room[axis] * 2 === rooms[0][axis] + rooms[rooms.length - 1][axis];
 };
 
@@ -501,11 +503,7 @@ const wholeBand: Span = {
  * The odds of the rooms among `odds` that climb and descend in `zone` as `room` does, so any of them meets
  * its neighbours as `room` would.
  */
-const alikeOdds = (
-    zone: ZoneId,
-    odds: Partial<Record<ArchetypeId, number>>,
-    room: ArchetypeId,
-): Partial<Record<ArchetypeId, number>> => {
+const alikeOdds = (zone: ZoneId, odds: RoomOdds, room: ArchetypeId): RoomOdds => {
     const reach = (id: ArchetypeId) => `${climbsIn(id, zone)} ${archetypes[id].descender?.drops.join(' ') ?? ''}`;
     return Object.fromEntries(typedEntries(odds).filter(([id]) => reach(id) === reach(room)));
 };
@@ -2357,7 +2355,7 @@ export class WorldLayout {
         if (landA || landB) {
             const built = landA ? b : a;
             const floor = this.elevation(built);
-            const ground = this.landAt([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+            const ground = this.landAt(midpoint(from, to));
             const rise = ground - floor;
             const shore = landA ? a : b;
             // No floor opens onto the shore that a high sea would come in over, and none climbs to it.
@@ -2872,7 +2870,7 @@ export class WorldLayout {
             const beach = this.beachIn(chunk);
             const bed = beach && this.bedOff(beach, deep);
             const middle = middleOf(from);
-            const away = bed ? Math.hypot(bed.position[0] - middle[0], bed.position[1] - middle[1]) : 0;
+            const away = bed ? distanceBetween(middle, bed.position) : 0;
             if (!bed || away < otherShoreFrom * worldConfig.chunkSize) continue;
             if (this.shoreBy(chunk) !== here) return bed;
 
@@ -3105,11 +3103,7 @@ export class WorldLayout {
                 if (!this.isSea(beyond)) continue;
 
                 const [from, to] = edgeSegment({ x, z }, beyond);
-                floors.push(
-                    isLand(zone)
-                        ? landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2])
-                        : this.elevation({ x, z }),
-                );
+                floors.push(isLand(zone) ? landHeight(this.seed, midpoint(from, to)) : this.elevation({ x, z }));
             }
         }
         const met = (level: number) =>
@@ -3820,7 +3814,7 @@ export class WorldLayout {
 
         const { storey } = elevationConfig;
         const [start, end] = edgeSegment(from, to);
-        return Math.round(landHeight(this.seed, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]) / storey) * storey;
+        return Math.round(landHeight(this.seed, midpoint(start, end)) / storey) * storey;
     }
 
     /**
@@ -3956,7 +3950,7 @@ export class WorldLayout {
             if (isLand(zone) && isLand(this.zoneOf(neighbor))) return true;
             if (isLand(this.zoneOf(neighbor)) || isLand(zone)) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
-                const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+                const ground = landHeight(this.seed, midpoint(from, to));
                 const floor = isLand(zone) ? this.elevation(neighbor) : elevation;
                 return Math.abs(ground - floor) <= elevationConfig.groundReach;
             }
@@ -4193,7 +4187,7 @@ export class WorldLayout {
         coordinates: ChunkCoordinates,
         dreamt: boolean,
         record: ChunkRecord,
-        odds: Partial<Record<ArchetypeId, number>>,
+        odds: RoomOdds,
     ): ChunkRecord {
         const plan = this.journey;
         const place = plan && placeOf(plan, coordinates);
@@ -4264,11 +4258,7 @@ export class WorldLayout {
      * `odds` turned towards the rooms that suit the places this chunk borders and can be walked to from
      * (`design/meetings.ts`). They read the neighbours' zones alone, as the edges between follow from the rooms.
      */
-    private bordersOdds(
-        coordinates: ChunkCoordinates,
-        zone: ZoneId,
-        odds: Partial<Record<ArchetypeId, number>>,
-    ): Partial<Record<ArchetypeId, number>> {
+    private bordersOdds(coordinates: ChunkCoordinates, zone: ZoneId, odds: RoomOdds): RoomOdds {
         const beside = sides
             .filter((side) => !this.sealed(edgeKey(coordinates, side)))
             .map((side) => this.zoneOf(neighborOf(coordinates, side)))
@@ -4283,7 +4273,7 @@ export class WorldLayout {
     private metRoom(
         coordinates: ChunkCoordinates,
         zone: ZoneId,
-        odds: Partial<Record<ArchetypeId, number>>,
+        odds: RoomOdds,
         ruled: ArchetypeId,
         mood: Mood,
     ): ArchetypeId {
@@ -4300,7 +4290,7 @@ export class WorldLayout {
     private dreamtRoom(
         coordinates: ChunkCoordinates,
         zone: ZoneId,
-        odds: Partial<Record<ArchetypeId, number>>,
+        odds: RoomOdds,
         ruled: ArchetypeId,
         mood: Mood,
     ): ArchetypeId {
@@ -4319,7 +4309,7 @@ export class WorldLayout {
     private variedRoom(
         coordinates: ChunkCoordinates,
         zone: ZoneId,
-        odds: Partial<Record<ArchetypeId, number>>,
+        odds: RoomOdds,
         room: ArchetypeId,
         mood: Mood,
     ): ArchetypeId {
@@ -4503,7 +4493,7 @@ export class WorldLayout {
                 if (floor) return [floor];
                 if (!isLand(this.zoneOf(neighbor))) return [];
                 const [from, to] = edgeSegment(coordinates, neighbor);
-                return [reachOf(landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]), 0)];
+                return [reachOf(landHeight(this.seed, midpoint(from, to)), 0)];
             }),
         );
         const further = this.pullsOfGround(plan, coordinates, zone);
@@ -4798,7 +4788,7 @@ export class WorldLayout {
             if (!off.includes(side) && !this.isLandOnBand(plan, neighbor)) return [];
 
             const [from, to] = edgeSegment(coordinates, neighbor);
-            return [landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2])];
+            return [landHeight(this.seed, midpoint(from, to))];
         });
     }
 
@@ -4947,7 +4937,7 @@ export class WorldLayout {
         const [dx, dz] = [beyond.x - coordinates.x, beyond.z - coordinates.z];
         const sense = heading[0] * dx + heading[1] * dz >= 0 ? 1 : -1;
         return {
-            point: [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share],
+            point: lerp2(from, to, share),
             heading: Math.atan2(heading[1] * sense, heading[0] * sense),
         };
     }
@@ -4992,7 +4982,7 @@ export class WorldLayout {
         const along = shape.kind === 'open' ? crossingAlong(this.seed, key) : (shape.start + shape.end) / 2;
         const [from, to] = edgeSegment(foot, beyond);
         const share = along / worldConfig.chunkSize;
-        return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+        return lerp2(from, to, share);
     }
 
     /** The height of the land under the ways at a point, falling away from the rooms that stand on it. */
@@ -5377,7 +5367,7 @@ export class WorldLayout {
         const { from, entrance } = plan.deadEnds[index];
         if (!isLand(this.zoneOf(from))) return this.elevation(from);
         const [start, end] = edgeSegment(...chunksOfEdge(entrance));
-        const ground = landHeight(this.seed, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]);
+        const ground = landHeight(this.seed, midpoint(start, end));
         return Math.round(ground / elevationConfig.storey) * elevationConfig.storey;
     }
 
@@ -5397,7 +5387,7 @@ export class WorldLayout {
 
             if (isLand(record.zone)) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
-                const ground = this.landAt([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+                const ground = this.landAt(midpoint(from, to));
                 if (Math.abs(ground - level) > groundReach) return Math.round(ground / storey) * storey;
                 continue;
             }
@@ -5429,7 +5419,7 @@ export class WorldLayout {
             if (zone === 'metro' && this.zoneOf(neighbor) === zone && keepsToLine(this.seed, coordinates)) return false;
             if (isLand(this.zoneOf(neighbor))) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
-                const rise = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]) - elevation;
+                const rise = landHeight(this.seed, midpoint(from, to)) - elevation;
                 return rise > groundReach && rise <= maximumRise;
             }
             const rise = this.elevation(neighbor) - elevation;

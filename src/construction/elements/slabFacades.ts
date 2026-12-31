@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -212,7 +213,7 @@ const drawLaundryPole = (surface: SlabSurface, x: number, floor: number, front: 
     mesh.tube('plankOld', [x, from, front + 0.1], [x + random.range(-0.2, 0.2), to, front + 1.9], 0.025, 5);
     for (let item = 0; item < 3; item++) {
         const along = 0.35 + item * 0.28;
-        const y = from + (to - from) * along;
+        const y = lerp(from, to, along);
         const cloth = random.pick(laundry);
         const hang = random.range(0.5, 0.9);
         mesh.box(

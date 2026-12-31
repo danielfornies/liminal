@@ -1,12 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { drawRim, type Hub } from '../../construction/elements/turnedParts';
 import type { MeshBatcher } from '../../construction/MeshBatcher';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { blossomTrees, drawPaths, flowerBeds, layPaths } from './heavenFields';
+import { anywhere, nearMiddle } from './recipes';
 
 /** A balloon's outline from its mouth to its crown, as shares of its radius: how wide, how high. */
 const envelope: readonly Vec2[] = [
@@ -199,9 +200,9 @@ const tethered = (context: ChunkContext, position: Vec2): void => {
 
 /** The rest of them, let go: drifting one over another up the sky. */
 const aloft = (context: ChunkContext, count: number): void => {
-    const { random, size, mesh } = context;
+    const { random, mesh } = context;
     for (let balloon = 0; balloon < count; balloon++) {
-        const position: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+        const position = anywhere(context, 3);
         const height = 13 + balloon * 8.5 + random.range(0, 3);
         const place: Balloon = { position, height, radius: random.range(2.2, 3), colour: balloon + 1, gores: 12 };
         mesh.driven({ kind: 'slide', travel: [0, 0.7, 0], rate: 0.03, phase: random.next() }, () => {
@@ -220,8 +221,8 @@ const balloonField: Archetype = {
     label: 'Where the balloons go up',
     weight: 0.07,
     build: (context) => {
-        const { random, size, placement, mesh } = context;
-        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const { random, placement, mesh } = context;
+        const hub = nearMiddle(context, 1);
         const paths = layPaths(context, hub);
         drawPaths(context, paths, hub);
         for (let attempt = 0; attempt < 24; attempt++) {

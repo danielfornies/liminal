@@ -11,7 +11,7 @@ import { type Part, type Stone, stoneOf } from './stone';
 export type TrunkFrame = (u: number, v: number, w: number) => Vec3;
 
 /** The length of the spine every garment is cut for: along a bent back it is stretched or drawn in to fit. */
-export const spineLength = 0.5;
+const spineLength = 0.5;
 
 export const trunkFrame = ({ hips, neck, up, twist, hunch }: DreamerBody): TrunkFrame => {
     const length = Math.hypot(...minus(neck, hips));

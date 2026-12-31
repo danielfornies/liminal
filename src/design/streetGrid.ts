@@ -2,7 +2,7 @@ import { smoothstep } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
-import { type ArchetypeId, archetypes } from './archetypes';
+import { archetypes, type RoomOdds } from './archetypes';
 import type { Archetype } from './archetypes/archetype';
 import { cityGridOf, gridPosition, lotAt, onCrossing, squareOf } from './cityGrid';
 import { journeyEditionOf, laysOutposts } from './journey';
@@ -19,7 +19,7 @@ export type StreetPlace = NonNullable<Archetype['streetPlace']>;
  * Streets laid out as a city lays them, on one grid of blocks to a world (`cityGrid.ts`). Where the world frays the grid gives way, edge by edge and room by
  * room, to the zone's own odds and to the rooms that belong nowhere on it.
  */
-export const streetGridConfig = {
+const streetGridConfig = {
     /** The zones laid out on the grid. */
     zones: ['street'] as readonly ZoneId[],
     /** Between two streets side by side: the backs of their blocks, now and then a passage through. */
@@ -38,7 +38,7 @@ export const streetGridConfig = {
 const frayingAt = (seed: number, chunk: ChunkCoordinates): number =>
     smoothstep(streetGridConfig.fraying[0], streetGridConfig.fraying[1], chunkStrangeness(seed, chunk));
 
-export const isGridded = (zone: ZoneId): boolean => streetGridConfig.zones.includes(zone);
+const isGridded = (zone: ZoneId): boolean => streetGridConfig.zones.includes(zone);
 
 /** Whether a chunk lies in an empty lot, in worlds that have them. */
 const isLot = (seed: number, chunk: ChunkCoordinates): boolean =>
@@ -97,11 +97,7 @@ export const backOntoBlock = (
 ): boolean => zoneA === zoneB && ['block', 'lot'].includes(gridEdge(seed, zoneA, chunks) ?? '');
 
 /** One kind of lot to all the rooms of it. */
-const lotOdds = (
-    seed: number,
-    chunk: ChunkCoordinates,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> => {
+const lotOdds = (seed: number, chunk: ChunkCoordinates, odds: RoomOdds): RoomOdds => {
     const lots = Object.fromEntries(typedEntries(odds).filter(([id]) => archetypes[id].streetPlace === 'lot'));
     const first = lotAt(seed, chunk);
     if (!first || !typedEntries(lots).length) return odds;
@@ -113,12 +109,7 @@ const lotOdds = (
  * `odds` for a new chunk of a gridded `zone`, leaning to the rooms built for its place on the grid. As the
  * grid frays they give way to every room of the zone, the ones that belong nowhere on it most of all.
  */
-export const streetOdds = (
-    seed: number,
-    chunk: ChunkCoordinates,
-    zone: ZoneId,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> => {
+export const streetOdds = (seed: number, chunk: ChunkCoordinates, zone: ZoneId, odds: RoomOdds): RoomOdds => {
     if (!isGridded(zone)) return odds;
     const { plausibleShare, frayedFavour } = streetGridConfig;
     const fraying = frayingAt(seed, chunk);

@@ -33,13 +33,13 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `RoomCapture.ts` | Six low views of the world round a point, which both of those draw |
 | `SmallerCopies.ts` | The mirror's and the captures' ever smaller copies, worked out in one compute call on WebGPU |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
-| `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it; and, indoors, the rooms it stands in and the doorways it falls out by |
+| `sea/` | The sea out to the horizon, and the sea in the rooms: [`sea/AGENTS.md`](sea/AGENTS.md) |
 | `eveningSky.ts` | What a low sun does to the sky: the fire along the horizon, the red and pink over it, the rays, and the high cloud lit from beneath |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
-| `weather/` | Wind, the weather laid over the air, storm clouds, lightning and its bolts, particles, the cover map, rain splashes, pool mist, swinging lamps |
+| `weather/` | Wind, storms, what drifts and falls through the air, and what it does to surfaces and lamps: [`weather/AGENTS.md`](weather/AGENTS.md) |
 | `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
 | `Glimpse.ts` | The figure at the edge of sight |
-| `VigilChairs.ts` | The chairs that come to stand round a bed while somebody sleeps in it (`design/AGENTS.md` § Asleep in the dream), outside any chunk |
+| `VigilChairs.ts` | The chairs that come to stand round a bed while somebody sleeps in it (`world/AGENTS.md` § Asleep in the dream), outside any chunk |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
 | `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the wolf's creeping, down on its belly or dead on its side, the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
 | `wolfTread.ts` | The paws of the wolf that hunts, in the world: one set down stays there until it is lifted, and then swings to where its leg needs it next, over whatever rises between. `wolfGait.ts` hangs the wolf over them: along the slope, up on its toes where a leg trails, and lower where one still would not reach. The ground is asked for as it is drawn (`WorldPhysics.drawnFloorAt`), which on a ridge is centimetres off what is walked on |
@@ -254,7 +254,7 @@ shows the next room or two and nothing too small for its distance, with the haze
 (`reflectionCut` in `PlanarReflection.ts`), and none of the ferns, which are too
 small and low (`unmirrored` on a material). So it costs a fraction of the view rather than a second one.
 
-Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them, but once (`design/AGENTS.md` § The one in the looking-glass). A material
+Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them, but once (`world/AGENTS.md` § The one in the looking-glass). A material
 with `mirror` shows the room round the nearest mirror, seen from a point out in front of it in six small views
 (`MirrorProbe.ts`, `mirrorTexels` in `quality.ts`). A flat glass and the fair's bent ones read it alike:
 
@@ -508,7 +508,7 @@ place). `sunShadowFilter` in `sunShadows.ts` reads them with one turn a pixel, w
 reads. **The sun is still the first light shaded, and never within an `If`**: three.js works out there what every later
 light shares, so the lamps would go unlit wherever the sun does not shine.
 
-The dark that follows the player (`design/AGENTS.md` § The dark that follows) is a line across the world,
+The dark that follows the player (`world/AGENTS.md` § The dark that follows) is a line across the world,
 `u_followingDark`, with nothing lit behind it. The dead lamps give no point light or spot (`App.suppliedAt`), and
 `leftByDark` (`materials/nodes/followingDark.ts`) takes what light is left from everything drawn there:
 
@@ -522,7 +522,7 @@ The dark that follows the player (`design/AGENTS.md` § The dark that follows) i
 Caught, the picture goes black in the grade (`blackout`), as it does for each blink in which the statue moves while the dark
 comes for it (`world/TakenByDark.ts`).
 
-One lamp may be dim near the bench where the statue keeps a place (`TiredLamp.ts`, `design/AGENTS.md` § The empty
+One lamp may be dim near the bench where the statue keeps a place (`TiredLamp.ts`, `world/AGENTS.md` § The empty
 place). `u_tiredLamp` says where its light is and how much is left of it, and only glowing things read it
 (`materials/nodes/tiredLamp.ts`): the glass within a metre of the light, and the cone of air under it. Its point light
 and spot dim with it (`App.liftAt`). A lamp with another close by, as in a strip of them, is never chosen, for half of
@@ -575,289 +575,6 @@ again: half a millisecond, whatever the water covers. While hills, walls or tree
 one frame in eight is stopped (`ViewUnderWater` in `materials/nodes/viewUnderWater.ts`). The graphics card counts what
 shows of each water, and that is known a few frames later. **A water surface is never drawn twice in a frame**
 (`forceSinglePass`), or it asks for more counts than three.js keeps, and the whole frame is lost.
-
-## The sea
-
-The sea is one disc of water about the eye out to the horizon (`sea/Ocean.ts`, `materials/oceanMaterial.ts`), and a
-medium everything under its level is seen through (`materials/nodes/sea.ts`).
-
-- **The chart** (`SeaChart.ts`) holds how deep the sea is and how far out from the waterline each point lies, in 2 m
-  texels round the player. Only the ocean's own material reads it.
-- **The swell** (`swell.ts`) is worked out alike on the GPU, which draws it, and the CPU, which asks whether the sea has
-  closed over the eye. Change both halves together.
-- **Foam, spray and haze** share the reads of the pattern that the ripples already make (`foamAt` in
-  `materials/oceanMaterial.ts`), so none of them costs a read of its own. The unevenness bends the lace of the foam, or it
-  shows as a honeycomb. The harder the wind blows, the more crests turn white out on the open sea, and past
-  `spindrift` metres off what it tears from them lies over the water as haze.
-- **The breakers throw up spray** (`SurfSpray.ts`, `materials/surfSprayMaterial.ts`): one draw of quads, over half of them water that
-  falls back at once and the rest mist that goes with the wind. Each finds a crest in the chart, in its vertices, as it was
-  when the quad was thrown (`crestBy`), so whatever that asks must be asked of that moment and not of now, or spray jumps in
-  the air. On a quiet day little leaves the water. It is not drawn from under the sea, or further from the surf than `reach`.
-- **Under the sea** every surface and the sky are seen through `throughSea` in place of the haze: the daylight is
-  swallowed with depth, red first, shafts of sun lean through it, lamps glow in it, and past the lip the bed's own
-  light goes. The water also lights the bed itself, mostly from above (`litByWater`), so its shapes show under any sky,
-  and it is never darker than `dimmest` in `sea/Ocean.ts`. The `sea` channel of the
-  atmosphere map keeps rooms beside the sea dry below its level.
-- **Down in the deep** the light goes more slowly than it would (`deep` in `seaLight`), so the bed can still be told from
-  the water 80 m down. The surface is not drawn from where it can no longer be made out. A glowing thing there wants a
-  luminance under 1: the eyes are wide open, and anything brighter burns out to white.
-- **The water ahead is looked through in stretches that grow with distance**, so an eye that looks at open water meets the
-  glow of a lamp near it as closely as one that looks at the bed.
-- **Lights down in the abyss** (`Lures.ts`) come up out of the dark by whoever stands at the lip, drift and go out.
-- **It is no aquarium.** Silt hangs in the water, thick by the shore and clearer further out (`murk` in `seaLight`), and
-  rolls by in drifts. The water's light is greyed by it (`siltGrey`). Keep the bed mostly empty and the far shapes few.
-- **What the water hides is not drawn.** Chunks past `seenWithin` are left out while the eye is well under, and no room is
-  captured for its sheen. That pays for the bed, so keep `murk` and `leastSeen` in step with it.
-- **The surge** under the swell carries the weed, the specks in the water and the eye to and fro together (`surge` in
-  `materials/nodes/sea.ts`, `rocking` in `sea/Ocean.ts`).
-- **Surfaces are at the limit of 16 textures.** Never have one read the chart or the foam.
-- **What swims** (`DeepShapes.ts`, its shapes in `swimmers.ts` and `whales.ts`) is a share of the light of the water behind it, so it is
-  never paler than that water. Far off it is all darkness. From near, its back takes the day from above and its skin
-  shows (`skinConfig`). Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and
-  leave the water empty again (`stays` and `waits`).
-  A humpback or a sperm whale comes once in a few minutes, one at a time, where the water is deep enough for it. By the lip
-  all of them make off, and the water there is left to what lives past it.
-- **What lives in the abyss** (`GreatThing.ts`) is drawn only for someone at the lip or past it (`design/AGENTS.md` § The sea).
-  Out in the dark nothing shows it but the glow (`AbyssGlow.ts`), a light on a sphere round the eye:
-  - **A shape there is the glow less what it stops** (`glow` in `deepConfig`), worked out from the same `lightAlong` as the glow
-    itself, so the water between closes over it with distance. One flat colour makes a paper cut-out of it.
-  - Past `lost` it is discarded: beyond the sphere it would have the glow both on it and before it.
-  - Keep the shapes few, unlike in size and mostly under the edge of the bed. Two are enough.
-  - **Its shape** (`leviathan.ts`) is a shark's gone wrong, put together from flat shards. Keep it all blades: smooth rounds
-    and paddles make a dinosaur of it, horns a dragon, and plates all alike a machine.
-  - As it strikes, its head is thrown back by half of what its jaws are open, so one goes over the eye and one under.
-    Vertices with a negative `skin.y` are its lower jaw, by how far they lie from its hinge. Its two halves part as they drop.
-  - Its eyes shine by themselves (`eyeshine`), so little that they are seen only as it comes (`eyes` in `deepConfig`).
-- **All that swims alone shares one material**, and how each moves is in the `gait` of its mesh. The warming of a shark's
-  shader so serves the whales and the great thing too, which would otherwise hold up the picture as they first come.
-- **The wave that never arrives** (`Tsunami.ts`) stands across the whole horizon, as near as the walk has brought it
-  (`design/greatWave.ts`). It keeps as far from the eye however anyone walks. **Nobody may see it come**: it comes nearer
-  only while the player looks away or the sea is out of sight, and by less than they could swear to while they watch.
-  It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each
-  bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
-- **In a creepy dream it comes in** (`fall`, from `design/waveFall.ts`): it stands nearer and steeper, its crest out over the beach, with
-  only so much of the air before it as there is way left (`whole` in `waveAir`). It is the one thing that may be seen to come.
-  - As it runs in it darkens, is drawn up into `fluted` black water with torrents of froth between, which pour up it (`pours`),
-    and ploughs the sea up white at its foot (`boils`).
-  - **Never let a pattern on it be read at a size that goes by how far off it is.** It is watched as it comes, and all of the
-    pattern would slide along the face. Read each at its own size, and let one give way to the other.
-  - **Its crest comes down in a barrel** (`closes`), one curve from its foot up its face, over the eye and down to the ground
-    inland (`round` in `materials/tsunamiMaterial.ts`), a curtain of water falling before it. It shuts the sky out, so what is
-    left of that is a slit ahead, and `light` in `world/WaveFalling.ts` dims the rest.
-  - **What falls off it round the player** is `sea/Deluge.ts`: sheets of white water, the nearest in front of the eyes. Each is
-    two falls, one through the other, in heads hardly longer than they are wide: drawn out any longer, it hangs like a curtain.
-  - **The tide turns** (`Tide.surge`): the level of the sea itself comes up the beach, so it is waded in and sounds like any water.
-  - Whoever it strikes sees nothing of the place after that, only `BeneathWave.ts`: a place of its own, drawn to a texture
-    the film grade shows instead. It holds black water in clouds, grit and bubbles, and all of `wreckage.ts` carried round
-    the eye. It is made ready as the crest begins to come down, so that nothing is compiled as it strikes.
-- **It is always coming.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
-  `materials/tsunamiMaterial.ts`), and swells swallowed at its foot climb with it and lift the crest as they arrive. The crest
-  gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.
-- **Its crest smokes.** The spray blown off it stands over the crest and hardly behind it: any further back, and the crest
-  hides it from a shore so low down. It shines before the sun. At the foot the mist stands up in heads that climb with the
-  water. All of it goes by the bay's `foam` and `ragged`, and the silent wave has none.
-- **It must look as big as it is.** Keep what is drawn on it under a few hundred metres across, low in contrast and behind
-  haze, the thickest along its foot. The haze thins as it comes, and small ripples and threads show from `fineFrom` metres.
-  Close by, bend each pattern by its own share of noise: straight threads show as a comb, and the lace of foam as a leopard's coat.
-  Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
-  on end: the same ripples, and the same sky mirrored in it (`skyIn`). A ship (`FarShip.ts`)
-  lies on the sea before it, for the wave to be measured by, and has a story of its own (`design/AGENTS.md` § The sea). It floats in the water and never on the wave: the
-  sea cuts its hull off and mirrors it, and the haze has it as it has the sea there (`seaVeil`). It lies past the far plane,
-  so its material sets how deep it lies itself (`farOff` in `materials/shipMaterial.ts`). Each of its lights is told apart by
-  `lasts` in its geometry. Keep its windows few and large, or they run together from the shore.
-- **Its foot runs out 1.5 times its height before it**, less the nearer it is (`apron`). Bring it nearer than that and it
-  stands on the beach.
-- **It keeps its own time** (`time` in `createTsunamiState`), which stands still while it is stared at off the bay where it does
-  that. Everything drawn on it goes by that clock and never by `u_time`, but for the mist along its foot, which drifts on.
-- **What swims in it is drawn in its water**, under the foam and bent by the ripples, high on the face where the light comes
-  through, and dark against that light. Where the wave is black it is pale, or it could not be seen.
-- **It takes after its bay's mood** (`WaveManner` in `design/greatWave.ts`): how fast its water climbs, how dark, glassy, foaming
-  and ragged it is, how grey, and how plainly it stands out of the haze. Each is a uniform (`look` in `materials/tsunamiMaterial.ts`),
-  1 being the usual, so all of them are one shader. It changes from one to another only while nobody sees it, as it comes nearer.
-  However plainly it stands, its foot keeps its mist: a dark wave meets a bright sea along a cut without it.
-- **Two of its manners are kept for the last shore** (`radiant` and `looming`, `design/waveAnswer.ts`). `sun` lets sunlight through
-  its upper half, gold at the crest and green below, as strong as the day is. `tall` makes it higher and steeper, and never
-  moves its foot.
-- **The air has the wave as it has the land** (`waveAir`), by the haze and the smog on the way out as far as anything is drawn.
-  In thin air it pales and still hides the clouds behind it. In thick weather it goes, and shows the sky itself, so that a roof
-  lost in the same air never stands before it as a hole. Rain leaves a trace of it. Fog leaves nothing, since it comes nearer then.
-- **Haze over the sea is summed along the way** (`a` of `horizonAir`), never read at one point: fog lies in banks, and one
-  before the eye has the rocks white while a black wave shows through it. Water close by takes as much haze as the sand beside
-  it (`nearVeil`), or foam lies dark on a white shore.
-- **Nothing that belongs to the sky stands before the wave**: `u_greatWave` says which way it lies and how far it has come into
-  view, and the cathedrals of chimneys give way to it.
-- **Past the last stand-in the sea's disc draws the land too**, as heath and field in the haze (`landFarOff` in
-  `materials/oceanMaterial.ts`), or the ground behind a beach ends in a hard line with the sky under it.
-- **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
-  there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
-- **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks by up to about 5 m, slowly, and bares the
-  bed. The chart holds the sea at rest, so anything that asks how deep it is, or how far out, takes `u_seaTide` off.
-  Only the breakers are counted from the waterline at rest (`atRest` in `swell.ts`): counted from the edge as it draws out,
-  every one of them would be thrown back at each step it takes.
-- **The water in a lock is its own** (`LockWater.ts`, `materials/lockWaterMaterial.ts`). Its door shut, the sea outside is put away
-  (`Ocean.lock`): `u_sea.x` is then the level in the chamber, `u_seaOutward.w` shuts out the day, and nothing past its ends is
-  drawn. The surface is a real one: shallow water on a 7 cm grid, worked out on the CPU (`world/LockBasin.ts`, under 1 ms a
-  frame), which finds the drain, turns, opens a whirl over it and slaps against the walls. Its ripples and foam are
-  carried along by its flow. Keep the foam thin: more of it, and it reads as paint.
-- **What a lock does shows on it** (`LockSigns.ts`, `materials/lockSignsMaterial.ts`): an amber lamp sweeps the walls while it
-  works, a column of lights by the door goes out from the top as the water falls and leaves one green, the walls run
-  wet and the pipes blow steam. All of it is drawn only from within a lock's chunk.
-- **Sealed, a lock is lit by its own lamps alone** (`lampsShining` in `App.ts`), so none of its surfaces weighs those outside.
-- With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
-- **Only surfaces the sea reaches know of it** (`ChunkInfo.bySea`: its own chunks and those round them). Their materials
-  are made apart (`MaterialLibrary.get`), so every other place runs a shader with none of this in it. A branch never
-  taken still slowed every surface by up to 1 ms a frame. From under the sea, no other chunk is drawn, nor any
-  stand-in.
-- Lamps glow into the water before the sky as they do before a surface (`lampsInSea`). Leave them out of one of the two
-  and what stands far off shows as a cut-out.
-
-## Weather
-
-The air has weather of its own (`weather/`). Two zone fields set it, and both blend across borders with the
-rest of the atmosphere, so rain stays outside the walls and only a little comes in at a door:
-
-- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, maple leaves, fireflies, seeds,
-  vapour, drips, veils of dust or embers rising off fires;
-- `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
-
-Over that lies the weather of the moment (`design/AGENTS.md` § Weather), one for all the air around the
-player. Every place takes as much of it as it is open to the sky (`channels.open`): all of it outside, some at
-a doorway, none under a roof. Every read of the air, `atmosphereLayer` in the shaders, lays it over the
-place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
-
-- overcast and storms dim the fill and the sun, darken the haze and the zenith and close the clouds in;
-- fog and dust storms thicken the haze to a floor of their own, and tint it grey or brown. Mist out in the
-  weather is lit by the sky as well as the lamps (`hazeGlow`), so fog in a dark wood is a pale green wall
-  rather than a black one;
-- the sun breaks through now and then over a place with `sunBreaks`, as the forest has, in clear weather and for
-  about half a minute (`weather/sunBreaks.ts`): the sky clears a little, the ground lights in patches and the shade
-  lifts. Beams of a `fleeting` material stand only then, and are not drawn at all the rest of the time;
-- fog lies low as well (`groundMist`, `groundMistConfig` in `weather/weatherAir.ts`): a layer thickest at the feet,
-  its top rising and sinking in billows that roll on the wind. It veils what is near, turns paler than its place,
-  and lamps glow into it, before the sky (`hazeBefore` in `SkyDome.ts`) as before a wall. Surfaces and sky fog to one colour
-  (`skyHaze`), so what is far melts into the sky;
-- the eye opens a little as the weather takes the open air's light (`weatherExposure`), as it would under
-  any grey sky, though a storm stays darker than a clear day;
-- the haze lies in banks that drift on the wind, patchy in fog and dust storms, even in clear air. In fog it gathers into
-  walls as well (`walls`, `fogWallConfig`), which go their own way at their own pace, so the fog never slides by all of a
-  piece. Thick fog is a little brighter than thin (`fogShadeConfig`): fog of one brightness hides that it moves;
-- how the fog lies is noise drawn once (`atmosphere/fogNoise.ts`) into **a layer of the atmosphere map of its own**, since
-  the surfaces have no texture to spare. Each step of the haze reads it once for all it is used for (`fogLyingAt`). The
-  CPU knows it too (`fogWallAt`), for what fades by the haze round the eye;
-- over a place with `smog`, as the industry has, a ceiling of it hangs from about 19 m over the land there (`smogConfig`
-  in `materials/nodes/smog.ts`). It thickens with height until the tallest chimneys are swallowed, and rolls on the wind.
-  Surfaces, smoke and the sky are all seen through it, so a chimney fades into it with no edge. The yards
-  round the eye say how thick it is, and the halls between them hardly (`gatherNearby`), so it clears over an open yard;
-- rain falls only as hard as the weather rains: a zone's `particles.rain` is how thick it falls in a
-  downpour, and blown sand and veils of dust, and torn leaves, thicken with the weather (`follows` on a look);
-- each weather blows harder or softer (`wind`) and swings wider or narrower between lull and gust
-  (`gustiness`), and each spell turns the wind's heading;
-- in a storm, lightning (`weather/Lightning.ts`) flickers a few times a strike. Overhead it lights everything
-  open round the player and the whole cloud deck, and many a strike shows as a forked bolt from the cloud to the ground
-  (`weather/bolts.ts`). Far off it shows only as a glow low in the sky towards it, and the thunder comes long after
-  (`audio/AGENTS.md`). Under a heavy storm the bellies of the clouds go nearly black (`brooding` in `SkyDome.ts`);
-- the front of a dust storm or a blizzard (`weather/fronts.ts`) is a wall drawn in the sky alone, before anything of the
-  storm is in the air: a few reads of the sky's noise a pixel while it stands, and one comparison otherwise. The front of a
-  storm is a shelf of cloud instead (`shelfOf`), a lid whose torn edge slides from the horizon to overhead, paler and
-  greener the deeper one looks in under it. The storm's lightning falls only on that side while it comes (`aside` in
-  `weather/Lightning.ts`), and lights the shelf from within;
-- the rain, snow and sand fall by the wall of haze the eye is in (`squallAt`), in what is seen and in what is heard. Heavy
-  haze takes the sky's colour in front of what is far (`meltsFrom`), or things stand blue against a sky of sand;
-- **storm clouds** tower over the horizon where the weather has `thunderheads` (`weather/Thunderheads.ts`):
-  - they are marched as volumes, but only one tile a frame of a picture of the whole sky, which takes about a second. The
-    sky passes from each picture to the next, so they boil and grow without a step, and cost it two reads a pixel;
-  - the picture holds how they take the sun, the sky and lightning, not their colour, so a flash or a sunset shows on them
-    at once;
-  - lightning strikes in them (`strikable`), and lights them from within by their creases. **Keep that light wide rather
-    than bright**, or it burns out to a white blob that hides the bolt;
-  - they come up a little to one side of where the player looks (`start`), never overhead, and rain hangs under them.
-
-Wind blows from one slowly veering heading, turned by the weather's spell, in gust fronts that travel
-across the world (`weather/wind.ts`). The same function runs on the CPU, in the shaders and in the sound,
-and showers come and go with it. For someone keeping still it comes round to blow along the way on (`weather/WindTurner.ts`,
-`design/AGENTS.md` § Keeping still). **It always turns about the player** (`WindPivot`): turned about the world's origin, gusts
-and the waves in the grass would race past anyone who had walked far from home.
-
-- **Particles** are one instanced quad mesh per kind, a box of them wrapped round the eye and carried by the
-  wind. They are drawn only where the atmosphere map says their kind is in the air, lit by the light field
-  and the spots, and faded into the haze.
-  - Rain falls in fine, faint drops that show mostly in the lamplight. Each gust that reaches the eye sweeps
-    it sideways, harder in a gale (`gustCarry`).
-  - Sand blows low over the desert in gusts, with veils of fine dust dragged along the ground behind it, and
-    leaves tumble across the fields and the fairs by day and at dusk. Red maple leaves come down in the Japanese gardens
-    in still air too.
-  - Snow falls in flakes that tumble and wander, driven flat across the view in a blizzard, and spindrift smokes along
-    the ground in the gusts.
-  - Thistledown and grass seed hang over the forest, the fields, the fair and the overgrown park. Fireflies blink in the forest.
-  - Warm vapour hangs in the baths, the sewers and the smoky arcade, and drops fall from the damp ceilings
-    of the caves, the sewers, the baths and the car park.
-  - Nothing is drawn close enough to the eye to smear across it.
-- **Crows** (`weather/CrowFlight.ts`) are not quite alive. They turn slowly in a column high over a sign a room
-  called them to, a kill or a wolf of stone, each trailing after-images of itself, and they slow until they hang still
-  in the air as the player comes near. One draw holds them all, moved in the shader. With no sign near there
-  are none.
-- **Shelter**: in a refuge `u_shelteredReach` keeps the haze off for the few metres round the eye, so a cabin is clear
-  inside and the weather stands at its windows (`world/Shelter.ts`).
-- **The wolf's tunnel** (`Lair`) keeps a dark of its own under the open sky: a box round it in which every surface and all the haze
-  go black but for what `shinesInTheDark` (`leftInLair` in `materials/nodes/followingDark.ts`). The haze also stands off a few metres from
-  its mouth (`clearedByLair`), or nobody would see the hole in the swamp's fog. Only the nearest tunnel has them.
-- **Cover**: rain, snow and blown sand keep to the open air. A map of the highest thing over each patch of ground
-  around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
-  ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
-  depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way
-  or the chunks around have changed.
-  **What is narrower than three quarters of a metre or so, three texels, is no roof**: a second pass takes branches, beams, ropes and
-  roots out of the map (`withoutSlender`), and a roof keeps its very edges. Snow and rain fall past them, and no bare
-  square is left under one.
-- **Mist** lies over the steaming pools of the baths in a low bank drawn out in strands, and wisps curl up
-  out of it, rising faster as they climb and fraying apart. It fades in from the water, not cut off by it, and
-  shows thicker looked at across the pool than from above. The pools' own lamps light it from beneath
-  (`PoolMist`, `poolMistMaterial.ts`).
-- **Wet surfaces**: tiled walls and floors in the steam bead with condensation that glints and, on walls,
-  runs (`condensation` on a material).
-- **Rain on the ground and on things** (`materials/nodes/wetness.ts`). Every surface the cover map
-  leaves open to the sky gets wet as the rain falls, whatever its material, and dries slowly once it stops:
-  - porous surfaces darken and everything takes a film of water, the street lamps glinting in it;
-  - the ground's hollows fill with puddles that spread the longer it rains (`puddles` on a material), outwards from
-    those that stand there in any weather (`standingWater`);
-  - while it falls, whatever lies level, and the pools' water, rings with the drops landing on it;
-  - drops run down walls, windows and the sides of things, more on the side the wind drives the rain at;
-  - drops burst in tiny crowns where they land, on the ground and on cars, benches and walls alike
-    (`RainSplashes`).
-
-  How soaked it all is follows the rain near the player (`u_rainSoak`, `soakConfig` in
-  `weather/WeatherRig.ts`). It is 0 where no rain falls near, and then surfaces skip all of this.
-- **Sway**: foliage leans and flutters with each gust, more the higher it stands and the more exposed to the
-  wind its place is (`sway`).
-- **Trees** bend from their roots (`weather/treeSway.ts`): the trunk leans with the gust and rocks slowly about
-  that lean, and the limbs dip the further they reach. The taller a tree, the further its crown goes and the
-  slower it rocks; a stout trunk hardly gives. A forest tree is drawn inside `mesh.rooted`, which gives its
-  vertices the root and height they bend by, in the channel the lamps' hooks use. Trees throw and take their
-  shadows at rest, since the sun's shadows are drawn only now and then.
-- **Swinging lamps**: a lamp hung on a cable or a rod leans away from the wind and swings to and fro at its
-  own pendulum rate, slowly on a long cable and quickly on a short one. Indoors a draught stirs it a little.
-  Its point light and its cone of light swing with it, so its pool of light slides over the floor and
-  walls beneath (`weather/swing.ts`). The shader swings the lamp's batch and `FixtureLights` the light, with
-  the same function and the same wind sampled at the lamp's hook.
-- **Clouds** ride the wind's heading, idling in a calm and racing in a gale, a little faster over exposed
-  places, and swelling slowly with the gusts. They reshape as they go: billows part and merge, and whole
-  banks build and thin away. The mist banks along the horizon and the sea of cloud ride the same wind
-  (`cloudConfig` in `weather/WeatherRig.ts`).
-- **Heat**: over the desert the far distance shimmers, rising ripples displacing only what is far from the
-  eye (`heat` in the grade pass). It dies down with the evening, and by night the air is still (`HourLight.heat`).
-
-All of it is cheap:
-
-- the particles live on their own layer, so the floor reflection and the ambient occlusion never draw them;
-- the wet surfaces skip their bead work in the distance;
-- the quality preset's `particles` share thins the motes on slower machines;
-- each kind is one draw, made only where some of it is near the eye, so a place pays only for its own;
-- the big soft kinds (steam, vapour, veils) fade out well before the eye, so their quads never fill the
-  screen.
-
-A new kind takes a channel of the atmosphere vector, which grows its GPU layers as needed
-(`particleChannels` in `atmosphere/atmosphereBlend.ts`). The shaders read rain through `rainAt`, never a
-fixed layer.
 
 ## The skyline of the works
 

@@ -1,6 +1,6 @@
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { distanceBetween } from '../shared/geometry';
-import { smoothstep } from '../shared/math';
+import { middleOfSpan, smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
 import type { ChunkInfo, Current, SeaDraw, SeaSill } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
@@ -25,7 +25,7 @@ export const currentIn = ({ worldSeed, coordinates, record, edges, onward }: Chu
     const span = openSpanOf(shape);
     if (!span || rise > 0.05) return undefined;
 
-    const [x, , z] = wallFacePoint(onward, (span[0] + span[1]) / 2, 0);
+    const [x, , z] = wallFacePoint(onward, middleOfSpan(span), 0);
     return { to: [x, z], pace: pace * Math.min(1, drowned / waist) };
 };
 

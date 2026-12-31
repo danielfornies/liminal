@@ -9,10 +9,12 @@ import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addSlabPile } from '../../construction/props/outdoorProps';
 import { addCableDrum } from '../../construction/props/sculptureProps';
 import { addServiceDrum } from '../../construction/props/serviceProps';
-import { clamp } from '../../shared/math';
+import { clamp, middleOfSpan } from '../../shared/math';
 import { rectAround, rectCorners } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { sideIndex } from '../../types/world';
 import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
@@ -37,9 +39,11 @@ import {
     type AxisFrame,
     alongHeading,
     anyWay,
+    anywhere,
     axisFrame,
     axisFrameTowards,
     footprintOf,
+    nearMiddle,
     preferredAxis,
     twinsIn,
 } from './recipes';
@@ -51,7 +55,7 @@ const addWorkLamp = (context: ChunkContext, placement: PropPlacement): void =>
         const top = random.range(1.2, 1.7);
         for (let leg = 0; leg < 3; leg++) {
             const angle = (leg / 3) * Math.PI * 2 + 0.5;
-            mesh.tube('metalDark', [0, top - 0.2, 0], [Math.cos(angle) * 0.4, 0, Math.sin(angle) * 0.4], 0.012, 5);
+            mesh.tube('metalDark', [0, top - 0.2, 0], onCircle(angle, 0.4, 0), 0.012, 5);
         }
         mesh.tube('metalDark', [0, top - 0.2, 0], [0, top, 0], 0.016, 5);
         mesh.roundedBox('plasticYellow', [-0.18, top, -0.05], [0.18, top + 0.3, 0.05], 0.02, 1);
@@ -210,8 +214,6 @@ const voidCrossing: Archetype = {
  * A landing `height` up, from `along[0]` (where a flight `width` wide arrives in the middle of its edge)
  * to `along[1]`, `half` either side of `middle` across, guarded all round but where the flight meets it.
  */
-/** The edge of a rect's outline (as {@link rectCorners} gives it) facing each side. */
-const edgeFacing: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
 
 const addLanding = (
     context: ChunkContext,
@@ -231,7 +233,7 @@ const addLanding = (
         sideMaterial: 'megaConcrete',
         guard,
         // Open where the flight arrives, and at the far wall, where the doorway it climbs to opens.
-        openEdges: [edgeFacing[frame.startSide], edgeFacing[frame.endSide]],
+        openEdges: [sideIndex[frame.startSide], sideIndex[frame.endSide]],
     });
     for (const [from, to] of [
         [across[0], middle - width / 2],
@@ -299,10 +301,7 @@ const stairCanyon: Archetype = {
         context.raiseCeiling(Math.max(random.pick([30, 36]), raisedCeiling(context, 4)));
         const frame = axisFrameTowards(target.side);
         const [width, height] = [random.range(3.2, 4.4), target.level];
-        const middle = Math.min(
-            size - width / 2 - 1.6,
-            Math.max(width / 2 + 1.6, (target.span[0] + target.span[1]) / 2),
-        );
+        const middle = Math.min(size - width / 2 - 1.6, Math.max(width / 2 + 1.6, middleOfSpan(target.span)));
         const across: Vec2 = [
             Math.max(0.4, Math.min(middle - width / 2 - 1.2, target.span[0] - 0.3)),
             Math.min(size - 0.4, Math.max(middle + width / 2 + 1.2, target.span[1] + 0.3)),
@@ -481,11 +480,11 @@ const colonnade: Archetype = {
         }
         hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(2, 5), 3.5, hungFrom);
         for (let bulb = random.integer(1, 3); bulb > 0; bulb--) {
-            const [x, z] = [random.range(2, size - 2), random.range(2, size - 2)];
+            const [x, z] = anywhere(context, 2);
             coldBulb(context, [x, random.range(3, 5), z], hungFrom);
         }
         if (random.chance(0.4)) {
-            const position: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+            const position = nearMiddle(context, 1);
             if (context.placement.claim(rectAround(position, 1.7)))
                 addSlabPile(context, anyWay(random, position), 'megaConcrete');
         }

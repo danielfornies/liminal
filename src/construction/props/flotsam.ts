@@ -5,8 +5,10 @@ import { type Scum, scumCells, scums } from '../../materials/wallSheets';
 import { floatConfig } from '../../shared/drives';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Current } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { sheetCorners } from '../elements/hangingParts';
@@ -106,7 +108,7 @@ const afloat = (
     const still = random.range(...strays.still);
     const turnsStill = random.range(...rate);
     const reach = speed > 0 ? clearRound(context, position, angle, half) : still;
-    const travel: Vec3 = [Math.cos(angle) * reach, 0, Math.sin(angle) * reach];
+    const travel = onCircle(angle, reach, 0);
     context.mesh.driven(
         {
             kind: 'float',
@@ -248,7 +250,7 @@ const scenes = {
             context.addLight([x, water.surface + 0.45, z], {
                 color: 0xff9a4a,
                 candela: 2.6,
-                behavior: { kind: 'flicker' },
+                behavior: flickeringLight,
             });
     },
     /** Every sheet of paper there was, all over the water. */

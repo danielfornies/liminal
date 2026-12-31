@@ -1,8 +1,11 @@
+import { isLand } from '../../design/elevation';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { clamp, middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { expandRect, rectOf } from '../../shared/rect';
+import { expandRect, rectBetween, rectOf } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -156,8 +159,6 @@ type Crossing = {
     shared: SeededRandom;
 };
 
-const isGround = (zone: ZoneId): boolean => zones[zone].terrain !== undefined;
-
 /** Where on an edge a line comes out of the wall: clear of its corners and `opening`. */
 const besideOpening = (random: SeededRandom, [from, to]: Vec2): number | undefined => {
     const size = worldConfig.chunkSize;
@@ -177,7 +178,7 @@ const crossingAt = (context: ChunkContext, side: Side): Crossing | undefined => 
     if (!span || !record.mingles || !neighbor.mingles || neighbor.zone === record.zone) return undefined;
 
     const between = [record.zone, neighbor.zone] as const;
-    const onLand = between.some(isGround);
+    const onLand = between.some(isLand);
     if (!onLand && (Math.abs(rise) > level || Math.abs(opening) > level)) return undefined;
 
     const shared = new SeededRandom(hash(worldSeed, 'crossing line', key));
@@ -198,7 +199,7 @@ const crossingAt = (context: ChunkContext, side: Side): Crossing | undefined => 
     const along = overhead.has(kind)
         ? besideOpening(shared, span)
         : kind === 'runner' || shape.kind === 'door'
-          ? (span[0] + span[1]) / 2
+          ? middleOfSpan(span)
           : shared.range(span[0] + inset, span[1] - inset);
     return along === undefined ? undefined : { side, kind, along, shared };
 };
@@ -216,7 +217,7 @@ const freeRun = (context: ChunkContext, { side, along }: Crossing, half: number,
     while (reached + step <= most) {
         const a = fromBorder(side, along - half, reached + 0.01);
         const b = fromBorder(side, along + half, reached + step);
-        if (!context.isClear(rectOf(a[0], a[1], b[0], b[1]))) break;
+        if (!context.isClear(rectBetween(a, b))) break;
 
         reached += step;
     }
@@ -233,7 +234,7 @@ const layStrip = (
     height: number,
 ): void => {
     const [a, b] = [fromBorder(side, along[0], from), fromBorder(side, along[1], to)];
-    context.mesh.level(material, rectOf(a[0], a[1], b[0], b[1]), height);
+    context.mesh.level(material, rectBetween(a, b), height);
 };
 
 /** A block standing on the floor, by its range in from the border, along the edge and up. */
@@ -393,7 +394,7 @@ const hangPipes = (context: ChunkContext, crossing: Crossing, random: SeededRand
     const reach = random.range(1, 3.4);
     const a = fromBorder(side, along - 0.15, 0);
     const b = fromBorder(side, along + count * 0.24, reach + 0.1);
-    if (context.isSolidWithin(rectOf(a[0], a[1], b[0], b[1]), [height - 0.2, headroom])) return 0;
+    if (context.isSolidWithin(rectBetween(a, b), [height - 0.2, headroom])) return 0;
 
     radii.forEach((radius, index) => {
         const at = along + index * 0.24;
@@ -437,7 +438,7 @@ const hangNeon = (context: ChunkContext, crossing: Crossing, random: SeededRando
     const reach = random.range(1.6, 4.2);
     const bend = random.pick([-1, 1]) * random.range(0.4, 1.1);
     const [a, b] = [fromBorder(side, along - 1.2, 0), fromBorder(side, along + 1.2, reach + 0.2)];
-    if (context.isSolidWithin(rectOf(a[0], a[1], b[0], b[1]), [height - 0.2, height + 0.3])) return 0;
+    if (context.isSolidWithin(rectBetween(a, b), [height - 0.2, height + 0.3])) return 0;
 
     const point = (at: number, depth: number, up = height): Vec3 => {
         const [x, z] = fromBorder(side, at, depth);
@@ -467,7 +468,7 @@ const layRoot = (context: ChunkContext, crossing: Crossing, random: SeededRandom
     let sway = 0;
     for (let depth = 0; depth < run; depth += 0.4) {
         // Level and square on at the border, where the other half of it goes on.
-        if (depth > 0.5) sway = Math.max(-0.3, Math.min(0.3, sway + random.range(-0.16, 0.16)));
+        if (depth > 0.5) sway = clamp(sway + random.range(-0.16, 0.16), -0.3, 0.3);
         const at = fromBorder(side, along + sway, depth);
         points.push([at[0], ground(at) + girth * (depth > run - 0.5 ? -1.2 : 0.25), at[1]]);
     }
@@ -478,7 +479,7 @@ const layRoot = (context: ChunkContext, crossing: Crossing, random: SeededRandom
         const from = random.pick(points.slice(1, -1));
         const heading = random.range(0, Math.PI * 2);
         const reach = random.range(0.5, 1.1);
-        const tip: Vec2 = [from[0] + Math.cos(heading) * reach, from[2] + Math.sin(heading) * reach];
+        const tip = polar([from[0], from[2]], heading, reach);
         if (!context.isClear(expandRect(rectOf(from[0], from[2], ...tip), 0.05))) continue;
 
         const middle: Vec3 = [(from[0] + tip[0]) / 2 + 0.05, from[1], (from[2] + tip[1]) / 2 - 0.05];

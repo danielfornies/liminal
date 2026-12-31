@@ -26,6 +26,7 @@ import {
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
 import { addLounger } from '../../construction/props/spaProps';
+import { onAxis } from '../../shared/geometry';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Axis, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
@@ -41,6 +42,7 @@ import {
     claimFreeSpot,
     fixtureState,
     gridCenters,
+    nearMiddle,
     preferredAxis,
     randomTurns,
     solidSides,
@@ -51,7 +53,7 @@ import { surrealDreams } from './surrealDreams';
 
 /** A fluorescent panel set into the floor, shining up: the ceiling's lights, fallen. */
 const addFloorTroffer = (context: ChunkContext, [x, z]: Vec2, axis: Axis): void => {
-    const [halfX, halfZ] = axis === 'x' ? [0.6, 0.3] : [0.3, 0.6];
+    const [halfX, halfZ] = onAxis(axis, 0.6, 0.3);
     // The power never fails down here: the floor stays lit when the rest of the wing goes dark.
     const state = fixtureState(context.random, { flickering: 0.12, dead: 0.12 });
     context.mesh.box(
@@ -178,7 +180,7 @@ const roomInRoom: Archetype = {
     weight: 0.8,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
-        const center: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+        const center = nearMiddle(context, 0.6);
         const [a, b] = [random.range(2.3, 2.7), random.range(1.9, 2.2)];
         const yaw = random.range(0.12, 0.4) * (random.chance(0.5) ? 1 : -1) + random.pick([0, Math.PI / 2, Math.PI]);
         context.placement.reserve(rectAround(center, Math.hypot(a, b) + 0.4));
@@ -505,8 +507,8 @@ const livingRoomIn = (zone: ZoneId, weight: number, surroundings: (context: Chun
     label: 'Living room',
     weight,
     build: (context) => {
-        const { size, random } = context;
-        const center: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const { random } = context;
+        const center = nearMiddle(context, 1);
         context.placement.reserve(rectAround(center, 3.6));
         addLivingRoom(context, center, randomTurns(random));
         surroundings(context);

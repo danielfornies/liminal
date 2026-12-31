@@ -2,22 +2,19 @@ import type { JourneyPlan } from '../design/journey';
 import { placeOf } from '../design/journey';
 import { sleepingConfig } from '../design/sleeping';
 import { worldConfig } from '../design/worldConfig';
-import { distanceBetween } from '../shared/geometry';
+import { distanceBetween, headingOf, yawTo } from '../shared/geometry';
 import { clamp, lerp } from '../shared/math';
 import { SeededRandom } from '../shared/random';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Standing } from '../types/statue';
 import type { ChunkCoordinates, Seat } from '../types/world';
 import { chunkOfKey } from './chunkKeys';
-import { hasRoomRound, headingOf } from './footholds';
+import type { BodyGround } from './crawling';
+import { hasRoomRound } from './footholds';
 import { sittingOn } from './restingPlaces';
-import type { WorldPhysics } from './WorldPhysics';
 
 /** Somewhere to wake: in a bed, with where they get up out of it, or on the floor. */
 export type PlaceToWake = { kind: 'bed'; seat: Seat; standing: Vec3 } | { kind: 'floor'; feet: Vec3 };
-
-/** The physics' questions about where a body may lie or stand. */
-type Ground = Pick<WorldPhysics, 'floorAt' | 'isAnyBlocked' | 'resolveCircle'>;
 
 /** How wide a body is from its middle, in metres. */
 const bodyRadius = 0.3;
@@ -42,7 +39,7 @@ export const roomsAhead = (plan: JourneyPlan, from: ChunkCoordinates, salt: numb
 };
 
 /** Whether a body can stand at `feet`, dry and clear of everything. */
-const canStand = (ground: Ground, [x, y, z]: Vec3): boolean => {
+const canStand = (ground: BodyGround, [x, y, z]: Vec3): boolean => {
     const [rx, rz] = ground.resolveCircle([x, z], bodyRadius, y);
     const floor = ground.floorAt([x, z], y);
     return Math.hypot(rx - x, rz - z) < 0.02 && !floor.water && Math.abs(floor.height - y) < 0.1;
@@ -51,7 +48,7 @@ const canStand = (ground: Ground, [x, y, z]: Vec3): boolean => {
 /** A bed among `seats` to wake in, that `leadsOut` onto the way on from beside it. */
 export const bedToWakeIn = (
     seats: readonly Seat[],
-    ground: Ground,
+    ground: BodyGround,
     leadsOut: (feet: Vec3) => boolean,
 ): PlaceToWake | undefined => {
     for (const seat of seats) {
@@ -71,7 +68,7 @@ export const bedToWakeIn = (
 export const floorToWakeOn = (
     { x, z }: ChunkCoordinates,
     elevation: number,
-    ground: Ground,
+    ground: BodyGround,
     leadsOut: (feet: Vec3) => boolean,
 ): PlaceToWake | undefined => {
     const { chunkSize, bodyHeight } = worldConfig;
@@ -102,7 +99,7 @@ const chairPitch = 0.2;
  * Where up to `count` chairs stand round the bed `seat`, turned to it, those in plainest sight from its pillow first: on open
  * floor with no wall between, and nowhere on the `way` out.
  */
-export const chairsRound = (seat: Seat, count: number, way: readonly Vec3[], ground: Ground): Standing[] => {
+export const chairsRound = (seat: Seat, count: number, way: readonly Vec3[], ground: BodyGround): Standing[] => {
     const { from, to, apart, clearOfWay } = sleepingConfig.chairs;
     const [hx, , hz] = seat.hips;
     const [fx, fz] = headingOf(seat.yaw);
@@ -138,7 +135,7 @@ export const chairsRound = (seat: Seat, count: number, way: readonly Vec3[], gro
             way.every(([x, , z]) => distanceBetween([x, z], at) > clearOfWay) &&
             canStand(ground, feet) &&
             !ground.isAnyBlocked(pointsBetween(edge, at), seat.floor + 1.2, 0.5);
-        if (isFree) chairs.push({ feet, turn: Math.atan2(pillow[0] - at[0], pillow[1] - at[1]) });
+        if (isFree) chairs.push({ feet, turn: yawTo(at, pillow) });
     }
     return chairs;
 };

@@ -3,13 +3,13 @@ import { wallFacePoint } from '../../construction/edgeFrame';
 import { addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addRakingPier, pierSize } from '../../construction/elements/megaPieces';
-import { addSlab, polar } from '../../construction/elements/organic';
+import { addSlab } from '../../construction/elements/organic';
 import { addPaintedDoor } from '../../construction/elements/paintedDoors';
 import { addSpiralStair } from '../../construction/elements/stairs';
-import { signedArea } from '../../construction/MeshBatcher';
 import { addSteamVent } from '../../construction/props/sprawlProps';
 import { edgeOpeningTop } from '../../construction/walls';
-import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
+import { polar } from '../../shared/geometry';
+import { expandRect, rectAround, rectCenter, rectCorners, rectOf, rectSpan } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -23,13 +23,14 @@ import {
     guardRim,
     hangingCables,
     highCells,
+    openEndlessShaft,
     openingRandom,
     openOntoStructure,
     overOpening,
     windowFace,
 } from './megastructureParts';
 import { addChasm, chasmRoom } from './megastructureSpaces';
-import { axisFrame, footprintOf, preferredAxis, solidSides, turnsToward } from './recipes';
+import { anywhere, axisFrame, footprintOf, nearMiddle, preferredAxis, solidSides, turnsToward } from './recipes';
 
 /**
  * A spire hanging from far overhead down to `tip`, at `[x, z]`: a stub `width` across tapering in steps to
@@ -80,7 +81,7 @@ const canyonOfLights: Archetype = {
         const slot = chasmRoom(context, frame, size / 2 + random.range(-0.6, 0.6), random.range(6.4, 7.6));
         if (slot) {
             const [low, high] = frame.axis === 'x' ? [slot.z0, slot.z1] : [slot.x0, slot.x1];
-            const [from, to] = frame.axis === 'x' ? [slot.x0, slot.x1] : [slot.z0, slot.z1];
+            const [from, to] = rectSpan(slot, frame.axis);
             const at = random.range(from + 2.2, to - 2.2);
             const deck = frame.rect([at - 1.1, at + 1.1], [low - 0.6, high + 0.6]);
             const bridged = context.placement.isFree(deck, { ignoreDoorways: true });
@@ -118,7 +119,7 @@ const canyonOfLights: Archetype = {
 /** Machinery on the top of a platform at `rect`: a plant house, vents breathing steam, masts with a lamp at the top. */
 const platformPlant = (context: ChunkContext, rect: Rect): void => {
     const { random, mesh } = context;
-    const [cx, cz] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+    const [cx, cz] = rectCenter(rect);
     const house = rectAround([cx + random.range(-0.4, 0.4), cz + random.range(-0.4, 0.4)], random.range(0.9, 1.2));
     mesh.box('megaConcrete', [house.x0, 0, house.z0], [house.x1, 2.4, house.z1], ['bottom']);
     mesh.box('megaPanel', [house.x0 - 0.15, 2.4, house.z0 - 0.15], [house.x1 + 0.15, 2.7, house.z1 + 0.15]);
@@ -155,7 +156,7 @@ const shaftPlatform: Archetype = {
     takesStairs: false,
     weight: 1.3,
     build: (context) => {
-        const { size, random, mesh } = context;
+        const { size, random } = context;
         context.raiseCeiling(random.pick([44, 50, 56]));
         const ring = random.range(2.4, 2.8);
         const hole = rectOf(ring, ring, size - ring, size - ring);
@@ -171,14 +172,7 @@ const shaftPlatform: Archetype = {
             e: rectOf(platform.x1 - 0.3, size / 2 - 1, hole.x1 + 0.4, size / 2 + 1),
         }[side];
 
-        context.floorHoles.push(hole);
-        context.placement.reserve(expandRect(hole, 0.3));
-        const outline = rectCorners(hole);
-        mesh.wall('megaPanel', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
-        rectFaces(hole, 'in').forEach((face, index) => {
-            windowFace(context, face, [-1.6, -34], random.range(0.2, 0.32));
-            lightsGoingDown(context, face, [-35, 6 - endlessDepth], `shaft${index}`);
-        });
+        openEndlessShaft(context, hole, { heights: [-1.6, -34], lit: () => random.range(0.2, 0.32), part: 'shaft' });
         guardRim(context, hole, 0, { [side]: [gap] });
         addSlab(context, rectCorners(platform), 0, {
             thickness: endlessDepth,
@@ -278,7 +272,7 @@ const spireWell: Archetype = {
     build: (context) => {
         const { size, random, mesh } = context;
         context.raiseCeiling(random.pick([58, 64, 72]));
-        const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const centre = nearMiddle(context, 1);
         openOntoStructure(context, rectAround(centre, random.range(3, 3.6)));
         for (const side of sides) {
             const bottom = Math.max(5, edgeOpeningTop(context, side) + 0.8);
@@ -402,11 +396,11 @@ const slabStair: Archetype = {
         const solid = solidSides(context);
         for (const side of sides)
             shatteredWall(context, side, solid.includes(side) ? 4.5 : edgeOpeningTop(context, side) + 3);
-        const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const centre = nearMiddle(context, 1);
         if (open) openOntoStructure(context, rectAround(centre, 3.4));
         floatingStair(context, centre, random.range(8.5, 11));
         for (let slab = random.integer(5, 8); slab > 0; slab--) {
-            const [x, z] = [random.range(2, size - 2), random.range(2, size - 2)];
+            const [x, z] = anywhere(context, 2);
             const y = random.range(6, context.ceilingHeight - 4);
             mesh.orientedBox(
                 'megaConcrete',

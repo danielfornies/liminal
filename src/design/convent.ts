@@ -1,12 +1,10 @@
 import { typedEntries } from '../shared/objects';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf } from '../world/zoneMap';
-import type { ArchetypeId } from './archetypes';
+import type { RoomOdds } from './archetypes';
 import { cliffZone } from './cliffs';
 import { journeyEditionOf } from './journey';
 import { blockAt, heldIn, precincts } from './precincts';
-
-type RoomOdds = Partial<Record<ArchetypeId, number>>;
 
 /**
  * What is kept in the convent on the cliff: the parts of its house that stand in blocks among its terraces

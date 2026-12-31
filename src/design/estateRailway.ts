@@ -1,4 +1,4 @@
-import { floorMod } from '../shared/math';
+import { floorMod, sagAt } from '../shared/math';
 import { hash, hashUnit } from '../shared/random';
 import type { ChunkCoordinates } from '../types/world';
 import { estateAxis, estateBlocksOf } from './hillEstate';
@@ -50,7 +50,7 @@ export const messengerHeight = (seed: number, chunk: ChunkCoordinates, along: nu
     const { chunkSize: size } = worldConfig;
     const apart = every * size;
     const share = floorMod(placeAlong(seed, chunk).at * size + along - size * 1.5, apart) / apart;
-    return messenger - sag * 4 * share * (1 - share);
+    return messenger - sagAt(sag, share);
 };
 
 /** Whether a room of the railway lies next to a crossing, from which anyone can walk to it. */

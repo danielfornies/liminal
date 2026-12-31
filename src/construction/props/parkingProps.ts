@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 
@@ -185,7 +186,7 @@ export const addCarWashGantry = (context: ChunkContext, placement: PropPlacement
         addGlow(
             context,
             'signalAmber',
-            { behavior: { kind: 'flicker' }, lightPosition: [0, 2.7, 0.6], candela: 4 },
+            { behavior: flickeringLight, lightPosition: [0, 2.7, 0.6], candela: 4 },
             (slot) => mesh.sphere(slot, [0, 3.0, 0], 0.14, 8),
         );
     });

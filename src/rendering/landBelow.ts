@@ -19,6 +19,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { clamp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import { periodicNoise } from './periodicNoise';
 import { skyAir } from './skyAir';
@@ -34,7 +35,7 @@ import { skyAir } from './skyAir';
  *   peaks stay far off.
  * - The air between pales it into the haze, `hazePerMeter`.
  */
-export const landBelowConfig = {
+const landBelowConfig = {
     relief: 190,
     rises: [40, 160],
     under: 330,
@@ -88,9 +89,9 @@ const reliefMap = (): DataTexture => {
             const at = (period: number) => [((x + 0.5) / mapSize) * period, ((y + 0.5) / mapSize) * period, 0];
             const noise = ({ period, lattice }: { period: number; lattice: Float32Array }) =>
                 periodicNoise(lattice, period, at(period));
-            const range = Math.min(1, Math.max(0, (noise(ranges) - 0.3) / 0.35));
+            const range = clamp((noise(ranges) - 0.3) / 0.35, 0, 1);
             const rolling = noise(hills) * 0.7 + noise(finer) * 0.3;
-            const height = Math.min(1, Math.max(0, rolling * 0.3 + range * ridged(ridges, at) * 1.1 - 0.06));
+            const height = clamp(rolling * 0.3 + range * ridged(ridges, at) * 1.1 - 0.06, 0, 1);
             const index = (x + y * mapSize) * 4;
             data[index] = Math.round(height * 255);
             data[index + 1] = Math.round(noise(lush) * 255);

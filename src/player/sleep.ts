@@ -1,4 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
+import { yawAlong } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Bed, Spawn, Stance } from '../types/world';
@@ -105,8 +106,6 @@ export class EyeSequence {
         return this.keys[this.keys.length - 1].pose;
     }
 }
-
-const yawAlong = ([dx, dz]: Vec2): number => Math.atan2(-dx, -dz);
 
 /**
  * The poses of getting out of bed, from lying on the pillow to standing at `standing`: stretching, rising
@@ -299,7 +298,7 @@ export const noddingOff = (from: EyePose): EyeSequence => {
         roll,
     });
     // Someone already sitting or lying has less far to go.
-    const drop = Math.max(0.05, Math.min(1.1, y - 0.55));
+    const drop = clamp(y - 0.55, 0.05, 1.1);
     return new EyeSequence(
         [
             { at: 0, pose: from },

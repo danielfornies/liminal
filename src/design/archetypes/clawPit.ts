@@ -4,10 +4,12 @@ import { addGlow } from '../../construction/elements/lighting';
 import { neonColors } from '../../construction/props/cityProps';
 import { addPlushToy, plushKinds } from '../../construction/props/plushToys';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
-import { type AxisFrame, askew, axisFrame, layTrails, preferredAxis } from './recipes';
+import { type AxisFrame, anywhere, askew, axisFrame, layTrails, preferredAxis } from './recipes';
 
 /** How high the machine's roof is, and how far from the middle its claw runs each way along the gantry. */
 const machine = { roof: 7.2, run: 3.4 } as const;
@@ -142,12 +144,12 @@ const clawPit: Archetype = {
             chute(context, [corner(), corner()], looks[0]);
             const toys = random.integer(12, 15);
             for (let attempt = 0, sat = 0; attempt < 160 && sat < toys; attempt++) {
-                const at: Vec2 = [random.range(1.1, size - 1.1), random.range(1.1, size - 1.1)];
+                const at = anywhere(context, 1.1);
                 const scale = random.range(1.35, 2.1);
                 if (!placement.claim(rectAround(at, scale * 0.42), { borderMargin: 0.15 })) continue;
 
                 const [cloth, pale] = random.pick(cloths);
-                const yaw = Math.atan2(middle[0] - at[0], middle[1] - at[1]) + random.range(-0.35, 0.35);
+                const yaw = yawTo(at, middle) + random.range(-0.35, 0.35);
                 addPlushToy(
                     context,
                     { position: at, turns: 0, pose: { ...askew(random, 0, 0.06), yaw, scale }, decay: 'whole' },
@@ -156,7 +158,7 @@ const clawPit: Archetype = {
                 sat++;
             }
             for (let attempt = 0, rolled = 0; attempt < 40 && rolled < 8; attempt++) {
-                const at: Vec2 = [random.range(0.8, size - 0.8), random.range(0.8, size - 0.8)];
+                const at = anywhere(context, 0.8);
                 if (!placement.claim(rectAround(at, 0.32), { borderMargin: 0.1 })) continue;
 
                 capsule(context, at, random.pick(cloths)[0]);
@@ -172,7 +174,7 @@ const clawPit: Archetype = {
                     [a[0], machine.roof - 0.5, a[1]],
                     [b[0], machine.roof - 0.5, b[1]],
                 ],
-                { material: looks[index + 1], behavior: { kind: 'steady' }, candela: 7, radius: 0.045 },
+                { material: looks[index + 1], behavior: steadyLight, candela: 7, radius: 0.045 },
                 [0, -0.6, 0],
             );
         }
@@ -180,7 +182,7 @@ const clawPit: Archetype = {
         context.addLight([middle[0], machine.roof - 0.9, middle[1]], {
             color: 0xfff0dc,
             candela: 14,
-            behavior: { kind: 'steady' },
+            behavior: steadyLight,
         });
         context.addSight(middle, 3, 'dreadful');
     },

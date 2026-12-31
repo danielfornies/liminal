@@ -1,3 +1,4 @@
+import { distanceBetween, yawTo } from '../../shared/geometry';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { landWater } from '../terrain';
@@ -17,8 +18,8 @@ export const addSunkenCauseway = (context: ChunkContext, points: readonly Vec2[]
     let nextPost = 0.6;
     for (let index = 0; index + 1 < points.length; index++) {
         const [from, to] = [points[index], points[index + 1]];
-        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const heading = Math.atan2(to[0] - from[0], to[1] - from[1]);
+        const length = distanceBetween(from, to);
+        const heading = yawTo(from, to);
         const [ux, uz] = [Math.sin(heading), Math.cos(heading)];
         for (let along = 0; along < length; along += 0.21) {
             const at: Vec2 = [from[0] + ux * along, from[1] + uz * along];

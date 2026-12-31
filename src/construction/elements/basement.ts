@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onAxis } from '../../shared/geometry';
 import { expandRect, rectOf, subtractRects } from '../../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -199,7 +200,7 @@ export const addBasement = (context: ChunkContext, options: BasementOptions): Ba
     const middle = axis === 'x' ? (well.z0 + well.z1) / 2 : (well.x0 + well.x1) / 2;
     const top = axis === 'x' ? (descendsUp ? well.x1 : well.x0) : descendsUp ? well.z1 : well.z0;
     addFlight(context, {
-        start: axis === 'x' ? [top, middle] : [middle, top],
+        start: onAxis(axis, top, middle),
         heading,
         width: options.stair.width,
         from: 0,

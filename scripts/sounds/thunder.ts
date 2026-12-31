@@ -8,20 +8,17 @@
  * its peaks are never pressed down, since they are what makes a strike sound near. The thunder of far strikes was cut
  * by hand, and is not here.
  */
-import { execFileSync } from 'node:child_process';
-import { rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { NearThunder } from '../../src/audio/thunderRecordings.ts';
 import {
-    cacheFolder,
     ceiling,
+    encodeVariable,
     type FreesoundRecording,
     fadedTake,
     freesound,
     loudestOf,
     stereoSamplesOf,
     withoutRumble,
-    writeWave,
 } from './recordings.ts';
 
 const soundFolder = join(resolve(import.meta.dirname, '../..'), 'public/sounds/thunder');
@@ -81,18 +78,9 @@ const pealOf = ({ source, from, to }: Cut): Float32Array => {
     return new Float32Array(2 * left.length).map((_, i) => (i % 2 ? right : left)[i >> 1]);
 };
 
-for (const [id, cut] of Object.entries(cuts)) {
-    const wave = join(cacheFolder, `${id}.wav`);
-    const target = join(soundFolder, `${id}.m4a`);
-    const peal = pealOf(cut);
-    writeWave(peal, sampleRate, wave, 2);
-    try {
-        const quality = ['-s', '3', '-u', 'vbrq', String(encodeQuality), '-q', '127'];
-        execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', ...quality, wave, target]);
-    } finally {
-        rmSync(wave, { force: true });
-    }
-    process.stdout.write(
-        `  ${id}: ${(cut.to - cut.from).toFixed(1)} s, ${Math.round(statSync(target).size / 1024)} KB\n`,
-    );
-}
+for (const [id, cut] of Object.entries(cuts))
+    encodeVariable(pealOf(cut), { sampleRate, channels: 2 }, join(soundFolder, `${id}.m4a`), {
+        quality: encodeQuality,
+        id,
+        seconds: cut.to - cut.from,
+    });

@@ -10,8 +10,8 @@ import { addDesk } from '../../construction/props/homeFurniture';
 import { addDiningTable, addSuitcases, addTelevision, addWardrobe } from '../../construction/props/homeProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { lerp2 } from '../../shared/geometry';
-import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
+import { distanceBetween, lerp2, onAxis } from '../../shared/geometry';
+import { expandRect, rectAround, rectBetween, rectCenter, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { hotelHorrorConfig } from '../hotelHorrors';
@@ -80,7 +80,7 @@ export const stayFrame = (clear: Rect, doorSide: Side, mirrored = false): StayFr
     ];
     const rect = (u0: number, u1: number, v0: number, v1: number): Rect => {
         const [a, b] = [point(u0, v0), point(u1, v1)];
-        return rectOf(a[0], a[1], b[0], b[1]);
+        return rectBetween(a, b);
     };
     const turns = (across: number, into: number): QuarterTurns =>
         turnsToward([u[0] * across + v[0] * into, u[1] * across + v[1] * into]);
@@ -133,7 +133,7 @@ const walkHalf = 0.42;
 const waysThrough = (room: PlanRoom): Rect[] => {
     const [first, ...others] = doorApproaches(room).map(rectCenter);
     return others.flatMap((to) => {
-        const count = Math.ceil(Math.hypot(to[0] - first[0], to[1] - first[1]) / walkHalf);
+        const count = Math.ceil(distanceBetween(first, to) / walkHalf);
         return Array.from({ length: count + 1 }, (_, index) =>
             rectAround(lerp2(first, to, count ? index / count : 0), walkHalf),
         );
@@ -520,7 +520,7 @@ export const privateDining = (context: ChunkContext, room: PlanRoom): boolean =>
     const seats = long >= 5 ? 8 : 6;
     const half = (seats / 2) * 0.32;
     const centre = roomCentre(room);
-    const extent: Vec2 = axis === 'x' ? [half + 0.3, 1.25] : [1.25, half + 0.3];
+    const extent = onAxis(axis, half + 0.3, 1.25);
     if (short < 3 || !context.placement.claim(rectAround(centre, extent[0], extent[1]))) return false;
     addDiningTable(context, { position: centre, turns: axis === 'x' ? 0 : 1 }, { seats, material: 'woodPanel' });
     addChandelier(context, centre, context.ceilingHeight - 0.8, 0.5);

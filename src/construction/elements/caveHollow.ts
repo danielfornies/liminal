@@ -1,10 +1,12 @@
 import { planDoor } from '../../design/doors';
 import { openingConfig, worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { smoothstep } from '../../shared/math';
+import { compass } from '../../shared/geometry';
+import { clamp, middleOfSpan, smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { hashUnit } from '../../shared/random';
-import { mergeRuns } from '../../shared/rect';
+import { mergeRuns, rectEncloses } from '../../shared/rect';
+import { unit } from '../../shared/vectors';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkRecord, Side } from '../../types/world';
@@ -280,7 +282,7 @@ export const distanceToPath = (points: readonly Vec2[], x: number, z: number): n
         const dx = b[0] - a[0];
         const dz = b[1] - a[1];
         const length = dx * dx + dz * dz;
-        const t = length > 1e-9 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length)) : 0;
+        const t = length > 1e-9 ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / length, 0, 1) : 0;
         const offX = x - a[0] - dx * t;
         const offZ = z - a[1] - dz * t;
         best = Math.min(best, offX * offX + offZ * offZ);
@@ -359,7 +361,7 @@ const fromTheMouths = (points: readonly Vec2[], mouths: readonly Mouth[], size: 
     const mouth = mouths.find(({ side }) => edgeTerms(side, start[0], start[1], size)[1] < 0.5);
     if (!mouth) return [...points];
 
-    const inner = edgePoint(mouth.side, (mouth.along[0] + mouth.along[1]) / 2, 3, size);
+    const inner = edgePoint(mouth.side, middleOfSpan(mouth.along), 3, size);
     return [inner, ...points.filter(([x, z]) => edgeTerms(mouth.side, x, z, size)[1] > 3.2)];
 };
 
@@ -479,8 +481,7 @@ const airOf = (
     // The rock stops a hand under the floor, except down the pits, shafts and fissures already cut in it.
     const holes = [...context.floorHoles];
     const hewn = hewnFieldsOf(context);
-    const overHole = (x: number, z: number): boolean =>
-        holes.some((hole) => x > hole.x0 && x < hole.x1 && z > hole.z0 && z < hole.z1);
+    const overHole = (x: number, z: number): boolean => holes.some((hole) => rectEncloses(hole, [x, z]));
     const beyondSide = (x: number, z: number): Side | undefined =>
         x < 0 ? 'w' : x > size ? 'e' : z < 0 ? 'n' : z > size ? 's' : undefined;
     return (x, y, z) => {
@@ -627,13 +628,6 @@ const meshRock = (context: ChunkContext, air: Field, seams: Record<Side, Seam>, 
 /** A step from a column in the open towards a neighbour in the rock, for finding the wall between them. */
 type WallStep = { from: Vec2; toward: Vec2 };
 
-const neighbours: readonly Vec2[] = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-];
-
 /**
  * Stops the player wherever the rock stands at body height: columns of a fine grid merged into boxes, the
  * floor under each reserved. It lets bodies through `doorways`, whose floor stays reserved all the same.
@@ -647,7 +641,7 @@ const stopAtRock = (context: ChunkContext, air: Field, doorways: readonly Rect[]
     const { ground } = context.hewn;
     const solid = Array.from({ length: count * count }, (_, index) => {
         const [x, z] = [((index % count) + 0.5) * step, (Math.floor(index / count) + 0.5) * step];
-        if (ground.some((rect) => x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1)) return false;
+        if (ground.some((rect) => rectEncloses(rect, [x, z]))) return false;
         return heights.some((y) => air(x, y, z) > -0.02);
     });
     const solidAt = (i: number, j: number) => i >= 0 && j >= 0 && i < count && j < count && solid[j * count + i];
@@ -665,7 +659,7 @@ const stopAtRock = (context: ChunkContext, air: Field, doorways: readonly Rect[]
         for (let i = 1; i < count - 1; i++) {
             if (solidAt(i, j)) continue;
 
-            for (const [di, dj] of neighbours)
+            for (const [di, dj] of compass)
                 if (solidAt(i + di, j + dj))
                     edges.push({
                         from: [(i + 0.5) * step, (j + 0.5) * step],
@@ -698,6 +692,5 @@ const surfaceToward = (air: Field, from: Vec2, toward: Vec2, height: number): Ro
         air(x, height - e, z) - air(x, height + e, z),
         air(x, height, z - e) - air(x, height, z + e),
     ];
-    const size = Math.hypot(...gradient) || 1;
-    return { position: [x, height, z], normal: [gradient[0] / size, gradient[1] / size, gradient[2] / size] };
+    return { position: [x, height, z], normal: unit(gradient) };
 };

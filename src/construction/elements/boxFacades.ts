@@ -1,3 +1,4 @@
+import { clamp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import { wallFacePoint } from '../edgeFrame';
 import { alongToFaceX, type Bay, type FacadeBuilder, type FacadeSite } from './facadeSite';
@@ -27,7 +28,7 @@ const chair: readonly [Vec2, Vec2][] = [
 
 const raiseChair = (site: FacadeSite, middle: number): void => {
     const { mesh, top, side, context } = site;
-    const at = Math.min(13.6, Math.max(2.4, middle));
+    const at = clamp(middle, 2.4, 13.6);
     const lightPosition = wallFacePoint(side, alongToFaceX(side, at), top + 1.2, 1.8);
     addGlow(context, 'neonWhite', { lightPosition, candela: 46 }, (slot) => {
         for (const [[x0, y0], [x1, y1]] of chair)

@@ -1,3 +1,4 @@
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { drawHorse, folds, lift, paintBody, paintFace, paintRuff, shade } from './paintingFigures';
 import {
@@ -30,7 +31,7 @@ const curtain = (
             [x0, 0],
             [x1, 0],
             [x1 - (x1 - x0) * 0.15, height],
-            [x0 + (x1 - x0) * 0.1, height * 0.96],
+            [lerp(x0, x1, 0.1), height * 0.96],
         ],
         cloth,
     );
@@ -242,7 +243,7 @@ export const paintShore: Painter = (context, random, width, height) => {
     context.fillRect(0, horizon, width, height - horizon);
     context.strokeStyle = 'rgba(235, 225, 205, 0.35)';
     for (let streak = 0; streak < 40; streak++) {
-        const y = horizon + random.range(0.01, 0.4) * (height - horizon);
+        const y = lerp(horizon, height, random.range(0.01, 0.4));
         context.lineWidth = 1 + ((y - horizon) / height) * 3;
         context.beginPath();
         context.moveTo(random.range(0, width), y);
@@ -356,7 +357,7 @@ export const paintWindow: Painter = (context, random, width, height) => {
     for (let row = 0; row < 6; row++)
         for (let column = -4; column < 10; column++) {
             const [t0, t1] = [(row / 6) ** 1.5, ((row + 1) / 6) ** 1.5];
-            const [y_0, y_1] = [y1 + (height - y1) * t0, y1 + (height - y1) * t1];
+            const [y_0, y_1] = [lerp(y1, height, t0), lerp(y1, height, t1)];
             const [s0, s1] = [width * (0.3 + t0 * 0.9), width * (0.3 + t1 * 0.9)];
             fillPolygon(
                 context,

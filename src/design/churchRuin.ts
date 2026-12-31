@@ -14,7 +14,7 @@ import type { ScanId } from './scans';
  * What a church fallen to ruin has in every room, whatever the room: ivy over its walls, and signs that something else has
  * moved in. A figure of black stone may stand in a corner, facing whoever comes, with a black track leading to it.
  */
-export const churchRuinConfig = {
+const churchRuinConfig = {
     /** The chance of ivy on each wall, and how high it climbs. */
     ivy: { chance: 0.62, climbs: [3.5, 9] as const },
     /** The chance of clawings on a wall, and how high they are: over the head of anybody. */
@@ -30,7 +30,7 @@ export const churchRuinConfig = {
 /** The rooms with somebody in them already, set where the room needs them (`archetypes/cathedralFallen.ts`). */
 const alreadyKept: ReadonlySet<ArchetypeId> = new Set(['rooflessChoir', 'fallenCrypt']);
 
-export const isRuinedChurch = ({ info }: ChunkContext): boolean =>
+const isRuinedChurch = ({ info }: ChunkContext): boolean =>
     info.record.zone === 'cathedral' && churchKindOf(info.record.finish) === 'ruined';
 
 /** The stream a ruin's own things are drawn from, apart from the room's, so the room itself comes out as it would have. */

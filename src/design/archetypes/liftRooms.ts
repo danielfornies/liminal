@@ -4,7 +4,7 @@ import { addDeepLift, addLiftHut, liftFace, liftHutSize } from '../../constructi
 import { addEscapeLamp } from '../../construction/props/metroProps';
 import { addWaitingBench } from '../../construction/props/officeProps';
 import { addSafetySigns } from '../../construction/props/serviceProps';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { deepLiftConfig as liftCar } from '../deepLift';
@@ -13,7 +13,7 @@ import { along, around, plantCorn, waysTo } from './countryKit';
 import { metroLamps } from './metro';
 import { layRound } from './openCabins';
 import { layWindthrow, scatterTrees } from './openLand';
-import { fixtureState, footprintOf, randomTurns, type Trail } from './recipes';
+import { fixtureState, footprintOf, nearMiddle, randomTurns, type Trail } from './recipes';
 import { drifts } from './winter';
 
 /**
@@ -129,8 +129,8 @@ const metroLiftLobby: Archetype = {
 
 /** Stands a lift's hut near the middle of the room, its door facing any way, on level ground. Returns where it is and the step before its door. */
 const standHut = (context: ChunkContext): { hut: Rect; step: Vec2 } => {
-    const { random, size, placement } = context;
-    const position: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+    const { random, placement } = context;
+    const position = nearMiddle(context, 1);
     const placed = { position, turns: randomTurns(random) };
     const hut = footprintOf(placed, liftHutSize);
     context.flatten(expandRect(hut, 1.5));
@@ -201,7 +201,7 @@ const cornLiftHead: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { hut, step } = standHut(context);
-        const middle: Vec2 = [(hut.x0 + hut.x1) / 2, (hut.z0 + hut.z1) / 2];
+        const middle = rectCenter(hut);
         plantCorn(context, [along(waysTo(context, step, 2), 0.9), around(step, 1.7), around(middle, 3.5)]);
     },
 };

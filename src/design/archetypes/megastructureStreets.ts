@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { endSides, openSpanOf } from '../../construction/edgeFrame';
 import type { RaisedOpening } from '../../construction/elements/levels';
 import { addGlow } from '../../construction/elements/lighting';
 import { addFlight } from '../../construction/elements/stairs';
@@ -8,7 +8,8 @@ import { addTree } from '../../construction/props/forestProps';
 import { addBench } from '../../construction/props/spaProps';
 import { type Face, faceBox } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
+import { cornersRound } from '../../shared/geometry';
+import { clamp, middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -70,9 +71,7 @@ const rowOf = (context: ChunkContext, frame: AxisFrame, index: 0 | 1): Row => {
         (_, bay): Vec2 => [along[0] + bay * length, along[0] + (bay + 1) * length],
     );
     const span = openSpanOf(shapeAt(side));
-    const passage = span
-        ? clamp(Math.floor(((span[0] + span[1]) / 2 - along[0]) / length), 0, street.homes - 1)
-        : undefined;
+    const passage = span ? clamp(Math.floor((middleOfSpan(span) - along[0]) / length), 0, street.homes - 1) : undefined;
     return { side, along, across, front: { side, depth: depth - wallDepth }, bays, passage };
 };
 
@@ -89,7 +88,7 @@ const layPassage = (
     context.mesh.level(look.mass, under, passage, 'down');
     faceBox(context, look.mass, front, bay, [passage, homeStorey], [0, 0.3], [front.side]);
     addSlit(context, front, [bay[0] + 0.7, bay[1] - 0.7], homeStorey + 1.2, look, 'glow');
-    const [x, z] = frame.point((bay[0] + bay[1]) / 2, (across[0] + across[1]) / 2);
+    const [x, z] = frame.point(middleOfSpan(bay), middleOfSpan(across));
     coldBulb(context, [x, passage - 0.25, z], undefined, { candela: 5, neverDead: true });
 };
 
@@ -122,7 +121,7 @@ const layRow = (context: ChunkContext, frame: AxisFrame, row: Row, look: HomeLoo
     addHomeTower(context, whole, eaves + 0.9, {
         look,
         lit: 0.14,
-        bare: context.info.edges[side].shape.kind === 'wall' ? [side] : [],
+        bare: context.edgeKind(side) === 'wall' ? [side] : [],
     });
 };
 
@@ -232,12 +231,7 @@ const slabSquare: Archetype = {
         context.raiseCeiling(44);
         const look = homeLookOf(context);
         const middle: Vec2 = [size / 2, size / 2];
-        const corners = random.shuffle<Vec2>([
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ]);
+        const corners = random.shuffle<Vec2>([...cornersRound]);
         let standing = 0;
         for (const corner of corners)
             if (cornerTower(context, corner, look, standing === 0 ? 'lamp' : 'dark')) standing++;
@@ -342,7 +336,7 @@ const deckOverTheDrop: Archetype = {
 
 /** The front of the homes on one side of the steps, `edge` along the wall the steps climb to: `end` 0 for the lower coordinates. */
 const stepFace = ({ size }: ChunkContext, side: Side, edge: number, end: 0 | 1): Face => {
-    const across = side === 'n' || side === 's' ? (['w', 'e'] as const) : (['n', 's'] as const);
+    const across = endSides[side];
     return { side: across[end], depth: (end === 0 ? edge : size - edge) - wallDepth };
 };
 

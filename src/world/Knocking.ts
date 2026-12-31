@@ -68,7 +68,7 @@ export class KnockingDoors {
         const insistence = insistenceOf(this.dreamer);
         if (!this.isAnyKnocking) this.untilOnTheWay -= deltaSeconds * haste;
         for (const door of doors) {
-            const near = Math.hypot(door.center[0] - position[0], door.center[1] - position[1]);
+            const near = distanceBetween(position, door.center);
             if (near > knockConfig.reach[insistence] || this.met.has(door.key)) continue;
 
             const behind = this.hooks.behind(door);

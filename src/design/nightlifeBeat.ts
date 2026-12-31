@@ -1,4 +1,4 @@
-import { smoothstep } from '../shared/math';
+import { lerp, smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
@@ -59,7 +59,7 @@ export const beatPlaceOf = (zone: ZoneId, archetype: ArchetypeId): BeatPlace => 
 };
 
 const spellLength = (seed: number, index: number, [low, high]: readonly [number, number]): number =>
-    low + (high - low) * hashUnit(seed, 'spell', index);
+    lerp(low, high, hashUnit(seed, 'spell', index));
 
 /**
  * The beat at `seconds` of a session of `seed`: how present it is, 0 (only the far room's) to 1 (on), and

@@ -1,3 +1,4 @@
+import { lerp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 
 /**
@@ -119,7 +120,7 @@ export const wallPointAt = (points: readonly Vec2[], height: number): { at: Vec2
 
         const share = (height - h0) / (h1 - h0);
         const length = Math.hypot(s1 - s0, h1 - h0);
-        return { at: [s0 + (s1 - s0) * share, height], normal: [(h1 - h0) / length, -(s1 - s0) / length] };
+        return { at: [lerp(s0, s1, share), height], normal: [(h1 - h0) / length, -(s1 - s0) / length] };
     }
     const last = points[points.length - 1];
     return { at: [last[0], last[1]], normal: [0, -1] };

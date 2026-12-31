@@ -7,7 +7,7 @@ import { drawHungCoat } from './hotelHallProps';
 /** What a changing hall and a shower hall are made of: clothes hoisted on chains, the benches under them, a grid of showers. */
 
 /** How far a set of clothes hangs under its hook, down to the soles of the boots. */
-export const clothesDrop = 2.05;
+const clothesDrop = 2.05;
 
 /** One man's things on a hook at `height` over `at`: a coat, and his boots tied under it by their laces. */
 export const addHoistedClothes = (context: ChunkContext, at: Vec2, height: number, cloth: MaterialKey): void => {

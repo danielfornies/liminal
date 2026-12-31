@@ -2,7 +2,7 @@ import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { type Side, sideIndex, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf } from '../edgeFrame';
 import { signedArea } from '../MeshBatcher';
@@ -27,9 +27,6 @@ export const shaftDescent = (context: ChunkContext): Descent | undefined => {
     }
     return undefined;
 };
-
-/** Which wall of a rect, from its north one round clockwise from above, faces each side. */
-const wallIndex: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
 
 export type DescendingShaft = {
     depth: number;
@@ -80,7 +77,7 @@ export const addDescendingShaft = (
     const passage = passageRect(pit, descent.side, span, outline ? roundInset(pit, descent.side, span) : 0);
     addPassage(context, passage, { side: descent.side, depth, height, wall, floor });
     const firstWall = options.stair
-        ? wellStairStartFor(pit, { ...options.stair, from: 0, to: -depth }, wallIndex[descent.side])
+        ? wellStairStartFor(pit, { ...options.stair, from: 0, to: -depth }, sideIndex[descent.side])
         : 0;
     return { depth, firstWall, descent };
 };

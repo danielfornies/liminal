@@ -1,6 +1,6 @@
 import { frontOn } from '../design/fronts';
 import { worldConfig } from '../design/worldConfig';
-import { rectOf } from '../shared/rect';
+import { rectBetween, rectOf } from '../shared/rect';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
@@ -42,7 +42,7 @@ const cornerSquare = (corner: Corner, radius: number): Rect => {
     const { point, diagonal } = cornerLayout[corner];
     const reach = radius + 0.15;
     const far: Vec2 = [point[0] + diagonal[0] * reach, point[1] + diagonal[1] * reach];
-    return rectOf(point[0], point[1], far[0], far[1]);
+    return rectBetween(point, far);
 };
 
 /** Whether a rounded corner of `radius` keeps clear of the openings along both its walls. */
@@ -304,7 +304,7 @@ const buildHeads = (context: ChunkContext, shapes: CornerPlan, head: WallHead): 
     if (floorCove > 0) {
         const blocked = bySide((side) => {
             const span = openSpanOf(context.info.edges[side].shape);
-            const pad = context.info.edges[side].shape.kind === 'door' ? 0.25 : 0.02;
+            const pad = context.edgeKind(side) === 'door' ? 0.25 : 0.02;
             return [
                 ...(span ? [padded(context, side, span, pad)] : []),
                 ...rangesNear(side, [...context.floorHoles, ...context.raisedFloors], floorCove + 0.2),

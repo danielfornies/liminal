@@ -1,7 +1,7 @@
 import { clamp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, valueNoise } from '../shared/random';
-import type { Mood } from '../types/moods';
+import type { MoodOdds } from '../types/moods';
 import type { ZoneId } from '../types/world';
 import { proceduralZone } from '../world/zoneMap';
 import { moodConfig } from './moods';
@@ -18,7 +18,7 @@ export type StandingRule = {
 };
 
 /** The moods that pull a place beside them up, and those that drag it down. */
-const pulls: Partial<Record<Mood, number>> = {
+const pulls: MoodOdds = {
     serene: 1,
     hopeful: 1,
     dreamy: 0.6,
@@ -30,7 +30,7 @@ const pulls: Partial<Record<Mood, number>> = {
 
 /** How a place pulls at the one beside it, from -1 (down) to 1 (up), by the moods it is found in. */
 export const pullOf = (zone: ZoneId): number => {
-    const odds: Partial<Record<Mood, number>> = moodConfig.zones[zone];
+    const odds: MoodOdds = moodConfig.zones[zone];
     let [pull, total] = [0, 0];
     for (const [mood, weight = 0] of typedEntries(odds)) {
         pull += weight * (pulls[mood] ?? 0);

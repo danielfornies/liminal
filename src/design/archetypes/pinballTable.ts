@@ -1,8 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addGlow } from '../../construction/elements/lighting';
-import { arcPath, polar } from '../../construction/elements/organic';
+import { arcPath } from '../../construction/elements/organic';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, headingTo, polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
@@ -51,7 +52,7 @@ const bumper = (context: ChunkContext, position: Vec2, look: MaterialKey, phase:
 /** A tapering paddle lying from its round pivot at `from` to its narrow end at `to`, a rubber band round it. */
 const flipper = (context: ChunkContext, from: Vec2, to: Vec2): void => {
     const { mesh } = context;
-    const heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    const heading = headingTo(from, to);
     const outline = (fat: number): Vec2[] => [
         ...arcPath(from, 0.42 + fat, heading + Math.PI / 2, heading + Math.PI * 1.5, 8),
         ...arcPath(to, 0.2 + fat, heading - Math.PI / 2, heading + Math.PI / 2, 6),
@@ -89,7 +90,7 @@ const wireRamp = (context: ChunkContext, frame: AxisFrame): void => {
     };
     for (let step = 0; step < steps; step++) {
         const [a, b] = [at(step), at(step + 1)];
-        const length = Math.hypot(b.middle[0] - a.middle[0], b.middle[1] - a.middle[1]);
+        const length = distanceBetween(a.middle, b.middle);
         const [nx, nz] = [-(b.middle[1] - a.middle[1]) / length, (b.middle[0] - a.middle[0]) / length];
         for (const [sideways, lift] of [
             [-0.34, 0],

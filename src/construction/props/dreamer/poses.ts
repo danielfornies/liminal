@@ -1,4 +1,4 @@
-import { cross, lerp3, minus, plus, times, unit } from '../../../shared/vectors';
+import { cross, dot, lerp3, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
 import type { Hand } from './hand';
 
@@ -535,7 +535,7 @@ const bent = (root: Vec3, end: Vec3, out: Vec3, upper: number, lower: number): B
     const along = unit(reach);
     const share = (upper * upper - lower * lower + span * span) / (2 * span);
     const lift = Math.sqrt(Math.max(0, upper * upper - share * share));
-    const aside = unit(minus(out, times(along, along[0] * out[0] + along[1] * out[1] + along[2] * out[2])));
+    const aside = unit(minus(out, times(along, dot(along, out))));
     return {
         root,
         joint: plus(root, plus(times(along, share), times(aside, lift))),

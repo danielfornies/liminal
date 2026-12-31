@@ -138,7 +138,7 @@ const salonHang: Archetype = {
             frame: 'gold',
             strength: 1,
         });
-        const walls = random.shuffle(sides.filter((side) => context.info.edges[side].shape.kind !== 'open'));
+        const walls = random.shuffle(sides.filter((side) => context.edgeKind(side) !== 'open'));
         for (const side of walls.slice(0, 3)) hangSalonWall(context, random, side);
         for (const along of [size / 2 - 2.2, size / 2 + 2.2])
             for (const sign of [-1, 1] as const) {

@@ -62,11 +62,6 @@ export type MaterialRole = {
     overWater?: true;
 };
 
-/** Something that dims with the day: its full glow, and how to show it another. */
-type DaylightGlow = { base: Color; show: (color: Color) => void };
-
-const dimmed = new Color();
-
 /** Whether a material gives light, and so may blink or flicker. */
 const isLight = (spec: MaterialSpec): spec is EmissiveSpec | VolumeSpec | FlameSpec =>
     spec.kind === 'emissive' || spec.kind === 'volume' || spec.kind === 'flame';
@@ -146,7 +141,6 @@ export class MaterialLibrary {
     private seconds = 0;
     private readonly baker: TextureBaker;
     private readonly distantColors = new Map<MaterialKey, Color>();
-    private readonly daylightGlows: DaylightGlow[] = [];
     private readonly paints = new PaintTable();
     /** The materials that draw each kind of paint, and the row of each paint that never changes. */
     private readonly paintMaterials = new Map<string, Material>();
@@ -314,11 +308,6 @@ export class MaterialLibrary {
         }
     }
 
-    /** Dims daylight surfaces, such as skylights and windows, to `level` of their full glow. */
-    setDaylight(level: number): void {
-        for (const { base, show } of this.daylightGlows) show(dimmed.copy(base).multiplyScalar(level));
-    }
-
     /**
      * The material for a batch slot whose batch moves by `motion`. An animated slot gets a fresh instance,
      * returned as `animated` too.
@@ -380,8 +369,6 @@ export class MaterialLibrary {
         const paint = paintOf(spec);
         const row = this.paints.take(paint);
         this.paintRows.set(slot.material, row);
-        if (spec.kind === 'emissive' && spec.daylight)
-            this.daylightGlows.push({ base: paint.color, show: (color) => this.paints.recolor(row, color) });
         return { row };
     }
 
@@ -416,7 +403,7 @@ export class MaterialLibrary {
             case 'standard':
                 return this.createStandard(key, spec, { motion, bySea, laid });
             case 'emissive':
-                return this.registerDaylight(spec, this.createEmissive(key, spec, motion));
+                return this.createEmissive(key, spec, motion);
             case 'glass':
                 return createGlass(spec, this.shared, motion, bySea);
             case 'water':
@@ -597,12 +584,6 @@ export class MaterialLibrary {
             material.map = map;
             material.needsUpdate = true;
         });
-        return material;
-    }
-
-    private registerDaylight(spec: EmissiveSpec, material: HazedMaterial): HazedMaterial {
-        if (spec.daylight)
-            this.daylightGlows.push({ base: material.color.clone(), show: (color) => material.color.copy(color) });
         return material;
     }
 }

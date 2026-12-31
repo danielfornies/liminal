@@ -1,8 +1,8 @@
 import { rectAround } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
 import { bedDepth, seaProfiles } from '../coastLand';
 import type { Archetype } from './archetype';
 import { layCoastRoad } from './coastRoad';
+import { anywhere } from './recipes';
 import { depthAt, headingDown } from './seaGround';
 import { layLampsOut, layTale } from './seaTales';
 import { addLastThing, layGreatThing, layWildBed, strewSeaThings } from './seaThings';
@@ -77,13 +77,13 @@ const seaLip: Archetype = {
     relief: 'own',
     offshore: { shelf: [86, 112], deep: [262, 288] },
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const profile = context.info.ground?.coast?.profile ?? 'deep';
         const brink = bedDepth(seaProfiles[profile].lip, profile);
         if (!random.chance(0.45)) return;
 
         for (let attempt = 0; attempt < 12; attempt++) {
-            const at: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+            const at = anywhere(context, 3);
             const short = brink - depthAt(context, at);
             if (short < 0.7 || short > 4.1 || !context.placement.claim(rectAround(at, 1))) continue;
 

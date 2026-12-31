@@ -9,6 +9,8 @@ import type { BathFittings } from '../../construction/props/guestProps';
 import { addMattress } from '../../construction/props/sculptureProps';
 import { addMopBucket, addWetFloorSign } from '../../construction/props/serviceProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onAxis } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Door } from '../../types/doors';
 import type { Axis, PropPlacement, Vec2 } from '../../types/geometry';
@@ -185,7 +187,7 @@ const numberDoorway = (
 ): void => {
     const face = at + facing * half;
     const beside = [span[1] + besideDoor, span[0] - besideDoor].find(hasWall);
-    const along = beside ?? (span[0] + span[1]) / 2;
+    const along = beside ?? middleOfSpan(span);
     const up = beside === undefined ? height + 0.19 : numberHeight;
     addRoomNumber(
         context,
@@ -193,7 +195,7 @@ const numberDoorway = (
             centre: axis === 'x' ? [along, up, face] : [face, up, along],
             normal: axis === 'x' ? [0, 0, facing] : [facing, 0, 0],
         },
-        { axis, along: (span[0] + span[1]) / 2, isOdd: facing > 0, elevation },
+        { axis, along: middleOfSpan(span), isOdd: facing > 0, elevation },
     );
 };
 
@@ -206,8 +208,7 @@ export const numberPlanDoors = (context: ChunkContext, plan: FloorPlan): void =>
 
         const facing = corridorAt === 1 ? 1 : -1;
         const { axis, at } = door;
-        const spaceAt = (along: number, across: number) =>
-            plan.grid.spaceAt(axis === 'x' ? [along, across] : [across, along]);
+        const spaceAt = (along: number, across: number) => plan.grid.spaceAt(onAxis(axis, along, across));
         const hasWall = (along: number) =>
             [-0.2, 0.2].every(
                 (aside) =>

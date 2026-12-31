@@ -46,7 +46,7 @@ const takenUpEnds = 4.6;
 const takenBy = (from: number): Vec2 => [from - bending.radius - 2.7, from - bending.radius + 2.7];
 
 /** The rooms a line runs on through. */
-const lineRooms: readonly ArchetypeId[] = ['metroTunnel', 'metroPlatform'];
+export const lineRooms: readonly ArchetypeId[] = ['metroTunnel', 'metroPlatform'];
 
 export const lineEndAt = ({ info }: ChunkContext, side: Side): LineEnd => {
     const { shape, neighbor } = info.edges[side];

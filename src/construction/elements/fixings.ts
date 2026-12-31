@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
+import { clamp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 
@@ -21,13 +23,13 @@ export const thinRing = (
     radius: number,
     axis: 'x' | 'y' | 'z' = 'y',
 ): void => {
-    const pieces = mesh.segments(Math.min(24, Math.max(8, Math.round(radius * 24))), 6);
+    const pieces = mesh.segments(clamp(Math.round(radius * 24), 8, 24), 6);
     const point = (index: number): Vec3 => {
         const angle = (index / pieces) * Math.PI * 2;
-        const [a, b] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        const [a, b] = polarOffset(angle, radius);
         return axis === 'y' ? [cx + a, cy, cz + b] : axis === 'z' ? [cx + a, cy + b, cz] : [cx, cy + a, cz + b];
     };
-    const wire = Math.min(0.02, Math.max(0.006, radius * 0.05));
+    const wire = clamp(radius * 0.05, 0.006, 0.02);
     for (let index = 0; index < pieces; index++) mesh.tube(material, point(index), point(index + 1), wire, 3);
 };
 

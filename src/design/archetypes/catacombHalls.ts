@@ -17,14 +17,26 @@ import {
 } from '../../construction/props/catacombProps';
 import { reposes } from '../../construction/props/recumbent';
 import { addFloatingCandle } from '../../construction/props/sacredProps';
+import { polar } from '../../shared/geometry';
 import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { edgeWallPoints, hangLedges, type WallPoint } from './catacombKit';
-import { askew, axisFrame, footprintOf, forwardOf, layTrails, preferredAxis, randomTurns, spotsApart } from './recipes';
+import {
+    askew,
+    axisFrame,
+    footprintOf,
+    forwardOf,
+    layTrails,
+    nearMiddle,
+    preferredAxis,
+    randomTurns,
+    spotsApart,
+} from './recipes';
 
 /** Where bones are stacked against the wall at each of `points`, now and then, the stack's `height` anywhere up to a man's reach. */
 const stackBones = (
@@ -139,8 +151,7 @@ const effigyHall: Archetype = {
         for (const [index, position] of tombs.entries())
             addSarcophagus(context, { position, turns }, index === opened ? 'ajar' : repose);
         const open = tombs[opened];
-        if (open)
-            context.addLight([open[0], 1.3, open[1]], { color: 0xffc98a, candela: 7, behavior: { kind: 'fire' } });
+        if (open) context.addLight([open[0], 1.3, open[1]], { color: 0xffc98a, candela: 7, behavior: fireLight });
         addVaultLamp(context, [size / 3, size / 3], 2.6, 10);
         addVaultLamp(context, [(size * 2) / 3, (size * 2) / 3], 2.6, 10);
     },
@@ -185,16 +196,12 @@ const floodedCrypt: Archetype = {
                 );
             }
         // Candles that have come together on the water, as things afloat do.
-        const drift: Vec2 = [size / 2 + random.range(-1.2, 1.2), size / 2 + random.range(-1.2, 1.2)];
+        const drift = nearMiddle(context, 1.2);
         for (let candle = 0; candle < 13; candle++) {
             const [angle, out] = [candle * 2.4, 0.42 * Math.sqrt(candle) + random.range(0, 0.25)];
-            addFloatingCandle(
-                context,
-                [drift[0] + Math.cos(angle) * out, drift[1] + Math.sin(angle) * out],
-                worldConfig.waterLevel,
-            );
+            addFloatingCandle(context, polar(drift, angle, out), worldConfig.waterLevel);
         }
-        context.addLight([drift[0], 0.7, drift[1]], { color: 0xffb35c, candela: 20, behavior: { kind: 'fire' } });
+        context.addLight([drift[0], 0.7, drift[1]], { color: 0xffb35c, candela: 20, behavior: fireLight });
         for (let tomb = 1; tomb > 0; tomb--) {
             const turns = randomTurns(random);
             const position: Vec2 = [random.range(deck + 2, size - deck - 2), random.range(deck + 2, size - deck - 2)];

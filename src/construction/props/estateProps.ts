@@ -1,6 +1,8 @@
 import { Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersRound } from '../../shared/geometry';
 import { clamp, lerp } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from '../elements/facadeSite';
@@ -67,12 +69,7 @@ const drawLattice = (mesh: MeshBatcher, clay: MaterialKey, [x0, x1]: Vec2, [y0, 
     const slope = Math.atan2(high, wide);
     for (let column = 0; column < columns; column++)
         for (let row = 0; row < rows; row++)
-            for (const [across, up] of [
-                [-1, -1],
-                [1, -1],
-                [1, 1],
-                [-1, 1],
-            ])
+            for (const [across, up] of cornersRound)
                 mesh.orientedBox(
                     clay,
                     [x0 + (column + 0.5 + across / 4) * wide, y0 + (row + 0.5 + up / 4) * high, 0],
@@ -178,7 +175,7 @@ const wallLooks: Record<
             const [low, rise, steps] = [solidTop + 0.12, 0.34, 10];
             const crest = Array.from({ length: steps + 1 }, (_, step): Vec2 => {
                 const t = step / steps;
-                return [x0 + (x1 - x0) * t, low + Math.sin(t * Math.PI) * rise];
+                return [lerp(x0, x1, t), low + Math.sin(t * Math.PI) * rise];
             });
             extrudeOutline(
                 mesh,
@@ -550,11 +547,7 @@ export const addUmbrellaPine = (context: ChunkContext, placement: PropPlacement,
                 heart[1] + random.range(-0.25, 0.15),
                 heart[2] + Math.sin(angle) * reach,
             ];
-            const middle: Vec3 = [
-                fork[0] + (tip[0] - fork[0]) * 0.5,
-                fork[1] + (tip[1] - fork[1]) * 0.7,
-                fork[2] + (tip[2] - fork[2]) * 0.5,
-            ];
+            const middle: Vec3 = [lerp(fork[0], tip[0], 0.5), lerp(fork[1], tip[1], 0.7), lerp(fork[2], tip[2], 0.5)];
             addLimb(context, 'bark', [fork, middle, tip], { radii: [0.1, 0.03], sides: 6 });
             const wide = spread * random.range(0.42, 0.55);
             addLeafMass(context, 'pine', tip, { radii: [wide, wide * 0.4, wide], sprays: 40, heart });
@@ -685,7 +678,7 @@ export const addLemonTree = (context: ChunkContext, placement: PropPlacement, he
             const out = height * random.range(0.34, 0.46);
             mesh.ellipsoid(
                 'lemonSkin',
-                [Math.cos(angle) * out, height * random.range(0.46, 0.8), Math.sin(angle) * out],
+                onCircle(angle, out, height * random.range(0.46, 0.8)),
                 [0.045, 0.062, 0.045],
                 [0, 1, 0],
                 0,
@@ -718,7 +711,7 @@ export const addPollardedPlane = (context: ChunkContext, placement: PropPlacemen
             const angle = (limb / 6) * Math.PI * 2 + random.range(-0.3, 0.3);
             const [out, top] = [height * random.range(0.17, 0.26), height * random.range(0.78, 0.98)];
             const [c, s] = [Math.cos(angle), Math.sin(angle)];
-            const knee: Vec3 = [c * out * 0.8, fork + (top - fork) * 0.4, s * out * 0.8];
+            const knee: Vec3 = [c * out * 0.8, lerp(fork, top, 0.4), s * out * 0.8];
             const tip: Vec3 = [c * out, top, s * out];
             addLimb(context, 'limestone', [[0, fork - 0.1, 0], knee, tip], {
                 radii: [0.1, 0.05],

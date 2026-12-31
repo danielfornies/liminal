@@ -1,8 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween, polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { cross, dot, minus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
-import { polar } from './organic';
 
 export type HelixOptions = {
     center: Vec2;
@@ -33,19 +35,11 @@ export const raggedInside = ({ radii, ragged = 0 }: Pick<HelixOptions, 'radii' |
     radii[0] + ragged * (0.5 + 0.28 * Math.sin(turned * 5.3) + 0.22 * Math.sin(turned * 11.7 + 1.3));
 
 /** The unit normal of a face, by its first three corners. */
-export const normalOf = ([a, b, c]: readonly Vec3[]): Vec3 => {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const length = Math.hypot(...n) || 1;
-    return [n[0] / length, n[1] / length, n[2] / length];
-};
+export const normalOf = ([a, b, c]: readonly Vec3[]): Vec3 => unit(cross(minus(b, a), minus(c, a)));
 
 /** Faces `normal` toward `toward`, flipping it if it points away. */
 export const facing = (normal: Vec3, toward: Vec3): Vec3 =>
-    normal[0] * toward[0] + normal[1] * toward[1] + normal[2] * toward[2] < 0
-        ? [-normal[0], -normal[1], -normal[2]]
-        : normal;
+    dot(normal, toward) < 0 ? [-normal[0], -normal[1], -normal[2]] : normal;
 
 /** The stretches of a piece whose ground is laid apart, where a wall beside it comes and goes. */
 const footedHalves: readonly Vec2[] = [
@@ -137,15 +131,15 @@ export const addRampFlight = (context: ChunkContext, options: FlightOptions): vo
     const { from, to, halfWidth, heights } = options;
     const material = options.material ?? 'concrete';
     const thickness = options.thickness ?? 0.35;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [ux, uz] = directionTo(from, to);
     const pieces = Math.max(1, Math.ceil(length / 2));
     const at = (piece: number, side: number, lift = 0): Vec3 => {
         const t = piece / pieces;
         return [
-            from[0] + (to[0] - from[0]) * t - uz * halfWidth * side,
-            heights[0] + (heights[1] - heights[0]) * t + lift,
-            from[1] + (to[1] - from[1]) * t + ux * halfWidth * side,
+            lerp(from[0], to[0], t) - uz * halfWidth * side,
+            lerp(heights[0], heights[1], t) + lift,
+            lerp(from[1], to[1], t) + ux * halfWidth * side,
         ];
     };
     const { mesh } = context;

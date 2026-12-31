@@ -4,7 +4,7 @@ import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
-import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions, type TextureSet, type TwiceInkedOptions } from './TexelCanvas';
 
 /** Regency stripes: wide and hair-thin bands of two inks, a faint watermark of silk between them. */
 export const stripeWallTexture = ({
@@ -35,17 +35,7 @@ export const stripeWallTexture = ({
 };
 
 /** Tartan carpet: crossed bands of two inks over a ground, a hotel corridor's idea of the Highlands. */
-export const tartanTexture = ({
-    seed,
-    ground,
-    inks,
-    size = 512,
-}: {
-    seed: number;
-    ground: Rgb;
-    inks: [Rgb, Rgb];
-    size?: number;
-}): TextureSet => {
+export const tartanTexture = ({ seed, ground, inks, size = 512 }: TwiceInkedOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     const band = (value: number) => {
         const local = (value * 2) % 1;

@@ -1,4 +1,4 @@
-import { openSpanOf } from '../../construction/edgeFrame';
+import { borderPoint, openSpanOf } from '../../construction/edgeFrame';
 import { build, walkGraph } from '../../construction/tests/archetypeChecks';
 import { flood, isEntered, openingCells } from '../../construction/walkGraph';
 import { dipConfig } from '../../design/dips';
@@ -6,7 +6,7 @@ import { parseSteps } from '../../design/dreamSteps';
 import { worldConfig } from '../../design/worldConfig';
 import { swellAt } from '../../shared/swell';
 import type { Vec2 } from '../../types/geometry';
-import { type ChunkCoordinates, type Side, sides } from '../../types/world';
+import { type ChunkCoordinates, oppositeSide, type Side, sides } from '../../types/world';
 import { chunkKey, chunkOfKey, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave, type WorldSave } from '../worldSave';
@@ -22,11 +22,8 @@ const worldOf = (seed: number): { save: WorldSave; layout: WorldLayout } => {
 const dippedIn = (layout: WorldLayout): ChunkCoordinates[] =>
     [...(layout.journey?.places ?? [])].map(([key]) => chunkOfKey(key)).filter((room) => layout.dipAt(room));
 
-const opposite = { n: 's', s: 'n', e: 'w', w: 'e' } as const satisfies Record<Side, Side>;
-
 /** A point on a side of a room, `along` metres down it. */
-const pointOn = (side: Side, along: number): Vec2 =>
-    ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] })[side] as Vec2;
+const pointOn = (side: Side, along: number): Vec2 => borderPoint(size, side, along);
 
 describe.each([1, 2])('the tunnels that dip under water in world %i', (seed) => {
     const { layout } = worldOf(seed);
@@ -56,7 +53,7 @@ describe.each([1, 2])('the tunnels that dip under water in world %i', (seed) => 
                 const beyond = layout.plannedInfo(neighborOf(room, side));
                 for (const along of [span[0], (span[0] + span[1]) / 2, span[1]])
                     expect(swellAt(swell, pointOn(side, along)), chunkKey(room)).toBeCloseTo(
-                        swellAt(beyond.swell, pointOn(opposite[side], along)),
+                        swellAt(beyond.swell, pointOn(oppositeSide[side], along)),
                         4,
                     );
             }

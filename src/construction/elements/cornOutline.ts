@@ -1,3 +1,4 @@
+import { lerp2, midpoint } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 
 /** A line round a stand of corn, or along one of its faces, with the way out of the stand at each of its points. */
@@ -52,7 +53,7 @@ export const eased = (points: readonly Vec2[], isRing = false): Vec2[] => {
         if (index === last && !isRing) return [];
 
         const next = points[(index + 1) % points.length];
-        return [0.25, 0.75].map((t) => [point[0] + (next[0] - point[0]) * t, point[1] + (next[1] - point[1]) * t]);
+        return [0.25, 0.75].map((t) => lerp2(point, next, t));
     });
     return isRing ? cut : [points[0], ...cut, points[last]];
 };
@@ -101,7 +102,7 @@ export const cornLines = (
     chainsOf(facesOf(count, stands)).map((chain) => {
         const [first, last] = [chain[0].from, chain[chain.length - 1].to];
         const isRing = first[0] === last[0] && first[1] === last[1];
-        const middles = chain.map(({ from, to }): Vec2 => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+        const middles = chain.map(({ from, to }): Vec2 => midpoint(from, to));
         const points = eased(isRing ? middles : [first, ...middles, last], isRing).map(([i, j]): Vec2 => {
             const [x, z] = [i * cell, j * cell];
             const [sx, sz] = strayAt(origin[0] + x, origin[1] + z);

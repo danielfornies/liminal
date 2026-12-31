@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { stud, thinRing } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
@@ -182,7 +184,7 @@ export const addPachinkoMachine = (context: ChunkContext, placement: PropPlaceme
             );
         mesh.box('chrome', [-0.24, 0.32, 0.16], [0.24, 0.42, 0.3]);
         mesh.cylinder('plasticWhite', [0.18, 0.2], 0.05, [0.28, 0.33], { segments: 8 });
-        addGlow(context, color, { behavior: { kind: 'flicker' } }, (slot) =>
+        addGlow(context, color, { behavior: flickeringLight }, (slot) =>
             mesh.box(slot, [-0.2, 1.4, -0.1], [0.2, 1.58, 0.25]),
         );
         detailPachinko(context);
@@ -250,7 +252,7 @@ export const addKaraokeBooth = (context: ChunkContext, placement: PropPlacement)
         addGlow(context, 'screenGlow', { behavior: { kind: 'buzz' }, lightPosition: [0, 1.5, 0], candela: 4 }, (slot) =>
             mesh.box(slot, [-0.5, 1.2, -hd + 0.06], [0.5, 1.8, -hd + 0.08]),
         );
-        addGlow(context, color, { behavior: { kind: 'flicker' } }, (slot) => {
+        addGlow(context, color, { behavior: flickeringLight }, (slot) => {
             mesh.box(slot, [-hw + 0.04, 2.2, -hd + 0.06], [hw - 0.04, 2.26, -hd + 0.1]);
             mesh.box(slot, [-hw + 0.04, 2.2, hd - 0.1], [hw - 0.04, 2.26, hd - 0.06]);
         });
@@ -553,7 +555,7 @@ export const addDanceMachine = (context: ChunkContext, placement: PropPlacement)
             addGlow(
                 context,
                 random.pick(neonColors),
-                { behavior: { kind: 'flicker' }, lightPosition: [x, 0.4, z], candela: 1.5 },
+                { behavior: flickeringLight, lightPosition: [x, 0.4, z], candela: 1.5 },
                 (slot) => mesh.box(slot, [x - 0.2, 0.12, z - 0.2], [x + 0.2, 0.125, z + 0.2]),
             );
         mesh.tube('chrome', [-0.85, 0.12, -0.85], [-0.85, 1.1, -0.85], 0.02, 5);
@@ -578,7 +580,7 @@ const detailFoodCourtTable = (context: ChunkContext, top: MaterialKey): void => 
     mesh.cylinder('chrome', [0, 0], 0.08, [0.03, 0.1], { topRadius: 0.06, segments: 10 });
     for (const stool of [0, 1, 2, 3]) {
         const angle = (stool / 4) * Math.PI * 2 + 0.78;
-        const [x, z] = [Math.cos(angle) * 0.75, Math.sin(angle) * 0.75];
+        const [x, z] = polarOffset(angle, 0.75);
         thinRing(mesh, 'chrome', [x, 0.2, z], 0.1, 'y');
         mesh.cylinder('metalDark', [x, z], 0.19, [0.39, 0.41], { segments: 10 });
         mesh.cylinder('rubber', [x * 0.4, z * 0.4], 0.03, [0.03, 0.07], { segments: 6 });
@@ -596,7 +598,7 @@ export const addFoodCourtTable = (context: ChunkContext, placement: PropPlacemen
         mesh.cylinder(top, [0, 0], 0.5, [0.74, 0.78], { segments: 16 });
         for (let stool = 0; stool < 4; stool++) {
             const angle = (stool / 4) * Math.PI * 2 + 0.78;
-            const [x, z] = [Math.cos(angle) * 0.75, Math.sin(angle) * 0.75];
+            const [x, z] = polarOffset(angle, 0.75);
             mesh.tube('metalDark', [x * 0.4, 0.06, z * 0.4], [x, 0.4, z], 0.015, 4);
             mesh.cylinder(
                 random.pick(['plasticRed', 'plasticYellow', 'plasticWhite'] as const),

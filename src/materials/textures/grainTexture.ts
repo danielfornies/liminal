@@ -1,3 +1,4 @@
+import { clamp } from '../../shared/math';
 import { PeriodicNoise } from './PeriodicNoise';
 import type { PixelImage } from './TexelCanvas';
 
@@ -18,7 +19,7 @@ const encode = (values: Float32Array, pixels: Uint8Array, channel: number): void
     for (const value of values) variance += (value - mean) ** 2;
     const scale = (centre - 1) / spread / Math.sqrt(variance / values.length || 1);
     values.forEach((value, i) => {
-        pixels[i * 4 + channel] = Math.max(0, Math.min(255, Math.round(centre + (value - mean) * scale)));
+        pixels[i * 4 + channel] = clamp(Math.round(centre + (value - mean) * scale), 0, 255);
     });
 };
 

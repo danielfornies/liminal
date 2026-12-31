@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addCarving } from '../../construction/elements/carving';
-import { polar } from '../../construction/elements/organic';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -63,7 +64,7 @@ const wing = (context: ChunkContext, centre: Vec2, radius: number, facing: numbe
             for (const [row, { count, from, to, long, ahead }] of rows.entries())
                 for (let index = 0; index < count; index++) {
                     const share = index / (count - 1);
-                    const roll = -sweep * (from + share * (to - from));
+                    const roll = -sweep * lerp(from, to, share);
                     mesh.withFrame(
                         { position: [sweep * share * 1.7, ahead + (index % 2) * 0.12], turns: 0, pose: { roll } },
                         () =>

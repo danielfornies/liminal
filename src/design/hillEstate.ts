@@ -5,7 +5,7 @@ import { type ChunkCoordinates, oppositeSide, type Side, type ZoneId } from '../
 import type { ZoneDefinition } from '../types/zones';
 import { neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { journeyEditionOf, laysRailways, shutsGardens } from './journey';
 import type { WeatherOdds } from './weather';
 import type { EdgeOdds } from './worldConfig';
@@ -320,8 +320,8 @@ export const estateOdds = (
     seed: number,
     coordinates: ChunkCoordinates,
     zone: ZoneId,
-    odds: Partial<Record<ArchetypeId, number>>,
-): { isEstate: boolean; odds: Partial<Record<ArchetypeId, number>> } => {
+    odds: RoomOdds,
+): { isEstate: boolean; odds: RoomOdds } => {
     if (zone !== hillEstateConfig.zone) return { isEstate: false, odds };
 
     const here: readonly ArchetypeId[] = hillEstateConfig.rooms[estatePlaceAt(seed, coordinates)];
@@ -336,10 +336,7 @@ export const estateOdds = (
 };
 
 /** `odds` for a room of a dead end, which keeps to no plan: in worlds that shut their gardens, no street or house stands there with a way in. */
-export const oddsOffStreet = (
-    seed: number,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> => {
+export const oddsOffStreet = (seed: number, odds: RoomOdds): RoomOdds => {
     if (!shutsGardens(journeyEditionOf(seed))) return odds;
 
     const isOffStreet = (id: string) => !isEstateRoom(id as ArchetypeId) || isGreen(id as ArchetypeId);

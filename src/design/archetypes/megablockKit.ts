@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { edgeSpan, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addGlow } from '../../construction/elements/lighting';
 import { addSlab } from '../../construction/elements/organic';
 import { addPuddle } from '../../construction/elements/puddles';
@@ -30,13 +30,15 @@ import {
     faceQuad,
 } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { outsideOf } from '../../shared/geometry';
-import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
+import { directionTo, distanceBetween, outsideOf } from '../../shared/geometry';
+import { lerp, middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectBetween, rectCorners, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import { guardRim, railing } from './megastructureParts';
-import { type AxisFrame, fixtureState, isSolidAt, mouthAcross, turnsToward, twinsIn } from './recipes';
+import { type AxisFrame, anywhere, fixtureState, isSolidAt, mouthAcross, turnsToward, twinsIn } from './recipes';
 
 /** The shared pieces of the neon rain's rooms: its blocks, their windows and signs, and the walkways between them. */
 
@@ -145,7 +147,7 @@ const addBlockRow = (context: ChunkContext, side: Side, depth: number): Elevatio
                 addRoofSign(
                     context,
                     face,
-                    [(along[0] + along[1]) / 2, top],
+                    [middleOfSpan(along), top],
                     [along[1] - along[0] - 0.4, random.range(2.4, 3.6)],
                 );
             found.push({ face, along: [along[0] + 0.3, along[1] - 0.3], height: top });
@@ -297,7 +299,7 @@ export const binsPutOut = (context: ChunkContext, elevations: Elevation[], reach
         };
         const spots = Array.from({ length: binRow.count }, (_, bin) => spotOf(bin));
         const [first, last] = [spots[0], spots[spots.length - 1]];
-        const ground = expandRect(rectOf(first[0], first[1], last[0], last[1]), 0.4);
+        const ground = expandRect(rectBetween(first, last), 0.4);
         if (!isBacked(context, face, middle, half) || !placement.claim(ground)) continue;
 
         const [nx, , nz] = wallFaceNormal(face.side);
@@ -331,13 +333,13 @@ export const foodStall = (context: ChunkContext, elevations: Elevation[]): void 
 
 /** Vents breathing steam and puddles mirroring the signs, scattered over the free paving. */
 export const wetStreet = (context: ChunkContext, vents: number, puddles: number): void => {
-    const { random, size } = context;
+    const { random } = context;
     for (let vent = 0; vent < vents; vent++) {
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const position = anywhere(context, 2);
         if (context.placement.claim(rectAround(position, 0.9))) addSteamVent(context, position);
     }
     for (let puddle = 0; puddle < puddles; puddle++) {
-        const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        const at = anywhere(context, 1.5);
         const radius = random.range(0.5, 1.4);
         addPuddle(context, at, [radius, radius * 0.7]);
     }
@@ -357,7 +359,7 @@ export const canyonElevations = (context: ChunkContext, frame: AxisFrame): Eleva
     const { random, size } = context;
     const elevations: Elevation[] = [];
     for (const side of frame.acrossSides) {
-        if (context.info.edges[side].shape.kind === 'wall') elevations.push(...wallElevations(context, side));
+        if (context.edgeKind(side) === 'wall') elevations.push(...wallElevations(context, side));
         else elevations.push(...addBlockRow(context, side, random.range(3.6, 4.6)));
     }
     for (const side of frame.startSide === 'w' ? (['w', 'e'] as const) : (['n', 's'] as const))
@@ -381,8 +383,7 @@ export const faceOfRect = (rect: Rect, towards: Side, size: number): Face =>
     )[towards];
 
 /** The stretch of a block `rect` that its face towards `towards` runs along. */
-export const alongOfRect = (rect: Rect, towards: Side): Vec2 =>
-    towards === 'n' || towards === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+export const alongOfRect = (rect: Rect, towards: Side): Vec2 => edgeSpan(rect, towards);
 
 type Spot = { face: Face; along: Vec2; heights: Vec2 };
 
@@ -425,7 +426,7 @@ const litPane = (context: ChunkContext, face: Face, [from, to]: Vec2, [low, high
     if (cover === 'blind')
         faceQuad(context, 'metalDark', face, [from, to], [high - tall * random.range(0.25, 0.75), high], 0.026);
     else if (cover === 'curtain')
-        faceQuad(context, 'darkPaint', face, [from, from + (to - from) * random.range(0.2, 0.5)], [low, high], 0.026);
+        faceQuad(context, 'darkPaint', face, [from, lerp(from, to, random.range(0.2, 0.5))], [low, high], 0.026);
     else if (cover === 'sill')
         faceQuad(context, 'darkPaint', face, [from + 0.05, middle], [low, low + tall * random.range(0.2, 0.4)], 0.026);
 };
@@ -477,7 +478,7 @@ export const neonLine = (
     [alongB, heightB]: Vec2,
     color: MaterialKey = context.random.pick(neonColors),
 ): void =>
-    addGlow(context, color, { behavior: { kind: 'steady' } }, (slot) =>
+    addGlow(context, color, { behavior: steadyLight }, (slot) =>
         context.mesh.tube(
             slot,
             facePoint(face, alongA, heightA, 0.06),
@@ -604,8 +605,8 @@ export const soffitLamp = (context: ChunkContext, [x, z]: Vec2, height: number, 
 /** A closed bridge slung from block to block far overhead, at any angle, its windows in a strip and neon under it. */
 export const airBridge = (context: ChunkContext, from: Vec2, to: Vec2, height: number, width = 2.4): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [dx, dz] = directionTo(from, to);
     const at = (along: number, across: number): Vec2 => [
         from[0] + dx * along - dz * across,
         from[1] + dz * along + dx * across,
@@ -633,7 +634,7 @@ export const airBridge = (context: ChunkContext, from: Vec2, to: Vec2, height: n
         for (let along = 0.4; along < length - 1.4; along += 1.5)
             if (random.chance(0.35)) pane(random.weighted(litPanes), [along, along + 1.3], 0.02);
         const [a, b] = [at(0, sign * (half + 0.04)), at(length, sign * (half + 0.04))];
-        addGlow(context, color, { behavior: { kind: 'steady' } }, (slot) =>
+        addGlow(context, color, { behavior: steadyLight }, (slot) =>
             mesh.tube(slot, [a[0], height + 0.05, a[1]], [b[0], height + 0.05, b[1]], 0.04, 4),
         );
     }

@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { drawRim } from '../../construction/elements/turnedParts';
 import type { MeshBatcher } from '../../construction/MeshBatcher';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar, polarOffset } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -42,7 +42,7 @@ const mountWorld = (mesh: MeshBatcher, [x, y, z]: Vec3, tie: Vec3, { radius, hei
             8,
         );
     for (const latitude of radius > 0.5 ? [-0.75, -0.4, 0.4, 0.75] : [-0.5, 0.5]) {
-        const [out, up] = [Math.cos(latitude) * (radius + 0.004), Math.sin(latitude) * (radius + 0.004)];
+        const [out, up] = polarOffset(latitude, radius + 0.004);
         const broad = radius * 0.018;
         drawRim(
             mesh,

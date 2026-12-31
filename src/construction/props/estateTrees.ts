@@ -1,3 +1,5 @@
+import { clamp, lerp } from '../../shared/math';
+import { onCircle, times } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addLeafClump, addLimb, type Foliage } from '../elements/nature';
@@ -49,18 +51,14 @@ export const addYucca = (context: ChunkContext, placement: PropPlacement, height
         for (let stem = 0; stem < stems; stem++) {
             const angle = (stem / stems) * Math.PI * 2 + random.range(-0.4, 0.4);
             const tall = height * (stem ? random.range(0.4, 0.65) : 0.72);
-            const head: Vec3 = [Math.cos(angle) * 0.3, tall, Math.sin(angle) * 0.3];
-            mesh.taperedTube('bark', [Math.cos(angle) * 0.1, -0.05, Math.sin(angle) * 0.1], head, [0.1, 0.08], 7);
+            const head = onCircle(angle, 0.3, tall);
+            mesh.taperedTube('bark', onCircle(angle, 0.1, -0.05), head, [0.1, 0.08], 7);
             const blades = 30;
             for (let blade = 0; blade < blades; blade++) {
                 const heading = blade * 2.4;
                 const rise = 1.35 - (blade / blades) * 1.75;
                 const long = height * random.range(0.26, 0.32);
-                const along: Vec3 = [
-                    Math.cos(heading) * Math.cos(rise),
-                    Math.sin(rise),
-                    Math.sin(heading) * Math.cos(rise),
-                ];
+                const along = onCircle(heading, Math.cos(rise), Math.sin(rise));
                 const [sx, sz] = [-Math.sin(heading) * 0.032, Math.cos(heading) * 0.032];
                 const tip: Vec3 = [
                     head[0] + along[0] * long,
@@ -76,7 +74,7 @@ export const addYucca = (context: ChunkContext, placement: PropPlacement, height
                     mesh.triangle(
                         'leafPale',
                         [[head[0] + sx, head[1], head[2] + sz], [head[0] - sx, head[1], head[2] - sz], tip],
-                        [up[0] * face, up[1] * face, up[2] * face],
+                        times(up, face),
                     );
             }
         }
@@ -114,7 +112,7 @@ export const addAvenuePlane = (context: ChunkContext, placement: PropPlacement, 
             const [c, s] = [Math.cos(angle), Math.sin(angle)];
             const out = random.range(2, 2.7);
             const top = height * random.range(0.68, 0.82);
-            const knee: Vec3 = [c * out * 0.5, fork + (top - fork) * 0.42, s * out * 0.5];
+            const knee: Vec3 = [c * out * 0.5, lerp(fork, top, 0.42), s * out * 0.5];
             const tip: Vec3 = [c * out, top, s * out];
             addLimb(context, 'planeBark', [[0, fork - 0.25, 0], knee, tip], {
                 radii: [0.17, 0.05],
@@ -171,7 +169,7 @@ export const drapeOver = (
     const heart: Vec3 = [(from + to) / 2, top - 0.6, -0.7];
     for (let x = from; x < to; x += 0.55) {
         // Thickest in the middle, trailing off to either end.
-        const share = Math.sin(Math.PI * Math.min(1, Math.max(0, (x - from) / (to - from))));
+        const share = Math.sin(Math.PI * clamp((x - from) / (to - from), 0, 1));
         const wide = 0.3 + 0.25 * share;
         addLeafClump(
             context,

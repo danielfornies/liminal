@@ -1,5 +1,6 @@
 import type { PlayerInput } from '../player/PlayerInput';
 import { isTouched, thumbIntent, thumbStick } from '../player/touch';
+import { distanceBetween } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import { element } from './dom';
@@ -170,7 +171,7 @@ export class TouchControls {
     }
 
     private isTap({ from, at, since }: Finger, now: number): boolean {
-        const isNear = Math.hypot(at[0] - from[0], at[1] - from[1]) < tap.pixels;
+        const isNear = distanceBetween(from, at) < tap.pixels;
         return isNear && now - since < tap.seconds * 1000;
     }
 }

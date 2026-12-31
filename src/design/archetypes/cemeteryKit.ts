@@ -8,9 +8,9 @@ import {
     addYew,
     type StoneShape,
 } from '../../construction/props/graveProps';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectCenter } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { askew, besideTrail, footprintOf, forwardOf, randomTurns, type Trail, turnsToward } from './recipes';
+import { anywhere, askew, besideTrail, footprintOf, forwardOf, randomTurns, type Trail, turnsToward } from './recipes';
 
 /** The shapes headstones were cut in over the years, each age's own odds: weathered round tops, then Gothic and crosses. */
 export const stoneEras = {
@@ -27,10 +27,10 @@ export const plantYews = (
     count: number,
     odds: { cone: number; stacked: number; ancient: number },
 ): void => {
-    const { random, size, placement } = context;
+    const { random, placement } = context;
     for (let yew = 0; yew < count; yew++) {
         const kind = random.weighted(odds);
-        const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+        const position = anywhere(context, 1);
         const radius = kind === 'ancient' ? 1.5 : 0.8;
         if (!placement.claim(rectAround(position, radius), { borderMargin: 0.3 })) continue;
 
@@ -76,9 +76,9 @@ export const lanternAt = (context: ChunkContext, position: Vec2, lit: boolean): 
 
 /** A weeping angel or an urn on a plinth, set down where there is room for it. */
 export const setMonument = (context: ChunkContext, kind: 'angel' | 'urn'): void => {
-    const { random, size, placement } = context;
+    const { random, placement } = context;
     for (let attempt = 0; attempt < 12; attempt++) {
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const position = anywhere(context, 2);
         if (!placement.claim(rectAround(position, 0.9), { borderMargin: 0.3 })) continue;
 
         const turns = randomTurns(random);
@@ -91,9 +91,9 @@ export const setMonument = (context: ChunkContext, kind: 'angel' | 'urn'): void 
 
 /** Trees that have died where they stood among the stones: bare limbs against the mist. */
 export const deadTrees = (context: ChunkContext, count: number): void => {
-    const { random, size, placement } = context;
+    const { random, placement } = context;
     for (let tree = 0; tree < count; tree++) {
-        const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+        const position = anywhere(context, 1);
         if (!placement.claim(rectAround(position, 0.7), { borderMargin: 0.3 })) continue;
 
         addTree(
@@ -181,7 +181,7 @@ export const boundaryWall = (context: ChunkContext, at: Vec2, turns: 0 | 1 | 2 |
             : { x0: line - 0.22, z0: from, x1: line + 0.22, z1: to };
         if (!placement.claim(rect, { borderMargin: 0.1 })) continue;
 
-        const base = context.groundHeight([(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2]) - 0.3;
+        const base = context.groundHeight(rectCenter(rect)) - 0.3;
         mesh.box('graveStone', [rect.x0, base, rect.z0], [rect.x1, base + 1.8, rect.z1], ['bottom']);
         mesh.box(
             'abbeyStone',

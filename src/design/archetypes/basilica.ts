@@ -28,9 +28,10 @@ import {
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { ceilingPictureCells } from '../../materials/wallSheets';
+import { polar, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { fireLight, steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
 import type { ScanId } from '../scans';
@@ -128,7 +129,7 @@ const frescoWall = (
     { half, heights }: { half: number; heights: Vec2 },
 ): void => {
     const first = wingRandom(context.info, 'ceiling pictures').integer(0, 3) + sides.indexOf(side);
-    if (context.info.edges[side].shape.kind === 'open') return;
+    if (context.edgeKind(side) === 'open') return;
 
     const [nx, , nz] = wallFaceNormal(side);
     for (const [index, along] of alongs.entries()) {
@@ -392,7 +393,7 @@ const glazeDrum = (context: ChunkContext): void => {
             ],
         );
         const pier = ((window + 1) / windows) * Math.PI * 2;
-        const [px, pz] = [middle + Math.cos(pier) * (radius - 0.06), middle + Math.sin(pier) * (radius - 0.06)];
+        const [px, pz] = polar([middle, middle], pier, radius - 0.06);
         mesh.cylinder('basilicaGold', [px, pz], 0.16, [arches + 0.4, drum - 0.2], { segments: 8 });
     }
     for (const [height, reach] of [
@@ -674,7 +675,7 @@ const hallOfSaints: Archetype = {
             addSaintPlinth(context, { position: spot, turns: 0 }, plinth, wallLower);
             if (spot === empty) continue;
 
-            const yaw = Math.atan2(empty[0] - spot[0], empty[1] - spot[1]);
+            const yaw = yawTo(spot, empty);
             context.mesh.withFrame(
                 { position: spot, turns: 0, pose: { yaw } },
                 () => drawGilded(context.mesh, robedFigures[index % robedFigures.length], height),
@@ -757,7 +758,7 @@ const goldenAltar: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
         // It backs onto a wall with no way through it where there is one.
-        const isShut = (side: Side) => context.info.edges[side].shape.kind === 'wall';
+        const isShut = (side: Side) => context.edgeKind(side) === 'wall';
         const toward =
             isShut(frame.endSide) === isShut(frame.startSide)
                 ? random.pick([1, -1] as const)
@@ -817,7 +818,7 @@ const goldenAltar: Archetype = {
         layRoundel(context, frame.point(from(9.4), middle), 1.9);
         for (const side of [-1, 1]) {
             const [x, z] = frame.point(from(8.2), middle + side * 3.3);
-            context.addLight([x, 2.9, z], { color: 0xffc070, candela: 7, behavior: { kind: 'fire' } });
+            context.addLight([x, 2.9, z], { color: 0xffc070, candela: 7, behavior: fireLight });
         }
         context.addSight(frame.point(from(spot), middle), 3, 'wondrous');
         goldenFill(

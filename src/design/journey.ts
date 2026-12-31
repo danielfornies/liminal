@@ -1,8 +1,8 @@
-import { clamp, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import { typedEntries, typedKeys } from '../shared/objects';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
-import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
+import { type ChunkCoordinates, outwardOf, sides, type ZoneId } from '../types/world';
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
 import { type Arrival, arrivalIn } from './arrivals';
@@ -1624,8 +1624,6 @@ export type JourneyPlan = {
 
 const spineStep = 0.25;
 
-const sideDirection: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
-
 /** Families that share a theme, other than the back-of-house and the dream, belong next to each other. */
 const affinity = (a: FamilyId, b: FamilyId): number => {
     const own = (id: FamilyId) => {
@@ -1821,7 +1819,7 @@ const stepStretch = ({ zone, archetype }: DreamStep, edition: JourneyEdition): S
 /** The straight line the band winds about, out from the bedroom, of length 1. */
 export const bandHeading = (seed: number): Vec2 => {
     const turn = (hashUnit(seed, 'journey', 'heading') * 2 - 1) * journeyConfig.headingSpread;
-    const [doorX, doorZ] = sideDirection[bedroomConfig.door.side];
+    const [doorX, doorZ] = outwardOf[bedroomConfig.door.side];
     return [doorX * Math.cos(turn) - doorZ * Math.sin(turn), doorX * Math.sin(turn) + doorZ * Math.cos(turn)];
 };
 
@@ -1978,7 +1976,7 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
     const [shortest, longest] = span;
     const dream = dreamOf(seed);
     const roll = hashUnit(seed, 'journey', 'length');
-    const length = dream.kind === 'custom' ? dream.steps.length * stepLength : shortest + roll * (longest - shortest);
+    const length = dream.kind === 'custom' ? dream.steps.length * stepLength : lerp(shortest, longest, roll);
     const spine = laySpine(seed, length);
     const walk = dream.kind === 'custom' ? 'custom' : 'drift';
     const aloft = (dream.kind === 'custom' ? dream.steps : []).flatMap(({ zone }, step) =>
@@ -2097,7 +2095,7 @@ export const placeOf = (plan: JourneyPlan, coordinates: ChunkCoordinates): Place
 export const isDeadEndEntrance = (seed: number, key: string): boolean => journeyPlan(seed).entrances.has(key);
 
 /** How far along the band a point lies, in chunks from the bedroom, by the nearest point of its middle line. */
-export const alongAt = (seed: number, point: { x: number; z: number }): number =>
+const alongAt = (seed: number, point: { x: number; z: number }): number =>
     nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
 
 /**
@@ -2168,7 +2166,7 @@ export const bandRoomToward = (
     const distance = Math.hypot(to.x - fromX, to.z - fromZ);
     for (let from = 0; from <= distance; from += 0.5) {
         const t = from / Math.max(distance, 0.5);
-        const at = { x: Math.floor(fromX + (to.x - fromX) * t), z: Math.floor(fromZ + (to.z - fromZ) * t) };
+        const at = { x: Math.floor(lerp(fromX, to.x, t)), z: Math.floor(lerp(fromZ, to.z, t)) };
         const place = plan.places.get(chunkKey(at));
         if (place && place.deadEnd === undefined) return at;
     }

@@ -1,7 +1,7 @@
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { journeyEditionOf, laysHotelRuns } from './journey';
 import { wingCellOf } from './moods';
 import type { EdgeOdds } from './worldConfig';
@@ -24,7 +24,7 @@ export const hotelRunConfig = {
     beside: { wall: 0.76, door: 0.24 },
 } as const satisfies {
     share: Record<string, number>;
-    rooms: Record<string, Partial<Record<ArchetypeId, number>>>;
+    rooms: Record<string, RoomOdds>;
     wayWidth: number;
     beside: EdgeOdds;
 };
@@ -47,11 +47,7 @@ export const hotelRunAt = (seed: number, coordinates: ChunkCoordinates): HotelRu
 };
 
 /** The rooms of a run, out of those that may stand here by `odds`; `odds` themselves where the chunk lies in no run, or none may. */
-export const hotelRunOdds = (
-    seed: number,
-    coordinates: ChunkCoordinates,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> | undefined => {
+export const hotelRunOdds = (seed: number, coordinates: ChunkCoordinates, odds: RoomOdds): RoomOdds | undefined => {
     const run = hotelRunAt(seed, coordinates);
     if (!run) return undefined;
 

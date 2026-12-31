@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { cross, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -46,7 +47,7 @@ const bandsOf = (random: SeededRandom, count: number): MaterialKey[] => {
  * Cushions of lichen heaped on a surface at `at`, facing out along `normal`: a broad pale one, smaller and
  * brighter ones on top of it towards where it began, and a few strays round about.
  */
-export const addLichen = (context: ChunkContext, at: Vec3, normal: Vec3, radius: number): void => {
+const addLichen = (context: ChunkContext, at: Vec3, normal: Vec3, radius: number): void => {
     const { mesh, random } = context;
     const n = unit(normal);
     const [u, v] = tangentsOf(n);
@@ -79,7 +80,7 @@ export const addLichen = (context: ChunkContext, at: Vec3, normal: Vec3, radius:
  * One head of a flower of no one kind, at `at`, facing `facing`: an open cup, a hanging bell, a flat disc or
  * a spike of buds, in any colour, a few triangles each, since a turned tree bears dozens.
  */
-export const addBloom = (context: ChunkContext, at: Vec3, facing: Vec3, size: number): void => {
+const addBloom = (context: ChunkContext, at: Vec3, facing: Vec3, size: number): void => {
     const { mesh, random } = context;
     const petal = random.pick(petals);
     const heart = random.pick(lichens);
@@ -134,7 +135,7 @@ export const addHybridFlowers = (context: ChunkContext, base: Vec3, up: Vec3, si
 };
 
 /** A cluster of crystal shards breaking out of a surface at `at`, pointing out along `direction`. */
-export const addCrystals = (context: ChunkContext, at: Vec3, direction: Vec3, length: number): void => {
+const addCrystals = (context: ChunkContext, at: Vec3, direction: Vec3, length: number): void => {
     const { mesh, random } = context;
     const n = unit(direction);
     const [u, v] = tangentsOf(n);
@@ -518,7 +519,7 @@ export const drawTurned = (context: ChunkContext, turning: Turning, draw: () => 
         }
         const reach = crystalReach(amount, random);
         points = pointsOn(drawn, random, count, (point) => alongOf(span, axis, point) < reach);
-        return crystallised(drawn, axis, span[0] + (span[1] - span[0]) * reach);
+        return crystallised(drawn, axis, lerp(span[0], span[1], reach));
     });
     context.withRandom(random, () => {
         for (const point of points) dressPoint(context, turn, point, span[1] - span[0]);

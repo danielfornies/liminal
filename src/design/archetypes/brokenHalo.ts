@@ -1,8 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
+import { polar } from '../../shared/geometry';
 import { hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import { onCircle } from '../../shared/vectors';
+import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { furnishWays, layWays } from './skyway';
 
@@ -64,7 +65,7 @@ const brokenHalo: Archetype = {
             const low = Math.PI / 4 + random.integer(0, 3) * (Math.PI / 2);
             const tilt = 0.42;
             const up = 5.9;
-            const axis: Vec3 = [Math.cos(low) * Math.sin(tilt), Math.cos(tilt), Math.sin(low) * Math.sin(tilt)];
+            const axis = onCircle(low, Math.sin(tilt), Math.cos(tilt));
             mesh.driven(
                 { kind: 'turn', pivot: [hub.center[0], up, hub.center[1]], axis, rate: 0.006, phase: random.next() },
                 () =>

@@ -5,7 +5,8 @@ import { frontOn } from '../design/fronts';
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { type MaterialKey, materialCatalog, repeatMetersOf } from '../materials/materialCatalog';
-import { clamp } from '../shared/math';
+import { onAxis } from '../shared/geometry';
+import { clamp, middleOfSpan } from '../shared/math';
 import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side, ZoneId } from '../types/world';
 import type { LandWall } from '../types/zones';
@@ -211,11 +212,11 @@ const buildArch = (context: ChunkContext, run: WallRun, arch: ArchHead, material
 /** Whether the ground anywhere along `segment` of `run` lies level with its top. */
 const meetsGround = (context: ChunkContext, run: WallRun, segment: WallSegment): boolean => {
     const top = segment.top ?? run.height;
-    const across = (run.across[0] + run.across[1]) / 2;
+    const across = middleOfSpan(run.across);
     const steps = Math.max(1, Math.ceil((segment.end - segment.start) / 0.25));
     for (let step = 0; step <= steps; step++) {
         const along = segment.start + ((segment.end - segment.start) * step) / steps;
-        const ground = context.groundHeight(run.axis === 'x' ? [along, across] : [across, along]);
+        const ground = context.groundHeight(onAxis(run.axis, along, across));
         if (Math.abs(ground - top) < 2e-3) return true;
     }
     return false;
@@ -485,7 +486,7 @@ export const buildInteriorWall = (
     // Only the zone's own walls take its rounding: glass and panelled partitions keep a crisp edge.
     const radius = options.finish ? 0 : context.edgeRadius;
     const axis: Axis = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? 'x' : 'z';
-    const [alongIndex, acrossIndex] = axis === 'x' ? [0, 1] : [1, 0];
+    const [alongIndex, acrossIndex] = onAxis(axis, 0, 1);
     const run: WallRun = {
         axis,
         along: [Math.min(from[alongIndex], to[alongIndex]), Math.max(from[alongIndex], to[alongIndex])],
@@ -519,9 +520,7 @@ const edgeRoomFace: Record<Side, 0 | 1> = { n: 1, s: 0, w: 1, e: 0 };
  * opening shows its bare jambs: a door's casing covers them.
  */
 export const edgeJambRadius = (context: ChunkContext, side: Side): number =>
-    context.info.edges[side].shape.kind === 'wide'
-        ? Math.min(context.edgeRadius, worldConfig.wallHalfThickness - 0.01)
-        : 0;
+    context.edgeKind(side) === 'wide' ? Math.min(context.edgeRadius, worldConfig.wallHalfThickness - 0.01) : 0;
 
 /** The floor of the opening at `side`, above this chunk's floor plane: 0 unless it climbs to a higher one. */
 export const edgeOpeningLevel = (context: EdgeOwner, side: Side): number =>
@@ -636,7 +635,7 @@ const intoLand = 2.5;
  * none of the ground's slope shows under the wall, or the floor plane. Over lower land that raises no wall of its own it
  * goes down to that, or the building hangs in the air.
  */
-export const edgeWallFoot = (context: EdgeOwner, side: Side): number => {
+const edgeWallFoot = (context: EdgeOwner, side: Side): number => {
     const { rise } = context.info.edges[side];
     const land = rise < 0 && !context.info.zone.aloft && standsOverLand(context, side) ? rise - intoLand : 0;
     if (!context.info.ground) return land;
@@ -719,7 +718,7 @@ export const edgeArch = (context: ChunkContext, side: Side): ArchHead | undefine
  */
 export const insideEdgeWalls = (context: ChunkContext, [x, y, z]: Vec3): Vec3 => {
     const inner = worldConfig.wallHalfThickness + 0.02;
-    const walled = (side: Side) => context.info.edges[side].shape.kind !== 'open';
+    const walled = (side: Side) => context.edgeKind(side) !== 'open';
     const keep = (value: number, low: Side, high: Side) =>
         Math.min(
             walled(high) ? context.size - inner : Number.POSITIVE_INFINITY,
@@ -730,14 +729,14 @@ export const insideEdgeWalls = (context: ChunkContext, [x, y, z]: Vec3): Vec3 =>
 
 /** How high the opening at `side` reaches at its highest, from the floor plane, its arch's crown included; 0 for a wall. */
 export const edgeOpeningTop = (context: ChunkContext, side: Side): number =>
-    context.info.edges[side].shape.kind === 'wall'
+    context.edgeKind(side) === 'wall'
         ? 0
         : (edgeArch(context, side)?.crown ?? edgeOpeningLevel(context, side) + edgeOpeningHeight(context, side));
 
 /** The doorway in the edge wall at `side`, if a door hangs in it, as its casing frames it. */
 export const edgeDoorway = (context: ChunkContext, side: Side): CasedDoorway | undefined => {
     const span = openSpanOf(context.info.edges[side].shape);
-    if (!span || context.info.edges[side].shape.kind !== 'door') return undefined;
+    if (!span || context.edgeKind(side) !== 'door') return undefined;
 
     const level = edgeOpeningLevel(context, side);
     const height = edgeArch(context, side)?.springing ?? level + edgeOpeningHeight(context, side);
@@ -756,7 +755,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     const jambRadius = edgeJambRadius(context, side);
     // Between two stretches of open ground the opening sits below the ground, which runs on through it.
     const groundThrough = !!context.info.ground && isLand(context.info.edges[side].neighbor.zone);
-    const isOpenLand = groundThrough && context.info.edges[side].shape.kind === 'open';
+    const isOpenLand = groundThrough && context.edgeKind(side) === 'open';
     buildWallRun(context, {
         ...edgeRunGeometry[side],
         along: [0, worldConfig.chunkSize],

@@ -20,6 +20,7 @@ import {
     addSeaStair,
     addTenement,
 } from '../../construction/props/shoreProps';
+import { polarOffset } from '../../shared/geometry';
 import { clamp, lerp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
@@ -266,7 +267,7 @@ const seaBandstand: Archetype = {
             for (let chair = 0; chair < 3; chair++) {
                 const turn = 0.2 + chair * 0.75;
                 addArmchair(context, {
-                    position: [Math.cos(turn) * 2.9, Math.sin(turn) * 2.9],
+                    position: polarOffset(turn, 2.9),
                     turns: 0,
                     elevation: floor,
                     pose: { ...askew(random, 0.3, 0.05), yaw: Math.atan2(-Math.cos(turn), -Math.sin(turn)) },
@@ -290,7 +291,7 @@ const seaTenement: Archetype = {
         const middle = levelMiddle(context, [5, 4.4]);
         const depth = depthAt(context, middle.position);
         const storey = 3.1;
-        const floors = Math.max(3, Math.min(5, Math.round(depth / storey) + random.integer(0, 1)));
+        const floors = clamp(Math.round(depth / storey) + random.integer(0, 1), 3, 5);
         const turns = ((quarterDown(context) + 2) % 4) as QuarterTurns;
         addTenement(context, { ...middle, turns }, { across: 5, deep: 4, floors, storey });
         context.withFrame({ ...middle, turns, elevation: 0.04 }, () => {

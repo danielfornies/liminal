@@ -1,6 +1,7 @@
 import { finishedZone } from '../../design/finishes';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp, lerp, middleOfSpan } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
 
@@ -22,8 +23,8 @@ const stoneOf = ({ context, side }: FacadeSite): MaterialKey => {
 
 /** How far the leaning face stands out of the wall at height `y`. */
 const faceAt = (site: FacadeSite, foot: number, y: number): number => {
-    const share = Math.min(1, Math.max(0, (y - foot) / (site.top - cornice.tall - foot)));
-    return batter.foot + (batter.top - batter.foot) * share;
+    const share = clamp((y - foot) / (site.top - cornice.tall - foot), 0, 1);
+    return lerp(batter.foot, batter.top, share);
 };
 
 /** A piece of the leaning face, closed at its sides where it stands proud of a slot. */
@@ -90,7 +91,7 @@ const frameDoorway = (
     stone: MaterialKey,
 ): Vec2 => {
     const { mesh, top } = site;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const half = Math.max(1.7, (span[1] - span[0]) / 2 + 0.35);
     const head = Math.min(top - 3.4, heights[1] + 6.4);
     const frames = 3;
@@ -126,7 +127,7 @@ const drawTempleBay = (site: FacadeSite, { span, base, passage }: Bay): number =
         leanFace(site, foot, [Math.max(span[0], from), Math.min(span[1], to)], [crown, under], stone);
         return batter.foot;
     }
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const [half, low, high] = [0.38, foot + 3.1, under - 1.1];
     leanFace(site, foot, [span[0], middle - half], [foot, under], stone);
     leanFace(site, foot, [middle + half, span[1]], [foot, under], stone);

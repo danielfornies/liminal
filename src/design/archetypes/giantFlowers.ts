@@ -1,10 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import type { Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { drawPaths, flowerBeds, layPaths } from './heavenFields';
+import { anywhere, nearMiddle } from './recipes';
 
 /**
  * One petal of a flower whose heart is at `heart`, `long` and `wide`, reaching out at `angle` and lifted `lift` radians
@@ -145,14 +146,14 @@ const giantFlowers: Archetype = {
     label: 'Smaller than the flowers',
     weight: 1.2,
     build: (context) => {
-        const { random, size, placement, mesh } = context;
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const { random, placement, mesh } = context;
+        const hub = nearMiddle(context, 1.5);
         const paths = layPaths(context, hub);
         drawPaths(context, paths, hub);
         mesh.withoutRefinement(() => {
             const flowers = random.integer(11, 14);
             for (let flower = 0, attempt = 0; flower < flowers && attempt < 90; attempt++) {
-                const foot: Vec2 = [random.range(0.8, size - 0.8), random.range(0.8, size - 0.8)];
+                const foot = anywhere(context, 0.8);
                 if (!placement.claim(rectAround(foot, 0.55), { borderMargin: 0.3 })) continue;
 
                 const ground: Vec3 = [foot[0], context.groundHeight(foot), foot[1]];

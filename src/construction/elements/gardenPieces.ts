@@ -1,3 +1,5 @@
+import { polarOffset } from '../../shared/geometry';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from './facadeSite';
@@ -19,7 +21,7 @@ export const addGardenTemple = (context: ChunkContext, center: Vec2): void =>
             mesh.cylinder('heavenWhite', [0, 0], radius, [top - 0.5, top], { segments: 40 });
             const outline = Array.from({ length: 24 }, (_, corner): [number, number, number] => {
                 const angle = (corner / 24) * Math.PI * 2;
-                return [Math.cos(angle) * radius, top, Math.sin(angle) * radius];
+                return onCircle(angle, radius, top);
             });
             context.addFloorPolygon(outline);
         }
@@ -27,7 +29,7 @@ export const addGardenTemple = (context: ChunkContext, center: Vec2): void =>
         const [ring, foot, springing] = [2.35, 0.28, 3.5];
         for (let column = 0; column < 8; column++) {
             const angle = ((column + 0.5) / 8) * Math.PI * 2;
-            const [x, z] = [Math.cos(angle) * ring, Math.sin(angle) * ring];
+            const [x, z] = polarOffset(angle, ring);
             mesh.lathe(
                 'heavenWhite',
                 [x, foot, z],

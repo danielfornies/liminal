@@ -1,3 +1,4 @@
+import { lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { type UneaseKind, uneaseConfig } from './unease';
 
@@ -65,7 +66,7 @@ export const variationOf = (met: Learnt | undefined, previous?: Variation, rando
     const either = random() < 0.5;
     if (workingOf(met) < changesFrom) return { side: either ? -1 : 1, far: 0.5, slow: 1, extra: 0 };
 
-    const within = ([low, high]: readonly [number, number]) => low + random() * (high - low);
+    const within = ([low, high]: readonly [number, number]) => lerp(low, high, random());
     const comesNear = previous && previous.far !== 0.5 ? previous.far > 0.5 : random() < 0.5;
     const comesQuick = previous && previous.slow !== 1 ? previous.slow > 1 : random() < 0.5;
     const counts = extras.filter((extra) => extra !== previous?.extra);

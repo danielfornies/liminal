@@ -1,8 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { RaisedOpening } from '../../construction/elements/levels';
 import { addPendant } from '../../construction/elements/lighting';
-import { addEdgeGuard, polar } from '../../construction/elements/organic';
+import { addEdgeGuard } from '../../construction/elements/organic';
 import { addBed } from '../../construction/props/grandProps';
+import { polar } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 import { wingRandom } from '../moods';
 import { solidForms, stairLookFor } from '../stairLooks';
@@ -10,6 +11,9 @@ import type { Archetype } from './archetype';
 import { raisedCeiling } from './levels';
 import { turnsToward } from './recipes';
 import { buildFlight, type FlightGround, headDepth, layGreatSteps, layOnlyFlight } from './straightFlight';
+
+/** What the walls of a store's room sets are painted. */
+export const roomSetColors = ['roomSetSage', 'roomSetClay', 'roomSetNavy', 'roomSetMustard', 'showroomWall'] as const;
 
 /** The share of the flight's width the beds take, how deep a step a bed needs, and how wide its place is. */
 const bedded = { share: 0.67, depth: 2.3, pitch: 1.8 } as const;

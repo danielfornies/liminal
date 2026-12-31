@@ -2,9 +2,7 @@ import { addBulb } from '../../construction/elements/lighting';
 import { addAirHandler, addGreatDuct } from '../../construction/props/plantProps';
 import type { Archetype } from './archetype';
 import { alikeInWing } from './cityRecipes';
-import { axisFrame, fixtureState, preferredAxis } from './recipes';
-
-const lightOdds = { flickering: 0.14, dead: 0.14 };
+import { axisFrame, fixtureState, preferredAxis, serviceLightOdds } from './recipes';
 
 /**
  * The air handling plant: one round duct wide enough to drive down, hung on straps the length of the hall from wall to wall, and
@@ -47,7 +45,7 @@ const airPlant: Archetype = {
             }
         for (const along of [3, 8, 13]) {
             const [x, z] = frame.point(along, middle);
-            const drawn = fixtureState(random, lightOdds, context.blackoutAt([x, z]));
+            const drawn = fixtureState(random, serviceLightOdds, context.blackoutAt([x, z]));
             addBulb(context, [x, 2.7, z], {
                 cableTop: duct.axle - duct.radius,
                 state: along === 8 ? 'lit' : drawn,

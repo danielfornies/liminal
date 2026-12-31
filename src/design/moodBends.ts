@@ -25,7 +25,7 @@ type MoodBend = {
 
 const straight: MoodBend = { tones: {}, ceilings: 1, fronts: 1, postures: {}, crooked: { odds: 0, far: 1 } };
 
-export const bendConfig = {
+const bendConfig = {
     /** The odds that any one prop has left its place where the hold is full. They rise with its square. */
     postureOdds: 0.34,
     /** Places that stand no higher for any mood: the amber halls carry their terraces right over the ceiling. */

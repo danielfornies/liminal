@@ -30,7 +30,6 @@ import { farWaysOf, standInOf } from './construction/standIn';
 import { abyssConfig } from './design/abyss';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
-import { yawToward } from './design/archetypes/recipes';
 import { deepLiftConfig } from './design/deepLift';
 import { drainConfig } from './design/draining';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
@@ -140,8 +139,8 @@ import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
 import { WindTurner, windTurning } from './rendering/weather/WindTurner';
 import { windNowAt } from './rendering/weather/wind';
-import { distanceBetween } from './shared/geometry';
-import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
+import { distanceBetween, headingOf, lerp2, yawAlong } from './shared/geometry';
+import { clamp, dampFactor, lerp, middleOfSpan, smoothstep } from './shared/math';
 import { recordOf, typedKeys } from './shared/objects';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
@@ -194,7 +193,7 @@ import { type DoorEvent, DoorSystem, doorMotion, shuttingSeconds } from './world
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
 import { FallenIn } from './world/FallenIn';
-import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
+import { hasRoomRound, hiddenByWalls, roughGround, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
 import { HandInHand } from './world/HandInHand';
 import { HeldFast } from './world/HeldFast';
@@ -364,7 +363,7 @@ const inChunk = (chunk: ChunkCoordinates, [x, z]: Vec2): Vec2 => [
 ];
 /** The middle of an opening in the wall of a chunk of the home, in the world. */
 const middleOf = (chunk: ChunkCoordinates, { side, span }: { side: Side; span: readonly [number, number] }): Vec2 => {
-    const [x, , z] = wallFacePoint(side, (span[0] + span[1]) / 2, 0);
+    const [x, , z] = wallFacePoint(side, middleOfSpan(span), 0);
     return inChunk(chunk, [x, z]);
 };
 /** The middle of the bedroom window: where the birds sing in the real bedroom. */
@@ -1105,7 +1104,7 @@ export class App {
     private comeRoundBeside({ wakes, dead }: Lair): void {
         const { dark, hurts } = lurkingConfig.after;
         const { feet } = dead;
-        const yaw = yawToward([feet[0] - wakes[0], feet[2] - wakes[2]]);
+        const yaw = yawAlong([feet[0] - wakes[0], feet[2] - wakes[2]]);
         this.repose = undefined;
         this.lastFooting = undefined;
         this.player.teleport(wakes, yaw);
@@ -1379,7 +1378,7 @@ export class App {
             const [x, z] = beach.position;
             this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize));
             const feet: Vec3 = [x, this.physics.floorAt(beach.position).height, z];
-            const yaw = yawToward(beach.outward);
+            const yaw = yawAlong(beach.outward);
             this.lastFooting = undefined;
             this.beachAbove = undefined;
             this.abyss.letGo();
@@ -2019,7 +2018,7 @@ export class App {
         });
         const [x, z] = at ?? steps[0];
         const ground = this.streamer.ensure(chunkAt(x, z, chunkSize)).ground([x, z]);
-        this.player.teleport([x, ground, z], yawToward([outX, outZ]));
+        this.player.teleport([x, ground, z], yawAlong([outX, outZ]));
     }
 
     /** Plays a scene of the eye, then `then`. */
@@ -3273,7 +3272,7 @@ export class App {
 
         this.repose = undefined;
         const out: Vec2 = [-door.normal[0], -door.normal[1]];
-        const scene = goingOut(this.eyePose, { position: frontDoor, yaw: yawToward(out) });
+        const scene = goingOut(this.eyePose, { position: frontDoor, yaw: yawAlong(out) });
         this.eyes.fillWithDay(scene.length);
         this.audio.hush(0, scene.length + 1);
         this.playScene(scene, () => this.endGame());
@@ -3375,7 +3374,7 @@ export class App {
     private checkExit(focus: Vec2): void {
         const exit = this.streamer.chunkAt(focus)?.exit;
         if (exit && this.homecoming === undefined) this.audio.approachExit();
-        const inside = !!exit && Math.hypot(focus[0] - exit.position[0], focus[1] - exit.position[1]) < exit.radius;
+        const inside = !!exit && distanceBetween(exit.position, focus) < exit.radius;
         if (!inside) {
             this.exitArmed = true;
             return;
@@ -3399,7 +3398,7 @@ export class App {
     /** Through a doorway that stands in the deep: out of the light on the bed off another shore, with the slope up to it before them. */
     private checkWayToShore(focus: Vec2): void {
         const way = this.streamer.chunkAt(focus)?.toShore;
-        const isIn = !!way && Math.hypot(focus[0] - way.position[0], focus[1] - way.position[1]) < way.radius;
+        const isIn = !!way && distanceBetween(way.position, focus) < way.radius;
         if (!isIn || this.options.debugView || this.bedScene) return;
 
         const { chunkSize } = worldConfig;
@@ -3410,7 +3409,7 @@ export class App {
         this.streamer.ensure(chunkAt(x, z, chunkSize));
         const { height } = this.physics.floorAt(shore.position);
         this.lastFooting = undefined;
-        this.player.teleport([x, height, z], yawToward([-shore.outward[0], -shore.outward[1]]), 0);
+        this.player.teleport([x, height, z], yawAlong([-shore.outward[0], -shore.outward[1]]), 0);
         this.eyes.dazzle();
         this.atmosphere.invalidate();
         this.ocean.invalidate();
@@ -3700,12 +3699,12 @@ export class App {
      * floor plane, short of the second, for a gaze as wide as `width` metres either side.
      */
     private inSight(from: Vec2, to: Vec2, feet = this.player.position.y, width?: number): boolean {
-        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const length = distanceBetween(from, to);
         const stride = width ? width * 2 : 0.5;
         const steps = Math.floor((length - 1) / stride);
         const points = Array.from({ length: Math.max(0, steps) }, (_, index): Vec2 => {
             const along = ((index + 1) * stride) / length;
-            return [from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along];
+            return lerp2(from, to, along);
         });
         return !this.physics.isAnyBlocked(points, feet + 1.2, 0.5, width);
     }
@@ -4430,7 +4429,7 @@ export class App {
 
         const { position } = this.camera;
         const distance = Math.hypot(x - position.x, y - position.y, z - position.z);
-        const reach = Math.max(0, Math.min(1, (22 - distance) / 12));
+        const reach = clamp((22 - distance) / 12, 0, 1);
         return 1 - (1 - power) * reach;
     }
 

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { type CornStrip, cornStandSize, cornStandSolid, cornStrips } from '../../materials/textures/cornTextures';
+import { distanceBetween, lerp2, polarOffset } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -351,13 +352,13 @@ const walked = ({ points, outward }: CornLine, metres: number): { at: Vec2; outw
     let left = metres;
     for (let index = 0; index + 1 < points.length; index++) {
         const [from, to] = [points[index], points[index + 1]];
-        const run = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const run = distanceBetween(from, to);
         if (left > run && index + 2 < points.length) {
             left -= run;
             continue;
         }
         const t = run ? Math.min(1, left / run) : 0;
-        const between = (a: Vec2, b: Vec2): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const between = (a: Vec2, b: Vec2): Vec2 => lerp2(a, b, t);
         const [x, z] = between(outward[index], outward[index + 1]);
         const size = Math.hypot(x, z) || 1;
         return { at: between(from, to), outward: [x / size, z / size] };
@@ -385,7 +386,7 @@ const backWithPaint = (context: ChunkContext, line: CornLine, isBroad: (point: V
     for (let step = 0; step < steps; step++) {
         const [from, to] = [sheet[step], sheet[step + 1]];
         addPaintedCorn(context, [from, to], 3.1, { start });
-        start += Math.hypot(to[0] - from[0], to[1] - from[1]) / cornStandSize[0];
+        start += distanceBetween(from, to) / cornStandSize[0];
     }
 };
 
@@ -441,7 +442,7 @@ export const addCornBack = (context: ChunkContext, from: Vec2, to: Vec2): void =
 export const addCornTop = (context: ChunkContext, random: SeededRandom, at: Vec2): void => {
     const kept = (value: number) => Math.min(context.size, Math.max(0, value));
     const angle = random.range(0, Math.PI);
-    const [dx, dz] = [Math.cos(angle) * 0.6, Math.sin(angle) * 0.6];
+    const [dx, dz] = polarOffset(angle, 0.6);
     const sheet: [Vec2, Vec2] = [
         [kept(at[0] - dx), kept(at[1] - dz)],
         [kept(at[0] + dx), kept(at[1] + dz)],

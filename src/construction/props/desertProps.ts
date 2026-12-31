@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { alongPath } from '../../shared/vectors';
+import { cornersRound } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { alongPath, distance3, minus, onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
@@ -36,8 +38,8 @@ const drawPalmCrownDetails = (context: ChunkContext, top: Vec3): void => {
         mesh.ellipsoid(
             'deadwood',
             [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
-            [0.08, Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / 2, 0.006],
-            [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
+            [0.08, distance3(from, to) / 2, 0.006],
+            minus(to, from),
             0,
             5,
         );
@@ -192,10 +194,7 @@ const addTowerFittings = (
     const posts = 12;
     for (let post = 0; post < posts; post++) {
         const [a, b] = [(post / posts) * Math.PI * 2, ((post + 1) / posts) * Math.PI * 2];
-        const [from, to]: [Vec3, Vec3] = [
-            [Math.cos(a) * (radius + 0.37), walk, Math.sin(a) * (radius + 0.37)],
-            [Math.cos(b) * (radius + 0.37), walk, Math.sin(b) * (radius + 0.37)],
-        ];
+        const [from, to]: [Vec3, Vec3] = [onCircle(a, radius + 0.37, walk), onCircle(b, radius + 0.37, walk)];
         mesh.tube(steel, from, [from[0], walk + 1, from[2]], 0.015, 4);
         mesh.tube(steel, [from[0], walk + 1, from[2]], [to[0], walk + 1, to[2]], 0.014, 4);
         mesh.tube(steel, [from[0], walk + 0.5, from[2]], [to[0], walk + 0.5, to[2]], 0.01, 3);
@@ -204,7 +203,7 @@ const addTowerFittings = (
         const angle = (seam / 10) * Math.PI * 2;
         mesh.orientedBox(
             'metalDark',
-            [Math.cos(angle) * (radius + 0.015), height + 1.3, Math.sin(angle) * (radius + 0.015)],
+            onCircle(angle, radius + 0.015, height + 1.3),
             [0.04, 2.1, 0.02],
             [0, -angle - Math.PI / 2, 0],
         );
@@ -215,12 +214,7 @@ const addTowerFittings = (
         segments: 6,
         topRadius: 0.0,
     });
-    for (const [sx, sz] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-    ]) {
+    for (const [sx, sz] of cornersRound) {
         mesh.box(
             'metalDark',
             [sx * leg * 0.8 - 0.12, height - 0.05, sz * leg * 0.8 - 0.12],
@@ -288,12 +282,7 @@ export const addWaterTower = (context: ChunkContext, placement: PropPlacement, h
         const { mesh, random } = context;
         const leg = 1.5;
         const steel: MaterialKey = random.pick(['metalRust', 'metalRust', 'metalPaint'] as const);
-        for (const [sx, sz] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ]) {
+        for (const [sx, sz] of cornersRound) {
             mesh.tube(steel, [sx * leg, 0, sz * leg], [sx * leg * 0.8, height, sz * leg * 0.8], 0.07, 6);
             mesh.cylinder('concrete', [sx * leg, sz * leg], 0.25, [-0.1, 0.3], { segments: 8 });
             context.addCircleCollider([sx * leg, sz * leg], 0.15);
@@ -509,34 +498,6 @@ export const addSaltCone = (context: ChunkContext, placement: PropPlacement, rad
         context.addCircleCollider([0, 0], radius);
     });
 
-/** An old petrol pump with a glass dial and its hose hanging to the ground, the sand banked against its foot. */
-export const addPetrolPump = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const paint: MaterialKey = random.pick(['fairRed', 'plasticYellow', 'carTeal', 'carCream'] as const);
-        mesh.roundedBox(paint, [-0.25, 0, -0.2], [0.25, 1.5, 0.2], 0.03, 1);
-        mesh.roundedBox('chrome', [-0.28, 1.5, -0.23], [0.28, 1.6, 0.23], 0.02, 1);
-        mesh.ellipsoid(random.chance(0.5) ? 'glass' : 'plasticWhite', [0, 1.9, 0], [0.25, 0.25, 0.2], [0, 1, 0], 0, 10);
-        mesh.box('metalDark', [-0.2, 1.1, 0.2], [0.2, 1.4, 0.22]);
-        mesh.tube('rubber', [0.25, 1, 0.1], [0.5, 0.6, 0.15], 0.02, 5);
-        const hoseEnd = random.range(0.2, 0.5);
-        mesh.tube('rubber', [0.5, 0.6, 0.15], [0.55, 0.03, hoseEnd], 0.02, 5);
-        mesh.tube('chrome', [0.55, 0.03, hoseEnd], [0.55, 0.04, hoseEnd + 0.18], 0.018, 6, true);
-        mesh.tube('metalDark', [0.55, 0.06, hoseEnd + 0.04], [0.55, 0.01, hoseEnd + 0.06], 0.008, 4);
-        mesh.box('metalDark', [0.25, 0.95, 0.05], [0.3, 1.15, 0.18]);
-        mesh.cylinder('chrome', [0, 0], 0.18, [1.6, 1.64], { segments: 10 });
-        mesh.cylinder('chrome', [0, 0], 0.07, [2.1, 2.22], { segments: 8, topRadius: 0.0 });
-        mesh.box('concrete', [-0.3, 0, -0.25], [0.3, 0.06, 0.25]);
-        mesh.box('plasticWhite', [-0.12, 1.5, 0.2], [0.12, 1.58, 0.212]);
-        for (let digit = 0; digit < 5; digit++)
-            mesh.box('darkPaint', [-0.1 + digit * 0.042, 1.52, 0.212], [-0.07 + digit * 0.042, 1.56, 0.216]);
-        mesh.box('chrome', [-0.2, 1.1, 0.219], [0.2, 1.115, 0.226]);
-        mesh.box('chrome', [-0.2, 1.385, 0.219], [0.2, 1.4, 0.226]);
-        for (const x of [-0.2, 0.2]) mesh.tube('chrome', [x, 1.1, 0.222], [x, 1.4, 0.222], 0.006, 4);
-        for (const rib of [0.3, 0.5, 0.7]) mesh.box('darkPaint', [-0.2, rib, 0.2], [0.2, rib + 0.01, 0.204]);
-        context.addBoxCollider({ x0: -0.3, z0: -0.25, x1: 0.3, z1: 0.25 });
-    });
-
 /** A stone obelisk, leaning, its sides carved with columns of marks that spell nothing, the tip broken off. */
 export const addObelisk = (context: ChunkContext, placement: PropPlacement, height = 4): void =>
     context.withFrame(placement, () => {
@@ -552,7 +513,7 @@ export const addObelisk = (context: ChunkContext, placement: PropPlacement, heig
             });
         context.withDetail('obeliskFittings', () => {
             for (const t of [0.15, 0.4, 0.7]) {
-                const y = 0.35 + (height - 0.35) * t;
+                const y = lerp(0.35, height, t);
                 mesh.cylinder(stone, [0, 0], 0.4 - (0.16 * (y - 0.35)) / (height - 0.35) + 0.02, [y, y + 0.05], {
                     segments: 4,
                 });

@@ -8,7 +8,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { finishHall, lampSpots, layAisles, layGrates, standMachines } from './industryKit';
-import { anyWay, claimAgainstRoomWall } from './recipes';
+import { anyWay, claimAgainstRoomWall, nearMiddle } from './recipes';
 
 /** The first spot along any wall, solid ones first, with room for something `size` against it. */
 const againstAnyWall = (context: ChunkContext, size: Vec2, depth: number) => {
@@ -37,7 +37,6 @@ const controlRoom: Archetype = {
     label: 'Control room',
     weight: 1.2,
     build: (context) => {
-        const { random, size } = context;
         context.finishIn({ wallLower: 'worksPlateGreen', wallUpper: 'worksPlateGreen' });
         const wall = againstAnyWall(context, [7.6, 0.8], 0);
         const anchors: Vec3[] = [];
@@ -45,7 +44,7 @@ const controlRoom: Archetype = {
             addReactorWall(context, wall, 7.4);
             anchors.push([wall.position[0], 4.4, wall.position[1]]);
         }
-        const aisles = layAisles(context, [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)]);
+        const aisles = layAisles(context, nearMiddle(context, 1));
         for (let row = 0; row < 2; row++) {
             const cabinets = againstAnyWall(context, [4.6, 1.3], 0);
             if (cabinets) anchors.push(...addSwitchgear(context, cabinets, 5, row === 0));
@@ -66,8 +65,8 @@ const switchHall: Archetype = {
     label: 'Switch hall',
     weight: 1.3,
     build: (context) => {
-        const { random, size } = context;
-        const aisles = layAisles(context, [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)]);
+        const { random } = context;
+        const aisles = layAisles(context, nearMiddle(context, 1.5));
         const anchors = standMachines(context, 3, [3.7, 2.5], (placement, index) =>
             addTransformer(context, placement, index < 2),
         );

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onCircle } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addLimb } from '../elements/nature';
@@ -68,7 +69,7 @@ const shoal: Draw = (context, { glass }) => {
     for (let index = 0; index < count; index++) {
         const angle = (index / count) * Math.PI * 1.7;
         const material = index % 3 === 0 ? 'spireGold' : glass;
-        swimmer(context, [Math.cos(angle) * 1.7, index * 0.22, Math.sin(angle) * 1.7], {
+        swimmer(context, onCircle(angle, 1.7, index * 0.22), {
             species: 'carp',
             pose: 'lying',
             material,

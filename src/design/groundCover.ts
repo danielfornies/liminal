@@ -3,7 +3,8 @@ import { addFern, addTree, type TreeKind } from '../construction/props/forestPro
 import { addBladeTuft, addGrassTuft, addMossCushion } from '../construction/props/groundCover';
 import { soilAt } from '../construction/terrain';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { smoothstep } from '../shared/math';
+import { polar } from '../shared/geometry';
+import { lerp, smoothstep } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { rectAround } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
@@ -139,8 +140,7 @@ const edgeAt = (context: ChunkContext, point: Vec2, soil: MaterialKey): number =
 const isOpenGround = (context: ChunkContext, point: Vec2, radius: number): boolean => {
     const rect = rectAround(point, radius);
     const { size, placement } = context;
-    const margin = (side: Side) =>
-        context.info.edges[side].shape.kind === 'open' ? 0 : coverConfig.wallMargin + radius;
+    const margin = (side: Side) => (context.edgeKind(side) === 'open' ? 0 : coverConfig.wallMargin + radius);
     if (
         point[0] < margin('w') ||
         point[1] < margin('n') ||
@@ -176,7 +176,7 @@ const addTussock = (context: ChunkContext, random: SeededRandom, point: Vec2, gr
     for (let tuft = 0; tuft < crowd; tuft++) {
         const angle = random.range(0, Math.PI * 2);
         const reach = random.range(0.12, 0.3);
-        const at: Vec2 = [point[0] + Math.cos(angle) * reach, point[1] + Math.sin(angle) * reach];
+        const at = polar(point, angle, reach);
         if (isOpenGround(context, at, 0.1))
             addGrassTuft(context, random, at, height * random.range(0.55, 0.85), growth.tuft);
     }
@@ -188,7 +188,7 @@ const addTussock = (context: ChunkContext, random: SeededRandom, point: Vec2, gr
  */
 const addSward = (context: ChunkContext, random: SeededRandom, point: Vec2, growth: Growth, drift: number): void => {
     const { spacing, swardHeight, swardBreadth, stubble } = coverConfig;
-    const thickness = stubble + (1 - stubble) * drift;
+    const thickness = lerp(stubble, 1, drift);
     for (let tuft = Math.round(growth.sward * thickness * random.range(0.6, 1.4)); tuft > 0; tuft--) {
         const at: Vec2 = [point[0] + random.range(-0.5, 0.5) * spacing, point[1] + random.range(-0.5, 0.5) * spacing];
         const height = random.range(growth.height[0], growth.height[1]) * swardHeight;
@@ -235,7 +235,7 @@ const letGo = {
 } as const;
 
 /** What a blade must find free over the ground. It grows up through the swings and under the table. */
-const bladeSpan = { bottom: 0.05, top: 0.6 };
+export const bladeSpan = { bottom: 0.05, top: 0.6 };
 
 /** Long grass in every garden of a wing let go, off the ways still walked. */
 const growLong = (context: ChunkContext): void => {
@@ -289,7 +289,7 @@ export const coverGround = (context: ChunkContext): void => {
             const edge = edgeAt(context, point, soil);
             const drift = driftAt(context, point);
             const moss = growth.moss * (1 - edge);
-            const grass = (growth.grass + (growth.edgeGrass - growth.grass) * edge) * (0.2 + 1.8 * drift);
+            const grass = lerp(growth.grass, growth.edgeGrass, edge) * (0.2 + 1.8 * drift);
             // Ground that a room has sown itself bears nothing wild among it.
             const flowers = context.standsAlone ? 0 : (growth.flowers?.odds ?? 0) * (0.4 + 0.9 * drift);
             if (roll < moss) addMossCushion(context, random, point, random.range(0.45, 1.1));

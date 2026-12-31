@@ -1,11 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBoneHeap, drawLongBone, drawSkull } from '../../construction/props/catacombProps';
 import { rectAround } from '../../shared/rect';
-import { plus, unit } from '../../shared/vectors';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import { cross, plus, unit } from '../../shared/vectors';
+import type { Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { edgeWallPoints, hangLedges } from './catacombKit';
-import { layTrails, randomTurns } from './recipes';
+import { anywhere, layTrails, nearMiddle, randomTurns } from './recipes';
 
 const height = 7.4;
 
@@ -17,11 +18,7 @@ const sheaf = (context: ChunkContext, { at, way, length, girth }: Growth): Vec3 
     const { mesh, random } = context;
     const [ax, , az] = Math.abs(way[1]) > 0.9 ? ([1, 0, 0] as Vec3) : ([0, 1, 0] as Vec3);
     const side = unit(Math.abs(way[1]) > 0.9 ? [ax, 0, az] : [-way[2], 0, way[0]]);
-    const over = unit([
-        way[1] * side[2] - way[2] * side[1],
-        way[2] * side[0] - way[0] * side[2],
-        way[0] * side[1] - way[1] * side[0],
-    ]);
+    const over = unit(cross(way, side));
     const around = (angle: number, out: number, up: number): Vec3 =>
         plus(plus(plus(at, way, up), side, Math.cos(angle) * out), over, Math.sin(angle) * out);
     const strands = Math.max(1, Math.round(girth * 24));
@@ -116,9 +113,9 @@ const boneTree: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size, mesh, placement } = context;
+        const { random, mesh, placement } = context;
         context.raiseCeiling(height);
-        const foot: Vec2 = [size / 2 + random.range(-0.4, 0.4), size / 2 + random.range(-0.4, 0.4)];
+        const foot = nearMiddle(context, 0.4);
         context.addCircleCollider(foot, 0.85);
         placement.reserve(rectAround(foot, 1.5));
         const forks: Vec3[] = [];
@@ -139,7 +136,7 @@ const boneTree: Archetype = {
         });
         layTrails(context, [foot[0], foot[1] + 2.4], 0.9);
         for (let heap = 0; heap < 5; heap++) {
-            const at: Vec2 = [random.range(1.6, size - 1.6), random.range(1.6, size - 1.6)];
+            const at = anywhere(context, 1.6);
             if (placement.claim(rectAround(at, 0.6), { borderMargin: 0.3 }))
                 addBoneHeap(context, { position: at, turns: randomTurns(random) }, random.range(0.4, 0.6));
         }
@@ -150,7 +147,7 @@ const boneTree: Archetype = {
             context.addLight([foot[0] + aside, 3, foot[1] + aside * 0.6], {
                 color: 0xffa850,
                 candela,
-                behavior: { kind: 'flicker' },
+                behavior: flickeringLight,
             });
         const points = edgeWallPoints(context, 3.6);
         hangLedges(context, points, 2, 0.5);

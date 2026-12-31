@@ -11,6 +11,7 @@ import { addBasketballHoop } from '../../construction/props/schoolProps';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import { neighborOf } from '../../world/chunkKeys';
 import { cityGridOf, lotAt } from '../cityGrid';
 import type { Archetype } from './archetype';
@@ -120,7 +121,7 @@ const raiseHearth = (context: ChunkContext, frame: AxisFrame, side: 0 | 1): void
         context,
         base,
         { mouth: 0.12, opens: 0.2, height: 0.6, lean: [0, 0] },
-        { behavior: { kind: 'fire' }, candela: 26 },
+        { behavior: fireLight, candela: 26 },
     );
     const chair = frame.point(size / 2, across + facing * 2.5);
     context.placement.claim(rectAround(chair, 0.6));
@@ -145,9 +146,7 @@ const pulledDown: Archetype = {
         const { frame, isFirst } = lotOf(context);
         if (!isFirst) return;
 
-        const walled = ([0, 1] as const).filter(
-            (side) => context.info.edges[frame.acrossSides[side]].shape.kind === 'wall',
-        );
+        const walled = ([0, 1] as const).filter((side) => context.edgeKind(frame.acrossSides[side]) === 'wall');
         if (walled.length) raiseHearth(context, frame, walled[0]);
     },
 };

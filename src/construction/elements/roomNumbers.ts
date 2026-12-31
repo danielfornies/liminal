@@ -2,11 +2,12 @@ import { type HotelStars, numberMannerOf, starsOfFinish } from '../../design/hot
 import { wingCellOf } from '../../design/moods';
 import { type DoorPlace, roomNumber } from '../../design/roomNumbers';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import { edgeAxis, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 
 /** Points round an ellipse at `centre`, from one angle to another in turns anticlockwise from its right. */
 const arc = (centre: Vec2, [across, up]: Vec2, from: number, to: number, pieces = 8): Vec2[] =>
@@ -138,10 +139,10 @@ const drawNumber = (
         for (const line of glyphs[character] ?? [])
             for (let piece = 0; piece + 1 < line.length; piece++) {
                 const [a, b] = [place(line[piece]), place(line[piece + 1])];
-                const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                const length = distanceBetween(a, b);
                 if (length < 1e-5) continue;
 
-                const [ux, uy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+                const [ux, uy] = directionTo(a, b);
                 const thick = (stroke * tall) / 2;
                 const [px, py, lap] = [-uy * thick, ux * thick, thick * 0.5];
                 mesh.quad(
@@ -200,6 +201,6 @@ export const numberEdgeDoor = (
     addRoomNumber(
         context,
         { centre: wallFacePoint(side, at, elevation + 1.55, 0), normal: wallFaceNormal(side) },
-        { axis: side === 'n' || side === 's' ? 'x' : 'z', along, isOdd: side === 'n' || side === 'w', elevation },
+        { axis: edgeAxis(side), along, isOdd: side === 'n' || side === 'w', elevation },
     );
 };

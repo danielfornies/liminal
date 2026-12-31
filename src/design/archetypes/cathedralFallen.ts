@@ -17,28 +17,28 @@ import {
     addRubbleHeap,
     layLedgers,
 } from '../../construction/props/sacredProps';
+import { yawTo } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { fireLight, steadyLight } from '../../types/lights';
 import { ruinRandom } from '../churchRuin';
 import type { Archetype } from './archetype';
 import { rankOf } from './grandKit';
-import { type AxisFrame, axisFrame, claimAcrossWays, preferredAxis } from './recipes';
+import { type AxisFrame, anywhere, axisFrame, claimAcrossWays, preferredAxis } from './recipes';
 
 /** Grass and moss come up through a floor the rain gets to, thickest away from its middle. */
 const overgrowFloor = (context: ChunkContext, [tufts, cushions]: Vec2): void => {
-    const { random, size } = context;
-    const anywhere = (): Vec2 => [random.range(1.4, size - 1.4), random.range(1.4, size - 1.4)];
+    const { random } = context;
     for (let tuft = 0; tuft < tufts; tuft++)
         addGrassTuft(
             context,
             random,
-            anywhere(),
+            anywhere(context, 1.4),
             random.range(0.3, 0.85),
             random.chance(0.3) ? 'dryTuft' : 'grassTuft',
         );
     for (let cushion = 0; cushion < cushions; cushion++)
-        addMossCushion(context, random, anywhere(), random.range(0.7, 1.6));
+        addMossCushion(context, random, anywhere(context, 1.4), random.range(0.7, 1.6));
 };
 
 /** The roofless choir's measures: how far apart its piers stand across it, and where its arches spring. */
@@ -143,7 +143,7 @@ const rooflessChoir: Archetype = {
             addAltar(context, { position: altar, turns: frame.facingAlong(-toward as 1 | -1) }, 2.2);
             const [x, z] = frame.point(altarAt, middle + 0.6);
             drawCandle(context, [x, 1.12, z], true, 0.2);
-            context.addLight([x, 1.6, z], { color: 0xffb35c, candela: 7, behavior: { kind: 'fire' } });
+            context.addLight([x, 1.6, z], { color: 0xffb35c, candela: 7, behavior: fireLight });
             const behind = frame.point(altarAt, middle - 1.75);
             if (context.placement.claim(rectAround(behind, 0.45), { borderMargin: 0.3, ignoreCorners: true }))
                 addLurker(
@@ -262,13 +262,7 @@ const fallenCrypt: Archetype = {
         const dark = corners
             .sort((a, b) => farFromHeart(a) - farFromHeart(b))
             .find((corner) => context.placement.claim(rectAround(corner, 0.6), { ignoreCorners: true }));
-        if (dark)
-            addLurker(
-                context,
-                { position: dark, turns: 0, pose: { yaw: Math.atan2(heart[0] - dark[0], heart[1] - dark[1]) } },
-                'transi',
-                2.15,
-            );
+        if (dark) addLurker(context, { position: dark, turns: 0, pose: { yaw: yawTo(dark, heart) } }, 'transi', 2.15);
         addPuddle(context, [heart[0] + 1.6, heart[1] + 0.8], [1.8, 1.1]);
         for (let vine = 0; vine < 4; vine++) {
             const angle = turn + vine * 1.7;

@@ -18,8 +18,10 @@ import {
 } from '../../construction/props/conventProps';
 import { addLemonTree, addUmbrellaPine } from '../../construction/props/estateProps';
 import { addLounger } from '../../construction/props/spaProps';
+import { distanceBetween } from '../../shared/geometry';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import { raised } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { arrivalOfVariant } from '../arrivals';
 import { gardenWall } from '../clifftops';
@@ -63,8 +65,6 @@ const edgeOf = (gardens: Gardens, wall: number): number => wall * gardenPitch(ga
 
 const alongAt = ({ face }: Ledges, at: Vec2): number => face.onFace(at).along;
 
-const over = ([x, z]: Vec2, up: number): Vec3 => [x, up, z];
-
 /** A face of stone between two heights at either end of a run, drawn back `batter` metres at its top. */
 const drawFace = (
     { context, face }: Ledges,
@@ -79,10 +79,10 @@ const drawFace = (
     context.mesh.quad(
         gardenWall,
         [
-            over(from, lowA - 0.3),
-            over(to, lowB - 0.3),
-            over(offTo(face, to, -batter), highB),
-            over(offTo(face, from, -batter), highA),
+            raised(from, lowA - 0.3),
+            raised(to, lowB - 0.3),
+            raised(offTo(face, to, -batter), highB),
+            raised(offTo(face, from, -batter), highA),
         ],
         [ox, 0.05, oz],
     );
@@ -103,7 +103,7 @@ const raiseWall = (ledges: Ledges, wall: number): void => {
         // The coping, from under the railing out over the face.
         const top = heights(run.from).top;
         const [a, b] = ends;
-        const strip = (out: number, up: number): Vec3[] => [a, b].map((at) => over(offTo(face, at, out), top + up));
+        const strip = (out: number, up: number): Vec3[] => [a, b].map((at) => raised(offTo(face, at, out), top + up));
         const [[outA, outB], [backA, backB]] = [strip(0.02, 0.1), strip(-0.36, 0.1)];
         mesh.quad('conventStone', [outA, outB, backB, backA], [0, 1, 0]);
         const [lowA, lowB] = strip(0.02, -0.06);
@@ -128,17 +128,17 @@ const raiseWall = (ledges: Ledges, wall: number): void => {
 
         const wide = random.range(0.34, 0.56);
         const id = random.weighted({ flowering: 3, vine: 2, olive: 2, bougainvillea: 2 });
-        addLeafMass(context, id, over(at, top + wide * 0.35), {
+        addLeafMass(context, id, raised(at, top + wide * 0.35), {
             radii: [wide, wide * 0.7, wide],
             sprays: 13,
-            heart: over(at, top - 0.1),
+            heart: raised(at, top - 0.1),
         });
         if (!random.chance(0.42)) continue;
 
         const from = offTo(face, at, gardens.wall - 0.34);
         const yaw = yawAt(face, at);
         hangCurtain(context, random.pick(['bougainvillea', 'bougainvillea', 'flowering', 'vine'] as const), {
-            from: over(from, top + 0.16),
+            from: raised(from, top + 0.16),
             facing: [Math.sin(yaw), Math.cos(yaw)],
             wide: random.range(1.1, 2.4),
             long: random.range(0.45, 0.95) * (top - foot),
@@ -214,7 +214,7 @@ const landFlight = (ledges: Ledges, wall: number, { start, toward }: Flight): vo
     ];
     context.mesh.quad(
         gardenWall,
-        [over(near, under - 0.3), over(far, under - 0.3), over(far, top + 0.02), over(near, top + 0.02)],
+        [raised(near, under - 0.3), raised(far, under - 0.3), raised(far, top + 0.02), raised(near, top + 0.02)],
         [ax, 0, az].map((each) => each / Math.hypot(ax, az)) as Vec3,
     );
     const end = {
@@ -498,7 +498,7 @@ const pavePromenade = ({ context, face, gardens }: Ledges, wall: number): void =
     for (const { at } of postsAlong(context, line, 0.8)) {
         const last = walked.at(-1);
         // Where the shore leaves the room and comes back into it, so does the walk.
-        if (last && Math.hypot(last[0] - at[0], last[1] - at[1]) > 1.8) lay();
+        if (last && distanceBetween(at, last) > 1.8) lay();
         walked.push(at);
     }
     lay();
@@ -525,11 +525,11 @@ const plantBorders = ({ context, face, gardens }: Ledges, wall: number): void =>
             addLeafMass(
                 context,
                 random.weighted({ flowering: 2.4, olive: 2.4, vine: 2, cypress: 0.8 }),
-                over(at, ground + reach * 0.5),
+                raised(at, ground + reach * 0.5),
                 {
                     radii: [reach, reach * 0.85, reach],
                     sprays: Math.round(9 + reach * 22),
-                    heart: over(at, ground),
+                    heart: raised(at, ground),
                 },
             );
         }

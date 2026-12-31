@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { reedStandSize } from '../../materials/textures/reedTextures';
+import { directionTo, distanceBetween, headingTo } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from '../elements/facadeSite';
@@ -15,8 +16,8 @@ const fence = { high: 1.6, post: 2.6 } as const;
 /** A fence of wire on iron posts from `from` to `to`, slack between them and rusted, no two of the posts quite upright. */
 export const addWireFence = (context: ChunkContext, from: Vec2, to: Vec2): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [ux, uz] = directionTo(from, to);
     const bays = Math.max(1, Math.round(length / fence.post));
     // The first post and the last stand upright, so that the wire runs on into the next room's.
     const leans = Array.from({ length: bays + 1 }, (_, post) =>
@@ -118,7 +119,7 @@ export const addRailwayMast = (
 export const addHoopRail = (context: ChunkContext, from: Vec2, to: Vec2): void => {
     const { mesh } = context;
     const [high, mid, bend, radius] = [0.98, 0.52, 0.14, 0.024];
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const at = (along: number, y: number): Vec3 => [
         from[0] + ((to[0] - from[0]) * along) / length,
         y,
@@ -244,8 +245,8 @@ export const addTunnelMouth = (
         }
         for (let step = 0; step < 3; step++) {
             const [a, b] = [lip[step], lip[step + 1]];
-            const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-            const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            const long = distanceBetween(a, b);
+            const turn = headingTo(a, b);
             mesh.orientedBox(
                 'limestone',
                 [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.08, -thick / 2],
@@ -321,7 +322,7 @@ const drawBore = (mesh: MeshBatcher, arch: readonly Vec2[], dark: number): void 
     const lit = mouth.thick + 0.9;
     for (let step = 0; step + 1 < arch.length; step++) {
         const [a, b] = [arch[step], arch[step + 1]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const length = distanceBetween(a, b);
         const inward: Vec3 = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length, 0];
         for (const [material, near, far] of [
             ['railwayStone', mouth.thick, lit],

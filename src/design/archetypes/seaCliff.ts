@@ -4,9 +4,11 @@ import { addTerraceBench, addWhiteColumn } from '../../construction/props/conven
 import { addParkBench } from '../../construction/props/outdoorProps';
 import { soilAt } from '../../construction/terrain';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
+import { distanceBetween, midpoint } from '../../shared/geometry';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import { minus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type BrinkGuard, type Clifftop, clifftops } from '../clifftops';
 import { alongShore, bankWhole, cliffFoot, coastConfig, guardOut } from '../coastLand';
@@ -104,7 +106,7 @@ const raiseWall = (
         [corner(from, -1, height), corner(to, -1, height), corner(to, 1, height), corner(from, 1, height)],
         [0, 1, 0],
     );
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    const length = distanceBetween(from, to) || 1;
     for (const [at, way] of [
         [from, -1],
         [to, 1],
@@ -211,8 +213,8 @@ const facingOf = (context: ChunkContext, point: RockFace, at: Vec2, share: numbe
     const along: Vec2 = [Math.cos(heading) * 0.4, -Math.sin(heading) * 0.4];
     const [a, b] = [-1, 1].map((way) => point([at[0] + along[0] * way, at[1] + along[1] * way], share));
     const [low, high] = [clamp(share - 0.05, 0, 1), clamp(share + 0.05, 0, 1)].map((each) => point(at, each));
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [high[0] - low[0], high[1] - low[1], high[2] - low[2]];
+    const [ux, uy, uz] = minus(b, a);
+    const [vx, vy, vz] = minus(high, low);
     const normal: Vec3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
     const outward = normal[0] * Math.sin(heading) + normal[2] * Math.cos(heading) < 0 ? -1 : 1;
     const length = (Math.hypot(...normal) || 1) * outward;
@@ -367,7 +369,7 @@ export const postsAlong = (
 
 /** The convent's railing over the ground from one end of a run of a line to the other. */
 export const railAlong = (context: ChunkContext, { from, to }: Run): void => {
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const long = distanceBetween(from, to);
     if (long < 0.05) return;
 
     const at = (along: number): Vec2 => [lerp(from[0], to[0], along / long), lerp(from[1], to[1], along / long)];
@@ -410,9 +412,9 @@ export const raiseColonnade = (
     );
     for (let bay = 0; bay + 1 < pairs.length; bay += 2) {
         const [a, b] = [pairs[bay].pair[0], pairs[bay + 1].pair[0]];
-        if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 2) continue;
+        if (distanceBetween(b, a) < 2) continue;
 
-        const at = inland([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 1.15);
+        const at = inland(midpoint(a, b), 1.15);
         if (isWay(at) || !context.placement.claim(rectAround(at, 0.8))) continue;
 
         const pose = { yaw: headingOut(context, at) };

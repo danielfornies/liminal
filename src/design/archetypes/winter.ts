@@ -22,8 +22,11 @@ import {
     frozenThings,
 } from '../../construction/props/winterProps';
 import { addForestTent, addReeds } from '../../construction/props/woodlandProps';
+import { polar, yawTo } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { leaveLoneLight } from './loneLights';
@@ -31,6 +34,7 @@ import { layRound, standCabin } from './openCabins';
 import { anySpot, freeSpot, layWindthrow, plantAt, scatterTrees } from './openLand';
 import {
     anyWay,
+    anywhere,
     askew,
     axisFrame,
     besideTrail,
@@ -107,7 +111,7 @@ export const bootPrints = (context: ChunkContext, trail: Trail | undefined): voi
             if (!at) continue;
 
             const [ahead, here] = [trail.points[index + 1], trail.points[index]];
-            const yaw = Math.atan2(ahead[0] - here[0], ahead[1] - here[1]);
+            const yaw = yawTo(here, ahead);
             const ground = context.groundHeight(at);
             for (const [along, radii] of [
                 [0.06, [0.052, 0.012, 0.085]],
@@ -127,9 +131,9 @@ export const bootPrints = (context: ChunkContext, trail: Trail | undefined): voi
 
 /** Drifts the wind left lying, all running out the same way. */
 export const drifts = (context: ChunkContext, count: number): void => {
-    const { random, size, placement } = context;
+    const { random, placement } = context;
     for (let drift = 0; drift < count; drift++) {
-        const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
+        const position = anywhere(context, 2.5);
         const width = random.range(1.1, 2.2);
         if (placement.isFree(rectAround(position, width * 0.7)))
             addSnowdrift(context, position, {
@@ -146,10 +150,10 @@ const crowsRound = (context: ChunkContext, center: Vec2, count: number, reach: V
     const { random, size } = context;
     for (let crow = 0; crow < count; crow++) {
         const [angle, out] = [random.range(0, Math.PI * 2), random.range(reach[0], reach[1])];
-        const position: Vec2 = [center[0] + Math.cos(angle) * out, center[1] + Math.sin(angle) * out];
+        const position = polar(center, angle, out);
         if (Math.min(...position, size - position[0], size - position[1]) < 0.4) continue;
 
-        const yaw = Math.atan2(center[0] - position[0], center[1] - position[1]) + random.range(-0.5, 0.5);
+        const yaw = yawTo(position, center) + random.range(-0.5, 0.5);
         addCrow(context, { position, turns: 0, pose: { yaw } }, random.chance(0.35) ? 'pecking' : 'perched');
     }
 };
@@ -333,8 +337,8 @@ const burntHomestead: Archetype = {
     label: 'Burnt homestead',
     weight: 1.1,
     build: (context) => {
-        const { random, size, placement } = context;
-        const centre: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+        const { random, placement } = context;
+        const centre = nearMiddle(context, 0.6);
         const placed = { position: centre, turns: randomTurns(random) };
         const footprint = footprintOf(placed, cabinSize);
         context.flatten(expandRect(footprint, 1));
@@ -353,8 +357,8 @@ const frozenLake: Archetype = {
     label: 'Frozen lake',
     weight: 1.9,
     build: (context) => {
-        const { random, size, placement } = context;
-        const centre: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
+        const { random, placement } = context;
+        const centre = nearMiddle(context, 0.5);
         const radii: Vec2 = [random.range(6, 7.1), random.range(6, 7.1)];
         context.flatten(rectAround(centre, radii[0] - 0.4, radii[1] - 0.4));
         layTrails(context, centre, 0.8);
@@ -400,7 +404,7 @@ const frozenLake: Archetype = {
                     context.addLight([x + 0.7, -1.4, z + 0.7], {
                         color: 0x7fd0ff,
                         candela: 5,
-                        behavior: { kind: 'steady' },
+                        behavior: steadyLight,
                     });
                 }
             });
@@ -441,7 +445,7 @@ const loggingCamp: Archetype = {
         for (let deck = random.integer(1, 3); deck > 0; deck--) {
             const length = random.range(3.4, 5);
             const turned = random.chance(0.5);
-            const position: Vec2 = [random.range(3.4, size - 3.4), random.range(3.4, size - 3.4)];
+            const position = anywhere(context, 3.4);
             const footprint = turned
                 ? rectAround(position, 1.4, length / 2 + 0.3)
                 : rectAround(position, length / 2 + 0.3, 1.4);
@@ -525,17 +529,17 @@ const snowCrowd: Archetype = {
     label: 'Snow people',
     weight: 0.9,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const hub = nearMiddle(context, 2);
         layTrails(context, hub, 0.95);
         context.placement.reserve(rectAround(hub, 1.7));
         const pose = random.pick(['standing', 'standing', 'mourning', 'coveringEyes', 'reaching'] as const);
         let standing = 0;
         for (let attempt = 0; attempt < 120 && standing < 7; attempt++) {
-            const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+            const position = anywhere(context, 1);
             if (!context.placement.claim(rectAround(position, 0.6), { borderMargin: 0.4 })) continue;
 
-            const yaw = Math.atan2(hub[0] - position[0], hub[1] - position[1]) + random.range(-0.12, 0.12);
+            const yaw = yawTo(position, hub) + random.range(-0.12, 0.12);
             addSnowPerson(context, { position, turns: 0, pose: { yaw, scale: random.range(0.86, 1.05) } }, pose);
             standing++;
         }
@@ -670,11 +674,7 @@ const hotSpring: Archetype = {
             const [x, z] = outline[index];
             const radius = random.range(0.16, 0.42);
             const out = 1 + (radius * 0.7) / radii[0];
-            addFrostBoulder(
-                context,
-                [centre[0] + (x - centre[0]) * out, centre[1] + (z - centre[1]) * out],
-                Math.min(radius, 0.34),
-            );
+            addFrostBoulder(context, [lerp(centre[0], x, out), lerp(centre[1], z, out)], Math.min(radius, 0.34));
         }
         context.addLight([centre[0], -0.35, centre[1]], {
             color: 0x58c8c0,

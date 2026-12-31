@@ -1,10 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
-import { cross, plus, unit } from '../../shared/vectors';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import { cross, plus, times, unit } from '../../shared/vectors';
+import type { Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { blossomTrees, drawPaths, flowerBeds, layPaths } from './heavenFields';
+import { anywhere, nearMiddle } from './recipes';
 
 /** What the kites are sewn from: a cloth for one half and a cloth for the other, and the bows on the tail. */
 const cloths: readonly (readonly [MaterialKey, MaterialKey])[] = [
@@ -37,8 +39,7 @@ const kite = (
         [other, [tail, left, heart]],
         [one, [tail, right, heart]],
     ] as const)
-        for (const way of [1, -1])
-            mesh.triangle(cloth, [corners[0], corners[1], corners[2]], [face[0] * way, face[1] * way, face[2] * way]);
+        for (const way of [1, -1]) mesh.triangle(cloth, [corners[0], corners[1], corners[2]], times(face, way));
     mesh.tube('oakBeam', head, tail, 0.012, 4);
     mesh.tube('oakBeam', left, right, 0.012, 4);
     let from = tail;
@@ -53,7 +54,7 @@ const kite = (
                     mesh.triangle(
                         joint % 4 ? one : other,
                         [to, bow(way * 0.15, 0.07), bow(way * 0.15, -0.07)],
-                        [face[0] * facing, face[1] * facing, face[2] * facing],
+                        times(face, facing),
                     );
             }
         from = to;
@@ -66,9 +67,9 @@ const string = ({ mesh }: ChunkContext, hand: Vec3, at: Vec3): void => {
     const along = (step: number): Vec3 => {
         const share = step / steps;
         return [
-            hand[0] + (at[0] - hand[0]) * share,
-            hand[1] + (at[1] - hand[1]) * share - Math.sin(share * Math.PI) * 0.09 * (at[1] - hand[1]),
-            hand[2] + (at[2] - hand[2]) * share,
+            lerp(hand[0], at[0], share),
+            lerp(hand[1], at[1], share) - Math.sin(share * Math.PI) * 0.09 * (at[1] - hand[1]),
+            lerp(hand[2], at[2], share),
         ];
     };
     for (let step = 0; step < steps; step++) mesh.tube('plasticWhite', along(step), along(step + 1), 0.007, 3);
@@ -85,22 +86,22 @@ const kiteMeadow: Archetype = {
     label: 'Kites with nobody',
     weight: 0.07,
     build: (context) => {
-        const { random, size, placement, mesh } = context;
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const { random, placement, mesh } = context;
+        const hub = nearMiddle(context, 1.5);
         const paths = layPaths(context, hub);
         drawPaths(context, paths, hub);
         // One wind over the whole meadow, whichever of its rooms you are in.
         const wind: Vec3 = [Math.cos(0.7), 0, Math.sin(0.7)];
         mesh.withoutRefinement(() => {
             for (let flown = 0, attempt = 0; attempt < 90 && flown < 13; attempt++) {
-                const spot: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+                const spot = anywhere(context, 1);
                 if (!placement.claim(rectAround(spot, 0.35), { borderMargin: 0.2 })) continue;
 
                 // Now and then a small one is held right beside a big one.
                 const child = random.chance(0.4);
                 const hand: Vec3 = [spot[0], context.groundHeight(spot) + (child ? 0.78 : 1.22), spot[1]];
                 const up = child ? random.range(5, 9) : random.range(8, 21);
-                const at: Vec3 = plus([hand[0], hand[1] + up, hand[2]], wind, up * random.range(0.45, 0.7));
+                const at = plus([hand[0], hand[1] + up, hand[2]], wind, up * random.range(0.45, 0.7));
                 const palette = random.pick(cloths);
                 const half = child ? 0.5 : random.range(0.7, 1.05);
                 mesh.driven(

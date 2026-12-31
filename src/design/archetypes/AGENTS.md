@@ -84,7 +84,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 
 - **Forest paths** (`forest.ts`, family `land`): a dark wood whose canopy shuts out the sky, with marked
   trails. The ground rolls under it, and
-  crags stand where other places have walls (`construction/AGENTS.md` § Crags). `relief` says how much the ground
+  crags stand where other places have walls (`construction/elements/AGENTS.md` § Crags). `relief` says how much the ground
   of a room rolls; a room that shapes its ground and raises its rock itself sets `relief: 'own'`.
   - **One stretch of the wood grows one thing on its floor** (`woodFloors`): ferns, trunks a storm laid all one way,
     mossy stones, toadstools or nothing. Its waymarks are one colour, and where it has lanterns, each place along it has
@@ -101,7 +101,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a piano by candlelight. `loneLights.ts` holds the scenes, and clearings and tors take them too. A new one is
     an entry there, within 1.9 m of its middle.
   - `sunThrough` leaves a gap in the crowns, where the sun stands in beams whenever the cloud parts
-    (`rendering/AGENTS.md` § Weather).
+    (`rendering/weather/AGENTS.md`).
   - A cabin among the trees (`woodCabin` in `openCabins.ts`, below).
 - **Barren winter** (`winter.ts`, `winterWilds.ts`, family `frozen`, a pocket of the `land` and the `depths`): snow
   over rock that was never level, in a dusk that never ends. Dead trees and birches stand bare, spruces carry snow,
@@ -130,7 +130,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     They fold away from whoever leaves the lanes and wades in (`givesWay`), and close again behind them.
   - Its end (`wolfTunnel.ts`): a bank of earth and roots from side to side, higher than anyone can climb, over a tunnel
     to be crawled through that bends before any light comes down it, and skulls trodden into the ground before its mouth. Its weight is 0,
-    since a world holds it once and lays it itself (`../AGENTS.md` § The wolf in the tunnel). Its floor is level as far in as the wolf
+    since a world holds it once and lays it itself (`world/AGENTS.md` § The wolf in the tunnel). Its floor is level as far in as the wolf
     lies, and from there runs up or down to where the land lies on the far side. `ChunkContext.lair` says where everything in it is.
   - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
     `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
@@ -195,7 +195,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     roots that snake over the ground.
   - A yard is given over to one kind of waste (`props/wasteProps.ts`): slag, burst drums or cut plate. Never mix them.
   - `layWreck` lays a wrecked machine in half the halls and most yards. A whole one may get up
-    (`design/AGENTS.md` § The beasts that hunt).
+    (`world/AGENTS.md` § The beasts that hunt).
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
   - a slot canyon fifty times as deep as it is wide, its walls leaning together overhead: over a whole stretch it is a
     squeeze, a corridor or broad enough for the sun to lie on the sand (`slotBreadths`);
@@ -542,7 +542,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   honeycombed with dark cells for its first storeys. Above them colossal ribs stand out of the wall, and
   between the ribs it is laid in bands up into the haze: rows of slit windows many of them lit, deep ledges
   underlit by seams of cold light, and runs of greebled plant and ducts (`cellWalls`, `highCells` in
-  `megastructureParts.ts`). Its parapets, stairs and pylons carry the same seams (`construction/AGENTS.md`
+  `megastructureParts.ts`). Its parapets, stairs and pylons carry the same seams (`construction/elements/AGENTS.md`
   § Each place builds in its own idiom).
   - Its faces are dressed as buildings someone might live in (`megastructureFacades.ts`, `dressFace`): bays of
     translucent glass with a light somewhere behind them, balconies, outer stairs, risers, and ledges of masts,
@@ -1229,7 +1229,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Home | `bedroom.ts`, `homeHallway.ts`, `house.ts`, `houseGarden.ts` | the bedroom, the hallway that leads out of it and home to the exit, and the house, by night and by day; the layout alone lays them (`design/AGENTS.md` § The hallway of home) |
 | Offices | `officeFloors.ts`, `officeHalls.ts`, with `officeKit.ts` for what the floors share | a dozen floors each of one thing (below); a boardroom and a reception, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); a call centre, cubicles (a column in the aisle every 7.2 m, in the open office every 14.4 m), a cubicle maze, a server room of glazed cold aisles |
 | Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
-| Hotel | `hotelWays.ts`, `hotelFloors.ts`, `hotel.ts` (the lobby stands 5 to 7 m tall under a beamed ceiling, its side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby, a telephone room, a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
+| Hotel | `hotelWays.ts`, `hotelFloors.ts`, `hotel.ts` (the lobby stands 5 to 7 m tall under a beamed ceiling, its side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby, a telephone room, a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `world/AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts`, `palaceCandelabras.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, a dozen halls each of one thing and four each of one great candelabra (below) |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |

@@ -4,10 +4,11 @@ import { addMausoleum } from '../../construction/props/graveProps';
 import { drawMourner, type MournerPose } from '../../construction/props/mourners';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { deadTrees, layRow, plantYews } from './cemeteryKit';
-import { type AxisFrame, axisFrameTowards, layTrails } from './recipes';
+import { type AxisFrame, axisFrameTowards, layTrails, nearMiddle } from './recipes';
 
 /** How tall the mourners stand against the living, and how far either side of the way their two files are. */
 const [stature, file] = [1.45, 1.75];
@@ -26,11 +27,8 @@ const addMourner = (context: ChunkContext, placement: PropPlacement, pose: Mourn
 
         mesh.cylinder('metalDark', [0, 0.8], 0.09, [0, 0.03], { segments: 6 });
         mesh.cylinder('metalDark', [0, 0.8], 0.09, [0.25, 0.32], { segments: 6, topRadius: 0.02 });
-        addGlow(
-            context,
-            'lanternGlow',
-            { behavior: { kind: 'flicker' }, lightPosition: [0, 0.6, 1], candela: 5 },
-            (slot) => mesh.cylinder(slot, [0, 0.8], 0.06, [0.03, 0.25], { segments: 6 }),
+        addGlow(context, 'lanternGlow', { behavior: flickeringLight, lightPosition: [0, 0.6, 1], candela: 5 }, (slot) =>
+            mesh.cylinder(slot, [0, 0.8], 0.06, [0.03, 0.25], { segments: 6 }),
         );
     });
 
@@ -55,7 +53,7 @@ const veiledProcession: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { random, size, placement } = context;
-        const hub: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
+        const hub = nearMiddle(context, 0.5);
         layTrails(context, hub, 0.75);
         placement.reserve(rectAround(hub, 1));
         const across = size / 2;

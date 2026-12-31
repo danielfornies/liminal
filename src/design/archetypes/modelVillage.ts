@@ -3,12 +3,13 @@ import { distanceToPath } from '../../construction/elements/caveHollow';
 import { addPaling } from '../../construction/props/backGardenProps';
 import { drawModelHouse, type ModelHouse } from '../../construction/props/modelHouse';
 import { addLotChair } from '../../construction/props/outdoorProps';
+import { directionTo, distanceBetween, polar } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { gatesOf, waysTo } from './countryKit';
-import { anyWay, axisFrame, preferredAxis } from './recipes';
+import { anyWay, axisFrame, nearMiddle, preferredAxis } from './recipes';
 
 /** How far apart the plots of the village lie, and how far from the middle of a way its houses keep. */
 const [plot, verge] = [1.32, 1.05];
@@ -49,10 +50,10 @@ const drawChurch = ({ mesh }: ChunkContext): void => {
 const lightWay = ({ mesh }: ChunkContext, way: readonly Vec2[]): void => {
     for (let index = 0; index + 1 < way.length; index++) {
         const [from, to] = [way[index], way[index + 1]];
-        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const length = distanceBetween(from, to);
         if (length < 0.1) continue;
 
-        const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+        const [ux, uz] = directionTo(from, to);
         for (let at = 0.5; at < length; at += 1.25) {
             const [x, z] = [from[0] + ux * at - uz * 0.72, from[1] + uz * at + ux * 0.72];
             mesh.tube('doorFrame', [x, 0, z], [x, 0.42, z], 0.009, 4);
@@ -73,18 +74,15 @@ const modelVillage: Archetype = {
     build: (context) => {
         const { random, size, mesh, placement } = context;
         context.flatten({ x0: 0.8, z0: 0.8, x1: size - 0.8, z1: size - 0.8 });
-        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const hub = nearMiddle(context, 1);
         const ways = waysTo(context, hub, 2.2);
         const clearOf = (at: Vec2) =>
-            Math.min(
-                Math.hypot(at[0] - hub[0], at[1] - hub[1]) - 0.9,
-                ...ways.map((way) => distanceToPath(way, ...at)),
-            );
+            Math.min(distanceBetween(hub, at) - 0.9, ...ways.map((way) => distanceToPath(way, ...at)));
         const frame = axisFrame(preferredAxis(context));
         const church = [0, 1, 2, 3, 4, 5, 6, 7]
             .map((step): Vec2 => {
                 const angle = (step / 8) * Math.PI * 2;
-                return [hub[0] + Math.cos(angle) * 2.9, hub[1] + Math.sin(angle) * 2.9];
+                return polar(hub, angle, 2.9);
             })
             .sort((a, b) => clearOf(b) - clearOf(a))[0];
         if (placement.claim(rectAround(church, 1), { borderMargin: 0.3 }))

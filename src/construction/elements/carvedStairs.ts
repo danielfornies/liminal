@@ -1,6 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, polar } from '../../shared/geometry';
+import { clamp, middleOfSpan, spanOf } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectCenter, rectCorners, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -19,7 +20,7 @@ import {
 } from './carvedCourse';
 import { airOverFlight, airOverFloor, boxOfRock, hewRock, prismOfRock, slabOfRock } from './hewn';
 import { cornerSide, type LevelStyle, type RaisedOpening, raisedOpenings, towerGround, wallFrame } from './levels';
-import { addSlab, orientedRect, polar } from './organic';
+import { addSlab, orientedRect } from './organic';
 import { addFlight, flightLength, type StairFinish } from './stairs';
 
 /**
@@ -370,7 +371,7 @@ const overPortals = (rect: Rect, portals: readonly Standing[]): Standing[] =>
 const groundOf = (cut: Cut, piece: CoursePiece): Rect => {
     const depth = cut.width + cut.cheek;
     const frame = wallFrame(piece.side);
-    if (piece.kind !== 'corner') return frame.rect(span(...piece.along), [0, depth]);
+    if (piece.kind !== 'corner') return frame.rect(spanOf(...piece.along), [0, depth]);
 
     const edge = worldConfig.wallHalfThickness;
     const { size } = cut.context;
@@ -405,7 +406,7 @@ const runsOf = (piece: CoursePiece & { kind: 'flight' }, portals: readonly Porta
     const [head, foot] = piece.along;
     const runs: { from: number; to: number; base: number }[] = [];
     for (let step = 0; step < piece.steps; step++) {
-        const [low, high] = span(
+        const [low, high] = spanOf(
             foot + ((head - foot) * step) / piece.steps,
             foot + ((head - foot) * (step + 1)) / piece.steps,
         );
@@ -494,7 +495,7 @@ const addCourseFlight = (
 const addCourseLevel = (cut: Cut, piece: CoursePiece & { kind: 'level' }, portals: readonly Standing[]): void => {
     const { context, width, cheek, mass, cap, hewn } = cut;
     const frame = wallFrame(piece.side);
-    const along = span(...piece.along);
+    const along = spanOf(...piece.along);
     for (const { rect, base } of overPortals(frame.rect(along, [0, width]), portals))
         addBlock(context, rectCorners(rect), piece.height, { mass, cap, walkable: true, hewn, base });
     for (const { rect, base } of overPortals(frame.rect(along, [width, width + cheek]), portals))
@@ -529,9 +530,9 @@ const windingRound = (cut: Cut, course: Course): Climb => {
             base,
         }),
     );
-    const ground = [own.rect(span(head, far), [0, depth]), ...course.pieces.map((piece) => groundOf(cut, piece))];
+    const ground = [own.rect(spanOf(head, far), [0, depth]), ...course.pieces.map((piece) => groundOf(cut, piece))];
     const foot = course.foot;
-    const wayOn = span(foot.along, foot.along + foot.toward * apron);
+    const wayOn = spanOf(foot.along, foot.along + foot.toward * apron);
     return {
         rects: ground.flatMap((rect) =>
             overPortals(rect, passages).flatMap((each) => (each.base === 0 ? [each.rect] : [])),
@@ -590,10 +591,10 @@ const doubledAlongWall = (cut: Cut, end: 0 | 1): Climb => {
     const back = short >= 0 && short < cheek + 0.8 ? wall : turn + away * (width + cheek);
     const outer = width * 2 + cheek * 2;
     const rects = [
-        frame.rect(span(back, far), [0, width + cheek]),
-        frame.rect(span(back, head), [width + cheek, outer]),
+        frame.rect(spanOf(back, far), [0, width + cheek]),
+        frame.rect(spanOf(back, head), [width + cheek, outer]),
     ];
-    const way = frame.rect(span(head, head - away * apron), [width + cheek, outer + roomward]);
+    const way = frame.rect(spanOf(head, head - away * apron), [width + cheek, outer + roomward]);
     return {
         rects,
         way,
@@ -602,9 +603,6 @@ const doubledAlongWall = (cut: Cut, end: 0 | 1): Climb => {
         build: () => buildDoubled(cut, { away, head, far, turn, back }),
     };
 };
-
-/** The ends of `a` and `b`, lowest first. */
-const span = (a: number, b: number): Vec2 => [Math.min(a, b), Math.max(a, b)];
 
 /**
  * The flights, half landing, spine and cheek of {@link doubledAlongWall}, along the opening's wall: the
@@ -622,9 +620,9 @@ const buildDoubled = (
     const wallBehind = atWall(context, back);
     const turnEnd = wallBehind ? back : back - away * cheek;
     addLaneFlight(cut, frame.point(head, width + cheek + width / 2), alongHeading(frame, away), [0, level / 2]);
-    addBlock(context, frame.outline(span(turn, turnEnd), [0, lanes]), level / 2, { ...cut, walkable: true });
+    addBlock(context, frame.outline(spanOf(turn, turnEnd), [0, lanes]), level / 2, { ...cut, walkable: true });
     if (!wallBehind) {
-        const end = frame.outline(span(turnEnd, back), [0, lanes]);
+        const end = frame.outline(spanOf(turnEnd, back), [0, lanes]);
         addBlock(context, end, level / 2 + parapetHeight, { ...cut, cap: cut.mass, walkable: false });
     }
     addLaneFlight(cut, frame.point(turn, width / 2), alongHeading(frame, -away), [level / 2, level]);
@@ -658,7 +656,7 @@ const bridgeAcross = (cut: Cut): Climb[] => {
     if (level - bridgeThickness < worldConfig.bodyHeight + 0.6) return [];
 
     const frame = wallFrame(opening.side);
-    const middle = (opening.span[0] + opening.span[1]) / 2;
+    const middle = middleOfSpan(opening.span);
     const half = width / 2 + cheek;
     if (middle - half < cut.bounds[0] || middle + half > cut.bounds[1]) return [];
 
@@ -737,7 +735,7 @@ const cutFor = (
 ): Cut => {
     const { side, level, span } = opening;
     const width = style.stair.width;
-    const cheek = Math.min(0.9, Math.max(0.35, style.depth - width));
+    const cheek = clamp(style.depth - width, 0.35, 0.9);
     // Keep clear of the corners where another raised opening's landing runs along the wall beside this one.
     const margin = (atStart: boolean) =>
         raisedSides.has(cornerSide(side, atStart))

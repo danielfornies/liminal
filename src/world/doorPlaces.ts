@@ -7,7 +7,7 @@ import type { Standing } from '../types/statue';
 import { headroom, isAbroad, type StatueWorld } from './statuePlaces';
 
 /** Where the hand of `atDoorRight` is, to its right and ahead of its feet, in metres as the statue stands. */
-export const doorHandAt = { aside: 0.5, ahead: 0.5 } as const;
+const doorHandAt = { aside: 0.5, ahead: 0.5 } as const;
 /** How far in from the free edge of a leaf its handle is, and how far it stands off the leaf's face. */
 const handleIn = 0.09;
 const handleOut = 0.055;

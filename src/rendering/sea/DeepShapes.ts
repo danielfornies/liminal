@@ -56,7 +56,7 @@ import { humpbackGeometry, spermWhaleGeometry } from './whales';
  * - It `stays` so many seconds before it makes off, and the water is left empty while the next `waits`.
  * - `depth` is the least water one swims in, and `swims` how far down in it, as shares of the depth there.
  */
-export const deepConfig = {
+const deepConfig = {
     sharks: {
         count: 2,
         length: [3.6, 6.5],

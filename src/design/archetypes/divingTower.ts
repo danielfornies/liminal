@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
+import { yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -78,7 +79,7 @@ const divingWell: Archetype = {
         const foot = frame.point(middle - 4.4, middle);
         const water = frame.point(middle, middle);
         context.placement.reserve(rectAround(foot, 0.9));
-        context.mesh.withoutRefinement(() => tower(context, foot, Math.atan2(water[0] - foot[0], water[1] - foot[1])));
+        context.mesh.withoutRefinement(() => tower(context, foot, yawTo(foot, water)));
         addSkylight(context, rectAround([middle, middle], 3), { mullionSpacing: 1.5 });
         // Light all the way up the well, so that its height can be read.
         for (const [level, candela] of [

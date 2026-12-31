@@ -1,16 +1,17 @@
 import { Matrix4, PlaneGeometry } from 'three';
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addGlow } from '../../construction/elements/lighting';
-import { polar } from '../../construction/elements/organic';
 import { addCandelabra } from '../../construction/props/catacombProps';
 import { drawMoltenFigure, type FigurePose } from '../../construction/props/figures';
 import { valueNoise } from '../../construction/sculpt/sdf';
+import { polar } from '../../shared/geometry';
 import { smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { candleBurns, edgeWallPoints, hangLedges } from './catacombKit';
-import { layTrails, randomTurns } from './recipes';
+import { layTrails, nearMiddle, randomTurns } from './recipes';
 
 /** The hill: how high it stands, how far it reaches, and how tall the steps are that the wax set in, in metres. */
 const hill = { high: 3.9, reach: 3.3, step: 0.52 } as const;
@@ -69,7 +70,7 @@ const standCandles = (context: ChunkContext, seed: number): void => {
         mesh.cylinder('candleWax', foot, 0.022, [bottom - 0.03, bottom + tall], { segments: 5, topRadius: 0.018 });
         if (random.chance(0.88)) flames.push([foot[0], bottom + tall, foot[1]]);
     }
-    addGlow(context, 'nakedFlame', { behavior: { kind: 'fire' } }, (slot) => {
+    addGlow(context, 'nakedFlame', { behavior: fireLight }, (slot) => {
         for (const foot of flames) mesh.flame(slot, foot, random.range(0.09, 0.13), 8);
     });
 };
@@ -113,7 +114,7 @@ const waxHill: Archetype = {
     build: (context) => {
         const { random, size, placement } = context;
         context.raiseCeiling(6.6);
-        const hub: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+        const hub = nearMiddle(context, 0.6);
         layTrails(context, hub, 1);
         placement.reserve(rectAround(hub, hill.reach + 1));
         const seed = random.integer(0, 2 ** 30);
@@ -126,7 +127,7 @@ const waxHill: Archetype = {
             // The whole hill shines through three lights standing off it, so each side of it is lit from its own flames.
             for (let light = 0; light < 3; light++) {
                 const [x, z] = polar([0, 0], start + (light * Math.PI * 2) / 3, 4.2);
-                context.addLight([x, 3.4, z], { color: 0xffa24a, candela: 8, behavior: { kind: 'fire' } });
+                context.addLight([x, 3.4, z], { color: 0xffa24a, candela: 8, behavior: fireLight });
             }
         });
         for (const corner of random

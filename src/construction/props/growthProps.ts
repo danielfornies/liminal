@@ -2,6 +2,7 @@ import { turnRound } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { plus } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { dangling } from '../elements/cables';
 import { addFire } from '../elements/plumes';
@@ -182,7 +183,7 @@ export const addMainsArch = (context: ChunkContext, placement: PropPlacement, ga
             context,
             [burst[0] + 0.08, burst[1] + 0.7, 0.06],
             { mouth: 0.3, opens: 1.6, height: 2.6, lean: [0.5, 0.3] },
-            { behavior: { kind: 'fire' }, candela: 60 },
+            { behavior: fireLight, candela: 60 },
         );
     });
     return anchors;

@@ -1,6 +1,8 @@
 import { Matrix4, Vector3 } from 'three';
 import { swingToward } from '../../shared/doorMath';
+import { groundDistance } from '../../shared/geometry';
 import { inverseSmoothFraction } from '../../shared/math';
+import { plus } from '../../shared/vectors';
 import type { Door, DoorHandle, DoorMotion } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -124,8 +126,8 @@ const doorIn = (
         .invert();
 
     const [hinge, latch] = [mesh.toChunk(from), mesh.toChunk(to)];
-    const ahead = mesh.toChunk([from[0] + out[0], from[1] + out[1], from[2] + out[2]]);
-    const width = Math.hypot(latch[0] - hinge[0], latch[2] - hinge[2]);
+    const ahead = mesh.toChunk(plus(from, out));
+    const width = groundDistance(hinge, latch);
     const closed: Vec2 = [(latch[0] - hinge[0]) / width, (latch[2] - hinge[2]) / width];
     const normal: Vec2 = [ahead[0] - hinge[0], ahead[2] - hinge[2]];
     const center: Vec2 = [(hinge[0] + latch[0]) / 2, (hinge[2] + latch[2]) / 2];

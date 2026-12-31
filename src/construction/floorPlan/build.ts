@@ -1,7 +1,9 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, onAxis } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { rectCenter, rectOf } from '../../shared/rect';
+import { rectCenter, rectEncloses, rectOf, rectSpan } from '../../shared/rect';
 import type { DoorStyle } from '../../types/doors';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -189,7 +191,7 @@ const addLeaf = (
     const tipAcross = face + acrossDirection * width;
     const height = door.height - 0.015;
     const centre = wallPoint(axis, (hinge + tipAlong) / 2, height / 2 + 0.008, (face + tipAcross) / 2);
-    const [dx, dz] = axis === 'x' ? [alongDirection, acrossDirection] : [acrossDirection, alongDirection];
+    const [dx, dz] = onAxis(axis, alongDirection, acrossDirection);
     context.mesh.orientedBox(material, centre, [width, height, leafThickness], [0, Math.atan2(-dz, dx), 0]);
     const handle = wallPoint(
         axis,
@@ -241,7 +243,7 @@ const depthBeyond = (plan: FloorPlan, door: PlanDoor, into: 1 | -1, reach: numbe
         const [x, , z] = wallPoint(axis, along, 0, at + into * depth);
         return plan.grid.spaceAt([x, z]);
     };
-    const lines = [span[0] + 0.05, (span[0] + span[1]) / 2, span[1] - 0.05];
+    const lines = [span[0] + 0.05, middleOfSpan(span), span[1] - 0.05];
     const space = spaceAt(lines[1], 0.1);
     for (let depth = 0.1; depth < reach; depth += 0.1)
         if (lines.some((along) => spaceAt(along, depth) !== space)) return depth;
@@ -373,7 +375,7 @@ const addFireScreens = (context: ChunkContext, plan: FloorPlan, spacing: number,
 /** Whether cell `(i, j)` lies in one of the plan's halls. */
 const inHall = (plan: FloorPlan, i: number, j: number): boolean => {
     const [x, z] = [(i + 0.5) * planCell, (j + 0.5) * planCell];
-    return plan.halls.some((hall) => x > hall.x0 && x < hall.x1 && z > hall.z0 && z < hall.z1);
+    return plan.halls.some((hall) => rectEncloses(hall, [x, z]));
 };
 
 /** Keeps furniture and oddities out of the corridors (not the halls), the doorways and the rooms nobody enters. */
@@ -421,7 +423,7 @@ export const buildFloorPlan = (context: ChunkContext, plan: FloorPlan, options: 
 export const corridorLightPoints = (plan: FloorPlan, spacing: number, reach = 0): { point: Vec2; axis: Axis }[] => {
     const points: { point: Vec2; axis: Axis }[] = [];
     for (const { rect, axis } of plan.corridors) {
-        const [a0, a1] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+        const [a0, a1] = rectSpan(rect, axis);
         const across = axis === 'x' ? (rect.z0 + rect.z1) / 2 : (rect.x0 + rect.x1) / 2;
         // A fixture keeps clear of the walls at the corridor's ends; a stub too short to hold one gets none.
         const [first, last] = [a0 + worldConfig.wallHalfThickness + reach, a1 - worldConfig.wallHalfThickness - reach];
@@ -429,12 +431,9 @@ export const corridorLightPoints = (plan: FloorPlan, spacing: number, reach = 0)
         const count = Math.max(1, Math.round((a1 - a0) / spacing));
         for (let k = 0; k < count; k++) {
             const along = Math.min(last, Math.max(first, a0 + ((k + 0.5) * (a1 - a0)) / count));
-            const point: Vec2 = axis === 'x' ? [along, across] : [across, along];
+            const point = onAxis(axis, along, across);
             if (plan.grid.spaceAt(point) !== spaces.corridor) continue;
-            if (
-                points.some((other) => Math.hypot(other.point[0] - point[0], other.point[1] - point[1]) < spacing * 0.6)
-            )
-                continue;
+            if (points.some((other) => distanceBetween(point, other.point) < spacing * 0.6)) continue;
             points.push({ point, axis });
         }
     }

@@ -32,6 +32,7 @@ import type { Node, TextureNode } from 'three/webgpu';
 import { openAt } from '../materials/nodes/air';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { compass } from '../shared/geometry';
 import type { CloudNoise } from './CloudNoise';
 import { halfView, startOfMarch, veilAt } from './halfView';
 import { LandBelow } from './landBelow';
@@ -58,7 +59,7 @@ import { lightningColor } from './weather/weatherAir';
  * - It is marched out to `reach`, and drifts `windMeters` for each unit the sky's clouds drift
  *   (`u_cloudDrift`), reshaping `churn` times as fast as they do.
  */
-export const cloudSeaConfig = {
+const cloudSeaConfig = {
     base: { edge: 6, within: -30 },
     swell: 16,
     depth: [13, 66],
@@ -272,12 +273,7 @@ export class CloudSea {
     ): Node<'float'> {
         const { reach } = cloudSeaConfig;
         const beside = float(reach).toVar();
-        for (const [x, y] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-        ]) {
+        for (const [x, y] of compass) {
             const { distance } = ray(uv().add(vec2(x, y).div(screenSize)));
             beside.assign(min(beside, select(distance.greaterThan(0), distance, reach)));
         }

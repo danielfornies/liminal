@@ -1,6 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import { flickeringLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { stud } from '../elements/fixings';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
@@ -103,8 +105,8 @@ export const addStreetLamp = (context: ChunkContext, placement: PropPlacement, o
             for (const angle of [0, 1, 2, 3, 4, 5].map((spoke) => (spoke * Math.PI) / 3))
                 mesh.tube(
                     'metalDark',
-                    [Math.cos(angle) * 0.1, height + 0.02, Math.sin(angle) * 0.1],
-                    [Math.cos(angle) * 0.2, height + 0.2, Math.sin(angle) * 0.2],
+                    onCircle(angle, 0.1, height + 0.02),
+                    onCircle(angle, 0.2, height + 0.2),
                     0.008,
                     4,
                 );
@@ -380,7 +382,7 @@ export const addVendingMachine = (
         mesh.roundedBox(body, [-0.45, 0.04, -0.4], [0.45, 1.85, 0.3], 0.03);
         mesh.box('metalDark', [-0.42, 0, -0.37], [0.42, 0.04, 0.27], ['bottom']);
         if (random.chance(0.8)) {
-            const behavior: LightBehavior = random.chance(0.2) ? { kind: 'flicker' } : { kind: 'buzz' };
+            const behavior: LightBehavior = random.chance(0.2) ? flickeringLight : { kind: 'buzz' };
             addGlow(context, 'neonWhite', { behavior, lightPosition: [0, 1.2, 0.8], candela: 3 }, (slot) =>
                 mesh.box(slot, [-0.34, 0.75, 0.3], [0.2, 1.7, 0.305], ['n']),
             );
@@ -515,7 +517,7 @@ export const addArcadeCabinet = (
         addGlow(context, 'neonRed', {}, (slot) => {
             for (const x of [-0.06, 0.06]) mesh.box(slot, [x - 0.02, 0.5, 0.515], [x + 0.02, 0.56, 0.52], ['n']);
         });
-        const behavior: LightBehavior = isOn ? { kind: 'buzz' } : { kind: 'flicker' };
+        const behavior: LightBehavior = isOn ? { kind: 'buzz' } : flickeringLight;
         // A marquee may have lost its far end, leaving a stub of dead plastic hanging off the box.
         const broken = random.chance(0.15);
         const marqueeWidth = broken ? random.range(0.3, 0.45) : 0.62;
@@ -1082,7 +1084,7 @@ const drawParasol = (mesh: ChunkContext['mesh'], random: ChunkContext['random'])
     mesh.sphere('chrome', [0, 2.32, 0], 0.02, 5);
     for (let rib = 0; rib < 8; rib++) {
         const angle = (rib / 8) * Math.PI * 2;
-        mesh.tube('metalDark', [0, 2.3, 0], [Math.cos(angle) * 1.02, 1.97, Math.sin(angle) * 1.02], 0.006, 3);
+        mesh.tube('metalDark', [0, 2.3, 0], onCircle(angle, 1.02, 1.97), 0.006, 3);
     }
     const canvas = random.pick(['plasticRed', 'plasticYellow', 'fabric', 'plasticWhite'] as const);
     mesh.lathe(

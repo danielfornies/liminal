@@ -7,8 +7,10 @@ import { addYew } from '../../construction/props/graveProps';
 import { addOfficeChair, addTypingDesk } from '../../construction/props/officeProps';
 import { addBench, addLounger } from '../../construction/props/spaProps';
 import { addFrostBoulder } from '../../construction/props/winterProps';
+import { polarOffset } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { examField, paperDrift } from './courtDrifts';
@@ -34,7 +36,7 @@ const hopscotchSquares = (start: number, hand: 1 | -1): { at: Vec2; angle: numbe
     let angle = start;
     for (let radius = outer; radius > inner; ) {
         squares.push({
-            at: [Math.cos(angle) * radius, Math.sin(angle) * radius],
+            at: polarOffset(angle, radius),
             angle: angle + (hand * Math.PI) / 2,
             pair: squares.length % 3 === 2,
         });
@@ -274,7 +276,7 @@ const deskCourt: Archetype = {
             addTypingDesk(context, { position: desk, turns: 0 });
             addOfficeChair(context, { position: [desk[0] + 0.35, desk[1] - 0.95], turns: 0 });
         });
-        context.addLight([desk[0], 1.5, desk[1]], { color: 0xffe2b0, candela: 14, behavior: { kind: 'steady' } });
+        context.addLight([desk[0], 1.5, desk[1]], { color: 0xffe2b0, candela: 14, behavior: steadyLight });
         context.addSight(desk, 2);
     },
 };

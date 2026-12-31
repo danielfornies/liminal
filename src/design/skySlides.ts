@@ -1,5 +1,14 @@
-import { closestOnSegment, cubicPath, distanceBetween, distanceToSegment } from '../shared/geometry';
-import { clamp } from '../shared/math';
+import {
+    closestOnSegment,
+    cubicPath,
+    distanceBetween,
+    distanceToSegment,
+    groundDistance,
+    headingTo,
+    polar,
+} from '../shared/geometry';
+import { clamp, lerp } from '../shared/math';
+import { lerp3 } from '../shared/vectors';
 import type { SkySlide } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
@@ -70,12 +79,9 @@ export type SkySlideSite = {
 };
 
 /** The middle line of the way over the clouds from one border to the next, as its room lays it. */
-export const wayBetween = (from: SkyWayPoint, to: SkyWayPoint): Vec2[] => {
+const wayBetween = (from: SkyWayPoint, to: SkyWayPoint): Vec2[] => {
     const bend = distanceBetween(from.point, to.point) * 0.4;
-    const along = ([x, z]: Vec2, heading: number, by: number): Vec2 => [
-        x + Math.cos(heading) * by,
-        z + Math.sin(heading) * by,
-    ];
+    const along = ([x, z]: Vec2, heading: number, by: number): Vec2 => polar([x, z], heading, by);
     return cubicPath(
         from.point,
         along(from.point, from.heading, bend),
@@ -120,10 +126,10 @@ const headsBeside = ({ way, levels }: SkySlideSite): Head[] => {
         const line = wayBetween(way[index], to);
         return line.slice(1, -1).flatMap((from, step): Head[] => {
             const [before, after] = [line[step], line[step + 2]];
-            const heading = Math.atan2(after[1] - before[1], after[0] - before[0]);
+            const heading = headingTo(before, after);
             return [1, -1].flatMap((hand): Head[] => {
                 const across = heading + (hand * Math.PI) / 2;
-                const off: Vec2 = [from[0] + Math.cos(across) * beside, from[1] + Math.sin(across) * beside];
+                const off = polar(from, across, beside);
                 return isInside(off, from) ? [{ from, pad: off, height }] : [];
             });
         });
@@ -159,14 +165,10 @@ const distanceToLine = (point: Vec2, line: readonly Vec2[]): number =>
 
 /** Points along the straight line from `top` to `end`, no more than `step` metres apart on the floor plane. */
 const pointsDown = (top: Vec3, end: Vec3, step: number): Vec3[] => {
-    const steps = Math.ceil(Math.hypot(end[0] - top[0], end[2] - top[2]) / step);
+    const steps = Math.ceil(groundDistance(top, end) / step);
     return Array.from({ length: steps + 1 }, (_, index): Vec3 => {
         const share = index / steps;
-        return [
-            top[0] + (end[0] - top[0]) * share,
-            top[1] + (end[1] - top[1]) * share,
-            top[2] + (end[2] - top[2]) * share,
-        ];
+        return lerp3(top, end, share);
     });
 };
 
@@ -190,7 +192,7 @@ const isClearAtFoot = ({ foot, floor, mouths }: SkySlideSite, top: Vec3, end: Ve
 const isClearInTheAir = ({ foot, crater, ways, isOpen, groundAt }: SkySlideSite, top: Vec3, end: Vec3): boolean => {
     const { chunkSize } = worldConfig;
     const { clearOfGround, under, width } = skySlideConfig;
-    const run = Math.hypot(end[0] - top[0], end[2] - top[2]);
+    const run = groundDistance(top, end);
     const across: Vec2 = [-(end[2] - top[2]) / run, (end[0] - top[0]) / run];
     const isOutside = (x: number, z: number): boolean => {
         const room = chunkAt(x, z, chunkSize);
@@ -271,19 +273,19 @@ export const slideCleft = (slides: readonly SkySlide[], point: Vec2): number =>
 
         const share = distanceBetween(from, nearest) / distanceBetween(from, to);
         const lean = Math.max(0, off - cleft.floor) * cleftLean;
-        return Math.min(least, top[1] + (foot[1] - top[1]) * share - cleft.under + lean);
+        return Math.min(least, lerp(top[1], foot[1], share) - cleft.under + lean);
     }, Number.POSITIVE_INFINITY);
 
 /** Whether a slide, a landing of its or its cleft in the ground reaches into a room. */
 export const slideCrosses = ({ top, foot }: SkySlide, { x, z }: ChunkCoordinates): boolean => {
     const { chunkSize } = worldConfig;
     const reach = skySlideConfig.pad * 2 + 0.3;
-    const run = Math.hypot(foot[0] - top[0], foot[2] - top[2]);
+    const run = groundDistance(top, foot);
     const steps = Math.ceil(run * 2);
     for (let step = 0; step <= steps; step++) {
         // On past both its ends, over the landings there.
         const share = -reach / run + (step / steps) * (1 + (2 * reach) / run);
-        const point = [top[0] + (foot[0] - top[0]) * share, top[2] + (foot[2] - top[2]) * share];
+        const point = [lerp(top[0], foot[0], share), lerp(top[2], foot[2], share)];
         const [nearX, nearZ] = [x, z].map((at, axis) => clamp(point[axis], at * chunkSize, (at + 1) * chunkSize));
         if (Math.hypot(point[0] - nearX, point[1] - nearZ) < cleft.brim) return true;
     }

@@ -1,6 +1,3 @@
-import { archetypes } from '../../design/archetypes';
-import { WorldLayout } from '../../world/WorldLayout';
-import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
 import { formReach } from '../elements/stairFormKit';
 import { isSignatureForm, signatureFormNames } from '../elements/stairForms';
@@ -12,6 +9,7 @@ import {
     type StairForm,
     type StairTurn,
 } from '../elements/stairs';
+import { emptyRoom } from './emptyRoom';
 
 const plainForms: StairForm[] = [
     'block',
@@ -26,11 +24,6 @@ const plainForms: StairForm[] = [
 ];
 const forms: StairForm[] = [...plainForms, ...signatureFormNames];
 const turns: StairTurn[] = ['landing', 'winders', 'rounded'];
-
-const emptyRoom = () => {
-    const layout = new WorldLayout(5, emptySave(), { zone: archetypes.pillarHall.zone, archetype: 'pillarHall' });
-    return new ChunkContext(layout.commitInfo({ x: 2, z: 3 }));
-};
 
 /** The bounds of everything drawn, in chunk coordinates. */
 const boundsOf = (context: ChunkContext) => {

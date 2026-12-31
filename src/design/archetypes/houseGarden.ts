@@ -4,6 +4,7 @@ import type { DreamerPose } from '../../construction/props/dreamer/poses';
 import { drawDreamerStatue } from '../../construction/props/dreamer/statue';
 import { type Solid, valueNoise } from '../../construction/sculpt/sdf';
 import { hedgeFringeAspect } from '../../materials/textures/wildTextures';
+import { distanceBetween, polar } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { rectOf } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -73,7 +74,7 @@ const addShoots = ({ mesh }: ChunkContext, west: number): void => {
         );
     };
     const row = (from: Vec2, to: Vec2, facing: Vec3, start: number) => {
-        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const length = distanceBetween(from, to);
         const cards = Math.ceil(length / 0.3);
         const at = (index: number): Vec2 => [lerp(from[0], to[0], index / cards), lerp(from[1], to[1], index / cards)];
         const along = (index: number) => start + (index / cards) * length;
@@ -103,7 +104,7 @@ const addSky = ({ mesh, ceilingHeight }: ChunkContext, west: number): void => {
         const corner = (centre: Vec2, start: number) =>
             Array.from({ length: steps + 1 }, (_, step): Vec2 => {
                 const angle = start + (step / steps) * (Math.PI / 2);
-                return [centre[0] + Math.cos(angle) * (round - inset), centre[1] + Math.sin(angle) * (round - inset)];
+                return polar(centre, angle, round - inset);
             });
         return [
             [west, near + inset],

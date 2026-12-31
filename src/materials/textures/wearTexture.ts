@@ -1,3 +1,4 @@
+import { clamp } from '../../shared/math';
 import { decodePhotoImages } from './surfacePhotos';
 import type { PixelImage } from './TexelCanvas';
 
@@ -6,7 +7,7 @@ const centre = 128;
 
 const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 
-const toByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+const toByte = (value: number) => clamp(Math.round(value), 0, 255);
 
 /**
  * Marks broader than this, in texels of the 1024-texel scan (about 15 cm), are taken out of the wear: a stain

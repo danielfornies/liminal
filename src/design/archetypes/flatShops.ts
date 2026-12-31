@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeAxis } from '../../construction/edgeFrame';
 import { addBulb, addPendant, addTubeLight } from '../../construction/elements/lighting';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addPlainChair } from '../../construction/elements/surreal';
@@ -30,7 +31,8 @@ import {
 } from '../../construction/props/tenementProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
+import { onAxis } from '../../shared/geometry';
+import { clamp, lerp, middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectCenter, rectCorners } from '../../shared/rect';
 import type { Axis, PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -63,7 +65,7 @@ const shopSite = (context: ChunkContext): ShopSite => {
     const frame = frameTowards(context, ['street', 'alley', 'megablock', 'parking']);
     const { shape } = info.edges[frame.endSide];
     const isMirrored = random.chance(0.5);
-    const window = (front.window[0] + front.window[1]) / 2;
+    const window = middleOfSpan(front.window);
     // Its window stands across from the way in off the street, so the shop is what one comes in to.
     const from =
         shape.kind === 'wall' || shape.kind === 'open'
@@ -110,7 +112,7 @@ const glazeFront = (context: ChunkContext, { frame, across }: ShopSite, paint: M
     );
     context.addBoxCollider(frame.rect([at - 0.05, at + 0.05], [from, to]), { bottom: 0, top: front.head });
     for (const share of [1 / 3, 2 / 3]) {
-        const middle = from + (to - from) * share;
+        const middle = lerp(from, to, share);
         bar([at - 0.04, at + 0.04], [middle - 0.02, middle + 0.02], [front.riser, front.head], paint);
     }
     bar([at + 0.08, at + 0.34], [from - 0.08, to + 0.08], [front.head - 0.08, ceilingHeight], 'metalDark');
@@ -127,11 +129,10 @@ const furnishBack = (context: ChunkContext, plan: FloorPlan, { frame, across }: 
         openings: [{ start: opening[0], end: opening[1], height: backDoor.high }],
     });
     const wide = opening[1] - opening[0];
-    addStripCurtain(
-        context,
-        { position: frame.point(at, (opening[0] + opening[1]) / 2), turns: frame.facingAlong(1) },
-        [wide, backDoor.high],
-    );
+    addStripCurtain(context, { position: frame.point(at, middleOfSpan(opening)), turns: frame.facingAlong(1) }, [
+        wide,
+        backDoor.high,
+    ]);
     context.placement.reserve(frame.rect([at - 1.2, at + 1], opening));
     const site = { plan, hall: frame.rect([...shop.back], [near, far]) };
     [frame.startSide, ...frame.acrossSides].some(
@@ -465,16 +466,10 @@ const wireCage = (context: ChunkContext, plan: FloorPlan, room: PlanRoom): void 
             side,
             (space) => isWalked(space) || space > room.id,
         ))
-            strungMesh(
-                context,
-                side === 'n' || side === 's' ? 'x' : 'z',
-                lineOf(room, side),
-                [from * planCell, to * planCell],
-                corridorSoffit,
-            );
+            strungMesh(context, edgeAxis(side), lineOf(room, side), [from * planCell, to * planCell], corridorSoffit);
     const [gate] = room.doors;
     if (gate) {
-        const [x, z] = gate.axis === 'x' ? [gate.span[1], gate.at] : [gate.at, gate.span[1]];
+        const [x, z] = onAxis(gate.axis, gate.span[1], gate.at);
         context.mesh.box('brass', [x - 0.03, 1.0, z - 0.03], [x + 0.03, 1.06, z + 0.03]);
     }
     context.addBoxCollider(room.rect);

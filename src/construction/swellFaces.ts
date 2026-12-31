@@ -1,8 +1,7 @@
+import { lerp } from '../shared/math';
 import { swellCreases } from '../shared/swell';
 import type { Swell } from '../types/world';
-
-/** The corners of loose triangles, one after another. */
-type Corners = { positions: number[]; normals: number[]; uvs: number[] };
+import type { Soup } from './sculpt/propDecay';
 
 /** A corner's place, normal and texture coordinates in one row. */
 type Corner = readonly number[];
@@ -12,8 +11,7 @@ const leastMeters = 0.5;
 /** A corner this near a crease lies on it, in squares of the swell. */
 const onCrease = 1e-6;
 
-const between = (a: Corner, b: Corner, share: number): Corner =>
-    a.map((value, index) => value + (b[index] - value) * share);
+const between = (a: Corner, b: Corner, share: number): Corner => a.map((value, index) => lerp(value, b[index], share));
 
 /** A flat convex face cut along the lines where `along` is a whole number. */
 const cutAlong = (face: readonly Corner[], along: (corner: Corner) => number): Corner[][] => {
@@ -43,8 +41,8 @@ const cutAlong = (face: readonly Corner[], along: (corner: Corner) => number): C
 };
 
 /** Triangles cut along the creases of a swell, so a long face bends with it where its corners alone would cut straight across. */
-export const cutAlongCreases = ({ positions, normals, uvs }: Corners, swell: Swell): Corners => {
-    const cut: Corners = { positions: [], normals: [], uvs: [] };
+export const cutAlongCreases = ({ positions, normals, uvs }: Soup, swell: Swell): Soup => {
+    const cut: Soup = { positions: [], normals: [], uvs: [] };
     const put = ([x, y, z, nx, ny, nz, u, v]: Corner) => {
         cut.positions.push(x, y, z);
         cut.normals.push(nx, ny, nz);

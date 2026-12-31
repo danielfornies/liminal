@@ -13,6 +13,7 @@ import {
     type WallDecor,
     widthsOf,
 } from '../construction/elements/wallDecor';
+import { middleOfSpan } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { SeededRandom } from '../shared/random';
 import { rectOf } from '../shared/rect';
@@ -504,7 +505,7 @@ const tiltOf = (random: SeededRandom, set: HangingSet, kind: WallDecor): number 
 
 /** Whether the edge wall at `side` is solid for `width` round `along`, with room to spare either side. */
 const isSolidFor = (context: ChunkContext, side: Side, along: number, width: number): boolean =>
-    context.info.edges[side].shape.kind === 'wall' || isSolidAt(context, side, along, width / 2 + 0.4);
+    context.edgeKind(side) === 'wall' || isSolidAt(context, side, along, width / 2 + 0.4);
 
 /** A stretch of some solid edge wall `width` long, or none. */
 const spotOnWall = (context: ChunkContext, random: SeededRandom, width: number): Spot | undefined => {
@@ -786,11 +787,11 @@ const vignette = (context: ChunkContext, random: SeededRandom, set: HangingSet):
 /** Over a sideboard, a desk, a sofa or a bed against the wall: one thing, a matched three or a cluster. */
 const overFurniture = (context: ChunkContext, random: SeededRandom, set: HangingSet): boolean => {
     const furniture = furnitureAgainstWalls(context).filter(({ side, span }) =>
-        isSolidFor(context, side, (span[0] + span[1]) / 2, span[1] - span[0]),
+        isSolidFor(context, side, middleOfSpan(span), span[1] - span[0]),
     );
     if (!furniture.length) return false;
     const over = random.pick(furniture);
-    const spot: Spot = { side: over.side, along: (over.span[0] + over.span[1]) / 2 + random.range(-0.05, 0.05), over };
+    const spot: Spot = { side: over.side, along: middleOfSpan(over.span) + random.range(-0.05, 0.05), over };
     const ways = { single, flanked, cluster };
     return ways[random.weighted({ single: 3, flanked: 1, cluster: 1.2 })](context, random, set, spot);
 };

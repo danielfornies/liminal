@@ -1,8 +1,19 @@
 import { stairLookFor } from '../../design/stairLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf, lerp2, outsideOf } from '../../shared/geometry';
+import {
+    boundsOf,
+    directionTo,
+    distanceBetween,
+    groundDistance,
+    headingTo,
+    lerp2,
+    outsideOf,
+    polar,
+} from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { expandRect, rectCorners } from '../../shared/rect';
+import { lerp3, minus } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -20,18 +31,12 @@ import { airOverFloor, hewRock, prismOfRock, slabOfRock } from './hewn';
 export const arcPath = (center: Vec2, radius: number, from: number, to: number, segments: number): Vec2[] =>
     Array.from({ length: segments + 1 }, (_, index) => {
         const angle = from + ((to - from) * index) / segments;
-        return [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
+        return polar(center, angle, radius);
     });
-
-/** The point `distance` metres from `origin` in direction `angle`. */
-export const polar = (origin: Vec2, angle: number, distance: number): Vec2 => [
-    origin[0] + Math.cos(angle) * distance,
-    origin[1] + Math.sin(angle) * distance,
-];
 
 /** The unit normal to the left of segment `a`–`b` (`[-dz, dx]`): towards the inside of a growing-angle turn. */
 const leftNormal = (a: Vec2, b: Vec2): Vec2 => {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const length = distanceBetween(a, b) || 1;
     return [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
 };
 
@@ -162,11 +167,11 @@ export type GuardOptions = {
 
 /** Points along a guard from `from` to `to`, at its floor, about `spacing` apart: its posts. */
 const railingPieces = (from: Vec2, to: Vec2, floor: Vec2, spacing = 1.1) => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const count = Math.max(1, Math.round(length / spacing));
     return Array.from({ length: count + 1 }, (_, index): Vec3 => {
         const t = index / count;
-        return [from[0] + (to[0] - from[0]) * t, floor[0] + (floor[1] - floor[0]) * t, from[1] + (to[1] - from[1]) * t];
+        return [lerp(from[0], to[0], t), lerp(floor[0], floor[1], t), lerp(from[1], to[1], t)];
     });
 };
 
@@ -192,8 +197,7 @@ const addSlopedParapet = (
         mesh.strip(material, edge(sign, 0.45, 0), edge(sign, 0, height), [nx * sign, 0, nz * sign]);
     mesh.strip(material, edge(1, 0, height), edge(-1, 0, height), [0, 1, 0]);
     mesh.strip(material, edge(1, 0.45, 0), edge(-1, 0.45, 0), [0, -1, 0]);
-    const span = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-    const [dx, dz] = [(to[0] - from[0]) / span, (to[1] - from[1]) / span];
+    const [dx, dz] = directionTo(from, to);
     for (const [end, direction] of [
         [0, -1],
         [1, 1],
@@ -211,7 +215,7 @@ export const guardHeightOf = (style: NonNullable<GuardOptions['style']>): number
 
 /** A beam of `size` (width, depth) from `a` to `b`, along any slope: a handrail, a plinth, a timber rail. */
 const addBeam = (context: ChunkContext, material: MaterialKey, a: Vec3, b: Vec3, [width, depth]: Vec2): void => {
-    const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [dx, dy, dz] = minus(b, a);
     const run = Math.hypot(dx, dz);
     const length = Math.hypot(run, dy);
     if (length < 1e-4) return;
@@ -232,8 +236,8 @@ const addParapet = (
     if (Math.abs(floor[1] - floor[0]) > 0.01) {
         addSlopedParapet(context, from, to, floor, { material, height, thickness });
     } else {
-        const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
-        const outline = orientedRect(from, angle, Math.hypot(to[0] - from[0], to[1] - from[1]), thickness);
+        const angle = headingTo(from, to);
+        const outline = orientedRect(from, angle, distanceBetween(from, to), thickness);
         context.mesh.prism(material, outline, [floor[0] - 0.02, floor[0] + height]);
     }
     if (!seamed) return;
@@ -254,14 +258,14 @@ const addParapet = (
  * lip of rock is where no cave melds it. Sized by hashing where each lies, so heaping them draws nothing.
  */
 const addRubble = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, material: MaterialKey, height: number) => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const count = Math.max(1, Math.round(length / 0.55));
     for (let index = 0; index <= count; index++) {
         const t = index / count;
-        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const [x, z] = lerp2(from, to, t);
         const roll = (salt: string) => hashUnit(Math.round(x * 100), Math.round(z * 100), salt);
         const radius = 0.28 + roll('rubble') * 0.16;
-        const y = floor[0] + (floor[1] - floor[0]) * t;
+        const y = lerp(floor[0], floor[1], t);
         context.mesh.ellipsoid(
             material,
             [x, y + height * 0.3, z],
@@ -309,10 +313,10 @@ const addBalustrade = (context: ChunkContext, posts: readonly Vec3[], height: nu
         const [a, b] = [posts[i], posts[i + 1]];
         addBeam(context, material, lift(a, 0.06), lift(b, 0.06), [0.16, 0.12]);
         addBeam(context, material, lift(a, height - 0.04), lift(b, height - 0.04), [0.18, 0.08]);
-        const count = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.3));
+        const count = Math.max(1, Math.round(groundDistance(a, b) / 0.3));
         for (let k = 0; k < count; k++) {
             const t = (k + 0.5) / count;
-            const at: Vec3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 0.12, a[2] + (b[2] - a[2]) * t];
+            const at: Vec3 = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + 0.12, lerp(a[2], b[2], t)];
             context.mesh.lathe(material, at, profile, 6);
         }
     }
@@ -380,10 +384,10 @@ const addPostRailing = (
         rail(0.08, 0.02, material);
         for (let i = 0; i < posts.length - 1; i++) {
             const [a, b] = [posts[i], posts[i + 1]];
-            const count = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.13));
+            const count = Math.max(1, Math.round(groundDistance(a, b) / 0.13));
             for (let k = 1; k < count; k++) {
                 const t = k / count;
-                const [x, y, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+                const [x, y, z] = lerp3(a, b, t);
                 context.mesh.tube(material, [x, y + 0.08, z], [x, y + height, z], 0.013, 5);
             }
         }
@@ -648,10 +652,10 @@ export const addPathGuard = (
     let distance = 0;
     for (let i = 0; i < points.length - 1; i++) {
         const [a, b] = [points[i], points[i + 1]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const length = distanceBetween(a, b);
         const at = (along: number): Vec2 => {
             const t = (along - distance) / length;
-            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            return lerp2(a, b, t);
         };
         for (const [from, to] of outsideOf([distance, distance + length], options.gaps ?? []))
             addEdgeGuard(context, at(from), at(to), floor, options);

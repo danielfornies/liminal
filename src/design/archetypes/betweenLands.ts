@@ -23,10 +23,11 @@ import { addChangingCabin } from '../../construction/props/serviceProps';
 import { addPoolToy } from '../../construction/props/spaProps';
 import type { Quad } from '../../construction/quads';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp, smoothstep } from '../../shared/math';
+import { distanceBetween, lerp2 } from '../../shared/geometry';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { expandRect, rectAround, rectCorners, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { fireLight, steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { undergrowth } from './forest';
 import { bloom, drawPaths, layPaths } from './heavenFields';
@@ -44,12 +45,12 @@ const lineMarker = (context: ChunkContext, frame: AxisFrame, paint: MaterialKey,
     const { mesh, random } = context;
     const [half, stretch] = [0.045, 0.7];
     return (from: Vec2, to: Vec2): void => {
-        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const length = distanceBetween(from, to);
         const pieces = Math.max(1, Math.round(length / stretch));
         for (let piece = 0; piece < pieces; piece++) {
             if (!random.chance(kept)) continue;
 
-            const at = (t: number): Vec2 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+            const at = (t: number): Vec2 => lerp2(from, to, t);
             const [a, b] = [at(piece / pieces), at((piece + 1) / pieces)];
             const [across, along]: [Vec2, Vec2] = [
                 [Math.min(a[1], b[1]) - half, Math.max(a[1], b[1]) + half],
@@ -90,7 +91,7 @@ const pitches = {
     rugby: (context: ChunkContext, frame: AxisFrame, [a0, a1]: Vec2, [c0, c1]: Vec2, kept: number) => {
         const line = lineMarker(context, frame, 'roadPaint', kept);
         boxLines(line, [a0, a1], [c0, c1]);
-        for (const t of [0.2, 0.5, 0.8]) line([a0 + (a1 - a0) * t, c0], [a0 + (a1 - a0) * t, c1]);
+        for (const t of [0.2, 0.5, 0.8]) line([lerp(a0, a1, t), c0], [lerp(a0, a1, t), c1]);
         goalsAt(context, frame, [a0, a1], 'rugby');
     },
     netball: (context: ChunkContext, frame: AxisFrame, [a0, a1]: Vec2, [c0, c1]: Vec2, kept: number) => {
@@ -101,7 +102,7 @@ const pitches = {
         );
         const line = lineMarker(context, frame, context.random.pick(['roadPaint', 'paintYellow'] as const), kept);
         boxLines(line, [a0, a1], [c0, c1]);
-        for (const t of [1 / 3, 2 / 3]) line([a0 + (a1 - a0) * t, c0], [a0 + (a1 - a0) * t, c1]);
+        for (const t of [1 / 3, 2 / 3]) line([lerp(a0, a1, t), c0], [lerp(a0, a1, t), c1]);
         goalsAt(context, frame, [a0, a1], 'netball');
     },
     track: (context: ChunkContext, frame: AxisFrame, [a0, a1]: Vec2, [c0, c1]: Vec2, kept: number) => {
@@ -114,7 +115,7 @@ const pitches = {
         line([a0, c0], [a0, c1]);
         for (let lane = 0; lane < lanes; lane++)
             for (const t of [0.3, 0.6, 0.9]) {
-                const position = frame.point(a0 + (a1 - a0) * t, c0 + (lane + 0.5) * wide);
+                const position = frame.point(lerp(a0, a1, t), c0 + (lane + 0.5) * wide);
                 if (!random.chance(0.6) || !context.placement.claim(rectAround(position, 0.5))) continue;
 
                 const fallen = random.chance(0.3);
@@ -276,7 +277,7 @@ const scorchedEnds = {
         context.flatten(rectAround(at, 1.4));
         context.placement.reserve(rectAround(at, 1.2));
         addLoneDoorframe(context, { position: at, turns: frame.facingAlong(-1) });
-        context.addLight([at[0], 0.5, at[1]], { color: 0xff3c18, candela: 9, behavior: { kind: 'fire' } });
+        context.addLight([at[0], 0.5, at[1]], { color: 0xff3c18, candela: 9, behavior: fireLight });
     },
 } satisfies Record<string, (context: ChunkContext, frame: AxisFrame, at: Vec2) => void>;
 

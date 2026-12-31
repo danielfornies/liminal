@@ -22,8 +22,9 @@ import { climbsBeforeGivingUp } from '../../construction/joinedUp';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
@@ -372,7 +373,7 @@ const hangPendants = (context: ChunkContext, heights: Vec2, count: number): void
 /** A lamp in the zone's fitting over each balcony, near the wall, so every floor of the hall has its own light. */
 const lightBalconies = (context: ChunkContext, openings: readonly RaisedOpening[], style: LevelStyle): void => {
     for (const { side, level, span } of openings.slice(0, 4)) {
-        const [x, z] = wallFrame(side).point((span[0] + span[1]) / 2, style.depth * 0.5);
+        const [x, z] = wallFrame(side).point(middleOfSpan(span), style.depth * 0.5);
         const state = fixtureState(context.random, { flickering: 0.15, dead: 0.1 }, context.blackoutAt([x, z]));
         addBulb(context, [x, level + 2.6, z], { state, cableTop: level + 3.2 });
     }
@@ -597,7 +598,7 @@ const onTier = (opening: RaisedOpening, ring: readonly Side[], tiers: readonly n
 const poolInWell = (context: ChunkContext, well: Rect): void => {
     const { random } = context;
     const whole = expandRect(well, -1.4);
-    const [mx, mz] = [(whole.x0 + whole.x1) / 2, (whole.z0 + whole.z1) / 2];
+    const [mx, mz] = rectCenter(whole);
     const candidates: Rect[] = [
         whole,
         { ...whole, x1: mx - 0.6 },

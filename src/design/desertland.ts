@@ -1,4 +1,4 @@
-import { smoothstep } from '../shared/math';
+import { lerp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
@@ -136,6 +136,6 @@ export const desertlandLift = (seed: number, point: Vec2): number => {
     const [u, v] = [x * Math.cos(wind) + z * Math.sin(wind), z * Math.cos(wind) - x * Math.sin(wind)];
     const way = u / crests.across + crests.swing * valueNoise(v / crests.swingAlong, u / crests.along, stream);
     const risen = 0.5 + 0.5 * valueNoise(u / crests.along, v / crests.along, stream + 1);
-    const height = crests.height * (crests.least + (1 - crests.least) * risen);
+    const height = crests.height * lerp(crests.least, 1, risen);
     return level * height * duneSide(way - Math.floor(way));
 };

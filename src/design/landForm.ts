@@ -1,3 +1,4 @@
+import { distanceBetween } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
@@ -10,7 +11,7 @@ import { bedroomConfig, worldConfig } from './worldConfig';
  * How the land lies in a dream with one sea: it comes down to the water from wherever it stands, so that going to the
  * sea is going down, going inland is climbing, and no open ground lies under the water. Metres.
  */
-export const landFormConfig = {
+const landFormConfig = {
     /**
      * The level of the sea in every bay, by how the first of them is met: from the height of a bank or a cliff, which stands
      * level with home, or by coming down to a beach a few rooms from it. A storey lies level with the back of the beach.
@@ -144,7 +145,7 @@ export const landKey = (seed: number): string => forms.get(seed)?.key ?? String(
 export const formedLand = (laid: LaidForm, point: Vec2, relief: number, ripples: number): number => {
     const { hills, home } = landFormConfig;
     const { inland, top } = inlandAt(laid, point);
-    const near = 1 - smoothstep(0, home, Math.hypot(point[0] - homeMiddle[0], point[1] - homeMiddle[1]));
+    const near = 1 - smoothstep(0, home, distanceBetween(homeMiddle, point));
     const over = coastConfig.backshore + softened(hills.middle + relief + laid.lift * near);
     return laid.sea + lerp(top + ripples, over, inland);
 };

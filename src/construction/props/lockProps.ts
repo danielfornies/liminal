@@ -2,7 +2,8 @@ import { Color, Vector3 } from 'three';
 import { lockCutaway, lockHull, lockRoof, seaLockConfig, seaLockGauge, seaLockWarning } from '../../design/seaLock';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { smoothstep } from '../../shared/math';
+import { distanceBetween, polar, polarOffset } from '../../shared/geometry';
+import { lerp, smoothstep, spanOf } from '../../shared/math';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
@@ -187,7 +188,7 @@ const addFloor = (context: ChunkContext): void => {
     const [x, z] = drain.at;
     const hole = Array.from({ length: 24 }, (_, step): Vec2 => {
         const angle = (step / 24) * Math.PI * 2;
-        return [x + Math.cos(angle) * drain.radius, z + Math.sin(angle) * drain.radius];
+        return polar([x, z], angle, drain.radius);
     });
     mesh.polygon(
         'worksPlate',
@@ -287,7 +288,7 @@ const addSkin = (mesh: MeshBatcher, joints: readonly Joint[], onto: Onto): void 
     });
     const last = joints[joints.length - 1];
     const before = joints[joints.length - 2];
-    const beyond = last.radius / Math.max(0.01, Math.hypot(last.at[0] - before.at[0], last.at[1] - before.at[1]));
+    const beyond = last.radius / Math.max(0.01, distanceBetween(before.at, last.at));
     const tip = onto([
         last.at[0] + (last.at[0] - before.at[0]) * beyond,
         last.at[1] + (last.at[1] - before.at[1]) * beyond,
@@ -332,7 +333,7 @@ const addGrowth = (mesh: MeshBatcher, random: SeededRandom, { from, to, thick, s
             const reach = long * (1 - along) * random.range(0.45, 0.85) + 0.1;
             addGrowth(mesh, random, {
                 from: at,
-                to: [at[0] + Math.cos(turn) * reach, at[1] + Math.sin(turn) * reach],
+                to: polar(at, turn, reach),
                 thick: radius * 0.8,
                 sprouts: sprouts - 1,
                 onto,
@@ -352,7 +353,7 @@ const addLamp = (context: ChunkContext, [x, z]: Vec2): void => {
     );
     for (let bar = 0; bar < 4; bar++) {
         const turn = (bar / 4) * Math.PI;
-        const [dx, dz] = [Math.cos(turn) * 0.1, Math.sin(turn) * 0.1];
+        const [dx, dz] = polarOffset(turn, 0.1);
         mesh.tube(frame, [x - dx, y - 0.02, z - dz], [x - dx * 0.8, y - 0.21, z - dz * 0.8], 0.005, 5);
         mesh.tube(frame, [x + dx, y - 0.02, z + dz], [x + dx * 0.8, y - 0.21, z + dz * 0.8], 0.005, 5);
         mesh.tube(frame, [x - dx * 0.8, y - 0.21, z - dz * 0.8], [x + dx * 0.8, y - 0.21, z + dz * 0.8], 0.005, 5);
@@ -376,7 +377,7 @@ const addPipes = (context: ChunkContext): void => {
     mesh.tube(frame, [x, 1.24, z], [x + 0.12, 1.24, z], 0.018, 8);
     mesh.torus('paintRed', [x + 0.12, 1.24, z], 0.13, 0.014, { axis: 'x' });
     for (const turn of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
-        const [dy, dz] = [Math.cos(turn) * 0.13, Math.sin(turn) * 0.13];
+        const [dy, dz] = polarOffset(turn, 0.13);
         mesh.tube('paintRed', [x + 0.12, 1.24 - dy, z - dz], [x + 0.12, 1.24 + dy, z + dz], 0.008, 5);
     }
     for (const side of [-1, 1]) {
@@ -471,7 +472,7 @@ const hangLockDoor = (context: ChunkContext, end: End, look: { stands: number; s
                 mesh.tube('wornSteel', [wheel[0], wheel[1], plane], wheel, 0.022, 8);
                 mesh.torus('wornSteel', wheel, 0.17, 0.014, { axis: 'z' });
                 for (const turn of [0.2, 0.2 + Math.PI / 3, 0.2 + (2 * Math.PI) / 3]) {
-                    const [dx, dy] = [Math.cos(turn) * 0.17, Math.sin(turn) * 0.17];
+                    const [dx, dy] = polarOffset(turn, 0.17);
                     mesh.tube(
                         'wornSteel',
                         [wheel[0] - dx, wheel[1] - dy, wheel[2]],
@@ -507,7 +508,7 @@ const addBeacon = (context: ChunkContext, into: ZoneId | undefined): void => {
     for (let bar = 0; bar < 6; bar++) {
         const turn = (bar / 6) * Math.PI * 2;
         const [x, z] = [Math.cos(turn) * 0.16, at[2] + Math.sin(turn) * 0.16];
-        mesh.tube('seaRust', [x, at[1] - 0.12, z], [x * 0.5, at[1] + 0.24, at[2] + (z - at[2]) * 0.5], 0.009, 5);
+        mesh.tube('seaRust', [x, at[1] - 0.12, z], [x * 0.5, at[1] + 0.24, lerp(at[2], z, 0.5)], 0.009, 5);
     }
 };
 
@@ -542,9 +543,9 @@ export const addGuideLights = (context: ChunkContext, stakes: readonly Vec2[], i
     for (const [index, to] of eyes.slice(1).entries()) {
         const from = eyes[index];
         const hung = (t: number): Vec3 => [
-            from[0] + (to[0] - from[0]) * t,
-            from[1] + (to[1] - from[1]) * t - 0.08 - Math.sin(Math.PI * t) * 0.24,
-            from[2] + (to[2] - from[2]) * t,
+            lerp(from[0], to[0], t),
+            lerp(from[1], to[1], t) - 0.08 - Math.sin(Math.PI * t) * 0.24,
+            lerp(from[2], to[2], t),
         ];
         for (let part = 0; part < 7; part++) mesh.tube('kelpDark', hung(part / 7), hung((part + 1) / 7), 0.012, 5);
     }
@@ -565,19 +566,18 @@ const addColliders = (context: ChunkContext, end: LockEnd): void => {
     // stand over the drum in columns. There its walls stop a body and no light.
     const stop = (rect: Rect) =>
         end === 'sea' ? context.addBoxCollider(rect, { bottom: -1, top: 2.6 }) : context.addWallCollider(rect);
-    const between = (one: number, other: number): Vec2 => [Math.min(one, other), Math.max(one, other)];
     for (const side of [-1, 1]) {
-        const [x0, x1] = between(side * wide, side * drum.radius);
+        const [x0, x1] = spanOf(side * wide, side * drum.radius);
         stop({ x0, x1, z0: -outer, z1: outer });
-        const [jamb, rim] = between(side * doorway.half, side * drum.radius);
+        const [jamb, rim] = spanOf(side * doorway.half, side * drum.radius);
         for (const way of [-1, 1]) {
-            const [z0, z1] = between(deep * way, outer * way);
+            const [z0, z1] = spanOf(deep * way, outer * way);
             stop({ x0: jamb, x1: rim, z0, z1 });
         }
     }
     context.addFloorRegion({ x0: -wide, x1: wide, z0: -deep, z1: deep }, 0);
     for (const way of [-1, 1]) {
-        const [z0, z1] = between(deep * way, (outer + 0.2) * way);
+        const [z0, z1] = spanOf(deep * way, (outer + 0.2) * way);
         context.addFloorRegion({ x0: -doorway.half, x1: doorway.half, z0, z1 }, 0);
     }
 };
@@ -645,7 +645,7 @@ export const addRockRound = (
                 Math.abs(dy) < 1e-6 ? Number.POSITIVE_INFINITY : ((dy > 0 ? y1 : y0) - middle) / dy,
             );
             return Array.from({ length: rings + 1 }, (_, ring): Vec2 => {
-                const out = rim + (reach - rim) * (ring / rings) ** 1.3;
+                const out = lerp(rim, reach, (ring / rings) ** 1.3);
                 return [dx * out, middle + dy * out];
             });
         };

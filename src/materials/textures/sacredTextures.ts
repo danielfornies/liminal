@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/math';
+import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import type { WindowPalette } from '../../shared/windowDesign';
 import { windowPalettes } from '../../shared/windowDesign';
@@ -14,7 +14,7 @@ import { TexelCanvas, type TextureSet } from './TexelCanvas';
 const lead: Rgb = [0.03, 0.028, 0.03];
 
 /** The jewel tones a pane may take, as sRGB: ruby, sapphire, amber, emerald, violet and a pale clear. */
-export const jewels = {
+const jewels = {
     ruby: [0.86, 0.1, 0.14],
     sapphire: [0.14, 0.3, 0.95],
     amber: [1, 0.68, 0.16],
@@ -86,7 +86,7 @@ export const greatGlassTexture = (seed: number, palette: WindowPalette, size = 5
     const colors = stops.map(rgbFromHex);
     const rare = accents.map(rgbFromHex);
     const at = (up: number): Rgb => {
-        const place = Math.min(0.9999, Math.max(0, up)) * 3;
+        const place = clamp(up, 0, 0.9999) * 3;
         return mixRgb(colors[Math.floor(place)], colors[Math.floor(place) + 1], smoothstep(0, 1, place % 1));
     };
     const [columns, rows] = greatPanes;

@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/math';
+import { lerp, smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
@@ -30,7 +30,7 @@ const glaze = (
 ) => {
     writeRgb(texel.color, color, 0.94 + unit * 0.1);
     texel.relief = 0.35 + 0.65 * edge + (unit - 0.5) * 0.04;
-    texel.roughness = roughness[0] + (roughness[1] - roughness[0]) * (unit * 0.6 + (1 - edge) * 0.4);
+    texel.roughness = lerp(roughness[0], roughness[1], unit * 0.6 + (1 - edge) * 0.4);
 };
 
 const lay = (texel: { color: Rgb; relief: number; roughness: number }, color: Rgb, roughness: number) => {

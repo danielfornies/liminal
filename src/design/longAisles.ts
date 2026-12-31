@@ -3,7 +3,7 @@ import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
-import type { ArchetypeId } from './archetypes';
+import type { RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
 import { journeyEditionOf, laysLongAisles } from './journey';
 
@@ -15,7 +15,7 @@ export const longAisleConfig = {
     /** The share of floors that are such a hall. */
     share: 0.42,
     rooms: { longAisles: 10, rackTower: 0.8, rackChasm: 0.8 },
-} as const satisfies { share: number; rooms: Partial<Record<ArchetypeId, number>> };
+} as const satisfies { share: number; rooms: RoomOdds };
 
 /** The floor of the mainframe a chunk lies on, as `elevation.ts` lays them. */
 const floorOf = (seed: number, { x, z }: ChunkCoordinates) =>
@@ -32,11 +32,7 @@ export const longAislesAt = (seed: number, coordinates: ChunkCoordinates): Axis 
 };
 
 /** The rooms of such a hall, out of those that may stand at `coordinates` by `odds`; undefined where there is no hall, or none may. */
-export const longAisleOdds = (
-    seed: number,
-    coordinates: ChunkCoordinates,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> | undefined => {
+export const longAisleOdds = (seed: number, coordinates: ChunkCoordinates, odds: RoomOdds): RoomOdds | undefined => {
     if (!longAislesAt(seed, coordinates)) return undefined;
 
     const rooms = typedEntries(longAisleConfig.rooms).filter(([id]) => (odds[id] ?? 0) > 0);

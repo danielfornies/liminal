@@ -1,5 +1,4 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { addRockPool } from '../../construction/elements/rock';
 import { addFernClump } from '../../construction/props/gardenProps';
 import {
@@ -11,7 +10,8 @@ import {
     addSetStone,
 } from '../../construction/props/japaneseProps';
 import { addStoneLantern } from '../../construction/props/spaProps';
-import { smoothstep } from '../../shared/math';
+import { distanceBetween, polar, yawTo } from '../../shared/geometry';
+import { lerp, smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -46,13 +46,13 @@ const streamOutline = (centre: Vec2, along: Vec2, across: Vec2, phase: number): 
 const streamBanks = (context: ChunkContext, outline: readonly Vec2[], centre: Vec2): void => {
     const { random } = context;
     outline.forEach((at, index) => {
-        if (Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 2.1) return;
+        if (distanceBetween(centre, at) < 2.1) return;
 
         const next = outline[(index + 1) % outline.length];
         for (const share of [0, 0.5]) {
             const here: Vec2 = [
-                at[0] + (next[0] - at[0]) * share + random.range(-0.1, 0.1),
-                at[1] + (next[1] - at[1]) * share + random.range(-0.1, 0.1),
+                lerp(at[0], next[0], share) + random.range(-0.1, 0.1),
+                lerp(at[1], next[1], share) + random.range(-0.1, 0.1),
             ];
             if (random.chance(0.2)) addClippedBush(context, here, random.range(0.35, 0.55), 'azaleaPale');
             else
@@ -72,7 +72,7 @@ const teaHouse = (context: ChunkContext, spots: readonly Vec2[], centre: Vec2): 
     );
     if (!spot) return;
 
-    const yaw = Math.atan2(centre[0] - spot[0], centre[1] - spot[1]);
+    const yaw = yawTo(spot, centre);
     context.withFrame({ position: spot, turns: 0, pose: { yaw }, decay: 'whole' }, () => {
         addGardenPavilion(context, { position: [0, 0], turns: 0 }, { half: [1.1, 0.95], eaves: 2.35, wood: 'cedar' });
         for (const x of [-0.85, 0.85]) addPaperLantern(context, [x, 2.42, 1.4]);

@@ -8,7 +8,9 @@ import {
     type PaintingSubject,
     paintingAspect,
 } from '../../materials/textures/paintingTexture';
+import { clamp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addFloorBreach } from '../elements/breach';
@@ -99,7 +101,7 @@ const scatterStones = (
                 const small = size * random.range(0.35, 1);
                 mesh.orientedBox(
                     material,
-                    [Math.cos(angle) * reach, small * 0.3, Math.sin(angle) * reach],
+                    onCircle(angle, reach, small * 0.3),
                     [small * 1.4, small * 0.8, small],
                     [random.range(-0.4, 0.4), random.range(0, Math.PI), random.range(-0.4, 0.4)],
                     small * 0.25,
@@ -577,7 +579,7 @@ const headSolid = (): Solid => {
     const haired = displace(
         lips,
         (x, y, z) => {
-            const cover = Math.min(1, Math.max(0, (y - 0.62) * 6 + Math.max(0, -z) * 4));
+            const cover = clamp((y - 0.62) * 6 + Math.max(0, -z) * 4, 0, 1);
             return cover * (0.012 + 0.014 * valueNoise(x * 16, y * 16, z * 16));
         },
         0.03,
@@ -1836,91 +1838,6 @@ export const addEasel = (
         if (random.chance(0.35))
             mesh.orientedBox('linen', [-0.4, 0.015, 0.3], [0.3, 0.03, 0.25], [0, random.range(0, 3), 0], 0.01);
         context.addCircleCollider([0, -0.1], 0.45);
-    });
-
-/**
- * A heap of broken concrete `radius` across: blocks of every size thrown down any way, and here and there
- * a bent rod of rebar standing out of one.
- */
-export const addRubble = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    radius = 0.8,
-    material: MaterialKey = 'concrete',
-): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const slabby = random.chance(0.3);
-        for (let chunk = random.integer(4, 11); chunk > 0; chunk--) {
-            const reach = radius * 0.8 * Math.sqrt(random.range(0, 1));
-            const angle = random.range(0, Math.PI * 2);
-            const size = radius * random.range(0.22, 0.55);
-            const dims: Vec3 = slabby
-                ? [size * random.range(1, 1.8), size * random.range(0.15, 0.3), size * random.range(0.8, 1.5)]
-                : [size * random.range(0.7, 1.4), size * random.range(0.4, 0.9), size * random.range(0.6, 1.2)];
-            const centre: Vec3 = [
-                Math.cos(angle) * reach,
-                dims[1] * 0.5 + (reach < radius * 0.35 ? size * 0.5 : 0),
-                Math.sin(angle) * reach,
-            ];
-            mesh.orientedBox(
-                material,
-                centre,
-                dims,
-                [random.range(-0.6, 0.6), random.range(0, Math.PI), random.range(-0.6, 0.6)],
-                0.02,
-            );
-            if (random.chance(0.25))
-                mesh.tube(
-                    'metalRust',
-                    centre,
-                    [
-                        centre[0] + random.range(-0.3, 0.3),
-                        centre[1] + random.range(0.15, 0.4),
-                        centre[2] + random.range(-0.3, 0.3),
-                    ],
-                    0.01,
-                    4,
-                );
-        }
-        // Dust and small scree about the heap's foot.
-        for (let flake = random.integer(0, 6); flake > 0; flake--) {
-            const angle = random.range(0, Math.PI * 2);
-            const reach = radius * random.range(0.8, 1.15);
-            mesh.orientedBox(
-                material,
-                [Math.cos(angle) * reach, 0.02, Math.sin(angle) * reach],
-                [0.06, 0.03, 0.05],
-                [random.range(-0.4, 0.4), random.range(0, 3), random.range(-0.4, 0.4)],
-            );
-        }
-        context.withDetail(
-            'rubbleGrit',
-            () => {
-                const { random: grit } = context;
-                for (let flake = grit.integer(6, 12); flake > 0; flake--) {
-                    const angle = grit.range(0, Math.PI * 2);
-                    const reach = radius * grit.range(0.2, 1.3);
-                    const small = grit.range(0.02, 0.05);
-                    mesh.orientedBox(
-                        material,
-                        [Math.cos(angle) * reach, small * 0.4, Math.sin(angle) * reach],
-                        [small * 1.5, small, small],
-                        [grit.range(-0.5, 0.5), grit.range(0, 3), grit.range(-0.5, 0.5)],
-                    );
-                }
-                mesh.ellipsoid(
-                    'metalDark',
-                    [radius * 0.3, 0.004, -radius * 0.2],
-                    [radius * 0.5, 0.004, radius * 0.4],
-                    [0, 1, 0],
-                    0,
-                    8,
-                );
-            },
-            true,
-        );
-        context.addCircleCollider([0, 0], radius * 0.8);
     });
 
 /**

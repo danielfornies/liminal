@@ -1,9 +1,10 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, distanceBetween, groundDistance, midpoint, polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { valueNoise } from '../../shared/random';
 import { expandRect, rectCenter, rectCorners } from '../../shared/rect';
-import { cross } from '../../shared/vectors';
+import { cross, dot, minus, plus, unit } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -60,7 +61,7 @@ export const clearanceFrom = (keepout: Keepout, [x, z]: Vec2): number => {
 const reachOf = (keepout: Keepout, center: Vec2, give: number): Keepout => {
     const scale = keepout.soft ? give : 1;
     if (keepout.kind === 'disc') {
-        const room = Math.hypot(center[0] - keepout.center[0], center[1] - keepout.center[1]) - 0.15;
+        const room = distanceBetween(keepout.center, center) - 0.15;
         return { ...keepout, radius: Math.min(keepout.radius * scale, room) };
     }
     const [dx, dz] = [
@@ -84,10 +85,7 @@ const marchRay = (
     radius: number,
     blocked: (point: Vec2) => boolean,
 ): { distance: number; hit: boolean } => {
-    const at = (distance: number): Vec2 => [
-        center[0] + Math.cos(angle) * distance,
-        center[1] + Math.sin(angle) * distance,
-    ];
+    const at = (distance: number): Vec2 => polar(center, angle, distance);
     for (let step = 0.15; step < radius; step += 0.15) {
         if (!blocked(at(step))) continue;
 
@@ -112,7 +110,7 @@ const withoutRepeats = (outline: readonly Vec2[]): Vec2[] => {
         points = points.filter((point, index) => {
             const before = points[(index + points.length - 1) % points.length];
             const after = points[(index + 1) % points.length];
-            if (Math.hypot(point[0] - before[0], point[1] - before[1]) < 0.03) return false;
+            if (distanceBetween(before, point) < 0.03) return false;
 
             const [ax, az, bx, bz] = [
                 point[0] - before[0],
@@ -184,7 +182,7 @@ type Ring = { y: number; give: number; scale: number; shift: Vec2; back: number;
 
 const unit3 = (v: Vec3, fallback: Vec3): Vec3 => {
     const length = Math.hypot(...v);
-    return length < 1e-9 ? fallback : [v[0] / length, v[1] / length, v[2] / length];
+    return length < 1e-9 ? fallback : unit(v);
 };
 
 /**
@@ -197,7 +195,7 @@ const roundTheMass = (grid: readonly (readonly Vec3[])[]): number[] => {
     for (let corner = 0; corner < count; corner++) {
         const lengths = grid.map((ring) => {
             const [a, b] = [ring[corner], ring[(corner + 1) % count]];
-            return Math.hypot(b[0] - a[0], b[2] - a[2]);
+            return groundDistance(a, b);
         });
         spans.push(spans[corner] + Math.max(0.01, lengths.reduce((sum, length) => sum + length, 0) / grid.length));
     }
@@ -248,7 +246,7 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
         const start = blocked(origin) ? center : origin;
         return angles.map((angle, corner): Vec3 => {
             const nominal = radii[corner] * ring.scale;
-            const [wx, wz] = [start[0] + Math.cos(angle) * nominal, start[1] + Math.sin(angle) * nominal];
+            const [wx, wz] = polar(start, angle, nominal);
             const swell = wave(wx, ring.y, wz);
             const { distance, hit } = marchRay(start, angle, Math.max(0.4, nominal * (1 + 0.22 * swell)), blocked);
             const pulled = Math.max(0.25, distance - ring.back - (hit ? 0.3 * (0.5 + 0.5 * swell) : 0));
@@ -278,11 +276,10 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
                 Math.hypot(d[0] - center[0], d[2] - center[1]),
             ];
             const reference: Vec3 = [out[0] * rise, reachLow - reachHigh, out[2] * rise];
-            let normal = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]);
-            const second = cross([c[0] - b[0], c[1] - b[1], c[2] - b[2]], [d[0] - c[0], d[1] - c[1], d[2] - c[2]]);
-            normal = [normal[0] + second[0], normal[1] + second[1], normal[2] + second[2]];
-            if (normal[0] * reference[0] + normal[1] * reference[1] + normal[2] * reference[2] < 0)
-                normal = [-normal[0], -normal[1], -normal[2]];
+            let normal = cross(minus(b, a), minus(d, a));
+            const second = cross(minus(c, b), minus(d, c));
+            normal = plus(normal, second);
+            if (dot(normal, reference) < 0) normal = [-normal[0], -normal[1], -normal[2]];
             const face = unit3(normal, unit3(reference, [out[0], 0, out[2]]));
             faceNormals.set(`${strip}:${i}`, face);
             for (const [row, corner] of [
@@ -304,7 +301,7 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
 
         for (let i = 0; i < count; i++) {
             const [low, high] = [normals[strip][1][i], normals[strip + 1][0][i]];
-            const sum: Vec3 = [low[0] + high[0], low[1] + high[1], low[2] + high[2]];
+            const sum = plus(low, high);
             normals[strip][1][i] = sum;
             normals[strip + 1][0][i] = [sum[0], sum[1], sum[2]];
         }
@@ -316,10 +313,8 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
         for (let i = 0; i < count; i++) {
             const next = (i + 1) % count;
             const [a, b, c, d] = [grid[strip][i], grid[strip][next], grid[strip + 1][next], grid[strip + 1][i]];
-            const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
-            const area = Math.hypot(
-                ...cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]),
-            );
+            const length = groundDistance(a, b);
+            const area = Math.hypot(...cross(minus(b, a), minus(d, a)));
             // Rounded to whole repeats, so the pattern meets itself where it comes full circle.
             const repeats = Math.max(1, Math.round(spans[count] / repeatU)) / spans[count];
             const [u0, u1] = [spans[i] * repeats, spans[i + 1] * repeats];
@@ -472,16 +467,12 @@ const tubeCandela = 12;
 /** Fluorescent tubes on the bed of a pool, end to end along the foot of its rim, with gaps where some are missing. */
 const layTubes = (context: ChunkContext, outline: readonly Vec2[], depth: number, glass: MaterialKey): void => {
     const middle = rectCenter(boundsOf(outline));
-    const inset = ([x, z]: Vec2): Vec3 => [
-        middle[0] + (x - middle[0]) * 0.86,
-        0.05 - depth,
-        middle[1] + (z - middle[1]) * 0.86,
-    ];
+    const inset = ([x, z]: Vec2): Vec3 => [lerp(middle[0], x, 0.86), 0.05 - depth, lerp(middle[1], z, 0.86)];
     outline.forEach((point, index) => {
         if (index % 4 === 3) return;
 
         const [a, b] = [inset(point), inset(outline[(index + 1) % outline.length])];
-        const end = (share: number): Vec3 => [a[0] + (b[0] - a[0]) * share, a[1], a[2] + (b[2] - a[2]) * share];
+        const end = (share: number): Vec3 => [lerp(a[0], b[0], share), a[1], lerp(a[2], b[2], share)];
         context.mesh.tube(glass, end(0.06), end(0.94), 0.022, 6);
     });
 };
@@ -549,8 +540,8 @@ export const pickWallSpots = (
 
         const index = random.integer(0, foot.outline.length - 1);
         const [a, b] = [foot.outline[index], foot.outline[(index + 1) % foot.outline.length]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const mid: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const length = distanceBetween(a, b);
+        const mid = midpoint(a, b);
         if (length < minimum || Math.min(mid[0], mid[1], size - mid[0], size - mid[1]) < 0.6) continue;
 
         let normal: Vec2 = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];

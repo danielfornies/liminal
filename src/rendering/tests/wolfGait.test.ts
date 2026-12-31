@@ -9,19 +9,8 @@ import {
 } from '../../construction/props/huntingWolf';
 import type { BeastPose } from '../beastPose';
 import { type PieceStance, wolfGait, wolfStance } from '../wolfGait';
+import { pose } from './beastPoses';
 
-const pose = (changes: Partial<BeastPose> = {}): BeastPose => ({
-    walked: 0,
-    headYaw: 0,
-    headPitch: 0,
-    gape: 0.1,
-    leap: 0,
-    coil: 0,
-    rear: 0,
-    low: 0,
-    bend: 0,
-    ...changes,
-});
 const stand = (changes: Partial<BeastPose> = {}) => wolfStance(pose(changes), pieceJoints.head, pieceJoints.jaw);
 const placed = ({ at, pitch, yaw = 0, roll = 0 }: PieceStance): Matrix4 =>
     new Matrix4().makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ')).setPosition(...at);

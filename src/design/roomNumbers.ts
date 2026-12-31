@@ -1,3 +1,4 @@
+import { floorMod } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
@@ -14,8 +15,6 @@ import { worldConfig } from './worldConfig';
 /** Rooms counted along one side of a corridor in each chunk, and chunks before a corridor's count begins again. */
 const slots = 6;
 const chunksCounted = 8;
-
-const modulo = (value: number, by: number): number => ((value % by) + by) % by;
 
 /** Where a door is: along a corridor running along `axis`, `along` metres down its chunk, on its odd side or not, `level` metres up. */
 export type DoorPlace = {
@@ -36,7 +35,7 @@ export const floorLabel = (level: number): string => {
 /** A door's place along its corridor, counted from 1. */
 const placeOf = ({ chunk, axis, along, isOdd }: DoorPlace): number => {
     const [down, across] = axis === 'x' ? [chunk.x, chunk.z] : [chunk.z + chunksCounted / 2, chunk.x];
-    const block = modulo(down + across * 3, chunksCounted);
+    const block = floorMod(down + across * 3, chunksCounted);
     const slot = Math.min(slots - 1, Math.floor((along / worldConfig.chunkSize) * slots));
     return (block * slots + slot) * 2 + (isOdd ? 1 : 2);
 };

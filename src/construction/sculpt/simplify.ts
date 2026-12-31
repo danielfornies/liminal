@@ -1,4 +1,4 @@
-import { dot } from '../../shared/vectors';
+import { dot, minus } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { SculptedMesh } from './surfaceNets';
 
@@ -12,8 +12,8 @@ type Triangle = [number, number, number];
 
 /** The face's normal, as long as twice its area. */
 const faceNormal = (a: Vec3, b: Vec3, c: Vec3): Vec3 => {
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const [ux, uy, uz] = minus(b, a);
+    const [vx, vy, vz] = minus(c, a);
     return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
 };
 

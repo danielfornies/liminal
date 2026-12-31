@@ -1,7 +1,7 @@
 import { smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
-import { type ChunkRecord, type Side, sides, type ZoneId } from '../types/world';
+import { type ChunkRecord, outwardOf, type Side, sides, type ZoneId } from '../types/world';
 import { worldConfig } from './worldConfig';
 import { zones } from './zones';
 
@@ -67,8 +67,6 @@ export const craterBank = (point: Vec2, banked: readonly Side[]): number =>
 /** The plain way through a room in each zone over the clouds. */
 export const plainWays = { skyway: 'cloudWalk', fallenSky: 'fallenWalk' } as const;
 
-const steps: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
-
 /** A side a room could open on, and how far its neighbour's floor lies above or below. */
 export type SkyChoice = { side: Side; rise: number };
 
@@ -82,7 +80,7 @@ export const skyWaysFrom = (choices: readonly SkyChoice[], heading: Vec2): Side[
     const worthOf = (sense: 1 | -1) =>
         choices
             .map(({ side, rise }) => {
-                const [dx, dz] = steps[side];
+                const [dx, dz] = outwardOf[side];
                 const onward = sense * (dx * heading[0] + dz * heading[1]);
                 return { side, onward, worth: onward - Math.abs(rise) * climbCost };
             })

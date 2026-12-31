@@ -1,7 +1,9 @@
 import { isOpenYard } from '../../design/openYards';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
+import { lerp2 } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
+import { distance3, lerp3 } from '../../shared/vectors';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -18,13 +20,13 @@ import { addSmoke } from './plumes';
  */
 
 /** How high the heap of plant rises along an edge, in metres, and how far apart its summits lie. */
-export const plantHeap = { lowest: 12, highest: 38, wavelength: 41 } as const;
+const plantHeap = { lowest: 12, highest: 38, wavelength: 41 } as const;
 
 /** How high the plant is heaped at a world point: the same from both sides of an edge, so its two faces share a summit. */
-export const plantHeightAt = (seed: number, [x, z]: Vec2): number => {
+const plantHeightAt = (seed: number, [x, z]: Vec2): number => {
     const { lowest, highest, wavelength } = plantHeap;
     const swell = 0.5 + 0.75 * valueNoise(x / wavelength, z / wavelength, hash(seed, 'plant'));
-    return lowest + (highest - lowest) * clamp(swell, 0, 1) ** 1.5;
+    return lerp(lowest, highest, clamp(swell, 0, 1) ** 1.5);
 };
 
 /**
@@ -61,7 +63,7 @@ export const plantLamps = (seed: number, from: Vec2, to: Vec2, most: number): He
 
             const share = ((column + random.next()) * cell[0] - start) / (end - start);
             const y = lowest + (row + random.next()) * cell[1];
-            const [x, z] = [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+            const [x, z] = lerp2(from, to, share);
             if (share >= 0 && share < 1 && y + 1 < Math.min(most, plantHeightAt(seed, [x, z])))
                 lamps.push({ share, y });
         }
@@ -98,14 +100,10 @@ const drawPipe = (site: PlantSite, material: MaterialKey, points: readonly Vec3[
         const [from, to] = [points[index], points[index + 1]];
         mesh.tube(material, from, to, radius, near(from) && radius > 0.1 ? 6 : 4);
         if (index > 0 && radius > 0.15 && near(from)) mesh.sphere(material, from, radius * 1.06, 5);
-        const reach = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        const reach = distance3(from, to);
         if (reach < radius * 8 || radius < 0.1 || !near(from)) continue;
 
-        const at = (t: number): Vec3 => [
-            from[0] + (to[0] - from[0]) * t,
-            from[1] + (to[1] - from[1]) * t,
-            from[2] + (to[2] - from[2]) * t,
-        ];
+        const at = (t: number): Vec3 => lerp3(from, to, t);
         const flange = 0.05 / reach;
         mesh.tube('greasyIron', at(0.5 - flange), at(0.5 + flange), radius + 0.05, 6, true);
     }
@@ -214,7 +212,7 @@ const drawVessels = (site: PlantSite, { span, heights: [low, high], front }: Tie
     const heads: Vec3[] = [];
     for (let vessel = 0; vessel < count; vessel++) {
         const x = span[0] + ((vessel + 0.5) * (span[1] - span[0])) / count;
-        const top = low + (high - low) * random.range(0.62, 0.92);
+        const top = lerp(low, high, random.range(0.62, 0.92));
         const profile: Vec2[] = [
             [radius * 0.8, 0],
             [radius, 0.3],
@@ -249,7 +247,7 @@ const drawDuct = (site: PlantSite, { span, heights: [low, high], front }: Tier):
     const { mesh, random } = site;
     const half = Math.min(0.85, (span[1] - span[0]) * 0.24);
     const [from, to] = random.chance(0.5) ? [span[0] + half, span[1] - half] : [span[1] - half, span[0] + half];
-    const bend = low + (high - low) * random.range(0.35, 0.6);
+    const bend = lerp(low, high, random.range(0.35, 0.6));
     const [back, face] = [0.1, front - 0.1];
     const run = (x: number, [y0, y1]: Vec2): void => {
         mesh.box(claddingOf(site), [x - half, y0, back], [x + half, y1, face], ['n']);
@@ -318,7 +316,7 @@ const drawLyingTank = (site: PlantSite, { span, heights: [low, high], front }: T
     ] as const)
         mesh.taperedTube(steel, [x, y, z], [x + way * radius * 0.4, y, z], [radius, radius * 0.45], sides);
     for (const share of [0.2, 0.8]) {
-        const x = x0 + (x1 - x0) * share;
+        const x = lerp(x0, x1, share);
         mesh.box('sootyIron', [x - 0.12, low, z - radius * 0.8], [x + 0.12, y, z + radius * 0.8]);
         mesh.tube('greasyIron', [x - 0.05, y, z], [x + 0.05, y, z], radius + 0.03, sides);
     }
@@ -543,7 +541,7 @@ const drawPlantBay = (site: FacadeSite, bay: Bay): number => {
     const limit = plantLimitOf(context.info, site.side, site.top);
     const summit = Math.min(plantHeightAt(worldSeed, [wx, wz]), limit);
     const lamps = plantLamps(worldSeed, mesh.worldPoint([x0, 0, 0]), mesh.worldPoint([x1, 0, 0]), limit).map(
-        ({ share, y }): Vec2 => [Math.min(x0 + (x1 - x0) * share, x1 - heapLamps.window[0]), y],
+        ({ share, y }): Vec2 => [Math.min(lerp(x0, x1, share), x1 - heapLamps.window[0]), y],
     );
     const deck = bay.passage ? bay.passage.heights[1] + 0.75 : Math.max(bay.street + 3.1, 3.1) + random.range(0, 1.1);
     drawFoot(site, bay, deck);
@@ -607,7 +605,7 @@ export const plantSteps = (
 ): readonly { height: number; chimney: boolean; spire: boolean }[] =>
     Array.from({ length: plantOutline.steps }, (_, step) => {
         const t = (step + 0.5) / plantOutline.steps;
-        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const [x, z] = lerp2(from, to, t);
         const ragged = valueNoise(x * 0.9, z * 0.9, hash(seed, 'plant from afar'));
         return {
             height: Math.min(

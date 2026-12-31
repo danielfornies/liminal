@@ -1,10 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { polar } from '../../construction/elements/organic';
+import { edgeAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addRoomNumber } from '../../construction/elements/roomNumbers';
 import { addArmchair, addChandelier, addLampTable, addUrn } from '../../construction/props/grandProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { edgeOpeningTop } from '../../construction/walls';
+import { polar, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -39,7 +39,7 @@ const upperDoor = (context: ChunkContext, side: Side, at: number, floor: number,
             context,
             { centre: wallFacePoint(side, at, floor + 1.6, 0.03), normal: wallFaceNormal(side) },
             {
-                axis: side === 'n' || side === 's' ? 'x' : 'z',
+                axis: edgeAxis(side),
                 along: at,
                 isOdd: side === 'n' || side === 'w',
                 elevation: floor,
@@ -172,7 +172,7 @@ const wellOfDoors: Archetype = {
                 const position = polar(centre, angle + swing, 5);
                 if (!claimClear(context, rectAround(position, 0.45), 0.1)) continue;
 
-                const yaw = Math.atan2(centre[0] - position[0], centre[1] - position[1]);
+                const yaw = yawTo(position, centre);
                 addArmchair(context, { position, turns: 0, pose: { yaw } });
             }
             const corner = polar(centre, angle, 9.3);

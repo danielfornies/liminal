@@ -3,7 +3,7 @@ import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
+import { type InkedOptions, TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /** 1 inside a shape and 0 outside it, by the distance to its edge (below 0 inside), softened over `soft`. */
 const within = (distance: number, soft: number): number => 1 - smoothstep(-soft, soft, distance);
@@ -56,17 +56,7 @@ const ogeeInk = (u: number, v: number, [columns, rows]: Vec2, soft: number): num
 };
 
 /** Silk damask: palmettes in ogees, woven in a glossier thread than their ground, with the fine ribs of the weave across both. */
-export const ogeeDamaskTexture = ({
-    seed,
-    ground,
-    ink,
-    size = 512,
-}: {
-    seed: number;
-    ground: Rgb;
-    ink: Rgb;
-    size?: number;
-}): TextureSet => {
+export const ogeeDamaskTexture = ({ seed, ground, ink, size = 512 }: InkedOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, y }) => {
@@ -81,17 +71,7 @@ export const ogeeDamaskTexture = ({
 };
 
 /** Deep pile carpet woven in the same ogees: palmettes in one ink, the bands about them in another. */
-export const ogeeCarpetTexture = ({
-    seed,
-    ground,
-    ink,
-    size = 512,
-}: {
-    seed: number;
-    ground: Rgb;
-    ink: Rgb;
-    size?: number;
-}): TextureSet => {
+export const ogeeCarpetTexture = ({ seed, ground, ink, size = 512 }: InkedOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {

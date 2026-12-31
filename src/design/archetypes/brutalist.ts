@@ -1,5 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import {
+    edgeLength,
+    edgeSpan,
+    openSpanOf,
+    otherAxis,
+    wallFaceNormal,
+    wallFacePoint,
+} from '../../construction/edgeFrame';
 import { addLockedDoor } from '../../construction/elements/doors';
 import { addGallery } from '../../construction/elements/galleries';
 import {
@@ -10,7 +17,7 @@ import {
     wallFrame,
 } from '../../construction/elements/levels';
 import { addBulb } from '../../construction/elements/lighting';
-import { addEdgeGuard, addPathWall, addSlab, orientedRect, polar } from '../../construction/elements/organic';
+import { addEdgeGuard, addPathWall, addSlab, orientedRect } from '../../construction/elements/organic';
 import { addPlatform, addSunkenFloor } from '../../construction/elements/platforms';
 import { addSwitchback } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
@@ -29,6 +36,8 @@ import { addCastBench, addCastBlock, addCastTable } from '../../construction/pro
 import { addConferenceTable, addDesk, addReceptionCounter, addRoundTable } from '../../construction/props/officeProps';
 import { addCrateStack } from '../../construction/props/sculptureProps';
 import { addBench, addPlant } from '../../construction/props/spaProps';
+import { clippedBy, lerp2, polar } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
@@ -44,11 +53,11 @@ import { brutalistMassArchetypes } from './brutalistMasses';
 import { abyss } from './brutalistWell';
 import { lowerCeiling } from './cityRecipes';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
+import { claimMeetingTable } from './officeKit';
 import {
     addCeilingGlobe,
     alongRoomWall,
     backWallOf,
-    freeInRoom,
     halfMetres,
     lowerRoomCeiling,
     placeHall,
@@ -167,7 +176,7 @@ const furnishTerrace = (context: ChunkContext, side: Side, rect: Rect, height: n
     const { random } = context;
     const [normalX, , normalZ] = wallFaceNormal(side);
     const turns = turnsToward([normalX, normalZ]);
-    const reach: Vec2 = side === 'n' || side === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const reach: Vec2 = edgeSpan(rect, side);
     const counterAt = random.range(reach[0] + 2.4, reach[1] - 2.4);
     if (bar) {
         const [x, , z] = wallFacePoint(side, counterAt, 0, 0.6);
@@ -374,19 +383,6 @@ const fromWall = (side: Side, [x, z]: Vec2): { depth: number; along: number } =>
     return { depth, along: side === 'n' || side === 's' ? x : z };
 };
 
-/** The part of the outline `points` where `distance` is at least 0, as one plane cuts a convex polygon. */
-const clipToDepth = (points: readonly Vec2[], distance: (point: Vec2) => number): Vec2[] =>
-    points.flatMap((point, index) => {
-        const next = points[(index + 1) % points.length];
-        const [here, there] = [distance(point), distance(next)];
-        const kept: Vec2[] = here >= 0 ? [point] : [];
-        if (here >= 0 !== there >= 0) {
-            const t = here / (here - there);
-            kept.push([point[0] + (next[0] - point[0]) * t, point[1] + (next[1] - point[1]) * t]);
-        }
-        return kept;
-    });
-
 /**
  * From the head of a stair at `end`, facing `heading`, a slab running on until it stands on a balcony
  * along the wall of `opening`, at its level and across it: the stair's way on.
@@ -406,7 +402,7 @@ const bridgeToOpening = (
     while (length < 12 && farthest(length) > reach) length += 0.1;
     const outline = slab(length);
     // The slab stops at the balcony's front, so its top never lies in the balcony floor's plane.
-    const clipped = clipToDepth(outline, (point) => fromWall(side, point).depth - balconyStyle.depth);
+    const clipped = clippedBy(outline, (point) => fromWall(side, point).depth - balconyStyle.depth);
     addSlab(context, clipped, level, {
         thickness: 0.5,
         material: 'boardConcrete',
@@ -418,10 +414,10 @@ const bridgeToOpening = (
         [outline[3], outline[2]],
     ].map(([a, b]) => {
         const [p, q] = [fromWall(side, a), fromWall(side, b)];
-        const t = Math.min(1, Math.max(0, (p.depth - balconyStyle.depth) / (p.depth - q.depth || 1)));
-        const crossing: Vec2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const t = clamp((p.depth - balconyStyle.depth) / (p.depth - q.depth || 1), 0, 1);
+        const crossing = lerp2(a, b, t);
         addEdgeGuard(context, a, crossing, level, monolithGuard);
-        return p.along + (q.along - p.along) * t;
+        return lerp(p.along, q.along, t);
     });
     const gap: Vec2 = [Math.min(...crossings) - 0.05, Math.max(...crossings) + 0.05];
     const [low, high] = [worldConfig.wallHalfThickness, context.size - worldConfig.wallHalfThickness];
@@ -637,21 +633,18 @@ const seatsAround = (context: ChunkContext, half: Vec2, along: number): void => 
 /** A long table and nobody round it, or a slab of concrete cast as one with chairs or blocks to sit on. */
 const seminarRoom = (context: ChunkContext, room: PlanRoom): boolean => {
     const { random } = context;
-    const { long, axis } = roomShape(room);
-    const length = Math.min(long - 2.6, 4.8);
-    if (length < 1.8) return false;
-    const half: Vec2 = axis === 'x' ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
-    const centre = roomCentre(room);
-    if (!freeInRoom(room, centre, half) || !context.placement.claim(rectAround(centre, half[0], half[1]))) return false;
-    const turns = axis === 'x' ? 0 : 1;
+    const table = claimMeetingTable(context, room);
+    if (!table) return false;
+
+    const { length, placement } = table;
     if (random.chance(0.4)) {
-        context.withFrame({ position: centre, turns }, () => {
+        context.withFrame(placement, () => {
             addCastTable(context, { position: [0, 0], turns: 0 }, [length, random.range(0.9, 1.2)]);
             seatsAround(context, [length / 2, 0.55], length);
         });
         return true;
     }
-    addConferenceTable(context, { position: centre, turns }, length);
+    addConferenceTable(context, placement, length);
     return true;
 };
 
@@ -690,8 +683,7 @@ const lectureRoom = (context: ChunkContext, room: PlanRoom): void => {
     // The whole room's benches are cast, or none of them.
     const cast = random.chance(0.45);
     const alike = twinsIn(context);
-    const width =
-        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const width = edgeLength(room.interior, back);
     const length = Math.min(2.4, (width - 1.4) / 2 - 0.2);
     if (length < 1.2) return;
     const depth =

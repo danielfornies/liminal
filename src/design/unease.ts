@@ -2,7 +2,7 @@ import type { UneasySound } from '../audio/AudioEngine';
 import { hashUnit } from '../shared/random';
 import type { Mood, MoodTint } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { tintedTraits } from './moods';
 
 /**
@@ -121,7 +121,7 @@ export const uneaseConfig = {
         rooflessChoir: 2,
         ruinedNave: 1.8,
         burntChapel: 1.8,
-    } satisfies Partial<Record<ArchetypeId, number>> as Partial<Record<ArchetypeId, number>>,
+    } satisfies RoomOdds as RoomOdds,
     /** How much more a dead end presses. */
     deadEnd: 1.8,
     /** Added to the pressure where the world frays fully. */

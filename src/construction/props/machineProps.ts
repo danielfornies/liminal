@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rodLength } from '../../shared/drives';
-import { turnRound } from '../../shared/math';
+import { cornersRound, distanceBetween, headingTo, polar } from '../../shared/geometry';
+import { lerp, turnRound } from '../../shared/math';
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import { minus } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -20,7 +21,7 @@ export type Tempo = { rate: number; phase: number };
 const boltCircle = (mesh: MeshBatcher, [x, z]: Vec2, radius: number, height: number, count: number): void => {
     for (let bolt = 0; bolt < count; bolt++) {
         const angle = (bolt / count) * turnRound;
-        const at: Vec2 = [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
+        const at = polar([x, z], angle, radius);
         mesh.cylinder('wornSteel', at, 0.045, [height, height + 0.06], { segments: 6 });
     }
 };
@@ -70,12 +71,7 @@ export const addPress = (
         const travel = crown - bed - 2.05;
         mesh.box('sootyIron', [-x, 0, -z], [x, 0.7, z], ['bottom']);
         mesh.box('greasyIron', [-x * 0.62, 0.7, -z * 0.7], [x * 0.62, bed, z * 0.7], ['bottom']);
-        for (const [cx, cz] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ]) {
+        for (const [cx, cz] of cornersRound) {
             const at: Vec2 = [cx * (x - 0.32), cz * (z - 0.32)];
             mesh.cylinder('scoredSteel', at, 0.2, [0.7, crown], { segments: 12, capped: false });
             mesh.cylinder('sootyIron', at, 0.31, [0.7, 1.05], { segments: 10 });
@@ -290,7 +286,7 @@ export const drivenGear = (driver: Gear, teeth: number, angle: number, pitch: nu
     const reach = gearRadius(driver.teeth, pitch) + gearRadius(teeth, pitch);
     const teethPast = ((angle - driver.set) * driver.teeth) / turnRound;
     return {
-        center: [driver.center[0] + Math.cos(angle) * reach, driver.center[1] + Math.sin(angle) * reach],
+        center: polar(driver.center, angle, reach),
         teeth,
         rate: (-driver.rate * driver.teeth) / teeth,
         set: angle + Math.PI - ((0.5 - teethPast) * turnRound) / teeth,
@@ -358,7 +354,7 @@ const finishGear = (
     [z0, z1]: Vec2,
 ): void => {
     // The boss its spokes are cast into, and the lip of its rim.
-    const [cast, lip]: Hub[] = [z0 + (z1 - z0) * 0.5, z1].map((z) => ({ center: [x, y, z], axis: 'z' }));
+    const [cast, lip]: Hub[] = [lerp(z0, z1, 0.5), z1].map((z) => ({ center: [x, y, z], axis: 'z' }));
     const half = (z1 - z0) * 0.42;
     drawRim(
         mesh,
@@ -372,7 +368,7 @@ const finishGear = (
         ],
         10,
     );
-    const edge = bore + (root - bore) * 0.35;
+    const edge = lerp(bore, root, 0.35);
     drawRim(
         mesh,
         material,
@@ -542,11 +538,11 @@ export const drawLineShafts = (
                 [low + y0, z0],
                 [high + y1, apart + z1],
             ];
-            const slant = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            const slant = headingTo(a, b);
             mesh.orientedBox(
                 'megaBelt',
                 [x, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-                [0.2, Math.hypot(b[0] - a[0], b[1] - a[1]), 0.03],
+                [0.2, distanceBetween(a, b), 0.03],
                 [slant, 0, 0],
             );
         }
@@ -622,7 +618,7 @@ const drawShaft = (
             [0.72, -0.14],
             [0.55, 0.06],
         ]) {
-            const y = foot + (top - foot) * share;
+            const y = lerp(foot, top, share);
             const angle = random.range(0, turnRound);
             mesh.tube('rustDeep', [0, y - 0.07, 0], [tilt * 0.14, y + 0.07, 0], radius + 0.025, 12);
             mesh.box(
@@ -782,7 +778,7 @@ export const dressHood = (
         const [long, out] = [Math.abs(back - mouth), Math.sign(mouth - back)];
         const proud = 0.025;
         for (const share of [0.12, 0.88]) {
-            const x = back + (mouth - back) * share;
+            const x = lerp(back, mouth, share);
             for (const side of [-1, 1])
                 mesh.box(
                     'sootyIron',
@@ -793,14 +789,10 @@ export const dressHood = (
             mesh.box('sootyIron', [x - 0.04, top, -half - proud], [x + 0.04, top + proud, half + proud], ['bottom']);
             if (mesh.showsFineParts)
                 for (const height of [0.12, 0.37, 0.63, 0.88])
-                    stud(mesh, 'wornSteel', [x, foot + (top - foot) * height, half + proud], 0.03);
+                    stud(mesh, 'wornSteel', [x, lerp(foot, top, height), half + proud], 0.03);
         }
         drawCanopy(mesh, mouth, out, [lintel, throat]);
-        const [middle, wide, sill] = [
-            back + (mouth - back) * 0.5,
-            Math.min(0.24, long * 0.2),
-            foot + (top - foot) * 0.3,
-        ];
+        const [middle, wide, sill] = [lerp(back, mouth, 0.5), Math.min(0.24, long * 0.2), lerp(foot, top, 0.3)];
         raisedFrame(mesh, 'sootyIron', [middle - wide, sill], [middle + wide, sill + 0.6], half, {
             width: 0.06,
             proud,

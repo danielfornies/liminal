@@ -8,10 +8,19 @@ import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { outsideOf } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
-import { rectCorners } from '../../shared/rect';
+import { expandRect, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { dressFace, type Face, towersOver, veiledLightAt, wallFaceOf, webOfCables } from './megastructureFacades';
+import {
+    dressFace,
+    type Face,
+    lightsGoingDown,
+    rectFaces,
+    towersOver,
+    veiledLightAt,
+    wallFaceOf,
+    webOfCables,
+} from './megastructureFacades';
 import { type AxisFrame, fixtureState, solidSides } from './recipes';
 
 export const guard = { style: 'seamed', material: 'megaConcrete' } as const;
@@ -87,29 +96,8 @@ export const chasmBulbs = (
  * The face of a solid wall above head height, honeycombed with dark cells like dwellings cut into a cliff,
  * each with a lip of a ledge, one in eight still lit.
  */
-export const cellWall = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void => {
-    const { random, mesh, size } = context;
-    const [width, height] = [random.range(0.9, 1.4), random.range(1.4, 2)];
-    const [columnGap, rowGap] = [random.range(0.5, 1.2), random.range(0.7, 1.4)];
-    for (let y = bottom; y + height < top; y += height + rowGap) {
-        const shift = random.range(0, columnGap);
-        for (let along = 0.6 + shift; along + width < size - 0.6; along += width + columnGap) {
-            if (random.chance(0.18)) continue;
-
-            const lit = random.chance(0.12);
-            mesh.box(
-                lit ? veiledLightAt(wallFacePoint(side, along, y)) : 'darkPaint',
-                wallFacePoint(side, along, y, -0.01),
-                wallFacePoint(side, along + width, y + height, 0.02),
-            );
-            mesh.box(
-                'megaConcrete',
-                wallFacePoint(side, along - 0.08, y - 0.12, 0),
-                wallFacePoint(side, along + width + 0.08, y, 0.3),
-            );
-        }
-    }
-};
+export const cellWall = (context: ChunkContext, side: Side, heights: Vec2): void =>
+    cellFace(context, wallFaceOf(context, side), heights, 0.12, { inset: 0.6, missing: 0.18, ledge: 0.3 });
 
 /** How far up a wall its cells climb before the bare structure takes over. */
 const cellBand = 14;
@@ -259,23 +247,29 @@ export const highCells = (context: ChunkContext, minimum = 4.4): void => {
 
 /**
  * `face` between heights `bottom` and `top` honeycombed with dark cells under little ledges, `lit` of them
- * (as a fraction) still burning pale. The cells of a chasm's wall or a tower of cells in a street of blocks.
+ * (as a fraction) still burning pale and some `missing`. The cells of a chasm's wall or a tower of cells in a street of blocks.
  */
-export const cellFace = (context: ChunkContext, face: Face, [bottom, top]: Vec2, lit: number): void => {
+export const cellFace = (
+    context: ChunkContext,
+    face: Face,
+    [bottom, top]: Vec2,
+    lit: number,
+    { inset = 0.5, missing = 0.15, ledge = 0.28 } = {},
+): void => {
     const { random, mesh } = context;
     const [width, height] = [random.range(0.9, 1.4), random.range(1.4, 2)];
     const [columnGap, rowGap] = [random.range(0.5, 1.2), random.range(0.7, 1.4)];
     for (let y = bottom; y + height < top; y += height + rowGap) {
         const shift = random.range(0, columnGap);
-        for (let along = 0.5 + shift; along + width < face.length - 0.5; along += width + columnGap) {
-            if (random.chance(0.15)) continue;
+        for (let along = inset + shift; along + width < face.length - inset; along += width + columnGap) {
+            if (random.chance(missing)) continue;
 
             mesh.box(
                 random.chance(lit) ? veiledLightAt(face.at(along, y, 0)) : 'darkPaint',
                 face.at(along, y, -0.01),
                 face.at(along + width, y + height, 0.02),
             );
-            mesh.box('megaConcrete', face.at(along - 0.08, y - 0.12, 0), face.at(along + width + 0.08, y, 0.28));
+            mesh.box('megaConcrete', face.at(along - 0.08, y - 0.12, 0), face.at(along + width + 0.08, y, ledge));
         }
     }
 };
@@ -360,4 +354,24 @@ export const addWallFlights = (context: ChunkContext, face: Face, [top, bottom]:
             face.at(Math.max(end, end - (forward ? landing : -landing)), y, width),
         );
     }
+};
+
+/**
+ * A hole through the floor over depths without end: its walls going down out of sight, their windows between `heights`,
+ * `lit` of them, and lights further down. `part` names it among what falls away under the chunk.
+ */
+export const openEndlessShaft = (
+    context: ChunkContext,
+    hole: Rect,
+    { heights, lit, part }: { heights: Vec2; lit: () => number; part: string },
+): void => {
+    context.floorHoles.push(hole);
+    context.placement.reserve(expandRect(hole, 0.3));
+    const outline = rectCorners(hole);
+    const turn = signedArea(outline) > 0 ? 1 : -1;
+    context.mesh.wall('megaPanel', outline, [-endlessDepth, 0], turn, { closed: true });
+    rectFaces(hole, 'in').forEach((face, index) => {
+        windowFace(context, face, heights, lit());
+        lightsGoingDown(context, face, [heights[1] - 1, 6 - endlessDepth], `${part}${index}`);
+    });
 };

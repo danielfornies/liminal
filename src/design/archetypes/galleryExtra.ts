@@ -7,7 +7,7 @@ import { addBookcase, addDiningTable } from '../../construction/props/homeProps'
 import { addColossalHead, addStatue } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { type PaintingSubject } from '../../materials/textures/paintingTexture';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { hangAltarpiece, hangPainting } from '../artworks';
 import { stairLookFor, stairOf } from '../stairLooks';
@@ -160,7 +160,7 @@ const panelRoom: Archetype = {
         }
         for (const spot of [rectOf(1.4, 5, 2.4, 7), rectOf(size - 2.4, 9, size - 1.4, 11)]) {
             const placement = {
-                position: [(spot.x0 + spot.x1) / 2, (spot.z0 + spot.z1) / 2] as Vec2,
+                position: rectCenter(spot) as Vec2,
                 turns: 1,
             } as const;
             if (context.placement.claim(spot)) addVitrine(context, placement, 1.2);

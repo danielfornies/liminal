@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween, lerp2, polar } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
@@ -253,13 +254,9 @@ const drawTankLyingTankFittingsDetails = (
     mesh.cylinder('metalDark', [x, z], 0.14, [axle + radius, axle + radius + 0.03], { segments: 10 });
     for (let bolt = 0; bolt < 8; bolt++) {
         const angle = (bolt / 8) * Math.PI * 2;
-        mesh.cylinder(
-            'chrome',
-            [x + Math.cos(angle) * 0.115, z + Math.sin(angle) * 0.115],
-            0.01,
-            [axle + radius + 0.03, axle + radius + 0.045],
-            { segments: 5 },
-        );
+        mesh.cylinder('chrome', polar([x, z], angle, 0.115), 0.01, [axle + radius + 0.03, axle + radius + 0.045], {
+            segments: 5,
+        });
     }
     mesh.torus('metalDark', [x - half * 0.3, context.ceilingHeight - 0.2, z], 0.085, 0.015, { axis: 'y' });
     mesh.torus('metalDark', [x + half * 0.3, axle + radius + 0.12, z], 0.05, 0.008, { axis: 'y' });
@@ -487,7 +484,7 @@ const drawCeilingPipeDetails = (
         );
     for (let hanger = 1; hanger <= hangers; hanger++) {
         const t = hanger / (hangers + 1);
-        const [hx, hz] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const [hx, hz] = lerp2(from, to, t);
         context.mesh.tube(
             'metalDark',
             [hx - ux * 0.02, y, hz - uz * 0.02],
@@ -512,17 +509,17 @@ export const addCeilingPipe = (
     const start: Vec3 = [from[0], y, from[1]];
     const end: Vec3 = [to[0], y, to[1]];
     context.mesh.tube(material, start, end, radius, 8, true);
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const hangers = Math.max(1, Math.floor(length / 2));
     const { random } = context;
     for (let hanger = 1; hanger <= hangers; hanger++) {
         const t = hanger / (hangers + 1);
-        const [hx, hz] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const [hx, hz] = lerp2(from, to, t);
         context.mesh.tube('metalDark', [hx, y + radius, hz], [hx, top, hz], 0.008, 4);
         const turn = random.next();
         if (turn < 0.25 && length > 0) {
             // A flanged joint, bolted ring either side of a seam.
-            const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+            const [ux, uz] = directionTo(from, to);
             context.mesh.tube(
                 'metalDark',
                 [hx - ux * 0.03, y, hz - uz * 0.03],

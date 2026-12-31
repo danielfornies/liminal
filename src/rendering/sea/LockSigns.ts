@@ -20,6 +20,7 @@ import {
 } from '../../materials/lockSignsMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { LockPlace } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -209,7 +210,7 @@ export class LockSigns {
             spot: {
                 kind: 'flood',
                 apex: [middle[0] + x * cos + z * sin, middle[1] + y, middle[2] + z * cos - x * sin],
-                axis: [Math.cos(heading) * level, -Math.sin(down), Math.sin(heading) * level],
+                axis: onCircle(heading, level, -Math.sin(down)),
                 spread,
                 hooded: true,
                 reach,

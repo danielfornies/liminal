@@ -44,7 +44,7 @@ import { viewDistanceOf } from './LensBlur';
  * than `dusk`, as between a cave's lamps, it opens a little (`adjust`, no wider than `widest`), so the rock
  * comes out of the black while the place still reads as dark. It closes quickly and opens slowly, as eyes do.
  */
-export const eyeConfig = {
+const eyeConfig = {
     /** The brightness of the view, after the place's exposure, above which the eye begins to stop down. */
     comfort: 0.5,
     /** The share of the glare above comfort that the eye takes back: 0 none, 1 all of it. */
@@ -69,7 +69,7 @@ export const eyeConfig = {
  * It settles on something near less quickly than it lets go, so a pillar passed at a turn of the head hardly
  * stirs the view, and looking up from a thing clears the room at once.
  */
-export const focusConfig = {
+const focusConfig = {
     radius: 0.08,
     samples: 32,
     /** The share of the disc a thing fills when the eye begins to rest on it, and when it does so wholly. */

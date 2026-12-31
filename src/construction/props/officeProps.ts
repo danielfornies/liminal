@@ -1,6 +1,8 @@
 import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { midpoint, polarOffset } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, PropPose, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame } from '../elements/fixings';
@@ -352,7 +354,7 @@ export const addDesk = (
 export type ChairKind = 'task' | 'executive' | 'mesh' | 'visitor' | 'wooden' | 'stool';
 
 /** The chairs of an office as they turn up: mostly task chairs, some of every other make. */
-export const pickChair = (random: SeededRandom): ChairKind =>
+const pickChair = (random: SeededRandom): ChairKind =>
     random.weighted<ChairKind>({ task: 5, executive: 1.2, mesh: 1.6, visitor: 2, wooden: 1.2, stool: 0.7 });
 
 /** A five-star base with casters under a gas lift to `seat`, one caster now and then gone. */
@@ -363,7 +365,7 @@ const starBase = (context: ChunkContext, seat: number, material: MaterialKey = '
     const missing = random.chance(0.06) ? random.integer(0, 4) : -1;
     for (let leg = 0; leg < 5; leg++) {
         const angle = (leg / 5) * Math.PI * 2 + 0.3;
-        const tip: Vec2 = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+        const tip = polarOffset(angle, reach);
         mesh.orientedBox(material, [tip[0] / 2, 0.1, tip[1] / 2], [reach, 0.035, 0.045], [0, -angle, 0]);
         if (leg === missing) continue;
         mesh.sphere('rubber', [tip[0], 0.03, tip[1]], 0.03, 6);
@@ -600,8 +602,8 @@ const drawStool = (context: ChunkContext): void => {
     mesh.torus('chrome', [0, 0.3, 0], 0.2, 0.008, { axis: 'y' });
     for (let leg = 0; leg < 4; leg++) {
         const angle = (leg / 4) * Math.PI * 2 + 0.4;
-        mesh.tube('metalDark', [0, seat - 0.06, 0], [Math.cos(angle) * 0.26, 0.02, Math.sin(angle) * 0.26], 0.012, 5);
-        mesh.sphere('rubber', [Math.cos(angle) * 0.26, 0.015, Math.sin(angle) * 0.26], 0.02, 5);
+        mesh.tube('metalDark', [0, seat - 0.06, 0], onCircle(angle, 0.26, 0.02), 0.012, 5);
+        mesh.sphere('rubber', onCircle(angle, 0.26, 0.015), 0.02, 5);
     }
     mesh.cylinder('chrome', [0, 0], 0.03, [seat - 0.2, seat - 0.15], { segments: 8 });
     mesh.cylinder('chrome', [0, 0], 0.185, [seat - 0.056, seat - 0.05], { segments: 10 });
@@ -1363,7 +1365,7 @@ const drawWasteBinDetails = (context: ChunkContext, kind: 'drum' | 'square' | 'w
     if (kind === 'wire') {
         mesh.torus('metalDark', [0, height, 0], 0.15, 0.004, { axis: 'y' });
         for (const angle of [0.4, 2.0, 3.6, 5.2])
-            mesh.tube('metalDark', [0, 0.02, 0], [Math.cos(angle) * 0.13, 0.02, Math.sin(angle) * 0.13], 0.003, 3);
+            mesh.tube('metalDark', [0, 0.02, 0], onCircle(angle, 0.13, 0.02), 0.003, 3);
     } else if (kind === 'square') {
         for (const x of [-0.12, 0.12]) mesh.box('rubber', [x - 0.015, 0, -0.1], [x + 0.015, 0.012, 0.1]);
         mesh.box('darkPaint', [-0.09, height - 0.09, 0.12], [0.09, height - 0.06, 0.1215]);
@@ -1387,13 +1389,7 @@ export const addWasteBin = (context: ChunkContext, placement: PropPlacement): vo
         if (kind === 'wire') {
             for (let rod = 0; rod < 8; rod++) {
                 const angle = (rod / 8) * Math.PI * 2;
-                mesh.tube(
-                    'metalDark',
-                    [Math.cos(angle) * 0.13, 0.02, Math.sin(angle) * 0.13],
-                    [Math.cos(angle) * 0.15, height, Math.sin(angle) * 0.15],
-                    0.004,
-                    4,
-                );
+                mesh.tube('metalDark', onCircle(angle, 0.13, 0.02), onCircle(angle, 0.15, height), 0.004, 4);
             }
             mesh.cylinder('metalDark', [0, 0], 0.13, [0.01, 0.02], { segments: 8 });
             mesh.torus('metalDark', [0, 0.15, 0], 0.14, 0.004, { axis: 'y' });
@@ -1666,8 +1662,8 @@ export const addRoundTable = (context: ChunkContext, placement: PropPlacement, r
             mesh.cylinder('rubber', [0, 0], radius + 0.003, [0.725, 0.75], { segments: 18, capped: false });
             for (let foot = 0; foot < 3; foot++) {
                 const angle = (foot / 3) * Math.PI * 2 + 0.5;
-                mesh.sphere('rubber', [Math.cos(angle) * 0.27, 0.012, Math.sin(angle) * 0.27], 0.016, 5);
-                mesh.tube('metalDark', [0, 0.69, 0], [Math.cos(angle) * 0.3, 0.7, Math.sin(angle) * 0.3], 0.01, 4);
+                mesh.sphere('rubber', onCircle(angle, 0.27, 0.012), 0.016, 5);
+                mesh.tube('metalDark', [0, 0.69, 0], onCircle(angle, 0.3, 0.7), 0.01, 4);
             }
         });
         const reach = radius * 0.62;
@@ -2038,7 +2034,7 @@ export const addCableTray = (context: ChunkContext, from: Vec2, to: Vec2, drop =
     if (length < 0.5) return;
 
     const yaw = Math.atan2(dx, dz);
-    const middle: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const middle = midpoint(from, to);
     for (const side of [-1, 1]) {
         const [ox, oz] = [Math.cos(yaw) * 0.15 * side, -Math.sin(yaw) * 0.15 * side];
         mesh.orientedBox('metalPaint', [middle[0] + ox, y, middle[1] + oz], [0.03, 0.06, length], [0, yaw, 0]);

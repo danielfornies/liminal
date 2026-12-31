@@ -1,5 +1,6 @@
 import { lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
+import { lerp3 } from '../shared/vectors';
 import type { Vec3 } from '../types/geometry';
 import type { Mood } from '../types/moods';
 import type { ParticleKind } from '../types/zones';
@@ -142,23 +143,17 @@ export const moodAirs: Record<Mood, MoodAir> = {
     },
 };
 
-const lerped = (from: Vec3, to: Vec3, share: number): Vec3 => [
-    lerp(from[0], to[0], share),
-    lerp(from[1], to[1], share),
-    lerp(from[2], to[2], share),
-];
-
 /** What `mood` does to the air of a place it has a `hold` of, from 0 (nothing) to 1. */
 export const moodAirAt = (mood: Mood, hold: number): MoodAir => {
     const full = moodAirs[mood];
     return {
         fill: lerp(1, full.fill, hold),
         sun: lerp(1, full.sun, hold),
-        zenith: lerped(untouched.zenith, full.zenith, hold),
+        zenith: lerp3(untouched.zenith, full.zenith, hold),
         haze: lerp(1, full.haze, hold),
-        hazeTint: lerped(untouched.hazeTint, full.hazeTint, hold),
-        tint: lerped(untouched.tint, full.tint, hold),
-        shade: lerped(untouched.shade, full.shade, hold),
+        hazeTint: lerp3(untouched.hazeTint, full.hazeTint, hold),
+        tint: lerp3(untouched.tint, full.tint, hold),
+        shade: lerp3(untouched.shade, full.shade, hold),
         darkness: full.darkness * hold,
         wind: lerp(1, full.wind, hold),
         motes: Object.fromEntries(typedEntries(full.motes).map(([kind, most = 1]) => [kind, lerp(1, most, hold)])),

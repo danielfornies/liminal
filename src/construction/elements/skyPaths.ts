@@ -2,18 +2,25 @@ import { crossingOf } from '../../design/archetypes/recipes';
 import { isSkyway } from '../../design/skyLines';
 import { skySlideConfig } from '../../design/skySlides';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { closestOnSegment, cubicPath, distanceBetween, headingTo, shareWithin } from '../../shared/geometry';
-import { clamp, lerp } from '../../shared/math';
+import {
+    closestOnSegment,
+    cubicPath,
+    distanceBetween,
+    groundDistance,
+    headingTo,
+    polar,
+    shareWithin,
+} from '../../shared/geometry';
+import { clamp, lerp, middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import type { SkySlide } from '../../types/chunk';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
-import { openSpanOf } from '../edgeFrame';
+import { borderPoint, openSpanOf } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type ArchwaySize, skyGlows } from '../props/heavenProps';
 import { wallFrame } from './levels';
-import { polar } from './organic';
 import { type BridgeRun, skyBridges } from './skyBridges';
 import type { SlideOptions } from './slides';
 import type { WayField } from './sweep';
@@ -127,7 +134,7 @@ const swingAt = (room: SkyRoom, side: Side): { along: number; heading: number } 
 /** Where across an opening the way meets it, and the way it runs there heading out. */
 export const crossingAt = (room: SkyRoom, side: Side, span: Vec2): { along: number; heading: number } => {
     const edge = room.info.edges[side];
-    if (edge.shape.kind !== 'open') return { along: (span[0] + span[1]) / 2, heading: outwardOf(side) };
+    if (edge.shape.kind !== 'open') return { along: middleOfSpan(span), heading: outwardOf(side) };
     if (isSkyway(edge.neighbor.zone)) return swingAt(room, side);
     return { along: crossingOf(room, side), heading: outwardOf(side) };
 };
@@ -141,12 +148,6 @@ export const mouthsOf = (room: SkyRoom): Mouth[] =>
         const half = edge.shape.kind === 'open' ? wayHalf : Math.min(wayHalf, (span[1] - span[0]) / 2 - 0.05);
         return [{ side, half, ...crossingAt(room, side, span) }];
     });
-
-/** The point on the chunk's border `along` the side `side`. */
-export const borderPoint = (size: number, side: Side, along: number): Vec2 => {
-    const points: Record<Side, Vec2> = { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] };
-    return points[side];
-};
 
 /** Where the way from `mouth` crosses the border, heading out. */
 export const mouthEnd = (room: SkyRoom, { side, along, half, heading }: Mouth): WayEnd => {
@@ -224,7 +225,7 @@ export const ribbonField =
             const closest = closestOnSegment(point, path[i], path[i + 1]);
             const along = distanceBetween(path[i], closest) / (distanceBetween(path[i], path[i + 1]) || 1);
             const t = (i + along) / (path.length - 1);
-            nearest = Math.min(nearest, distanceBetween(point, closest) - (halves[0] + (halves[1] - halves[0]) * t));
+            nearest = Math.min(nearest, distanceBetween(point, closest) - lerp(halves[0], halves[1], t));
         }
         for (const { point: at, heading } of cuts)
             nearest = Math.max(
@@ -252,10 +253,10 @@ export const straightSlides = ({ info, size }: SkyRoom): StraightSlide[] =>
     });
 
 /** How a spine runs under the slide out of the sky: how far under its bed, and how far apart its struts stand. */
-export const slideSpine = { under: 0.75, every: 3 } as const;
+const slideSpine = { under: 0.75, every: 3 } as const;
 
 /** What a slide out of the sky is made of, the same in every room it crosses. */
-export const straightLooks = {
+const straightLooks = {
     skyway: { bed: 'skyGlassAmber', metal: 'heavenWhite', glow: skyGlows.fair.material },
     fallenSky: { bed: 'skyGlassRuby', metal: 'hellBasalt', glow: skyGlows.fallen.material },
 } as const satisfies Record<SkySlide['zone'], Record<'bed' | 'metal' | 'glow', MaterialKey>>;
@@ -296,7 +297,7 @@ export const bridgeRuns = (room: SkyRoom, ribbons: readonly Ribbon[], hub: Disc 
 export const straightSlideOptions = ({ top, foot, heading, zone }: StraightSlide): SlideOptions => ({
     top: [top[0], top[2]],
     heading,
-    length: Math.hypot(foot[0] - top[0], foot[2] - top[2]),
+    length: groundDistance(top, foot),
     from: top[1],
     to: foot[1] + 0.02,
     width: skySlideConfig.width,

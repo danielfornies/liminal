@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { borderPoint, openSpanOf } from '../../construction/edgeFrame';
 import { addBulb, addPendant, ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import {
     buildSweep,
@@ -17,12 +17,12 @@ import { addLockerBank } from '../../construction/props/officeProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { abstractPaintingSubjects, classicPaintingSubjects } from '../../materials/textures/paintingTexture';
-import { boundsOf } from '../../shared/geometry';
-import { clamp, smoothstep } from '../../shared/math';
+import { boundsOf, distanceBetween, midpoint, polar, quarterTurned, unit2 } from '../../shared/geometry';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { expandRect, rectAround } from '../../shared/rect';
+import { depthOutside, expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { inwardOf, type Side, sides } from '../../types/world';
 import { markPainting } from '../artworks';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
@@ -79,26 +79,15 @@ export type Plan = { field: WayField; spines: Vec2[][] };
 
 const size = 16;
 
-const inwardOf: Record<Side, Vec2> = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
-
-const pointOn = (side: Side, along: number): Vec2 =>
-    ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] })[side] as Vec2;
+const pointOn = (side: Side, along: number): Vec2 => borderPoint(size, side, along);
 
 export const add = ([ax, az]: Vec2, [bx, bz]: Vec2, scale = 1): Vec2 => [ax + bx * scale, az + bz * scale];
-export const unit = ([x, z]: Vec2): Vec2 => {
-    const length = Math.hypot(x, z) || 1;
-    return [x / length, z / length];
-};
 const dot = ([ax, az]: Vec2, [bx, bz]: Vec2) => ax * bx + az * bz;
-export const perpendicular = ([x, z]: Vec2): Vec2 => [-z, x];
 
-/** Distance outside `rect`, or less than 0 inside it. */
 const boxField =
     (rect: Rect): WayField =>
-    ([x, z]) => {
-        const [dx, dz] = [Math.max(rect.x0 - x, x - rect.x1), Math.max(rect.z0 - z, z - rect.z1)];
-        return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
-    };
+    (point) =>
+        depthOutside(rect, point);
 
 export const discField =
     (centre: Vec2, radius: number): WayField =>
@@ -120,7 +109,7 @@ export const tubeField = (points: readonly Vec2[], halves: readonly number[]): W
             const [x, z] = [point[0] - a[0], point[1] - a[1]];
             const t = clamp((x * dx + z * dz) / (dx * dx + dz * dz || 1), 0, 1);
             const distance = Math.hypot(x - dx * t, z - dz * t);
-            best = Math.min(best, distance - (halves[i] + (halves[i + 1] - halves[i]) * t));
+            best = Math.min(best, distance - lerp(halves[i], halves[i + 1], t));
         }
         return best;
     };
@@ -131,13 +120,13 @@ export const tubeField = (points: readonly Vec2[], halves: readonly number[]): W
  * distances inside it are true to its middle even at the bends, as a tunnel's section needs.
  */
 export const mitredField = (points: readonly Vec2[], half: number, gauged = false): WayField => {
-    const directions = points.slice(1).map((point, i) => unit([point[0] - points[i][0], point[1] - points[i][1]]));
+    const directions = points.slice(1).map((point, i) => unit2([point[0] - points[i][0], point[1] - points[i][1]]));
     const runs = directions.map((direction, i) => ({
         from: points[i],
         to: points[i + 1],
-        across: perpendicular(direction),
-        start: i === 0 ? direction : unit(add(directions[i - 1], direction)),
-        end: i === directions.length - 1 ? direction : unit(add(direction, directions[i + 1])),
+        across: quarterTurned(direction),
+        start: i === 0 ? direction : unit2(add(directions[i - 1], direction)),
+        end: i === directions.length - 1 ? direction : unit2(add(direction, directions[i + 1])),
     }));
     return (point) => {
         let best = Number.POSITIVE_INFINITY;
@@ -174,7 +163,7 @@ export const slabField =
         const offset: Vec2 = [x - centre[0], z - centre[1]];
         return Math.max(
             Math.abs(dot(offset, direction)) - halfLength,
-            Math.abs(dot(offset, perpendicular(direction))) - halfWidth,
+            Math.abs(dot(offset, quarterTurned(direction))) - halfWidth,
         );
     };
 
@@ -205,13 +194,13 @@ const leaving =
 const circle = (centre: Vec2, radius: number): Vec2[] =>
     Array.from({ length: 33 }, (_, index): Vec2 => {
         const angle = (index / 32) * Math.PI * 2;
-        return [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius];
+        return polar(centre, angle, radius);
     });
 
 /** Points along a cubic curve from `a` to `d`, about `step` apart. */
 export const curve = (a: Vec2, b: Vec2, c: Vec2, d: Vec2, step = 0.45): Vec2[] => {
-    const rough = Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1]);
-    const count = Math.max(4, Math.ceil((rough + Math.hypot(d[0] - c[0], d[1] - c[1])) / step));
+    const rough = distanceBetween(a, b) + distanceBetween(b, c);
+    const count = Math.max(4, Math.ceil((rough + distanceBetween(c, d)) / step));
     return Array.from({ length: count + 1 }, (_, index) => {
         const t = index / count;
         const s = 1 - t;
@@ -302,7 +291,7 @@ const curvedPlan = (context: ChunkContext, mouths: readonly Mouth[], { half, bor
         const [a, b] = mouths;
         let [pa, pb] = [add(a.entry, a.inward, random.range(4, 7)), add(b.entry, b.inward, random.range(4, 7))];
         if (dot(a.inward, b.inward) < -0.5) {
-            const swing = perpendicular(a.inward);
+            const swing = quarterTurned(a.inward);
             const shift = random.range(2.2, 4.5) * (random.chance(0.5) ? 1 : -1);
             [pa, pb] = [add(pa, swing, shift), add(pb, swing, random.chance(0.5) ? shift : -shift)];
         }
@@ -315,8 +304,8 @@ const curvedPlan = (context: ChunkContext, mouths: readonly Mouth[], { half, bor
     const hand = random.chance(0.5) ? 1 : -1;
     const spines = mouths.map((mouth) => {
         const reach = add(mouth.entry, mouth.inward, random.range(3, 5.5));
-        const towards = unit([reach[0] - hub[0], reach[1] - hub[1]]);
-        const swirl = add(add(hub, towards, hubRadius * 0.6), perpendicular(towards), hubRadius * 1.1 * hand);
+        const towards = unit2([reach[0] - hub[0], reach[1] - hub[1]]);
+        const swirl = add(add(hub, towards, hubRadius * 0.6), quarterTurned(towards), hubRadius * 1.1 * hand);
         return curve(outside(mouth), keptIn(reach, clear), keptIn(swirl, clear), add(hub, towards, hubRadius * 0.4));
     });
     const ways = spines.map((points, index) =>
@@ -340,8 +329,8 @@ export const sharpestTurn = 1.85;
 export const turnsOf = (points: readonly Vec2[]): number[] =>
     points.slice(1, -1).map((point, i) => {
         const [a, b] = [
-            unit([point[0] - points[i][0], point[1] - points[i][1]]),
-            unit([points[i + 2][0] - point[0], points[i + 2][1] - point[1]]),
+            unit2([point[0] - points[i][0], point[1] - points[i][1]]),
+            unit2([points[i + 2][0] - point[0], points[i + 2][1] - point[1]]),
         ];
         return Math.acos(clamp(dot(a, b), -1, 1));
     });
@@ -360,27 +349,27 @@ const angledPlan = (context: ChunkContext, mouths: readonly Mouth[], { half, bor
     if (mouths.length === 2) {
         const [a, b] = mouths;
         const [ka, kb] = [knee(a), knee(b)];
-        const middle: Vec2 = [(ka[0] + kb[0]) / 2, (ka[1] + kb[1]) / 2];
-        const run = unit([kb[0] - ka[0], kb[1] - ka[1]]);
+        const middle = midpoint(ka, kb);
+        const run = unit2([kb[0] - ka[0], kb[1] - ka[1]]);
         // Square to the grid, the run between them is given a kink so it slants.
         const square = Math.abs(run[0]) > 0.97 || Math.abs(run[1]) > 0.97;
         const kink = square
-            ? [keptIn(add(middle, perpendicular(run), random.range(2.4, 4.4) * (random.chance(0.5) ? 1 : -1)), clear)]
+            ? [keptIn(add(middle, quarterTurned(run), random.range(2.4, 4.4) * (random.chance(0.5) ? 1 : -1)), clear)]
             : [];
         const points = [outside(a), ka, ...kink, kb, outside(b)];
         if (turnsOf(points).some((turn) => turn > sharpestTurn)) return undefined;
 
         const parts = [mitredField(points, half, bored), ...squared];
         const leg = kink.length ? [ka, kink[0]] : [ka, kb];
-        const direction = unit([leg[1][0] - leg[0][0], leg[1][1] - leg[0][1]]);
-        const hallCentre: Vec2 = [(leg[0][0] + leg[1][0]) / 2, (leg[0][1] + leg[1][1]) / 2];
+        const direction = unit2([leg[1][0] - leg[0][0], leg[1][1] - leg[0][1]]);
+        const hallCentre = midpoint(leg[0], leg[1]);
         const hallHalves: Vec2 = [random.range(2.6, 4.2), half + random.range(1, 2.2)];
         const hall = slabField(hallCentre, direction, hallHalves);
         const fits = [-1, 1].every((u) =>
             [-1, 1].every((v) => {
                 const corner = add(
                     add(hallCentre, direction, u * hallHalves[0]),
-                    perpendicular(direction),
+                    quarterTurned(direction),
                     v * hallHalves[1],
                 );
                 return corner.every((value) => value > 0.8 + clear - half && value < size - 0.8 - clear + half);
@@ -449,12 +438,12 @@ export const spotsAlong = (
         let travelled = 0;
         for (let i = 0; i + 1 < line.length; i++) {
             const [a, b] = [line[i], line[i + 1]];
-            const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-            const heading = unit([b[0] - a[0], b[1] - a[1]]);
+            const length = distanceBetween(a, b);
+            const heading = unit2([b[0] - a[0], b[1] - a[1]]);
             for (; next <= travelled + length; next += spacing) {
                 const on = add(a, heading, next - travelled);
                 const at = add(on, wallNormal(a, b), offset);
-                const apart = spots.every((spot) => Math.hypot(spot.at[0] - at[0], spot.at[1] - at[1]) > spacing * 0.6);
+                const apart = spots.every((spot) => distanceBetween(at, spot.at) > spacing * 0.6);
                 if (apart && fits(at)) spots.push({ at, heading });
             }
             travelled += length;
@@ -515,7 +504,7 @@ export const lightWay = (
             inside(at) && swept.isOpen(at) && (lamp === 'wallBulb' || context.placement.claim(rectAround(at, 0.3)));
         for (const { at, heading } of spotsAlong(swept.walls, spacing, fits, offset).slice(0, mostLamps)) {
             const state = stateAt(at);
-            const [nx, nz] = perpendicular(heading);
+            const [nx, nz] = quarterTurned(heading);
             if (lamp === 'street')
                 addStreetLamp(context, { position: at, turns: 0, pose: { yaw: Math.atan2(nx, nz) } }, { state });
             else addBulb(context, [at[0], Math.min(3, ceilingHeight - 0.5), at[1]], { state, material: style.bulb });
@@ -532,7 +521,7 @@ export const keepWayClear = (context: ChunkContext, plan: Plan): void => {
     for (const line of plan.spines) {
         for (let i = 0; i + 1 < line.length; i++) {
             const [a, b] = [line[i], line[i + 1]];
-            const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4));
+            const steps = Math.max(1, Math.ceil(distanceBetween(a, b) / 0.4));
             for (let step = 0; step <= steps; step++) {
                 const point = add(a, [b[0] - a[0], b[1] - a[1]], step / steps);
                 const rect = rectAround(point, 0.55);
@@ -558,8 +547,7 @@ export const flatSpots = (swept: Swept, length: number, spacing: number): WallSp
     const half = length / 2;
     for (const wall of swept.walls) {
         const distances = [0];
-        for (let i = 1; i < wall.length; i++)
-            distances.push(distances[i - 1] + Math.hypot(wall[i][0] - wall[i - 1][0], wall[i][1] - wall[i - 1][1]));
+        for (let i = 1; i < wall.length; i++) distances.push(distances[i - 1] + distanceBetween(wall[i - 1], wall[i]));
         const total = distances[distances.length - 1];
         const pointAt = (distance: number): Vec2 => {
             let i = 1;
@@ -570,9 +558,9 @@ export const flatSpots = (swept: Swept, length: number, spacing: number): WallSp
         for (let middle = half + 0.4; middle <= total - half - 0.4; ) {
             const [from, to] = [pointAt(middle - half), pointAt(middle + half)];
             const chord: Vec2 = [to[0] - from[0], to[1] - from[1]];
-            const heading = unit(chord);
-            const normal = perpendicular(heading);
-            const at: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+            const heading = unit2(chord);
+            const normal = quarterTurned(heading);
+            const at = midpoint(from, to);
             const straight =
                 Math.hypot(...chord) > length * 0.97 &&
                 [0.25, 0.5, 0.75].every((share) => {

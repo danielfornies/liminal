@@ -1,6 +1,8 @@
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
+import { distanceBetween, polar } from '../shared/geometry';
 import { clamp, lerp } from '../shared/math';
+import { unit } from '../shared/vectors';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
@@ -86,7 +88,7 @@ export const arcPoints = (context: ChunkContext, corner: Corner, radius: number)
     const count = context.mesh.segments(Math.max(6, Math.round(radius * 7)), 4);
     return Array.from({ length: count + 1 }, (_, index) => {
         const angle = start + (Math.PI / 2) * (index / count);
-        return [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
+        return polar(center, angle, radius);
     });
 };
 
@@ -119,7 +121,7 @@ export const crispProfile = (outline: readonly Vec2[], corner?: Vec2): Profile =
     let length = 0;
     for (let index = 0; index + 1 < outline.length; index++) {
         const [a, b] = [outline[index], outline[index + 1]];
-        const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const run = distanceBetween(a, b);
         if (run < 1e-5) continue;
 
         // Facing out of the wall, with the outline running from the foot up and back: the stretch's right hand.
@@ -168,7 +170,7 @@ const perimeter = (
     const add = (station: Omit<Station, 'distance'>, isCovered: boolean) => {
         if (stations.length) {
             const last = stations[stations.length - 1].point;
-            distance += Math.hypot(station.point[0] - last[0], station.point[1] - last[1]);
+            distance += distanceBetween(last, station.point);
             covered.push(isCovered);
         }
         stations.push({ ...station, distance });
@@ -218,10 +220,7 @@ const runsOf = ({ stations, covered }: { stations: Station[]; covered: boolean[]
                         ...stations[0],
                         distance:
                             stations[count - 1].distance +
-                            Math.hypot(
-                                stations[0].point[0] - stations[count - 1].point[0],
-                                stations[0].point[1] - stations[count - 1].point[1],
-                            ),
+                            distanceBetween(stations[count - 1].point, stations[0].point),
                     },
                 ],
                 closed: true,
@@ -262,8 +261,7 @@ const positionOf = (context: ChunkContext, station: Station, out: number, height
 
 const normalOf = (station: Station, point: ProfilePoint): Vec3 => {
     const normal: Vec3 = [station.normal[0] * point.normal[0], point.normal[1], station.normal[1] * point.normal[0]];
-    const length = Math.hypot(...normal) || 1;
-    return [normal[0] / length, normal[1] / length, normal[2] / length];
+    return unit(normal);
 };
 
 /** The run with a station more a little way in from either end, and how much of a stain is left at each. */

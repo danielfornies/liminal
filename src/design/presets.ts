@@ -199,7 +199,7 @@ export const presetDream = (preset: PresetId): RuledDream => ({ kind: 'preset', 
 export const defaultDream = presetDream(defaultPreset);
 
 /** How a step is written, in a URL, on the title card and in a world's key: its archetype, or its zone. */
-export const stepId = ({ zone, archetype }: DreamStep): string => archetype ?? zone;
+const stepId = ({ zone, archetype }: DreamStep): string => archetype ?? zone;
 
 /**
  * A dream as one word: the preset's id, `custom:` and its steps, or `curated`, so worlds of one seed and

@@ -1,4 +1,5 @@
 import { materialCatalog } from '../../materials/materialCatalog';
+import { spanOf } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
@@ -82,8 +83,6 @@ export const placementOn = (face: WallFace, x: number): PropPlacement => ({
 /** Metres along an edge wall from its lower coordinate, for `x` along its face; and the way back. */
 export const alongEdge = (side: Side, x: number, size: number): number => (side === 'n' || side === 'e' ? x : size - x);
 
-const ordered = (a: number, b: number): Vec2 => [Math.min(a, b), Math.max(a, b)];
-
 const middleOf = ([column, row]: Vec2): Vec2 => [(column + 0.5) * cell, (row + 0.5) * cell];
 
 /**
@@ -135,7 +134,7 @@ const edgeFace = (context: ChunkContext, side: Side, straight: Vec2, top: number
 
     const [nx, , nz] = wallFaceNormal(side);
     const [x, , z] = wallFacePoint(side, alongEdge(side, 0, size), 0);
-    const onFace = ([from, to]: Vec2): Vec2 => ordered(alongEdge(side, from, size), alongEdge(side, to, size));
+    const onFace = ([from, to]: Vec2): Vec2 => spanOf(alongEdge(side, from, size), alongEdge(side, to, size));
     const blocks = context
         .mountsOn(side)
         .map(({ along, heights }): Block => ({ x: onFace(along), y: heights, off: 0 }));
@@ -299,7 +298,7 @@ export const wallFacesOf = (context: ChunkContext, random: SeededRandom): WallFa
         if (face.side)
             context.mountOnWall(
                 face.side,
-                ordered(alongEdge(face.side, x[0], context.size), alongEdge(face.side, x[1], context.size)),
+                spanOf(alongEdge(face.side, x[0], context.size), alongEdge(face.side, x[1], context.size)),
                 y,
             );
     };

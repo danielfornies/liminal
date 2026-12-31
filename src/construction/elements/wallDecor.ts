@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { paperCells, type SheetCell } from '../../materials/wallSheets';
+import { middleOfSpan } from '../../shared/math';
 import { typedKeys } from '../../shared/objects';
 import type { SeededRandom } from '../../shared/random';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
@@ -82,9 +83,9 @@ export const addWallPanel = (
 };
 
 /** A glowing window with a light inside the room, so it seems to let daylight in. */
-export const addWindow = (context: ChunkContext, side: Side, span: Vec2, heights: Vec2): void => {
+const addWindow = (context: ChunkContext, side: Side, span: Vec2, heights: Vec2): void => {
     if (!addWallPanel(context, side, span, heights, 'window', 'plaster')) return;
-    const lightPosition = wallFacePoint(side, (span[0] + span[1]) / 2, (heights[0] + heights[1]) / 2, 1.4);
+    const lightPosition = wallFacePoint(side, middleOfSpan(span), middleOfSpan(heights), 1.4);
     context.addLight(lightPosition, { ...fixtureLights.window, behavior: steadyLight });
 };
 

@@ -1,11 +1,12 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addFall } from '../elements/fallingWater';
 import { addBulb } from '../elements/lighting';
-import { polar } from '../elements/organic';
 
 /**
  * What stands or hangs in the well of a stair, going the whole way from its floor to its roof, each at the point of the
@@ -59,7 +60,7 @@ export const addPegPendulum = (context: ChunkContext, [x, z]: Vec2): void => {
 
 /** A dart folded from a page, `length` long, its nose towards `heading` and `climb` radians up. */
 const paperPlane = ({ mesh }: ChunkContext, at: Vec3, heading: number, climb: number, length: number): void => {
-    const forward: Vec3 = [Math.cos(heading) * Math.cos(climb), Math.sin(climb), Math.sin(heading) * Math.cos(climb)];
+    const forward = onCircle(heading, Math.cos(climb), Math.sin(climb));
     const across: Vec3 = [-Math.sin(heading), 0, Math.cos(heading)];
     const point = (along: number, side: number, up: number): Vec3 => [
         at[0] + (forward[0] * along + across[0] * side) * length,

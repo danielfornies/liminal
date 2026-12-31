@@ -1,10 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clippedTo, distanceBetween, shareWithin } from '../../shared/geometry';
-import { minus } from '../../shared/vectors';
+import { clippedTo, distanceBetween, groundDistance, polar, shareWithin } from '../../shared/geometry';
+import { dot } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { type MeshBatcher, signedArea } from '../MeshBatcher';
-import { polar } from './organic';
+import { normalOf } from './ramps';
 
 export type SlideOptions = {
     /** The middle of the slide's top edge, where it is stepped onto. */
@@ -29,13 +29,6 @@ const slideBuild = { bed: 0.14, wall: 0.08, rim: 0.42 } as const;
 
 /** How long each stretch of a slide's walls is that stops a body as one. */
 const colliderStretch = 1;
-
-const normalOf = (a: Vec3, b: Vec3, c: Vec3): Vec3 => {
-    const [u, v] = [minus(b, a), minus(c, a)];
-    const n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const length = Math.hypot(...n) || 1;
-    return [n[0] / length, n[1] / length, n[2] / length];
-};
 
 /**
  * Stops a body along a slide's wall, in short stretches each no taller than its own fall, so a way may cross
@@ -66,7 +59,7 @@ const addBedFloor = (context: ChunkContext, corners: readonly Vec3[], within: Re
         return;
     }
     const [a, b] = corners;
-    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const length = groundDistance(a, b);
     const heightAt = ([x, z]: Vec2): number => {
         const along = ((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / length;
         return a[1] + ((b[1] - a[1]) * along) / length;
@@ -137,8 +130,8 @@ export const drawSlide = (mesh: MeshBatcher, options: SlideOptions): void => {
     const ahead: Vec3 = [Math.cos(heading), 0, Math.sin(heading)];
     /** A face through `corners`, turned to look the way `outward` roughly does. */
     const face = (key: MaterialKey, corners: [Vec3, Vec3, Vec3, Vec3], outward: Vec3) => {
-        const normal = normalOf(corners[0], corners[1], corners[2]);
-        const agrees = normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] >= 0;
+        const normal = normalOf(corners);
+        const agrees = dot(normal, outward) >= 0;
         mesh.quad(key, corners, agrees ? normal : scaled(normal, -1));
     };
     const half = width / 2;

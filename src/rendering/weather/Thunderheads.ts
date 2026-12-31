@@ -36,7 +36,7 @@ import type { CloudNoise } from '../CloudNoise';
  * The storm clouds that tower over the horizon (`WeatherTraits.thunderheads`), in kilometres: a trunk heaped up out of
  * a flat base, spreading at the top into an anvil the wind draws out, rain hanging under it.
  */
-export const thunderheadConfig = {
+const thunderheadConfig = {
     /** Texels a side of the picture of the whole sky they are drawn in, and tiles a side it is drawn by. */
     texels: 768,
     tiles: 8,

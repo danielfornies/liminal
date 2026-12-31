@@ -1,7 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp, smoothstep } from '../../shared/math';
+import { distanceBetween } from '../../shared/geometry';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
-import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { cross, dot, lerp3, minus, onCircle, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -39,13 +40,13 @@ const drawLimb = (
     const rows = stations.map(({ at, radius }, row) => {
         const along = unit(minus(stations[Math.min(row + 1, last)].at, stations[Math.max(row - 1, 0)].at));
         // Carried up from the row below, so the limb never spins as it bends.
-        across = unit(minus(across, times(along, across[0] * along[0] + across[1] * along[1] + across[2] * along[2])));
+        across = unit(minus(across, times(along, dot(across, along))));
         const beside = cross(along, across);
         if (row) grown += Math.hypot(...minus(at, stations[row - 1].at));
         const up = row / last;
         const points = Array.from({ length: around + 1 }, (_, step): Vec3 => {
             const angle = (step / around) * Math.PI * 2;
-            const reach = radius * flutedReach(angle, twist * up, depth[0] + (depth[1] - depth[0]) * up, flutes);
+            const reach = radius * flutedReach(angle, twist * up, lerp(depth[0], depth[1], up), flutes);
             return plus(at, plus(times(across, Math.cos(angle) * reach), times(beside, Math.sin(angle) * reach)));
         });
         return { at, points, height: grown };
@@ -56,7 +57,7 @@ const drawLimb = (
         const ring = minus(points[(step + 1) % around], points[(step - 1 + around) % around]);
         const normal = unit(cross(ring, minus(above.points[step], below.points[step])));
         const out = minus(points[step], at);
-        return normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] < 0 ? times(normal, -1) : normal;
+        return dot(normal, out) < 0 ? times(normal, -1) : normal;
     };
     const girth = (stations[0].radius * Math.PI * 2) / 2.4;
     for (let row = 0; row < last; row++)
@@ -84,7 +85,7 @@ const bowed = (from: Vec3, to: Vec3, [foot, head]: Vec2, bow: Vec3, count: numbe
         const up = index / count;
         return {
             at: plus(lerp3(from, to, up), times(bow, Math.sin(up * Math.PI))),
-            radius: foot + (head - foot) * up,
+            radius: lerp(foot, head, up),
         };
     });
 
@@ -169,7 +170,7 @@ export const addStoneTree = (context: ChunkContext, center: Vec2, options: Stone
         ];
         const [forkX, forkZ] = reach(spread * 0.5, 0);
         const fork: Vec3 = [forkX, knot + (vaultAt([forkX, forkZ]) - knot) * 0.58, forkZ];
-        const outward: Vec3 = [Math.cos(angle) * 0.22, 0, Math.sin(angle) * 0.22];
+        const outward = onCircle(angle, 0.22, 0);
         const girth = radius * 0.4;
         drawLimb(
             mesh,
@@ -206,11 +207,11 @@ export type StarVault = {
 
 /** How high a star vault hangs over `point`, its folds left out: steep at the eye, flattening as it spreads. */
 export const starVaultHeight = ({ center, half, eye, heights: [top, low] }: StarVault, point: Vec2): number => {
-    const distance = Math.max(eye, Math.hypot(point[0] - center[0], point[1] - center[1]));
+    const distance = Math.max(eye, distanceBetween(center, point));
     const farthest = half * Math.SQRT2;
     const flared = (eye / distance - eye / farthest) / (1 - eye / farthest);
     const straight = (farthest - distance) / (farthest - eye);
-    return low + (top - low) * (flared * 0.55 + straight * 0.45);
+    return lerp(low, top, flared * 0.55 + straight * 0.45);
 };
 
 /** The triangles of glass let into a vault's folds, and the glass its eye is glazed with. */
@@ -266,7 +267,7 @@ export const drawStarVault = (
         const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
         const edge = half / Math.max(Math.abs(cos), Math.abs(sin));
         const out = (ring / rings) ** 1.35;
-        const distance = eye + (edge - eye) * out;
+        const distance = lerp(eye, edge, out);
         const at: Vec2 = [center[0] + cos * distance, center[1] + sin * distance];
         const folded = spoke % 2 ? fold * smoothstep(0, 0.3, out) : 0;
         return [at[0], starVaultHeight(vault, at) - folded, at[1]];
@@ -283,7 +284,7 @@ export const drawStarVault = (
                 point(spoke + 1, ring + 1),
                 point(spoke, ring + 1),
             ];
-            const odds = glass.odds[0] + (glass.odds[1] - glass.odds[0]) * (ring / Math.max(1, rings - 1));
+            const odds = lerp(glass.odds[0], glass.odds[1], ring / Math.max(1, rings - 1));
             const [first, second] = [random.chance(odds), random.chance(odds)];
             if (!inside([a, b, c, d])) continue;
 

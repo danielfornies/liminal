@@ -1,3 +1,4 @@
+import { lerp2, polar } from '../../shared/geometry';
 import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
@@ -317,7 +318,7 @@ export const leafClusterTexture = ({
     const leaves = Array.from({ length: count }, (_, index) => {
         const reach = 0.42 * Math.sqrt(hashUnit(seed, index, 1));
         const around = hashUnit(seed, index, 2) * Math.PI * 2;
-        const [u, v] = [0.5 + Math.cos(around) * reach, 0.5 + Math.sin(around) * reach];
+        const [u, v] = polar([0.5, 0.5], around, reach);
         // Radiating from the middle of the spray, as leaves do along their twigs.
         const angle = around + (hashUnit(seed, index, 3) - 0.5) * 1.4;
         const length = (0.045 + 0.04 * hashUnit(seed, index, 4)) * long;
@@ -384,7 +385,7 @@ export const frondTexture = ({ seed, color, tip, size = 256 }: TextureOptions & 
     ];
     const shoots = Array.from({ length: 6 }, (_, shoot): [Vec2, Vec2] => {
         const t = 0.15 + (shoot / 6) * 0.6;
-        const from: Vec2 = [stem[0][0] + (stem[1][0] - stem[0][0]) * t, stem[0][1] + (stem[1][1] - stem[0][1]) * t];
+        const from = lerp2(stem[0], stem[1], t);
         const side = shoot % 2 ? 1 : -1;
         const reach = 0.32 * (1 - t * 0.7);
         return [from, [from[0] + side * reach * 0.8, from[1] - reach * 0.75]];

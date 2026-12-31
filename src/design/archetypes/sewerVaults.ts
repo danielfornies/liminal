@@ -6,6 +6,7 @@ import { addCrossVaults } from '../../construction/elements/vaults';
 import { addChandelier } from '../../construction/props/grandProps';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
 import { isSolidAt } from './recipes';
@@ -52,7 +53,7 @@ export const addGreatMouth = (context: ChunkContext, side: Side, along: number):
     drawInWallFrame(context.mesh, side, 0, () => {
         const { height, radius } = greatMouth;
         const x = alongToFaceX(side, along);
-        const light = { lightPosition: [x, height, 1.6] as Vec3, candela: 34, behavior: { kind: 'steady' } as const };
+        const light = { lightPosition: [x, height, 1.6] as Vec3, candela: 34, behavior: steadyLight };
         addGlow(context, 'streetGlow', light, (slot) =>
             context.mesh.tube(slot, [x, height, 0.01], [x, height, 0.03], radius, 32, true),
         );

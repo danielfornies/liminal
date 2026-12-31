@@ -4,6 +4,8 @@ import { blindSpots, lampRange, type Sight, type Standing, sightIn } from '../co
 import { addMossPatch } from '../construction/props/rockProps';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { defaultDarkness } from '../rendering/lightField/bake';
+import { distanceBetween } from '../shared/geometry';
+import { lerp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { burrowArchetypes } from './archetypes/burrows';
@@ -13,7 +15,7 @@ import { isDarkHall } from './darkHalls';
  * The dark is never whole. Lamps fail at random, and in a wing whose power is failing nearly all of them do,
  * so once a dark room is finished, a small light goes up wherever someone could stand and see none.
  */
-export const wayLightConfig = {
+const wayLightConfig = {
     /** Rooms under a roof this dark (`Atmosphere.darkness`) or darker are looked over. */
     darkness: 0.75,
     /** The most lights added to a room, and the most lamps it may end up with. */
@@ -65,7 +67,7 @@ const roofOver = (context: ChunkContext, [x, z]: Vec2, from: number): number | u
         const w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area;
         if (v < 0 || w < 0 || v + w > 1) return;
 
-        const height = ay + v * (by - ay) + w * (cy - ay);
+        const height = lerp(ay, by, v) + w * (cy - ay);
         if (height > from && (roof === undefined || height < roof)) roof = height;
     });
     return roof;
@@ -130,7 +132,7 @@ const wallNear = (context: ChunkContext, [x, y, z]: Vec3): Mount | undefined => 
         const { range, cut } = nearest;
         const point: Vec2 = [x + heading[0] * range, z + heading[1] * range];
         // An open leaf stands back against the wall by its hinge.
-        if (doorways.some((hinge) => Math.hypot(hinge[0] - point[0], hinge[1] - point[1]) < 1.4)) continue;
+        if (doorways.some((hinge) => distanceBetween(point, hinge) < 1.4)) continue;
 
         const own = cut.material === wallLower || cut.material === wallUpper;
         const score = range + (own ? 0 : wayLightConfig.reach);

@@ -14,6 +14,7 @@ import {
     addTunnelMouth,
     addWireFence,
 } from '../../construction/props/railwayProps';
+import { clamp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -84,7 +85,7 @@ const layTrackBed = (context: ChunkContext, { frame, middleAt, laid: [from, to] 
     const { random } = context;
     for (let stone = 0; stone < 260; stone++) {
         const [along, out] = [random.range(from, to), random.range(0.95, bed.foot + 0.3)];
-        const height = bed.high * Math.min(1, Math.max(0, (bed.foot - out) / (bed.foot - bed.top)));
+        const height = bed.high * clamp((bed.foot - out) / (bed.foot - bed.top), 0, 1);
         const wide = random.range(0.035, 0.085);
         addBallastStone(context, at(along, random.pick([-1, 1]) * out, height + wide * 0.15), wide);
     }

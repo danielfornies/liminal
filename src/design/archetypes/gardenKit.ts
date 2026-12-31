@@ -12,7 +12,9 @@ import { offsetPath } from '../../construction/elements/organic';
 import { addPalm } from '../../construction/props/desertProps';
 import { addBanana, addFernClump, addStalkedClump, addTreeFern } from '../../construction/props/gardenProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
+import { minus } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { anyWay, layTrails, type Trail } from './recipes';
@@ -116,9 +118,7 @@ export const layGardenPaths = (
     for (let turn = 0; turn < pieces; turn++) {
         const angle = (turn / pieces) * Math.PI * 2;
         const reach = clearing - piece;
-        context.placement.reserveWay(
-            rectAround([hub[0] + Math.cos(angle) * reach, hub[1] + Math.sin(angle) * reach], piece),
-        );
+        context.placement.reserveWay(rectAround(polar(hub, angle, reach), piece));
     }
     const isCleared = ([x, z]: Vec2): boolean => Math.hypot(x - hub[0], z - hub[1]) < clearing;
     paveTrails(context, trails, { half, paving, ground, isCleared });
@@ -140,7 +140,7 @@ export const layGardenPaths = (
 
 /** One low stone set on edge beside a path, along the ground from `a` to `b`. */
 const edging = ({ mesh }: ChunkContext, a: Vec3, b: Vec3): void => {
-    const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [dx, dy, dz] = minus(b, a);
     const flat = Math.hypot(dx, dz);
     if (flat < 0.05) return;
 

@@ -46,6 +46,8 @@ import {
 import { fadeIntoHaze } from '../materials/nodes/air';
 import { nodeOf } from '../materials/nodes/nodeOf';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { polarOffset } from '../shared/geometry';
+import { lerp } from '../shared/math';
 import { viewDistanceOf } from './LensBlur';
 
 /**
@@ -232,7 +234,7 @@ const roughlyOpen = (seen: Seen): Node<'vec4'> => {
 
 /** The unit vector `turn` turned further by `angle`, and made `long` times as long. */
 const turned = (turn: Node<'vec2'>, angle: number, long = 1): Node<'vec2'> => {
-    const [x, y] = [Math.cos(angle) * long, Math.sin(angle) * long];
+    const [x, y] = polarOffset(angle, long);
     return vec2(turn.x.mul(x).sub(turn.y.mul(y)), turn.y.mul(x).add(turn.x.mul(y)));
 };
 
@@ -253,7 +255,7 @@ const evenedOut = (rough: TextureNode, seen: Seen): Node<'vec4'> => {
             const turn = vec2(cos(angle), sin(angle)).toVar();
             for (let tap = 0; tap < smoothTaps; tap++) {
                 // Twice round, further out all the way.
-                const out = 1 + (tap / (smoothTaps - 1)) * (smoothTexels - 1);
+                const out = lerp(1, smoothTexels, tap / (smoothTaps - 1));
                 const offset = turned(turn, (4 * Math.PI * tap) / smoothTaps, out);
                 const there = clamp(screenCoordinate.xy.add(offset).floor(), vec2(0), size.sub(1)).toVar();
                 const other = textureLoad(seen.surfaces, ivec2(there)).toVar();

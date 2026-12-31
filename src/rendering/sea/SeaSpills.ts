@@ -9,7 +9,7 @@ import {
 import { createSeaSpillMaterial, spillAttributes } from '../../materials/seaSpillMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { distanceBetween } from '../../shared/geometry';
-import { clamp, smoothstep } from '../../shared/math';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { anyBetween } from '../../shared/random';
 import type { SeaSill } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
@@ -106,10 +106,7 @@ export class SeaSpills {
         this.sinceSplash = 0;
         const share = anyBetween(0.08, 0.92);
         const out = 0.07 + 0.46 * Math.sqrt(drop) + anyBetween(-0.05, 0.12);
-        const at: Vec2 = [
-            from[0] + (to[0] - from[0]) * share + way[0] * out,
-            from[1] + (to[1] - from[1]) * share + way[1] * out,
-        ];
+        const at: Vec2 = [lerp(from[0], to[0], share) + way[0] * out, lerp(from[1], to[1], share) + way[1] * out];
         const hasDrops = this.sinceDrops > spillConfig.throws.drops;
         if (hasDrops) this.sinceDrops = 0;
         if (ontoSea || hasDrops) this.splash({ at, level, strength, hasDrops });

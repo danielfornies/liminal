@@ -1,3 +1,4 @@
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { paintBody, paintFace } from './paintingFigures';
 import {
@@ -182,7 +183,7 @@ export const paintSeaStorm: Painter = (context, random, width, height) => {
             context,
             random,
             width,
-            horizon + (height - horizon) * (t * 0.9 + 0.04),
+            lerp(horizon, height, t * 0.9 + 0.04),
             4 + t * 18,
             `rgba(${20 + t * 10}, ${44 + t * 18}, ${48 + t * 14}, 0.85)`,
             height,
@@ -191,7 +192,7 @@ export const paintSeaStorm: Painter = (context, random, width, height) => {
         context.lineWidth = 1 + t * 2.5;
         for (let crest = 0; crest < 6; crest++) {
             const x = random.range(0, width);
-            const y = horizon + (height - horizon) * (t * 0.9 + 0.04) - 2;
+            const y = lerp(horizon, height, t * 0.9 + 0.04) - 2;
             context.beginPath();
             context.moveTo(x, y);
             context.quadraticCurveTo(x + 12 + t * 20, y - 6 - t * 10, x + 28 + t * 40, y + 1);
@@ -536,7 +537,7 @@ export const paintNightCity: Painter = (context, random, width, height) => {
     }
     fillEllipse(
         context,
-        [moon[0], shore + (height - shore) * 0.4],
+        [moon[0], lerp(shore, height, 0.4)],
         [width * 0.01, height * 0.12],
         'rgba(220, 230, 255, 0.25)',
     );

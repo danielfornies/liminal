@@ -16,6 +16,7 @@ import {
 } from '../../construction/props/schoolHallProps';
 import { addCanteenTable, addTinyChair } from '../../construction/props/schoolProps';
 import { addStoreClock } from '../../construction/props/storeHallProps';
+import { polarOffset } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -343,7 +344,7 @@ const refectory: Archetype = {
             addRingTable(context, middle, [...ring.table], [from, to]);
             for (let place = 0; place < ring.places; place++) {
                 const angle = from + ((to - from) * (place + 0.5)) / ring.places;
-                const [out, off] = [Math.cos(angle) * ring.chairs, Math.sin(angle) * ring.chairs];
+                const [out, off] = polarOffset(angle, ring.chairs);
                 const chair = {
                     position: [middle[0] + out, middle[1] + off] as Vec2,
                     turns: 0,

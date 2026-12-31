@@ -6,6 +6,7 @@ import { addStall, addVaultLamp, type Bearing, type StallTenant, stall } from '.
 import { drawSkull } from '../../construction/props/catacombProps';
 import { addLadder } from '../../construction/props/rockProps';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight, flickeringLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
@@ -70,7 +71,7 @@ const drawNiches = (context: ChunkContext, side: Side, empty: EmptyNiche | undef
         }
     for (const [x, y, z] of lamps)
         mesh.cylinder('brass', [x, z], 0.06, [y, y + 0.05], { segments: 5, topRadius: 0.075, capped: false });
-    addGlow(context, 'amberGlow', { behavior: { kind: 'flicker' } }, (slot) => {
+    addGlow(context, 'amberGlow', { behavior: flickeringLight }, (slot) => {
         for (const [x, y, z] of lamps) mesh.cylinder(slot, [x, z], 0.06, [y + 0.05, y + 0.2], { segments: 5 });
     });
 };
@@ -90,7 +91,7 @@ const makeUpNiche = (context: ChunkContext, { side, column, row }: EmptyNiche): 
         addGlow(
             context,
             'nakedFlame',
-            { behavior: { kind: 'fire' }, lightPosition: [x0 + 1.05, y + 0.6, depth + 0.5], candela: 9 },
+            { behavior: fireLight, lightPosition: [x0 + 1.05, y + 0.6, depth + 0.5], candela: 9 },
             (slot) => mesh.flame(slot, [x0 + 1.2, y + 0.3, 0.1], 0.14, 20),
         );
     });
@@ -144,7 +145,7 @@ const columbarium: Archetype = {
         for (const [index, side] of sides.entries())
             for (const height of [6, 14]) {
                 const [x, y, z] = wallFacePoint(side, size / 2 + (index % 2 ? 3 : -3), height + index * 1.3, 2.4);
-                context.addLight([x, y, z], { color: 0xffb35c, candela: 13, behavior: { kind: 'fire' }, fill: true });
+                context.addLight([x, y, z], { color: 0xffb35c, candela: 13, behavior: fireLight, fill: true });
             }
         context.addSight([size / 2, size / 2], 1.5, 'wondrous');
     },

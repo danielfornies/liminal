@@ -19,7 +19,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts`, `doorRecordings.ts` | Each kind of door's latch, hinges, rollers and slam, and its rattle when it is locked (§ Doors), and the sets they are recorded in |
-| `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
+| `dread.ts` | The sounds of the uneasy moments (`world/AGENTS.md` § Unease) |
 | `beastVoice.ts` | The beasts that hunt: the wolf's growl and the grind of it stopping, the goat's breath, mutters, hooves and far-off scream, the wreck's engine, screech, roar, stamp and drag, and what they leap with |
 | `dragging.ts` | The player dragged off in the dark by a beast that caught them |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |

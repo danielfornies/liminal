@@ -30,6 +30,7 @@ import {
     addStreetTree,
 } from '../../construction/props/streetProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
+import { distanceBetween, polar } from '../../shared/geometry';
 import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -44,6 +45,7 @@ import {
     axisFrame,
     fixtureState,
     isSolidAt,
+    nearMiddle,
     nudged,
     preferredAxis,
     randomTurns,
@@ -99,7 +101,7 @@ const roundedPavement = (context: ChunkContext, rect: Rect, radius: number): voi
         ];
     });
     const previous = corners[(index + 3) % 4];
-    const nearer = (point: Vec2) => Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+    const nearer = (point: Vec2) => distanceBetween(previous, point);
     if (nearer(arc[0]) > nearer(arc[8])) arc.reverse();
     corners.splice(index, 1, ...arc);
     context.flatten(expandRect(rect, 1));
@@ -160,7 +162,7 @@ const parkingLane = (
 ): void => {
     const { random } = context;
     const odds = { usual: options.odds ?? 0.78, sameCar: 0.9, deserted: 0.1, shrouded: 1 }[carIdeaOf(context)];
-    const open = frame.acrossSides.some((side) => context.info.edges[side].shape.kind === 'open');
+    const open = frame.acrossSides.some((side) => context.edgeKind(side) === 'open');
     const line = open ? [2.7, 13.3] : [2.7, 8, 13.3];
     for (const along of carIdeaOf(context) === 'shrouded' ? line : [8]) {
         if (!random.chance(odds) || options.skip?.(along)) continue;
@@ -252,12 +254,7 @@ const crossroads: Archetype = {
             zebra(context, frame, [block + 0.2, far - 0.2], [1.4, 3.8]);
             zebra(context, frame, [block + 0.2, far - 0.2], [size - 3.8, size - 1.4]);
         }
-        context.mesh.disc(
-            'metalDark',
-            [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)],
-            [0, 0.35],
-            markingHeight,
-        );
+        context.mesh.disc('metalDark', nearMiddle(context, 1), [0, 0.35], markingHeight);
         const post = (x: number, z: number): Vec2 =>
             kerbPost(context, rectOf(x, z, x + block, z + block), kerbRadius.crossroads, 0.5);
         const corners: { position: Vec2; reach: Vec2 }[] = [
@@ -610,10 +607,7 @@ const roundabout: Archetype = {
         }
         for (let index = 0; index < 10; index++) {
             const angle = (index / 10) * Math.PI * 2 + 0.3;
-            const position: Vec2 = [
-                centre[0] + Math.cos(angle) * (radius + 0.5),
-                centre[1] + Math.sin(angle) * (radius + 0.5),
-            ];
+            const position = polar(centre, angle, radius + 0.5);
             if (context.placement.claim(rectAround(position, 0.15))) addBollard(context, { position, turns: 0 });
         }
     },
@@ -675,7 +669,7 @@ const cafeTerrace = (context: ChunkContext, side: Side, along: number): void => 
     addCafeTable(context, placement);
     for (const angle of [0, Math.PI].map((base) => base + random.range(-0.5, 0.5) + (placement.turns * Math.PI) / 2))
         if (random.chance(0.8)) {
-            const at: Vec2 = [x + Math.cos(angle) * 0.75, z + Math.sin(angle) * 0.75];
+            const at = polar([x, z], angle, 0.75);
             const facing = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
             addCafeChair(context, {
                 position: at,
@@ -753,13 +747,13 @@ const square: Archetype = {
             mesh.level('limestone', rectOf(line - 0.12, 0, line + 0.12, size), markingHeight * 2);
             mesh.level('limestone', rectOf(0, line - 0.12, size, line + 0.12), markingHeight * 2);
         }
-        const centre: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+        const centre = nearMiddle(context, 0.6);
         const held = squareCentrepiece(context, centre);
         const trees = random.pick([4, 8]);
         const alike = twinsIn(context);
         for (let index = 0; index < trees; index++) {
             const angle = ((index + 0.5) / trees) * Math.PI * 2;
-            const position: Vec2 = [centre[0] + Math.cos(angle) * 5.2, centre[1] + Math.sin(angle) * 5.2];
+            const position = polar(centre, angle, 5.2);
             if (context.placement.claim(rectAround(position, 0.6)))
                 alike(() => addStreetTree(context, { position, turns: 0 }));
         }

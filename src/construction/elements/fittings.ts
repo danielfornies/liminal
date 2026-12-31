@@ -1,4 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { lerp3, plus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -18,9 +21,9 @@ export const addRailing = (
 ): void => {
     const height = options.height ?? 1;
     const material = options.material ?? 'metalDark';
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const posts = Math.max(1, Math.round(length / (options.postSpacing ?? 1.2)));
-    const at = (t: number, y: number): Vec3 => [from[0] + (to[0] - from[0]) * t, y, from[1] + (to[1] - from[1]) * t];
+    const at = (t: number, y: number): Vec3 => [lerp(from[0], to[0], t), y, lerp(from[1], to[1], t)];
     for (let post = 0; post <= posts; post++) {
         const [x, , z] = at(post / posts, base);
         context.mesh.tube(material, [x, base, z], [x, base + height, z], 0.022, 8);
@@ -89,7 +92,7 @@ export const addNeonTube = (
         (sum, p) => [sum[0] + p[0] / points.length, sum[1] + p[1] / points.length, sum[2] + p[2] / points.length],
         [0, 0, 0],
     );
-    const lightPosition: Vec3 = [center[0] + lightOffset[0], center[1] + lightOffset[1], center[2] + lightOffset[2]];
+    const lightPosition = plus(center, lightOffset);
     addGlow(
         context,
         options.material,
@@ -105,11 +108,7 @@ export const addNeonTube = (
             for (let i = 0; i < path.length - 1; i++) {
                 const [from, to] = [path[i], path[i + 1]];
                 for (const t of [0.12, 0.88]) {
-                    const at = (u: number): Vec3 => [
-                        from[0] + (to[0] - from[0]) * u,
-                        from[1] + (to[1] - from[1]) * u,
-                        from[2] + (to[2] - from[2]) * u,
-                    ];
+                    const at = (u: number): Vec3 => lerp3(from, to, u);
                     context.mesh.tube('metalDark', at(t - 0.02), at(t + 0.02), radius * 1.45, 6, true);
                 }
             }

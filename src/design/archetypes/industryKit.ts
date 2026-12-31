@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { borderPoint, openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addCableRoots, addCableTrunks, addCableWeb } from '../../construction/elements/cables';
 import { addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
@@ -14,18 +14,27 @@ import { addCableDrum } from '../../construction/props/sculptureProps';
 import { addWaste, yardWastes } from '../../construction/props/wasteProps';
 import { addSwitchgear, addVessel } from '../../construction/props/worksProps';
 import { edgeOpeningTop } from '../../construction/walls';
+import { middleOfSpan } from '../../shared/math';
 import { typedKeys } from '../../shared/objects';
-import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
+import { expandRect, rectAround, rectBetween, rectOf, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { type AxisFrame, anyWay, axisFrame, footprintOf, forwardOf, preferredAxis, turnsToward } from './recipes';
+import {
+    type AxisFrame,
+    anyWay,
+    anywhere,
+    axisFrame,
+    footprintOf,
+    forwardOf,
+    preferredAxis,
+    turnsToward,
+} from './recipes';
 
 /** Half the width of the ways kept open between machines, in metres. */
 const aisleHalf = 0.85;
 
 /** The strip `half` wide from `a` to `b`, which differ along one axis only. */
-const strip = (a: Vec2, b: Vec2, half: number): Rect =>
-    expandRect(rectOf(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])), half);
+const strip = (a: Vec2, b: Vec2, half: number): Rect => expandRect(rectBetween(a, b), half);
 
 /**
  * Straight ways from every opening to `hub`, turning one square corner at most, kept clear of machines. An open side
@@ -40,10 +49,8 @@ export const layAisles = (context: ChunkContext, hub: Vec2, half = aisleHalf): R
         if (!span) return [];
 
         const runsAlongZ = side === 'n' || side === 's';
-        const along = shape.kind === 'open' ? hub[runsAlongZ ? 0 : 1] : (span[0] + span[1]) / 2;
-        const entry: Vec2 =
-            context.stairFeet[side] ??
-            ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] } satisfies Record<Side, Vec2>)[side];
+        const along = shape.kind === 'open' ? hub[runsAlongZ ? 0 : 1] : middleOfSpan(span);
+        const entry: Vec2 = context.stairFeet[side] ?? borderPoint(size, side, along);
         const corner: Vec2 = runsAlongZ ? [entry[0], hub[1]] : [hub[0], entry[1]];
         return [strip(entry, corner, half), strip(corner, hub, half)];
     });
@@ -191,7 +198,7 @@ const addWallPlant = (context: ChunkContext, windowed: ReadonlyMap<Side, number>
     for (const side of sides) {
         const clear = Math.max(2.7, edgeOpeningTop(context, side) + 0.5);
         const roof = windowed.get(side) ?? ceilingHeight - 2.2;
-        if (clear > ceilingHeight - 3 || context.info.edges[side].shape.kind === 'open') continue;
+        if (clear > ceilingHeight - 3 || context.edgeKind(side) === 'open') continue;
 
         let y = clear;
         for (let pipe = random.integer(4, 7); pipe > 0 && y < roof - 0.7; pipe--) {
@@ -257,9 +264,9 @@ export const behindMiddle = ({ position: [x, z], turns }: PropPlacement, depth: 
 
 /** Oil that has run out over a yard's ground, in the low places it found. */
 const spillOver = (context: ChunkContext): void => {
-    const { random, size } = context;
+    const { random } = context;
     for (let pool = 0; pool < 4; pool++) {
-        const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        const at = anywhere(context, 1.5);
         const radii: Vec2 = [random.range(0.7, 2.2), random.range(0.4, 1.1)];
         const isWhole = !context.floorHoles.some((hole) => subtractRects(rectAround(at, 2.8), [hole]).length !== 1);
         if (isWhole) addPuddle(context, at, radii, { material: 'oilSlick', height: 0.006 + pool * 0.001 });
@@ -287,7 +294,7 @@ const letSootyDayIn = (context: ChunkContext): ReadonlyMap<Side, number> => {
     for (const side of random.shuffle([...sides])) {
         const low = Math.max(4.8, edgeOpeningTop(context, side) + 1.4);
         const alongWall = againstSide(context, side, 1.2);
-        if (context.info.edges[side].shape.kind === 'open' || low > ceilingHeight - 4) continue;
+        if (context.edgeKind(side) === 'open' || low > ceilingHeight - 4) continue;
         if (!context.clearOfStairs(alongWall)) continue;
 
         const high = Math.min(low + random.range(3.6, 5), ceilingHeight - 1.8);
@@ -360,7 +367,7 @@ export const finishHall = (
     anchors: readonly Vec3[],
     { lamps, lampHeight = 7.4, cables, litter = 4, fromBelow = 2, windows = 0.45 }: HallFinish,
 ): void => {
-    const { random, size, ceilingHeight } = context;
+    const { random, ceilingHeight } = context;
     addRoofTrusses(context, axisFrame(preferredAxis(context)));
     lightFromBelow(context, anchors, fromBelow);
     const windowed = random.chance(windows) ? letSootyDayIn(context) : new Map<Side, number>();
@@ -372,7 +379,7 @@ export const finishHall = (
     addCableRoots(context, anchors, 5);
     addCableWeb(context, anchors, cables);
     for (let spill = random.integer(2, 5); spill > 0; spill--) {
-        const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        const at = anywhere(context, 1.5);
         const radii: Vec2 = [random.range(0.4, 1.3), random.range(0.3, 0.9)];
         const over = rectAround(at, radii[0] + 0.5, radii[1] + 0.5);
         if (!context.floorHoles.some((hole) => subtractRects(over, [hole]).length !== 1))

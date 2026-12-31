@@ -1,4 +1,7 @@
+import { polarOffset } from '../../shared/geometry';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { band, rivet } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
@@ -11,7 +14,7 @@ const addStoneBasket = (context: ChunkContext): void => {
     const heaped = random.range(0.6, 1);
     for (let bar = 0; bar < bars; bar++) {
         const angle = (bar / bars) * Math.PI * 2;
-        const [x, z] = [Math.cos(angle) * 0.34, Math.sin(angle) * 0.34];
+        const [x, z] = polarOffset(angle, 0.34);
         mesh.box('metalDark', [x - 0.008, 0.68, z - 0.008], [x + 0.008, 0.95, z + 0.008]);
     }
     mesh.torus('metalDark', [0, 0.95, 0], 0.34, 0.01, { axis: 'y' });
@@ -26,11 +29,7 @@ const addStoneBasket = (context: ChunkContext): void => {
         for (let pebble = 0; pebble < count; pebble++) {
             const angle = (pebble / count) * Math.PI * 2 + random.range(-0.2, 0.2);
             const r = ringRadius * random.range(0.6, 1);
-            const center: Vec3 = [
-                Math.cos(angle) * r,
-                0.75 + layer * 0.08 + random.range(0, 0.04),
-                Math.sin(angle) * r,
-            ];
+            const center = onCircle(angle, r, 0.75 + layer * 0.08 + random.range(0, 0.04));
             mesh.sphere(stone, center, random.range(0.065, 0.1), 5);
         }
     }
@@ -68,7 +67,7 @@ export const addSaunaStove = (context: ChunkContext, placement: PropPlacement): 
         for (const x of [-0.3, 0.3])
             for (const z of [-0.3, 0.3]) mesh.cylinder('metalDark', [x, z], 0.025, [0, 0.08], { segments: 6 });
         mesh.roundedBox('metalRust', [-0.25, 0.12, 0.355], [0.25, 0.42, 0.38], 0.015, 1);
-        addGlow(context, 'ember', { behavior: { kind: 'fire' }, lightPosition: [0, 0.45, 0.75], candela: 7 }, (slot) =>
+        addGlow(context, 'ember', { behavior: fireLight, lightPosition: [0, 0.45, 0.75], candela: 7 }, (slot) =>
             mesh.box(slot, [-0.19, 0.16, 0.38], [0.19, 0.38, 0.385], ['n']),
         );
         for (let bar = 0; bar < 5; bar++) {
@@ -221,7 +220,7 @@ export const addBucket = (context: ChunkContext, placement: PropPlacement): void
         for (let stave = 0; stave < staves; stave++) {
             const angle = (stave / staves) * Math.PI * 2;
             const radius = 0.165;
-            const middle: Vec3 = [Math.cos(angle) * radius, 0.14, Math.sin(angle) * radius];
+            const middle = onCircle(angle, radius, 0.14);
             const width = ((Math.PI * 2 * radius) / staves) * 0.95;
             const height = stave === worn ? 0.25 : 0.28;
             mesh.orientedBox(
@@ -346,12 +345,7 @@ export const addWoodenTub = (
         for (let stave = 0; stave < staves; stave++) {
             const angle = (stave / staves) * Math.PI * 2;
             const width = ((Math.PI * 2 * radius) / staves) * 0.97;
-            mesh.orientedBox(
-                wood,
-                [Math.cos(angle) * radius, height / 2, Math.sin(angle) * radius],
-                [0.04, height, width],
-                [0, -angle, 0],
-            );
+            mesh.orientedBox(wood, onCircle(angle, radius, height / 2), [0.04, height, width], [0, -angle, 0]);
         }
         for (const y of [0.15, 0.45, 0.78]) mesh.torus('metalDark', [0, y, 0], radius + 0.03, 0.012, { axis: 'y' });
         mesh.disc(wood, [0, 0], [0, radius], 0.04);
@@ -373,12 +367,7 @@ export const addWoodenTub = (
             mesh.cylinder('brass', [-radius - 0.165, 0], 0.03, [0.48, 0.52], { segments: 6 });
             for (let cleat = 0; cleat < 6; cleat++) {
                 const turn = (cleat / 6) * Math.PI * 2;
-                mesh.orientedBox(
-                    wood,
-                    [Math.cos(turn) * (radius - 0.1), 0.03, Math.sin(turn) * (radius - 0.1)],
-                    [0.06, 0.06, 0.3],
-                    [0, -turn, 0],
-                );
+                mesh.orientedBox(wood, onCircle(turn, radius - 0.1, 0.03), [0.06, 0.06, 0.3], [0, -turn, 0]);
             }
         });
         context.addCircleCollider([0, 0], radius + 0.05);

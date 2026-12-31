@@ -1,5 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onAxis } from '../../shared/geometry';
+import { rectSpan } from '../../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
@@ -233,7 +235,7 @@ const buildRoof = (
 ): void => {
     const { rect, axis } = space;
     const point = framed(axis);
-    const [start, end] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const [start, end] = rectSpan(rect, axis);
     const [left, right] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
     const radius = (right - left) / 2;
     const middle = left + radius;
@@ -260,7 +262,7 @@ const buildRoof = (
     }
     // Over each mouth that opens into a hall, the hall's wall comes down to the roof.
     const kindBeyond = (along: number): number => {
-        const [x, z] = axis === 'x' ? [along, middle] : [middle, along];
+        const [x, z] = onAxis(axis, along, middle);
         const [i, j] = [Math.floor(x / cell), Math.floor(z / cell)];
         if (i < 0 || j < 0 || i >= count || j >= count) return solid;
         return grid.kinds[j * count + i];
@@ -299,7 +301,7 @@ const buildPits = (context: ChunkContext, pits: readonly BurrowPit[], finish: Bu
         const steps = Math.max(2, Math.round(-floor / 0.22));
         const rise = -floor / (steps + 1);
         const tread = 0.34;
-        const [start, end] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+        const [start, end] = rectSpan(rect, axis);
         const [left, right] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
         const edge = towards === 1 ? end : start;
         for (let step = 0; step < steps; step++) {

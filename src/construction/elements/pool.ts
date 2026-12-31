@@ -1,10 +1,11 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
-import { pointInPolygon } from '../../shared/geometry';
+import { directionTo, distanceBetween, lerp2, pointInPolygon, polar } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectCorners, rectOf, subtractRects } from '../../shared/rect';
+import { raised } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
@@ -431,7 +432,7 @@ const addShapedBasin = (
 const walkAround = (outline: readonly Vec2[]) => {
     const runs = outline.map((point, index) => {
         const next = outline[(index + 1) % outline.length];
-        return { point, next, length: Math.hypot(next[0] - point[0], next[1] - point[1]) };
+        return { point, next, length: distanceBetween(point, next) };
     });
     const total = runs.reduce((sum, run) => sum + run.length, 0);
     const along = (distance: number): { point: Vec2; tangent: Vec2 } => {
@@ -444,10 +445,7 @@ const walkAround = (outline: readonly Vec2[]) => {
                     (run.next[1] - run.point[1]) / (run.length || 1),
                 ];
                 return {
-                    point: [
-                        run.point[0] + (run.next[0] - run.point[0]) * t,
-                        run.point[1] + (run.next[1] - run.point[1]) * t,
-                    ],
+                    point: lerp2(run.point, run.next, t),
                     tangent,
                 };
             }
@@ -533,15 +531,15 @@ const addPoolBridge = (
     finish: PoolFinish,
 ) => {
     const { mesh } = context;
-    const span = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const way: Vec2 = [(to[0] - from[0]) / span, (to[1] - from[1]) / span];
+    const span = distanceBetween(from, to);
+    const way = directionTo(from, to);
     const across: Vec2 = [-way[1] * (width / 2), way[0] * (width / 2)];
     const rise = bridgeRise(span);
     const thickness = 0.16;
     const count = Math.max(6, Math.round(span / 0.45));
     const stations = Array.from({ length: count + 1 }, (_, index) => {
         const t = index / count;
-        const centre: Vec2 = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const centre = lerp2(from, to, t);
         const height = copingTop + rise * Math.sin(Math.PI * t);
         return {
             height,
@@ -550,16 +548,15 @@ const addPoolBridge = (
             over: pointInPolygon(centre, rim),
         };
     });
-    const lift = ([x, z]: Vec2, y: number): Vec3 => [x, y, z];
     for (let index = 0; index < count; index++) {
         const [a, b] = [stations[index], stations[index + 1]];
         const climb = ((b.height - a.height) * count) / span;
         const up = Math.hypot(climb, 1);
         const top: Vec3[] = [
-            lift(a.left, a.height),
-            lift(b.left, b.height),
-            lift(b.right, b.height),
-            lift(a.right, a.height),
+            raised(a.left, a.height),
+            raised(b.left, b.height),
+            raised(b.right, b.height),
+            raised(a.right, a.height),
         ];
         const [ta, tb, tc, td] = top;
         mesh.quad(finish.coping, [ta, tb, tc, td], [(-way[0] * climb) / up, 1 / up, (-way[1] * climb) / up]);
@@ -638,10 +635,7 @@ const sectorCount = 12;
 const ringSectors = (center: Vec2, [inner, outer]: Vec2): Vec2[][] =>
     Array.from({ length: sectorCount }, (_, sector) => {
         const [a0, a1] = [sector, sector + 1].map((step) => (step / sectorCount) * Math.PI * 2);
-        const at = (radius: number, angle: number): Vec2 => [
-            center[0] + Math.cos(angle) * radius,
-            center[1] + Math.sin(angle) * radius,
-        ];
+        const at = (radius: number, angle: number): Vec2 => polar(center, angle, radius);
         const middle = (a0 + a1) / 2;
         return [at(inner, a0), at(outer, a0), at(outer, middle), at(outer, a1), at(inner, a1)];
     });
@@ -683,7 +677,7 @@ export const addRoundPool = (context: ChunkContext, center: Vec2, radius: number
     const { mesh } = context;
     const rim = Array.from({ length: 48 }, (_, step): Vec2 => {
         const angle = (step / 48) * Math.PI * 2;
-        return [center[0] + Math.cos(angle) * outer, center[1] + Math.sin(angle) * outer];
+        return polar(center, angle, outer);
     });
     const corners: Vec2[] = rectCorners(square);
     mesh.polygon(context.info.zone.materials.floor, corners, 0, 'up', [rim]);
@@ -715,6 +709,6 @@ export const addRoundPool = (context: ChunkContext, center: Vec2, radius: number
     context.addLight([center[0], -options.depth + 0.3, center[1]], {
         color: 0x9ff0ff,
         candela: 6,
-        behavior: { kind: 'steady' },
+        behavior: steadyLight,
     });
 };

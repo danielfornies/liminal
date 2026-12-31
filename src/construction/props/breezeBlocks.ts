@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, headingTo, polar } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 import { extrudeOutline } from '../elements/facadeSite';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -8,13 +9,8 @@ import type { MeshBatcher } from '../MeshBatcher';
 /** A bar of a block from `a` to `b`, `thick` in the plane of the wall. */
 const drawBar = (mesh: MeshBatcher, paint: MaterialKey, a: Vec2, b: Vec2, thick: number): void => {
     // Rounded to the centimetre, so that equal bars share one mesh.
-    const length = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 100) / 100 + 0.01;
-    mesh.orientedBox(
-        paint,
-        [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0],
-        [length, thick, 0.1],
-        [0, 0, Math.atan2(b[1] - a[1], b[0] - a[0])],
-    );
+    const length = Math.round(distanceBetween(a, b) * 100) / 100 + 0.01;
+    mesh.orientedBox(paint, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0], [length, thick, 0.1], [0, 0, headingTo(a, b)]);
 };
 
 /** Calls `draw` for the middle of every block of a panel, blocks as near `size` as fill it whole. */
@@ -55,7 +51,7 @@ export const drawRingBlocks = (mesh: MeshBatcher, paint: MaterialKey, span: Vec2
         const sides = 8;
         const at = (side: number): Vec2 => {
             const angle = ((side + 0.5) / sides) * Math.PI * 2;
-            return [x + Math.cos(angle) * ring, y + Math.sin(angle) * ring];
+            return polar([x, y], angle, ring);
         };
         for (let side = 0; side < sides; side++) drawBar(mesh, paint, at(side), at(side + 1), 0.036);
         for (const sx of [-1, 1])

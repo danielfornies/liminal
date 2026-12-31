@@ -2,13 +2,17 @@
  * The older rides of the fair under the roof: a carousel with a glass dome of its own over it, a penny arcade, and dodgems laid down in
  * a ballroom.
  */
+
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addGlazedRoof } from '../../construction/elements/glasshouse';
 import { addCarousel, addFestoon, fairStripes } from '../../construction/props/fairProps';
 import { addParkBench } from '../../construction/props/outdoorProps';
 import { addBench } from '../../construction/props/spaProps';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { dodgems, type FairStyle, fairPaint, festoonPole, lightsOf, stringFestoons } from './fair';
@@ -55,7 +59,7 @@ const domeCarousel: Archetype = {
         const lantern: Vec3 = [centre[0], ceilingHeight + 3.4, centre[1]];
         for (let rib = 0; rib < 8; rib++) {
             const angle = ((rib + 0.5) / 8) * Math.PI * 2;
-            const foot: Vec2 = [centre[0] + Math.cos(angle) * 6, centre[1] + Math.sin(angle) * 6];
+            const foot = polar(centre, angle, 6);
             context.placement.claim(rectAround(foot, 0.25));
             context.addCircleCollider(foot, 0.14);
             mesh.tube('fairGreen', [foot[0], 0, foot[1]], [foot[0], 5.6, foot[1]], 0.11, 6);
@@ -65,7 +69,7 @@ const domeCarousel: Archetype = {
                 const reach = 6 * Math.cos((t * Math.PI) / 2);
                 const next: Vec3 = [
                     centre[0] + Math.cos(angle) * reach,
-                    5.6 + (lantern[1] - 5.6) * Math.sin((t * Math.PI) / 2),
+                    lerp(5.6, lantern[1], Math.sin((t * Math.PI) / 2)),
                     centre[1] + Math.sin(angle) * reach,
                 ];
                 mesh.tube('fairGreen', previous, next, 0.07, 4);
@@ -168,7 +172,7 @@ const pennyArcade: Archetype = {
         // Lit down each aisle from the cabinets either side of it.
         for (const z of [2.3, 6.1, 9.9, 13.5])
             for (const x of [4.4, 11.6])
-                context.addLight([x, 2.4, z], { color: 0xffc88c, candela: 9, behavior: { kind: 'steady' } });
+                context.addLight([x, 2.4, z], { color: 0xffc88c, candela: 9, behavior: steadyLight });
         const organ: PropPlacement = { position: [flip ? 12 : 4, 14.6], turns: 2 };
         if (context.placement.claim(footprintOf(organ, [3.6, 0.9]))) addOrchestrion(context, organ);
         const poles: (Vec3 | undefined)[] = [];
@@ -208,10 +212,10 @@ const ballroomDodgems: Archetype = {
                 mesh.sphere(random.chance(0.85) ? 'globe' : 'deadBulb', [at[0], at[1] + 0.12, at[2]], 0.05, 5);
                 mesh.tube('chrome', at, [at[0], at[1] - random.range(0.15, 0.4), at[2]], 0.008, 3);
             }
-            context.addLight([x, drop - 0.2, z], { color: 0xffdcae, candela: 10, behavior: { kind: 'steady' } });
+            context.addLight([x, drop - 0.2, z], { color: 0xffdcae, candela: 10, behavior: steadyLight });
         }
         // The stage's velvet, swagged along whichever side is closed.
-        const closed = sides.find((side) => context.info.edges[side].shape.kind === 'wall');
+        const closed = sides.find((side) => context.edgeKind(side) === 'wall');
         if (!closed) return;
 
         for (let along = 0.6; along < size - 0.6; along += 0.7) {

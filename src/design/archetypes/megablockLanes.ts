@@ -4,7 +4,8 @@ import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addVendingMachine, addWheelieBin } from '../../construction/props/cityProps';
 import { addWires } from '../../construction/props/outdoorProps';
 import { addAirConditioner, addPipeRiser, faceBox, facePoint, faceQuad } from '../../construction/props/sprawlProps';
-import { rectAround, rectCenter, rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
+import { headingTo } from '../../shared/geometry';
+import { rectAround, rectBetween, rectCenter, rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
@@ -138,11 +139,11 @@ const fillBlocks = (context: ChunkContext, { legs, mouths, court }: Ways): Block
             const face = faceOfRect(rect, side, size);
             for (const along of facingFloor(rect, side, floors)) elevations.push({ face, along, height: top });
             const outer = { n: rect.z0 < 0.01, s: rect.z1 > size - 0.01, w: rect.x0 < 0.01, e: rect.x1 > size - 0.01 };
-            if (outer[side] && context.info.edges[side].shape.kind === 'open')
+            if (outer[side] && context.edgeKind(side) === 'open')
                 plainWindows(context, face, alongOfRect(rect, side), [4, top], 0.22);
         }
     }
-    for (const side of sides) if (context.info.edges[side].shape.kind !== 'open') context.builtOver.add(side);
+    for (const side of sides) if (context.edgeKind(side) !== 'open') context.builtOver.add(side);
     return { masses, elevations: joinElevations(elevations) };
 };
 
@@ -261,7 +262,7 @@ const climbCourt = (context: ChunkContext, court: Rect, { legs }: Ways, masses: 
         };
         const rect = (p: Vec2, q: Vec2): Rect => {
             const [a, b] = [point(p[0], q[0]), point(p[1], q[1])];
-            return rectOf(a[0], a[1], b[0], b[1]);
+            return rectBetween(a, b);
         };
         const top = stairWidth + legLength;
         const [first, second] = [rect([0, stairWidth], [0, top + 0.5]), rect([0, top - 0.9], [0, stairWidth])];
@@ -272,7 +273,7 @@ const climbCourt = (context: ChunkContext, court: Rect, { legs }: Ways, masses: 
         const climb = (start: Vec2, end: Vec2, from: number) =>
             addFlight(context, {
                 start,
-                heading: Math.atan2(end[1] - start[1], end[0] - start[0]),
+                heading: headingTo(start, end),
                 width: stairWidth,
                 from,
                 to: from + half,

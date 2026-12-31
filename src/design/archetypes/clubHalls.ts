@@ -26,7 +26,9 @@ import {
 } from '../../construction/props/clubProps';
 import { addBarCounter } from '../../construction/props/salonProps';
 import { yawTo } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { toPlan } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
@@ -40,6 +42,7 @@ import {
     claimAgainstRoomWall,
     footprintOf,
     layTrails,
+    nearMiddle,
     preferredAxis,
     solidSides,
     turnsToward,
@@ -66,8 +69,8 @@ const headsAlong = (context: ChunkContext, from: Vec3, to: Vec3, count: number, 
     const { random, size } = context;
     for (let head = 0; head < count; head++) {
         const t = (head + 0.5) / count;
-        const x = from[0] + (to[0] - from[0]) * t;
-        const z = from[2] + (to[2] - from[2]) * t;
+        const x = lerp(from[0], to[0], t);
+        const z = lerp(from[2], to[2], t);
         const target: Vec3 = [
             Math.min(size - 1.5, Math.max(1.5, x + random.range(-4, 4))),
             0,
@@ -76,9 +79,6 @@ const headsAlong = (context: ChunkContext, from: Vec3, to: Vec3, count: number, 
         addMovingHead(context, [x, from[1] - 0.2, z], target, { shift: mark + head });
     }
 };
-
-/** Where a point stands on the floor plane. */
-const onFloor = ([x, , z]: Vec3): Vec2 => [x, z];
 
 /** Speaker stacks in the hall's corners, facing the middle, where the floor is free. */
 const cornerSpeakers = (context: ChunkContext, inset: number, tiers: number): void => {
@@ -163,7 +163,7 @@ const warehouse: Archetype = {
                 clubBlink(index, 2, 3.2, 0.07),
             );
             const origin = atHeight(frame, size / 2, across, rig - 0.35);
-            const heading = yawTo(onFloor(origin), frame.point(size / 2, size - across));
+            const heading = yawTo(toPlan(origin), frame.point(size / 2, size - across));
             const material: LaserMaterial = laserMaterials[(index * 2 + random.integer(0, 1)) % laserMaterials.length];
             addLaserFan(context, { origin, material, beams: 7, spread: 1.1, heading, tilt: 0.28, plane: 'vertical' });
             addLaserFan(context, {
@@ -284,7 +284,7 @@ const mezzanine = (context: ChunkContext, frame: AxisFrame): void => {
             position,
             turns: 0,
             elevation: height,
-            pose: { yaw: Math.atan2(focus[0] - position[0], focus[1] - position[1]) },
+            pose: { yaw: yawTo(position, focus) },
         };
         addDancer(context, placement, context.random.pick(dancingPoses), { crowd: 'packed' });
     }
@@ -302,7 +302,7 @@ const cornerLasers = (context: ChunkContext, high: number): void => {
     ];
     corners.forEach(([x, z], index) => {
         const origin: Vec3 = [x, high, z];
-        const heading = yawTo(onFloor(origin), [middle, middle]);
+        const heading = yawTo(toPlan(origin), [middle, middle]);
         context.mesh.tube('clubTruss', [x, high, z], [x, context.ceilingHeight, z], 0.02, 4);
         addLaserFan(context, {
             origin,
@@ -382,10 +382,10 @@ const packedFloor: Archetype = {
     label: 'Packed floor',
     weight: 2.2,
     build: (context) => {
-        const { random, size } = context;
+        const { size } = context;
         const ceiling = lowerCeiling(context, 3.4);
         const frame = axisFrame(preferredAxis(context));
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const hub = nearMiddle(context, 1.5);
         const trails = layTrails(context, hub, 0.3);
         const rows = 6;
         for (let row = 0; row < rows; row++) {
@@ -492,7 +492,7 @@ const fusedHall: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const ceiling = raiseHall(context, [9, 10]);
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const hub = nearMiddle(context, 1.5);
         layTrails(context, hub, 0.9);
         const area = innerRect(context, 1.8);
         const hysteria = hysteriaOf(context);

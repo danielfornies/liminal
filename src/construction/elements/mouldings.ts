@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { WallOrder, WallTrim, ZoneDefinition } from '../../types/zones';
 import type { ChunkContext } from '../ChunkContext';
@@ -36,9 +37,9 @@ const cornice = (top: number, height: number, depth: number, reach: number): Vec
     [depth + 0.008, top - height * 0.7],
     [depth, top - height * 0.68],
     [depth, top - height * 0.62],
-    [depth + (reach - depth) * 0.18, top - height * 0.58],
-    [depth + (reach - depth) * 0.35, top - height * 0.5],
-    [depth + (reach - depth) * 0.6, top - height * 0.4],
+    [lerp(depth, reach, 0.18), top - height * 0.58],
+    [lerp(depth, reach, 0.35), top - height * 0.5],
+    [lerp(depth, reach, 0.6), top - height * 0.4],
     [reach - 0.03, top - height * 0.25],
     [reach, top - height * 0.25],
     [reach, top - height * 0.14],

@@ -21,6 +21,9 @@ export const moods = [
 ] as const;
 export type Mood = (typeof moods)[number];
 
+/** How much likelier some moods are than others. */
+export type MoodOdds = Partial<Record<Mood, number>>;
+
 export const isMood = (value: unknown): value is Mood => moods.some((mood) => mood === value);
 
 /**

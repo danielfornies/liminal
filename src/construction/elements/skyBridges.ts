@@ -1,8 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { distanceBetween } from '../../shared/geometry';
+import { distanceBetween, headingTo, polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { type GuardOptions, polar } from './organic';
+import { type GuardOptions } from './organic';
 
 /**
  * How the ways over the clouds are carried: one kind of bridge for a long stretch of them, each built from its own
@@ -56,7 +57,7 @@ const layOut = (run: BridgeRun): Laid => {
             run.path.length - 1,
         );
         const [a, b] = [run.path[next - 1], run.path[next]];
-        const heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const heading = headingTo(a, b);
         return { point: polar(a, heading, s - reached[next - 1]), heading };
     };
     return {
@@ -167,8 +168,7 @@ const suspended =
         if (!run.freeAt(middle)) return;
 
         const [head, low, out] = [sharp ? 17 : 13, 1.35, run.half + 0.5];
-        const heightAt = (s: number): number =>
-            low + (head - low) * (1 - Math.min(1, Math.abs(s - middle) / middle)) ** 2;
+        const heightAt = (s: number): number => lerp(low, head, (1 - Math.min(1, Math.abs(s - middle) / middle)) ** 2);
         for (const hand of [1, -1]) {
             // A blade of a mast leans away from the way as it climbs; a fair one stands straight.
             const lean = sharp ? 2.6 : 0;

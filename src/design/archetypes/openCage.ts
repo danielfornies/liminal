@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLeafClump } from '../../construction/elements/nature';
-import { polar } from '../../construction/elements/organic';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -43,7 +44,7 @@ const bars = ({ mesh }: ChunkContext, centre: Vec2, door: number): void => {
         const over = (step: number): Vec3 => {
             const share = (step / 6) * 0.94 * (Math.PI / 2);
             const [x, z] = polar(centre, angle, radius * Math.cos(share));
-            return [x, spring + (crown - spring) * Math.sin(share), z];
+            return [x, lerp(spring, crown, Math.sin(share)), z];
         };
         for (let step = 0; step < 6; step++) mesh.tube('brass', over(step), over(step + 1), 0.022, 5);
     }

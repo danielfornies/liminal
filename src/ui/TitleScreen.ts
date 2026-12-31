@@ -101,7 +101,7 @@ const controlsList = (className: string, list: readonly (readonly [string, strin
  * The orange date a film camera burns into the corner of a print: today's month and day, in a year of the
  * nineties that belongs to this world, so every world was photographed in its own year.
  */
-export const dateStamp = (seed: number, today = new Date()): string => {
+const dateStamp = (seed: number, today = new Date()): string => {
     const pad = (value: number) => String(value).padStart(2, '0');
     return `'${90 + (Math.abs(Math.trunc(seed)) % 10)} ${pad(today.getMonth() + 1)} ${pad(today.getDate())}`;
 };
@@ -129,7 +129,7 @@ export const dateStampElement = (seed: number): HTMLDivElement =>
     element('div', { className: 'date-stamp', text: dateStamp(seed) });
 
 /** Shows a new line of the dreamer's voice, surfacing slowly. */
-export const murmur = (line: HTMLElement, text: string): void => {
+const murmur = (line: HTMLElement, text: string): void => {
     if (line.textContent === text) return;
 
     line.textContent = text;

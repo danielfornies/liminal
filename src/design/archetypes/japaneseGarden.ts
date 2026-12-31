@@ -1,5 +1,4 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { ragged } from '../../construction/elements/rock';
 import { addTree } from '../../construction/props/forestProps';
 import { addFernClump } from '../../construction/props/gardenProps';
@@ -13,6 +12,7 @@ import {
     addSetStone,
     type MapleColour,
 } from '../../construction/props/japaneseProps';
+import { headingTo, polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -20,7 +20,7 @@ import { layGardenPaths, plantThickly } from './gardenKit';
 import { cherryStream, hillPavilion } from './japaneseHills';
 import { boardHall, viewingRoom } from './japaneseHouses';
 import { cornersFrom, lantern, lilyPads, maple, pond, pondBank, pondDepth, undergrowth } from './japaneseKit';
-import { type AxisFrame, alongHeading, anyWay, axisFrame, preferredAxis } from './recipes';
+import { type AxisFrame, alongHeading, anyWay, axisFrame, nearMiddle, preferredAxis } from './recipes';
 
 /**
  * The red bridge: a pond as still as glass, a lacquered bridge humped over it from bank to bank, and azaleas and maples
@@ -148,7 +148,7 @@ const willowPavilion: Archetype = {
         const side = random.pick([-1, 1]);
         const water = frame.point(8, 8 + side * 3.3);
         const seat = frame.point(8, 8 - side * 3.1);
-        const towards = Math.atan2(water[1] - seat[1], water[0] - seat[0]);
+        const towards = headingTo(seat, water);
         layGardenPaths(context, seat, { half: 0.75, clearing: 2.9, paving: 'gardenSand' });
         pond(context, water, 3.6);
         addGardenPavilion(
@@ -281,8 +281,8 @@ const bambooGrove: Archetype = {
     weight: 2,
     takesStairs: false,
     build: (context) => {
-        const { size, random } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+        const { random } = context;
+        const hub = nearMiddle(context, 2);
         layGardenPaths(context, hub, { half: 0.75, clearing: 1.4, paving: 'gardenSand' });
         plantThickly(context, [
             { attempts: 350, radius: 0.3, grow: (at) => addBamboo(context, at, random.range(7.5, 10.5)) },
@@ -306,7 +306,7 @@ const mapleWalk: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { size, random } = context;
-        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const hub = nearMiddle(context, 1);
         layGardenPaths(context, hub, { half: 0.8, clearing: 1.6, paving: 'gardenFlags' });
         const start = random.range(0, Math.PI * 2);
         for (let tree = 0; tree < 14; tree++) {

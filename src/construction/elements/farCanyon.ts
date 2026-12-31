@@ -1,4 +1,5 @@
 import { bedDipAt, bedTops, strataOf } from '../../design/canyonBeds';
+import { middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { cross, dot, minus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -22,7 +23,7 @@ const wayOver = ({ info, size }: EdgeOwner, side: Side): number | undefined => {
     const span = openSpanOf(info.edges[side].shape);
     if (!span) return undefined;
 
-    return Math.min(size - 4, Math.max(4, (span[0] + span[1]) / 2));
+    return Math.min(size - 4, Math.max(4, middleOfSpan(span)));
 };
 
 /**

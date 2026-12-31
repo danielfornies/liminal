@@ -1,5 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDjBooth, addTruss } from '../../construction/props/clubProps';
+import { groundDistance } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import type { Rect, Vec3 } from '../../types/geometry';
 import { raisedCeiling } from './levels';
 import type { AxisFrame, Trail } from './recipes';
@@ -19,11 +21,11 @@ export const rigDrop = 1.9;
 /** A truss between two points of a hall, hung from the ceiling on thin cables every few metres. */
 export const hangTruss = (context: ChunkContext, from: Vec3, to: Vec3): void => {
     addTruss(context, from, to);
-    const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
+    const length = groundDistance(from, to);
     const hangers = Math.max(2, Math.round(length / 4));
     for (let hanger = 0; hanger < hangers; hanger++) {
         const t = (hanger + 0.5) / hangers;
-        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[2] + (to[2] - from[2]) * t];
+        const [x, z] = [lerp(from[0], to[0], t), lerp(from[2], to[2], t)];
         context.mesh.tube('clubTruss', [x, from[1] + 0.15, z], [x, context.ceilingHeight, z], 0.012, 4);
     }
 };

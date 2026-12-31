@@ -1,9 +1,10 @@
-import { pointInPolygon } from '../../shared/geometry';
+import { clippedBy, distanceBetween, pointInPolygon, polar, unit2 } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { rectCorners, rectSize } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
+import { edgeSpan } from '../edgeFrame';
 import { signedArea } from '../MeshBatcher';
 import { offsetPath } from './organic';
 import { bridgeAcross, drawFreeOutline, type freeFamilies, poolFrame } from './poolOutlines';
@@ -53,7 +54,7 @@ const cornerSides: readonly [Side, Side][] = [
 ];
 
 /** The corners of the water's outline before it is rounded: the rect, with the notch's corner turned in. */
-export const poolCorners = (rect: Rect, notch?: Rect): Vec2[] => {
+const poolCorners = (rect: Rect, notch?: Rect): Vec2[] => {
     const corners = rectCorners(rect);
     if (!notch) return corners;
 
@@ -68,25 +69,20 @@ export const poolCorners = (rect: Rect, notch?: Rect): Vec2[] => {
 
 const arcSegments = 4;
 
-const normalize = ([x, z]: Vec2): Vec2 => {
-    const length = Math.hypot(x, z) || 1;
-    return [x / length, z / length];
-};
-
 /**
  * The outline through `corners` (axis-aligned) pushed `offset` outwards, its convex corners rounded to
  * `convex` and its concave ones to `concave`, before the push. Every corner has as many arc points, so two
  * outlines of the same corners pair up point by point.
  */
-export const roundedOutline = (corners: readonly Vec2[], [convex, concave]: Vec2, offset: number): Vec2[] => {
+const roundedOutline = (corners: readonly Vec2[], [convex, concave]: Vec2, offset: number): Vec2[] => {
     const turning = signedArea(corners) > 0 ? 1 : -1;
     const count = corners.length;
-    const edge = (from: Vec2, to: Vec2) => Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const edge = (from: Vec2, to: Vec2) => distanceBetween(from, to);
     return corners.flatMap((point, index): Vec2[] => {
         const before = corners[(index + count - 1) % count];
         const after = corners[(index + 1) % count];
-        const incoming = normalize([point[0] - before[0], point[1] - before[1]]);
-        const outgoing = normalize([after[0] - point[0], after[1] - point[1]]);
+        const incoming = unit2([point[0] - before[0], point[1] - before[1]]);
+        const outgoing = unit2([after[0] - point[0], after[1] - point[1]]);
         const outwardOf = ([dx, dz]: Vec2): Vec2 => [dz * turning, -dx * turning];
         const [a, b] = [outwardOf(incoming), outwardOf(outgoing)];
         const isConvex = (incoming[0] * outgoing[1] - incoming[1] * outgoing[0]) * turning > 0;
@@ -106,7 +102,7 @@ export const roundedOutline = (corners: readonly Vec2[], [convex, concave]: Vec2
         const sweep = Math.atan2(Math.sin(to - from), Math.cos(to - from));
         return Array.from({ length: arcSegments + 1 }, (_, step): Vec2 => {
             const angle = from + (sweep * step) / arcSegments;
-            return [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
+            return polar(center, angle, reach);
         });
     });
 };
@@ -146,19 +142,8 @@ export const distanceFromWall = (rect: Rect, side: Side, [x, z]: Vec2): number =
  * The outline must cross each line of the band no more than twice, as every drawn shape does along its length.
  */
 export const clipToBand = (outline: readonly Vec2[], rect: Rect, side: Side, [near, far]: Vec2): Vec2[] => {
-    const clip = (points: readonly Vec2[], inside: (point: Vec2) => number): Vec2[] =>
-        points.flatMap((point, index) => {
-            const next = points[(index + 1) % points.length];
-            const [a, b] = [inside(point), inside(next)];
-            const kept: Vec2[] = a >= 0 ? [point] : [];
-            if (a >= 0 !== b >= 0) {
-                const t = a / (a - b);
-                kept.push([point[0] + (next[0] - point[0]) * t, point[1] + (next[1] - point[1]) * t]);
-            }
-            return kept;
-        });
-    const nearSide = clip(outline, (point) => distanceFromWall(rect, side, point) - near);
-    return clip(nearSide, (point) => far - distanceFromWall(rect, side, point));
+    const nearSide = clippedBy(outline, (point) => distanceFromWall(rect, side, point) - near);
+    return clippedBy(nearSide, (point) => far - distanceFromWall(rect, side, point));
 };
 
 /** What a drawn shape must leave as it is: the entry steps' wall, lane lines, ladders and the coping. */
@@ -252,7 +237,7 @@ const holdsSteps = (rect: Rect, shape: PoolShape, limits: ShapeLimits): boolean 
         pointInPolygon(poolPoint(rect, side, along, inward), water);
     const stepsFrom = shape.shallow?.side ?? limits.stepsFrom;
     if (stepsFrom) {
-        const [start, end] = stepsFrom === 'n' || stepsFrom === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+        const [start, end] = edgeSpan(rect, stepsFrom);
         const [middle, half] = [(start + end) / 2, stepsHalfWidth(end - start)];
         const reach = stepsReach(shape.shallow?.depth ?? limits.depth);
         for (const along of [middle - half, middle, middle + half])

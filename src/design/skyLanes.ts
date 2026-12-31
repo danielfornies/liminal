@@ -1,9 +1,9 @@
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
 import type { SkyCrossing } from '../types/chunk';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { elevationConfig, landHeight } from './elevation';
 import { bandPointAt, headingAt, journeyPlan, laysSkySwells, middleAt } from './journey';
 import { plainWays, skyLineConfig } from './skyLines';
@@ -14,7 +14,7 @@ import { worldConfig } from './worldConfig';
  * it runs, with open air between them. A room opens wherever a lane crosses its border, so a lane never comes to a
  * dead end, never turns back, and never meets another but over a bridge. Lengths are in chunks.
  */
-export const skyLaneConfig = {
+const skyLaneConfig = {
     /** How far apart the two lanes run, and how far either swings from side to side, over what length. */
     apart: 2.8,
     swing: { amplitude: 0.3, wavelength: 9 },
@@ -47,7 +47,7 @@ export const laneChutes = { skyway: 'skyChute', fallenSky: 'stormChute' } as con
 >;
 
 /** The odds of each room a lane only runs through: nearly always the plain way, seldom something standing in it. */
-export const alongTheWay = (odds: Partial<Record<ArchetypeId, number>>): Partial<Record<ArchetypeId, number>> =>
+export const alongTheWay = (odds: RoomOdds): RoomOdds =>
     Object.fromEntries(
         Object.entries(odds).map(([id, weight]) => [
             id,
@@ -110,7 +110,7 @@ export const skyCrossing = (seed: number, a: ChunkCoordinates, b: ChunkCoordinat
     const bridge = passes(from.bridge, to.bridge);
     if (!bridge) return undefined;
 
-    const between = from.lane + (to.lane - from.lane) * bridge.at;
+    const between = lerp(from.lane, to.lane, bridge.at);
     return between > 0 && between < 1 ? { along: alongOf(bridge.at), heading: [-hz, hx] } : undefined;
 };
 

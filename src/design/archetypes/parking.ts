@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addBulb, addGlow, addTubeLight } from '../../construction/elements/lighting';
-import { addEdgeGuard, addPathGuard, addSlab, arcPath, polar } from '../../construction/elements/organic';
+import { addEdgeGuard, addPathGuard, addSlab, arcPath } from '../../construction/elements/organic';
 import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
@@ -21,6 +21,8 @@ import { addMotorcycle } from '../../construction/props/parkingProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -130,7 +132,7 @@ const bayOdds = (context: ChunkContext, occupancy: number): number =>
 
 /** The lines of `count` empty bays along one side of the lane from `start`, a stop for the wheels in each, a column every second line. */
 export const paintBays = (context: ChunkContext, frame: AxisFrame, row: BayRow, start: number, count = 6): void => {
-    const rowMiddle = (row.across[0] + row.across[1]) / 2;
+    const rowMiddle = middleOfSpan(row.across);
     const [laneEdge, wallEdge] = row.nose > 0 ? [row.across[0], row.across[1]] : [row.across[1], row.across[0]];
     for (let index = 0; index < count; index++) {
         const center = start + (index + 0.5) * bayWidth;
@@ -164,9 +166,9 @@ export const bayRow = (
     count = 6,
 ): void => {
     const { random } = context;
-    const rowMiddle = (row.across[0] + row.across[1]) / 2;
+    const rowMiddle = middleOfSpan(row.across);
     const behind = frame.acrossSides[row.nose > 0 ? 1 : 0];
-    const goesOn = context.info.edges[behind].shape.kind === 'open';
+    const goesOn = context.edgeKind(behind) === 'open';
     for (let index = 0; index < count; index++) {
         const center = start + (index + 0.5) * bayWidth;
         if (!random.chance(bayOdds(context, occupancy)) || (goesOn && index === 2)) continue;

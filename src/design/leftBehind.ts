@@ -1,5 +1,6 @@
 import type { ChunkContext, Surface, SurfaceKind } from '../construction/ChunkContext';
 import { addSmallThing, type SmallThing, smallThingReach } from '../construction/props/smallThings';
+import { distanceBetween } from '../shared/geometry';
 import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import type { Tone } from '../types/dreamer';
@@ -1004,8 +1005,7 @@ const leaveOn = (
         const local: Vec2 = [random.range(-room[0], room[0]), random.range(-room[1], room[1])];
         // The frame's turn: local x runs along (cos, -sin), local z along (sin, cos).
         const at: Vec2 = [center[0] + local[0] * c + local[1] * s, center[2] - local[0] * s + local[1] * c];
-        if (placed.some((other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < (other.reach + reach) * 0.85))
-            continue;
+        if (placed.some((other) => distanceBetween(at, other.at) < (other.reach + reach) * 0.85)) continue;
         placed.push({ at, reach });
         addSmallThing(
             context,

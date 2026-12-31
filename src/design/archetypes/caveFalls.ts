@@ -1,9 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { CaveSpace } from '../../construction/elements/caveHollow';
 import { addFoam, addRiverFall } from '../../construction/elements/fallingWater';
-import { polar } from '../../construction/elements/organic';
 import { addRockPool, ragged, rectKeepout } from '../../construction/elements/rock';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, polar } from '../../shared/geometry';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -11,6 +10,7 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { chamberWithPassages, clearings, hollow, mossyMouths, scree, wetOf } from './cave';
 import { layRound } from './openCabins';
+import { nearMiddle } from './recipes';
 
 /** The cave a river falls into. */
 
@@ -41,10 +41,10 @@ const riverFall: Archetype = {
     takesStairs: false,
     weight: 1.6,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         const roof = random.range(9, 11);
         context.raiseCeiling(roof + 3);
-        const center: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+        const center = nearMiddle(context, 0.6);
         const outline = ragged(context, center, [random.range(3, 3.5), random.range(2.7, 3.1)], {
             corners: 24,
             rough: 0.07,

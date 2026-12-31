@@ -1,3 +1,4 @@
+import { polar } from '../../shared/geometry';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { type FigureStyle, paintBody } from './paintingFigures';
 import { painterlyFinish } from './paintingFinish';
@@ -81,10 +82,7 @@ const skyOpened: Painter = (context, random, width, height) => {
     for (let ray = 0; ray < 26; ray++) {
         const angle = ((ray + random.range(-0.3, 0.3)) / 26) * Math.PI * 2;
         const [reach, half] = [width * random.range(0.26, 0.5), random.range(0.015, 0.05)];
-        const tip = (turn: number): Point => [
-            middle[0] + Math.cos(angle + turn) * reach,
-            middle[1] + Math.sin(angle + turn) * reach,
-        ];
+        const tip = (turn: number): Point => polar([middle[0], middle[1]], angle + turn, reach);
         fillPolygon(context, [middle, tip(-half), tip(half)], 'rgba(255, 232, 170, 0.22)');
     }
     // From the light outwards, so that each ring of the company stands before the one behind it.
@@ -99,7 +97,7 @@ const skyOpened: Painter = (context, random, width, height) => {
             // The outer rings follow the square of the room rather than a circle, out into its corners.
             const square = 1 / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
             const out = width * reach * (1 + (square - 1) * (reach > 0.3 ? 0.75 : 0.2));
-            return { angle, at: [middle[0] + Math.cos(angle) * out, middle[1] + Math.sin(angle) * out] as Point };
+            return { angle, at: polar([middle[0], middle[1]], angle, out) as Point };
         });
         for (const { angle, at } of spots)
             heapCloud(context, random, at, width * cloud, [-Math.cos(angle), -Math.sin(angle)]);

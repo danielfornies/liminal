@@ -243,3 +243,9 @@ export const startBrowser = async (): Promise<ChildProcess> => {
     }
     return chrome;
 };
+
+/** What follows `flag` among the words a script was run with. */
+export const optionOf = (words: readonly string[], flag: string): string | undefined => {
+    const index = words.indexOf(flag);
+    return index >= 0 ? words[index + 1] : undefined;
+};

@@ -1,3 +1,4 @@
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { mixRgb, type Rgb, rgbFromHex } from './colors';
 import { type Canvas2D, fillEllipse, fillPolygon, type Point } from './paintingKit';
@@ -26,15 +27,7 @@ const modelled = (context: Canvas2D, colour: string, [x0, x1]: Point, light: num
  * A limb: a round tube from `from` through a bend to `to`, thick at the root and thinner at the end
  * (`taper` is the end's share of `width`), shadowed on one side and lit on the other.
  */
-export const limb = (
-    context: Canvas2D,
-    from: Point,
-    to: Point,
-    bend: number,
-    width: number,
-    colour: string,
-    taper = 0.62,
-) => {
+const limb = (context: Canvas2D, from: Point, to: Point, bend: number, width: number, colour: string, taper = 0.62) => {
     const middle: Point = [(from[0] + to[0]) / 2 + bend, (from[1] + to[1]) / 2];
     const steps = 9;
     const at = (t: number): Point => [
@@ -68,18 +61,18 @@ export const folds = (
     context.lineCap = 'round';
     for (let fold = 0; fold < count; fold++) {
         const t = (fold + random.range(0.1, 0.9)) / count;
-        const [xTop, xHem] = [x0 + (x1 - x0) * (0.2 + t * 0.6), x0 + (x1 - x0) * (t + random.range(-0.1, 0.1))];
+        const [xTop, xHem] = [lerp(x0, x1, 0.2 + t * 0.6), lerp(x0, x1, t + random.range(-0.1, 0.1))];
         const sway = random.range(-0.08, 0.08) * (x1 - x0);
         context.strokeStyle = shade(colour, 0.6, 0.45);
         context.lineWidth = Math.max(1.5, (x1 - x0) * 0.04);
         context.beginPath();
-        context.moveTo(xTop, top + (hem - top) * random.range(0, 0.2));
+        context.moveTo(xTop, lerp(top, hem, random.range(0, 0.2)));
         context.quadraticCurveTo((xTop + xHem) / 2 + sway, (top + hem) / 2, xHem, hem);
         context.stroke();
         context.strokeStyle = lift(colour, 0.4, 0.3);
         context.lineWidth = Math.max(1, (x1 - x0) * 0.025);
         context.beginPath();
-        context.moveTo(xTop + 3, top + (hem - top) * 0.1);
+        context.moveTo(xTop + 3, lerp(top, hem, 0.1));
         context.quadraticCurveTo((xTop + xHem) / 2 + sway + 3, (top + hem) / 2, xHem + 3, hem);
         context.stroke();
     }
@@ -267,7 +260,7 @@ export const paintBody = (
     context.fill();
     // The robe: from the shoulders to a hem somewhere between the hips and the feet.
     if (style.robe > 0) {
-        const hem = hip + (bottom - hip) * style.robe;
+        const hem = lerp(hip, bottom, style.robe);
         const flare = width * (1.3 + style.robe * 0.9);
         context.fillStyle = modelled(context, style.cloth, [x - flare, x + flare], light);
         context.beginPath();
@@ -448,7 +441,7 @@ export const drawHorse = (
     );
     fillEllipse(
         context,
-        [poll[0] + (muzzle[0] - poll[0]) * 0.25, poll[1] + (muzzle[1] - poll[1]) * 0.15 - S * 0.015],
+        [lerp(poll[0], muzzle[0], 0.25), lerp(poll[1], muzzle[1], 0.15) - S * 0.015],
         [S * 0.011, S * 0.011],
         '#120c08',
     );

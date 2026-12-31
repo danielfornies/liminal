@@ -1,4 +1,4 @@
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import { hash, hashUnit } from '../shared/random';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
@@ -32,7 +32,7 @@ export const floodableRooms: readonly ArchetypeId[] = Object.values(floodConfig.
 
 const depthBy = (drawn: number): number => {
     const [least, most] = floodConfig.depth;
-    return Math.round((least + (most - least) * clamp(drawn, 0, 1)) * 100) / 100;
+    return Math.round(lerp(least, most, clamp(drawn, 0, 1)) * 100) / 100;
 };
 
 /** How deep a room of this record would be flooded where it stands, or undefined where it is dry. */

@@ -9,7 +9,7 @@ import {
     addWatcher,
     clubBlink,
 } from '../../construction/props/clubProps';
-import { yawTo } from '../../shared/geometry';
+import { midpoint, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -161,7 +161,7 @@ const ropeTheWays = (context: ChunkContext, trails: readonly Trail[]): void => {
                     return [x - (dz / length) * side * ropeOffset, z + (dx / length) * side * ropeOffset];
                 };
                 const [from, to] = [beside(index), beside(index + stride)];
-                const middle: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+                const middle = midpoint(from, to);
                 if ([from, to, middle].every(clear)) addVelvetRope(context, from, to);
             }
 };

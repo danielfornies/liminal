@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 import {
@@ -85,7 +86,7 @@ const drawGlass = (site: FacadeSite, span: Vec2, [sill, height]: Vec2, face: num
     if (state === 'curtained') {
         // Drawn from either side, a gap left between them.
         const gap = random.range(0, 0.25) * (span[1] - span[0]);
-        const middle = (span[0] + span[1]) / 2 + random.range(-0.1, 0.1);
+        const middle = middleOfSpan(span) + random.range(-0.1, 0.1);
         const curtain = random.pick(['fabric', 'linen', 'velvet', 'fabricDark'] as const);
         flush(
             mesh,
@@ -164,7 +165,7 @@ const drawDressings = (site: FacadeSite, finish: Finish, span: Vec2, [sill, heig
         }
         flush(mesh, trim, [span[0] - 0.16, top + 0.24, 0], [span[1] + 0.16, top + 0.29, face + 0.07]);
         flush(mesh, trim, [span[0] - 0.12, top, 0], [span[1] + 0.12, top + 0.24, face + 0.03]);
-        const middle = (span[0] + span[1]) / 2;
+        const middle = middleOfSpan(span);
         flush(mesh, trim, [middle - 0.09, top - 0.03, 0], [middle + 0.09, top + 0.28, face + 0.05]);
     } else if (finish.kind === 'stucco') {
         // An architrave round the opening, a hood on it now and then.
@@ -234,7 +235,7 @@ const drawShop = (site: FacadeSite, finish: Finish, bay: Bay, span: Vec2): void 
         addGlow(
             context,
             'litWindow',
-            { lightPosition: [(window[0] + window[1]) / 2, street + 2.2, face + 1.2], candela: 5 },
+            { lightPosition: [middleOfSpan(window), street + 2.2, face + 1.2], candela: 5 },
             shopWindow,
         );
     else shopWindow(state === 'boarded' ? 'plankOld' : glass);
@@ -303,7 +304,7 @@ const drawAwning = (site: FacadeSite, span: Vec2, high: number, face: number): v
     const low = high - random.range(0.45, 0.65);
     const angle = Math.atan2(high - low, reach);
     const length = Math.hypot(reach, high - low);
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     mesh.orientedBox(
         canvas,
         [middle, (high + low) / 2, face + reach / 2],
@@ -487,7 +488,7 @@ const drawBalcony = (site: FacadeSite, finish: Finish, span: Vec2, floor: number
 const drawBalconyFittings = (site: FacadeSite, span: Vec2, floor: number, front: number): void => {
     site.context.withDetail('balconyFittings', () => {
         const { random } = site.context;
-        const middle = (span[0] + span[1]) / 2;
+        const middle = middleOfSpan(span);
         if (random.chance(0.5)) airConditioner(site, [middle + random.range(-0.8, 0.8), floor, front - 0.5], 0.55);
         if (random.chance(0.4)) satelliteDish(site, [span[0] + 0.35, floor + 1.05, front - 0.12]);
     });
@@ -515,7 +516,7 @@ const drawFlightTreads = (site: FacadeSite, [x, floor, front]: Vec3, [run, rise]
  */
 const drawFireEscape = (site: FacadeSite, finish: Finish, bay: Bay, floors: readonly number[]): void => {
     const { mesh } = site;
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const span: Vec2 = [middle - 1.5, middle + 1.5];
     const depth = 1.1;
     const face = finish.face;
@@ -574,7 +575,7 @@ const drawFireEscape = (site: FacadeSite, finish: Finish, bay: Bay, floors: read
 /** Post-war flats: a ribbon of glass across each floor over a spandrel of panel, perhaps a stack of balconies. */
 const drawPostwarFlats = (site: FacadeSite, finish: Finish, bay: Bay, floors: readonly number[]): void => {
     const width = bay.span[1] - bay.span[0];
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const panes = Math.max(2, Math.round(width / 1.3));
     for (const floor of floors) {
         site.slab('panelConcrete', { span: bay.span, heights: [floor - 0.1, floor + 0.9] }, [0, finish.face + 0.05]);
@@ -596,7 +597,7 @@ const drawOlderFlats = (site: FacadeSite, finish: Finish, bay: Bay, floors: read
     const { random } = site;
     const stucco = finish.kind === 'stucco';
     const width = bay.span[1] - bay.span[0];
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const balcony: Vec2 = [middle - Math.min(1.6, width / 2 - 0.4), middle + Math.min(1.6, width / 2 - 0.4)];
     const shuttered = stucco && random.chance(0.3);
     if (stucco && floors.length > 0)

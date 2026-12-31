@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { cross, lerp3, middleOf, minus, plus, times, unit } from '../../shared/vectors';
+import { cross, dot, lerp3, middleOf, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type FigurePose, skeletonOf } from './figures';
@@ -35,7 +35,7 @@ const cutTriangle = (mesh: MeshBatcher, material: MaterialKey, corners: readonly
 
     const normal = unit(facing);
     const out = minus(times(plus(plus(corners[0], corners[1]), corners[2]), 1 / 3), inside);
-    const away = normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] >= 0;
+    const away = dot(normal, out) >= 0;
     mesh.triangle(material, corners, away ? normal : times(normal, -1));
 };
 
@@ -146,7 +146,7 @@ const drawChest = (mesh: MeshBatcher, material: MaterialKey, pelvis: Vec3, neck:
 /** Turns points given to the right, up and ahead of a head into the figure's own frame. */
 export type HeadFrame = (right: number, up: number, ahead: number) => Vec3;
 
-export const headFrame = (center: Vec3, crown: Vec3, hand: number): HeadFrame => {
+const headFrame = (center: Vec3, crown: Vec3, hand: number): HeadFrame => {
     const up = unit(crown);
     const ahead = unit(minus([0, 0, 1], times(up, up[2])));
     const right = times(cross(up, ahead), hand);

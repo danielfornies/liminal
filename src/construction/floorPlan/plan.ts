@@ -316,10 +316,10 @@ export const layFloorPlan = (context: ChunkContext, style: PlanStyle, options: P
     const doors = hangDoors(grid, random, style, drafts);
     const closedSides: FloorPlan['closedSides'] = {};
     for (const entrance of entrances) {
-        if (context.info.edges[entrance.side].shape.kind === 'open') closedSides[entrance.side] = entrance.mouth;
+        if (context.edgeKind(entrance.side) === 'open') closedSides[entrance.side] = entrance.mouth;
     }
     for (const side of sides) {
-        if (options.entrances !== false && context.info.edges[side].shape.kind === 'open') closedSides[side] ??= [0, 0];
+        if (options.entrances !== false && context.edgeKind(side) === 'open') closedSides[side] ??= [0, 0];
     }
     return {
         grid,

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadeSite, glazingBars } from './facadeSite';
 import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
@@ -17,7 +18,7 @@ type BayKind = 'room' | 'kitchen' | 'balcony' | 'stair';
 
 const balconyFronts = ['blockPanelBlue', 'renderOchre', 'renderSage', 'corrugatedGrey', 'panelConcrete'] as const;
 
-const doorPaints = ['paintGreen', 'metalRust', 'darkPaint'] as const satisfies readonly MaterialKey[];
+export const doorPaints = ['paintGreen', 'metalRust', 'darkPaint'] as const satisfies readonly MaterialKey[];
 
 /** A window over `span` from `sill`, its casements in white: dark, or lit behind a curtain by someone still in. */
 const drawWindow = (site: FacadeSite, span: Vec2, [sill, height]: Vec2, casements: number): void => {
@@ -134,7 +135,7 @@ const drawEntrance = (site: FacadeSite, middle: number, street: number): void =>
 
 /** The lit slots of a stair, set half a storey off the rooms' windows as its landings are. */
 const drawStair = (site: FacadeSite, bay: Bay, floors: readonly number[]): void => {
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     if (!bay.passage) drawEntrance(site, middle, bay.street);
     for (const floor of floors) {
         const sill = floor + storey - 0.1;

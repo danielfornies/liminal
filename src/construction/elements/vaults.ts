@@ -1,6 +1,9 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import type { SheetCell } from '../../materials/wallSheets';
+import { lerp2, onAxis } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { rectSpan } from '../../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -71,7 +74,7 @@ const addArch = (context: ChunkContext, frame: ArcadeFrame, start: number, radiu
 
 /** How far to move `at` in from the chunk edge `border` on `side` so as to stop at the face of the edge wall there. */
 const edgeWallInset = (context: ChunkContext, side: Side, at: number, border: number): number =>
-    Math.abs(at - border) < 1e-6 && context.info.edges[side].shape.kind !== 'open'
+    Math.abs(at - border) < 1e-6 && context.edgeKind(side) !== 'open'
         ? Math.sign(context.size / 2 - border) * worldConfig.wallHalfThickness
         : 0;
 
@@ -81,7 +84,7 @@ const edgeWallInset = (context: ChunkContext, side: Side, at: number, border: nu
  */
 export const addArcade = (context: ChunkContext, from: Vec2, to: Vec2, options: ArcadeOptions): void => {
     const axis: Axis = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? 'x' : 'z';
-    const [alongIndex, acrossIndex] = axis === 'x' ? [0, 1] : [1, 0];
+    const [alongIndex, acrossIndex] = onAxis(axis, 0, 1);
     const start = Math.min(from[alongIndex], to[alongIndex]);
     const end = Math.max(from[alongIndex], to[alongIndex]);
     const frame: ArcadeFrame = {
@@ -168,7 +171,7 @@ const vaultNormal = (angle: number, radius: number, rise: number): Vec2 => {
  */
 export const addBarrelVault = (context: ChunkContext, rect: Rect, axis: Axis, options: VaultOptions): void => {
     const point = framePoint(axis);
-    const [alongStart, alongEnd] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const [alongStart, alongEnd] = rectSpan(rect, axis);
     const [acrossStart, acrossEnd] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
     const radius = (acrossEnd - acrossStart) / 2;
     const center = acrossStart + radius;
@@ -180,7 +183,7 @@ export const addBarrelVault = (context: ChunkContext, rect: Rect, axis: Axis, op
     const [repeatAlong, repeatRound] = repeatMetersOf(material);
     for (const { from, to, steps } of vaultArcs(segments, radius, options.slot)) {
         for (let segment = 0; segment < steps; segment++) {
-            const angles = [segment, segment + 1].map((step) => from + (step / steps) * (to - from));
+            const angles = [segment, segment + 1].map((step) => lerp(from, to, step / steps));
             const [[c0, h0], [c1, h1]] = angles.map(arc);
             const [v0, v1] = angles.map((angle) => (angle * radius) / repeatRound);
             const [u0, u1] = [alongStart / repeatAlong, alongEnd / repeatAlong];
@@ -249,7 +252,7 @@ export const addVaultRib = (context: ChunkContext, axis: Axis, options: RibOptio
     ];
     for (const { from, to, steps } of vaultArcs(options.segments ?? 18, radius, options.slot)) {
         for (let segment = 0; segment < steps; segment++) {
-            const angles = [segment, segment + 1].map((step) => from + (step / steps) * (to - from));
+            const angles = [segment, segment + 1].map((step) => lerp(from, to, step / steps));
             const [[c0, h0], [c1, h1]] = angles.map((angle) => circle(angle, inner));
             const [[o0, g0], [o1, g1]] = angles.map((angle) => circle(angle, radius));
             const middle = (angles[0] + angles[1]) / 2;
@@ -364,7 +367,7 @@ export const addVaultLunettes = (
     for (const centre of options.centres)
         for (const mirrored of [false, true]) {
             const at = (u: number, v: number): Vec3 => {
-                const angle = low + (high - low) * v;
+                const angle = lerp(low, high, v);
                 return surfacePoint(
                     axis,
                     surface,
@@ -435,7 +438,7 @@ export const addVaultPictures = (
                 // The far flank is climbed from its other edge, so both stand with their feet to the wall.
                 const [v0, v1] = shares.map((share) => {
                     const up = row === 2 ? 1 - share : share;
-                    return cell.v[0] + (cell.v[1] - cell.v[0]) * up;
+                    return lerp(cell.v[0], cell.v[1], up);
                 });
                 const at = (along: number, angle: number) =>
                     surfacePoint(axis, surface, along, angle, surface.radius - 0.02);
@@ -556,7 +559,7 @@ const addCrossVaultRibs = (
     const rib = (from: Vec2, to: Vec2, segments: number) => {
         for (let segment = 0; segment < segments; segment++) {
             const [p, q] = [segment / segments, (segment + 1) / segments].map((t): Vec3 => {
-                const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+                const [x, z] = lerp2(from, to, t);
                 return [x, height(x, z) - ribRadius * 0.6, z];
             });
             if (options.fallen?.([(p[0] + q[0]) / 2, (p[2] + q[2]) / 2])) continue;
@@ -578,7 +581,7 @@ const addCrossVaultRibs = (
                 const [t0, t1] = clipToChunk(from, to, size);
                 if (t1 - t0 < 0.05) continue;
 
-                const at = (t: number): Vec2 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+                const at = (t: number): Vec2 => lerp2(from, to, t);
                 rib(at(t0), at(t1), 12);
             }
 };

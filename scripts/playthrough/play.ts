@@ -16,7 +16,17 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Moment } from '../../src/world/Playthrough.ts';
-import { evaluate, inTab, listening, measure, screenshot, sleep, startBrowser, type Tab } from '../browser.ts';
+import {
+    evaluate,
+    inTab,
+    listening,
+    measure,
+    optionOf,
+    screenshot,
+    sleep,
+    startBrowser,
+    type Tab,
+} from '../browser.ts';
 import type { WalkRecord } from './record.ts';
 import { writeReport, writeSharedReport } from './report.ts';
 import { summaryOf } from './summary.ts';
@@ -37,26 +47,26 @@ type Options = {
     server: string;
     every: number;
     minutes: number;
+    /** Minutes to a leg, after which the walk goes on in a new tab. */
+    leg: number;
+    /** The dream another playthrough left off in. */
+    from?: string;
     quality: string;
     size: [number, number];
 };
 
 const words = process.argv.slice(2);
-const valueOf = (flag: string): string | undefined => {
-    const index = words.indexOf(flag);
-    return index >= 0 ? words[index + 1] : undefined;
-};
 
 const parseOptions = (): Options => {
-    const [width = 960, height = 540] = valueOf('--size')?.split('x').map(Number) ?? [];
+    const [width = 960, height = 540] = optionOf(words, '--size')?.split('x').map(Number) ?? [];
     return {
-        world: valueOf('--world') ?? `seed=${Math.floor(Math.random() * 1e6)}`,
-        server: valueOf('--server') ?? 'http://localhost:5173',
-        every: Number(valueOf('--every') ?? 1),
-        minutes: Number(valueOf('--minutes') ?? Number.POSITIVE_INFINITY),
-        leg: Number(valueOf('--leg') ?? Number.POSITIVE_INFINITY),
-        from: valueOf('--from'),
-        quality: valueOf('--quality') ?? 'medium',
+        world: optionOf(words, '--world') ?? `seed=${Math.floor(Math.random() * 1e6)}`,
+        server: optionOf(words, '--server') ?? 'http://localhost:5173',
+        every: Number(optionOf(words, '--every') ?? 1),
+        minutes: Number(optionOf(words, '--minutes') ?? Number.POSITIVE_INFINITY),
+        leg: Number(optionOf(words, '--leg') ?? Number.POSITIVE_INFINITY),
+        from: optionOf(words, '--from'),
+        quality: optionOf(words, '--quality') ?? 'medium',
         size: [width, height],
     };
 };
@@ -196,7 +206,7 @@ const play = async (): Promise<string> => {
     return folder;
 };
 
-const old = valueOf('--report');
+const old = optionOf(words, '--report');
 const folder = old ? resolve(old) : await play();
 const record = JSON.parse(readFileSync(join(folder, 'playthrough.json'), 'utf8')) as WalkRecord;
 writeReport(folder, record);

@@ -1,5 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import {
+    borderPoint,
+    edgeLength,
+    openSpanOf,
+    otherAxis,
+    wallFaceNormal,
+    wallFacePoint,
+} from '../../construction/edgeFrame';
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { offsetPath } from '../../construction/elements/organic';
@@ -8,7 +15,8 @@ import type { PlacementOptions } from '../../construction/Placement';
 import { addPalm } from '../../construction/props/desertProps';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { lerp } from '../../shared/math';
+import { distanceBetween, headingTo, onAxis, polar } from '../../shared/geometry';
+import { lerp, middleOfSpan } from '../../shared/math';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -35,7 +43,7 @@ export type AxisFrame = {
 };
 
 export const axisFrame = (axis: Axis): AxisFrame => {
-    const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
+    const point = (along: number, across: number): Vec2 => onAxis(axis, along, across);
     return {
         axis,
         point,
@@ -155,11 +163,11 @@ export const poolSite = (
 /** The way `along` grows in a frame, as an angle on the floor plane. */
 export const alongHeading = (frame: AxisFrame): number => {
     const [a, b] = [frame.point(0, 0), frame.point(1, 0)];
-    return Math.atan2(b[1] - a[1], b[0] - a[0]);
+    return headingTo(a, b);
 };
 
 const openness = (context: ChunkContext, side: Side) =>
-    ({ open: 3, wide: 2, door: 1, wall: 0 })[context.info.edges[side].shape.kind];
+    ({ open: 3, wide: 2, door: 1, wall: 0 })[context.edgeKind(side)];
 
 /** The axis whose two ends open up more, so long rooms run towards the neighbours they connect to. */
 export const preferredAxis = (context: ChunkContext): Axis => {
@@ -169,8 +177,7 @@ export const preferredAxis = (context: ChunkContext): Axis => {
     return alongX > alongZ ? 'x' : 'z';
 };
 
-export const solidSides = (context: ChunkContext): Side[] =>
-    sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+export const solidSides = (context: ChunkContext): Side[] => sides.filter((side) => context.edgeKind(side) === 'wall');
 
 /** Centres of a regular grid across the chunk, `spacing` apart and half a spacing in from the border. */
 export const gridCenters = (size: number, spacing: number): number[] =>
@@ -425,9 +432,6 @@ export const forwardOf = (turns: QuarterTurns): Vec2 =>
         [-1, 0],
     ][turns] as Vec2;
 
-/** Camera yaw that looks towards `direction`; yaw 0 looks down -z. */
-export const yawToward = ([dx, dz]: Vec2): number => Math.atan2(-dx, -dz);
-
 /** A spot `depth` metres off the wall of `room` at `side`, shifted `offset` along it, facing into the room. */
 export const againstRoomWall = (room: Rect, side: Side, depth: number, offset = 0): PropPlacement => {
     const [x, z] = rectCenter(room);
@@ -465,10 +469,7 @@ export const nudged = (random: SeededRandom, placement: PropPlacement, yaw = 0.1
     const distance = shift > 0 ? random.range(0, shift) : 0;
     return {
         ...placement,
-        position: [
-            placement.position[0] + Math.cos(angle) * distance,
-            placement.position[1] + Math.sin(angle) * distance,
-        ],
+        position: polar(placement.position, angle, distance),
         pose: { ...placement.pose, yaw: (placement.pose?.yaw ?? 0) + random.range(-yaw, yaw) },
     };
 };
@@ -503,7 +504,7 @@ export const claimAgainstRoomWall = (
     offset = 0,
     avoid: readonly Rect[] = [],
 ): PropPlacement | null => {
-    const wallLength = side === 'n' || side === 's' ? room.x1 - room.x0 : room.z1 - room.z0;
+    const wallLength = edgeLength(room, side);
     const reach = Math.max(0, wallLength / 2 - size[0] / 2 - 0.1);
     const atBorder = {
         n: room.z0 <= 0.01,
@@ -689,8 +690,31 @@ export const nearMiddle = ({ random, size }: ChunkContext, wander: number): Vec2
     size / 2 + random.range(-wander, wander),
 ];
 
+/** How often a lamp in the service passages fails. */
+export const serviceLightOdds = { flickering: 0.14, dead: 0.14 };
+
+/** A point in the chunk at least `inset` from its edges. */
+export const anywhere = ({ random, size }: ChunkContext, inset: number): Vec2 => [
+    random.range(inset, size - inset),
+    random.range(inset, size - inset),
+];
+
 /** Every point along the trails. */
 export const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
+
+/**
+ * Trails `half` either side of their middle, from every way into the chunk to where they meet within `wander` metres of
+ * its middle, with `clear` metres round that kept free.
+ */
+export const waysMeeting = (
+    context: ChunkContext,
+    { wander, half, clear }: { wander: number; half: number; clear: number },
+): { hub: Vec2; trails: Trail[] } => {
+    const hub = nearMiddle(context, wander);
+    const trails = layTrails(context, hub, half);
+    context.placement.reserve(rectAround(hub, clear));
+    return { hub, trails };
+};
 
 /**
  * A trail winding in a smooth curve from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
@@ -712,17 +736,16 @@ export const layTrails = (
         if (!span) return [];
 
         const along =
-            context.info.edges[side].shape.kind === 'open'
+            context.edgeKind(side) === 'open'
                 ? joined
                     ? joined === true
                         ? crossingOf(context, side)
                         : joined(side)
                     : random.range(Math.max(span[0], 3), Math.min(span[1], size - 3))
-                : (span[0] + span[1]) / 2;
+                : middleOfSpan(span);
         const [nx, , nz] = wallFaceNormal(side);
         const foot = context.stairFeet[side];
-        const entry: Vec2 =
-            foot ?? ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2);
+        const entry: Vec2 = foot ?? borderPoint(size, side, along);
         const goal = typeof hub === 'function' ? hub(entry) : hub;
         const inside: Vec2 = foot
             ? [lerp(foot[0], goal[0], 0.2), lerp(foot[1], goal[1], 0.2)]
@@ -736,7 +759,7 @@ export const layTrails = (
             const [before, from, to, after] = [-1, 0, 1, 2].map(
                 (offset) => corners[Math.min(corners.length - 1, Math.max(0, leg + offset))],
             );
-            const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / step));
+            const steps = Math.max(1, Math.ceil(distanceBetween(from, to) / step));
             for (let index = 0; index < steps; index++) {
                 const t = index / steps;
                 const along = (axis: 0 | 1) =>
@@ -806,7 +829,7 @@ export const hugWall = (
 /** A point `offset` metres to one side of a trail at `index`, off its line. */
 export const besideTrail = (trail: Trail, index: number, offset: number): Vec2 | undefined => {
     const [a, b] = [trail.points[index], trail.points[Math.min(index + 1, trail.points.length - 1)]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const length = distanceBetween(a, b);
     if (length < 1e-6) return undefined;
 
     return [a[0] - ((b[1] - a[1]) / length) * offset, a[1] + ((b[0] - a[0]) / length) * offset];

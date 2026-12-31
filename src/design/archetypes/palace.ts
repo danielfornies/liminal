@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeLength } from '../../construction/edgeFrame';
 import { addBacklitWindow } from '../../construction/elements/backlit';
 import { addCurtain } from '../../construction/elements/surreal';
 import {
@@ -32,6 +33,7 @@ import { addGiltCasing } from '../../construction/props/palaceHallProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
+import { onAxis } from '../../shared/geometry';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
@@ -302,7 +304,7 @@ const paintingCabinet = (context: ChunkContext, room: PlanRoom, ceiling: number)
     for (const side of ['n', 'e', 's', 'w'] as const) hangOnRoomWall(context, room, side, ceiling);
     const { axis, short } = roomShape(room);
     const centre = roomCentre(room);
-    const half: Vec2 = axis === 'x' ? [0.9, 0.35] : [0.35, 0.9];
+    const half = onAxis(axis, 0.9, 0.35);
     if (short >= 3 && freeInRoom(room, centre, half) && context.placement.claim(rectAround(centre, half[0], half[1])))
         addBanquette(
             context,
@@ -324,8 +326,7 @@ const musicRoom = (context: ChunkContext, room: PlanRoom): boolean => {
     const piano = claimAgainstRoomWall(context, room.rect, back, [1.6, 1.3], 0.65, random.range(-0.5, 0.5));
     if (!piano) return false;
     addUprightPiano(context, nudged(random, piano, 0.05, 0.03), 'woodPanel');
-    const width =
-        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const width = edgeLength(room.interior, back);
     // Two blocks of chairs either side of an aisle, the rows far enough apart to file in between.
     const perSide = Math.floor((width - 2) / 2 / 0.6);
     const offsets = Array.from({ length: perSide }, (_, seat) => 0.55 + seat * 0.6).flatMap((at) => [-at, at]);

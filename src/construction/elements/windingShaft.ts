@@ -1,12 +1,15 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { groundDistance, polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { latticeUnit, type SeededRandom, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import { lerp3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
 import { addDescendingShaft, passageMargin, shaftDescent } from './descent';
-import { addEdgeGuard, addSlab, arcPath, doorwayCut, polar } from './organic';
+import { addEdgeGuard, addSlab, arcPath, doorwayCut } from './organic';
 import { addHelixRamp, facing, normalOf, raggedInside } from './ramps';
 
 /** The way each side lies from a chunk's middle, as an angle on the floor plane. */
@@ -101,7 +104,7 @@ const addBrokenWalls = (
 
         const out = Math.hypot(x - center[0], z - center[1]);
         const bulge = 0.5 + 0.5 * valueNoise((index % count) * 0.71 + 3, row * 0.62, seed);
-        const [bx, bz] = polar(center, Math.atan2(z - center[1], x - center[0]), out + (reach + 0.3 - out) * bulge);
+        const [bx, bz] = polar(center, Math.atan2(z - center[1], x - center[0]), lerp(out, reach + 0.3, bulge));
         return [bx, y, bz];
     };
     for (let index = 0; index < count; index++) {
@@ -262,7 +265,7 @@ const addBrokenLip = (
         const angle = Math.atan2(z - center[1], x - center[0]);
         const out = Math.hypot(x - center[0], z - center[1]);
         const roll = latticeUnit(seed, Math.round(angle * 40), Math.round(y * 8));
-        const top = isEnd ? 0.04 : low + (high - low) * roll;
+        const top = isEnd ? 0.04 : lerp(low, high, roll);
         const lean = 0.05 + 0.16 * latticeUnit(seed, Math.round(angle * 40) + 911, Math.round(y * 8));
         const at = (off: number, height: number): Vec3 => {
             const [px, pz] = polar(center, angle, out + away * off);
@@ -290,14 +293,10 @@ const pointsAlong = (path: readonly Vec3[], step: number): Vec3[] =>
         const next = path[index + 1];
         if (!next) return [point];
 
-        const count = Math.max(1, Math.round(Math.hypot(next[0] - point[0], next[2] - point[2]) / step));
+        const count = Math.max(1, Math.round(groundDistance(point, next) / step));
         return Array.from({ length: count }, (_, each): Vec3 => {
             const share = each / count;
-            return [
-                point[0] + (next[0] - point[0]) * share,
-                point[1] + (next[1] - point[1]) * share,
-                point[2] + (next[2] - point[2]) * share,
-            ];
+            return lerp3(point, next, share);
         });
     });
 

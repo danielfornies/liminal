@@ -1,7 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { type Crags, type CrownPlanting, plantCrags, raiseCrags, type Stack } from '../../construction/elements/crags';
 import { addFrozenRiver, addIcefall, addIcicles } from '../../construction/elements/ice';
-import { polar } from '../../construction/elements/organic';
 import {
     banksAlong,
     type Landform,
@@ -15,7 +14,8 @@ import { addHangingLantern } from '../../construction/props/forestProps';
 import { addCutWolf } from '../../construction/props/frozenBeasts';
 import { addBonePile, addFirePit } from '../../construction/props/hellProps';
 import { addMineRails, addMineTimber, addPlankBridge } from '../../construction/props/rockProps';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, distanceBetween, polar, yawTo } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -174,11 +174,7 @@ const icefall: Archetype = {
         if (foot)
             // The light that is always in old ice.
             context.addLight(
-                [
-                    foot[0] + (hub[0] - foot[0]) * 0.25,
-                    context.groundHeight(foot) + 2.2,
-                    foot[1] + (hub[1] - foot[1]) * 0.25,
-                ],
+                [lerp(foot[0], hub[0], 0.25), context.groundHeight(foot) + 2.2, lerp(foot[1], hub[1], 0.25)],
                 {
                     color: 0x6fc8ff,
                     candela: 7,
@@ -205,7 +201,7 @@ const iceDen: Archetype = {
         const paths = trails.map(({ side, points }) =>
             points.filter(
                 (_, index) =>
-                    (index % 3 === 0 && (index > 5 || context.info.edges[side].shape.kind !== 'open')) ||
+                    (index % 3 === 0 && (index > 5 || context.edgeKind(side) !== 'open')) ||
                     index === points.length - 1,
             ),
         );
@@ -409,14 +405,12 @@ const wolfRidge: Archetype = {
         }).filter(
             ({ center, radius }) =>
                 clear(center, radius * 1.3 + 1.1) &&
-                [...(summit ? [summit] : []), ...pack].every(
-                    (at) => Math.hypot(at[0] - center[0], at[1] - center[1]) > radius * 1.3 + 1.3,
-                ),
+                [...(summit ? [summit] : []), ...pack].every((at) => distanceBetween(center, at) > radius * 1.3 + 1.3),
         );
         const crags = raiseCrags(context, { stacks });
         if (random.chance(0.3)) leaveLoneLight(context, hub);
         // Every one of them is turned to the way over the hill.
-        const facing = (at: Vec2) => Math.atan2(hub[0] - at[0], hub[1] - at[1]);
+        const facing = (at: Vec2) => yawTo(at, hub);
         if (summit) {
             addCutWolf(
                 context,

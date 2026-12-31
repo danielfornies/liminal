@@ -562,7 +562,7 @@ export const moreHangings = {
                 const across = random.range(0.25, width * 0.8);
                 const x = random.range(-width / 2 + across / 2 + 0.04, width / 2 - across / 2 - 0.04);
                 const room = index === 0 && rails.length > 1 ? rails[0] - rails[1] - 0.06 : y;
-                const drop = random.range(0.2, Math.max(0.21, Math.min(0.5, room)));
+                const drop = random.range(0.2, clamp(room, 0.21, 0.5));
                 mesh.box(towel, [x - across / 2, y - drop, 0.093], [x + across / 2, y + 0.01, 0.108]);
                 mesh.box(towel, [x - across / 2, y - drop * 0.8, 0.052], [x + across / 2, y + 0.01, 0.067]);
                 mesh.tube(towel, [x - across / 2, y + 0.004, 0.08], [x + across / 2, y + 0.004, 0.08], 0.026, 6, true);

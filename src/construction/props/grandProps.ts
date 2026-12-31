@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
+import { onCircle, slungAt } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -61,13 +63,7 @@ const addArmCurl = (mesh: MeshBatcher, elbow: Vec3, angle: number, curl: number)
 const addSwag = (mesh: MeshBatcher, from: Vec3, to: Vec3, sag: number): void => {
     const beads = 4;
     for (let bead = 1; bead < beads; bead++) {
-        const t = bead / beads;
-        const point: Vec3 = [
-            from[0] + (to[0] - from[0]) * t,
-            from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
-            from[2] + (to[2] - from[2]) * t,
-        ];
-        mesh.sphere('glass', point, 0.012, 4);
+        mesh.sphere('glass', slungAt(from, to, sag, bead / beads), 0.012, 4);
     }
 };
 
@@ -468,13 +464,7 @@ const drawLampTableLampTableTrimDetails = (context: ChunkContext, tableStyle: 'd
     if (tableStyle === 'pedestal') {
         band(mesh, 'gold', [0, 0.65, 0], 0.32, 0.007 * 2);
         for (const turn of [0, 2.1, 4.2])
-            mesh.tube(
-                'gold',
-                [Math.cos(turn) * 0.06, 0.1, Math.sin(turn) * 0.06],
-                [Math.cos(turn) * 0.22, 0.01, Math.sin(turn) * 0.22],
-                0.012,
-                5,
-            );
+            mesh.tube('gold', onCircle(turn, 0.06, 0.1), onCircle(turn, 0.22, 0.01), 0.012, 5);
         band(mesh, 'gold', [0, 0.3, 0], 0.062, 0.008 * 2);
     } else if (tableStyle === 'square') {
         for (const side of [-1, 1])
@@ -702,7 +692,7 @@ export const addReceptionDesk = (context: ChunkContext, placement: PropPlacement
         if (outer[1] - outer[0] >= 0.4)
             context.addSurface({ x0: outer[0], z0: 0.0, x1: outer[1], z1: 0.35 }, 1.13, 'counter');
         if (random.chance(0.5)) {
-            const keyX = gap[1] - gap[0] >= 0.4 ? (gap[0] + gap[1]) / 2 : bellX;
+            const keyX = gap[1] - gap[0] >= 0.4 ? middleOfSpan(gap) : bellX;
             mesh.orientedBox(
                 'brass',
                 [keyX, 1.135, random.range(-0.1, 0.2)],
@@ -1299,7 +1289,7 @@ export const addUrn = (context: ChunkContext, placement: PropPlacement, height =
                 const angle = random.range(0, Math.PI * 2);
                 const reach = random.range(0.1, 0.32) * scale;
                 const rise = random.range(0.35, 0.7) * scale;
-                const tip: Vec3 = [Math.cos(angle) * reach, mouth + rise, Math.sin(angle) * reach];
+                const tip = onCircle(angle, reach, mouth + rise);
                 mesh.tube(dry ? 'woodPanel' : 'leaf', [0, mouth, 0], tip, 0.006, 4);
                 if (!dry || stem % 2) mesh.sphere(dry ? 'cardboard' : 'plasticRed', tip, 0.04, 5);
             }

@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addSandDrift } from '../../construction/props/rockProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
+import { minus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
@@ -33,8 +34,8 @@ const pointAt = (t: number, strake: number, side: 1 | -1): Vec3 => {
 };
 
 const crossOf = (a: Vec3, b: Vec3, c: Vec3): Vec3 => {
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const [ux, uy, uz] = minus(b, a);
+    const [vx, vy, vz] = minus(c, a);
     const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
     const length = Math.hypot(nx, ny, nz) || 1;
     return [nx / length, ny / length, nz / length];

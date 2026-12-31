@@ -1,7 +1,11 @@
 import { furnitureOf } from '../../design/furnitureLooks';
 import { addNatural } from '../../design/overgrowth';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersByRow, groundDistance, polarOffset } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { band, rivet } from '../elements/fixings';
 import { addLeafClump } from '../elements/nature';
@@ -600,7 +604,7 @@ const addFrond = (
             base[2] + Math.sin(angle) * length * t,
         ];
         const middle: Vec3 = [(point[0] + next[0]) / 2, (point[1] + next[1]) / 2, (point[2] + next[2]) / 2];
-        const run = Math.hypot(next[0] - point[0], next[2] - point[2]);
+        const run = groundDistance(point, next);
         const pitch = Math.atan2(next[1] - point[1], run);
         const width = 0.2 * Math.sin((t - 0.1) * Math.PI) + 0.04;
         mesh.orientedBox(leaf, middle, [Math.hypot(run, next[1] - point[1]) + 0.02, 0.012, width], [0, -angle, pitch]);
@@ -644,7 +648,7 @@ const drawPotSaucer = (context: ChunkContext, kind: PotKind): void => {
     for (let pebble = 0; pebble < 7; pebble++) {
         const turn = pebble * 2.3;
         const reach = 0.08 + (pebble % 3) * 0.05;
-        rivet(mesh, 'stonePath', [Math.cos(turn) * reach, rimHeight + 0.006, Math.sin(turn) * reach], 0.022);
+        rivet(mesh, 'stonePath', onCircle(turn, reach, rimHeight + 0.006), 0.022);
     }
 };
 
@@ -707,7 +711,7 @@ const addBlades = (context: ChunkContext, rim: number, height: number): void => 
         const angle = random.range(0, Math.PI * 2);
         const r = random.range(0, 0.12);
         const lean = random.range(0, 0.12);
-        const base: Vec3 = [Math.cos(angle) * r, rim, Math.sin(angle) * r];
+        const base = onCircle(angle, r, rim);
         const tip: Vec3 = [base[0] + Math.cos(angle) * lean, rim + height * random.range(0.5, 1), base[2]];
         mesh.tube('leaf', base, tip, 0.022, 4);
     }
@@ -722,7 +726,7 @@ const addShrub = (context: ChunkContext, rim: number, height: number): void => {
         const angle = random.range(0, Math.PI * 2);
         const r = random.range(0, 0.15);
         const y = rim + height * random.range(0.35, 0.85);
-        const center: Vec3 = [Math.cos(angle) * r, y, Math.sin(angle) * r];
+        const center = onCircle(angle, r, y);
         mesh.tube('teak', [0, rim, 0], center, 0.012, 4);
         clumps.push([center, random.range(0.12, 0.2)]);
     }
@@ -765,12 +769,12 @@ const addRubberPlant = (context: ChunkContext, rim: number, height: number, dry:
         const angle = random.range(0, Math.PI * 2);
         const y = rim + height * (0.25 + (leaf / leaves) * 0.75);
         const reach = random.range(0.1, 0.2);
-        const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+        const [x, z] = polarOffset(angle, reach);
         mesh.ellipsoid(
             dry && random.chance(0.6) ? 'cardboard' : 'leaf',
             [x, y, z],
             [0.1, 0.012, 0.055],
-            [Math.cos(angle) * 0.4, 1, Math.sin(angle) * 0.4],
+            onCircle(angle, 0.4, 1),
             -angle,
             6,
         );
@@ -802,7 +806,7 @@ export const addPlant = (context: ChunkContext, placement: PropPlacement, height
         const rings = Math.max(3, Math.round(crown / 0.12));
         for (let ring = 0; ring < rings; ring++) {
             const t = ring / rings;
-            const y = 0.42 + (crown - 0.42) * t;
+            const y = lerp(0.42, crown, t);
             const radius = 0.055 - t * 0.02;
             mesh.cylinder('teak', [lean[0] * t, lean[2] * t], radius, [y, y + (crown - 0.42) / rings], {
                 topRadius: radius * 0.8,
@@ -858,7 +862,7 @@ const drawToyFittings = ({ mesh }: ChunkContext, toy: PoolToy, colour: (typeof t
         for (const turn of [0, 1, 2])
             mesh.ellipsoid(
                 'toyWhite',
-                [Math.cos(turn * 2.1) * 0.1, 0.1, Math.sin(turn * 2.1) * 0.1],
+                onCircle(turn * 2.1, 0.1, 0.1),
                 [0.04, 0.003, 0.04],
                 [Math.cos(turn * 2.1), 0.5, Math.sin(turn * 2.1)],
                 0,
@@ -1414,7 +1418,7 @@ export const addMarbleSlab = (context: ChunkContext, placement: PropPlacement, r
         const stone = random.pick(['marbleWhite', 'marbleWhite', 'porcelain', 'hammamFloor'] as const);
         const outline: Vec2[] = Array.from({ length: 8 }, (_, step) => {
             const angle = (step / 8) * Math.PI * 2 + Math.PI / 8;
-            return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+            return polarOffset(angle, radius);
         });
         mesh.prism(stone, outline, [0, 0.52]);
         mesh.prism(
@@ -1771,12 +1775,7 @@ export const addStoneLantern = (context: ChunkContext, placement: PropPlacement)
             mesh.cylinder('stonePath', [0, 0], 0.11, [0.08, 0.14], { segments: 8, topRadius: 0.075 });
             band(mesh, 'stonePath', [0, 0.45, 0], 0.075, 0.018 * 2);
             mesh.cylinder('stonePath', [0, 0], 0.12, [0.74, 0.8], { segments: 8, topRadius: 0.09 });
-            for (const [x, z] of [
-                [-1, -1],
-                [1, -1],
-                [-1, 1],
-                [1, 1],
-            ])
+            for (const [x, z] of cornersByRow)
                 mesh.ellipsoid('stonePath', [x * 0.3, 1.13, z * 0.3], [0.04, 0.025, 0.04], [x, 1, z], 0, 5);
             mesh.sphere('stonePath', [0, 1.28, 0], 0.045, 7);
             mesh.cylinder('stonePath', [0, 0], 0.025, [1.29, 1.4], { segments: 6, topRadius: 0.005 });
@@ -1785,7 +1784,7 @@ export const addStoneLantern = (context: ChunkContext, placement: PropPlacement)
             mesh.box('stonePath', [-0.115, 1.075, -0.115], [0.115, 1.09, 0.115]);
         });
         if (random.chance(0.8))
-            context.addLight([0, 0.95, 0.2], { color: 0xffc47a, candela: 2, behavior: { kind: 'flicker' } });
+            context.addLight([0, 0.95, 0.2], { color: 0xffc47a, candela: 2, behavior: flickeringLight });
         context.addBoxCollider({ x0: -0.3, z0: -0.3, x1: 0.3, z1: 0.3 });
     });
 
@@ -1799,13 +1798,7 @@ export const addTurnstile = (context: ChunkContext, placement: PropPlacement): v
         const turn = random.range(0, 2);
         for (let arm = 0; arm < 3; arm++) {
             const angle = turn + (arm / 3) * Math.PI * 2;
-            mesh.tube(
-                'chrome',
-                [0, 0.95, 0],
-                [Math.cos(angle) * 0.45, 0.95 - Math.abs(Math.sin(angle)) * 0.0, Math.sin(angle) * 0.45],
-                0.018,
-                6,
-            );
+            mesh.tube('chrome', [0, 0.95, 0], onCircle(angle, 0.45, 0.95 - Math.abs(Math.sin(angle)) * 0.0), 0.018, 6);
         }
         mesh.box('signalGreen', [-0.55, 1.0, -0.05], [-0.45, 1.02, 0.05]);
         context.withDetail('turnstileFittings', () => {
@@ -1816,7 +1809,7 @@ export const addTurnstile = (context: ChunkContext, placement: PropPlacement): v
             mesh.cylinder('chrome', [0, 0], 0.09, [0.5, 0.54], { segments: 10 });
             for (let arm = 0; arm < 3; arm++) {
                 const angle = turn + (arm / 3) * Math.PI * 2;
-                rivet(mesh, 'chrome', [Math.cos(angle) * 0.45, 0.95, Math.sin(angle) * 0.45], 0.022);
+                rivet(mesh, 'chrome', onCircle(angle, 0.45, 0.95), 0.022);
             }
             mesh.box('metalDark', [0.38, 0.8, -0.1], [0.42, 0.95, 0.1]);
             mesh.box('signalGreen', [0.425, 0.9, -0.05], [0.43, 0.93, 0.05]);

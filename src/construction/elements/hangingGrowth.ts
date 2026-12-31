@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -136,8 +137,8 @@ export const addWallIvy = (context: ChunkContext, side: Side, along: number, top
                 context,
                 spray % 4 ? 'leafDark' : 'leafOlive',
                 new Vector3(
-                    ax + (bx - ax) * between + random.range(-0.22, 0.22),
-                    ay + (by - ay) * between,
+                    lerp(ax, bx, between) + random.range(-0.22, 0.22),
+                    lerp(ay, by, between),
                     random.range(0.07, 0.2),
                 ),
                 { facing, lit: facing, half: random.range(0.2, 0.36), turn: random.range(-0.8, 0.8) },

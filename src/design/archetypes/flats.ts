@@ -27,6 +27,8 @@ import {
 import { addKitchenette } from '../../construction/props/officeProps';
 import { addShowroomPendant } from '../../construction/props/storeProps';
 import { addDoormat, addLetterBoxes, addLiftCage, addPram, letterBox } from '../../construction/props/tenementProps';
+import { onAxis } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -110,10 +112,10 @@ const landingPlan: PlanStyle = {
 /** The mats of a landing, one outside each front door. */
 const layMats = (context: ChunkContext, plan: FloorPlan, hall: Rect): void => {
     for (const { axis, at, span } of plan.doors) {
-        const middle = (span[0] + span[1]) / 2;
+        const middle = middleOfSpan(span);
         const toward = axis === 'x' ? Math.sign((hall.z0 + hall.z1) / 2 - at) : Math.sign((hall.x0 + hall.x1) / 2 - at);
         const out = at + toward * (planWallHalf + 0.36);
-        const position: Vec2 = axis === 'x' ? [middle, out] : [out, middle];
+        const position = onAxis(axis, middle, out);
         const onLanding =
             position[0] > hall.x0 && position[0] < hall.x1 && position[1] > hall.z0 && position[1] < hall.z1;
         if (onLanding && context.random.chance(0.8)) addDoormat(context, { position, turns: axis === 'x' ? 0 : 1 });
@@ -154,7 +156,7 @@ const landing: Archetype = {
             },
             reach: 0,
         });
-        const middle = (across[0] + across[1]) / 2;
+        const middle = middleOfSpan(across);
         for (const along of gridCenters(size, 8)) {
             const point = frame.point(along, middle);
             if (context.blackoutAt(point) < 0.5) addFlushLight(context, point, passageCandela);

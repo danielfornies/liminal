@@ -1,3 +1,5 @@
+import { polar } from '../../shared/geometry';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addLeaf, addRosette } from '../elements/leaves';
@@ -41,7 +43,7 @@ export const addTreeFern = (context: ChunkContext, placement: PropPlacement, hei
         });
         for (let curled = random.integer(2, 4); curled > 0; curled--) {
             const [angle, tall] = [random.range(0, Math.PI * 2), random.range(0.35, 0.6)];
-            const [x, z] = [top[0] + Math.cos(angle) * 0.1, top[2] + Math.sin(angle) * 0.1];
+            const [x, z] = polar([top[0], top[2]], angle, 0.1);
             mesh.taperedTube('leafPale', [x, height, z], [x, height + tall, z], [0.02, 0.014], 4);
             mesh.torus('leafPale', [x, height + tall, z + 0.05], 0.05, 0.016, { axis: 'x' });
         }
@@ -123,7 +125,7 @@ export const addStalkedClump = (
             const age = stalk / stalks;
             const tall = height * (1 - age * 0.6) * random.range(0.85, 1);
             const out = height * (0.12 + age * 0.5);
-            const end: Vec3 = [Math.cos(heading) * out, tall, Math.sin(heading) * out];
+            const end = onCircle(heading, out, tall);
             mesh.taperedTube('leafPale', [0, 0, 0], end, [0.016, 0.01], 4);
             const long = blade * random.range(0.8, 1.1);
             addLeaf(context, leaf, end, {
@@ -157,11 +159,7 @@ const addRibbed = (context: ChunkContext, { at: [x, y, z], profile, ribs, depth 
             const corners: Quad = [point(low, step), point(low, step + 1), point(high, step + 1), point(high, step)];
             // Each face of a rib turned well aside, so the ribs show by their shade.
             const angle = ((step + 0.5) / around) * Math.PI * 2 + (step % 2 ? -0.7 : 0.7);
-            mesh.quad('cactusGreen', corners, [
-                Math.cos(angle) * Math.cos(lean),
-                Math.sin(lean),
-                Math.sin(angle) * Math.cos(lean),
-            ]);
+            mesh.quad('cactusGreen', corners, onCircle(angle, Math.cos(lean), Math.sin(lean)));
         }
     }
 };
@@ -192,7 +190,7 @@ export const addColumnCactus = (
             const heading = start + arm * 2.4;
             const [from, thick] = [height * random.range(0.3, 0.52), radius * 0.62];
             const out = radius + thick + random.range(0.14, 0.3);
-            const elbow: Vec3 = [Math.cos(heading) * out, from + 0.12, Math.sin(heading) * out];
+            const elbow = onCircle(heading, out, from + 0.12);
             mesh.taperedTube('cactusGreen', [0, from, 0], elbow, [thick * 0.8, thick * 0.92], 9);
             mesh.sphere('cactusGreen', elbow, thick * 0.95, 9);
             const tall = random.range(0.3, 0.48) * height;
@@ -223,7 +221,7 @@ export const addAgave = (context: ChunkContext, placement: PropPlacement, size: 
             const heading = start + blade * 2.4;
             const rise = 1.4 - (blade / blades) * 1.15;
             const long = size * (0.7 + 0.3 * Math.min(1, blade / 8));
-            const up: Vec3 = [Math.cos(heading) * Math.cos(rise), Math.sin(rise), Math.sin(heading) * Math.cos(rise)];
+            const up = onCircle(heading, Math.cos(rise), Math.sin(rise));
             mesh.taperedTube(
                 'agaveBlue',
                 [up[0] * 0.05, 0.04 + up[1] * 0.05, up[2] * 0.05],

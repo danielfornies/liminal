@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -100,7 +101,7 @@ const drawFarmBay = (site: FacadeSite, bay: Bay): number => {
     const eaves = Math.max(3.6, site.top + (random.chance(0.2) ? random.range(1.1, 1.9) : random.range(0, 0.7)));
     site.slab(wall, { span: bay.span, heights: [bay.base - 0.5, eaves] }, [0, 0.05]);
     mesh.box('oakBeam', [x0, eaves - 0.14, 0], [x1, eaves, 0.18], ['n']);
-    const back = Math.max(0.14, Math.min(2.4, site.backRoom - 0.3));
+    const back = clamp(site.backRoom - 0.3, 0.14, 2.4);
     drawRoof(site, bay.span, eaves, { wall, roof, chimney: 'mossStone', gables: 0.7, back });
     const middle = (x0 + x1) / 2;
     if (random.chance(0.45)) drawCottageFront(site, bay, eaves);

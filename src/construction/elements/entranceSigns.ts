@@ -1,5 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Side, ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
@@ -19,7 +21,7 @@ const front = 0.2;
 
 /** Lights the ground before the way in, `depth` metres out of the wall. */
 const lightOf = ({ side, span, head }: Entrance, depth: number, candela: number) => {
-    const middle = Math.min(worldConfig.chunkSize - 1, Math.max(1, alongToFaceX(side, (span[0] + span[1]) / 2)));
+    const middle = Math.min(worldConfig.chunkSize - 1, Math.max(1, alongToFaceX(side, middleOfSpan(span))));
     return { lightPosition: wallFacePoint(side, middle, head + 0.1, depth), candela };
 };
 
@@ -101,7 +103,7 @@ const runBulbs = (entrance: Entrance): void => {
             'neonAmber',
             {
                 behavior: { kind: 'blink', periodSeconds: 1.2, duty: 0.6, phase: 1 - phase / 3 },
-                ...(phase === 0 ? { ...lightOf(entrance, 1.2, 9), behavior: { kind: 'steady' } as const } : {}),
+                ...(phase === 0 ? { ...lightOf(entrance, 1.2, 9), behavior: steadyLight } : {}),
             },
             (slot) => {
                 for (const [index, [x, y]] of bulbs.entries())
@@ -114,7 +116,7 @@ const runBulbs = (entrance: Entrance): void => {
 const hangHeightBar = (entrance: Entrance): void => {
     const { context, span, head } = entrance;
     const { mesh } = context;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const [bar, out] = [head + 0.08, 0.75];
     const stripes = spaced([span[0] - 0.1, span[1] + 0.1], 0.3);
     for (let index = 0; index + 1 < stripes.length; index++)
@@ -141,7 +143,7 @@ const hangHeightBar = (entrance: Entrance): void => {
 const hangChair = (entrance: Entrance): void => {
     const { context, span, head } = entrance;
     const { mesh } = context;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const low = head + 0.12;
     mesh.box('signOrange', [middle - 0.75, low, 0], [middle + 0.75, low + 1, front]);
     const strokes: [Vec2, Vec2][] = [
@@ -174,7 +176,7 @@ const hangChair = (entrance: Entrance): void => {
 const lightFan = (entrance: Entrance): void => {
     const { context, span, head } = entrance;
     const { mesh } = context;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const [foot, half, rise] = [head + 0.1, 0.62, 0.5];
     const rim = (scale: number): Vec2[] =>
         Array.from({ length: fanPanes + 1 }, (_, index) => {
@@ -204,7 +206,7 @@ const lightFan = (entrance: Entrance): void => {
 const lightGlobes = (entrance: Entrance): void => {
     const { context, span, head } = entrance;
     const { mesh } = context;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const y = head + 0.42;
     for (const x of [span[0] - 0.12, span[1] + 0.12])
         mesh.tube('metalDark', [x, y - 0.24, 0], [x, y - 0.24, 0.42], 0.022, 6);

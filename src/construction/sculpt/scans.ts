@@ -1,4 +1,5 @@
 import { type ScanId, scanIds } from '../../design/scans';
+import { clamp, lerp } from '../../shared/math';
 import { servedUrl } from '../../shared/served';
 import type { Vec3 } from '../../types/geometry';
 import type { Bounds, Solid } from './sdf';
@@ -147,7 +148,7 @@ export const encodeScan = ({ bounds, surface, field }: ScanSource): Uint8Array =
     const quantised = Array.from(surface.positions, (value, i) => {
         const axis = i % 3;
         const t = (value - min[axis]) / Math.max(max[axis] - min[axis], 1e-9);
-        return Math.round(Math.min(Math.max(t, 0), 1) * positionSteps);
+        return Math.round(clamp(t, 0, 1) * positionSteps);
     });
     for (let i = 0; i < vertexCount * 3; i++) {
         view.setUint16(offsets[1] + i * 2, (quantised[i] - (i >= 3 ? quantised[i - 3] : 0)) & 0xffff, true);
@@ -189,7 +190,7 @@ export const decodeScan = (buffer: ArrayBuffer): ScanData => {
     for (let i = 0; i < vertexCount * 3; i++) {
         const axis = i % 3;
         quantised[i] = view.getUint16(offsets[1] + i * 2, true) + (i >= 3 ? quantised[i - 3] : 0);
-        positions[i] = min[axis] + (quantised[i] / positionSteps) * (max[axis] - min[axis]);
+        positions[i] = lerp(min[axis], max[axis], quantised[i] / positionSteps);
     }
     const triangles = (section: number, count: number) => {
         const codes = Array.from({ length: count }, (_, i) =>
@@ -318,7 +319,6 @@ export const scanSolid = (id: ScanId): Solid => {
             const k = Math.min(Math.floor(cz), mz - 1);
             const [fx, fy, fz] = [cx - i, cy - j, cz - k];
             const base = i + j * nx + k * strideZ;
-            const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
             const at = (offset: number) => table[values[base + offset]];
             const near = lerp(lerp(at(0), at(1), fx), lerp(at(nx), at(nx + 1), fx), fy);
             const far = lerp(

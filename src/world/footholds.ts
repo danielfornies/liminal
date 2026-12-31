@@ -1,5 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
-import { distanceBetween } from '../shared/geometry';
+import { distanceBetween, polar } from '../shared/geometry';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import type { WorldPhysics } from './WorldPhysics';
@@ -10,9 +10,6 @@ type Ground = Pick<WorldPhysics, 'floorAt' | 'isAnyBlocked'>;
 /** Metres between the steps of a walk, and how far a floor may lie above or below where the walk set out. */
 const stride = 0.4;
 const levelWithin = 0.3;
-
-/** The unit vector `[x, z]` along the floor that `yaw` looks along. */
-export const headingOf = (yaw: number): Vec2 => [-Math.sin(yaw), -Math.cos(yaw)];
 
 /**
  * The places a body could walk to in a straight line from `from` along `direction`, a step apart and as far as
@@ -56,7 +53,7 @@ export const hasRoomRound = (
     ])
         for (let index = 0; index < 8; index++) {
             const angle = (index / 8) * Math.PI * 2;
-            const under = ground.floorAt([x + Math.cos(angle) * radius, z + Math.sin(angle) * radius], y);
+            const under = ground.floorAt(polar([x, z], angle, radius), y);
             if (under.water || under.downhill || Math.abs(under.height - y) > most) return false;
         }
     return true;

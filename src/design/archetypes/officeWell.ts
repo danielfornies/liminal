@@ -1,13 +1,15 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeAxis } from '../../construction/edgeFrame';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addTroffer, addTrofferPanel } from '../../construction/elements/lighting';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
+import { distanceBetween, lerp2 } from '../../shared/geometry';
 import { expandRect, rectAround, rectCenter, rectCorners } from '../../shared/rect';
-import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
+import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
-import { oppositeSide, type Side, sides } from '../../types/world';
+import { oppositeSide, type Side, sides, turnsFromWall } from '../../types/world';
 import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
@@ -61,18 +63,15 @@ const roomsRound = (hole: Rect, framed: readonly Side[]): { rect: Rect; walls: S
  */
 const frameFloor = (context: ChunkContext, [a, b]: [Vec2, Vec2], { floor, ceiling }: OpenFloor): void => {
     const { mesh } = context;
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const length = distanceBetween(a, b);
     const panes = Math.round(length / well.pane);
-    const at = (share: number): Vec2 => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
+    const at = (share: number): Vec2 => lerp2(a, b, share);
     const bar = ([x0, z0]: Vec2, [x1, z1]: Vec2, [bottom, top]: Vec2) =>
         mesh.box('metalPaint', [x0 - 0.025, bottom, z0 - 0.025], [x1 + 0.025, top, z1 + 0.025]);
     bar(a, b, [floor, floor + 0.07]);
     bar(a, b, [ceiling - 0.07, ceiling]);
     for (let post = 0; post <= panes; post++) bar(at(post / panes), at(post / panes), [floor, ceiling]);
 };
-
-/** Whichever way a desk faces with its back to the wall on `side`. */
-const backTo: Record<Side, QuarterTurns> = { n: 0, w: 1, s: 2, e: 3 };
 
 /**
  * The one desk each floor has, in the same place with the same things on it. Whoever works late has turned the chair round,
@@ -82,7 +81,7 @@ const layDesk = (context: ChunkContext, hole: Rect, { floor, deskSide, isDark }:
     const [x, z] = rectCenter(stripBehind(hole, deskSide));
     context.withRandom(wingRandom(context.info, 'the desk on every floor'), () =>
         context.mesh.withFrame(
-            { position: [x, z], turns: backTo[deskSide] },
+            { position: [x, z], turns: turnsFromWall[deskSide] },
             () => {
                 const desk: Vec2 = [0, 0.45 - well.back / 2];
                 addDesk(context, { position: desk, turns: 0 }, 1.5, 0.75, { screen: true });
@@ -114,7 +113,7 @@ const openFloor = (context: ChunkContext, hole: Rect, storey: OpenFloor): void =
         frameFloor(context, [rim[index], rim[(index + 1) % 4]], storey);
         const strip = stripBehind(hole, side);
         const [x, z] = rectCenter(strip);
-        const axis = side === 'n' || side === 's' ? 'x' : 'z';
+        const axis = edgeAxis(side);
         for (const off of [-1.5, 1.5])
             mesh.withFrame(
                 { position: axis === 'x' ? [x + off, z] : [x, z + off], turns: 0 },

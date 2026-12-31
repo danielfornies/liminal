@@ -2,8 +2,9 @@ import { Color } from 'three';
 import { type LampLook, lampsOf } from '../../design/lampLooks';
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
 import type { MaterialSpec } from '../../materials/materialSpec';
+import { compass, cornersByRow, onAxis, polarOffset } from '../../shared/geometry';
 import type { Axis, Vec2, Vec3 } from '../../types/geometry';
-import { type LightBehavior, steadyLight } from '../../types/lights';
+import { flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
 import type { LightFixture } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import type { SlotInput } from '../MeshBatcher';
@@ -12,11 +13,9 @@ import { band } from './fixings';
 /** A fixture's condition. Dead fixtures stay dark and give no light. */
 export type FixtureState = 'lit' | 'flickering' | 'dead';
 
-const flicker = { kind: 'flicker' } as const satisfies LightBehavior;
-
 /** The behaviour of a lit or flickering fixture. */
 export const behaviorOf = (state: Exclude<FixtureState, 'dead'>): LightBehavior =>
-    state === 'flickering' ? flicker : steadyLight;
+    state === 'flickering' ? flickeringLight : steadyLight;
 
 /** The colour a glowing material gives off, as an sRGB hex, for the light that goes with it. */
 export const glowColorOf = (key: MaterialKey): number => {
@@ -73,19 +72,14 @@ const addTrofferTrim = (context: ChunkContext, [x, z]: Vec2, [halfX, halfZ]: Vec
 const addTrofferLens = (context: ChunkContext, [x, z]: Vec2, [halfX, halfZ]: Vec2, axis: Axis): void => {
     const { mesh } = context;
     const top = context.ceilingHeight;
-    const [long, short] = axis === 'x' ? [halfX, halfZ] : [halfZ, halfX];
+    const [long, short] = onAxis(axis, halfX, halfZ);
     for (const along of [-0.5, -0.25, 0.25, 0.5]) {
-        const [barX, barZ] = axis === 'x' ? [0.004, short] : [short, 0.004];
+        const [barX, barZ] = onAxis(axis, 0.004, short);
         const [cx, cz] = axis === 'x' ? [x + along * long * 2 * 0.98, z] : [x, z + along * long * 2 * 0.98];
         mesh.box('metalPaint', [cx - barX, top - 0.012, cz - barZ], [cx + barX, top - 0.004, cz + barZ], ['top']);
     }
     const rim = 0.03;
-    for (const [dx, dz] of [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-    ]) {
+    for (const [dx, dz] of cornersByRow) {
         const [cx, cz] = [x + dx * (halfX + rim / 2), z + dz * (halfZ + rim / 2)];
         mesh.box('metalDark', [cx - 0.012, top - 0.017, cz - 0.012], [cx + 0.012, top - 0.012, cz + 0.012], ['top']);
     }
@@ -96,7 +90,7 @@ export const trofferReach = 0.63;
 
 /** The bare panel of a troffer, for one too far off for its rim and louvres, or its own light, to be told. */
 export const addTrofferPanel = (context: ChunkContext, [x, z]: Vec2, axis: Axis, state: FixtureState = 'lit'): void => {
-    const [halfX, halfZ] = axis === 'x' ? [0.6, 0.3] : [0.3, 0.6];
+    const [halfX, halfZ] = onAxis(axis, 0.6, 0.3);
     const y = context.ceilingHeight - 0.004;
     const uvs: [Vec2, Vec2, Vec2, Vec2] =
         axis === 'x'
@@ -128,7 +122,7 @@ export const addTrofferPanel = (context: ChunkContext, [x, z]: Vec2, axis: Axis,
 /** A recessed 0.6 × 1.2 m fluorescent panel, its long side along `axis`. */
 export const addTroffer = (context: ChunkContext, at: Vec2, axis: Axis, state: FixtureState = 'lit'): void => {
     addTrofferPanel(context, at, axis, state);
-    addTrofferTrim(context, at, axis === 'x' ? [0.6, 0.3] : [0.3, 0.6], axis);
+    addTrofferTrim(context, at, onAxis(axis, 0.6, 0.3), axis);
     if (state === 'dead') return;
 
     const light = { ...fixtureLights.troffer, behavior: behaviorOf(state) };
@@ -144,7 +138,7 @@ export const addTubeLight = (context: ChunkContext, [x, z]: Vec2, axis: Axis, st
     const { mesh } = context;
     const along = (offset: number, across = 0, y = 0): Vec3 =>
         axis === 'x' ? [x + offset, y, z + across] : [x + across, y, z + offset];
-    const [halfX, halfZ] = axis === 'x' ? [0.65, 0.08] : [0.08, 0.65];
+    const [halfX, halfZ] = onAxis(axis, 0.65, 0.08);
     mesh.roundedBox('metalPaint', [x - halfX, top - 0.07, z - halfZ], [x + halfX, top + 0.02, z + halfZ], 0.02);
     for (const end of [-0.64, 0.64]) {
         const [a, b] = [along(end - 0.025, -0.045, top - 0.13), along(end + 0.025, 0.045, top - 0.07)];
@@ -178,7 +172,7 @@ const addCage = (context: ChunkContext, { center: [x, y, z], size, frame, lit }:
     context.mesh.cylinder(frame, [x, z], size * 0.55, [y + size * 0.9, y + size * 1.55], { segments: 8 });
     for (let rib = 0; rib < 4; rib++) {
         const angle = (rib / 4) * Math.PI * 2;
-        const [dx, dz] = [Math.cos(angle) * cage, Math.sin(angle) * cage];
+        const [dx, dz] = polarOffset(angle, cage);
         const waist = y - size * 0.45;
         context.mesh.tube(frame, [x + dx * 0.6, y + size, z + dz * 0.6], [x + dx, waist, z + dz], size * 0.055, 3);
         context.mesh.tube(frame, [x + dx, waist, z + dz], [x, y - size * 1.33, z], size * 0.055, 3);
@@ -268,12 +262,7 @@ const addLantern = (context: ChunkContext, { center: [x, y, z], size, frame, lit
     mesh.sphere(frame, [x, high + size * 0.75, z], size * 0.1, 6);
     const bar = size * 0.025;
     mesh.box(frame, [x - half - bar, y - bar, z - half - bar], [x + half + bar, y + bar, z + half + bar]);
-    for (const [dx, dz] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-    ])
+    for (const [dx, dz] of compass)
         mesh.box(
             frame,
             [x + dx * (half + bar) - bar * (1 - Math.abs(dx)), low, z + dz * (half + bar) - bar * (1 - Math.abs(dz))],
@@ -345,7 +334,7 @@ const addSlattedShade = (context: ChunkContext, { center: [x, y, z], size, frame
             [x + out, z + along, 'z'],
             [x - out, z + along, 'z'],
         ] as const) {
-            const [hx, hz] = wide === 'x' ? [width, depth] : [depth, width];
+            const [hx, hz] = onAxis(wide, width, depth);
             mesh.box(frame, [cx - hx, low, cz - hz], [cx + hx, high, cz + hz]);
         }
     }

@@ -1,7 +1,7 @@
+import { polar } from '../../shared/geometry';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
-import { polar } from './organic';
 import { facing, normalOf } from './ramps';
 import { deck } from './yardFronts';
 

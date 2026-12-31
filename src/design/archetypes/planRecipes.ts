@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeLength } from '../../construction/edgeFrame';
 import { addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
 import { addPaintedDoor } from '../../construction/elements/paintedDoors';
 import { addSkylight } from '../../construction/elements/structure';
@@ -17,7 +18,8 @@ import {
 } from '../../construction/floorPlan';
 import { addPlant } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import { middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectCenter, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { type AxisFrame, axisFrame, claimAgainstRoomWall, fixtureState, preferredAxis } from './recipes';
@@ -180,7 +182,7 @@ export const dressCore = (context: ChunkContext, plan: FloorPlan, door: Material
     if (!core || core.kind === 'rooms') return 0;
     if (core.kind === 'sealed') {
         for (const { wall, span } of coreFaces(core.rect)) {
-            const middle = (span[0] + span[1]) / 2;
+            const middle = middleOfSpan(span);
             const pairs = span[1] - span[0] > 4.4 ? [middle - 1.2, middle + 1.2] : [middle];
             for (const centre of pairs) {
                 addLiftDoors(context, wall, centre, door);
@@ -192,7 +194,7 @@ export const dressCore = (context: ChunkContext, plan: FloorPlan, door: Material
     const court = expandRect(core.rect, -0.04);
     context.mesh.level('gravel', court, 0.01);
     addSkylight(context, court, { shaftHeight: 3, mullionSpacing: 1.6 });
-    addPlant(context, { position: [(court.x0 + court.x1) / 2, (court.z0 + court.z1) / 2], turns: 0 }, 2.8);
+    addPlant(context, { position: rectCenter(court), turns: 0 }, 2.8);
     const [wide, deep] = [court.x1 - court.x0, court.z1 - court.z0];
     return Math.max(1, Math.round(wide / 2.5)) * Math.max(1, Math.round(deep / 2.5));
 };
@@ -213,7 +215,7 @@ const roomWallFace = (context: ChunkContext, room: PlanRoom, side: Side): PlanWa
     const atBorder = { n: rect.z0 <= 0.01, s: rect.z1 >= size - 0.01, w: rect.x0 <= 0.01, e: rect.x1 >= size - 0.01 }[
         side
     ];
-    if (atBorder && context.info.edges[side].shape.kind !== 'open') return undefined;
+    if (atBorder && context.edgeKind(side) !== 'open') return undefined;
     const inset = atBorder ? planWallHalf : 0;
     return {
         n: { axis: 'x', at: rect.z0 + inset, facing: 1 },
@@ -278,7 +280,7 @@ export const alongRoomWall = (
     depth = size[1] / 2,
 ): number => {
     const { interior } = room;
-    const length = side === 'n' || side === 's' ? interior.x1 - interior.x0 : interior.z1 - interior.z0;
+    const length = edgeLength(interior, side);
     const count = Math.floor((length - 0.2 - size[0]) / spacing) + 1;
     let placed = 0;
     for (let k = 0; k < count; k++) {

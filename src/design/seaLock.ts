@@ -1,3 +1,4 @@
+import { polar } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { ZoneId } from '../types/world';
@@ -38,7 +39,7 @@ export const lockHull = (steps = 6): Vec2[] => {
     const { half, height, bend } = seaLockConfig;
     const bent = Array.from({ length: steps + 1 }, (_, step): Vec2 => {
         const angle = (step / steps) * (Math.PI / 2);
-        return [half[0] - bend + Math.cos(angle) * bend, height - bend + Math.sin(angle) * bend];
+        return polar([half[0] - bend, height - bend], angle, bend);
     });
     return [[half[0], 0], ...bent];
 };

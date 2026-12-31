@@ -77,12 +77,16 @@ const rolesOf = (rooms: readonly PlanRoom[]): Map<number, SuiteRole> => {
     return roles;
 };
 
+/** A room of the suite laid out from its door, one way round or the other. */
+const eitherWayRound = (context: ChunkContext, room: PlanRoom) => {
+    const { clear, doorSide, avoid } = siteOfPlanRoom(room);
+    return { frame: stayFrame(clear, doorSide, context.random.chance(0.5)), clear, avoid };
+};
+
 /** A salon: a hearth on the far wall, a sofa and two armchairs about a rug, a console, an urn and a plant. */
 const furnishSalon = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
-    const site = siteOfPlanRoom(room);
-    const frame = stayFrame(site.clear, site.doorSide, random.chance(0.5));
-    const { avoid } = site;
+    const { frame, avoid } = eitherWayRound(context, room);
     const middle = frame.width / 2;
     const hearth = frame.against(context, 'back', middle, [1.8, 0.5], 0.1, avoid);
     if (hearth) addFireplace(context, hearth);
@@ -111,9 +115,7 @@ const furnishSalon = (context: ChunkContext, room: PlanRoom): void => {
 /** A bedroom: a canopy bed in the middle of the far wall, tables either side, a trunk at its foot, a dresser and a wardrobe. */
 const furnishSuiteBedroom = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
-    const site = siteOfPlanRoom(room);
-    const frame = stayFrame(site.clear, site.doorSide, random.chance(0.5));
-    const { avoid } = site;
+    const { frame, avoid } = eitherWayRound(context, room);
     const middle = frame.width / 2;
     const bed = frame.against(context, 'back', middle, [2.3, 2.6], 1.3, avoid);
     if (bed) {
@@ -164,9 +166,7 @@ const furnishDressing = (context: ChunkContext, room: PlanRoom): void => {
 /** A study: a desk and chair, bookcases floor to ceiling and a reading chair by the lamp. */
 const furnishStudy = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
-    const site = siteOfPlanRoom(room);
-    const frame = stayFrame(site.clear, site.doorSide, random.chance(0.5));
-    const { avoid } = site;
+    const { frame, avoid } = eitherWayRound(context, room);
     const desk = frame.against(context, 'back', frame.width / 2, [1.5, 0.75], 0.33, avoid);
     if (desk) {
         addDesk(context, desk, 'grandOak');
@@ -187,9 +187,7 @@ const furnishStudy = (context: ChunkContext, room: PlanRoom): void => {
 /** A marble bathroom: a free-standing tub in the middle, two basins under mirrors, a shower, a toilet. */
 const furnishMarbleBath = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
-    const site = siteOfPlanRoom(room);
-    const frame = stayFrame(site.clear, site.doorSide, random.chance(0.5));
-    const { avoid } = site;
+    const { frame, clear, avoid } = eitherWayRound(context, room);
     const marble = {
         floor: random.pick(['marbleChecker', 'marbleWhite'] as const),
         wall: random.pick(['marbleWhite', 'marbleBlack'] as const),
@@ -198,8 +196,8 @@ const furnishMarbleBath = (context: ChunkContext, room: PlanRoom): void => {
     const { stars } = starLookOf(context);
     const { fittings, ...own } = bathLookOf(context);
     const { floor, wall } = stars === 3 || stars === 4 ? marble : own;
-    context.mesh.level(floor, site.clear, 0.006);
-    skinWalls(context, site.clear, wall, 2.3, doorGaps(room));
+    context.mesh.level(floor, clear, 0.006);
+    skinWalls(context, clear, wall, 2.3, doorGaps(room));
     const lengthwise = frame.width > frame.depth;
     const centre: [number, number] = [frame.width / 2, frame.depth / 2];
     if (claimStanding(context, frame, centre, lengthwise ? [1, 0.5] : [0.5, 1], avoid))

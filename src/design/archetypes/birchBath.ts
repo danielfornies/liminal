@@ -1,12 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLeafClump } from '../../construction/elements/nature';
-import { polar } from '../../construction/elements/organic';
 import { addBucket, addSaunaStove, addVihta, addWoodenTub } from '../../construction/props/saunaProps';
 import { addBench } from '../../construction/props/spaProps';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
-import { askew, layTrails, randomTurns, turnsToward } from './recipes';
+import { anywhere, askew, layTrails, nearMiddle, randomTurns, turnsToward } from './recipes';
 
 /** A birch that was here before the floor was: up through a collar in the boards and out through the ceiling. */
 const addIndoorBirch = (context: ChunkContext, [x, z]: Vec2, girth: number): void => {
@@ -46,13 +47,13 @@ const birchBath: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         context.raiseCeiling(5.6);
-        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const hub = nearMiddle(context, 1);
         layTrails(context, hub, 0.85);
         const spots = (count: number, radius: number, draw: (at: Vec2) => void): void => {
             for (let attempt = 0, made = 0; attempt < count * 10 && made < count; attempt++) {
-                const at: Vec2 = [random.range(1.2, size - 1.2), random.range(1.2, size - 1.2)];
+                const at = anywhere(context, 1.2);
                 if (!placement.claim(rectAround(at, radius), { borderMargin: 0.3 })) continue;
 
                 draw(at);
@@ -66,7 +67,7 @@ const birchBath: Archetype = {
         spots(24, 0.42, (at) => addIndoorBirch(context, at, random.range(0.09, 0.17)));
         spots(3, 0.3, (at) => addBucket(context, { position: at, turns: randomTurns(random) }));
         spots(2, 0.3, (at) => addVihta(context, { position: at, turns: randomTurns(random) }, false));
-        context.addLight([hub[0], 2.9, hub[1]], { color: 0xffb070, candela: 7, behavior: { kind: 'steady' } });
+        context.addLight([hub[0], 2.9, hub[1]], { color: 0xffb070, candela: 7, behavior: steadyLight });
         context.addSight(hub, 2.5, 'tender');
     },
 };

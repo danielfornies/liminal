@@ -3,7 +3,8 @@ import { addRailing } from '../../construction/elements/fittings';
 import { addArmchair } from '../../construction/props/grandProps';
 import { addFloorLamp, addSideTable, addSofa } from '../../construction/props/homeProps';
 import { addCoffeeTable, addPriceTag, addShowroomPendant } from '../../construction/props/storeProps';
-import { rectAround, rectOf } from '../../shared/rect';
+import { lerp } from '../../shared/math';
+import { rectAround, rectBetween } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { type Court, courtOf, courtRunsOn } from './courtKit';
@@ -154,7 +155,7 @@ const castBed = (context: ChunkContext, { place, at }: Reach): void => {
     mesh.quad('galleryRawConcrete', slope, [(bx - ax) * 0.45, 0.9, (bz - az) * 0.45]);
     context.addFloorPolygon(slope);
     const [a, b] = [place(apron, toe), place(size, size)];
-    const bed = rectOf(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]));
+    const bed = rectBetween(a, b);
     mesh.level('darkPaint', bed, -depth);
     context.addFloorRegion(bed, -depth);
     mesh.level('mirrorPond', bed, water - depth);
@@ -163,8 +164,7 @@ const castBed = (context: ChunkContext, { place, at }: Reach): void => {
 /** The joints between the pours of the side. */
 const joint = ({ mesh, size }: ChunkContext, { at }: Reach): void => {
     const { walk, toe, depth, apron } = channel;
-    const onSlope = (along: number, share: number): Vec3 =>
-        at(along, -depth * share + 0.012, walk + (toe - walk) * share);
+    const onSlope = (along: number, share: number): Vec3 => at(along, -depth * share + 0.012, lerp(walk, toe, share));
     for (let along = apron + 4; along < size; along += 4)
         mesh.quad(
             'metalDark',
@@ -205,12 +205,7 @@ const digChannel = (context: ChunkContext, reach: Reach): void => {
     const { walk, depth, apron } = channel;
     const { court, place } = reach;
     const [a, b] = [place(apron, walk), place(size, size)];
-    context.floorHoles.push({
-        x0: Math.min(a[0], b[0]),
-        z0: Math.min(a[1], b[1]),
-        x1: Math.max(a[0], b[0]),
-        z1: Math.max(a[1], b[1]),
-    });
+    context.floorHoles.push(rectBetween(a, b));
     for (const side of court.inward)
         if (courtRunsOn(context, side)) context.hollowThrough.add(side);
         else {

@@ -1,7 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectOf } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { metals } from '../elements/hangingParts';
 import type { MeshBatcher } from '../MeshBatcher';
 import { above, ellipsoid, roundCone, type Solid, smoothUnion, sphere, subtract } from '../sculpt/sdf';
 
@@ -41,7 +43,6 @@ const cloths: readonly MaterialKey[] = [
     'tealVelvet',
     'tickingRed',
 ];
-const metals: readonly MaterialKey[] = ['brass', 'chrome', 'metalDark', 'bronzeBright', 'pewter'];
 
 /** The finer parts of a sideboard, drawn only where detail allows. */
 const drawSideboardDetails = (
@@ -193,7 +194,7 @@ export const addPianoStool = (context: ChunkContext, placement: PropPlacement): 
         mesh.tube(wood, [0, 0.05, 0], [0, high - 0.07, 0], 0.02, 6);
         for (let leg = 0; leg < 3; leg++) {
             const angle = (leg / 3) * Math.PI * 2 + 0.4;
-            mesh.tube(wood, [0, 0.07, 0], [Math.cos(angle) * 0.22, 0, Math.sin(angle) * 0.22], 0.014, 5);
+            mesh.tube(wood, [0, 0.07, 0], onCircle(angle, 0.22, 0), 0.014, 5);
         }
         context.withDetail('pianoStoolFittings', () => {
             mesh.torus(seat, [0, high, 0], 0.2, 0.008, { axis: 'y' });
@@ -202,7 +203,7 @@ export const addPianoStool = (context: ChunkContext, placement: PropPlacement): 
             mesh.torus(wood, [0, 0.3, 0], 0.024, 0.007, { axis: 'y' });
             for (let leg = 0; leg < 3; leg++) {
                 const angle = (leg / 3) * Math.PI * 2 + 0.4;
-                mesh.sphere('rubber', [Math.cos(angle) * 0.22, 0.01, Math.sin(angle) * 0.22], 0.015, 5);
+                mesh.sphere('rubber', onCircle(angle, 0.22, 0.01), 0.015, 5);
             }
         });
         context.addCircleCollider([0, 0], 0.21);
@@ -246,7 +247,7 @@ export const addHatStand = (context: ChunkContext, placement: PropPlacement): vo
             for (let peg = 0; peg < pegs; peg++) {
                 const angle = (peg / pegs) * Math.PI * 2;
                 const y = 1.5 + (peg % 2) * 0.12;
-                mesh.sphere(wood, [Math.cos(angle) * 0.18, y + 0.1, Math.sin(angle) * 0.18], 0.015, 5);
+                mesh.sphere(wood, onCircle(angle, 0.18, y + 0.1), 0.015, 5);
             }
         });
         context.addCircleCollider([0, 0], 0.22);
@@ -830,7 +831,7 @@ export const addMusicStand = (context: ChunkContext, placement: PropPlacement): 
         mesh.tube(metal, [0, 0, 0], [0, 1.2, 0], 0.012, 5);
         for (let leg = 0; leg < 3; leg++) {
             const angle = (leg / 3) * Math.PI * 2 + 0.5;
-            mesh.tube(metal, [0, 0.4, 0], [Math.cos(angle) * 0.28, 0, Math.sin(angle) * 0.28], 0.01, 4);
+            mesh.tube(metal, [0, 0.4, 0], onCircle(angle, 0.28, 0), 0.01, 4);
         }
         mesh.orientedBox(metal, [0, 1.3, 0.04], [0.5, 0.32, 0.01], [-0.5, 0, 0]);
         mesh.box(metal, [-0.25, 1.17, 0.02], [0.25, 1.19, 0.1]);
@@ -855,7 +856,7 @@ export const addMusicStand = (context: ChunkContext, placement: PropPlacement): 
             mesh.box(metal, [-0.25, 1.17, 0.095], [0.25, 1.2, 0.1]);
             for (let leg = 0; leg < 3; leg++) {
                 const angle = (leg / 3) * Math.PI * 2 + 0.5;
-                mesh.sphere('rubber', [Math.cos(angle) * 0.28, 0.01, Math.sin(angle) * 0.28], 0.014, 5);
+                mesh.sphere('rubber', onCircle(angle, 0.28, 0.01), 0.014, 5);
             }
             for (const x of [-0.25, 0.25]) mesh.tube(metal, [x, 1.14, 0.06], [x, 1.46, -0.08], 0.004, 3);
         });

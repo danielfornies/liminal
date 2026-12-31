@@ -1,7 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { borderPoint } from '../../construction/edgeFrame';
 import { type Descent, shaftDescent } from '../../construction/elements/descent';
 import { type RaisedOpening, raisedOpenings, wallFrame } from '../../construction/elements/levels';
-import { addPathGuard, addSlab, arcPath, type GuardOptions, polar } from '../../construction/elements/organic';
+import { addPathGuard, addSlab, arcPath, type GuardOptions } from '../../construction/elements/organic';
 import {
     addRoundTower,
     type TowerSize,
@@ -12,7 +13,6 @@ import {
 import { buildBridge } from '../../construction/elements/skyBridges';
 import {
     besideWay,
-    borderPoint,
     bridgeOf,
     bridgeRuns,
     brokenWay,
@@ -64,9 +64,13 @@ import {
     closestOnSegment,
     distanceBetween,
     headingTo,
+    lerp2,
+    midpoint,
     pointInPolygon,
+    polar,
     shareWithin,
 } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectContains, rectsOverlap } from '../../shared/rect';
 import { swellAt } from '../../shared/swell';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -77,7 +81,7 @@ import { skySlideConfig } from '../skySlides';
 import { type StairLook, stairLookFor } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { turnsToward } from './recipes';
+import { anywhere, turnsToward } from './recipes';
 
 /**
  * Above the Clouds: the floor gives way, and ways of white stone, or now and then of glass, cross the air on
@@ -281,7 +285,7 @@ const flightTo = (context: ChunkContext, opening: RaisedOpening, look: StairLook
             const { slideAlong, span } = lanesOf(0, hand);
             const corners = [at(span[0], 0), at(span[1], 0), at(span[0], length), at(span[1], length)];
             // Straight on from the way lies the stair where there is room for it, the slide off to its side.
-            const middle = faces === 'stair' ? 0 : (span[0] + span[1]) / 2;
+            const middle = faces === 'stair' ? 0 : middleOfSpan(span);
             const half = Math.max(span[1] - middle, middle - span[0]) + 0.1;
             if (
                 !insideChunk(context, corners, 0.3) ||
@@ -341,7 +345,7 @@ const buildTower = (
     const { record, zone } = context.info;
     const { aloft } = zone;
     const grounded = aloft && (standsOnLand(record) || Object.values<string>(skyThresholds).includes(record.archetype));
-    const angle = Math.atan2(top[1] - center[1], top[0] - center[0]);
+    const angle = headingTo(center, top);
     addRoundTower(context, {
         center,
         size,
@@ -652,7 +656,7 @@ const outlinesOf = (context: ChunkContext, chains: readonly Vec2[][], field: Way
         chain.length > 3 && distanceBetween(chain[0], chain[chain.length - 1]) < 1e-6;
     const loops = chains.filter(closed).filter((loop) => {
         const normal = wallNormal(loop[0], loop[1]);
-        const middle: Vec2 = [(loop[0][0] + loop[1][0]) / 2, (loop[0][1] + loop[1][1]) / 2];
+        const middle = midpoint(loop[0], loop[1]);
         return pointInPolygon([middle[0] + normal[0] * 0.05, middle[1] + normal[1] * 0.05], loop);
     });
     const open = chains.filter((chain) => !closed(chain));
@@ -804,10 +808,10 @@ const addPaneJoints = (context: ChunkContext, ribbon: Ribbon, terraces: WayField
     for (let i = 0; i < path.length - 1; i++) {
         const [from, to] = [path[i], path[i + 1]];
         const length = distanceBetween(from, to);
-        const heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
+        const heading = headingTo(from, to);
         for (; next <= walked + length; next += glass.paneMeters) {
             const along = (next - walked) / length;
-            const at: Vec2 = [from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along];
+            const at = lerp2(from, to, along);
             const inside = at.every((value) => value > 0.1 && value < context.size - 0.1);
             if (!inside || onWay(at) > -0.2 || (terraces && terraces(at) < 0.3)) continue;
 
@@ -1057,7 +1061,7 @@ const addChuteLanding = (
 ): void => {
     const { landing, column } = chuteLook;
     const depth = descent.depth;
-    const door = borderPoint(context.size, descent.side, (descent.span[0] + descent.span[1]) / 2);
+    const door = borderPoint(context.size, descent.side, middleOfSpan(descent.span));
     const half = Math.min(wayHalf, (descent.span[1] - descent.span[0]) / 2 - 0.05);
     const ground = unionOf([
         (point: Vec2) => distanceBetween(point, center) - landing,
@@ -1593,12 +1597,11 @@ const hellChute: Archetype = {
  * on earth. Nobody walks on it: the ways cross it a step above.
  */
 const growLand = (context: ChunkContext, ways: LaidWays): void => {
-    const { random, size, info } = context;
+    const { random, info } = context;
     const { aloft } = info.zone;
     if (!aloft || isFallen(context)) return;
 
-    const spotOf = (margin: number) =>
-        [random.range(margin, size - margin), random.range(margin, size - margin)] as Vec2;
+    const spotOf = (margin: number) => anywhere(context, margin) as Vec2;
     const onLand = (position: Vec2, draw: () => void) =>
         context.withFrame(
             { position, turns: 0, elevation: landBelowAt(info, aloft.depth, position, landClearance) },
@@ -1680,12 +1683,12 @@ const openSky: Archetype = {
     weight: 0,
     holdsOddities: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         growLand(context, layWays(context));
         if (isFallen(context) || !random.chance(swimsBy) || context.info.skySlides?.length) return;
 
         const thing = pickAdrift(context);
-        const position: Vec2 = [random.range(5, size - 5), random.range(5, size - 5)];
+        const position = anywhere(context, 5);
         addAdrift(
             context,
             thing,

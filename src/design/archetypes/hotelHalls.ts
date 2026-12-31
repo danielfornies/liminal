@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeAxis } from '../../construction/edgeFrame';
 import { addBulb } from '../../construction/elements/lighting';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addArmchair, addFlushLight, addReceptionDesk } from '../../construction/props/grandProps';
@@ -19,7 +20,7 @@ import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { alongSolidWalls, maybeDaylight } from './grandKit';
-import { axisFrame, axisFrameTowards, preferredAxis, solidSides, twinsIn } from './recipes';
+import { axisFrame, axisFrameTowards, nearMiddle, preferredAxis, solidSides, twinsIn } from './recipes';
 
 /**
  * Where the long bar stands: against a wall, or else far enough out of a doorway's reach for a dark passage to run
@@ -31,7 +32,7 @@ const standFor = (context: ChunkContext) => {
     const others = random.shuffle(sides.filter((side) => !walls.includes(side)));
     for (const length of [10.4, 8, 6])
         for (const side of [...walls, ...others]) {
-            const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
+            const frame = axisFrame(edgeAxis(side));
             const [into, from] = side === 'n' || side === 'w' ? ([1, 0] as const) : ([-1, size] as const);
             const bar = from + into * (walls.includes(side) ? 2.05 : 4.7);
             const reach: Vec2 = [bar - into * 1.8, bar + into * 1.1];
@@ -144,9 +145,9 @@ const linenStore: Archetype = {
     weight: 1.2,
     build: (context) => {
         context.standAlone();
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         context.raiseCeiling(6.6);
-        const at: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
+        const at = nearMiddle(context, 0.5);
         const radius = random.range(3.4, 4);
         placement.reserve(rectAround(at, radius));
         addSheetHill(context, at, radius, random.range(2.9, 3.5));

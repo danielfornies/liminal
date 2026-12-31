@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { clipped, displace, ellipsoid, placed, roundCone, type Solid, smoothUnion, valueNoise } from '../sculpt/sdf';
@@ -20,7 +21,7 @@ const weathered = (solid: Solid, foot: number): Solid =>
     displace(
         solid,
         (x, y, z) =>
-            Math.min(1, Math.max(0.25, 1.3 - y / foot)) * 0.02 * valueNoise(x * 13 + 3, y * 1.6, z * 13 + 7) +
+            clamp(1.3 - y / foot, 0.25, 1) * 0.02 * valueNoise(x * 13 + 3, y * 1.6, z * 13 + 7) +
             0.008 * valueNoise(x * 5, y * 5, z * 5),
         0.05,
     );

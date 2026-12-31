@@ -43,7 +43,7 @@ import { type Lamp, lampHandover } from './FixtureLights';
  * they fade out over; `lookAhead` how far ahead of the eye, in metres, the lamps that light the view are judged;
  * `fill` how much of the light field's fill the shadows take away as well as the lamps' own light.
  */
-export const contactConfig = {
+const contactConfig = {
     reach: 1.2,
     steps: 16,
     thickness: 0.35,

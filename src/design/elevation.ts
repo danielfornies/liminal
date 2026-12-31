@@ -277,7 +277,7 @@ const driftRelief = (seed: number, x: number, z: number): number =>
 const originDrifts = new Map<number, number>();
 
 /** The swell under built places at a world point in metres, 0 at the middle of the origin hall. */
-export const driftHeight = (seed: number, [x, z]: Vec2): number => {
+const driftHeight = (seed: number, [x, z]: Vec2): number => {
     let origin = originDrifts.get(seed);
     if (origin === undefined) {
         const middle = worldConfig.chunkSize / 2;

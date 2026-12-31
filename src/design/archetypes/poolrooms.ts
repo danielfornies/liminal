@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool } from '../../construction/elements/pool';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
@@ -16,7 +15,9 @@ import {
     addPoolsideTable,
 } from '../../construction/props/spaProps';
 import { buildInteriorWall } from '../../construction/walls';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { facingAlong, turnsToMiddle } from '../seating';
@@ -139,11 +140,7 @@ const addSlide = (
     const last = points[points.length - 1];
     for (let step = 1; step <= 4; step++) {
         const t = step / 4;
-        points.push([
-            last[0] + (end[0] - last[0]) * t,
-            last[1] + (heights[1] - last[1]) * t,
-            last[2] + (end[1] - last[2]) * t,
-        ]);
+        points.push([lerp(last[0], end[0], t), lerp(last[1], heights[1], t), lerp(last[2], end[1], t)]);
     }
     for (let i = 1; i < points.length; i++) {
         const [a, b] = [points[i - 1], points[i]];
@@ -368,7 +365,7 @@ const tiledQuarters: Archetype = {
             rectOf(middle + 0.8, middle + 0.8, size - 1.2, size - 1.2),
         ];
         bays.forEach((bay, index) => {
-            const center: Vec2 = [(bay.x0 + bay.x1) / 2, (bay.z0 + bay.z1) / 2];
+            const center = rectCenter(bay);
             if (index === dry) vignette(context, bay, center);
             else
                 addPool(context, rectAround(center, 1.7), {

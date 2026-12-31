@@ -5,11 +5,11 @@ import { addPathWall, addSlab, arcPath, offsetPath, orientedRect } from '../../c
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addTree, type TreeKind } from '../../construction/props/forestProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { distanceBetween, distanceToSegment, lerp2 } from '../../shared/geometry';
+import { distanceBetween, distanceToSegment, lerp2, midpoint } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
-import { expandRect, rectAround, rectCorners } from '../../shared/rect';
+import { expandRect, rectAround, rectBetween, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { layTrails, standsBare, type Trail } from './recipes';
+import { anywhere, layTrails, standsBare, type Trail } from './recipes';
 
 /**
  * The layout of a fairground as a park: paved promenades that curve between kerbs, beds gone to
@@ -65,7 +65,7 @@ const lifted = (context: ChunkContext, [x, z]: Vec2, lift: number): Vec3 => [x, 
 const thinned = (points: readonly Vec2[], every: number): Vec2[] =>
     points.filter((_, index) => index % every === 0 || index === points.length - 1);
 
-const middleOf = (a: Vec2, b: Vec2): Vec2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const middleOf = (a: Vec2, b: Vec2): Vec2 => midpoint(a, b);
 
 /** A kerb along `inner`, its top out to `outer`, drawn wherever `keep` says its middle may stand. */
 const addKerb = (
@@ -213,7 +213,7 @@ const drawnIn = (outline: readonly Vec2[], centre: Vec2, inset: number): Vec2[] 
     outline.map((point) => {
         const reach = distanceBetween(point, centre) || 1;
         const scale = Math.max(0.2, 1 - inset / reach);
-        return [centre[0] + (point[0] - centre[0]) * scale, centre[1] + (point[1] - centre[1]) * scale];
+        return lerp2(centre, point, scale);
     });
 
 type BedKind = 'seeded' | 'hedge' | 'tree';
@@ -273,10 +273,10 @@ export const addFootbridge = (context: ChunkContext, centre: Vec2, across: Vec2,
 
 /** A pond sunk in free ground, with a footbridge across it now and then and a bench on its bank. */
 const addPond = (context: ChunkContext): void => {
-    const { random, placement, size } = context;
+    const { random, placement } = context;
     for (let attempt = 0; attempt < 8; attempt++) {
         const radii: Vec2 = [random.range(2.2, 3.2), random.range(1.4, 2)];
-        const centre: Vec2 = [random.range(5, size - 5), random.range(5, size - 5)];
+        const centre = anywhere(context, 5);
         if (!placement.claim(rectAround(centre, radii[0] + 1.6, radii[0] + 1.6), { borderMargin: 0.6 })) continue;
 
         const turn = random.pick([0, Math.PI / 2]);
@@ -293,7 +293,7 @@ const addPond = (context: ChunkContext): void => {
 
 /** Beds on free ground, all of one shape and one planting, half of them beside a trail that passes between them. */
 const plantBeds = (context: ChunkContext, park: Park, [least, most]: [number, number]): void => {
-    const { random, placement, size } = context;
+    const { random, placement } = context;
     const radius = random.range(1.1, 1.7);
     const kind = random.weighted<BedKind>({ seeded: 3, hedge: 1.6, tree: 1.2 });
     for (let bed = random.integer(least, most); bed > 0; bed--) {
@@ -301,7 +301,7 @@ const plantBeds = (context: ChunkContext, park: Park, [least, most]: [number, nu
             const trail = park.trails.length && random.chance(0.5) ? random.pick(park.trails) : undefined;
             const centre: Vec2 = trail
                 ? beside(trail, random, park.halfWidth + pathMargin + radius + 0.3)
-                : [random.range(2, size - 2), random.range(2, size - 2)];
+                : anywhere(context, 2);
             if (!placement.claim(rectAround(centre, radius + 0.25), { borderMargin: 0.4 })) continue;
 
             addBed(context, centre, [radius, radius], kind);
@@ -314,7 +314,7 @@ const plantBeds = (context: ChunkContext, park: Park, [least, most]: [number, nu
 const beside = (trail: Trail, random: ChunkContext['random'], distance: number): Vec2 => {
     const index = random.integer(2, trail.points.length - 3);
     const [before, at, after] = [trail.points[index - 2], trail.points[index], trail.points[index + 2]];
-    const length = Math.hypot(after[0] - before[0], after[1] - before[1]) || 1;
+    const length = distanceBetween(before, after) || 1;
     const side = random.pick([-1, 1]);
     return [
         at[0] - ((after[1] - before[1]) / length) * distance * side,
@@ -374,16 +374,7 @@ export const fencePath = (
     }
 };
 
-const pieceBounds = ([from, to]: [Vec2, Vec2]): Rect =>
-    expandRect(
-        {
-            x0: Math.min(from[0], to[0]),
-            z0: Math.min(from[1], to[1]),
-            x1: Math.max(from[0], to[0]),
-            z1: Math.max(from[1], to[1]),
-        },
-        0.1,
-    );
+const pieceBounds = ([from, to]: [Vec2, Vec2]): Rect => expandRect(rectBetween(from, to), 0.1);
 
 /** A railing round `rect` drawn out by `gap`, with a gate in the middle of the side holding `entrance`, if any. */
 export const fenceRect = (context: ChunkContext, rect: Rect, gap: number, entrance?: Vec2): void => {

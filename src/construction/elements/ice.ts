@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { expandRect, rectCorners } from '../../shared/rect';
+import { distance3 } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
@@ -95,7 +96,7 @@ export const addFrozenLake = (
 /** Icicles hanging from an edge, `from` to `to`, up to `length` long, thickest where the most water ran. */
 export const addIcicles = (context: ChunkContext, from: Vec3, to: Vec3, length: number, perMeter = 5): void => {
     const { mesh, random } = context;
-    const count = Math.round(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * perMeter);
+    const count = Math.round(distance3(from, to) * perMeter);
     const wave = random.range(0, 6);
     for (let icicle = 0; icicle < count; icicle++) {
         const t = (icicle + random.range(0.1, 0.9)) / count;

@@ -1,6 +1,5 @@
 import type { Atmosphere, ZoneDefinition, ZoneForm } from '../../types/zones';
-
-const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
+import { enclosedSky } from './skies';
 
 /** A church with its roof coming in: a cold grey day that stops short of the corners, and a mist lying in them. */
 const ruinAir = {

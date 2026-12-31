@@ -1,8 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { addDome, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addTabletChair } from '../../construction/props/lectureProps';
+import { midpoint, polar, yawTo } from '../../shared/geometry';
+import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
+import { cross } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
@@ -26,11 +28,7 @@ const projectedStars = (context: ChunkContext, centre: Vec2): void => {
         const normal = toMiddle.map((value) => value / length) as Vec3;
         const flat = Math.hypot(normal[0], normal[2]) || 1;
         const across: Vec3 = [normal[2] / flat, 0, -normal[0] / flat];
-        const up: Vec3 = [
-            normal[1] * across[2] - normal[2] * across[1],
-            normal[2] * across[0] - normal[0] * across[2],
-            normal[0] * across[1] - normal[1] * across[0],
-        ];
+        const up = cross(normal, across);
         const corner = (a: number, b: number): Vec3 =>
             at.map((value, axis) => value + (across[axis] * a + up[axis] * b) * reach) as Vec3;
         mesh.quad('islandStar', [corner(-1, 0), corner(0, -1), corner(1, 0), corner(0, 1)], normal);
@@ -52,7 +50,7 @@ const projectedStars = (context: ChunkContext, centre: Vec2): void => {
             if (previous) mesh.tube('glowWorm', previous, at, 0.007, 3);
             previous = at;
             angle += random.range(-0.22, 0.22);
-            climb = Math.min(0.85, Math.max(0.16, climb + random.range(-0.13, 0.13)));
+            climb = clamp(climb + random.range(-0.13, 0.13), 0.16, 0.85);
         }
     }
 };
@@ -71,7 +69,7 @@ const cutOutSkyline = (context: ChunkContext, centre: Vec2): void => {
         const inward: Vec3 = [-Math.cos(from), 0, -Math.sin(from)];
         const at = ([x, z]: Vec2, y: number): Vec3 => [x, base + y, z];
         mesh.quad('rubber', [at(a, 0), at(b, 0), at(b, height), at(a, height)], inward);
-        const middle: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const middle = midpoint(a, b);
         const peak = kind === 'roof' ? 0.65 : random.range(0.7, 1.15);
         if (kind === 'roof' || kind === 'tree')
             mesh.triangle('rubber', [at(a, height), at(b, height), at(middle, peak)], inward);
@@ -129,7 +127,7 @@ const ringsOfSeats = (context: ChunkContext, centre: Vec2): void => {
             if (Math.min(x, z) < 1 || !random.chance(0.95)) continue;
             if (!context.isUnoccupied(rectAround(position, 0.35))) continue;
 
-            const yaw = Math.atan2(centre[0] - position[0], centre[1] - position[1]);
+            const yaw = yawTo(position, centre);
             addTabletChair(context, { position, turns: 0, pose: { yaw: yaw + random.range(-0.06, 0.06) } });
         }
     }

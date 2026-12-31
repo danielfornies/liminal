@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addShadowedSunShaft } from '../../construction/elements/lightVolumes';
-import { arcPath, polar } from '../../construction/elements/organic';
+import { arcPath } from '../../construction/elements/organic';
 import {
     addFissure,
     addRockPool,
@@ -34,7 +34,7 @@ import {
 } from '../../construction/props/rockProps';
 import { addCairn } from '../../construction/props/sculptureProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { boundsOf, distanceBetween, pointInPolygon } from '../../shared/geometry';
+import { boundsOf, directionTo, distanceBetween, headingTo, pointInPolygon, polar } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -49,6 +49,7 @@ import {
     askew,
     axisFrameTowards,
     layTrails,
+    nearMiddle,
     pointsOf,
     randomTurns,
     spotsApart,
@@ -57,8 +58,8 @@ import {
 
 /** The unit from `from` to `to`, or along the x axis where they coincide. */
 const unitBetween = (from: Vec2, to: Vec2): Vec2 => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    return length < 1e-6 ? [1, 0] : [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    return length < 1e-6 ? [1, 0] : directionTo(from, to);
 };
 
 /**
@@ -262,10 +263,10 @@ const sunPath = (space: { cells: number; filled: Uint8Array }, point: Vec2): { l
 /** How far `point` stands from the nearest point of any trail other than `own`, and from `hub`. */
 const farFromOthers = (point: Vec2, own: Trail, trails: readonly Trail[], hub: Vec2): number =>
     Math.min(
-        Math.hypot(point[0] - hub[0], point[1] - hub[1]),
+        distanceBetween(hub, point),
         ...trails
             .filter((trail) => trail !== own)
-            .flatMap((trail) => trail.points.map((other) => Math.hypot(point[0] - other[0], point[1] - other[1]))),
+            .flatMap((trail) => trail.points.map((other) => distanceBetween(other, point))),
     );
 
 /** Sand blown into drifts against the foot of the walls, along the trails. */
@@ -355,7 +356,7 @@ export const sunInto = (
     const chosen: Vec2[] = [];
     for (const { point, lowest, lip } of paths) {
         if (chosen.length >= count) break;
-        if (chosen.some((other) => Math.hypot(other[0] - point[0], other[1] - point[1]) < 5)) continue;
+        if (chosen.some((other) => distanceBetween(point, other) < 5)) continue;
 
         chosen.push(point);
         // From no lower than the walls' rim, and a little past where the sun seems to stop, for what the
@@ -372,6 +373,18 @@ const slotBreadths = {
     broad: [1.9, 2.6],
 } satisfies Record<string, Vec2>;
 
+/** A slot cut along the trails that meet near the middle of the chunk, `half` either side of their middle. */
+const cutAlongTrails = (context: ChunkContext, half: number, cut: Omit<SlotCut, 'gaps'> = {}) => {
+    const reach = half + 0.45;
+    const hub = nearMiddle(context, 2.5);
+    const trails = layTrails(context, hub, half, 0.4, true);
+    const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
+        ...cut,
+        gaps: gapsAlong(context, trails),
+    });
+    return { reach, hub, trails, feet };
+};
+
 /**
  * A slot canyon: a crack in the sandstone no wider than a corridor and fifty times as deep, the sand
  * underfoot winding between walls that lean together overhead until the sky is a seam of light. A
@@ -383,17 +396,12 @@ const slot: Archetype = {
     label: 'Slot canyon',
     weight: 4,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         // Over a stretch the canyon is a squeeze, a corridor, or broad enough for the sun to lie on the sand.
         const breadth = wingRandom(context.info, 'canyon breadth').weighted({ squeeze: 2, corridor: 2, broad: 2 });
         const [least, most] = slotBreadths[breadth];
         const half = random.range(least, most);
-        const reach = half + 0.45;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, half, 0.4, true);
-        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
-            gaps: gapsAlong(context, trails),
-        });
+        const { reach, hub, trails, feet } = cutAlongTrails(context, half);
         if (breadth !== 'broad' && random.chance(0.65)) wedgeChockstone(context, trails, hub, reach);
         driftSand(context, trails, reach, random.integer(3, 6));
         if (random.chance(0.5)) leanBranch(context, trails, reach);
@@ -411,7 +419,7 @@ export const clearestAngle = (
     const headings = [
         ...trails.map((trail) => {
             const point = trail.points[Math.max(0, trail.points.length - 9)];
-            return Math.atan2(point[1] - hub[1], point[0] - hub[0]);
+            return headingTo(hub, point);
         }),
         ...taken,
     ];
@@ -466,10 +474,10 @@ const wash: Archetype = {
     label: 'Wash',
     weight: 1.6,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         const half = 0.65;
         const radius = random.range(3.5, 4.3);
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const hub = nearMiddle(context, 1.5);
         context.flatten(rectAround(hub, radius + 0.6));
         const trails = layTrails(context, hub, half, 0.4, true);
         const angle = clearestAngle(context, hub, trails);
@@ -504,10 +512,10 @@ const arch: Archetype = {
     label: 'Natural arch',
     weight: 1.4,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const half = random.range(0.6, 0.95);
         const reach = half + 0.45;
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+        const hub = nearMiddle(context, 2);
         const trails = layTrails(context, hub, half, 0.4, true);
         const height = random.range(9.5, 14);
         const rise = random.range(1.6, 3);
@@ -542,8 +550,7 @@ const arch: Archetype = {
 
 /** A court of sand `radius` across round a hub up to `stray` off the middle, with the trails that reach it kept clear of rock. */
 export const openCourt = (context: ChunkContext, radius: number, stray = 1.5): { hub: Vec2; trails: Trail[] } => {
-    const { random, size } = context;
-    const hub: Vec2 = [size / 2 + random.range(-stray, stray), size / 2 + random.range(-stray, stray)];
+    const hub = nearMiddle(context, stray);
     context.flatten(rectAround(hub, radius + 0.6));
     return { hub, trails: layTrails(context, hub, 0.65, 0.4, true) };
 };
@@ -559,12 +566,7 @@ const ladderSlot: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const half = random.range(0.55, 0.95);
-        const reach = half + 0.45;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, half, 0.4, true);
-        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
-            gaps: gapsAlong(context, trails),
-        });
+        const { reach, trails, feet } = cutAlongTrails(context, half);
         const dreamy = random.chance(0.25);
         const stands = spotsApart();
         for (let ladder = random.integer(2, 4); ladder > 0 && trails.length; ladder--) {
@@ -656,15 +658,9 @@ const pictographWall: Archetype = {
     label: 'Pictograph wall',
     weight: 1.2,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         const half = random.range(0.6, 0.95);
-        const reach = half + 0.45;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, half, 0.4, true);
-        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
-            undercut: 0,
-            gaps: gapsAlong(context, trails),
-        });
+        const { reach, trails, feet } = cutAlongTrails(context, half, { undercut: 0 });
         const taken: Vec2[] = [];
         for (const { point, normal } of pickWallSpots(context, feet, random.integer(10, 16), 1.2)) {
             if (taken.some(([x, z]) => Math.hypot(x - point[0], z - point[1]) < 1.8)) continue;

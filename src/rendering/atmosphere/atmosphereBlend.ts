@@ -258,7 +258,7 @@ export type AtmosphereWorld = {
  * How far one place's air reaches into the next, in metres: through a wide-open edge indoors, and
  * between two open-air places, whose sky is one. Narrower passages carry it a fraction of that.
  */
-export const blendConfig = {
+const blendConfig = {
     indoorReach: 6,
     outdoorReach: 14,
     passage: { wall: 0, door: 0.4, wide: 0.75, open: 1 },

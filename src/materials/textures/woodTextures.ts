@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/math';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { Rgb } from './colors';
@@ -31,7 +31,7 @@ type WoodOptions = {
 };
 
 /** The grain's strength for a {@link WoodOptions.contrast}. */
-const grainOf = (contrast: number) => Math.min(1.6, Math.max(0.6, contrast * 5));
+const grainOf = (contrast: number) => clamp(contrast * 5, 0.6, 1.6);
 
 /** A board's tone, from `1 - contrast / 2` to `1 + contrast / 2`. */
 const toneOf = (contrast: number, ...board: number[]) => 1 - contrast / 2 + contrast * hashUnit(...board);
@@ -62,7 +62,7 @@ const sampleBoard = (
 
 /** Fades what `sample` holds `amount` of the way into `other`, in place. */
 const blendPhoto = (sample: PhotoTexel, other: PhotoTexel, amount: number): void => {
-    const towards = (from: number, to: number) => from + (to - from) * amount;
+    const towards = (from: number, to: number) => lerp(from, to, amount);
     for (const channel of [0, 1, 2] as const) {
         sample.color[channel] = towards(sample.color[channel], other.color[channel]);
     }

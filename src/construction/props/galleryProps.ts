@@ -1,8 +1,12 @@
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
@@ -40,8 +44,8 @@ export const addStanchionRope = (context: ChunkContext, from: Vec2, to: Vec2): v
                 const [f0, f1] = [piece / pieces, (piece + 1) / pieces];
                 mesh.tube(
                     'velvet',
-                    [ax + (bx - ax) * f0, sag(f0), az + (bz - az) * f0],
-                    [ax + (bx - ax) * f1, sag(f1), az + (bz - az) * f1],
+                    [lerp(ax, bx, f0), sag(f0), lerp(az, bz, f0)],
+                    [lerp(ax, bx, f1), sag(f1), lerp(az, bz, f1)],
                     0.018,
                     6,
                 );
@@ -366,7 +370,7 @@ export const addGallerySpot = (context: ChunkContext, [x, z]: Vec2, ceiling: num
         },
         true,
     );
-    context.addLight([x, ceiling - 0.5, z], { color: 0xffe8c8, candela, behavior: { kind: 'steady' } });
+    context.addLight([x, ceiling - 0.5, z], { color: 0xffe8c8, candela, behavior: steadyLight });
 };
 
 /**
@@ -386,11 +390,7 @@ export const addCastColumn = (
         if (part === 'foot') mesh.cylinder('plasterCast', [0, 0], radius * 1.35, [0, 0.5], { segments: 32 });
         mesh.cylinder('plasterCast', [0, 0], radius, [from, to], { segments: 32 });
         const [turn, rise] = [Math.PI / 12, 1 / 24];
-        const bandAt = (step: number): Vec3 => [
-            Math.cos(step * turn) * radius,
-            from + 0.2 + step * rise,
-            Math.sin(step * turn) * radius,
-        ];
+        const bandAt = (step: number): Vec3 => onCircle(step * turn, radius, from + 0.2 + step * rise);
         for (let step = 0; from + 0.2 + step * rise < to - 0.2; step++)
             mesh.tube('plasterCast', bandAt(step), bandAt(step + 1), 0.045, 4);
         if (part === 'head') {
@@ -529,7 +529,7 @@ export const addCurvedBarrier = (
     const steps = Math.max(2, Math.ceil(Math.abs(to - from) / 0.28));
     const at = (step: number): Vec2 => {
         const angle = from + ((to - from) * step) / steps;
-        return [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius];
+        return polar(centre, angle, radius);
     };
     for (let step = 0; step <= steps; step++) {
         const [x, z] = at(step);

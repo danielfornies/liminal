@@ -63,7 +63,7 @@ export const stereoLoop = (context: BaseAudioContext, buffer: AudioBuffer): Audi
  * Puts `left` and `right` in the two ears, `width` 1 keeping them apart and 0 folding them into the middle,
  * at the same loudness either way (the two are uncorrelated, so their powers add).
  */
-export const spread = (context: BaseAudioContext, left: AudioNode, right: AudioNode, width: number): AudioNode => {
+const spread = (context: BaseAudioContext, left: AudioNode, right: AudioNode, width: number): AudioNode => {
     const merger = context.createChannelMerger(2);
     const near = (1 + width) / 2;
     const far = (1 - width) / 2;
@@ -375,7 +375,7 @@ const surfWaves = [
  * One round of waves coming in for one ear: each gathers in a low roar, falls all at once, and draws back hissing over
  * the sand, over the rumble of all those further out. It comes round whole.
  */
-export const surfRound = (sampleRate: number, seed: number): Float32Array<ArrayBuffer> => {
+const surfRound = (sampleRate: number, seed: number): Float32Array<ArrayBuffer> => {
     const samples = new Float32Array(Math.round(sampleRate * surfSeconds));
     const grit = new SeededRandom(seed);
     // Each wave reaches one ear a little before the other.

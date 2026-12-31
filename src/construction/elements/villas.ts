@@ -1,4 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { minus } from '../../shared/vectors';
 import type { PropPlacement, QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
@@ -46,7 +49,7 @@ export const drawSlope = (
         const up = Math.hypot(x - a[0] - ex * run, y - a[1], z - a[2] - ez * run);
         return [run / 1.8, (below + up) / 1.7];
     };
-    const [px, py, pz] = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    const [px, py, pz] = minus(d, a);
     const cross: Vec3 = [-ez * py, ez * px - ex * pz, ex * py];
     const sign = cross[1] < 0 ? -1 : 1;
     const length = Math.hypot(...cross) * sign;
@@ -119,7 +122,7 @@ export const drawWindow = (
 
 /** A row of turned balusters between two rails along x, `from` one end `to` the other. */
 export const drawBalustrade = ({ mesh }: ChunkContext, from: Vec2, to: Vec2, floor: number): void => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const count = Math.max(2, Math.round(length / 0.24));
     for (const [y, half] of [
         [floor, 0.08],
@@ -134,7 +137,7 @@ export const drawBalustrade = ({ mesh }: ChunkContext, from: Vec2, to: Vec2, flo
         const t = (each + 0.5) / count;
         mesh.lathe(
             'plasticWhite',
-            [from[0] + (to[0] - from[0]) * t, floor + 0.09, from[1] + (to[1] - from[1]) * t],
+            [lerp(from[0], to[0], t), floor + 0.09, lerp(from[1], to[1], t)],
             [
                 [0.045, 0],
                 [0.022, 0.08],
@@ -158,7 +161,7 @@ export const drawAerial = (mesh: MeshBatcher, [x, y, z]: Vec3, top: number): voi
 };
 
 /** A stack of stone with its cap standing on four feet, and an aerial strapped to it. */
-export const drawChimney = ({ mesh, random }: ChunkContext, [x, z]: Vec2, [from, to]: Vec2): void => {
+const drawChimney = ({ mesh, random }: ChunkContext, [x, z]: Vec2, [from, to]: Vec2): void => {
     mesh.box('estateStone', [x - 0.3, from, z - 0.3], [x + 0.3, to, z + 0.3], ['bottom']);
     for (const dx of [-0.24, 0.16])
         for (const dz of [-0.24, 0.16])

@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { stud } from '../../construction/elements/fixings';
-import { polar } from '../../construction/elements/organic';
 import { openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { type BladeSection, drawBlade, type Hub, roundHub } from '../../construction/elements/turnedParts';
+import { polar, polarOffset } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -42,7 +42,7 @@ const drawGreatBlade = ({ mesh }: ChunkContext, hub: Hub, angle: number): void =
             const t = (reach - from.reach) / (to.reach - from.reach);
             const [chord, pitch] = [lerp(from.chord, to.chord, t), lerp(from.pitch, to.pitch, t)];
             const [px, py, pz] = roundHub(hub, angle, reach);
-            const [onwards, up] = [chord * share * Math.cos(pitch), chord * share * Math.sin(pitch)];
+            const [onwards, up] = polarOffset(pitch, chord * share);
             return [px - sin * onwards, py + up + chord * 0.07 * (1 - 4 * share * share), pz + cos * onwards];
         };
         for (const reach of [1.9, 3.3, 4.8])

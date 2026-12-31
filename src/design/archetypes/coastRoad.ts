@@ -3,7 +3,7 @@ import { addCar } from '../../construction/props/car';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addUtilityPole } from '../../construction/props/outdoorProps';
 import { soilAt } from '../../construction/terrain';
-import { distanceBetween, distanceToSegment } from '../../shared/geometry';
+import { distanceBetween, distanceToSegment, yawTo } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -17,7 +17,7 @@ import { headingOut, middleOfRun, middleRun, type Run, shoreLine } from './shore
 const lineOf = (context: ChunkContext, aside: number): Run[] => shoreLine(context, coastRoadConfig.out + aside);
 
 /** The way a run of the road goes, as a heading about the vertical. */
-const headingOf = ({ from, to }: Run): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
+const headingOf = ({ from, to }: Run): number => yawTo(from, to);
 
 const isPaved = (context: ChunkContext, at: Vec2): boolean => soilAt(context.terrain, at) === 'coastAsphalt';
 

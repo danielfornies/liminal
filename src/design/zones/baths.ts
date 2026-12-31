@@ -1,6 +1,5 @@
 import type { ZoneDefinition } from '../../types/zones';
-
-const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
+import { enclosedSky } from './skies';
 
 /**
  * Tiled water halls: the spa at the heart of the world, its service corridors, the night pools and saunas,

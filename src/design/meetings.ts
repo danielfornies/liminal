@@ -1,7 +1,7 @@
 import { clamp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import type { ZoneId } from '../types/world';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { transitionConfig } from './transitions';
 
 /**
@@ -560,11 +560,7 @@ export const zonesSuiting = (room: ArchetypeId): readonly ZoneId[] => suitedTo[r
  * The odds of each room beside places of the zones `beside`, turned towards the rooms that suit them (see
  * {@link meetingConfig}); the odds as they are where none does, or where the world frays.
  */
-export const metOdds = (
-    odds: Partial<Record<ArchetypeId, number>>,
-    beside: readonly ZoneId[],
-    strangeness: number,
-): Partial<Record<ArchetypeId, number>> => {
+export const metOdds = (odds: RoomOdds, beside: readonly ZoneId[], strangeness: number): RoomOdds => {
     const { share, most, fadesFrom } = meetingConfig;
     const holds = 1 - clamp((strangeness - fadesFrom) / (transitionConfig.surrealFrom - fadesFrom), 0, 1);
     const rooms = typedEntries(odds);

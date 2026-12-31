@@ -1,8 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersRound } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
-import type { LightBehavior } from '../../types/lights';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addIcicles } from '../elements/ice';
 import { addGlow } from '../elements/lighting';
@@ -19,8 +21,6 @@ import { addFigure } from './figures';
  * What is left out in the far north: sleds and snowshoes, a fishing hut on the ice, an aeroplane that
  * came down, a watchtower, felled timber under snow, and things frozen whole.
  */
-
-const fire = { kind: 'fire' } as const satisfies LightBehavior;
 
 /** A freight sled along z, its runners swept up at +z, `laden` with what someone meant to come back for. */
 export const addSled = (context: ChunkContext, placement: PropPlacement, laden = false): void =>
@@ -401,8 +401,11 @@ export const addPlaneWreck = (context: ChunkContext, placement: PropPlacement, b
         }
         if (burns) {
             mesh.tube('planeRed', [1.6, 0.04, 3.9], [1.78, 0.09, 3.98], 0.016, 6, true);
-            addGlow(context, 'flareLight', { behavior: fire, lightPosition: [1.95, 0.7, 4.05], candela: 24 }, (slot) =>
-                mesh.taperedTube(slot, [1.78, 0.09, 3.98], [1.95, 0.24, 4.08], [0.03, 0.005], 6),
+            addGlow(
+                context,
+                'flareLight',
+                { behavior: fireLight, lightPosition: [1.95, 0.7, 4.05], candela: 24 },
+                (slot) => mesh.taperedTube(slot, [1.78, 0.09, 3.98], [1.95, 0.24, 4.08], [0.03, 0.005], 6),
             );
         }
         context.addSight([0, 0], 3, 'sombre');
@@ -422,7 +425,7 @@ export const addIceHole = (context: ChunkContext, placement: PropPlacement): voi
         for (let lump = 0; lump < 13; lump++) {
             const angle = (lump / 13) * Math.PI * 2 + random.range(-0.15, 0.15);
             const out = random.range(0.28, 0.36);
-            const at: Vec3 = [Math.cos(angle) * out, 0.045, Math.sin(angle) * out];
+            const at = onCircle(angle, out, 0.045);
             if (lump % 3) addIceChip(context, at, random.range(0.07, 0.13));
             else mesh.ellipsoid('winterSnow', at, [0.12, 0.05, 0.09], [0, 1, 0], angle, 8);
         }
@@ -534,11 +537,14 @@ export const addFishingHut = (context: ChunkContext, placement: PropPlacement, i
                 [x, 1.5, z + 0.2],
                 [x, 1.5, z - 0.2],
             ] as [Vec3, Vec3, Vec3, Vec3];
-            mesh.quad(inside ? { material: 'lampWindow', animation: fire } : 'darkWindow', pane, out);
+            mesh.quad(inside ? { material: 'lampWindow', animation: fireLight } : 'darkWindow', pane, out);
         }
         if (inside)
-            addGlow(context, 'lanternGlow', { behavior: fire, lightPosition: [0, 1.4, 0.35], candela: 7 }, (slot) =>
-                mesh.cylinder(slot, [0, -0.2], 0.045, [1.5, 1.62], { segments: 8 }),
+            addGlow(
+                context,
+                'lanternGlow',
+                { behavior: fireLight, lightPosition: [0, 1.4, 0.35], candela: 7 },
+                (slot) => mesh.cylinder(slot, [0, -0.2], 0.045, [1.5, 1.62], { segments: 8 }),
             );
         context.addBoxCollider({ x0: -half, z0: -deep, x1: half, z1: deep });
         context.addSight([0, 0], 1.6);
@@ -551,12 +557,7 @@ export const addFishingHut = (context: ChunkContext, placement: PropPlacement, i
 export const addWatchtower = (context: ChunkContext, placement: PropPlacement, height: number, kept: boolean): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
-        const corners: Vec2[] = [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ];
+        const corners = cornersRound;
         const leg = ([x, z]: Vec2, y: number): Vec3 => {
             const wide = lerp(1.55, 0.95, y / height);
             return [x * wide, y, z * wide];
@@ -593,7 +594,7 @@ export const addWatchtower = (context: ChunkContext, placement: PropPlacement, h
                 );
                 const out: Vec3 = [Math.sign(a[0] + b[0]), 0, Math.sign(a[1] + b[1])];
                 mesh.quad(
-                    kept ? { material: 'lampWindow', animation: fire } : 'darkWindow',
+                    kept ? { material: 'lampWindow', animation: fireLight } : 'darkWindow',
                     [along(0, 1), along(1, 1), along(1, 1.9), along(0, 1.9)],
                     out,
                 );
@@ -628,7 +629,8 @@ export const addWatchtower = (context: ChunkContext, placement: PropPlacement, h
                     );
                     addIcicles(context, [-reach, low, reach], [reach, low, reach], 0.6, 3);
                 });
-            if (kept) context.addLight([0, height + 1.6, wide + 1.2], { color: 0xffb35c, candela: 14, behavior: fire });
+            if (kept)
+                context.addLight([0, height + 1.6, wide + 1.2], { color: 0xffb35c, candela: 14, behavior: fireLight });
         });
         for (const x of [-0.22, 0.22]) mesh.tube('deadwood', [x, height * 0.3, 1.45], [x, height, 1.1], 0.03, 5);
         for (let rung = Math.ceil((height * 0.3) / 0.32); rung * 0.32 < height; rung++) {
@@ -758,12 +760,7 @@ const iceStone = ([half, deep, height]: Vec3, cut: number): Stone => {
         [height * random.range(0.3, 0.45), 1.02],
         [height * random.range(0.8, 0.9), 0.93],
     ];
-    const corners: readonly Vec2[] = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-    ];
+    const corners = cornersRound;
     const points = levels.flatMap(([y, wide]) =>
         corners.flatMap(([x, z], index): Vec3[] => {
             const off = lost[index] * random.range(0.6, 1.2);

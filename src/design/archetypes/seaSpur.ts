@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLump } from '../../construction/elements/nature';
 import { outFrom } from '../../construction/terrain';
+import { distanceBetween } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { spurRock } from '../clifftops';
@@ -75,8 +76,7 @@ const seaSpur: Archetype = {
         const line = lineThrough(context, 1, 4);
         for (const [index, to] of line.entries()) {
             const from = line[index - 1];
-            if (from && Math.hypot(to[0] - from[0], to[1] - from[1]) < 2)
-                context.addSegmentCollider(from, to, half + side);
+            if (from && distanceBetween(from, to) < 2) context.addSegmentCollider(from, to, half + side);
             context.placement.reserve(rectAround(to, half + side));
         }
         heapRocks(context);

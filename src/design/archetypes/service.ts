@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeLength } from '../../construction/edgeFrame';
 import { addBasement, type Basement } from '../../construction/elements/basement';
 import { addBulb, addTubeLight, tubeReach } from '../../construction/elements/lighting';
 import { addPuddle } from '../../construction/elements/puddles';
@@ -33,6 +34,8 @@ import {
     addWorkbench,
 } from '../../construction/props/serviceProps';
 import { addBench } from '../../construction/props/spaProps';
+import { onAxis } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectCenter, rectsOverlap, unionRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
@@ -205,7 +208,7 @@ const fitShowers = (context: ChunkContext, room: PlanRoom): void => {
     context.mesh.level(random.pick(['metalDark', 'grating', 'metalRust'] as const), drain, 0.003);
     if (random.chance(0.4)) {
         const reach = random.range(0.6, 1.4);
-        addPuddle(context, centre, axis === 'x' ? [reach, 0.3] : [0.3, reach], {
+        addPuddle(context, centre, onAxis(axis, reach, 0.3), {
             material: 'darkWater',
             height: 0.005,
         });
@@ -288,7 +291,7 @@ const furnishServiceRoom = (context: ChunkContext, room: Rect, back: Side, avoid
         return;
     }
     const { size, depth, gap, place }: ServiceFitting = serviceFittings[kind];
-    const length = back === 'n' || back === 's' ? room.x1 - room.x0 : room.z1 - room.z0;
+    const length = edgeLength(room, back);
     const step = size[0] + gap;
     const count = Math.max(1, Math.floor((length - 0.6 + gap) / step));
     for (let index = 0; index < count; index++) {
@@ -385,11 +388,7 @@ const fitServiceCorridor = (context: ChunkContext, { rooms, frame, corridor }: C
         const turns = frame.facingAcross(toward);
         const doorways = rooms.flatMap((room) => (room.doorway?.into === -toward ? [room.doorway] : []));
         for (const { span } of doorways)
-            addDoorSurround(
-                context,
-                { position: frame.point((span[0] + span[1]) / 2, face), turns },
-                span[1] - span[0],
-            );
+            addDoorSurround(context, { position: frame.point(middleOfSpan(span), face), turns }, span[1] - span[0]);
         const runs = clearRuns(
             1.7,
             size - 1.7,
@@ -399,9 +398,9 @@ const fitServiceCorridor = (context: ChunkContext, { rooms, frame, corridor }: C
             addCrashRail(context, { position: frame.point((start + end) / 2, face), turns }, end - start);
         const [notices, parked] = random.shuffle(runs);
         if (notices && random.chance(0.6))
-            addSafetySigns(context, { position: frame.point((notices[0] + notices[1]) / 2, face), turns }, 2);
+            addSafetySigns(context, { position: frame.point(middleOfSpan(notices), face), turns }, 2);
         if (parked && parked[1] - parked[0] >= 1.8 && random.chance(0.4)) {
-            const position = frame.point((parked[0] + parked[1]) / 2, face + toward * 0.45);
+            const position = frame.point(middleOfSpan(parked), face + toward * 0.45);
             if (random.chance(0.5)) addLaundryCart(context, { position, turns: frame.facingAlong(1) }, 'cage');
             else addCleaningTrolley(context, { position, turns: frame.facingAlong(1) });
         }

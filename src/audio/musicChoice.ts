@@ -1,6 +1,6 @@
 import { moodedMusic } from '../design/moods';
 import { hintWeights, kindredMoods, musicConfig, trackHints, zoneMusic } from '../design/music';
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import type { Mood, MoodTint } from '../types/moods';
 import { type MusicMood, type MusicPassage, type MusicTrack, moodAxes } from '../types/music';
 import type { ZoneId } from '../types/world';
@@ -178,4 +178,4 @@ export const startWithin = (passage: MusicPassage, pieceSeconds: number, random:
 
 /** A value between `range`'s ends, at `random`. */
 export const within = ([low, high]: readonly [number, number], random: () => number): number =>
-    low + (high - low) * random();
+    lerp(low, high, random());

@@ -1,5 +1,6 @@
 import { courtRunsOn } from '../../design/archetypes/courtKit';
 import { worldConfig } from '../../design/worldConfig';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { alongToFaceX, type Bay, drainpipe, type FacadeSite } from './facadeSite';
@@ -128,7 +129,7 @@ export const drawDeckBay = (site: FacadeSite, bay: Bay): number => {
     const half = worldConfig.chunkSize / 2;
     if (span[0] <= half && span[1] > half)
         for (let level = 1; level <= levels; level++)
-            paintLevel(site, level, (span[0] + span[1]) / 2, level * storey + 0.18);
+            paintLevel(site, level, middleOfSpan(span), level * storey + 0.18);
     if (span[0] <= 4 && span[1] > 4) drawRoofLamp(site, span[0] + 0.5, roof + parapet);
     mesh.box('concrete', [run[0], top - 0.06, 0], [run[1], top + 0.06, 0.12], ['n']);
     return out;
@@ -159,7 +160,7 @@ export const drawBackBay = (site: FacadeSite, bay: Bay): number => {
     if (!passage) return 0.09;
 
     drawWayIn(site, passage, 'metalDark');
-    const middle = (passage.span[0] + passage.span[1]) / 2;
+    const middle = middleOfSpan(passage.span);
     const lamp = passage.heights[1] + site.casing.rise + 0.42;
     mesh.box('metalDark', [middle - 0.2, lamp + 0.1, 0.05], [middle + 0.2, lamp + 0.16, 0.24], ['n']);
     mesh.box('clubRedLight', [middle - 0.13, lamp - 0.02, 0.07], [middle + 0.13, lamp + 0.1, 0.18], ['n']);

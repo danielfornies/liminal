@@ -1,4 +1,4 @@
-import { clamp, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import { curveThrough } from './motion';
 
@@ -22,7 +22,7 @@ const { heaviest, quietest, between, shut } = drowsyConfig;
 /** Seconds until the lids begin to sink, and until there is no keeping them open. */
 export type DrowsyTiming = { comesOver: number; asleepBy: number };
 
-const mixed = ([from, to]: readonly [number, number], t: number): number => from + (to - from) * t;
+const mixed = ([from, to]: readonly [number, number], t: number): number => lerp(from, to, t);
 
 /** How far gone someone is, from 0 (awake) to 1 (asleep). */
 const depthAt = ({ comesOver, asleepBy }: DrowsyTiming, seconds: number): number =>

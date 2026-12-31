@@ -19,6 +19,7 @@ import {
     streetSections,
 } from '../../design/hillEstate';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onAxis } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Axis, Vec2, Vec3 } from '../../types/geometry';
@@ -165,7 +166,7 @@ type FarRoom = { mesh: MeshBatcher; archetype: ArchetypeId; axis: Axis; random: 
 /** A street or a crossing of the estate from afar, its poles, lamps and planes in step with the ones that are built. */
 const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom, walls: readonly number[]): void => {
     const block = blockAlong(mesh, axis);
-    const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
+    const point = (along: number, across: number): Vec2 => onAxis(axis, along, across);
     const plane = { wide: 3, leaves: 'leaf', stem: 'planeBark' } as const;
     if (archetype === 'planeAvenue') {
         drawStretch(block, avenue, avenue.walls, random);

@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, hashUnit } from '../../shared/random';
-import { minus, times } from '../../shared/vectors';
+import { rectEncloses } from '../../shared/rect';
+import { distance3, minus, slungAt, times } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Drive } from '../../types/machinery';
 import type { Blows } from '../../types/samples';
@@ -26,7 +27,7 @@ export const slung = (
     beat?: Blows,
     line: Line = 'strung',
 ): void => {
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const long = distance3(from, to);
     if (long < 0.05) {
         draw();
         return;
@@ -68,11 +69,7 @@ export const addSlackCable = (
     }: { sag: number; radius?: number; material?: MaterialKey; round?: boolean; beat?: Blows; line?: Line },
 ): void => {
     const pieces = round ? mesh.segments(10, 5) : mesh.segments(8, 4);
-    const at = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
-        from[2] + (to[2] - from[2]) * t,
-    ];
+    const at = (t: number): Vec3 => slungAt(from, to, sag, t);
     slung(
         mesh,
         from,
@@ -145,13 +142,9 @@ const drawTrunk = (context: ChunkContext, from: Vec3, to: Vec3, strands: number,
 /** The strands of a trunk, and the straps that hold them together. */
 const drawStrands = (context: ChunkContext, from: Vec3, to: Vec3, strands: number, sag: number): void => {
     const { mesh, random } = context;
-    const along = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const along = distance3(from, to);
     const straps = Math.max(2, Math.round(along / 2.4));
-    const middle = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
-        from[2] + (to[2] - from[2]) * t,
-    ];
+    const middle = (t: number): Vec3 => slungAt(from, to, sag, t);
     for (let strand = 0; strand < strands; strand++) {
         const angle = (strand / strands) * Math.PI * 2;
         const radius = random.range(0.022, 0.05);
@@ -214,8 +207,7 @@ export const addCableRoots = (context: ChunkContext, anchors: readonly Vec3[], c
     if (!anchors.length) return;
 
     const inside = (at: number) => Math.min(size - 0.15, Math.max(0.15, at));
-    const isOnFloor = ([x, , z]: Vec3) =>
-        !floorHoles.some((hole) => x > hole.x0 - 0.3 && x < hole.x1 + 0.3 && z > hole.z0 - 0.3 && z < hole.z1 + 0.3);
+    const isOnFloor = ([x, , z]: Vec3) => !floorHoles.some((hole) => rectEncloses(hole, [x, z], 0.3));
     for (let run = 0; run < count; run++) {
         const [x, , z] = random.pick(anchors);
         const other = random.pick(anchors);

@@ -308,13 +308,6 @@ export class ChunkStreamer {
         }
     }
 
-    rebuildAll(): void {
-        this.held.clear();
-        this.drawing.clear();
-        for (const key of [...this.warming.keys()]) this.dropWarming(key);
-        for (const key of [...this.loaded.keys()]) this.unload(key);
-    }
-
     /** Steps every animated light surface to `seconds`, in step with the point lights of its fixture. */
     animate(seconds: number): void {
         for (const chunk of this.loaded.values()) {

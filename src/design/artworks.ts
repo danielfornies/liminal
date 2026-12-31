@@ -68,6 +68,7 @@ import { scanBounds } from '../construction/sculpt/scans';
 import { drawScan, isDreamt, type ScanVision, scanVisionOf, visionReach } from '../construction/sculpt/scanVisions';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
+import { polarOffset } from '../shared/geometry';
 import { typedKeys } from '../shared/objects';
 import { hashUnit, type SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
@@ -194,15 +195,25 @@ const drawBody = (
     else drawFigure(context.mesh, pose, material, style, decay);
 };
 
-const statue: PieceMaker = (context, random, room, style, surface) => {
-    const pose = random.pick(statueLookOf(context).poses);
-    const vision = visionOf(random, pose, 0.3);
-    const drawn = raisedBy(context, random, [0.4, 1]);
-    // A plinth whose top met the water's surface would flicker through it: it stays a little under.
-    const plinth = surface !== undefined && Math.abs(drawn - surface) < 0.03 ? surface - 0.03 : drawn;
-    const scale = Math.min(random.range(0.9, 1.15), (room - plinth - 0.15) / vision.height);
-    if (scale < 0.8) return undefined;
-    const material = random.chance(0.6) ? random.pick(style.stone) : random.pick(style.metal);
+/** A statue ready to be stood, on a plinth `plinth` high where that is more than nothing. */
+const statuePiece = (
+    context: ChunkContext,
+    random: SeededRandom,
+    style: ArtStyle,
+    {
+        pose,
+        vision,
+        material,
+        plinth,
+        scale,
+    }: {
+        pose: FigurePose;
+        vision: Vision;
+        material: MaterialKey;
+        plinth: number;
+        scale: number;
+    },
+): Piece => {
     return {
         half: [0.45 * scale, 0.45 * scale],
         height: plinth + vision.height * scale,
@@ -217,6 +228,18 @@ const statue: PieceMaker = (context, random, room, style, surface) => {
                 scale,
             }),
     };
+};
+
+const statue: PieceMaker = (context, random, room, style, surface) => {
+    const pose = random.pick(statueLookOf(context).poses);
+    const vision = visionOf(random, pose, 0.3);
+    const drawn = raisedBy(context, random, [0.4, 1]);
+    // A plinth whose top met the water's surface would flicker through it: it stays a little under.
+    const plinth = surface !== undefined && Math.abs(drawn - surface) < 0.03 ? surface - 0.03 : drawn;
+    const scale = Math.min(random.range(0.9, 1.15), (room - plinth - 0.15) / vision.height);
+    if (scale < 0.8) return undefined;
+    const material = random.chance(0.6) ? random.pick(style.stone) : random.pick(style.metal);
+    return statuePiece(context, random, style, { pose, vision, material, plinth, scale });
 };
 
 /** Scans showing one of `kinds`: those the place keeps, or any where it keeps none of them. */
@@ -584,20 +607,7 @@ const heroicStatue: PieceMaker = (context, random, room, style) => {
     const scale = Math.min(random.range(1.5, 2.4), (room - plinth - 0.2) / vision.height);
     if (scale < 1.4) return undefined;
     const material = random.chance(0.5) ? random.pick(style.stone) : random.pick(style.metal);
-    return {
-        half: [0.45 * scale, 0.45 * scale],
-        height: plinth + vision.height * scale,
-        draw: (placement) =>
-            addStatue(context, placement, {
-                pose,
-                material,
-                style: vision.style,
-                decay: vision.decay,
-                plinth: plinth ? random.pick(style.plinth) : undefined,
-                plinthHeight: plinth,
-                scale,
-            }),
-    };
+    return statuePiece(context, random, style, { pose, vision, material, plinth, scale });
 };
 
 /** A head from a statue too large to exist, at a size the room can hold; sunk into the floor where it cannot. */
@@ -1491,7 +1501,7 @@ const vigil: Tableau = (context, random, material) => {
         for (let seat = 0; seat < count; seat++) {
             const angle = offset + (seat / count) * Math.PI * 2;
             const placement: PropPlacement = {
-                position: [Math.cos(angle) * radius, Math.sin(angle) * radius],
+                position: polarOffset(angle, radius),
                 turns: 0,
                 pose: { yaw: -angle - Math.PI / 2 },
             };
@@ -1777,7 +1787,7 @@ export const hangPaintings = (
         subjects?: readonly PaintingSubject[];
     } = { count: 2 },
 ): number => {
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind !== 'open');
+    const walls = sides.filter((side) => context.edgeKind(side) !== 'open');
     if (!walls.length) return 0;
     let hung = 0;
     for (let attempt = 0; attempt < options.count * 4 && hung < options.count; attempt++) {

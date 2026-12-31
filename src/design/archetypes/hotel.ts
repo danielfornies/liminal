@@ -3,7 +3,7 @@ import { openSpanOf } from '../../construction/edgeFrame';
 import { addLockedDoor, hangRoomDoor } from '../../construction/elements/doors';
 import { addGallery as addGalleryRound } from '../../construction/elements/galleries';
 import { type RaisedOpening, raisedOpenings } from '../../construction/elements/levels';
-import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
+import { addEdgeGuard, addSlab, orientedRect } from '../../construction/elements/organic';
 import { numberEdgeDoor } from '../../construction/elements/roomNumbers';
 import { endsOf } from '../../construction/elements/skyGallery';
 import { addSpiralStair } from '../../construction/elements/stairs';
@@ -41,7 +41,9 @@ import { addBunkBed } from '../../construction/props/salonProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
-import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectBetween, rectCenter } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, hangPaintings, paintingSubjects } from '../artworks';
@@ -87,6 +89,7 @@ import {
     roomSides,
 } from './planRecipes';
 import {
+    anywhere,
     askew,
     cellularPlan,
     claimAgainstRoomWall,
@@ -169,7 +172,7 @@ const hotelCorridor: Archetype = {
             roomLength: [3.6, 4.8],
             corridorAt: 5.7,
         });
-        const middle = (corridor[0] + corridor[1]) / 2;
+        const middle = middleOfSpan(corridor);
         const { runner, stars, lamps, horror } = starLookOf(context);
         if (runner) context.mesh.level(runner, frame.rect([0, size], [middle - 0.6, middle + 0.6]), 0.004);
         const states = starRandom(context, 'lamps');
@@ -472,7 +475,7 @@ const spiralGallery: Archetype = {
             [at([12, reach[0]]), at([back, reach[1]])],
             [at([6.2 - outer - 0.5, 8 - outer - 0.5]), at([12, 8 + outer + 0.5])],
         ])
-            context.placement.reserve(rectOf(a[0], a[1], b[0], b[1]));
+            context.placement.reserve(rectBetween(a, b));
         climbToTheRest(context, [target]);
         const sweep = Math.PI * 2.5;
         const end = addSpiralStair(context, {
@@ -528,7 +531,7 @@ const furnishSpiralGallery = (
     context: ChunkContext,
     { at, turn, top, doorway }: { at: (point: Vec2) => Vec2; turn: number; top: number; doorway: number[] },
 ): void => {
-    const { size, random } = context;
+    const { random } = context;
     for (const along of [3.5, 11.5].filter((along) => along < doorway[0] - 1 || along > doorway[1] + 1)) {
         addArmchair(context, {
             position: at([14.6, along]),
@@ -541,7 +544,7 @@ const furnishSpiralGallery = (
     addChandelier(context, at([9, 3.6]), context.ceilingHeight - 2.4, 0.7);
     let groups = 0;
     for (let attempt = 0; attempt < 16 && groups < 2; attempt++) {
-        if (seatingGroup(context, [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)])) groups++;
+        if (seatingGroup(context, anywhere(context, 2.5))) groups++;
     }
     if (random.chance(0.5)) addArtwork(context, random, random.chance(0.3) ? 'large' : 'small');
     if (random.chance(0.4)) furnishFreely(context, random, 'lobby', 1);
@@ -695,7 +698,7 @@ const fillAlcoves = (context: ChunkContext, plan: FloorPlan): number => {
     for (const alcove of plan.alcoves) {
         const [wide, deep] = [alcove.x1 - alcove.x0, alcove.z1 - alcove.z0];
         if (Math.min(wide, deep) < 0.9 || lights > 1 || !context.random.chance(0.5)) continue;
-        const centre: Vec2 = [(alcove.x0 + alcove.x1) / 2, (alcove.z0 + alcove.z1) / 2];
+        const centre = rectCenter(alcove);
         const facing = wide >= deep ? (alcove.z0 < 0.5 ? 0 : 2) : alcove.x0 < 0.5 ? 1 : 3;
         addVendingMachine(context, { position: centre, turns: facing }, 'plasticWhite');
         lights++;

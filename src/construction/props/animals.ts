@@ -1,7 +1,8 @@
 import { type Scan, type ScanId, scanIds, scans } from '../../design/scans';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp, middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { lerp3, minus, onCircle, plus, times, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addFloorBreach } from '../elements/breach';
@@ -1272,10 +1273,7 @@ const along = (from: Vec3, to: Vec3, bend: (t: number) => Vec3, steps: number): 
 /** The radius at `t` along a body that swells in the middle and tapers at both ends. */
 const girth = (t: number, tail: number, head: number, max: number): number => {
     const swell = Math.sin(Math.min(1, Math.max(0, t)) * Math.PI);
-    return Math.max(
-        0.008,
-        max * (tail + (1 - tail) * Math.pow(swell, 0.7)) * (1 - 0.15 * Math.max(0, t - 0.8) * (1 - head)),
-    );
+    return Math.max(0.008, max * lerp(tail, 1, Math.pow(swell, 0.7)) * (1 - 0.15 * Math.max(0, t - 0.8) * (1 - head)));
 };
 
 /** A carp's eyes, its lips and barbels, and the line of its gill covers, on the head at the end of `path`. */
@@ -1559,11 +1557,7 @@ const snake = (pose: AnimalPose, dream: Dream): Built => {
             const t = i / 36;
             const angle = t * Math.PI * 4;
             const radius = 0.42 - t * 0.2;
-            path.push([
-                Math.cos(angle) * radius,
-                0.07 + t * 0.1 + Math.sin(angle * 2) * 0.01,
-                Math.sin(angle) * radius,
-            ]);
+            path.push(onCircle(angle, radius, 0.07 + t * 0.1 + Math.sin(angle * 2) * 0.01));
         }
         const last = path[path.length - 1];
         path.push([last[0] * 0.5, 0.22, last[2] * 0.5], [0, 0.4, 0.04], [0, 0.55, 0.1], [0.0, 0.6, 0.18]);
@@ -1716,7 +1710,7 @@ const anatomyOf = (species: AnimalSpecies, pose: AnimalPose, style: AnimalStyle)
     const [lo, hi] = solid.bounds;
     const anatomy = {
         solid,
-        size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] as Vec3,
+        size: minus(hi, lo) as Vec3,
         low: lo,
         high: hi,
         core,
@@ -1740,9 +1734,6 @@ export const animalExtent = (
     ];
     return { half, height: Math.max(0, high[1]), length: high[2] - low[2], zRange: [low[2], high[2]] };
 };
-
-/** Where the middle of an animal's head is at life size, for eyes to be set in it. */
-export const animalHead = (species: AnimalSpecies, pose: AnimalPose): Vec3 => anatomyOf(species, pose, 'natural').head;
 
 /** Cube sizes animals are meshed with, by how big they stand: life size, crowds, giants. */
 const animalCells = [1, 0.8, 0.65, 0.55];
@@ -1786,7 +1777,7 @@ export const drawAnimal = (
  * A decay for an animal in `pose`, drawn from `random`: up from the back, so the body comes apart towards
  * the spine and the head, or along its length from the tail, or now and then up from the ruin of its legs.
  */
-export const animalDecay = (
+const animalDecay = (
     random: SeededRandom,
     species: AnimalSpecies,
     pose: AnimalPose,
@@ -1801,7 +1792,7 @@ export const animalDecay = (
     if (roll < 0.55) {
         const front = random.chance(0.5) ? 1 : -1;
         const [near, far] = front > 0 ? [low[2], high[2]] : [-high[2], -low[2]];
-        return { kind, seed, from: near + (far - near) * 0.3, to: near + (far - near) * 0.95, axis: [0, 0, front] };
+        return { kind, seed, from: lerp(near, far, 0.3), to: lerp(near, far, 0.95), axis: [0, 0, front] };
     }
     const start = random.range(0.25, 0.5);
     return { kind, seed, from: height * start, to: height * Math.min(1.05, start + 0.5), axis: [0, 1, 0] };
@@ -1924,7 +1915,7 @@ export const addAnimal = (
     const scale = options.scale ?? 1;
     const style = options.humanHead ? 'headless' : (options.style ?? 'natural');
     const { half, zRange, height } = animalExtent(options.species, options.pose, style);
-    const middle = (zRange[0] + zRange[1]) / 2;
+    const middle = middleOfSpan(zRange);
     const plain = style === 'natural' && !options.decay && !options.sunk && options.cut === undefined;
     // A big carving is already a great many triangles: the dream does not take it apart a second time.
     context.withFrame({ ...placement, decay: placement.decay ?? (scale > 1.6 ? 'whole' : undefined) }, () => {

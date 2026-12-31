@@ -10,12 +10,14 @@ import {
 } from '../../construction/props/deepProps';
 import { addFigure, type FigurePose } from '../../construction/props/figures';
 import { addIronWreck } from '../../construction/props/seaProps';
+import { polar } from '../../shared/geometry';
 import { hash, hashUnit, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
-import { askew } from './recipes';
+import { anywhere, askew } from './recipes';
 import { addSeaRock, depthAt, headingDown } from './seaGround';
 import { layLampsDown, layLampsOut } from './seaTales';
 import { layGreatThing } from './seaThings';
@@ -42,7 +44,7 @@ const growGlow = (context: ChunkContext, tries = 8): void => {
     const glow = glows[Math.floor(hashUnit(seed, ...patch) * glows.length)];
     let lights = 0;
     for (let attempt = 0; attempt < tries; attempt++) {
-        const at: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+        const at = anywhere(context, 1);
         const [x, z] = [coordinates.x * size + at[0], coordinates.z * size + at[1]];
         const into = valueNoise(x / meters, z / meters, seed) - over;
         const radius = random.range(0.35, 1.1);
@@ -63,7 +65,7 @@ const strewRock = (context: ChunkContext, count: number): void => {
         addSeaRock(context, at, radius, 'abyssRock');
         for (let chip = random.integer(2, 4); chip > 0; chip--) {
             const [turn, away] = [random.range(0, Math.PI * 2), radius * random.range(1.15, 1.8)];
-            const by: Vec2 = [at[0] + Math.cos(turn) * away, at[1] + Math.sin(turn) * away];
+            const by = polar(at, turn, away);
             if (Math.min(...by) > 0.5 && Math.max(...by) < context.size - 0.5)
                 addSeaRock(context, by, radius * random.range(0.12, 0.3), 'abyssRock');
         }
@@ -124,7 +126,7 @@ const seaVents: Archetype = {
         const chimneys = random.integer(5, 8);
         for (let chimney = 0; chimney < chimneys; chimney++) {
             const [turn, away] = [(chimney / chimneys) * Math.PI * 2 + random.range(-0.4, 0.4), random.range(0.9, 2.7)];
-            const at: Vec2 = [heart[0] + Math.cos(turn) * away, heart[1] + Math.sin(turn) * away];
+            const at = polar(heart, turn, away);
             // One stands over the rest.
             addSmoker(context, at, chimney === 0 ? random.range(6, 9) : random.range(1.4, 4.2));
         }
@@ -132,7 +134,7 @@ const seaVents: Archetype = {
             context.addLight([heart[0], context.groundHeight(heart) + height, heart[1]], {
                 color: 0xff6a2a,
                 candela: height > 1 ? 9 : 5,
-                behavior: { kind: 'steady' },
+                behavior: steadyLight,
             });
         for (let colony = random.integer(3, 5); colony > 0; colony--) {
             const at = freeSpot(context, 0.8, 1.4);

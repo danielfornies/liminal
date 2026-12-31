@@ -6,6 +6,7 @@ import { addFloatingCandle, addNavePew, addPaschalCandle } from '../../construct
 import { labyrinthWay } from '../../shared/labyrinth';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import { churchGlassOf } from '../churchGlass';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
@@ -91,7 +92,7 @@ const drownedNave: Archetype = {
             const at = frame.point(2.4 + candle * 1.12 + random.range(-0.3, 0.3), middle + random.range(-0.45, 0.45));
             addFloatingCandle(context, at, worldConfig.waterLevel);
             if (candle % 3 === 1)
-                context.addLight([at[0], 0.45, at[1]], { color: 0xffb35c, candela: 5, behavior: { kind: 'fire' } });
+                context.addLight([at[0], 0.45, at[1]], { color: 0xffb35c, candela: 5, behavior: fireLight });
         }
         context.addSight([middle, middle], 1.2, 'wondrous');
     },

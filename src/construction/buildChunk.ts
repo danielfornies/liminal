@@ -30,6 +30,7 @@ import { paintAttribute } from '../materials/PaintTable';
 import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces';
 import { hangAttribute } from '../rendering/weather/swing';
 import { drivenRadius, driveStride } from '../shared/drives';
+import { lerp } from '../shared/math';
 import { hash } from '../shared/random';
 import { rectCorners } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, StandingBeast, SunBeam, WindowBeam } from '../types/chunk';
@@ -143,7 +144,7 @@ const aboveLevel = (points: readonly Vec2[], bottom: number): Vec2[] =>
         if (point[1] >= bottom === next[1] >= bottom) return kept;
 
         const t = (bottom - point[1]) / (next[1] - point[1]);
-        return [...kept, [point[0] + (next[0] - point[0]) * t, bottom] satisfies Vec2];
+        return [...kept, [lerp(point[0], next[0], t), bottom] satisfies Vec2];
     });
 
 /** The slanting block a window's light fills, from in front of its wall down to the floor. */

@@ -7,11 +7,12 @@ import { addBasaltColumns, addSeaPost } from '../../construction/props/seaProps'
 import { addTwistedTree } from '../../construction/props/swampProps';
 import { soilAt } from '../../construction/terrain';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { blocks, headstonesNear, pierBy } from '../seaFloors';
 import { type ShoreStyle, shoreOfFinish } from '../shores';
-import { askew, randomTurns } from './recipes';
+import { anywhere, askew, randomTurns } from './recipes';
 
 /**
  * What stands rooted in the bed off each shore, where the bed itself says it should (`design/seaFloors.ts`): stumps on
@@ -68,11 +69,7 @@ export const addSeaRock = (context: ChunkContext, position: Vec2, radius: number
 
 /** Points of the room under at least `least` metres of water, on any of `soils`, out of `tries`. */
 const spotsOn = (context: ChunkContext, soils: readonly MaterialKey[], tries: number, least = 1): Vec2[] => {
-    const { random, size } = context;
-    return Array.from(
-        { length: tries },
-        (): Vec2 => [random.range(1.2, size - 1.2), random.range(1.2, size - 1.2)],
-    ).filter((at) => {
+    return Array.from({ length: tries }, (): Vec2 => anywhere(context, 1.2)).filter((at) => {
         const soil = soilAt(context.terrain, at);
         return soil !== undefined && soils.includes(soil) && depthAt(context, at) > least;
     });
@@ -81,7 +78,7 @@ const spotsOn = (context: ChunkContext, soils: readonly MaterialKey[], tries: nu
 /** Stones and cobbles strewn thick wherever the bed is of `soils`, few of them higher than a shoe. */
 const strewStones = (context: ChunkContext, soils: readonly MaterialKey[], tries: number, most = 0.3): void => {
     for (const at of spotsOn(context, soils, tries))
-        addSeaRock(context, at, 0.07 + (most - 0.07) * context.random.next() ** 3);
+        addSeaRock(context, at, lerp(0.07, most, context.random.next() ** 3));
 };
 
 /** Lays something `radius` metres round at each of the first `count` spots that are free. */

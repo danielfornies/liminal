@@ -2,8 +2,9 @@ import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectCorners, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { type Side, sideIndex, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import { edgeLength } from '../edgeFrame';
 import { edgeOpeningTop } from '../walls';
 import { wallFrame } from './levels';
 import { addEdgeGuard, addSlab, type GuardOptions, orientedRect } from './organic';
@@ -63,7 +64,7 @@ const stripsOf = (context: ChunkContext, options: GalleryOptions, well: Rect): {
     const edge = worldConfig.wallHalfThickness;
     const { size } = context;
     const has = (side: Side) => options.sides.includes(side);
-    const end = (side: Side) => (context.info.edges[side].shape.kind === 'open' ? 0.6 : edge);
+    const end = (side: Side) => (context.edgeKind(side) === 'open' ? 0.6 : edge);
     const rects: Record<Side, Rect> = {
         n: { x0: end('w'), x1: size - end('e'), z0: edge, z1: well.z0 },
         s: { x0: end('w'), x1: size - end('e'), z0: well.z1, z1: size - edge },
@@ -261,9 +262,9 @@ const guardWellEdge = (
 const guardStripEnds = (context: ChunkContext, options: GalleryOptions, strip: { side: Side; rect: Rect }) => {
     const ends: Side[] = strip.side === 'n' || strip.side === 's' ? ['w', 'e'] : ['n', 's'];
     for (const end of ends) {
-        if (options.sides.includes(end) || context.info.edges[end].shape.kind !== 'open') continue;
+        if (options.sides.includes(end) || context.edgeKind(end) !== 'open') continue;
         const outline = rectCorners(strip.rect);
-        const index = { n: 0, e: 1, s: 2, w: 3 }[end];
+        const index = sideIndex[end];
         addEdgeGuard(context, outline[index], outline[(index + 1) % 4], options.height, options.guard);
     }
 };
@@ -293,7 +294,7 @@ export const addGallery = (context: ChunkContext, options: GalleryOptions): Gall
     const reach = (side: Side) => (options.sides.includes(side) ? edge + options.depth : edge);
     const well: Rect = { x0: reach('w'), z0: reach('n'), x1: size - reach('e'), z1: size - reach('s') };
     const ranked = [...options.sides].sort((a, b) => {
-        const length = (side: Side) => (side === 'n' || side === 's' ? well.x1 - well.x0 : well.z1 - well.z0);
+        const length = (side: Side) => edgeLength(well, side);
         return length(b) - length(a);
     });
     let stair: { arrival: Vec2; footprint: Rect } | undefined;

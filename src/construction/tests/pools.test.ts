@@ -1,14 +1,10 @@
-import { archetypes } from '../../design/archetypes';
 import { worldConfig } from '../../design/worldConfig';
 import { pointInPolygon } from '../../shared/geometry';
 import { SeededRandom } from '../../shared/random';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { WorldLayout } from '../../world/WorldLayout';
 import { regionContains, regionHeight } from '../../world/WorldPhysics';
-import { emptySave } from '../../world/worldSave';
-import { ChunkContext } from '../ChunkContext';
 import { addPool } from '../elements/pool';
 import {
     drawPoolShape,
@@ -20,11 +16,7 @@ import {
     stepsHalfWidth,
     stepsReach,
 } from '../elements/poolShapes';
-
-const emptyRoom = () => {
-    const layout = new WorldLayout(5, emptySave(), { zone: archetypes.pillarHall.zone, archetype: 'pillarHall' });
-    return new ChunkContext(layout.commitInfo({ x: 2, z: 3 }));
-};
+import { emptyRoom } from './emptyRoom';
 
 const rects: Rect[] = [
     { x0: 3, z0: 4, x1: 12.5, z1: 11 },

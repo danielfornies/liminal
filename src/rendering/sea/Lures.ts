@@ -30,7 +30,7 @@ import type { Vec2 } from '../../types/geometry';
  * They show to an eye within `from` metres of the lip, and lie `past` metres out from it, spread `across` either side
  * and `down` metres below the eye. As the player walks along the lip they come after, `follows` of the way a second.
  */
-export const luresConfig = {
+const luresConfig = {
     count: 9,
     from: 26,
     past: [8, 46],

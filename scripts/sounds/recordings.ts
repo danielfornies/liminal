@@ -3,7 +3,7 @@
  * reading and writing the floating-point WAVE files they cut from, and laying the takes of a set down in one file.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -177,4 +177,25 @@ export const writeCredits = (
         '',
     ];
     writeFileSync(join(folder, 'CREDITS.md'), credits.join('\n'));
+};
+
+/** How much of a variable bit rate an encoded sound may spend, and what its line in the log says of it. */
+type Encoding = { quality: number; id: string; seconds: number };
+
+/** Encodes samples to an AAC file at `target`, one or two channels interleaved, and says how long and how big it came out. */
+export const encodeVariable = (
+    samples: Float32Array,
+    { sampleRate, channels = 1 }: { sampleRate: number; channels?: 1 | 2 },
+    target: string,
+    { quality, id, seconds }: Encoding,
+): void => {
+    const wave = join(cacheFolder, `${id}.wav`);
+    writeWave(samples, sampleRate, wave, channels);
+    try {
+        const encoder = ['-s', '3', '-u', 'vbrq', String(quality), '-q', '127'];
+        execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', ...encoder, wave, target]);
+    } finally {
+        rmSync(wave, { force: true });
+    }
+    process.stdout.write(`  ${id}: ${seconds.toFixed(1)} s, ${Math.round(statSync(target).size / 1024)} KB\n`);
 };

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { above, displace, ellipsoid, roundCone, type Solid, smoothUnion, subtract, valueNoise } from '../sculpt/sdf';
@@ -36,7 +37,7 @@ const pleated = (solid: Solid, folds: number, depth: number, from: number): Soli
     displace(
         solid,
         (x, y, z) => {
-            const fall = Math.min(1, Math.max(0, (from - y) / from));
+            const fall = clamp((from - y) / from, 0, 1);
             const angle = Math.atan2(z, x) + valueNoise(x * 2, y * 1.6, z * 2) * 0.22;
             return depth * fall ** 0.8 * (Math.abs(Math.sin((angle * folds) / 2)) - 0.62);
         },

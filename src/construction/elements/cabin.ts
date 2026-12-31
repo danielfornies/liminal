@@ -1,7 +1,8 @@
 import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onAxis } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
-import type { LightBehavior } from '../../types/lights';
+import { fireLight } from '../../types/lights';
 import type { ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { addRockingChair, addTrunk } from '../props/homeProps';
@@ -49,7 +50,6 @@ const eaves = courses * course;
 const ridge = eaves + 1.55;
 const doorway = { from: -0.95, to: 0.05, low: -1, high: 2.02 };
 
-const fire = { kind: 'fire' } as const satisfies LightBehavior;
 const lengthOfGrain = 2.2;
 
 /** A round log from `from` to `to`, its grain running along it. */
@@ -178,7 +178,7 @@ const addPanes = (context: ChunkContext, wall: LogWall, lit: boolean): void => {
         mesh.box('deadwood', at(from, (low + high) / 2 - 0.015, -0.02), at(to, (low + high) / 2 + 0.015, 0.02));
         const pane = [at(from, low), at(to, low), at(to, high), at(from, high)] as const;
         const out: Vec3 = wall.axis === 'x' ? [0, 0, wall.out] : [wall.out, 0, 0];
-        if (lit) mesh.quad({ material: 'lampWindow', animation: fire }, [...pane], out);
+        if (lit) mesh.quad({ material: 'lampWindow', animation: fireLight }, [...pane], out);
         else mesh.quad('frostedGlass', [...pane], out);
         mesh.quad('frostedGlass', [...pane], [-out[0], 0, -out[2]]);
         if (lookOf(context).snow && random.chance(0.6)) {
@@ -233,12 +233,7 @@ const addRoofSnow = (context: ChunkContext, depth: number, bare?: 1 | -1): void 
 };
 
 /** A box stove on legs, its pipe going up through the roof, the fire showing in its door while it is `lit`. */
-export const addCampStove = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    lit: boolean,
-    pipeTop = ridge + 0.7,
-): void =>
+const addCampStove = (context: ChunkContext, placement: PropPlacement, lit: boolean, pipeTop = ridge + 0.7): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         for (const x of [-0.24, 0.24])
@@ -251,12 +246,12 @@ export const addCampStove = (
         mesh.tube('metalRust', [0.12, 0.47, 0.42], [0.12, 0.47, 0.47], 0.014, 5, true);
         for (const x of [-0.09, -0.03, 0.03]) {
             if (lit)
-                addGlow(context, 'stoveFire', { behavior: fire }, (slot) =>
+                addGlow(context, 'stoveFire', { behavior: fireLight }, (slot) =>
                     mesh.box(slot, [x - 0.018, 0.4, 0.404], [x + 0.018, 0.55, 0.408]),
                 );
             else mesh.box('charBlack', [x - 0.018, 0.4, 0.404], [x + 0.018, 0.55, 0.408]);
         }
-        if (lit) context.addLight([0, 0.5, 0.75], { color: 0xff8a3c, candela: 7, behavior: fire });
+        if (lit) context.addLight([0, 0.5, 0.75], { color: 0xff8a3c, candela: 7, behavior: fireLight });
         mesh.cylinder('stoveIron', [0, -0.2], 0.075, [0.75, pipeTop], { segments: 10 });
         for (const y of [1.4, 2.1]) mesh.cylinder('metalRust', [0, -0.2], 0.083, [y, y + 0.03], { segments: 10 });
         mesh.cylinder('metalRust', [0, -0.2], 0.17, [pipeTop + 0.05, pipeTop + 0.16], {
@@ -314,8 +309,11 @@ const addCabinTable = (
         // An oil lamp at the end of the table.
         mesh.cylinder('brass', [0.45, -0.12], 0.07, [0.755, 0.83], { segments: 10, topRadius: 0.035 });
         if (lit)
-            addGlow(context, 'lanternGlow', { behavior: fire, lightPosition: [0.45, 1.15, 0], candela: 5 }, (slot) =>
-                mesh.taperedTube(slot, [0.45, 0.85, -0.12], [0.45, 0.93, -0.12], [0.018, 0.004], 6),
+            addGlow(
+                context,
+                'lanternGlow',
+                { behavior: fireLight, lightPosition: [0.45, 1.15, 0], candela: 5 },
+                (slot) => mesh.taperedTube(slot, [0.45, 0.85, -0.12], [0.45, 0.93, -0.12], [0.018, 0.004], 6),
             );
         mesh.cylinder('glass', [0.45, -0.12], 0.045, [0.83, 1.02], { segments: 10, topRadius: 0.03, capped: false });
         context.addBoxCollider({ x0: -0.62, z0: -0.34, x1: 0.62, z1: 0.34 });
@@ -374,7 +372,7 @@ const hangCabinDoor = (context: ChunkContext, { position, turns }: PropPlacement
     const toChunk = ([x, z]: Vec2): Vec2 => [position[0] + x * cosine + z * sine, position[1] - x * sine + z * cosine];
     const [a, b] = [toChunk([doorway.from + 0.035, deep]), toChunk([doorway.to - 0.035, deep])];
     const axis = a[1] === b[1] || Math.abs(a[1] - b[1]) < 1e-6 ? 'x' : 'z';
-    const [along, across] = axis === 'x' ? [0, 1] : [1, 0];
+    const [along, across] = onAxis(axis, 0, 1);
     const inwards = toChunk([0, 0])[across] - a[across];
     const corners = [toChunk([-half, -deep]), toChunk([half, deep])];
     const { random } = context;
@@ -443,13 +441,13 @@ const beams = [-1.6, 1.6] as const;
 /** The lantern on its chain from the ridge, and what it throws out over the step. */
 const addCabinLantern = (context: ChunkContext): void => {
     const { mesh } = context;
-    addGlow(context, 'lanternGlow', { behavior: fire, lightPosition: [0.1, 1.95, 0.2], candela: 7 }, (slot) =>
+    addGlow(context, 'lanternGlow', { behavior: fireLight, lightPosition: [0.1, 1.95, 0.2], candela: 7 }, (slot) =>
         mesh.cylinder(slot, [0.1, 0.2], 0.05, [2, 2.14], { segments: 8 }),
     );
     mesh.tube('stoveIron', [0.1, 2.14, 0.2], [0.1, ridge - 0.2, 0.2], 0.008, 4);
     mesh.cylinder('stoveIron', [0.1, 0.2], 0.09, [2.14, 2.2], { segments: 8, topRadius: 0.03 });
     mesh.cylinder('stoveIron', [0.1, 0.2], 0.07, [1.98, 2], { segments: 8 });
-    context.addLight([-0.45, 1.5, deep + 1.1], { color: 0xffb35c, candela: 3.5, behavior: fire });
+    context.addLight([-0.45, 1.5, deep + 1.1], { color: 0xffb35c, candela: 3.5, behavior: fireLight });
 };
 
 /** A cabin to walk into, its ridge along x and its door in the wall to +z, of what is built with in this country. */

@@ -1,8 +1,9 @@
 import { Quaternion, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersByRow } from '../../shared/geometry';
 import { smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
-import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { cross, dot, lerp3, minus, onCircle, plus, times, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -752,7 +753,7 @@ const limbSolid = (limb: Limb, radii: Vec3, isLeg: boolean, handSize = 1): Solid
 };
 
 /** The point where the skin of `solid` is met coming from `from` in the direction `inward`, if it is. */
-export const skinAt = (solid: Solid, from: Vec3, inward: Vec3): Vec3 | undefined => {
+const skinAt = (solid: Solid, from: Vec3, inward: Vec3): Vec3 | undefined => {
     let point = from;
     for (let step = 0; step < 24; step++) {
         const distance = solid.field(...point);
@@ -871,7 +872,7 @@ const tormentedSolid = (solid: Solid, body: Skeleton, arms: readonly Limb[]): So
         smoothUnion(0.012, solid, ...arms.flatMap(clawsOf)),
         (x, y, z) => {
             const offset = minus([x, y, z], body.pelvis);
-            const share = (offset[0] * upSpine[0] + offset[1] * upSpine[1] + offset[2] * upSpine[2]) / spineLength;
+            const share = dot(offset, upSpine) / spineLength;
             const ribs = smoothstep(0.42, 0.5, share) * smoothstep(0.88, 0.78, share) * Math.max(0, 0.12 - Math.abs(x));
             const skin = valueNoise(x * 11, y * 11, z * 11) * 0.006 + valueNoise(x * 4, y * 4, z * 4) * 0.01;
             return ribs * 0.12 * Math.sin((share * spineLength * Math.PI * 2) / 0.08) - 0.006 + skin;
@@ -1364,12 +1365,7 @@ const heldDrawers: Record<FigureHeld, (mesh: MeshBatcher, material: MaterialKey,
         mesh.torus(material, [x, y + 0.1, z], 0.016, 0.005, { axis: 'z' });
         mesh.box(material, [x - 0.06, y + 0.02, z - 0.06], [x + 0.06, y + 0.035, z + 0.06]);
         mesh.box(material, [x - 0.058, y - 0.155, z - 0.058], [x + 0.058, y - 0.14, z + 0.058]);
-        for (const [cx, cz] of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-        ] as const)
+        for (const [cx, cz] of cornersByRow)
             mesh.tube(
                 material,
                 [x + cx * 0.052, y - 0.14, z + cz * 0.052],
@@ -1387,7 +1383,7 @@ const heldDrawers: Record<FigureHeld, (mesh: MeshBatcher, material: MaterialKey,
                 material,
                 [x + Math.cos(angle) * 0.05, y + 0.205, z + 0.04 + Math.sin(angle) * 0.05],
                 [0.022, 0.01, 0.03],
-                [Math.cos(angle) * 0.3, 1, Math.sin(angle) * 0.3],
+                onCircle(angle, 0.3, 1),
                 0,
                 6,
             );

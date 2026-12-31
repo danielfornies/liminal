@@ -10,6 +10,7 @@ import {
     addLightColumn,
     addReliquary,
 } from '../../construction/props/sacredProps';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -162,7 +163,7 @@ const sanctuary: Archetype = {
         const ringRadius = 4.2;
         for (let pier = 0; pier < 8; pier++) {
             const angle = (pier / 8) * Math.PI * 2;
-            addClusteredPier(context, [middle + Math.cos(angle) * ringRadius, middle + Math.sin(angle) * ringRadius], {
+            addClusteredPier(context, polar([middle, middle], angle, ringRadius), {
                 height: ceiling - 0.4,
                 radius: 0.3,
                 material: 'spireMarble',

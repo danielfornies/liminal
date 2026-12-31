@@ -1,7 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { BacklitGlass } from '../../construction/elements/backlit';
 import { addPicnicShelter } from '../../construction/elements/farmBuildings';
-import { polar } from '../../construction/elements/organic';
 import { addPool } from '../../construction/elements/pool';
 import { drawPoolShape } from '../../construction/elements/poolShapes';
 import { mound, shapeGround } from '../../construction/elements/relief';
@@ -34,8 +33,11 @@ import {
 import { addKitchenRange } from '../../construction/props/salonProps';
 import { addChangingCabin } from '../../construction/props/serviceProps';
 import { addDivingBoard, addLifeguardChair, addLounger } from '../../construction/props/spaProps';
+import { cornersRound, polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectCenter, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
+import { fireLight, steadyLight } from '../../types/lights';
 import { pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
 import { freeSpot, gravelLane } from './openLand';
@@ -83,7 +85,7 @@ const emptyLot: Archetype = {
         addArmchair(context, at(turn - 1.7, 2.1));
         addTelevision(context, at(turn + Math.PI, 2.2), true);
         addDrum(context, { position: room, turns: 0 });
-        context.addLight([room[0], 1.2, room[1]], { color: 0xff8a3c, candela: 9, behavior: { kind: 'fire' } });
+        context.addLight([room[0], 1.2, room[1]], { color: 0xff8a3c, candela: 9, behavior: fireLight });
         const poles = [3, 13].map((along) => frame.point(along, pathAcross + side * 1.6));
         if (poles.every((position) => context.placement.claim(rectAround(position, 0.25), { borderMargin: 0.3 }))) {
             const [a, b] = poles.map((position) =>
@@ -143,12 +145,7 @@ const panelRuins: Archetype = {
                 context.placement.reserve(rectAround([x, z], half + 0.1));
                 mesh.box('concrete', [x - half, -0.6, z - half], [x + half, top + 0.35, z + half]);
                 context.addBoxCollider(rectAround([x, z], half));
-                for (const [dx, dz] of [
-                    [-1, -1],
-                    [1, -1],
-                    [1, 1],
-                    [-1, 1],
-                ]) {
+                for (const [dx, dz] of cornersRound) {
                     const [sx, sz] = [x + dx * half * 0.7, z + dz * half * 0.7];
                     const lean = random.range(-0.08, 0.08);
                     mesh.tube('metalRust', [sx, top, sz], [sx + lean, top + random.range(0.9, 1.4), sz], 0.016, 4);
@@ -162,7 +159,7 @@ const panelRuins: Archetype = {
         context.addLight([lamp[0], height - 0.75, lamp[1]], {
             color: 0xffc98a,
             candela: 14,
-            behavior: { kind: 'steady' },
+            behavior: steadyLight,
         });
         context.addSight([size / 2, size / 2], 5, 'sombre');
     },
@@ -316,10 +313,7 @@ const sunkPlayground: Archetype = {
         const depth = random.range(1.7, 2.1);
         shapeGround(context, [mound([middle, middle], 7.6, -depth)], [0.3, 1.6]);
         const turn = random.range(0, Math.PI * 2);
-        const spot = (angle: number, reach: number): Vec2 => [
-            middle + Math.cos(turn + angle) * reach,
-            middle + Math.sin(turn + angle) * reach,
-        ];
+        const spot = (angle: number, reach: number): Vec2 => polar([middle, middle], turn + angle, reach);
         context.placement.reserve(rectAround([middle, middle], 4.6));
         const facing = (at: Vec2): PropPlacement => ({
             position: at,
@@ -341,7 +335,7 @@ const sunkPlayground: Archetype = {
         mesh.cylinder('blockPanelBlue', wheel, 1.2, [ground, ground + 0.22], { segments: 14 });
         for (let bar = 0; bar < 6; bar++) {
             const angle = (bar / 6) * Math.PI * 2;
-            const [x, z] = [wheel[0] + Math.cos(angle) * 1.05, wheel[1] + Math.sin(angle) * 1.05];
+            const [x, z] = polar(wheel, angle, 1.05);
             mesh.tube(bar % 2 ? 'paintRed' : 'sunYellow', [x, ground + 0.2, z], [x, ground + 0.95, z], 0.025, 5);
             mesh.tube('metalPaint', [x, ground + 0.95, z], [wheel[0], ground + 0.95, wheel[1]], 0.022, 5);
         }
@@ -566,7 +560,7 @@ const furnishLido = (
 ): void => {
     const { random, size } = context;
     const middle = size / 2;
-    const centre = (across[0] + across[1]) / 2;
+    const centre = middleOfSpan(across);
     const width = across[1] - across[0];
     const cut = notch && rectCenter(notch);
     const notched = cut && (frame.axis === 'x' ? cut[1] : cut[0]);

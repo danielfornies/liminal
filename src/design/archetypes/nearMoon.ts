@@ -1,11 +1,13 @@
 import { Matrix4, SphereGeometry } from 'three';
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { valueNoise } from '../../construction/sculpt/sdf';
-import { smoothstep } from '../../shared/math';
+import { polar } from '../../shared/geometry';
+import { lerp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { furnishWays, layWays } from './skyway';
 
@@ -18,7 +20,7 @@ const craters = Array.from({ length: 150 }, (_, index) => {
     const angle = hashUnit('crater angle', index) * Math.PI * 2;
     const level = Math.sqrt(1 - height * height);
     return {
-        toward: [Math.cos(angle) * level, height, Math.sin(angle) * level] satisfies Vec3,
+        toward: onCircle(angle, level, height) satisfies Vec3,
         wide: 0.045 + 0.36 * hashUnit('crater', index) ** 4.5,
     };
 });
@@ -59,7 +61,7 @@ const drawLadder = ({ mesh }: ChunkContext, foot: Vec3, head: Vec3): void => {
         const half = (0.27 - share * 0.09) * side;
         return [
             foot[0] + dx * share + across[0] * half,
-            foot[1] + (head[1] - foot[1]) * share,
+            lerp(foot[1], head[1], share),
             foot[2] + dz * share + across[1] * half,
         ];
     };
@@ -115,10 +117,10 @@ const nearMoon: Archetype = {
             drawLadder(context, [fx, 0, fz], [lx, face[1] - 0.62, lz]);
             drawWindow(context, face, -facing - Math.PI / 2, pitch);
             context.addCircleCollider([fx, fz], 0.32);
-            context.addLight([wx + (fx - wx) * 0.12, face[1] - 0.5, wz + (fz - wz) * 0.12], {
+            context.addLight([lerp(wx, fx, 0.12), face[1] - 0.5, lerp(wz, fz, 0.12)], {
                 color: 0xffc98a,
                 candela: 3,
-                behavior: { kind: 'steady' },
+                behavior: steadyLight,
             });
             ways.spots.push(rectAround([fx, fz], 0.8), rectAround(hub.center, 0.9));
             context.addSight(hub.center, 2.6, 'wondrous');

@@ -1,9 +1,10 @@
 import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4 } from 'three';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf } from '../../shared/geometry';
-import { lerp } from '../../shared/math';
+import { boundsOf, directionTo, distanceBetween, polar } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import { cross, minus, onCircle, plus, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
@@ -61,7 +62,7 @@ export const addBoulder = (
     for (let stone = random.integer(0, 2); stone > 0; stone--) {
         const angle = random.range(0, Math.PI * 2);
         const [reach, small] = [radius * random.range(1.1, 1.5), radius * random.range(0.12, 0.25)];
-        const at: Vec2 = [x + Math.cos(angle) * reach, z + Math.sin(angle) * reach];
+        const at = polar([x, z], angle, reach);
         addRockBlob(
             context,
             [at[0], context.groundHeight(at) + small * 0.1, at[1]],
@@ -83,7 +84,7 @@ const drawBoulderDetail = (context: ChunkContext, [x, z]: Vec2, radius: number, 
         for (let pebble = random.integer(3, 6) + Math.round(radius * 3); pebble > 0; pebble--) {
             const angle = random.range(0, Math.PI * 2);
             const reach = radius * random.range(1.05, 1.9);
-            const at: Vec2 = [x + Math.cos(angle) * reach, z + Math.sin(angle) * reach];
+            const at = polar([x, z], angle, reach);
             const small = radius * random.range(0.04, 0.11);
             addRockBlob(
                 context,
@@ -195,7 +196,7 @@ const drawGrowth = (context: ChunkContext, shape: GrowthShape): void => {
             const x = root[0] + Math.cos(lean) * off + dx * across * flute;
             const z = root[2] + Math.sin(lean) * off + dz * across * flute;
             const seat = along === 0 ? rock?.([x, z]) : undefined;
-            const near = seat === undefined ? 0 : Math.max(-0.4, Math.min(0.4, seat - root[1]));
+            const near = seat === undefined ? 0 : clamp(seat - root[1], -0.4, 0.4);
             const sunk = along === 0 ? -Math.sign(rise) * 0.16 : 0;
             positions.push(x, root[1] + rise * along + near + sunk, z);
         }
@@ -388,14 +389,7 @@ export const addLavaToe = (
 /** Two unit vectors lying in the surface whose normal is `normal`, at right angles to each other. */
 const wallBasis = (normal: Vec3): [Vec3, Vec3] => {
     const helper: Vec3 = Math.abs(normal[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-    const cross = (a: Vec3, b: Vec3): Vec3 => [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ];
-    const first = cross(normal, helper);
-    const length = Math.hypot(...first) || 1;
-    const along: Vec3 = [first[0] / length, first[1] / length, first[2] / length];
+    const along = unit(cross(normal, helper));
     return [along, cross(normal, along)];
 };
 
@@ -424,7 +418,7 @@ export const addMossPatch = (context: ChunkContext, point: Vec3, normal: Vec3, s
         context,
         'glowMoss',
         {
-            lightPosition: [point[0] + normal[0] * 0.7, point[1] + normal[1] * 0.7, point[2] + normal[2] * 0.7],
+            lightPosition: plus(point, normal, 0.7),
             candela: 1.6 * size,
         },
         (slot) => {
@@ -491,11 +485,7 @@ const addFloodMount = (context: ChunkContext, mount: FloodMount): Vec3 => {
     const { mesh, random } = context;
     if (mount.kind === 'bracket') {
         const { position, normal } = mount.rock;
-        const head: Vec3 = [
-            position[0] + normal[0] * 0.3,
-            position[1] + normal[1] * 0.3,
-            position[2] + normal[2] * 0.3,
-        ];
+        const head = plus(position, normal, 0.3);
         mesh.tube(
             'metalDark',
             [position[0] - normal[0] * 0.05, position[1] - normal[1] * 0.05, position[2] - normal[2] * 0.05],
@@ -536,14 +526,9 @@ export const addFloodLamp = (
 ): void => {
     const { mesh } = context;
     const head = addFloodMount(context, mount);
-    const offset: Vec3 = [target[0] - head[0], target[1] - head[1], target[2] - head[2]];
-    const range = Math.hypot(...offset) || 1;
-    const axis: Vec3 = [offset[0] / range, offset[1] / range, offset[2] / range];
-    const along = (metres: number): Vec3 => [
-        head[0] + axis[0] * metres,
-        head[1] + axis[1] * metres,
-        head[2] + axis[2] * metres,
-    ];
+    const offset = minus(target, head);
+    const axis = unit(offset);
+    const along = (metres: number): Vec3 => plus(head, axis, metres);
     mesh.taperedTube('metalDark', along(-0.12), along(0.1), [0.1, 0.15], 10);
     const lens = along(0.105);
     if (state === 'dead') {
@@ -564,10 +549,10 @@ export const addFloodLamp = (
 export const addDeadBranch = (context: ChunkContext, foot: Vec3, tip: Vec3): void => {
     const { mesh, random } = context;
     mesh.taperedTube('bleachedWood', foot, tip, [0.07, 0.02], 6);
-    const direction: Vec3 = [tip[0] - foot[0], tip[1] - foot[1], tip[2] - foot[2]];
+    const direction = minus(tip, foot);
     for (let fork = random.integer(3, 5); fork > 0; fork--) {
         const t = random.range(0.25, 0.9);
-        const start: Vec3 = [foot[0] + direction[0] * t, foot[1] + direction[1] * t, foot[2] + direction[2] * t];
+        const start = plus(foot, direction, t);
         const length = random.range(0.4, 0.9) * (1.1 - t);
         const end: Vec3 = [
             start[0] + direction[0] * 0.25 + random.range(-0.5, 0.5) * length,
@@ -585,15 +570,11 @@ const drawBranchDetail = (context: ChunkContext, foot: Vec3, tip: Vec3): void =>
         `branch:${foot.map((value) => value.toFixed(2)).join(':')}`,
         () => {
             const { mesh, random } = context;
-            const direction: Vec3 = [tip[0] - foot[0], tip[1] - foot[1], tip[2] - foot[2]];
+            const direction = minus(tip, foot);
             mesh.ellipsoid('bleachedWood', foot, [0.1, 0.06, 0.1], [0, 1, 0], 0, 6);
             for (let twig = random.integer(4, 7); twig > 0; twig--) {
                 const t = random.range(0.2, 1);
-                const start: Vec3 = [
-                    foot[0] + direction[0] * t,
-                    foot[1] + direction[1] * t,
-                    foot[2] + direction[2] * t,
-                ];
+                const start = plus(foot, direction, t);
                 const length = random.range(0.12, 0.3);
                 mesh.taperedTube(
                     'bleachedWood',
@@ -607,11 +588,7 @@ const drawBranchDetail = (context: ChunkContext, foot: Vec3, tip: Vec3): void =>
                     3,
                 );
             }
-            const knot: Vec3 = [
-                foot[0] + direction[0] * 0.5,
-                foot[1] + direction[1] * 0.5,
-                foot[2] + direction[2] * 0.5,
-            ];
+            const knot = plus(foot, direction, 0.5);
             mesh.sphere('bleachedWood', knot, 0.045, 6);
         },
         true,
@@ -851,12 +828,8 @@ export const addCrystalCluster = (
                 const length = size * random.range(0.35, 1.0) * (crystal === 0 ? 1.5 : 1);
                 const radius = size * random.range(0.04, 0.09);
                 const reach = crystal === 0 ? 0 : size * random.range(0.05, 0.28);
-                const foot: Vec3 = [Math.cos(heading) * reach, 0.04, Math.sin(heading) * reach];
-                const [dx, dy, dz] = [
-                    Math.cos(heading) * Math.sin(lean),
-                    Math.cos(lean),
-                    Math.sin(heading) * Math.sin(lean),
-                ];
+                const foot = onCircle(heading, reach, 0.04);
+                const [dx, dy, dz] = onCircle(heading, Math.sin(lean), Math.cos(lean));
                 const shoulder: Vec3 = [foot[0] + dx * length, foot[1] + dy * length, foot[2] + dz * length];
                 mesh.taperedTube(slot, foot, shoulder, [radius, radius * 0.92], 6);
                 mesh.taperedTube(
@@ -878,7 +851,7 @@ export const addCrystalCluster = (
                     const small = size * context.random.range(0.03, 0.07);
                     mesh.orientedBox(
                         'caveRockWet',
-                        [Math.cos(angle) * reach, small * 0.4, Math.sin(angle) * reach],
+                        onCircle(angle, reach, small * 0.4),
                         [small * 1.4, small, small],
                         [context.random.range(-0.4, 0.4), context.random.range(0, 3), context.random.range(-0.4, 0.4)],
                         small * 0.2,
@@ -902,10 +875,10 @@ export const addMineRails = (context: ChunkContext, points: readonly Vec2[], gau
     let next = 0;
     for (let index = 0; index + 1 < points.length; index++) {
         const [a, b] = [points[index], points[index + 1]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const length = distanceBetween(a, b);
         if (length < 1e-4) continue;
 
-        const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+        const [ux, uz] = directionTo(a, b);
         const [nx, nz] = [-uz, ux];
         const [from, to] = [context.groundHeight(a), context.groundHeight(b)];
         const groundAt = (along: number) => lerp(from, to, along / length);
@@ -1287,7 +1260,7 @@ const scatterTalus = (context: ChunkContext, material: MaterialKey, radius: numb
             const reach = radius * random.range(1.5, 2.4);
             addRockBlob(
                 context,
-                [Math.cos(angle) * reach, small * 0.2, Math.sin(angle) * reach],
+                onCircle(angle, reach, small * 0.2),
                 [small, small * 0.7, small * 0.9],
                 material,
                 0.3,
@@ -1649,14 +1622,7 @@ export const addGuanoMound = (context: ChunkContext, placement: PropPlacement, r
                 for (let pellet = context.random.integer(6, 12); pellet > 0; pellet--) {
                     const angle = context.random.range(0, Math.PI * 2);
                     const reach = radius * context.random.range(0.9, 1.4);
-                    mesh.ellipsoid(
-                        'guano',
-                        [Math.cos(angle) * reach, 0.01, Math.sin(angle) * reach],
-                        [0.03, 0.015, 0.022],
-                        [0, 1, 0],
-                        angle,
-                        4,
-                    );
+                    mesh.ellipsoid('guano', onCircle(angle, reach, 0.01), [0.03, 0.015, 0.022], [0, 1, 0], angle, 4);
                 }
                 mesh.sphere(
                     'bleachedWood',

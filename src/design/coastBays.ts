@@ -24,6 +24,37 @@ type BayLie = {
     unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[]; encloses?: true; winds?: WoundEnd };
 };
 
+/** The shores of a drift with coves among them: how far into the walk they begin, how long they and the land between them are. */
+const driftCoves = {
+    from: [7, 11],
+    length: [17, 25],
+    gap: [15, 25],
+    before: 8,
+    over: 3.2,
+    shoulder: 2.6,
+    reach: 2.5,
+} satisfies Partial<BayLie>;
+
+/** The first of them, shorter than the rest, the third a cove. */
+const driftFirsts = {
+    firsts: [
+        { length: [10, 12], gap: [8, 11] },
+        { length: [13, 17], gap: [10, 14] },
+        { length: [9, 11], gap: [13, 20] },
+    ],
+    encloses: true,
+} satisfies BayLie['unveils'];
+
+/** The shores of a dream whose places the player chose, sooner and shorter. */
+const customShores = {
+    from: [2, 3.5],
+    length: [9, 14],
+    gap: [6, 10],
+    before: 2,
+    over: 1.8,
+    shoulder: 2.6,
+} satisfies BayLie;
+
 /**
  * Where the sea runs along the walk. One side of the band, the same all its length, is the coast: in bays the
  * sea comes right up to the band's own rooms, and between them headlands hold it off. Lengths are in chunks.
@@ -37,7 +68,7 @@ export const bayConfig = {
         /** As the drift's, but the shore comes in to meet the walk. */
         driftInlets: { from: [12, 20], length: [15, 22], gap: [16, 28], before: 8, over: 3.2, shoulder: 2.6 },
         /** Such inlets in a custom dream, fit for even the shortest: a few rooms from the bedroom, and again soon after. */
-        customInlets: { from: [2, 3.5], length: [9, 14], gap: [6, 10], before: 2, over: 1.8, shoulder: 2.6 },
+        customInlets: customShores,
         /**
          * As the drift's inlets, but the sea out of reach at the first two bays: they come sooner, and are shorter, so
          * that the first beach to be walked on lies no further into the dream. Seen from a clifftop its headlands have
@@ -58,131 +89,19 @@ export const bayConfig = {
                 ],
             },
         },
-        customUnveiled: {
-            from: [2, 3.5],
-            length: [9, 14],
-            gap: [6, 10],
-            before: 2,
-            over: 1.8,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: { firsts: [] },
-        },
+        customUnveiled: { ...customShores, reach: 2.5, unveils: { firsts: [] } },
         /** As the unveiled ones, and the first shore to be walked on a cove, before longer ones than there were. */
-        driftEnclosed: {
-            from: [7, 11],
-            length: [17, 25],
-            gap: [15, 25],
-            before: 8,
-            over: 3.2,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: {
-                firsts: [
-                    { length: [10, 12], gap: [8, 11] },
-                    { length: [13, 17], gap: [10, 14] },
-                    { length: [9, 11], gap: [13, 20] },
-                ],
-                encloses: true,
-            },
-        },
-        customEnclosed: {
-            from: [2, 3.5],
-            length: [9, 14],
-            gap: [6, 10],
-            before: 2,
-            over: 1.8,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: { firsts: [], encloses: true },
-        },
+        driftEnclosed: { ...driftCoves, unveils: { ...driftFirsts } },
+        customEnclosed: { ...customShores, reach: 2.5, unveils: { firsts: [], encloses: true } },
         /** As the enclosed ones, with paths that wind down some of the cliffs. */
-        driftWinding: {
-            from: [7, 11],
-            length: [17, 25],
-            gap: [15, 25],
-            before: 8,
-            over: 3.2,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: {
-                firsts: [
-                    { length: [10, 12], gap: [8, 11] },
-                    { length: [13, 17], gap: [10, 14] },
-                    { length: [9, 11], gap: [13, 20] },
-                ],
-                encloses: true,
-                winds: 'winding',
-            },
-        },
-        customWinding: {
-            from: [2, 3.5],
-            length: [9, 14],
-            gap: [6, 10],
-            before: 2,
-            over: 1.8,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: { firsts: [], encloses: true, winds: 'winding' },
-        },
+        driftWinding: { ...driftCoves, unveils: { ...driftFirsts, winds: 'winding' } },
+        customWinding: { ...customShores, reach: 2.5, unveils: { firsts: [], encloses: true, winds: 'winding' } },
         /** The same, but higher, and with stairs carved in them. */
-        driftCarved: {
-            from: [7, 11],
-            length: [17, 25],
-            gap: [15, 25],
-            before: 8,
-            over: 3.2,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: {
-                firsts: [
-                    { length: [10, 12], gap: [8, 11] },
-                    { length: [13, 17], gap: [10, 14] },
-                    { length: [9, 11], gap: [13, 20] },
-                ],
-                encloses: true,
-                winds: 'carved',
-            },
-        },
-        customCarved: {
-            from: [2, 3.5],
-            length: [9, 14],
-            gap: [6, 10],
-            before: 2,
-            over: 1.8,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: { firsts: [], encloses: true, winds: 'carved' },
-        },
+        driftCarved: { ...driftCoves, unveils: { ...driftFirsts, winds: 'carved' } },
+        customCarved: { ...customShores, reach: 2.5, unveils: { firsts: [], encloses: true, winds: 'carved' } },
         /** The same, with the gardens of a great house over the stairs. */
-        driftHanging: {
-            from: [7, 11],
-            length: [17, 25],
-            gap: [15, 25],
-            before: 8,
-            over: 3.2,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: {
-                firsts: [
-                    { length: [10, 12], gap: [8, 11] },
-                    { length: [13, 17], gap: [10, 14] },
-                    { length: [9, 11], gap: [13, 20] },
-                ],
-                encloses: true,
-                winds: 'hanging',
-            },
-        },
-        customHanging: {
-            from: [2, 3.5],
-            length: [9, 14],
-            gap: [6, 10],
-            before: 2,
-            over: 1.8,
-            shoulder: 2.6,
-            reach: 2.5,
-            unveils: { firsts: [], encloses: true, winds: 'hanging' },
-        },
+        driftHanging: { ...driftCoves, unveils: { ...driftFirsts, winds: 'hanging' } },
+        customHanging: { ...customShores, reach: 2.5, unveils: { firsts: [], encloses: true, winds: 'hanging' } },
     } satisfies Record<string, BayLie>,
     /** How many bays a walk that unveils the sea has at the least for the first, then the first two, to be out of reach. */
     withheld: [3, 4],

@@ -25,7 +25,16 @@ import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
-import { axisFrame, axisFrameTowards, footprintOf, gridCenters, preferredAxis, solidSides, twinsIn } from './recipes';
+import {
+    anywhere,
+    axisFrame,
+    axisFrameTowards,
+    footprintOf,
+    gridCenters,
+    preferredAxis,
+    solidSides,
+    twinsIn,
+} from './recipes';
 
 /** The floors of the offices that are each made of one thing, and each done out and lit in a way of its own. */
 
@@ -357,7 +366,7 @@ const gardenFloor: Archetype = {
                     alike(() => addDesk(context, desk, 1.5, 0.75, { screen: true }));
             }
         for (let tuft = 0; tuft < 700; tuft++) {
-            const at: Vec2 = [random.range(0.4, size - 0.4), random.range(0.4, size - 0.4)];
+            const at = anywhere(context, 0.4);
             // Trodden down along the ways through, long everywhere else.
             const way = Math.min(Math.abs(at[0] - size / 2), Math.abs(at[1] - size / 2));
             if (way > 0.7) addGrassTuft(context, random, at, random.range(0.4, 0.75), 'grassTuft');

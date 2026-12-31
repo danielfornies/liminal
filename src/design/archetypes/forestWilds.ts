@@ -1,7 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { type CrownPlanting, plantCrags, raiseCrags, type Stack } from '../../construction/elements/crags';
 import { addLimb } from '../../construction/elements/nature';
-import { polar } from '../../construction/elements/organic';
 import {
     banksAlong,
     type Landform,
@@ -14,7 +13,7 @@ import { addFissure, discKeepout, trailKeepouts } from '../../construction/eleme
 import { addFallenLog, addHangingLantern } from '../../construction/props/forestProps';
 import { addFirePit } from '../../construction/props/hellProps';
 import { addAnimalSkull, addMossPatch, addPlankBridge } from '../../construction/props/rockProps';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, directionTo, polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type ChunkRecord, sides } from '../../types/world';
@@ -273,8 +272,7 @@ const swallowHole: Archetype = {
         });
         for (const points of caves) {
             const [before, end] = [points[0], points[1]];
-            const length = Math.hypot(end[0] - before[0], end[1] - before[1]);
-            caveEnd(context, end, [(before[0] - end[0]) / length, (before[1] - end[1]) / length]);
+            caveEnd(context, end, directionTo(end, before));
         }
         sunThrough(context, hub, radius - 1.2, 0.6);
         undergrowth(context, { ferns: random.integer(22, 40), deadwood: random.integer(1, 2) });
@@ -303,7 +301,7 @@ const rockDen: Archetype = {
                 // Over an open side the rock has given way already, and what stands there belongs to both rooms.
                 points: points.filter(
                     (_, index) =>
-                        (index % 3 === 0 && (index > 5 || context.info.edges[side].shape.kind !== 'open')) ||
+                        (index % 3 === 0 && (index > 5 || context.edgeKind(side) !== 'open')) ||
                         index === points.length - 1,
                 ),
                 half: random.range(1.25, 1.75),

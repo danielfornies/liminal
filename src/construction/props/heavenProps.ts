@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, midpoint, polarOffset } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -23,7 +24,7 @@ const rainbowBands = [
 export const addWhiteSlab = (context: ChunkContext, from: Vec2, to: Vec2, height: number, thickness = 0.28): void => {
     const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
     const length = Math.hypot(dx, dz);
-    const middle: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const middle = midpoint(from, to);
     const foot = Math.min(context.groundHeight(from), context.groundHeight(to), context.groundHeight(middle)) - 0.3;
     const top = Math.max(context.groundHeight(from), context.groundHeight(to)) + height;
     context.mesh.orientedBox(
@@ -46,8 +47,7 @@ export const addArrowSign = (
     [from, to]: [Vec2, Vec2],
     { along, height, facing, thickness }: { along: number; height: number; facing: 1 | -1; thickness: number },
 ): void => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const direction: Vec2 = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const direction = directionTo(from, to);
     const out: Vec2 = [-direction[1] * facing, direction[0] * facing];
     const base = context.groundHeight([from[0] + direction[0] * along, from[1] + direction[1] * along]);
     const point = (u: number, y: number, w: number): Vec3 => [
@@ -133,7 +133,7 @@ const faceUp: Vec3 = [0, 0.944, -0.33];
 const drawPetals = (mesh: MeshBatcher, center: Vec3, radius: number, turned: number): void => {
     const petals = 11;
     const at = (angle: number, reach: number, out: number): Vec3 => {
-        const [across, rise] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+        const [across, rise] = polarOffset(angle, reach);
         return [
             center[0] + across,
             center[1] + faceUp[1] * rise + faceOut[1] * out,

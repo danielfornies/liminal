@@ -1,4 +1,5 @@
 import { clamp, smoothstep } from '../shared/math';
+import { distance3 } from '../shared/vectors';
 import type { Vec3 } from '../types/geometry';
 import type { Jolt } from '../types/machinery';
 
@@ -14,7 +15,7 @@ export const tremorAt = (jolts: readonly Jolt[], eye: Vec3, seconds: number): Ve
     const { lift, reach, fades, trembles, most } = tremorConfig;
     let [across, up] = [0, 0];
     for (const { position, rate, phase, weight } of jolts) {
-        const away = Math.hypot(position[0] - eye[0], position[1] - eye[1], position[2] - eye[2]);
+        const away = distance3(eye, position);
         if (away > reach * 4) continue;
 
         const turns = seconds * rate + phase;

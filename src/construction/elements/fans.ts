@@ -1,6 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersByRow } from '../../shared/geometry';
 import { cross, plus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
 import { insideEdgeWalls } from '../walls';
@@ -98,12 +100,7 @@ const addGuard = (context: ChunkContext, { at }: FanFrame, radius: number, half:
     mesh.tube('metalDark', at(0, 0, out - 0.04), at(0, 0, out + 0.025), radius * 0.1, 10, true);
     mesh.tube('chrome', at(0, 0, out + 0.025), at(0, 0, out + 0.032), radius * 0.045, 8, true);
     const corner = half + radius * 0.08;
-    for (const [u, v] of [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-    ])
+    for (const [u, v] of cornersByRow)
         mesh.tube(
             'chrome',
             at(u * corner, v * corner, 0.12),
@@ -191,7 +188,7 @@ export const addFan = (context: ChunkContext, center: Vec3, axis: Vec3, options:
     context.addLight(plus(center, axis, 1.2), {
         color,
         candela: candela * 0.18,
-        behavior: { kind: 'steady' },
+        behavior: steadyLight,
         fill: true,
     });
 };

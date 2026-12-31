@@ -2,9 +2,8 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addBulb, addPendant } from '../../construction/elements/lighting';
-import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool, bathPoolFinishes } from '../../construction/elements/pool';
-import { addDome, addRoundRoom, openCeilingOverCircle } from '../../construction/elements/rotunda';
+import { addDome, addRoundRoom, inGap, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
 import { addBucket } from '../../construction/props/saunaProps';
@@ -30,7 +29,9 @@ import {
     addWallSpout,
 } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
+import { polar } from '../../shared/geometry';
 import { expandRect, rectAround, rectCenter, rectOf, rectSize, subtractRects } from '../../shared/rect';
+import { unit } from '../../shared/vectors';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { facingAlong } from '../seating';
@@ -48,6 +49,7 @@ import {
 } from './bathRecipes';
 import { sideStrip } from './cityRecipes';
 import {
+    anywhere,
     axisFrame,
     gridCenters,
     isSolidAt,
@@ -117,13 +119,12 @@ const hammam: Archetype = {
                     -Math.sin(phi) * inner,
                     -Math.sin(theta) * Math.cos(phi) * dome[1],
                 ];
-                const length = Math.hypot(...inward);
                 const size3 = 0.07 + (1 - ring) * 0.08;
                 context.mesh.ellipsoid(
                     random.pick(['backlitPanes', 'backlitGlassBlock', 'backlitLeaded'] as const),
                     at,
                     [size3, 0.015, size3],
-                    [inward[0] / length, inward[1] / length, inward[2] / length],
+                    unit(inward),
                     theta,
                     6,
                 );
@@ -135,12 +136,7 @@ const hammam: Archetype = {
             { position: center, turns: 0, decay: random.chance(0.15) ? randomPropDecay(random, 3) : undefined },
             random.range(1.4, 1.9),
         );
-        const clear = (angle: number) =>
-            !gaps.some((gap) => {
-                const middle = (gap.from + gap.to) / 2;
-                const offset = Math.atan2(Math.sin(angle - middle), Math.cos(angle - middle));
-                return Math.abs(offset) <= (gap.to - gap.from) / 2 + 0.3;
-            });
+        const clear = (angle: number) => !inGap(gaps, angle, 0.3);
         for (let i = 0; i < 8; i++) {
             const angle = ((i + 0.5) / 8) * Math.PI * 2;
             if (!clear(angle) || !random.chance(0.8)) continue;
@@ -387,7 +383,7 @@ const rockPool: Archetype = {
             addSpaStool(context, { position: [deck.x1 - 0.7, deck.z1 - 0.7], turns: randomTurns(random) });
         }
         for (let stone = 0; stone < 5; stone++) {
-            const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+            const at = anywhere(context, 1.5);
             if (isOpenFloor(context, rectAround(at, 0.5))) context.mesh.disc('stonePath', at, [0, 0.28], 0.014);
         }
         if (random.chance(0.6)) addPlant(context, { position: [size - 1.4, 1.4], turns: 0 }, 1.6);
@@ -627,7 +623,7 @@ const cloisterBath: Archetype = {
             ];
             for (const [side, [x, z]] of bulbs) {
                 // A walk along a whole wall has its windows, and needs only every other bulb.
-                if (index % 2 && context.info.edges[side].shape.kind === 'wall') continue;
+                if (index % 2 && context.edgeKind(side) === 'wall') continue;
 
                 addBulb(context, [x, soffit - 0.25, z], { cableTop: soffit });
             }

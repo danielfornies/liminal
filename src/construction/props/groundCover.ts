@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { bladeTones, tuftClumps } from '../../materials/textures/wildTextures';
+import { polar } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -152,7 +153,7 @@ const drawMossBuds = (context: ChunkContext, position: Vec2, size: number): void
             for (let bud = random.integer(2, 4); bud > 0; bud--) {
                 const angle = random.range(0, Math.PI * 2);
                 const reach = size * random.range(0.5, 0.8);
-                const at: Vec2 = [position[0] + Math.cos(angle) * reach, position[1] + Math.sin(angle) * reach];
+                const at = polar(position, angle, reach);
                 const radius = size * random.range(0.05, 0.1);
                 context.mesh.shapedLathe('moss', [at[0], context.groundHeight(at) - rootDepth, at[1]], moundProfile, {
                     scale: [radius, radius * random.range(0.6, 0.9), radius],

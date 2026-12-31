@@ -1,12 +1,10 @@
-import { smoothstep } from '../../shared/math';
+import { floorMod, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /** What only the estate on the hill is made of: its stones laid like a puzzle, the bark of its planes and its pavements. */
-
-const wrap = (value: number, period: number) => ((value % period) + period) % period;
 
 /**
  * Crazy paving stood up as the foot of a wall: flat stones of any shape, one of `stones` each, fitted together in pale mortar.
@@ -31,7 +29,7 @@ export const crazyPavingTexture = ({
             for (let dx = -1; dx <= 1; dx++)
                 for (let dy = -1; dy <= 1; dy++) {
                     const [column, row] = [Math.floor(px) + dx, Math.floor(py) + dy];
-                    const id = wrap(column, cells) * 97 + wrap(row, cells);
+                    const id = floorMod(column, cells) * 97 + floorMod(row, cells);
                     const distance = Math.hypot(
                         px - column - 0.12 - hashUnit(seed, id, 1) * 0.76,
                         py - row - 0.12 - hashUnit(seed, id, 2) * 0.76,
@@ -144,7 +142,7 @@ export const pantileTexture = ({
             const column = Math.floor(u * across);
             const side = (u * across - column - 0.5) * 2;
             const back = Math.sqrt(Math.max(0, 1 - side * side));
-            const id = wrap(row, rows) * 31 + column;
+            const id = floorMod(row, rows) * 31 + column;
             const clay = clays[Math.floor(hashUnit(seed, id, 1) * clays.length)];
             const grown = smoothstep(0.58, 0.72, noise.fractal(u, v, 5, 4)) * 0.45;
             // The lip of a tile catches the light, and throws the head of the one it lies on into shade.

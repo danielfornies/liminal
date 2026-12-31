@@ -2,6 +2,7 @@ import { addBacklitPanel } from '../../construction/elements/backlit';
 import { addSkylight } from '../../construction/elements/structure';
 import { addCastBench } from '../../construction/props/castProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onAxis } from '../../shared/geometry';
 import { hash, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
@@ -40,8 +41,7 @@ const monolithField: Archetype = {
         for (let row = along / 2; row < size; row += along)
             for (let lane = across / 2; lane < size; lane += across) {
                 const position = frame.point(row, lane);
-                const half: Vec2 =
-                    frame.axis === 'x' ? [field.long / 2, field.wide / 2] : [field.wide / 2, field.long / 2];
+                const half: Vec2 = onAxis(frame.axis, field.long / 2, field.wide / 2);
                 const rect = rectAround(position, ...half);
                 if (!placement.claim(rect, { borderMargin: 0.05 })) continue;
 

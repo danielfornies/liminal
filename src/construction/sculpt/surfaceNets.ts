@@ -1,3 +1,4 @@
+import { lerp } from '../../shared/math';
 import { type Field, padded, type Solid } from './sdf';
 
 /** Triangles with smooth normals: three vertices each, not shared. */
@@ -100,9 +101,9 @@ const meanCrossing = (cornerValues: Float32Array): number[] => {
         if (va < 0 === vb < 0) continue;
         const t = va / (va - vb);
         const [ca, cb] = [corners[a], corners[b]];
-        sx += ca[0] + (cb[0] - ca[0]) * t;
-        sy += ca[1] + (cb[1] - ca[1]) * t;
-        sz += ca[2] + (cb[2] - ca[2]) * t;
+        sx += lerp(ca[0], cb[0], t);
+        sy += lerp(ca[1], cb[1], t);
+        sz += lerp(ca[2], cb[2], t);
         count++;
     }
     return [sx / count, sy / count, sz / count];

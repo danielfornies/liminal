@@ -500,6 +500,9 @@ export const archetypes = dressed({
 
 export type ArchetypeId = keyof typeof archetypes;
 
+/** How much likelier some rooms are than others. */
+export type RoomOdds = Partial<Record<ArchetypeId, number>>;
+
 export const isArchetypeId = (value: string): value is ArchetypeId => value in archetypes;
 
 /** Zones that grow another zone's rooms: the real bedroom is the dream's own room. */
@@ -521,7 +524,7 @@ const ownArchetypes = (zone: ZoneId): ArchetypeId[] => {
 export const stairSeatOf = (id: ArchetypeId): number => ownArchetypes(archetypes[id].zone).indexOf(id);
 
 /** Relative odds of each archetype that grows in `zone`. */
-export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> =>
+export const archetypeWeights = (zone: ZoneId): RoomOdds =>
     Object.fromEntries(ownArchetypes(grownAs[zone] ?? zone).map((id) => [id, archetypes[id].weight]));
 
 /** Rooms built to be strange, which come up only as the world frays. */
@@ -532,10 +535,7 @@ const surrealRooms: ReadonlySet<string> = new Set(Object.keys(surrealArchetypes)
  * back where the world is plausible (`surrealRoomOdds`). Where they are all there is, as when a custom
  * dream asks for one, the odds are left as they are.
  */
-export const plausibleOdds = (
-    odds: Partial<Record<ArchetypeId, number>>,
-    strangeness: number,
-): Partial<Record<ArchetypeId, number>> => {
+export const plausibleOdds = (odds: RoomOdds, strangeness: number): RoomOdds => {
     const scale = surrealRoomOdds(strangeness);
     const held = typedEntries(odds).map(
         ([id, weight = 0]) => [id, surrealRooms.has(id) ? weight * scale : weight] as const,
@@ -547,11 +547,7 @@ export const plausibleOdds = (
  * The odds of the last room of a dead end that ends in wonder: `odds`, but, at `share` of the draws, one of
  * the rooms `zone` has that are built to be strange, however plausible the world is there.
  */
-export const wondrousOdds = (
-    zone: ZoneId,
-    odds: Partial<Record<ArchetypeId, number>>,
-    share = 0.65,
-): Partial<Record<ArchetypeId, number>> => {
+export const wondrousOdds = (zone: ZoneId, odds: RoomOdds, share = 0.65): RoomOdds => {
     const strange = ownArchetypes(zone).filter(
         (id) => surrealRooms.has(id) && archetypes[id].weight > 0 && archetypes[id].holdsOddities !== false,
     );
@@ -591,7 +587,7 @@ const grandFlight = { grandFlight: 1.6 };
  * Climbing rooms a zone builds in its own materials besides its own, or besides the stair hall and the spiral
  * hall where it has none: their odds against the others'.
  */
-const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, number>>>> = {
+const sharedConnectors: Partial<Record<ZoneId, RoomOdds>> = {
     spa: { stairHall: 1.5, spiralHall: 1, ...grandFlight },
     brutalist: { stairHall: 1.5, spiralHall: 1, ...grandFlight },
     megastructure: { stairHall: 1.5, spiralHall: 1, ...grandFlight },
@@ -624,7 +620,7 @@ const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, numbe
  * shares, or else the stair hall and the spiral hall indoors and the terraces under the sky, built in the
  * zone's materials.
  */
-export const connectorWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> => {
+export const connectorWeights = (zone: ZoneId): RoomOdds => {
     const own = typedKeys(archetypes).filter((id) => archetypes[id].zone === zone && isConnector(id));
     if (own.length)
         return {

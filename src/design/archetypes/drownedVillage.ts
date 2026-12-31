@@ -8,7 +8,7 @@ import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { chamberAt, clearings, hollow, lightTheWay, passagesAlong, wetOf } from './cave';
-import { layTrails } from './recipes';
+import { anywhere, layTrails, nearMiddle } from './recipes';
 
 /** How deep the lake is. */
 const depth = 1.9;
@@ -85,10 +85,10 @@ const drownedVillage: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size, mesh, placement } = context;
+        const { random, mesh, placement } = context;
         const roof = random.range(6.5, 8);
         context.raiseCeiling(roof + 1.2);
-        const centre: Vec2 = [size / 2 + random.range(-0.4, 0.4), size / 2 + random.range(-0.4, 0.4)];
+        const centre = nearMiddle(context, 0.4);
         const heading = random.range(0, Math.PI * 2);
         const outline = ragged(context, centre, [4.4, 3.9], { turn: heading, rough: 0.035, corners: 36 });
         // Round the lake on every side, so a way leads from each mouth to each other along the shore.
@@ -101,7 +101,7 @@ const drownedVillage: Archetype = {
             ...clearings([discKeepout(centre, 6.1)], 3),
         ]);
         for (let straws = random.integer(4, 6); straws > 0; straws--) {
-            const at: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+            const at = anywhere(context, 3);
             const top = cave.roofAt(at);
             if (top !== undefined) addSodaStraws(context, at, top + 0.1, random.integer(6, 12));
         }

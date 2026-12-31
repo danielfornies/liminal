@@ -1,8 +1,9 @@
+import { lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { conventOdds } from './convent';
 import { desertlandConfig, desertRoomAt } from './desertland';
 import { estateOdds } from './hillEstate';
@@ -15,8 +16,6 @@ import { moodedOdds, wingCellOf } from './moods';
 import { liesOpen, openYardRoom } from './openYards';
 import type { EdgeOdds } from './worldConfig';
 import { zones } from './zones';
-
-type RoomOdds = Partial<Record<ArchetypeId, number>>;
 
 /**
  * The quarters of a zone, and the one great sight of each wing. A wing, the few chunks that share a level, a mood
@@ -396,7 +395,7 @@ export const quarterOdds = (
     const { beyond, sights: share } = quarterConfig;
     const own = quarter ? total(odds, quarter.own) : 0;
     const every = quarter ? total(odds, quarter.all) : 0;
-    const within = own > 0 ? every / (own + beyond * (every - own)) : 1;
+    const within = own > 0 ? every / lerp(own, every, beyond) : 1;
     const lean = (id: ArchetypeId): number => {
         if (sights.has(id)) return share.elsewhere;
         if (!quarter?.all.has(id)) return 1;

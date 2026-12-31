@@ -14,7 +14,7 @@ import {
     figureHeightOf,
 } from '../../construction/props/figures';
 import { addFusedBodies, type FusedForm, fusedFootprint, fusedHeight } from '../../construction/props/fusedBodies';
-import { yawTo } from '../../shared/geometry';
+import { distanceBetween, lerp2, yawTo } from '../../shared/geometry';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { chunkStrangeness, frayingOf } from '../strangeness';
@@ -215,12 +215,9 @@ const standingAt = ({ position, distance, point }: Spot, berth: number, lanes: L
     if (distance < berth) return undefined;
     if (distance > berth + stepsUp) return position;
 
-    const away = Math.hypot(position[0] - point[0], position[1] - point[1]);
+    const away = distanceBetween(point, position);
     const share = (distance - berth) / away;
-    const closer: Vec2 = [
-        position[0] + (point[0] - position[0]) * share,
-        position[1] + (point[1] - position[1]) * share,
-    ];
+    const closer = lerp2(position, point, share);
     // Where ways meet, a step towards one may be a step into another.
     return nearestWay(closer, lanes).distance < berth - 0.03 ? position : closer;
 };

@@ -1,7 +1,7 @@
 import { lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import type { DreamEcho, Dreamer, Tone } from '../types/dreamer';
-import { type Mood, type MoodTint, moods } from '../types/moods';
+import { type MoodOdds, type MoodTint, moods } from '../types/moods';
 import { insistenceOf } from './knocking';
 
 /**
@@ -111,7 +111,7 @@ export const dreamerConfig = {
         wondrous: { dreamy: 1, curious: 0.8 },
         sombre: { melancholy: 0.9, lonely: 0.8 },
         dreadful: { creepy: 1, eerie: 0.8, menacing: 0.4 },
-    } satisfies Record<Sign, Partial<Record<Mood, number>>>,
+    } satisfies Record<Sign, MoodOdds>,
 } as const;
 
 /**
@@ -124,7 +124,7 @@ type Sign = 'opened' | 'passed' | 'strayed' | 'kept' | 'lingering' | 'rushing' |
  * Where the dream leans: `moods`, how strongly towards each, and `strength`, the odds a wing not yet built
  * takes one of them rather than its own, from 0 to `dreamerConfig.most`.
  */
-export type Leaning = { moods: Partial<Record<Mood, number>>; strength: number };
+export type Leaning = { moods: MoodOdds; strength: number };
 
 export const freshDreamer = (): Dreamer => ({
     knocks: [],
@@ -252,11 +252,11 @@ const signsOf = (dreamer: Dreamer): [Sign, number][] => {
 /** Where the dream leans, from what the dreamer has done. */
 export const leaningOf = (dreamer: Dreamer): Leaning => {
     const { leans, full, most } = dreamerConfig;
-    const toward: Partial<Record<Mood, number>> = {};
+    const toward: MoodOdds = {};
     let total = 0;
     for (const [sign, amount] of signsOf(dreamer)) {
         total += amount;
-        const lean: Partial<Record<Mood, number>> = leans[sign];
+        const lean: MoodOdds = leans[sign];
         for (const [mood, weight = 0] of typedEntries(lean)) toward[mood] = (toward[mood] ?? 0) + weight * amount;
     }
     return { moods: toward, strength: Math.min(1, total / full) * most };
@@ -317,5 +317,5 @@ export const tintOf = (leaning: Leaning): MoodTint | undefined => {
 };
 
 /** The odds of each mood, `odds`, turned towards `leaning`: only moods both allow stay. */
-export const leanedOdds = (odds: Partial<Record<Mood, number>>, leaning: Leaning): Partial<Record<Mood, number>> =>
+export const leanedOdds = (odds: MoodOdds, leaning: Leaning): MoodOdds =>
     Object.fromEntries(moods.map((mood) => [mood, (odds[mood] ?? 0) * (leaning.moods[mood] ?? 0)]));

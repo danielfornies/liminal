@@ -1,5 +1,6 @@
 import { churchGlassOf, isWindowless } from '../../design/churchGlass';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp, middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { WallOrder } from '../../types/zones';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -71,7 +72,7 @@ const drawSurround = (site: OrderSite, bay: Bay, materials: readonly [MaterialKe
     const { mesh } = site;
     const [x0, x1] = opening.span;
     const [level, top] = opening.heights;
-    const isDoor = site.context.info.edges[site.side].shape.kind === 'door';
+    const isDoor = site.context.edgeKind(site.side) === 'door';
     // The surround starts outside a door's casing.
     const margin = site.casing.reach + 0.04;
     const head = top + site.casing.rise;
@@ -254,11 +255,11 @@ const highWindow = { height: 2.6, width: 2.8, over: 0.6, share: 0.44 } as const;
  * the panel's top where there is no room for a window.
  */
 const drawHighWindow = (site: OrderSite, bay: Bay, [low, top]: Vec2): number => {
-    const sill = low + (top - low) * highWindow.share;
+    const sill = lerp(low, top, highWindow.share);
     const height = top - highWindow.over - sill;
     if (height < highWindow.height || isWindowless(site.context.info)) return top;
 
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const reach = highWindow.width / 2 + 0.4;
     if (!site.mount({ span: [middle - reach, middle + reach], heights: [sill - 0.4, sill + height + 0.35] }))
         return top;

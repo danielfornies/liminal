@@ -3,13 +3,14 @@ import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addOfficeChair } from '../construction/props/officeProps';
 import { addRockBlob } from '../construction/props/rockProps';
 import type { MaterialKey } from '../materials/materialCatalog';
+import { polar } from '../shared/geometry';
 import { typedEntries, typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import { rectAround } from '../shared/rect';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Mood } from '../types/moods';
 import { sides, type ZoneId } from '../types/world';
-import { claimFreeSpot } from './archetypes/recipes';
+import { claimFreeSpot, solidSides } from './archetypes/recipes';
 import { isDarkHall } from './darkHalls';
 import { wingRandom } from './moods';
 
@@ -112,7 +113,7 @@ const stillRain = (context: ChunkContext, random: SeededRandom): boolean => {
     for (let drop = mesh.segments(130, 50); drop > 0; drop--) {
         const angle = random.range(0, Math.PI * 2);
         const reach = Math.sqrt(random.next()) * radius;
-        const [x, z] = [middle[0] + Math.cos(angle) * reach, middle[1] + Math.sin(angle) * reach];
+        const [x, z] = polar(middle, angle, reach);
         const foot = ground + random.range(0.25, top - 0.2);
         const length = random.range(0.05, 0.11);
         mesh.taperedTube('chrome', [x, foot, z], [x, foot + length, z], [0.013, 0.001], 3, true);
@@ -184,7 +185,7 @@ const stride = 0.36;
  */
 const prints = (context: ChunkContext, random: SeededRandom): boolean => {
     const { size, isOutdoor } = context;
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const walls = solidSides(context);
     if (!isOutdoor && !walls.length) return false;
 
     const side = random.pick(isOutdoor ? sides : walls);

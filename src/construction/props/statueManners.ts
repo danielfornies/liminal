@@ -1,8 +1,8 @@
 import { statueLookOf, statueMannerOf, statueStream } from '../../design/statueLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { smoothstep } from '../../shared/math';
+import { lerp, smoothstep } from '../../shared/math';
 import { SeededRandom } from '../../shared/random';
-import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { cross, dot, lerp3, minus, onCircle, plus, times, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -197,7 +197,7 @@ const flatMesh = () => {
 
         const normal = unit(facing);
         const out = minus(a, inside);
-        const outward = normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] >= 0;
+        const outward = dot(normal, out) >= 0;
         for (const corner of outward ? [a, b, c] : [a, c, b]) positions.push(...corner);
         for (let corner = 0; corner < 3; corner++) normals.push(...(outward ? normal : times(normal, -1)));
     };
@@ -519,7 +519,7 @@ const rooted = (pose: FigurePose): Solid => {
         return smoothUnion(
             0.03,
             roundCone([shin[0] * 0.6, shin[1] * 0.75, shin[2] * 0.6], knuckle, 0.05, 0.05),
-            roundCone(knuckle, [Math.cos(angle + 0.35) * out, 0.005, Math.sin(angle + 0.35) * out], 0.05, 0.02),
+            roundCone(knuckle, onCircle(angle + 0.35, out, 0.005), 0.05, 0.02),
         );
     });
     return footed(
@@ -593,7 +593,7 @@ const stacked = (pose: FigurePose): SculptedMesh => {
         if (small ? distance > 0.012 : distance > -Math.min(...half) * 0.75) {
             if (small) return;
 
-            const at = min[longest] + (max[longest] - min[longest]) * random.range(0.38, 0.62);
+            const at = lerp(min[longest], max[longest], random.range(0.38, 0.62));
             cut(min, max.map((value, axis) => (axis === longest ? at : value)) as Vec3);
             cut(min.map((value, axis) => (axis === longest ? at : value)) as Vec3, max);
             return;

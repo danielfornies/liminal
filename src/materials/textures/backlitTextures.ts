@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/math';
+import { lerp, smoothstep } from '../../shared/math';
 import { hashUnit, SeededRandom } from '../../shared/random';
 import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
@@ -181,7 +181,7 @@ const bottleGlass: Rgb[] = [
 
 /** Half the width of a bottle at `height` of its own, from 0 at its foot to 1 at its cork, as a part of its place. */
 const bottleHalfWidth = (height: number, wide: number, shoulder: number): number =>
-    wide + (0.1 - wide) * smoothstep(shoulder, shoulder + 0.16, height) - 0.05 * smoothstep(0.05, 0, height);
+    lerp(wide, 0.1, smoothstep(shoulder, shoulder + 0.16, height)) - 0.05 * smoothstep(0.05, 0, height);
 
 /** The light through one bottle, `across` its middle by a part of its half width and `height` up it, or its cork or label. */
 const bottleLight = (glass: Rgb, across: number, height: number, label: number): Rgb => {

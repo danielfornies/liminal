@@ -1,7 +1,7 @@
 import type { Vec3 } from './geometry';
 
 /** How often a machine goes round, in turns a second (below 0, the other way), and where in its turn it starts, from 0 to 1. */
-type Beat = { rate: number; phase: number };
+export type Beat = { rate: number; phase: number };
 
 /**
  * How a part of a machine moves for as long as the player looks at it. Parts driven at one `rate` and `phase` keep

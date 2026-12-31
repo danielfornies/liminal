@@ -1,6 +1,7 @@
 import { dot, float, sin, smoothstep, vec2 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { clamp, lerp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 
 /**
@@ -53,7 +54,7 @@ const waves = (terms: Waves, t: number): number =>
     terms.reduce((sum, [frequency, phase, amplitude]) => sum + amplitude * Math.sin(frequency * t + phase), 0);
 
 const smooth = (value: number): number => {
-    const x = Math.min(1, Math.max(0, value));
+    const x = clamp(value, 0, 1);
     return x * x * (3 - 2 * x);
 };
 
@@ -65,8 +66,7 @@ export const gustAt = (seconds: number, gustiness = 1): number =>
     smooth(gustBase + gustiness * waves(gustWaves, seconds));
 
 /** How hard it rains at `seconds`, from the lightest drizzle to 1 in a downpour. */
-export const showerAt = (seconds: number): number =>
-    drizzle + (1 - drizzle) * smooth(showerBase + waves(showerWaves, seconds));
+export const showerAt = (seconds: number): number => lerp(drizzle, 1, smooth(showerBase + waves(showerWaves, seconds)));
 
 /** The way the wind blows towards at `seconds`, in radians from +x towards +z, its heading turned by `veer` radians. */
 export const windHeadingAt = (seconds: number, veer = 0): number =>
@@ -116,7 +116,7 @@ export const gustAtPoint = (seconds: number, point: Vec2, wind: WindNow = windNo
  * The wind's speed in metres a second where all of it reaches, before the weather's `wind`, in a gust of
  * `gust`, from 0 in a lull to 1 at a peak.
  */
-export const windSpeedOf = (gust: number): number => windConfig.calm + (windConfig.gusting - windConfig.calm) * gust;
+export const windSpeedOf = (gust: number): number => lerp(windConfig.calm, windConfig.gusting, gust);
 
 /** The wind's speed at `seconds` where all of it reaches, in metres a second, before the weather's `wind`. */
 export const windSpeedAt = (seconds: number, gustiness = 1): number => windSpeedOf(gustAt(seconds, gustiness));
@@ -124,7 +124,7 @@ export const windSpeedAt = (seconds: number, gustiness = 1): number => windSpeed
 /**
  * TSL: {@link gustAt} in a shader, the gust at time `t`, swinging as widely as `gustiness` says.
  */
-export const windGust = (t: Node<'float'>, gustiness: Node<'float'>): Node<'float'> => {
+const windGust = (t: Node<'float'>, gustiness: Node<'float'>): Node<'float'> => {
     const swing = gustWaves.reduce<Node<'float'>>(
         (sum, [frequency, phase, amplitude]) => sum.add(sin(t.mul(frequency).add(phase)).mul(amplitude)),
         float(0),

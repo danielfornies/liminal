@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { outFrom } from '../../construction/terrain';
+import { lerp2, midpoint } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 
 /**
@@ -38,16 +39,14 @@ export const shoreLine = (
                 if (corner.over < 0 === next.over < 0 || !Number.isFinite(corner.over + next.over)) return [];
 
                 const t = corner.over / (corner.over - next.over);
-                return [
-                    [corner.at[0] + (next.at[0] - corner.at[0]) * t, corner.at[1] + (next.at[1] - corner.at[1]) * t],
-                ];
+                return [lerp2(corner.at, next.at, t)];
             });
             if (crossed.length === 2) runs.push({ from: crossed[0], to: crossed[1] });
         }
     return runs;
 };
 
-export const middleOfRun = ({ from, to }: Run): Vec2 => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+export const middleOfRun = ({ from, to }: Run): Vec2 => midpoint(from, to);
 
 /** The run of a line nearest the middle of the room, if one lies clear of its edges. */
 export const middleRun = ({ size }: ChunkContext, runs: readonly Run[]): Run | undefined => {

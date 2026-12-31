@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersRound } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
@@ -420,12 +421,7 @@ export const addVessel = (context: ChunkContext, placement: PropPlacement): void
         );
         for (const y of [0.9, height])
             mesh.cylinder('greasyIron', [0, 0], radius + 0.03, [y, y + 0.08], { segments: 14 });
-        for (const [x, z] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ])
+        for (const [x, z] of cornersRound)
             mesh.tube(
                 'sootyIron',
                 [x * radius * 0.7, 0, z * radius * 0.7],

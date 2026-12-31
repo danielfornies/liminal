@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { edgeSpan, openSpanOf } from '../../construction/edgeFrame';
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
-import { rectAround } from '../../shared/rect';
+import { onAxis } from '../../shared/geometry';
+import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import {
@@ -60,7 +61,7 @@ const meetsCorridor = (context: ChunkContext, side: Side, band: Vec2): boolean =
     const span = openSpanOf(context.info.edges[side].shape);
     if (!span) return false;
 
-    return context.info.edges[side].shape.kind === 'open' || (span[0] > band[0] - 0.6 && span[1] < band[1] + 0.6);
+    return context.edgeKind(side) === 'open' || (span[0] > band[0] - 0.6 && span[1] < band[1] + 0.6);
 };
 
 /** Whether an opening in the chunk's edge walls gives into `room`, so a way runs through it to the corridor. */
@@ -71,7 +72,7 @@ export const isPassage = (context: ChunkContext, room: Rect): boolean =>
 
         const { size } = context;
         const onEdge = { n: room.z0 <= 0.01, s: room.z1 >= size - 0.01, w: room.x0 <= 0.01, e: room.x1 >= size - 0.01 };
-        const [from, to] = side === 'n' || side === 's' ? [room.x0, room.x1] : [room.z0, room.z1];
+        const [from, to] = edgeSpan(room, side);
         return onEdge[side] && span[0] < to && span[1] > from;
     });
 
@@ -223,7 +224,7 @@ export const planSchool = (
             }
         }
         for (const room of rooms) {
-            const centre: Vec2 = [(room.rect.x0 + room.rect.x1) / 2, (room.rect.z0 + room.rect.z1) / 2];
+            const centre = rectCenter(room.rect);
             const lengthways = room.rect.x1 - room.rect.x0 >= room.rect.z1 - room.rect.z0;
             const offset = lengthways ? 1.9 : 1.9;
             for (const sign of [-1, 1]) {
@@ -254,9 +255,9 @@ export const onCorridorWall = (
     origin = depth / 2,
 ): { position: Vec2; turns: QuarterTurns; footprint: Rect } => {
     const off = wall.at + wall.face * (interiorWallHalfThickness + origin);
-    const position: Vec2 = wall.axis === 'x' ? [along, off] : [off, along];
+    const position = onAxis(wall.axis, along, off);
     const centre = wall.at + wall.face * (interiorWallHalfThickness + depth / 2);
-    const middle: Vec2 = wall.axis === 'x' ? [along, centre] : [centre, along];
+    const middle = onAxis(wall.axis, along, centre);
     const turns = turnsToward(wall.axis === 'x' ? [0, wall.face] : [wall.face, 0]);
     const footprint =
         wall.axis === 'x' ? rectAround(middle, width / 2, depth / 2) : rectAround(middle, depth / 2, width / 2);

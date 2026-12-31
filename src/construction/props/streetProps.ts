@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, headingTo } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -586,20 +587,20 @@ const hangWashing = (context: ChunkContext, cloth: MaterialKey, [width, drop]: V
 /** A washing line from `from` to `to` at `height`, hung with sheets, shirts and the odd single sock. */
 export const addWashingLine = (context: ChunkContext, from: Vec2, to: Vec2, height: number): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const segments = Math.max(2, Math.round(length / 0.5));
     const sag = random.range(0.15, 0.35);
     const pointAt = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
+        lerp(from[0], to[0], t),
         height - sag * Math.sin(t * Math.PI),
-        from[1] + (to[1] - from[1]) * t,
+        lerp(from[1], to[1], t),
     ];
     const along = (draw: () => void) => slung(mesh, pointAt(0), pointAt(1), sag, draw);
     along(() => {
         for (let step = 0; step < segments; step++)
             mesh.tube('rope', pointAt(step / segments), pointAt((step + 1) / segments), 0.006, 3);
     });
-    const heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    const heading = headingTo(from, to);
     let t = 0.1;
     while (t < 0.9) {
         const width = random.range(0.25, 0.7);

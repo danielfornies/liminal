@@ -72,7 +72,7 @@ export type DreamerState = {
 };
 
 /** Which step of coming apart a `wear` from 0 to 1 is nearest: 0 for the least, up to 3. */
-export const wearStep = (wear: number): number => Math.round(Math.min(Math.max(wear, 0), 1) * (steps.length - 1));
+export const wearStep = (wear: number): number => Math.round(clamp(wear, 0, 1) * (steps.length - 1));
 
 const stepOf = (step: number, steps: number): number => clamp(Math.round(step), 0, steps);
 

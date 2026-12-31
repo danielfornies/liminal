@@ -70,7 +70,7 @@ const rawLayer = (shared: SharedUniforms, position: Node<'vec2'>, layer: number)
     shared.u_atmosphere.sample(airCoordinates(shared, position)).depth(int(layer)).level(float(0));
 
 /** Component `index` of a vector: 0 x, 1 y, 2 z, 3 w. */
-export const componentOf = (vector: Node<'vec4'>, index: number): Node<'float'> =>
+const componentOf = (vector: Node<'vec4'>, index: number): Node<'float'> =>
     [vector.x, vector.y, vector.z, vector.w][index];
 
 /** A channel of the atmosphere map at a world point, as it lies in the map. */

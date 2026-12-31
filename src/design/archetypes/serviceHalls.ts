@@ -16,21 +16,28 @@ import { addGreatBoiler, addLyingVessel } from '../../construction/props/plantPr
 import { addLibraryLadder } from '../../construction/props/salonProps';
 import { addCanteenTable, addWallClock } from '../../construction/props/schoolProps';
 import { addLaundryMachines, addLockerBank, addPumpUnit } from '../../construction/props/serviceProps';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import { raised } from '../../shared/vectors';
+import type { Vec2 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { againstWall, maybeDaylight } from './bathRecipes';
 import { roomOnFloor } from './officeKit';
 import { alongRoomWall, backWallOf } from './planRecipes';
-import { axisFrame, claimAgainstRoomWall, fixtureState, preferredAxis, randomTurns, solidSides } from './recipes';
-
-const lifted = ([x, z]: Vec2, y: number): Vec3 => [x, y, z];
-
-const lightOdds = { flickering: 0.14, dead: 0.14 };
+import {
+    axisFrame,
+    claimAgainstRoomWall,
+    fixtureState,
+    preferredAxis,
+    randomTurns,
+    serviceLightOdds,
+    solidSides,
+} from './recipes';
 
 const stateAt = (context: ChunkContext, at: Vec2) =>
-    context.lampsOffAt(at) ? 'dead' : fixtureState(context.random, lightOdds, context.blackoutAt(at));
+    context.lampsOffAt(at) ? 'dead' : fixtureState(context.random, serviceLightOdds, context.blackoutAt(at));
 
 /** A bulb on a long cable at `at`, `height` off the floor of a hall whose roof is lost in the dark. */
 const lowBulb = (context: ChunkContext, at: Vec2, height: number): void =>
@@ -68,14 +75,14 @@ const boilerRoom: Archetype = {
             if (standing.length === 2)
                 context.mesh.tube(
                     'metalDark',
-                    lifted(frame.point(along, middle - 3.6), boiler.height + 0.9),
-                    lifted(frame.point(along, middle + 3.6), boiler.height + 0.9),
+                    raised(frame.point(along, middle - 3.6), boiler.height + 0.9),
+                    raised(frame.point(along, middle + 3.6), boiler.height + 0.9),
                     0.22,
                     12,
                 );
             if (standing.length && fires-- > 0) {
                 const [x, z] = frame.point(along, middle + standing[0] * 1.6);
-                context.addLight([x, 0.9, z], { color: 0xff7a2a, candela: 14, behavior: { kind: 'fire' } });
+                context.addLight([x, 0.9, z], { color: 0xff7a2a, candela: 14, behavior: fireLight });
             }
         }
         context.mesh.level('grating', frame.rect([0.6, size - 0.6], [middle - 0.35, middle + 0.35]), 0.003);
@@ -166,7 +173,7 @@ const laundry: Archetype = {
                 addHungSheet(context, frame.point(from, across), frame.point(to, across), top);
             }
             const ends = [frame.point(0.3, across), frame.point(size - 0.3, across)];
-            context.mesh.tube('chrome', lifted(ends[0], top + 0.02), lifted(ends[1], top + 0.02), 0.018, 6);
+            context.mesh.tube('chrome', raised(ends[0], top + 0.02), raised(ends[1], top + 0.02), 0.018, 6);
             for (const along of [2.4, size - 2.4]) {
                 const [x, z] = frame.point(along, across);
                 context.mesh.tube('metalDark', [x, top, z], [x, context.ceilingHeight, z], 0.01, 4);
@@ -241,8 +248,8 @@ const staffRoom: Archetype = {
             context,
             { wide: [4.5, 5], long: [6.5, 7.5] },
             ({ frame, along, across, room }) => {
-                const middle = (along[0] + along[1]) / 2;
-                const table = frame.point(middle, (across[0] + across[1]) / 2);
+                const middle = middleOfSpan(along);
+                const table = frame.point(middle, middleOfSpan(across));
                 if (
                     context.placement.claim(
                         frame.rect([middle - 1.6, middle + 1.6], [across[0] + 1.6, across[1] - 1.6]),
@@ -321,16 +328,16 @@ const changingHall: Archetype = {
 
                 const at: Vec2 = [0.6 + (rank + 0.5) * pitch, 0.6 + (file + 0.5) * pitch];
                 addHoistedClothes(context, at, 7.2 + (rank % 2) * 0.5 + random.range(-0.12, 0.12), cloth);
-                context.mesh.tube('chrome', lifted(at, 7), lifted(at, context.ceilingHeight), 0.006, 3);
+                context.mesh.tube('chrome', raised(at, 7), raised(at, context.ceilingHeight), 0.006, 3);
             }
         const letDown = frame.point(middle + random.pick([-2.3, 2.3]), middle);
         const hook = 2.55;
-        context.hanging({ pivot: lifted(letDown, context.ceilingHeight), length: context.ceilingHeight - hook }, () => {
+        context.hanging({ pivot: raised(letDown, context.ceilingHeight), length: context.ceilingHeight - hook }, () => {
             addHoistedClothes(context, letDown, hook, cloth);
-            context.mesh.tube('chrome', lifted(letDown, hook), lifted(letDown, context.ceilingHeight), 0.006, 3);
+            context.mesh.tube('chrome', raised(letDown, hook), raised(letDown, context.ceilingHeight), 0.006, 3);
         });
         const lamp = frame.point(middle + (letDown[frame.axis === 'x' ? 0 : 1] > middle ? 1.2 : -1.2), middle);
-        addBulb(context, lifted(lamp, 3.1), { cableTop: context.ceilingHeight, state: 'lit', candela: 14 });
+        addBulb(context, raised(lamp, 3.1), { cableTop: context.ceilingHeight, state: 'lit', candela: 14 });
         context.addSight(letDown, 0.8, 'sombre');
     },
 };
@@ -364,7 +371,7 @@ const showers: Archetype = {
         addPuddle(context, [x, z], [1.9, 1.6]);
         context.addSight([x, z], 0.6, 'nostalgic');
         const lamp = frame.point(running[0] + pitch / 2, running[1]);
-        addBulb(context, lifted(lamp, 2.9), { cableTop: context.ceilingHeight, state: 'lit', candela: 22 });
+        addBulb(context, raised(lamp, 2.9), { cableTop: context.ceilingHeight, state: 'lit', candela: 22 });
         for (const across of [lines[1], lines[5]])
             for (const along of [lines[1] - pitch / 2, lines[5] + pitch / 2])
                 addTubeLight(

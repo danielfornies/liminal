@@ -1,6 +1,8 @@
 import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar, polarOffset } from '../../shared/geometry';
 import { rectOf } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -191,7 +193,7 @@ export const addFloorLamp = (context: ChunkContext, placement: PropPlacement, li
         else if (foot === 1)
             for (let leg = 0; leg < 3; leg++) {
                 const angle = (leg / 3) * Math.PI * 2 + 0.5;
-                mesh.tube(pole, [0, 0.35, 0], [Math.cos(angle) * 0.2, 0.01, Math.sin(angle) * 0.2], 0.012, 5);
+                mesh.tube(pole, [0, 0.35, 0], onCircle(angle, 0.2, 0.01), 0.012, 5);
             }
         else mesh.roundedBox(pole, [-0.12, 0, -0.12], [0.12, 0.04, 0.12], 0.01, 1);
         mesh.tube(pole, [0, 0.06, 0], [0, high + 0.05, 0], 0.012, 6);
@@ -235,7 +237,7 @@ export const addFloorLamp = (context: ChunkContext, placement: PropPlacement, li
             mesh.torus(pole, [0, rim + shadeHeight, 0], topRadius, 0.003, { axis: 'y' });
             for (let spoke = 0; spoke < 3; spoke++) {
                 const angle = (spoke / 3) * Math.PI * 2 + 0.4;
-                mesh.tube(pole, [0, rim + 0.05, 0], [Math.cos(angle) * wide, rim, Math.sin(angle) * wide], 0.0025, 3);
+                mesh.tube(pole, [0, rim + 0.05, 0], onCircle(angle, wide, rim), 0.0025, 3);
             }
             mesh.cylinder('brass', [0, 0], 0.02, [glow - 0.07, glow - 0.03], { segments: 8 });
             mesh.tube(pole, [0, high + 0.05, 0], [0, rim + shadeHeight + 0.01, 0], 0.004, 4);
@@ -808,13 +810,7 @@ export const addTelephoneTable = (
             () => {
                 for (let hole = 0; hole < 10; hole++) {
                     const angle = 0.5 + (hole / 10) * Math.PI * 1.6;
-                    mesh.cylinder(
-                        'darkPaint',
-                        [x + Math.cos(angle) * 0.035, 0.04 + Math.sin(angle) * 0.035],
-                        0.006,
-                        [0.785, 0.787],
-                        { segments: 5 },
-                    );
+                    mesh.cylinder('darkPaint', polar([x, 0.04], angle, 0.035), 0.006, [0.785, 0.787], { segments: 5 });
                 }
                 mesh.cylinder('chrome', [x, 0.04], 0.012, [0.785, 0.789], { segments: 6 });
             },
@@ -837,7 +833,7 @@ const drawBirdcageBars = (
 ): void => {
     for (let bar = 0; bar < bars; bar++) {
         const angle = (bar / bars) * Math.PI * 2;
-        const [dx, dz] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        const [dx, dz] = polarOffset(angle, radius);
         mesh.tube(metal, [cx + dx, top - 0.55, dz], [cx + dx, top - 0.22, dz], 0.003, 3);
         mesh.tube(
             metal,
@@ -1038,7 +1034,7 @@ export const addDressForm = (context: ChunkContext, placement: PropPlacement, co
         const rise = random.range(-0.15, 0.1);
         for (let leg = 0; leg < 3; leg++) {
             const angle = (leg / 3) * Math.PI * 2 + random.range(0, 0.1);
-            mesh.tube(wood, [0, 0.25, 0], [Math.cos(angle) * 0.28, 0.01, Math.sin(angle) * 0.28], 0.015, 5);
+            mesh.tube(wood, [0, 0.25, 0], onCircle(angle, 0.28, 0.01), 0.015, 5);
         }
         mesh.tube(wood, [0, 0.2, 0], [0, 0.85 + rise, 0], 0.016, 6);
         drawDressFormTorso(mesh, cloth, wood, rise);
@@ -1075,13 +1071,13 @@ export const addDressForm = (context: ChunkContext, placement: PropPlacement, co
 const drawCoatStandFrame = (mesh: ChunkContext['mesh'], wood: MaterialKey, high: number, hooks: number): void => {
     for (let leg = 0; leg < 4; leg++) {
         const angle = (leg / 4) * Math.PI * 2 + Math.PI / 4;
-        mesh.tube(wood, [0, 0.3, 0], [Math.cos(angle) * 0.3, 0.01, Math.sin(angle) * 0.3], 0.017, 5);
+        mesh.tube(wood, [0, 0.3, 0], onCircle(angle, 0.3, 0.01), 0.017, 5);
     }
     mesh.tube(wood, [0, 0, 0], [0, high, 0], 0.022, 6);
     mesh.sphere(wood, [0, high + 0.02, 0], 0.035, 8);
     for (let hook = 0; hook < hooks; hook++) {
         const angle = (hook / hooks) * Math.PI * 2;
-        mesh.tube(wood, [0, high - 0.15, 0], [Math.cos(angle) * 0.16, high - 0.07, Math.sin(angle) * 0.16], 0.012, 5);
+        mesh.tube(wood, [0, high - 0.15, 0], onCircle(angle, 0.16, high - 0.07), 0.012, 5);
     }
 };
 
@@ -1089,7 +1085,7 @@ const drawCoatStandFrame = (mesh: ChunkContext['mesh'], wood: MaterialKey, high:
 const drawCoatStandFittings = (mesh: ChunkContext['mesh'], wood: MaterialKey, high: number, hooks: number): void => {
     for (let hook = 0; hook < hooks; hook++) {
         const angle = (hook / hooks) * Math.PI * 2;
-        mesh.sphere(wood, [Math.cos(angle) * 0.16, high - 0.07, Math.sin(angle) * 0.16], 0.018, 4);
+        mesh.sphere(wood, onCircle(angle, 0.16, high - 0.07), 0.018, 4);
     }
     mesh.cylinder(wood, [0, 0], 0.036, [high - 0.2, high - 0.13], { segments: 8 });
     mesh.cylinder(wood, [0, 0], 0.045, [0.24, 0.34], { segments: 8 });
@@ -1906,7 +1902,7 @@ export const addSideTable = (context: ChunkContext, placement: PropPlacement, wo
                     mesh.tube(
                         grain,
                         [Math.cos(angle) * radius * 0.7, high - 0.03, Math.sin(angle) * radius * 0.7],
-                        [Math.cos(angle) * radius, 0, Math.sin(angle) * radius],
+                        onCircle(angle, radius, 0),
                         0.012,
                         4,
                     );

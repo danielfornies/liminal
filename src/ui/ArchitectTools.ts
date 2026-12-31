@@ -47,7 +47,7 @@ const isArchitectKey = (event: KeyboardEvent): boolean =>
     event.code === 'Backquote' || event.code === 'IntlBackslash' || event.key === '§' || event.key === '±';
 
 /** The side of the current chunk the player is looking towards. */
-export const facedSide = (yaw: number): Side => {
+const facedSide = (yaw: number): Side => {
     const [x, z] = [-Math.sin(yaw), -Math.cos(yaw)];
     if (Math.abs(x) > Math.abs(z)) return x > 0 ? 'e' : 'w';
     return z > 0 ? 's' : 'n';

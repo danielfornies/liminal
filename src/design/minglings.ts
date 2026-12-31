@@ -11,7 +11,7 @@ import { addLavaCracks } from '../construction/props/hellProps';
 import { addSmallThing, type SmallThing } from '../construction/props/smallThings';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import { graffitiPieces, graffitiTags, paperCells } from '../materials/wallSheets';
-import { clamp } from '../shared/math';
+import { clamp, middleOfSpan } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import { expandRect, mergeRuns, rectAround, rectCenter, rectContains, rectOf } from '../shared/rect';
 import type { PropPlacement, Vec2 } from '../types/geometry';
@@ -36,7 +36,7 @@ import { zones } from './zones';
  * It all goes in after the room is finished and round whatever stands there, on streams of its own, and only in
  * a room whose record `mingles`, so no room visited before it did ever changes.
  */
-export const minglingConfig = {
+const minglingConfig = {
     /** The odds that a neighbour leaks in through a way between two places, by how open it is. */
     odds: { door: 0.8, wide: 0.92, open: 0.75 },
     /** How far in it reaches, in metres. */
@@ -489,7 +489,7 @@ const tilesComeLoose = (site: Site): boolean => {
 
     const size = random.pick([0.15, 0.2, 0.3, 0.45]);
     const reach = way.reach * 0.8;
-    const middle = (way.span[0] + way.span[1]) / 2;
+    const middle = middleOfSpan(way.span);
     const half = Math.min((way.span[1] - way.span[0]) / 2, 2.6);
     let laid = 0;
     for (let depth = size / 2 + 0.03; depth < reach && laid < 90; depth += size) {
@@ -576,7 +576,7 @@ const wallShowsThrough = (site: Site): boolean => {
 
 /** Bare wall beside the way in, `size` across, its foot somewhere in `bottom`. */
 const nearTheDoor = ({ way, walls, random }: Site, size: Vec2, bottom: Vec2): WallSpot | undefined => {
-    const doorway = wallFacePoint(way.side, (way.span[0] + way.span[1]) / 2, 0);
+    const doorway = wallFacePoint(way.side, middleOfSpan(way.span), 0);
     const half = (way.span[1] - way.span[0]) / 2;
     return takeSpot(walls(), random, size, bottom, ({ face, x }) => {
         const { position } = placementOn(face, x);
@@ -589,7 +589,7 @@ const nearTheDoor = ({ way, walls, random }: Site, size: Vec2, bottom: Vec2): Wa
 
 /** Which way along a spot's face the door lies: to its right (`1`) or its left. */
 const towardsDoor = ({ way }: Site, spot: WallSpot): 1 | -1 => {
-    const doorway = wallFacePoint(way.side, (way.span[0] + way.span[1]) / 2, 0);
+    const doorway = wallFacePoint(way.side, middleOfSpan(way.span), 0);
     const [here, right] = [placementOn(spot.face, spot.x).position, placementOn(spot.face, spot.x + 1).position];
     const along = (right[0] - here[0]) * (doorway[0] - here[0]) + (right[1] - here[1]) * (doorway[2] - here[1]);
     return along > 0 ? 1 : -1;

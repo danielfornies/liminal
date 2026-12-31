@@ -1,5 +1,6 @@
 import type { BatchedGeometry } from '../../construction/MeshBatcher';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distance3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 
 /**
@@ -81,7 +82,7 @@ const addTriangle = (sums: Sums, material: number, positions: Float32Array, norm
     if (area < 1e-5 || length < 1e-5) return;
 
     const normal: Vec3 = [summed[0] / length, summed[1] / length, summed[2] / length];
-    const longest = Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2]));
+    const longest = Math.max(Math.hypot(...u), Math.hypot(...v), distance3(u, v));
     const cuts = Math.max(1, Math.ceil(longest / surfaceConfig.sampleMeters));
     const share = area / (cuts * cuts);
     // The centroids of the cuts² sub-triangles of a regular split, upright ones and inverted ones.

@@ -39,10 +39,7 @@ const climb = (out: number): number => {
 };
 
 /** How high over the springing the bands cross for the third time, where the net is closed off. */
-export const arcadeNet = climb(arcadePitch * 1.5);
-
-/** How high over the floor the point of an arch stands. */
-export const arcadeCrown = shape.spring + climb(arcadePitch / 2);
+const arcadeNet = climb(arcadePitch * 1.5);
 
 export type InterlacedArcadeOptions = {
     /** How many arches. */

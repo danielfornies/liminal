@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
+import { polar } from '../shared/geometry';
 import type { SeededRandom } from '../shared/random';
 import { expandRect, rectAround, rectCenter } from '../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../types/geometry';
@@ -59,7 +60,7 @@ const byWater = (random: SeededRandom, pool: FloorRegion, gap: number): PropPlac
     if (pool.polygon) {
         const angle = random.range(0, Math.PI * 2);
         const radius = Math.max(pool.x1 - pool.x0, pool.z1 - pool.z0) / 2 + gap;
-        const position: Vec2 = [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
+        const position = polar(center, angle, radius);
         return { position, ...facingAlong([-Math.cos(angle), -Math.sin(angle)]) };
     }
     const side = random.pick(sides);
@@ -80,10 +81,7 @@ const bySight = (context: ChunkContext, random: SeededRandom, depth: number): Pr
     const toMiddle = Math.atan2(middle - sight.position[1], middle - sight.position[0]);
     const angle = toMiddle + random.range(-0.9, 0.9);
     const distance = sight.radius + random.range(...viewDistance.sight) + depth / 2;
-    const position: Vec2 = [
-        sight.position[0] + Math.cos(angle) * distance,
-        sight.position[1] + Math.sin(angle) * distance,
-    ];
+    const position = polar(sight.position, angle, distance);
     return { position, ...facingAlong([-Math.cos(angle), -Math.sin(angle)]) };
 };
 
@@ -93,7 +91,7 @@ const bySight = (context: ChunkContext, random: SeededRandom, depth: number): Pr
  */
 const wallSides = (context: ChunkContext): Side[] =>
     sides.filter((side) => {
-        const kind = context.info.edges[side].shape.kind;
+        const kind = context.edgeKind(side);
         return kind === 'wall' || (kind === 'door' && !context.isOutdoor);
     });
 

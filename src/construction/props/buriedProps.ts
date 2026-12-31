@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -31,11 +32,8 @@ export const addVaultLamp = (context: ChunkContext, at: Vec2, height: number, ca
         ],
         10,
     );
-    addGlow(
-        context,
-        'nakedFlame',
-        { behavior: { kind: 'fire' }, lightPosition: [x, height + 0.1, z], candela },
-        (slot) => mesh.flame(slot, [x, height, z], 0.09, 30),
+    addGlow(context, 'nakedFlame', { behavior: fireLight, lightPosition: [x, height + 0.1, z], candela }, (slot) =>
+        mesh.flame(slot, [x, height, z], 0.09, 30),
     );
 };
 
@@ -57,7 +55,7 @@ export type Bearing = 'bowed' | 'leaning' | 'up';
  * Somebody long dead, dried and dressed in a robe of `cloth` roped at the waist, stood up in the current frame facing +z: hood
  * round the skull, and the bones of their hands crossed at the rope. `coarse` for one who stands out of reach.
  */
-export const drawRobedDead = (
+const drawRobedDead = (
     mesh: MeshBatcher,
     random: SeededRandom,
     cloth: MaterialKey,

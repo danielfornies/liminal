@@ -1,5 +1,6 @@
 import { ExtrudeGeometry, Matrix4, Path, Shape, Vector2 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import {
     type Lancet,
     pointedArch,
@@ -39,7 +40,7 @@ const lancetOutline = ({ middle, half, foot, spring, head }: Lancet, segments: n
 const roundelOutline = ({ center: [x, y], radius }: Roundel, segments: number): Vec2[] =>
     Array.from({ length: segments }, (_, index): Vec2 => {
         const angle = (index / segments) * Math.PI * 2;
-        return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+        return polar([x, y], angle, radius);
     });
 
 /** The outline of the stone round the window: a pointed arch over tracery, a shouldered round one over tiers. */

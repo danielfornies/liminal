@@ -39,7 +39,7 @@ const levelOf = (shared: SharedUniforms, room: Node<'vec4'>): Node<'float'> =>
     room.w.sub(select(room.z.lessThan(0), 0, shared.u_drained));
 
 /** The world height the water stands at now over a point: far below everything where none does. */
-export const seaLevelAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
+const seaLevelAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
     levelOf(shared, roomAt(shared, position).toVar());
 
 /**

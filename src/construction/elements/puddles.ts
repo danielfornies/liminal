@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -26,7 +27,7 @@ const blob = (random: SeededRandom, points: number, wander: number): Vec2[] => {
             0.3,
             waves.reduce((sum, { count, size, phase }) => sum + size * Math.cos(count * angle + phase), 1),
         );
-        const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+        const [x, z] = polarOffset(angle, reach);
         // Bent along one axis alone, so the edge never crosses itself.
         return [x, z + bend * (x * x - 0.3)];
     });
@@ -66,7 +67,7 @@ export const addPuddle = (
         const angle = random.range(0, Math.PI * 2);
         const away = random.range(1.25, 1.6);
         const size = random.range(0.08, 0.2);
-        const middle: Vec2 = [Math.cos(angle) * away, Math.sin(angle) * away];
+        const middle = polarOffset(angle, away);
         const outline = blob(random, dropPoints, 0.2).map(([u, v]) =>
             place([
                 middle[0] + (u * size * Math.min(radii[0], radii[1])) / radii[0],

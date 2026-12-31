@@ -1,6 +1,6 @@
 import { leadingLightConfig } from '../design/leadingLight';
 import { distanceBetween } from '../shared/geometry';
-import { lerp, smoothFraction } from '../shared/math';
+import { clamp, lerp, smoothFraction } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 
 /** How the walk goes, as the light over the way on asks. */
@@ -44,7 +44,7 @@ export class LeadingLight {
         } else if (walking) this.lostFor += deltaSeconds;
         const isWanted = this.isLost || asked;
         const leads = isWanted && this.lamp !== undefined && this.room === room;
-        this.level = Math.min(1, Math.max(0, this.level + (leads ? deltaSeconds : -deltaSeconds) / comes));
+        this.level = clamp(this.level + (leads ? deltaSeconds : -deltaSeconds) / comes, 0, 1);
         // The lamp of the room they left goes back to itself before the next one takes over.
         if (!isWanted || leads || this.level > 0) return;
 

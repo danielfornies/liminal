@@ -2,14 +2,14 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addWashingLine } from '../../construction/props/streetProps';
-import { clamp } from '../../shared/math';
-import { subtractRects } from '../../shared/rect';
+import { clamp, middleOfSpan } from '../../shared/math';
+import { rectCenter, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { addGalleries, addHatch, addSlit, type HomeLook, homeLookOf, homeStorey } from './dwellingKit';
 import { bandRect, faceOfRect, plainWindows, soffitLamp, wall } from './megablockKit';
-import { mouthAcross } from './recipes';
+import { mouthAcross, nearMiddle } from './recipes';
 
 /** The inside of a block of the neon rain: the one place in it where nothing is for sale. */
 
@@ -32,7 +32,7 @@ const wayIn = (context: ChunkContext, side: Side): Rect[] => {
     const [near, far] = [depth, size - depth];
     if (Math.min(mouth[1], far) - Math.max(mouth[0], near) >= narrow) return ways;
 
-    const inner = clamp((mouth[0] + mouth[1]) / 2, near + narrow, far - narrow);
+    const inner = clamp(middleOfSpan(mouth), near + narrow, far - narrow);
     ways.push(bandRect(side, [Math.min(mouth[0], inner), Math.max(mouth[1], inner)], depth, size));
     return ways;
 };
@@ -69,7 +69,7 @@ const raiseBlock = (context: ChunkContext, ways: readonly Rect[], look: HomeLook
         context.placement.reserve(band);
     }
     for (const side of sides) {
-        if (context.info.edges[side].shape.kind !== 'open') continue;
+        if (context.edgeKind(side) !== 'open') continue;
 
         const outward = faceOfRect(bandRect(side, [0, size], depth, size), side, size);
         plainWindows(context, outward, [0.5, size - 0.5], [4, top - 1], random.range(0.08, 0.2));
@@ -116,7 +116,7 @@ const blockCourt: Archetype = {
         const all = ways.flat();
         raiseBlock(context, all, look);
         for (const side of sides) courtFront(context, side, all, look);
-        for (const way of all) soffitLamp(context, [(way.x0 + way.x1) / 2, (way.z0 + way.z1) / 2], block.way, 5);
+        for (const way of all) soffitLamp(context, rectCenter(way), block.way, 5);
         const [near, far] = [block.depth, size - block.depth];
         for (let line = 0; line < 4; line++) {
             const across = random.range(near + 1.5, far - 1.5);
@@ -133,7 +133,7 @@ const blockCourt: Archetype = {
                       ];
             addWashingLine(context, from, to, height);
         }
-        addPuddle(context, [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)], [1.6, 1.1]);
+        addPuddle(context, nearMiddle(context, 1.5), [1.6, 1.1]);
         context.addSight([size / 2, size / 2], 4, 'tender');
     },
 };

@@ -7,7 +7,7 @@ export type ScenePass = { target: RenderTarget; camera: Camera };
 /** Part of the scene waiting to be warmed, and what to call once it is (see {@link ShaderWarmer.warm}). */
 type Warming = { root: Object3D; wanted: () => boolean; away: () => number; resolve: () => void };
 
-export const shaderWarmerConfig = {
+const shaderWarmerConfig = {
     /**
      * How long, in seconds, loading waits for the next shader to finish compiling. Now and then three.js's
      * compile stalls with a few pipelines left, which settle only once frames are drawn, and a shader still

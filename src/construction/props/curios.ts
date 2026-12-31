@@ -1,7 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { turnedOffset } from '../../shared/geometry';
-import { toCentimetres } from '../../shared/math';
+import { polarOffset, turnedOffset } from '../../shared/geometry';
+import { lerp, toCentimetres } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { facing, normalOf } from '../elements/ramps';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -571,13 +572,7 @@ const draws: Record<Curio, Draw> = {
         const frame = pick(random, [...woods, 'brass'] as const);
         for (const y of [0, 0.114]) cyl(mesh, frame, [0, 0], 0.04, [y, y + 0.008], undefined, 8);
         for (const angle of [0, 2.1, 4.2])
-            mesh.tube(
-                frame,
-                [Math.cos(angle) * 0.032, 0.008, Math.sin(angle) * 0.032],
-                [Math.cos(angle) * 0.032, 0.114, Math.sin(angle) * 0.032],
-                0.003,
-                4,
-            );
+            mesh.tube(frame, onCircle(angle, 0.032, 0.008), onCircle(angle, 0.032, 0.114), 0.003, 4);
         cyl(mesh, 'glass', [0, 0], 0.03, [0.008, 0.06], 0.004);
         cyl(mesh, 'glass', [0, 0], 0.004, [0.06, 0.062], 0.03);
         const sand = pick(random, ['sandstone', 'plasticRed', 'carBlack'] as const);
@@ -868,7 +863,7 @@ const draws: Record<Curio, Draw> = {
         cyl(mesh, 'plasticWhite', [0, 0], 0.14, [0.108, 0.1095], undefined, 12);
         for (let drip = 0; drip < 8; drip++) {
             const angle = (drip / 8) * Math.PI * 2;
-            mesh.sphere('plasticWhite', [Math.cos(angle) * 0.088, 0.152, Math.sin(angle) * 0.088], 0.011, 4);
+            mesh.sphere('plasticWhite', onCircle(angle, 0.088, 0.152), 0.011, 4);
         }
         if (random.chance(0.6)) mesh.sphere('plasticRed', [0, 0.172, 0], 0.014, 5);
     },
@@ -901,7 +896,7 @@ const draws: Record<Curio, Draw> = {
             if (stem % 2 === 0 && mesh.showsFineParts)
                 mesh.ellipsoid(
                     kind === 'dead' ? 'carBrown' : 'foliageOlive',
-                    [top[0] * 0.45, 0.14 + (top[1] - 0.14) * 0.45, top[2] * 0.45],
+                    [top[0] * 0.45, lerp(0.14, top[1], 0.45), top[2] * 0.45],
                     [0.02, 0.003, 0.008],
                     [0, 1, 0],
                     angle,
@@ -1178,13 +1173,7 @@ const draws: Record<Curio, Draw> = {
         mesh.cylinder('glass', [0, 0], 0.04, [0.01, 0.15], { segments: 6 });
         for (let post = 0; post < 6; post++) {
             const angle = (post / 6) * Math.PI * 2;
-            mesh.tube(
-                frame,
-                [Math.cos(angle) * 0.042, 0.01, Math.sin(angle) * 0.042],
-                [Math.cos(angle) * 0.042, 0.15, Math.sin(angle) * 0.042],
-                0.003,
-                3,
-            );
+            mesh.tube(frame, onCircle(angle, 0.042, 0.01), onCircle(angle, 0.042, 0.15), 0.003, 3);
         }
         cyl(mesh, frame, [0, 0], 0.05, [0.15, 0.16], 0.02, 6);
         cyl(mesh, frame, [0, 0], 0.0485, [0.008, 0.013], undefined, 6);
@@ -1887,7 +1876,7 @@ const draws: Record<Curio, Draw> = {
             cyl(
                 mesh,
                 pick(random, ['plasticRed', 'fairBlue', 'plasticYellow', 'leaf', 'plasticWhite'] as const),
-                [Math.cos(angle) * 0.05, Math.sin(angle) * 0.05],
+                polarOffset(angle, 0.05),
                 0.015,
                 [0.06, 0.1],
                 undefined,
@@ -2011,15 +2000,15 @@ const draws: Record<Curio, Draw> = {
         mesh.cylinder('plumVelvet', [0, 0], 0.056, [0.03, 0.034], { segments: 10 });
         for (let spike = 0; spike < 6; spike++) {
             const angle = (spike / 6) * Math.PI * 2;
-            mesh.cylinder(metal, [Math.cos(angle) * 0.06, Math.sin(angle) * 0.06], 0.012, [0.04, 0.075], {
+            mesh.cylinder(metal, polarOffset(angle, 0.06), 0.012, [0.04, 0.075], {
                 segments: 3,
                 topRadius: 0.001,
             });
-            mesh.sphere('plasticWhite', [Math.cos(angle) * 0.06, 0.078, Math.sin(angle) * 0.06], 0.006, 4);
+            mesh.sphere('plasticWhite', onCircle(angle, 0.06, 0.078), 0.006, 4);
             if (random.chance(0.5))
                 mesh.sphere(
                     pick(random, ['plasticRed', 'fairBlue', 'leaf'] as const),
-                    [Math.cos(angle) * 0.062, 0.02, Math.sin(angle) * 0.062],
+                    onCircle(angle, 0.062, 0.02),
                     0.007,
                     4,
                 );
@@ -2113,7 +2102,7 @@ const draws: Record<Curio, Draw> = {
         cyl(mesh, 'plasticRed', [0, 0], 0.0905, [0.034, 0.04], undefined, 12);
         for (let rosette = 0; rosette < 10; rosette++) {
             const angle = (rosette / 10) * Math.PI * 2;
-            mesh.sphere('plasticWhite', [Math.cos(angle) * 0.082, 0.077, Math.sin(angle) * 0.082], 0.009, 4);
+            mesh.sphere('plasticWhite', onCircle(angle, 0.082, 0.077), 0.009, 4);
         }
         const sponge = pick(random, ['cardboard', 'carBrown', 'plasticRed', 'plumVelvet'] as const);
         cyl(mesh, sponge, [0, 0], 0.09, [0.01, 0.07], undefined, 12);
@@ -2128,23 +2117,8 @@ const draws: Record<Curio, Draw> = {
         );
         for (let candle = 0; candle < random.integer(1, 5); candle++) {
             const angle = candle * 1.3;
-            cyl(
-                mesh,
-                pick(random, toyColours),
-                [Math.cos(angle) * 0.04, Math.sin(angle) * 0.04],
-                0.004,
-                [0.075, 0.11],
-                undefined,
-                4,
-            );
-            mesh.ellipsoid(
-                'signOrange',
-                [Math.cos(angle) * 0.04, 0.118, Math.sin(angle) * 0.04],
-                [0.004, 0.008, 0.004],
-                [0, 1, 0],
-                0,
-                5,
-            );
+            cyl(mesh, pick(random, toyColours), polarOffset(angle, 0.04), 0.004, [0.075, 0.11], undefined, 4);
+            mesh.ellipsoid('signOrange', onCircle(angle, 0.04, 0.118), [0.004, 0.008, 0.004], [0, 1, 0], 0, 5);
         }
     },
     chocolates: (mesh, random) => {

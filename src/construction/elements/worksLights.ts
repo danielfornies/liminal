@@ -1,14 +1,14 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectCenter } from '../../shared/rect';
-import { cross, plus, unit } from '../../shared/vectors';
+import { cross, minus, plus, times, unit } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type LightBehavior, steadyLight } from '../../types/lights';
+import { flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { insideEdgeWalls } from '../walls';
 import { addGlow, glowColorOf } from './lighting';
-import { addLightCone } from './lightVolumes';
+import { addLightCone, drawConeSide } from './lightVolumes';
 
 /** The two lights of a works: old sodium, and the cold white hung over whatever is being made. */
 export type LampTone = 'sodium' | 'cold';
@@ -27,32 +27,19 @@ const addLitAir = (
     radii: Vec2,
     behavior: LightBehavior = steadyLight,
 ): void => {
-    const axis = unit([to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
+    const axis = unit(minus(to, from));
     const tangent = unit(cross(axis, Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
     const bitangent = cross(axis, tangent);
-    const outward = (angle: number): Vec3 =>
-        plus(
-            [tangent[0] * Math.cos(angle), tangent[1] * Math.cos(angle), tangent[2] * Math.cos(angle)],
-            bitangent,
-            Math.sin(angle),
-        );
+    const outward = (angle: number): Vec3 => plus(times(tangent, Math.cos(angle)), bitangent, Math.sin(angle));
     const segments = 16;
     const ring = (center: Vec3, radius: number, angle: number) =>
         insideEdgeWalls(context, plus(center, outward(angle), radius));
-    for (let step = 0; step < segments; step++) {
-        const [a, b] = [step, step + 1].map((at) => (at / segments) * Math.PI * 2);
-        context.mesh.smoothQuad(
-            { material, animation: behavior },
-            [ring(to, radii[1], a), ring(to, radii[1], b), ring(from, radii[0], b), ring(from, radii[0], a)],
-            [outward(a), outward(b), outward(b), outward(a)],
-            [
-                [0.5, 0],
-                [0.5, 0],
-                [0.5, 1],
-                [0.5, 1],
-            ],
-        );
-    }
+    drawConeSide(context.mesh, { material, animation: behavior }, segments, {
+        foot: (angle) => ring(to, radii[1], angle),
+        head: (angle) => ring(from, radii[0], angle),
+        pictured: [0, 1],
+        outward,
+    });
 };
 
 /**
@@ -71,7 +58,7 @@ export const addTaskLamp = (
     }: { radius?: number; bottom?: number; candela?: number; tone?: LampTone } = {},
 ): void => {
     const { mesh, random } = context;
-    const behavior: LightBehavior = random.chance(0.14) ? { kind: 'flicker' } : steadyLight;
+    const behavior: LightBehavior = random.chance(0.14) ? flickeringLight : steadyLight;
     mesh.tube('greasyIron', [x, y + 0.42, z], [x, hungFrom, z], 0.022, 5);
     mesh.cylinder('sootyIron', [x, z], 0.27, [y, y + 0.3], { segments: 12, topRadius: 0.13, capped: false });
     mesh.cylinder('sootyIron', [x, z], 0.13, [y + 0.3, y + 0.44], { segments: 10 });
@@ -96,7 +83,7 @@ export const addFloorLamp = (
     { tone = 'sodium', candela = 420 }: { tone?: LampTone; candela?: number } = {},
 ): void => {
     const { mesh, random } = context;
-    const behavior: LightBehavior = random.chance(0.12) ? { kind: 'flicker' } : steadyLight;
+    const behavior: LightBehavior = random.chance(0.12) ? flickeringLight : steadyLight;
     const heart: Vec3 = [x, 0.3, z];
     const axis = unit([target[0] - x, target[1] - 0.3, target[2] - z]);
     const { lens, haze, color } = tones[tone];

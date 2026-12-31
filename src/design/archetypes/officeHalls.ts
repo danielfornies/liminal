@@ -16,6 +16,7 @@ import {
 } from '../../construction/props/officeProps';
 import { addAirHandler } from '../../construction/props/plantProps';
 import { buildInteriorWall } from '../../construction/walls';
+import { onAxis } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { addArtwork } from '../artworks';
@@ -117,7 +118,7 @@ const boardroom: Archetype = {
             maybeDaylight(context, 0.6, 'tall', 1);
             const middle = roomCentre(room);
             const length = Math.min(along[1] - along[0] - 3.6, 6);
-            const half: Vec2 = frame.axis === 'x' ? [length / 2 + 0.7, 1.35] : [1.35, length / 2 + 0.7];
+            const half = onAxis(frame.axis, length / 2 + 0.7, 1.35);
             const carpet = random.pick(['officeGreyCarpet', 'officeCarpetTilesRust', 'officeCarpetTiles'] as const);
             context.mesh.level(carpet, rectAround(middle, half[0] + 0.5, half[1] + 0.7), 0.006);
             if (context.placement.claim(rectAround(middle, half[0], half[1])))

@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/math';
+import { floorMod, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
@@ -59,11 +59,10 @@ export const boneStackTexture = ({ seed, color, size = 512 }: TextureOptions) =>
     const [courses, skulls, knuckles] = [4, 8, 14];
     const skullShare = 0.56;
     const stain: Rgb = [0.42, 0.29, 0.16];
-    const wrap = (index: number, count: number) => ((index % count) + count) % count;
     const skullsAt = (cell: number, course: number, up: number): Relief => {
         let best = nothing;
         for (let column = Math.floor(cell) - 1; column <= Math.floor(cell) + 1; column++) {
-            const own = (salt: number) => hashUnit(seed, wrap(column, skulls), course, salt);
+            const own = (salt: number) => hashUnit(seed, floorMod(column, skulls), course, salt);
             const scale = 0.94 + own(1) * 0.2;
             const [x, y] = [
                 ((cell - column - 0.5 - (own(2) - 0.5) * 0.16) * 2) / scale,
@@ -80,7 +79,7 @@ export const boneStackTexture = ({ seed, color, size = 512 }: TextureOptions) =>
         const row = up < 0.5 ? 0 : 1;
         const shifted = cell + row * 0.5;
         const column = Math.floor(shifted);
-        const own = (salt: number) => hashUnit(seed, wrap(column, knuckles), course * 2 + row, salt + 20);
+        const own = (salt: number) => hashUnit(seed, floorMod(column, knuckles), course * 2 + row, salt + 20);
         if (own(1) < 0.05) return nothing;
 
         const scale = 0.84 + own(2) * 0.22;

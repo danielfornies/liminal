@@ -1,8 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { endSides } from '../../construction/edgeFrame';
 import { type RaisedOpening, raisedOpenings } from '../../construction/elements/levels';
 import { addBulb } from '../../construction/elements/lighting';
 import { addEdgeGuard } from '../../construction/elements/organic';
 import { addWires } from '../../construction/props/outdoorProps';
+import { clamp, lerp } from '../../shared/math';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { solidForms, stairLookFor } from '../stairLooks';
@@ -26,7 +28,7 @@ type Flank = { side: Side; beside: Rect; behind: Rect; depth: number; isDetached
 const flanksOf = (context: ChunkContext, { side }: RaisedOpening, ground: FlightGround): Flank[] => {
     const { size } = context;
     const { frame, middle, width, along, run } = ground;
-    const sides = side === 'n' || side === 's' ? (['w', 'e'] as const) : (['n', 's'] as const);
+    const sides = endSides[side];
     return ([0, 1] as const).flatMap((end) => {
         const towards = end ? 1 : -1;
         const cheek = middle + towards * (width / 2 + 0.04);
@@ -98,7 +100,7 @@ const signsUpTheLane = (
     const [from, to] = spanOf(side, beside);
     const alike = twinsIn(context);
     for (const share of [0.2, 0.5, 0.8]) {
-        const along = from + (to - from) * share;
+        const along = lerp(from, to, share);
         alike(() => bladeSign(context, side, along, depth, climbs(along)));
     }
 };
@@ -137,7 +139,7 @@ const stepLane: Archetype = {
         const isFromFar = opening.side === 's' || opening.side === 'e';
         const climbs = (along: number): number => {
             const depth = isFromFar ? context.size - along : along;
-            return level * Math.max(0, Math.min(1, 1 - (depth - headDepth) / run));
+            return level * clamp(1 - (depth - headDepth) / run, 0, 1);
         };
         signsUpTheLane(context, flanks[0], climbs);
     },

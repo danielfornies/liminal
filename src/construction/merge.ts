@@ -1,4 +1,5 @@
 import { type PaintKind, paintKindOf } from '../materials/paints';
+import { joined } from '../shared/arrays';
 import type { Motion } from '../types/machinery';
 import type { BatchSlot } from './MeshBatcher';
 import type { WeldedGeometry } from './weld';
@@ -7,16 +8,6 @@ import type { WeldedGeometry } from './weld';
 export type DrawnMesh = Pick<WeldedGeometry, 'indices' | 'corners'> & {
     paint?: PaintKind;
     parts: readonly { slot: BatchSlot; from: number; to: number }[];
-};
-
-const joined = (arrays: readonly Float32Array[]): Float32Array => {
-    const out = new Float32Array(arrays.reduce((sum, array) => sum + array.length, 0));
-    let at = 0;
-    for (const array of arrays) {
-        out.set(array, at);
-        at += array.length;
-    }
-    return out;
 };
 
 /** What moves a draw's corners. */

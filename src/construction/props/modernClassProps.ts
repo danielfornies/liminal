@@ -1,9 +1,11 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { yawAlong } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
 /** The bright paints and plastics of a modern primary school's walls and furniture. */
-export const brightColours = [
+const brightColours = [
     'schoolDadoOrange',
     'schoolDadoBlue',
     'schoolDadoYellow',
@@ -23,8 +25,6 @@ export const tableGroupFootprints: Record<TableGroupKind, Vec2> = {
     kidney: [2.3, 2.4],
     sled: [1.6, 1.4],
 };
-
-const facing = ([x, z]: Vec2): number => Math.atan2(-x, -z);
 
 type SeatStyle = 'shell' | 'whiteShell' | 'sled' | 'mushroom';
 
@@ -99,7 +99,7 @@ const trapezoidRing = (context: ChunkContext): void => {
         const [sx, sz] = [Math.sin(angle), Math.cos(angle)];
         mesh.orientedBox(top, [sx * 0.62, 0.7, sz * 0.62], [0.64, 0.04, 0.54], [0, angle, 0]);
         mesh.tube('chrome', [sx * 0.62, 0, sz * 0.62], [sx * 0.62, 0.68, sz * 0.62], 0.02, 5);
-        drawSeat(context, [sx * 1.08, sz * 1.08], facing([sx, sz]), 'whiteShell', 'plasticWhite');
+        drawSeat(context, [sx * 1.08, sz * 1.08], yawAlong([sx, sz]), 'whiteShell', 'plasticWhite');
     }
     context.addBoxCollider({ x0: -0.9, z0: -0.9, x1: 0.9, z1: 0.9 });
 };
@@ -141,13 +141,7 @@ const arcTable = (
         }
     }
     for (const angle of [span[0] + 0.1, span[1] - 0.1])
-        mesh.tube(
-            'metalPaint',
-            point((radii[0] + radii[1]) / 2, angle, 0),
-            point((radii[0] + radii[1]) / 2, angle, 0.7),
-            0.018,
-            4,
-        );
+        mesh.tube('metalPaint', point(middleOfSpan(radii), angle, 0), point(middleOfSpan(radii), angle, 0.7), 0.018, 4);
 };
 
 /** Two wave tables in orange and green curved away from each other, a mushroom stool for each place on their hollow sides. */

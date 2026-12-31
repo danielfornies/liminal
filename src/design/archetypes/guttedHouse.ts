@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFacePoint } from '../../construction/edgeFrame';
+import { edgeAxis, wallFacePoint } from '../../construction/edgeFrame';
 import { addLockedDoor } from '../../construction/elements/doors';
 import { alongToFaceX, drawInWallFrame } from '../../construction/elements/facadeSite';
 import { addBulb } from '../../construction/elements/lighting';
@@ -7,8 +7,10 @@ import { addFire } from '../../construction/elements/plumes';
 import { addFireplace } from '../../construction/props/homeFurniture';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rectBetween } from '../../shared/rect';
 import { toPlan } from '../../shared/vectors';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { addGardenWindow, addJoistEnds, housePapers, isBesideWay, paperEdge } from './emptyHouseKit';
@@ -101,12 +103,7 @@ const chimneySpot = (context: ChunkContext, plan: Plan): { side: Side; at: numbe
 /** The floor `deep` metres out from `[from, to]` along the wall at `side`. */
 const stretchBefore = (side: Side, [from, to]: Vec2, deep: number): Rect => {
     const [a, b] = [toPlan(wallFacePoint(side, from, 0)), toPlan(wallFacePoint(side, to, 0, deep))];
-    return {
-        x0: Math.min(a[0], b[0]),
-        z0: Math.min(a[1], b[1]),
-        x1: Math.max(a[0], b[0]),
-        z1: Math.max(a[1], b[1]),
-    };
+    return rectBetween(a, b);
 };
 
 /** The chimney, a fireplace on it for every floor there was. The fire in one of them, where nobody can get to it, is lit. */
@@ -137,7 +134,7 @@ const raiseChimney = (context: ChunkContext, plan: Plan): void => {
             );
     });
     const isLow = side === 'n' || side === 'w';
-    const turns = axisFrame(side === 'n' || side === 's' ? 'x' : 'z').facingAcross(isLow ? 1 : -1);
+    const turns = axisFrame(edgeAxis(side)).facingAcross(isLow ? 1 : -1);
     const position = toPlan(wallFacePoint(side, at, 0, breast.out + 0.11));
     const lit = plan.levels.length > 1 ? random.integer(1, plan.levels.length - 1) : 0;
     for (const [floor, level] of plan.levels.entries()) {
@@ -151,7 +148,7 @@ const raiseChimney = (context: ChunkContext, plan: Plan): void => {
             context,
             [x, y, z],
             { mouth: 0.12, opens: 0.2, height: 0.55, lean: [0, 0] },
-            { behavior: { kind: 'fire' }, candela: 30 },
+            { behavior: fireLight, candela: 30 },
         );
     }
     context.addSight(position, 1.8, 'tender');
@@ -201,7 +198,7 @@ export const houseStairs: Archetype = {
         climbHall(context);
         const plan = planOf(context);
         for (const side of sides) {
-            if (context.info.edges[side].shape.kind !== 'open') leaveRooms(context, side, plan);
+            if (context.edgeKind(side) !== 'open') leaveRooms(context, side, plan);
         }
         const joists = context.random.pick([['n', 's'] as const, ['w', 'e'] as const]);
         for (const level of plan.levels.slice(1)) for (const side of joists) addJoistEnds(context, side, level);

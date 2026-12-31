@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadePatch, type FacadeSite, glazingBars } from './facadeSite';
 
@@ -131,7 +132,7 @@ const drawWindowFittings = (
     frosted: boolean,
 ): void => {
     const { mesh } = site;
-    const x = (span[0] + span[1]) / 2;
+    const x = middleOfSpan(span);
     glazingBars(site, frame, span, [sill, height], face, [
         frosted ? 1 : 2,
         frosted ? 1 : Math.max(1, Math.round(height / 0.5)),

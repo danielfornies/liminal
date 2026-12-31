@@ -25,22 +25,26 @@ import {
     addReactorRuin,
     reactorFootprint,
 } from '../../construction/props/yardStructures';
+import { polar } from '../../shared/geometry';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { finishYard, layRingWay, standMachines } from './industryKit';
-import { anyWay, askew, axisFrame, footprintOf, frameTowards, layTrails, preferredAxis } from './recipes';
+import {
+    anyWay,
+    anywhere,
+    askew,
+    axisFrame,
+    footprintOf,
+    frameTowards,
+    layTrails,
+    nearMiddle,
+    preferredAxis,
+} from './recipes';
 
 /** The ways across a yard, trodden from every opening to somewhere near its middle. */
 const layWays = (context: ChunkContext, stray = 2): void => {
-    const { random, size } = context;
-    layTrails(
-        context,
-        [size / 2 + random.range(-stray, stray), size / 2 + random.range(-stray, stray)],
-        0.95,
-        0.4,
-        true,
-    );
+    layTrails(context, nearMiddle(context, stray), 0.95, 0.4, true);
 };
 
 const smokes = ['sootSmoke', 'sootSmoke', 'ashSmoke', 'acidSmoke'] as const;
@@ -163,7 +167,7 @@ const substation: Archetype = {
     label: 'Substation',
     weight: 1.4,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         layWays(context);
         const wires: Vec3[][] = [];
         standMachines(context, 2, [4, 4], (spot) => {
@@ -178,7 +182,7 @@ const substation: Archetype = {
             if (line?.length) addWires(context, [tip], [line[index % line.length]], 0.8);
         }
         anchors.push(...wires.flat());
-        addPuddle(context, [random.range(3, size - 3), random.range(3, size - 3)], [1.2, 0.8], {
+        addPuddle(context, anywhere(context, 3), [1.2, 0.8], {
             material: 'oilSlick',
         });
         finishYard(context, anchors, { cables: 14, heaps: 1, growths: 0.1 });
@@ -199,9 +203,7 @@ const coolingShell: Archetype = {
         mesh.disc('worksFloor', middle, [0, radius - 0.4], 0.012);
         for (let leg = 0; leg < 12; leg++) {
             const angle = ((leg + 0.5) / 12) * Math.PI * 2;
-            context.placement.reserve(
-                rectAround([middle[0] + Math.cos(angle) * 6.85, middle[1] + Math.sin(angle) * 6.85], 0.8),
-            );
+            context.placement.reserve(rectAround(polar(middle, angle, 6.85), 0.8));
         }
         layWays(context, 0.4);
         for (let pool = 0; pool < 3; pool++)
@@ -377,7 +379,7 @@ const wellField: Archetype = {
     label: 'Well field',
     weight: 1.3,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         layWays(context);
         const anchors = [
             ...standMachines(context, 3, [6.9, 2.1], (spot) =>
@@ -388,12 +390,9 @@ const wellField: Archetype = {
             ),
         ];
         for (let spill = 0; spill < 4; spill++)
-            addPuddle(
-                context,
-                [random.range(2, size - 2), random.range(2, size - 2)],
-                [random.range(0.6, 1.5), random.range(0.5, 1)],
-                { material: 'oilSlick' },
-            );
+            addPuddle(context, anywhere(context, 2), [random.range(0.6, 1.5), random.range(0.5, 1)], {
+                material: 'oilSlick',
+            });
         finishYard(context, anchors, { cables: 6, heaps: 2 });
     },
 };

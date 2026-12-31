@@ -1,27 +1,18 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
+import { edgeLength, openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { addPool } from '../../construction/elements/pool';
 import { buildFloorPlan, layFloorPlan, openRooms, type PlanStyle } from '../../construction/floorPlan';
 import { addFlushLight } from '../../construction/props/grandProps';
-import { addSaunaStove, addTieredBenches } from '../../construction/props/saunaProps';
 import { addBench, addSpaStool } from '../../construction/props/spaProps';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, onAxis } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectCenter, rectContains } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { oppositeSide, sides } from '../../types/world';
 
 import type { Archetype } from './archetype';
-import { addSaunaExtras, fitSauna, stoveSpot } from './bathRecipes';
-import {
-    axisFrame,
-    type CellularRoom,
-    cellularPlan,
-    claimAgainstRoomWall,
-    footprintOf,
-    gridCenters,
-    nudged,
-    preferredAxis,
-} from './recipes';
+import { addSaunaExtras, fitBenchesAndStove, fitSauna } from './bathRecipes';
+import { axisFrame, type CellularRoom, cellularPlan, gridCenters, nudged, preferredAxis } from './recipes';
 import { saunaPlaceArchetypes } from './saunaPlaces';
 import { benchSteps } from './saunaSteps';
 
@@ -32,13 +23,13 @@ import { benchSteps } from './saunaSteps';
 const keepThrough = (context: ChunkContext, { rect, doorway }: CellularRoom): void => {
     if (!doorway) return;
 
-    const middle = (doorway.span[0] + doorway.span[1]) / 2;
-    const inner: Vec2 = doorway.axis === 'x' ? [middle, doorway.at] : [doorway.at, middle];
+    const middle = middleOfSpan(doorway.span);
+    const inner = onAxis(doorway.axis, middle, doorway.at);
     for (const side of sides) {
         const span = openSpanOf(context.info.edges[side].shape);
         if (!span) continue;
 
-        const [x, , z] = wallFacePoint(side, (span[0] + span[1]) / 2, 0);
+        const [x, , z] = wallFacePoint(side, middleOfSpan(span), 0);
         const entry: Vec2 = [x, z];
         if (!rectContains(rect, entry)) continue;
 
@@ -62,13 +53,8 @@ const saunaCabins: Archetype = {
         for (const room of rooms) {
             keepThrough(context, room);
             const back = oppositeSide[room.doorSide];
-            const benchLength =
-                (back === 'n' || back === 's' ? room.rect.x1 - room.rect.x0 : room.rect.z1 - room.rect.z0) - 0.3;
-            const benches = claimAgainstRoomWall(context, room.rect, back, [benchLength, 1.22], 0.62);
-            if (benches) addTieredBenches(context, benches, benchLength);
-            const stove = stoveSpot(room.rect, back, random);
-            if (context.placement.claim(footprintOf(stove, [1.3, 1.3])))
-                addSaunaStove(context, nudged(random, stove, 0.08));
+            const benchLength = edgeLength(room.rect, back) - 0.3;
+            fitBenchesAndStove(context, room.rect, back, benchLength);
             addSaunaExtras(context, room.rect, random.pick([0, 0, 0, 1, 1, 1, 1, 2]));
             if (random.chance(0.85)) addFlushLight(context, rectCenter(room.rect), 4);
         }
@@ -114,8 +100,8 @@ const steamHall: Archetype = {
         const across: Vec2 = [left, left + width];
         const plan = layFloorPlan(context, coolingPlan, { halls: [frame.rect(along, across)] });
         buildFloorPlan(context, plan, { leaf: 'sauna', casing: 'saunaBench', leafOpen: 0.5 });
-        const middle = (across[0] + across[1]) / 2;
-        const centre = (along[0] + along[1]) / 2;
+        const middle = middleOfSpan(across);
+        const centre = middleOfSpan(along);
         const half = Math.min(1.6, (along[1] - along[0]) / 2 - 2.6);
         const pool = frame.rect([centre - half, centre + half], [middle - 0.9, middle + 0.9]);
         const room = expandRect(pool, 0.9);

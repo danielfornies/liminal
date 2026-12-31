@@ -1,3 +1,4 @@
+import { polar } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -10,7 +11,7 @@ import type { MeshBatcher } from '../MeshBatcher';
 export const plateOutline = ([x, y]: Vec2, radius: number, sides: number, turn = 0): Vec2[] =>
     Array.from({ length: sides }, (_, side): Vec2 => {
         const angle = turn + (side / sides) * Math.PI * 2;
-        return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+        return polar([x, y], angle, radius);
     });
 
 /** A bin for litter clamped to a post, a green lid over its mouth. */

@@ -3,7 +3,6 @@ import {
     cameraPosition,
     dot,
     Fn,
-    floor,
     fract,
     length,
     mix,
@@ -23,6 +22,7 @@ import { addedLight } from './addedLight';
 import { movedPosition } from './movedPosition';
 import { fadeIntoHaze } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
+import { latticeNoise } from './nodes/latticeNoise';
 import { leftUnderTiredLamp } from './nodes/tiredLamp';
 import type { PaintTable } from './PaintTable';
 import type { SharedUniforms } from './sharedUniforms';
@@ -37,20 +37,10 @@ export const hash13 = Fn(
 );
 
 /** Cheap 3D value noise for drifting dust in the beam. */
-export const dustNoise = Fn(
-    ([point]: [Node<'vec3'>]) => {
-        const i = floor(point).toVar();
-        const f = fract(point).toVar();
-        const u = f.mul(f).mul(f.mul(-2).add(3)).toVar();
-        const corner = (x: number, y: number, z: number) => hash13(i.add(vec3(x, y, z)));
-        return mix(
-            mix(mix(corner(0, 0, 0), corner(1, 0, 0), u.x), mix(corner(0, 1, 0), corner(1, 1, 0), u.x), u.y),
-            mix(mix(corner(0, 0, 1), corner(1, 0, 1), u.x), mix(corner(0, 1, 1), corner(1, 1, 1), u.x), u.y),
-            u.z,
-        );
-    },
-    { point: 'vec3', return: 'float' },
-);
+export const dustNoise = Fn(([point]: [Node<'vec3'>]) => latticeNoise(point, (at) => hash13(at)), {
+    point: 'vec3',
+    return: 'float',
+});
 
 /**
  * Glowing air, added on top of the scene: soft at its silhouette, dusty, faded by the haze. Its `motion` has it

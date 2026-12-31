@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Vector3 } from 'three';
-import { cross, minus, plus, times, unit } from '../../../shared/vectors';
+import { cross, dot, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
 import { ellipsoid, placed, roundBox, roundCone, type Solid, smoothUnion } from '../../sculpt/sdf';
 
@@ -177,7 +177,7 @@ const restingHand = ({ curls, fan, thumb }: Shape, side: -1 | 1): Solid => {
 /** A hand at the end of the arm from `elbow` to `wrist`, with as much of that arm as its sleeve hides, on the `side` of the body it hangs from: -1 for the arm at -x, 1 for the one at +x. */
 export const handSolid = (elbow: Vec3, wrist: Vec3, { gesture, fingers: along, palm }: Hand, side: -1 | 1): Solid => {
     const up = unit(along);
-    const facing = unit(minus(palm, times(up, up[0] * palm[0] + up[1] * palm[1] + up[2] * palm[2])));
+    const facing = unit(minus(palm, times(up, dot(up, palm))));
     const basis = new Matrix4().makeBasis(
         new Vector3(...cross(up, facing)),
         new Vector3(...up),

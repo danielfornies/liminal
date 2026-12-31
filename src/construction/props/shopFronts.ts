@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal } from '../edgeFrame';
 import { addGlow } from '../elements/lighting';
@@ -38,7 +40,7 @@ const keeper = (context: ChunkContext, { face, along: [from, to], floor }: Bay):
         const angle = (index / 12) * Math.PI * 2;
         return facePoint(face, middle + Math.cos(angle) * 0.36, floor + 1.05 + Math.sin(angle) * 0.36, 0.05);
     };
-    addGlow(context, lamp, { behavior: { kind: 'steady' } }, (slot) => {
+    addGlow(context, lamp, { behavior: steadyLight }, (slot) => {
         for (let index = 0; index < 12; index++) context.mesh.tube(slot, at(index), at(index + 1), 0.025, 4);
     });
     for (let x = from + 0.15; x < to - 0.1; x += random.range(0.2, 0.45))
@@ -60,7 +62,7 @@ const litFront = (context: ChunkContext, { face, along: [from, to], floor }: Bay
     faceBox(context, 'darkPaint', face, [from, to], [floor, low], [0, 0.1], [face.side]);
     const middle = facePoint(face, (from + to) / 2, floor + 1.6, 0.9);
     const candela = context.lights.length < 9 ? 4.5 : 0;
-    addGlow(context, glow, { behavior: { kind: 'steady' }, lightPosition: middle, candela }, () =>
+    addGlow(context, glow, { behavior: steadyLight, lightPosition: middle, candela }, () =>
         faceQuad(context, glow, face, [from, to], [low, high], 0.02),
     );
     // A tube along the shop's ceiling, and the wall under its counter in the dark.
@@ -161,7 +163,7 @@ export const addShopRow = (context: ChunkContext, face: Face, [from, to]: Vec2, 
         else if (kind === 'door') backDoor(context, bay);
         else curtained(context, bay);
 
-        const middle = (along[0] + along[1]) / 2;
+        const middle = middleOfSpan(along);
         if (random.chance(0.24)) awning(context, bay);
         else if (random.chance(0.75) && width > 1.4)
             addShopBoard(context, face, [middle, floor + 3.18], [Math.min(3, width * random.range(0.7, 0.94)), 0.78]);

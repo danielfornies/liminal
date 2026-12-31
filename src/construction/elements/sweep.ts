@@ -1,9 +1,11 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { simplifyPath } from '../../shared/geometry';
+import { distanceBetween, lerp2, simplifyPath, turnAt } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import { borderPoint } from '../edgeFrame';
 
 /**
  * A chunk built as solid mass with a way swept through it: corridors that curve or run on the slant between
@@ -102,6 +104,18 @@ export const sampleWay = (field: WayField): Float32Array => {
     return values;
 };
 
+/** The corners round a cell of the grid, the way's field at each, and whether each lies in the mass. */
+const cellAt = (values: Float32Array, i: number, j: number): { corners: Vec2[]; value: number[]; solid: boolean[] } => {
+    const corners: Vec2[] = [
+        [i, j],
+        [i + 1, j],
+        [i + 1, j + 1],
+        [i, j + 1],
+    ];
+    const value = corners.map(([ci, cj]) => values[cj * row + ci]);
+    return { corners, value, solid: value.map(isSolid) };
+};
+
 const isSolid = (value: number) => value >= 0;
 
 /**
@@ -130,14 +144,7 @@ const trace = (values: Float32Array): Vec2[][] => {
     for (let j = 0; j < count; j++) {
         for (let i = 0; i < count; i++) {
             // Corners round the cell, and the edge after each: a to b along x, b to c along z, and so on.
-            const corners: Vec2[] = [
-                [i, j],
-                [i + 1, j],
-                [i + 1, j + 1],
-                [i, j + 1],
-            ];
-            const value = corners.map(([ci, cj]) => values[cj * row + ci]);
-            const solid = value.map(isSolid);
+            const { corners, value, solid } = cellAt(values, i, j);
             if (solid.every((s) => s === solid[0])) continue;
 
             const edges = [alongX(i, j), alongZ(i + 1, j), alongX(i, j + 1), alongZ(i, j)];
@@ -217,12 +224,7 @@ const breakAtCorners = (chain: readonly Vec2[]): Vec2[][] => {
         if (i === chain.length - 1) break;
 
         const [a, b, c] = [chain[i - 1], chain[i], chain[i + 1]];
-        const turn = Math.abs(
-            Math.atan2(
-                (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]),
-                (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]),
-            ),
-        );
+        const turn = turnAt(a, b, c);
         if (turn > 0.6) pieces.push([chain[i]]);
     }
     return pieces.filter((piece) => piece.length > 1);
@@ -254,16 +256,13 @@ const solidAlongSide = (values: Float32Array, side: Side): Vec2[] => {
 /** A face on the border at `side` over `stretch` of it, seen from beyond. */
 const borderFace = (side: Side, [a, b]: Vec2): Vec2[] => {
     const size = worldConfig.chunkSize;
-    const at = (along: number): Vec2 => {
-        const points: Record<Side, Vec2> = { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] };
-        return points[side];
-    };
+    const at = (along: number): Vec2 => borderPoint(size, side, along);
     // Seen from beyond: north looks back along -z, so its face runs from high x to low; and so round.
     return side === 'n' || side === 'e' ? [at(b), at(a)] : [at(a), at(b)];
 };
 
 /** Cells passing `test`, merged into as few rectangles as rows allow. */
-export const mergeCells = (test: (i: number, j: number) => boolean): Rect[] => {
+const mergeCells = (test: (i: number, j: number) => boolean): Rect[] => {
     const rects: Rect[] = [];
     const taken = new Uint8Array(count * count);
     const free = (i: number, j: number) => !taken[j * count + i] && test(i, j);
@@ -294,14 +293,7 @@ const roofOver = (context: ChunkContext, values: Float32Array, material: Materia
     for (const rect of mergeCells(whole)) context.mesh.level(material, rect, height, 'up');
     for (let j = 0; j < count; j++) {
         for (let i = 0; i < count; i++) {
-            const corners: Vec2[] = [
-                [i, j],
-                [i + 1, j],
-                [i + 1, j + 1],
-                [i, j + 1],
-            ];
-            const value = corners.map(([ci, cj]) => values[cj * row + ci]);
-            const solid = value.map(isSolid);
+            const { corners, value, solid } = cellAt(values, i, j);
             if (solid.every((s) => s === solid[0])) continue;
 
             const outline: Vec2[] = [];
@@ -311,7 +303,7 @@ const roofOver = (context: ChunkContext, values: Float32Array, material: Materia
                 if (solid[k]) outline.push([p[0] * cell, p[1] * cell]);
                 if (solid[k] !== isSolid(b)) {
                     const t = a / (a - b);
-                    outline.push([(p[0] + (q[0] - p[0]) * t) * cell, (p[1] + (q[1] - p[1]) * t) * cell]);
+                    outline.push([lerp(p[0], q[0], t) * cell, lerp(p[1], q[1], t) * cell]);
                 }
             }
             if (outline.length >= 3) context.mesh.polygon(material, outline, height, 'up');
@@ -359,7 +351,7 @@ export const buildSweep = (context: ChunkContext, field: WayField, finish: Sweep
     const bottom = context.isOutdoor ? -3 : 0;
     const traced = trace(values).map((chain) => simplifyPath(chain, 0.012));
     const faces = sides
-        .filter((side) => context.info.edges[side].shape.kind === 'open')
+        .filter((side) => context.edgeKind(side) === 'open')
         .flatMap((side) => solidAlongSide(values, side).map((stretch) => borderFace(side, stretch)));
     const walls = [...traced, ...faces].filter((wall) => wall.length > 1);
     for (const wall of walls) {
@@ -382,17 +374,14 @@ export const windowsAlong = (
     const { random, mesh } = context;
     const [halfWidth, tall] = [0.6, 1.5];
     for (const wall of walls) {
-        const lengths = wall.slice(1).map((point, i) => Math.hypot(point[0] - wall[i][0], point[1] - wall[i][1]));
+        const lengths = wall.slice(1).map((point, i) => distanceBetween(wall[i], point));
         const total = lengths.reduce((sum, length) => sum + length, 0);
         const pointAt = (distance: number): Vec2 => {
             let left = distance;
             for (let i = 0; i < lengths.length; i++) {
                 if (left <= lengths[i] || i === lengths.length - 1) {
                     const t = lengths[i] ? Math.min(1, left / lengths[i]) : 0;
-                    return [
-                        wall[i][0] + (wall[i + 1][0] - wall[i][0]) * t,
-                        wall[i][1] + (wall[i + 1][1] - wall[i][1]) * t,
-                    ];
+                    return lerp2(wall[i], wall[i + 1], t);
                 }
                 left -= lengths[i];
             }

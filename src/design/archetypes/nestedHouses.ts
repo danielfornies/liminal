@@ -2,7 +2,9 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLeafClump } from '../../construction/elements/nature';
 import { addFernClump, addTreeFern } from '../../construction/props/gardenProps';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { plantThickly } from './gardenKit';
 
@@ -108,7 +110,7 @@ const heart = (context: ChunkContext, doors: readonly number[]): void => {
     mesh.tube('clownWhite', [0, 0.1, 0], [0, 0.74, 0], 0.035, 8);
     for (let foot = 0; foot < 3; foot++) {
         const angle = (foot / 3) * Math.PI * 2;
-        mesh.tube('clownWhite', [0, 0.2, 0], [Math.cos(angle) * 0.34, 0, Math.sin(angle) * 0.34], 0.022, 5);
+        mesh.tube('clownWhite', [0, 0.2, 0], onCircle(angle, 0.34, 0), 0.022, 5);
     }
     context.addCircleCollider([0, 0], 0.5, { top: 0.78 });
     mesh.withFrame(
@@ -119,7 +121,7 @@ const heart = (context: ChunkContext, doors: readonly number[]): void => {
         },
         0.78,
     );
-    context.addLight([0, 1.35, 0], { color: 0xffd9a0, candela: 4, behavior: { kind: 'steady' } });
+    context.addLight([0, 1.35, 0], { color: 0xffd9a0, candela: 4, behavior: steadyLight });
 };
 
 /**

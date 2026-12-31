@@ -1,5 +1,6 @@
 import { waveWonders } from './design/greatWave';
 import { hourNames } from './design/hours';
+import { clamp } from './shared/math';
 import './ui/styles.css';
 import type { DebugView } from './App';
 import { isArchetypeId } from './design/archetypes';
@@ -70,12 +71,10 @@ const resolutionParameter = parameters.get('resolution');
 const curated = parameters.get('world') === 'curated';
 /** How far nature has turned everywhere, from 0 to 1, to look at it. */
 const overgrowthParameter = parameters.has('overgrowth')
-    ? Math.min(1, Math.max(0, Number(parameters.get('overgrowth')) || 0))
+    ? clamp(Number(parameters.get('overgrowth')) || 0, 0, 1)
     : undefined;
 /** How firmly every room's mood has hold of it, from 0 to 1, to look at it. */
-const holdParameter = parameters.has('hold')
-    ? Math.min(1, Math.max(0, Number(parameters.get('hold')) || 0))
-    : undefined;
+const holdParameter = parameters.has('hold') ? clamp(Number(parameters.get('hold')) || 0, 0, 1) : undefined;
 /** How high the sea stands in every room that would hold it, in metres, to look at it. */
 const drownedParameter = parameters.has('drowned')
     ? Math.min(drownedMost, Math.max(0, Number(parameters.get('drowned')) || drownedMost))
@@ -85,13 +84,9 @@ const drainedParameter = parameters.has('drained')
     ? Math.min(drainedMost, Math.max(0, Number(parameters.get('drained')) || 0))
     : undefined;
 /** How near the great wave stands, from 0 to 1, to look at it. */
-const waveParameter = parameters.has('wave')
-    ? Math.min(1, Math.max(0, Number(parameters.get('wave')) || 0))
-    : undefined;
+const waveParameter = parameters.has('wave') ? clamp(Number(parameters.get('wave')) || 0, 0, 1) : undefined;
 /** How far the great wave has come in over the shore, from 0 to 1, to look at it. */
-const fallsParameter = parameters.has('falls')
-    ? Math.min(1, Math.max(0, Number(parameters.get('falls')) || 0))
-    : undefined;
+const fallsParameter = parameters.has('falls') ? clamp(Number(parameters.get('falls')) || 0, 0, 1) : undefined;
 /** Has the dream walk itself, photographing one room in so many: every one unless the URL says how many. */
 const playthroughParameter = parameters.has('playthrough')
     ? Math.max(1, Math.round(Number(parameters.get('playthrough'))) || 1)

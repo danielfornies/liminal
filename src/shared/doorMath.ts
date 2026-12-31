@@ -6,7 +6,7 @@ import { smoothFraction } from './math';
  * The way a leaf runs from its hinge when turned `angle` radians open. It turns as three.js turns an
  * object about +y, so the mesh and the collider agree.
  */
-export const leafDirection = ({ closed, swing }: DoorLeaf, angle: number): Vec2 => {
+const leafDirection = ({ closed, swing }: DoorLeaf, angle: number): Vec2 => {
     const turn = swing * angle;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     return [closed[0] * cos + closed[1] * sin, -closed[0] * sin + closed[1] * cos];

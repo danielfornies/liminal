@@ -1,4 +1,5 @@
 import { clamp, lerp, smoothstep } from '../shared/math';
+import { dot, minus } from '../shared/vectors';
 import type { Lair } from '../types/chunk';
 import type { Vec3 } from '../types/geometry';
 
@@ -95,12 +96,11 @@ export const lurkingEyes = (lair: Pick<Lair, 'lies' | 'outward'>): Vec3 => {
 export const looksIn = (lair: Lair, { eye, along }: Look): boolean => {
     const { within, aside } = lurkingConfig.looksIn;
     const eyes = lurkingEyes(lair);
-    const to: Vec3 = [eyes[0] - eye[0], eyes[1] - eye[1], eyes[2] - eye[2]];
+    const to = minus(eyes, eye);
     const far = Math.hypot(...to);
     const { out, aside: off } = fromMouth(lair, eye);
     if (out > within) return false;
-    if (far > 1e-6 && Math.acos(clamp((to[0] * along[0] + to[1] * along[1] + to[2] * along[2]) / far, -1, 1)) > aside)
-        return false;
+    if (far > 1e-6 && Math.acos(clamp(dot(to, along) / far, -1, 1)) > aside) return false;
     if (out <= 0) return Math.abs(off) < lair.half;
 
     // Where the look goes in at the mouth.
@@ -118,7 +118,7 @@ export const eyesKindled = (seconds: number): number => {
     const { opens, flares, burns, settles } = lurkingConfig.wakes;
     return seconds < opens
         ? lerp(0.1, flares, (seconds / opens) ** 2)
-        : burns + (flares - burns) * Math.exp(-settles * (seconds - opens));
+        : lerp(burns, flares, Math.exp(-settles * (seconds - opens)));
 };
 
 /** How far its lids have come open `seconds` after it woke, from 0 to 1: slowly, then all at once. */

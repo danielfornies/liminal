@@ -1,5 +1,5 @@
-import { distanceToSegment, simplifyPath } from '../../shared/geometry';
-import { clamp } from '../../shared/math';
+import { distanceBetween, distanceToSegment, simplifyPath } from '../../shared/geometry';
+import { clamp, middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { rectSize } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
@@ -58,8 +58,8 @@ const roundedBox =
     (us: Vec2, vs: Vec2, radius: number): Field =>
     (u, v) => {
         const r = Math.min(radius, (us[1] - us[0]) / 2, (vs[1] - vs[0]) / 2);
-        const du = Math.abs(u - (us[0] + us[1]) / 2) - (us[1] - us[0]) / 2 + r;
-        const dv = Math.abs(v - (vs[0] + vs[1]) / 2) - (vs[1] - vs[0]) / 2 + r;
+        const du = Math.abs(u - middleOfSpan(us)) - (us[1] - us[0]) / 2 + r;
+        const dv = Math.abs(v - middleOfSpan(vs)) - (vs[1] - vs[0]) / 2 + r;
         return Math.hypot(Math.max(du, 0), Math.max(dv, 0)) + Math.min(Math.max(du, dv), 0) - r;
     };
 
@@ -170,7 +170,7 @@ const outlineOf = (columns: readonly Column[]): Vec2[] => {
     const points = [...high, ...low];
     return points.filter((point, index) => {
         const next = points[(index + 1) % points.length];
-        return Math.hypot(next[0] - point[0], next[1] - point[1]) > 0.02;
+        return distanceBetween(point, next) > 0.02;
     });
 };
 
@@ -267,7 +267,7 @@ const basin = (
     }
     const us: Vec2 = end === 0 ? [0, reach * 2] : [length - reach * 2, length];
     const corner = Math.min(random.range(0.5, 1.2), keptCorner(across * 2, stepsHalf));
-    const centre: Vec2 = [(us[0] + us[1]) / 2, offset];
+    const centre: Vec2 = [middleOfSpan(us), offset];
     return { field: roundedBox(us, [offset - across, offset + across], corner), centre, reach, across };
 };
 

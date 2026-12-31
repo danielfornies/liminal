@@ -124,7 +124,7 @@ const sunChapel: Archetype = {
         const bar = Math.round(top * 0.6);
         const [middle, stem, arm] = [size / 2, 0.3, 4.6];
         const glass = { glass: 'backlitPanesWarm', frame: 'amberBronze', strength: 1.8 } as const;
-        if (context.info.edges[facing].shape.kind === 'wall') {
+        if (context.edgeKind(facing) === 'wall') {
             addBacklitWindow(context, facing, [middle - stem, middle + stem], [0.3, top], glass);
             addBacklitWindow(context, facing, [middle - arm, middle - stem], [bar, bar + 0.6], glass);
             addBacklitWindow(context, facing, [middle + stem, middle + arm], [bar, bar + 0.6], glass);

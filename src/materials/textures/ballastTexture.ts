@@ -1,3 +1,4 @@
+import { polarOffset } from '../../shared/geometry';
 import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
@@ -29,7 +30,7 @@ export const ballastTexture = ({
         const steep = 0.35 + draw(4) * 0.75;
         return {
             at: [0.12 + draw(1) * 0.76, 0.12 + draw(2) * 0.76],
-            tilt: [Math.cos(turn) * steep, Math.sin(turn) * steep],
+            tilt: polarOffset(turn, steep),
             tone: tones[Math.floor(draw(5) * tones.length) % tones.length],
             shade: 0.72 + draw(6) * 0.5,
             high: draw(7),

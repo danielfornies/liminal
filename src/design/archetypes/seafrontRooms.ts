@@ -15,6 +15,8 @@ import { addCandleCrown, addNavePew } from '../../construction/props/sacredProps
 import { addThrone } from '../../construction/props/salonProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { addPriceTag, addShowroomPendant } from '../../construction/props/storeProps';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
@@ -275,7 +277,7 @@ const brutalistSeaSlot = seafrontRoom('brutalist', {
         glazing: { frame: 'metalDark', panes: [1, 1], bar: 0.03 },
     },
     furnish: (context, { frame, front, bays }) => {
-        const middle = (bays[1][0] + bays[1][1]) / 2;
+        const middle = middleOfSpan(bays[1]);
         const placement: PropPlacement = { position: frame.point(front - 5, middle), turns: frame.facingAlong(1) };
         if (context.placement.claim(footprintOf(placement, [5, 0.9]))) addCastBench(context, placement, 4.8);
         const over = frame.point(front - 5, middle);
@@ -448,7 +450,7 @@ const furnitureStoreSeaBeds = seafrontRoom('furnitureStore', {
             matching(() => addBed(context, at, 'linen'));
             const [x, z] = at.position;
             const heading = alongHeading(frame);
-            const foot: Vec2 = [x + Math.cos(heading) * 1.5, z + Math.sin(heading) * 1.5];
+            const foot = polar([x, z], heading, 1.5);
             if (random.chance(0.7)) addPriceTag(context, { position: foot, turns: at.turns });
         });
         for (const back of [3.5, 7.2])

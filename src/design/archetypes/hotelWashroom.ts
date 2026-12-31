@@ -5,7 +5,7 @@ import { addArmchair, addFlushLight, addLampTable } from '../../construction/pro
 import { addBasin, addBathtub, addToilet } from '../../construction/props/guestProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { buildInteriorWall } from '../../construction/walls';
-import { clamp } from '../../shared/math';
+import { clamp, middleOfSpan } from '../../shared/math';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -29,7 +29,7 @@ const lobbyDepth = 5.8;
 
 /** The side one comes in by: the first with a way through it, looked for in this order. */
 const wayInOf = (context: ChunkContext): Side =>
-    (['s', 'n', 'w', 'e'] as const).find((side) => context.info.edges[side].shape.kind !== 'wall') ?? 's';
+    (['s', 'n', 'w', 'e'] as const).find((side) => context.edgeKind(side) !== 'wall') ?? 's';
 
 /** A wall of the washroom with a doorway in it, from one `[along, across]` of `frame` to another, its door swinging out. */
 const wallWithDoor = (
@@ -141,9 +141,9 @@ const raiseWalls = (context: ChunkContext, plan: WashroomPlan): (() => void)[] =
     const hangOut = wallWithDoor(context, frame, sideWall, sideJambs, [0, outSide]);
     // From side to side, so the way on is through the washroom, but for a side with a way of its own.
     const [lowSide, highSide] = frame.acrossSides;
-    if (context.info.edges[lowSide].shape.kind === 'wall')
+    if (context.edgeKind(lowSide) === 'wall')
         buildInteriorWall(context, frame.point(front, 0), frame.point(front, left));
-    if (context.info.edges[highSide].shape.kind === 'wall')
+    if (context.edgeKind(highSide) === 'wall')
         buildInteriorWall(context, frame.point(front, right), frame.point(front, size));
     return [hangFront, hangOut];
 };
@@ -185,7 +185,7 @@ const fitLobbies = (context: ChunkContext, plan: WashroomPlan): void => {
     }
     // Beside the washroom, the far lobby reaches on to the wall that shuts the near one off.
     const beside: Vec2 = outSide > 0 ? [right + half, size] : [0, left - half];
-    addFlushLight(context, frame.point((back + front) / 2, (beside[0] + beside[1]) / 2), 8);
+    addFlushLight(context, frame.point((back + front) / 2, middleOfSpan(beside)), 8);
     furnishLobby(context, frame.rect([front + half, size], [0, size]), frame.acrossSides);
     const farSide = frame.acrossSides[outSide > 0 ? 1 : 0];
     furnishLobby(context, frame.rect([0, front - half], beside), [frame.startSide, farSide, wayIn]);

@@ -7,13 +7,13 @@ import { addBookcase, addWardrobe } from '../../construction/props/homeProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
 import { addSmallThing } from '../../construction/props/smallThings';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
+import { yawAlong } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { bedroomConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { yawToward } from './recipes';
 
 /**
  * The room, in the chunk's north-west corner: the chunk's north and west walls are two of its own, and
@@ -168,7 +168,7 @@ const bedroom: Archetype = {
 
         const [doorStart, doorEnd] = bedroomConfig.door.span;
         const door: Vec2 = [(doorStart + doorEnd) / 2, 0];
-        context.setSpawn(standing, yawToward([door[0] - standing[0], door[1] - standing[1]]), {
+        context.setSpawn(standing, yawAlong([door[0] - standing[0], door[1] - standing[1]]), {
             pillow: [...bed.pillow],
             facing: 0,
         });

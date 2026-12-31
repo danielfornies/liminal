@@ -13,12 +13,12 @@ import {
     sinkingPersonFrom,
 } from '../../construction/props/swampProps';
 import { addGravePost, addSunkenCauseway } from '../../construction/props/swampWays';
-import { yawTo } from '../../shared/geometry';
+import { distanceBetween, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
-import { layTrails, nearMiddle } from './recipes';
+import { anywhere, layTrails, nearMiddle } from './recipes';
 
 /**
  * The Swamps of Sadness. The ground is the swamp in every room of it (`design/mire.ts`): mud and sheets of water, waded
@@ -101,14 +101,14 @@ const sinkingHerd: Archetype = {
     label: 'Sinking herd',
     weight: 1.1,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const herd = herds[random.weighted({ horses: 2.5, cattle: 1 })];
         const heading = random.range(0, Math.PI * 2);
         const [ahead, across]: [Vec2, Vec2] = [
             [Math.sin(heading), Math.cos(heading)],
             [Math.cos(heading), -Math.sin(heading)],
         ];
-        const middle: Vec2 = [size / 2 + random.range(-0.8, 0.8), size / 2 + random.range(-0.8, 0.8)];
+        const middle = nearMiddle(context, 0.8);
         const bend = random.range(-1.4, 1.4);
         const last = herd.length - 1;
         herd.forEach((kind, index) => {
@@ -163,15 +163,15 @@ const sinkingCrowd: Archetype = {
     label: 'Sinking crowd',
     weight: 1.1,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         const hub = nearMiddle(context, 1.6);
         placement.reserve(rectAround(hub, 1.2));
         addTwistedTree(context, { position: hub, turns: 0 }, { height: random.range(5.5, 7.5), girth: 0.34 });
         layTrails(context, [hub[0] + 1.9, hub[1] + 1.4], 0.85);
         let standing = 0;
         for (let attempt = 0; attempt < 140 && standing < 12; attempt++) {
-            const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
-            const away = Math.hypot(position[0] - hub[0], position[1] - hub[1]);
+            const position = anywhere(context, 1);
+            const away = distanceBetween(hub, position);
             if (away < 2 || !placement.claim(rectAround(position, 0.55), { borderMargin: 0.4 })) continue;
 
             addSinkingPerson(

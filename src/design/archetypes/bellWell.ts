@@ -1,12 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDescendingShaft } from '../../construction/elements/descent';
-import { polar } from '../../construction/elements/organic';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addRoundWellStair } from '../../construction/elements/roundWell';
 import { sideAngle } from '../../construction/elements/windingShaft';
 import { addCandleLedge, drawCandle } from '../../construction/props/catacombProps';
+import { polar, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { candleBurns, edgeWallPoints, hangLedges } from './catacombKit';
 import { layTrails } from './recipes';
@@ -67,7 +68,7 @@ const hangBells = (context: ChunkContext, center: Vec2, lid: number): void => {
         }
     }
     const [x, z] = center;
-    context.addLight([x, iron - 0.9, z], { color: 0xffb35c, candela: 27, behavior: { kind: 'fire' } });
+    context.addLight([x, iron - 0.9, z], { color: 0xffb35c, candela: 27, behavior: fireLight });
 };
 
 /** The tomb at the bottom of the well: a drum of stone as wide as the eye, its lid pierced for the cords, candles round its rim. */
@@ -91,7 +92,7 @@ const lightWell = (context: ChunkContext, center: Vec2, depth: number): void => 
     for (let ledge = 0; ledge * 3 + 2.6 < depth; ledge++) {
         const angle = first + ledge * 2.4;
         const at = polar(center, angle, well.radius);
-        const pose = { yaw: Math.atan2(center[0] - at[0], center[1] - at[1]) };
+        const pose = { yaw: yawTo(at, center) };
         context.withFrame({ position: at, turns: 0, elevation: -ledge * 3 - 0.6, pose }, () =>
             addCandleLedge(
                 context,

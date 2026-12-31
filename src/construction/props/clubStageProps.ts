@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, groundDistance, polar } from '../../shared/geometry';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { slungAt } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -105,7 +107,7 @@ export const addDanceCage = (context: ChunkContext, center: Vec2, bottom: number
 
 /** Steel tube round a panel of chain-link standing from `from` to `to`, `height` tall. */
 const addMeshPanel = ({ mesh }: ChunkContext, from: Vec2, to: Vec2, height: number): void => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const normal: Vec3 = [(to[1] - from[1]) / length, 0, (from[0] - to[0]) / length];
     const repeat = 0.44;
     mesh.quad(
@@ -204,7 +206,7 @@ export const addMirrorColumn = (context: ChunkContext, center: Vec2, radius: num
     const { mesh } = context;
     const outline = Array.from({ length: 8 }, (_, corner): Vec2 => {
         const angle = ((corner + 0.5) / 8) * Math.PI * 2;
-        return [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
+        return polar(center, angle, radius);
     });
     mesh.prism('clubMirror', outline, [0.12, height - 0.12], { hidden: ['top', 'bottom'], smooth: false });
     for (const [low, high] of [
@@ -225,7 +227,7 @@ export const addLedRing = (context: ChunkContext, [x, y, z]: Vec3, radius: numbe
     );
     for (let wire = 0; wire < 3; wire++) {
         const angle = (wire / 3) * Math.PI * 2 + shift;
-        const [wx, wz] = [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
+        const [wx, wz] = polar([x, z], angle, radius);
         mesh.tube('clubTruss', [wx, y + 0.1, wz], [wx, context.ceilingHeight, wz], 0.008, 4);
     }
     context.addLight([x, y - 0.6, z], { color: clubColors[shift % clubColors.length], candela: 16, behavior });
@@ -268,13 +270,9 @@ export const addLightFins = (context: ChunkContext, side: Side, heights: Vec2, g
 /** A string of warm bulbs slung from `from` to `to`, hanging `sag` lower in its middle. */
 export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: number): void => {
     const { mesh } = context;
-    const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
+    const length = groundDistance(from, to);
     const bulbs = Math.max(3, Math.round(length / 0.7));
-    const at = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
-        from[2] + (to[2] - from[2]) * t,
-    ];
+    const at = (t: number): Vec3 => slungAt(from, to, sag, t);
     for (let bulb = 0; bulb < bulbs; bulb++) {
         mesh.tube('rubber', at(bulb / bulbs), at((bulb + 1) / bulbs), 0.008, 4);
         const [x, y, z] = at((bulb + 0.5) / bulbs);

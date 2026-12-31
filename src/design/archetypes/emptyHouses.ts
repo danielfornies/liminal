@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { otherAxis } from '../../construction/edgeFrame';
+import { edgeAxis, otherAxis } from '../../construction/edgeFrame';
 import { addRailing } from '../../construction/elements/fittings';
 import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { addFlight, stepCount } from '../../construction/elements/stairs';
@@ -11,8 +11,9 @@ import { addDiningTable, addIronBed, addTelevision } from '../../construction/pr
 import { addStoneSink } from '../../construction/props/houseProps';
 import { addKitchenette } from '../../construction/props/officeProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf } from '../../shared/geometry';
-import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import { boundsOf, headingTo } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectCenter, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -34,7 +35,7 @@ import {
 import { buildAlong, hollowHouse, housePlan, lightPassages, sinkHouseStair } from './flatKit';
 import { houseStairs } from './guttedHouse';
 import { corridorSoffit } from './planRecipes';
-import { type AxisFrame, axisFrame, twinsIn } from './recipes';
+import { type AxisFrame, axisFrame, nearMiddle, twinsIn } from './recipes';
 
 /**
  * The houses the back gardens belong to, empty for years. Each room is a stretch of a terrace, with the day coming in at
@@ -211,7 +212,7 @@ const sameHouse: Archetype = {
                     addDustSheet(context, { position, turns: facing }, sheet.size, sheet.height);
                 else twin(() => draw({ position, turns: facing }, state));
             }
-            const middle = frame.point((walls[0] + walls[1]) / 2, base + 1.8);
+            const middle = frame.point(middleOfSpan(walls), base + 1.8);
             if (state === 'left') addPendant(context, middle, 1.75);
             if (state === 'grown') letGardenIn(context, frame, base, walls);
         }
@@ -228,7 +229,7 @@ const shell = { eaves: 5.5, upper: 2.75, corner: [3, 2.7], stair: 1, tread: 0.26
 type Corner = { along: Side; floor: Rect; stair: Rect; start: Vec2; heading: number; open: [Vec2, Vec2][] };
 
 const cornerAt = (size: number, side: Side, isFar: boolean): Corner => {
-    const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
+    const frame = axisFrame(edgeAxis(side));
     const isLow = side === 'n' || side === 'w';
     const place = (along: number, across: number): Vec2 =>
         frame.point(isFar ? size - along : along, isLow ? across : size - across);
@@ -243,7 +244,7 @@ const cornerAt = (size: number, side: Side, isFar: boolean): Corner => {
         floor: rectOfRun([wall, wall + long], [wall, wall + deep]),
         stair: rectOfRun([wall + long, foot + 0.9], [wall, wall + shell.stair + 0.1]),
         start,
-        heading: Math.atan2(end[1] - start[1], end[0] - start[0]),
+        heading: headingTo(start, end),
         open: [
             [place(wall + long - 0.05, wall + shell.stair + 0.1), place(wall + long - 0.05, wall + deep - 0.05)],
             [place(wall, wall + deep - 0.05), place(wall + long - 0.05, wall + deep - 0.05)],
@@ -283,7 +284,7 @@ const leaveCorner = (context: ChunkContext): Rect | undefined => {
         right: false,
     });
     for (const [from, to] of open) addRailing(context, from, to, upper, { height: 0.95, material: 'creamPaint' });
-    const middle: Vec2 = [(floor.x0 + floor.x1) / 2, (floor.z0 + floor.z1) / 2];
+    const middle = rectCenter(floor);
     const isAlongX = corner.along === 'n' || corner.along === 's';
     const inward = { n: 1, s: -1, w: 1, e: -1 }[corner.along] * 0.55;
     const position: Vec2 = isAlongX ? [middle[0], middle[1] + inward] : [middle[0] + inward, middle[1]];
@@ -338,7 +339,7 @@ const leaveStump = (context: ChunkContext, side: Side, at: number, [down, up]: r
 /** The walls between the rooms, as much as stands: one from each side that nothing opens through there. */
 const leaveStumps = (context: ChunkContext, both: readonly [MaterialKey, MaterialKey]): void => {
     for (const side of context.random.shuffle<Side>(['n', 'e', 's', 'w']).slice(0, 3)) {
-        if (context.info.edges[side].shape.kind === 'open') continue;
+        if (context.edgeKind(side) === 'open') continue;
 
         const spots = context.random.shuffle([4.6, 5.8, 10.2, 11.4]);
         const at = spots.find((spot) => isBesideWay(context, side, spot, 0.7));
@@ -350,7 +351,7 @@ const leaveStumps = (context: ChunkContext, both: readonly [MaterialKey, Materia
 const hangFireplaces = (context: ChunkContext, corner: Rect | undefined): void => {
     const { random, info, size } = context;
     for (const side of random.shuffle<Side>(['n', 'e', 's', 'w'])) {
-        const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
+        const frame = axisFrame(edgeAxis(side));
         const isLow = side === 'n' || side === 'w';
         if (info.edges[side].shape.kind === 'open') continue;
 
@@ -392,7 +393,7 @@ const openToSky: Archetype = {
         const corner = leaveCorner(context);
         leaveStumps(context, [down, up]);
         hangFireplaces(context, corner);
-        const middle: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const middle = nearMiddle(context, 1);
         if (placement.claim(rectAround(middle, 0.8), { borderMargin: 0 }))
             addTree(
                 context,

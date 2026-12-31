@@ -1,5 +1,6 @@
 import { frontOn } from '../../design/fronts';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -132,10 +133,10 @@ const styleOn = ({ info }: EdgeOwner, side: Side): FacadeStyle | undefined => {
 };
 
 /** Draws an upright face on the wall, `out` metres before the plain wall behind it. */
-type Face = (material: MaterialKey, along: Vec2, heights: Vec2, out: number) => void;
+export type LayFace = (material: MaterialKey, along: Vec2, heights: Vec2, out: number) => void;
 
 const faceOn =
-    (mesh: MeshBatcher, side: Side, inset: number): Face =>
+    (mesh: MeshBatcher, side: Side, inset: number): LayFace =>
     (material, [from, to], [low, high], out) =>
         mesh.quad(
             material,
@@ -150,7 +151,7 @@ const faceOn =
 
 /** The rows of windows of the house `from` one end `to` the other, but for those the way through under `head` takes. */
 const drawWindows = (
-    face: Face,
+    face: LayFace,
     { storey, window, groundWindows }: FarFront,
     [from, to]: Vec2,
     [foot, top]: Vec2,
@@ -166,7 +167,7 @@ const drawWindows = (
         floor += floor === foot ? storey.ground : storey.upper
     )
         for (let index = 0; index < count; index++) {
-            const middle = from + ((index + 0.5) / count) * (to - from);
+            const middle = lerp(from, to, (index + 0.5) / count);
             const across: Vec2 = [middle - window.wide / 2, middle + window.wide / 2];
             const sill = floor + window.sill;
             if (sill < way.head && way.isOver(across)) continue;

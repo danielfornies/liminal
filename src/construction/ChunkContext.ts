@@ -11,8 +11,16 @@ import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
 import { slamBeat } from '../shared/drives';
-import { boundsOf, colliderBounds, colliderWithin, distanceToSegment, pointInPolygon } from '../shared/geometry';
-import { clamp, smoothstep } from '../shared/math';
+import {
+    boundsOf,
+    colliderBounds,
+    colliderWithin,
+    distanceToSegment,
+    groundDistance,
+    pointInPolygon,
+    polar,
+} from '../shared/geometry';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import {
     distanceToRect,
@@ -24,6 +32,7 @@ import {
     rectsOverlap,
 } from '../shared/rect';
 import { offsetSwell, swellAt } from '../shared/swell';
+import { minus, plus, unit } from '../shared/vectors';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
 import type {
     Beam,
@@ -47,6 +56,7 @@ import {
     type Bed,
     type Collider,
     type ColliderSpan,
+    type EdgeShape,
     type FloorRegion,
     type LightFixture,
     type Rail,
@@ -316,8 +326,8 @@ const liftRegion = (region: FloorRegion, elevation: number): FloorRegion => {
 /** The plane `[a, b, c]` (height `a + b x + c z`) through the first, middle and last of `points`. */
 const planeThrough = (points: readonly Vec3[]): Vec3 | undefined => {
     const [p, q, r] = [points[0], points[Math.floor(points.length / 2)], points[points.length - 1]];
-    const [ux, uy, uz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-    const [vx, vy, vz] = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    const [ux, uy, uz] = minus(q, p);
+    const [vx, vy, vz] = minus(r, p);
     const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
     if (Math.abs(ny) < 1e-9) return undefined;
 
@@ -518,6 +528,11 @@ export class ChunkContext {
         return [this.info.coordinates.x * this.size, this.info.coordinates.z * this.size];
     }
 
+    /** What closes the chunk at `side`, or leaves it open: a wall, a doorway, a wide opening or nothing at all. */
+    edgeKind(side: Side): EdgeShape['kind'] {
+        return this.info.edges[side].shape.kind;
+    }
+
     /** Where the ceiling is: the zone's, unless raised. For outdoor zones, the height of the façades (`design/standingHeights.ts`). */
     get ceilingHeight(): number {
         return this.soffitHeight ?? this.raisedCeiling ?? standingHeight(this.info);
@@ -679,7 +694,7 @@ export class ChunkContext {
         const [x, y, z] = this.mesh.toChunk(point);
         // The edge walls go up after the room's contents, so they count before their colliders exist.
         const inner = worldConfig.wallHalfThickness + radius;
-        const walled = (side: Side) => this.info.edges[side].shape.kind !== 'open';
+        const walled = (side: Side) => this.edgeKind(side) !== 'open';
         if (
             (walled('w') && x < inner) ||
             (walled('e') && x > this.size - inner) ||
@@ -956,7 +971,7 @@ export class ChunkContext {
 
         const around = Array.from({ length: 8 }, (_, index) => {
             const angle = (index / 8) * Math.PI * 2;
-            return this.groundInFrame([x + Math.cos(angle) * radius, z + Math.sin(angle) * radius]);
+            return this.groundInFrame(polar([x, z], angle, radius));
         });
         return Math.min(0, ...around);
     }
@@ -1260,7 +1275,7 @@ export class ChunkContext {
         if (kind === 'seat' && this.seatsWithheld) return;
         const scale = this.mesh.frameScale;
         if (Math.abs(scale - 1) > 0.05) return;
-        const [cx, cz] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+        const [cx, cz] = rectCenter(rect);
         const center = this.mesh.toChunk([cx, height, cz]);
         const above = this.mesh.toChunk([cx, height + 1, cz]);
         if (above[1] - center[1] < 0.995) return;
@@ -1280,9 +1295,7 @@ export class ChunkContext {
 
     /** Whether a figure cast sitting takes the seat whose middle is near `point`, in chunk coordinates. */
     isSeatTaken(point: Vec3): boolean {
-        return this.taken.some(
-            (sat) => Math.abs(sat[1] - point[1]) < 0.5 && Math.hypot(sat[0] - point[0], sat[2] - point[2]) < 0.8,
-        );
+        return this.taken.some((sat) => Math.abs(sat[1] - point[1]) < 0.5 && groundDistance(point, sat) < 0.8);
     }
 
     /** Marks the seat under the current frame's origin as taken, by a figure cast sitting on it. */
@@ -1309,7 +1322,7 @@ export class ChunkContext {
     addRail(from: Vec2, to: Vec2, floor: number, height: number): void {
         const a = this.mesh.toChunk([from[0], floor, from[1]]);
         const b = this.mesh.toChunk([to[0], floor, to[1]]);
-        if (Math.abs(a[1] - b[1]) > 0.02 || Math.hypot(b[0] - a[0], b[2] - a[2]) < 0.6) return;
+        if (Math.abs(a[1] - b[1]) > 0.02 || groundDistance(a, b) < 0.6) return;
 
         this.rails.push({
             from: [a[0], a[2]],
@@ -1672,8 +1685,7 @@ export class ChunkContext {
     /** What the walls on the chunk's edges leave of its square, a chunk further out past each edge without one. */
     private betweenEdgeWalls(): Rect {
         const { size } = this;
-        const inset = (side: Side) =>
-            this.info.edges[side].shape.kind === 'open' ? -size : worldConfig.wallHalfThickness;
+        const inset = (side: Side) => (this.edgeKind(side) === 'open' ? -size : worldConfig.wallHalfThickness);
         return { x0: inset('w'), z0: inset('n'), x1: size - inset('e'), z1: size - inset('s') };
     }
 
@@ -1714,7 +1726,7 @@ export class ChunkContext {
     ): void {
         const from = this.mesh.toChunk(apex);
         const to = this.mesh.toChunk(target);
-        const offset: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+        const offset = minus(to, from);
         const range = Math.max(Math.hypot(...offset), 0.5);
         const axis: Vec3 = [offset[0] / range, offset[1] / range, offset[2] / range];
         this.spots.push({
@@ -1743,10 +1755,9 @@ export class ChunkContext {
         options: { radius: number; depth: number; reach: number; phase: number; color: number; candela: number },
     ): void {
         const chunkCenter = this.mesh.toChunk(center);
-        const ahead = this.mesh.toChunk([center[0] + axis[0], center[1] + axis[1], center[2] + axis[2]]);
-        const offset: Vec3 = [ahead[0] - chunkCenter[0], ahead[1] - chunkCenter[1], ahead[2] - chunkCenter[2]];
-        const length = Math.hypot(...offset);
-        const chunkAxis: Vec3 = [offset[0] / length, offset[1] / length, offset[2] / length];
+        const ahead = this.mesh.toChunk(plus(center, axis));
+        const offset = minus(ahead, chunkCenter);
+        const chunkAxis = unit(offset);
         this.spots.push({
             kind: 'fan',
             center: chunkCenter,
@@ -1816,8 +1827,8 @@ export class ChunkContext {
         const candela = (area / (columns * rows)) * 0.7 * this.daylightStrength;
         for (let column = 0; column < columns; column++) {
             for (let row = 0; row < rows; row++) {
-                const x = rect.x0 + ((column + 0.5) / columns) * (rect.x1 - rect.x0);
-                const z = rect.z0 + ((row + 0.5) / rows) * (rect.z1 - rect.z0);
+                const x = lerp(rect.x0, rect.x1, (column + 0.5) / columns);
+                const z = lerp(rect.z0, rect.z1, (row + 0.5) / rows);
                 this.addLight([x, height - 0.4, z], { ...this.daylight, candela });
             }
         }
@@ -1839,7 +1850,7 @@ export class ChunkContext {
 
     /** How strongly daylight fills this zone's rooms: faint at night, full under a bright sun. */
     private get daylightStrength(): number {
-        return Math.min(1.4, Math.max(0.15, this.info.zone.atmosphere.sun.intensity / 6));
+        return clamp(this.info.zone.atmosphere.sun.intensity / 6, 0.15, 1.4);
     }
 
     private get daylight(): Omit<LightFixture, 'position' | 'candela'> {

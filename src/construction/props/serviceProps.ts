@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
@@ -928,7 +929,7 @@ export const addWetFloorSign = (context: ChunkContext, placement: PropPlacement)
 const drawBoilerFittings = (context: ChunkContext, radius: number, height: number): void => {
     const { mesh } = context;
     for (const bolt of [0, 1, 2, 3, 4, 5].map((step) => (step * Math.PI) / 3))
-        mesh.cylinder('chrome', [Math.cos(bolt) * 0.13, Math.sin(bolt) * 0.13], 0.012, [height + 0.04, height + 0.06], {
+        mesh.cylinder('chrome', polarOffset(bolt, 0.13), 0.012, [height + 0.04, height + 0.06], {
             segments: 5,
         });
     mesh.box('metalDark', [-0.2, 0.32, radius + 0.05], [0.2, 0.36, radius + 0.058], ['n']);

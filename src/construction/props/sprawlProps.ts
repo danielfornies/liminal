@@ -1,12 +1,16 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { Axis, PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { alongToFaceX, drawInWallFrame } from '../elements/facadeSite';
 import { thinRing } from '../elements/fixings';
 import { addBulb, addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
+import { drawConeSide } from '../elements/lightVolumes';
 import { drawSlabFront } from '../elements/slabFacades';
 import type { BoxFace, SlotInput } from '../MeshBatcher';
 import type { Quad } from '../quads';
@@ -393,7 +397,7 @@ export const addSteamVent = (context: ChunkContext, position: Vec2): void => {
     mesh.tube('metalDark', [x + 0.15, 0.1, z], [x + 0.3, 0.3, z + 0.1], 0.025, 5);
     for (let bolt = 0; bolt < 6; bolt++) {
         const angle = (bolt / 6) * Math.PI * 2;
-        mesh.cylinder('metalDark', [x + Math.cos(angle) * 0.3, z + Math.sin(angle) * 0.3], 0.02, [0.075, 0.1], {
+        mesh.cylinder('metalDark', polar([x, z], angle, 0.3), 0.02, [0.075, 0.1], {
             segments: 5,
         });
     }
@@ -404,23 +408,11 @@ export const addSteamVent = (context: ChunkContext, position: Vec2): void => {
         y,
         z + Math.sin(angle) * radius,
     ];
-    for (let index = 0; index < segments; index++) {
-        const angles = [index, index + 1].map((step) => (step / segments) * Math.PI * 2);
-        const quad: Quad = [
-            ring(0.14, 1, angles[0]),
-            ring(0.14, 1, angles[1]),
-            ring(1.1, 4.2, angles[1]),
-            ring(1.1, 4.2, angles[0]),
-        ];
-        const outward = (angle: number): Vec3 => [Math.cos(angle), 0, Math.sin(angle)];
-        const normals: Quad = [outward(angles[0]), outward(angles[1]), outward(angles[1]), outward(angles[0])];
-        mesh.smoothQuad('steamPlume', quad, normals, [
-            [0.5, 1],
-            [0.5, 1],
-            [0.5, 0],
-            [0.5, 0],
-        ]);
-    }
+    drawConeSide(mesh, 'steamPlume', segments, {
+        foot: (angle) => ring(0.14, 1, angle),
+        head: (angle) => ring(1.1, 4.2, angle),
+        pictured: [1, 0],
+    });
 };
 
 /** A food stall's pots, jars, shelves and floor mats. */
@@ -637,7 +629,7 @@ export const addNoodleBar = (context: ChunkContext, placement: PropPlacement, st
         addGlow(
             context,
             'paperLantern',
-            { behavior: { kind: 'flicker' }, lightPosition: [half - 0.3, 2.0, 0.3], candela: 6 },
+            { behavior: flickeringLight, lightPosition: [half - 0.3, 2.0, 0.3], candela: 6 },
             (slot) => {
                 mesh.ellipsoid(slot, [half - 0.3, 2.1, 0.25], [0.18, 0.24, 0.18]);
                 mesh.ellipsoid(slot, [-half + 0.3, 2.1, 0.25], [0.18, 0.24, 0.18]);
@@ -770,7 +762,7 @@ export const addAntennaMast = (
             const angle = random.range(0, Math.PI * 2);
             mesh.orientedBox(
                 'plasticWhite',
-                [Math.cos(angle) * 0.5, y, Math.sin(angle) * 0.5],
+                onCircle(angle, 0.5, y),
                 [0.5, 0.5, 0.05],
                 [0, -angle + Math.PI / 2, 0],
                 0.02,
@@ -788,7 +780,7 @@ export const addAntennaMast = (
         addGlow(
             context,
             'signalRed',
-            { behavior: { kind: 'flicker' }, lightPosition: [0, height + 1.3, 0], candela: castsLight ? 4 : 0 },
+            { behavior: flickeringLight, lightPosition: [0, height + 1.3, 0], candela: castsLight ? 4 : 0 },
             (slot) => mesh.sphere(slot, [0, height + 1.25, 0], 0.07, 6),
         );
         context.addCircleCollider([0, 0], 0.5, { top: 3 });

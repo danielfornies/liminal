@@ -6,7 +6,7 @@ import { addBirchPole, addEmberTrench, addSaltPillar } from '../../construction/
 import { addSaunaStove, addTieredBenches, addWoodenTub } from '../../construction/props/saunaProps';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { fireLight, steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { axisFrame, axisFrameTowards, footprintOf, gridCenters, preferredAxis, solidSides, twinsIn } from './recipes';
@@ -99,7 +99,7 @@ const smokeSauna: Archetype = {
             addEmberTrench(context, trench, length);
             for (const along of length > 5 ? [-length / 3.4, length / 3.4] : [0]) {
                 const [x, z] = frame.point(size / 2 + along, size / 2);
-                context.addLight([x, 0.9, z], { color: 0xff5a22, candela: 16, behavior: { kind: 'fire' } });
+                context.addLight([x, 0.9, z], { color: 0xff5a22, candela: 16, behavior: fireLight });
             }
         }
         const alike = twinsIn(context);
@@ -152,7 +152,7 @@ const lakeSauna: Archetype = {
         context.raiseCeiling(4.4);
         const { size, mesh, random } = context;
         const [wall] = solidSides(context);
-        const lake = wall ?? random.pick(sides.filter((side) => context.info.edges[side].shape.kind !== 'open'));
+        const lake = wall ?? random.pick(sides.filter((side) => context.edgeKind(side) !== 'open'));
         const frame = axisFrameTowards(lake ?? 'n');
         glazeWall(context, frame.endSide);
         const board = 1.1;

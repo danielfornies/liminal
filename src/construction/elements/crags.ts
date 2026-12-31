@@ -4,7 +4,8 @@ import { finishedZone } from '../../design/finishes';
 import { frontOn } from '../../design/fronts';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
-import { distanceToSegment } from '../../shared/geometry';
+import { gridReader } from '../../shared/arrays';
+import { cornersRound, distanceBetween, distanceToSegment } from '../../shared/geometry';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { mergeRuns } from '../../shared/rect';
@@ -155,7 +156,7 @@ const nearEdges = (info: ChunkInfo): NearEdge[] => {
     return [...own, ...beyond].sort((a, b) => (a.key < b.key ? -1 : 1));
 };
 
-const within = ([low, high]: Vec2, t: number): number => low + (high - low) * t;
+const within = ([low, high]: Vec2, t: number): number => lerp(low, high, t);
 
 const touches = (edge: NearEdge, [x, z]: Vec2): boolean =>
     [edge.from, edge.to].some((end) => Math.hypot(end[0] - x, end[1] - z) < 0.01);
@@ -197,7 +198,7 @@ export const ridgeHeightOf = (seed: number, key: string, between: readonly [Chun
     const [least, most] =
         between.flatMap(({ zone, finish }) => finishedZone(zones[zone], finish).form?.crags ?? [])[0]?.height ??
         stackHeight;
-    return least + (most - least) * hashUnit(hash(seed, key, 'crag'), 1) ** 1.4;
+    return lerp(least, most, hashUnit(hash(seed, key, 'crag'), 1) ** 1.4);
 };
 
 /** The ridges along one closed edge, and the way through them where the edge has a gap. */
@@ -293,13 +294,10 @@ type Columns = {
 type Body = { foot: number; crown: number };
 
 const ridgeAt = ({ from, to, radius, height, ends }: Ridge, point: Vec2, bulge: number): Body => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const away = distanceToSegment(point, from, to);
-    const [toStart, toEnd] = [
-        Math.hypot(point[0] - from[0], point[1] - from[1]),
-        Math.hypot(point[0] - to[0], point[1] - to[1]),
-    ];
-    const reach = Math.min(5.5, Math.max(1, length * 0.6));
+    const [toStart, toEnd] = [distanceBetween(from, point), distanceBetween(to, point)];
+    const reach = clamp(length * 0.6, 1, 5.5);
     const share = Math.min(
         lerp(ends[0], 1, smoothstep(0, reach, toStart)),
         lerp(ends[1], 1, smoothstep(0, reach, toEnd)),
@@ -485,13 +483,7 @@ const rockField = (
     const shift = (worldSeed % 997) * 3.17;
     const cap = wallHalfThickness + 0.18;
     return (x, y, z) => {
-        const [u, v] = [clamp(x / cell + 1, 0, count - 1.001), clamp(z / cell + 1, 0, count - 1.001)];
-        const [i, j] = [Math.floor(u), Math.floor(v)];
-        const [s, t] = [u - i, v - j];
-        const at = j * count + i;
-        const [w00, w10, w01, w11] = [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t];
-        const read = (values: Float32Array) =>
-            values[at] * w00 + values[at + 1] * w10 + values[at + count] * w01 + values[at + count + 1] * w11;
+        const read = gridReader(count, x / cell + 1, z / cell + 1);
         const foot = read(columns.foot);
         if (foot > 3) return foot;
 
@@ -571,13 +563,6 @@ const surveyOf = (columns: Columns, { count, cell }: { count: number; cell: numb
 const overhang = 1.5;
 
 /** The corners of a square round a cell, in cells from its middle. */
-const besideCell: readonly Vec2[] = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-];
-
 /** How high over the ground the roof of a low tunnel stops a body: over the head of one crouched, under that of one upright. */
 const lowHeadroom = worldConfig.crouch.bodyHeight + 0.1;
 
@@ -619,7 +604,7 @@ const stopAtCrags = (
         return [0.1, 0.8, heartHigh + 0.2].every(
             (up) =>
                 field(x, floor + up, z) < -0.3 * caution &&
-                besideCell.every(([dx, dz]) => field(x + dx * step, floor + up, z + dz * step) < -0.2 * caution),
+                cornersRound.every(([dx, dz]) => field(x + dx * step, floor + up, z + dz * step) < -0.2 * caution),
         );
     });
     const runsOf = (cells: readonly boolean[]): Rect[] =>
@@ -645,7 +630,7 @@ const roofLow = (
     const highestBy = ([x, z]: Vec2) =>
         Math.max(
             ...[0, 0.5, 1].flatMap((share) =>
-                besideCell.map(([dx, dz]) =>
+                cornersRound.map(([dx, dz]) =>
                     context.groundHeight([x + dx * lowBeside * share, z + dz * lowBeside * share]),
                 ),
             ),

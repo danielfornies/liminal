@@ -7,9 +7,10 @@ import { addParkedCar } from '../../construction/props/car';
 import { addBollard, addTrafficCones } from '../../construction/props/cityProps';
 import { addSpeedHump } from '../../construction/props/parkingProps';
 import { buildInteriorWall } from '../../construction/walls';
+import { floorMod } from '../../shared/math';
 import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import { sideIndex } from '../../types/world';
 import type { Archetype } from './archetype';
 import { addTubesAround, bayRow, bayWidth, deckLamps, laneArrow, paint } from './parking';
 import { type AxisFrame, axisFrame, nudged, preferredAxis, randomTurns } from './recipes';
@@ -129,9 +130,6 @@ const ringCorners = (centre: Vec2, half: number): Vec2[] => [
     [centre[0] - half, centre[1] + half],
 ];
 
-const sideOfRing: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
-const modulo = (value: number, by: number): number => ((value % by) + by) % by;
-
 const wellReach = 6.5;
 const wellBand = 3.1;
 const wellFlights = 5;
@@ -142,7 +140,7 @@ const wellFlights = 5;
  */
 const layRamp = (context: ChunkContext, centre: Vec2, start: number, direction: number, depth: number): void => {
     const corners = ringCorners(centre, wellReach - wellBand / 2);
-    const cornerAt = (step: number): Vec2 => corners[modulo(start + direction * step, 4)];
+    const cornerAt = (step: number): Vec2 => corners[floorMod(start + direction * step, 4)];
     const drop = depth / wellFlights;
     const material = 'garageConcrete';
     for (let step = 0; step <= wellFlights; step++) {
@@ -204,8 +202,8 @@ const rampWell: Archetype = {
         const direction = random.pick([1, -1]);
         // The last flight ends at the foot of the second flight's side, so the way to the passage runs under
         // the second flight, more than two metres clear of it.
-        const lastSide = descent ? sideOfRing[descent.side] : random.integer(0, 3);
-        const start = modulo(lastSide - direction + (direction > 0 ? 0 : 1), 4);
+        const lastSide = descent ? sideIndex[descent.side] : random.integer(0, 3);
+        const start = floorMod(lastSide - direction + (direction > 0 ? 0 : 1), 4);
         layRamp(context, centre, start, direction, depth);
         guardRim(context, pit, start);
         const core = rectAround(centre, wellReach - wellBand - 0.05);

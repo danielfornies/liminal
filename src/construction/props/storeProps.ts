@@ -1,5 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { onAxis } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { rectOf } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Axis, PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
@@ -31,7 +34,7 @@ export const addPriceTag = (context: ChunkContext, placement: PropPlacement): vo
         else
             for (let leg = 0; leg < 3; leg++) {
                 const angle = (leg / 3) * Math.PI * 2;
-                mesh.tube('chrome', [0, 0.2, 0], [Math.cos(angle) * 0.12, 0.01, Math.sin(angle) * 0.12], 0.008, 4);
+                mesh.tube('chrome', [0, 0.2, 0], onCircle(angle, 0.12, 0.01), 0.008, 4);
             }
         mesh.tube('chrome', [0, 0.015, 0], [0, high, 0], 0.01, 5);
         const card = random.pick(['plasticWhite', 'plasticWhite', 'fairCream', 'signOrange', 'plasticBeige'] as const);
@@ -69,11 +72,11 @@ export const addHangingSign = (
 ): void => {
     const { mesh, ceilingHeight, random } = context;
     const half = width / 2;
-    const [hx, hz] = axis === 'x' ? [half, 0.025] : [0.025, half];
+    const [hx, hz] = onAxis(axis, half, 0.025);
     const board = random.pick(['signOrange', 'signOrange', 'roomSetNavy', 'roomSetSage', 'showroomWall'] as const);
     const tall = random.pick([0.5, 0.5, 0.36, 0.7]);
     mesh.box(board, [x - hx, bottom, z - hz], [x + hx, bottom + tall, z + hz]);
-    const [bx, bz] = axis === 'x' ? [half * 0.7, 0.03] : [0.03, half * 0.7];
+    const [bx, bz] = onAxis(axis, half * 0.7, 0.03);
     const strip = random.range(0.4, 0.6) * tall;
     mesh.box(
         'plasticWhite',
@@ -82,14 +85,14 @@ export const addHangingSign = (
     );
     if (random.chance(0.35)) {
         // A small board hung below it.
-        const [ax, az] = axis === 'x' ? [0.3, 0.02] : [0.02, 0.3];
+        const [ax, az] = onAxis(axis, 0.3, 0.02);
         mesh.box('signOrange', [x - ax, bottom - 0.3, z - az], [x + ax, bottom - 0.05, z + az]);
     }
     context.withDetail('hanging-sign', () => {
-        const [ex, ez] = axis === 'x' ? [half, 0.032] : [0.032, half];
+        const [ex, ez] = onAxis(axis, half, 0.032);
         mesh.box('metalDark', [x - ex, bottom - 0.01, z - ez], [x + ex, bottom + 0.012, z + ez]);
         mesh.box('metalDark', [x - ex, bottom + tall - 0.012, z - ez], [x + ex, bottom + tall + 0.01, z + ez]);
-        const [px, pz] = axis === 'x' ? [half * 0.7, 0] : [0, half * 0.7];
+        const [px, pz] = onAxis(axis, half * 0.7, 0);
         for (const sign of [-1, 1]) {
             mesh.sphere('chrome', [x + sign * px, bottom + tall + 0.012, z + sign * pz], 0.012, 5);
             mesh.cylinder('metalDark', [x + sign * px, z + sign * pz], 0.025, [ceilingHeight - 0.006, ceilingHeight], {
@@ -97,7 +100,7 @@ export const addHangingSign = (
             });
         }
     });
-    const [sx, sz] = axis === 'x' ? [half * 0.7, 0] : [0, half * 0.7];
+    const [sx, sz] = onAxis(axis, half * 0.7, 0);
     for (const sign of [-1, 1])
         mesh.tube(
             'metalDark',
@@ -134,7 +137,7 @@ export const addFloorArrow = (context: ChunkContext, center: Vec2, axis: Axis, l
         const grow = 1.14;
         context.mesh.polygon(
             'plasticWhite',
-            outline.map(([x, z]): Vec2 => [cx + (x - cx) * grow, cz + (z - cz) * grow]),
+            outline.map(([x, z]): Vec2 => [lerp(cx, x, grow), lerp(cz, z, grow)]),
             0.002,
         );
     });
@@ -143,7 +146,7 @@ export const addFloorArrow = (context: ChunkContext, center: Vec2, axis: Axis, l
 /** Arrows down the middle of an aisle along `axis` at `across`, from `start`: the way on, as the store wants you to walk. */
 export const addAisleArrows = (context: ChunkContext, axis: Axis, across: number, start = 1.6): void => {
     for (let along = start; along < context.size - 1; along += 2.8)
-        addFloorArrow(context, axis === 'x' ? [along, across] : [across, along], axis);
+        addFloorArrow(context, onAxis(axis, along, across), axis);
 };
 
 /**
@@ -810,7 +813,7 @@ export const addMattressTower = (context: ChunkContext, placement: PropPlacement
         let slip = 0;
         for (let level = 0; level < count; level++) {
             const thick = random.range(0.16, 0.3);
-            slip = Math.max(-0.12, Math.min(0.12, slip + random.range(-0.04, 0.04)));
+            slip = clamp(slip + random.range(-0.04, 0.04), -0.12, 0.12);
             mesh.roundedBox(
                 random.pick(['mattressTicking', 'mattressTicking', 'mattressStripe', 'linen'] as const),
                 [-0.45 + slip, y, -0.95],

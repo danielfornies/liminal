@@ -1,8 +1,10 @@
 import { type ScanId, scans } from '../../design/scans';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersRound } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { fireLight, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { archHead, extrudeOutline } from '../elements/facadeSite';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -28,11 +30,11 @@ const drawWindingShaft = (mesh: MeshBatcher, [foot, top]: Vec2): void => {
     const steps = mesh.segments(44, 22);
     const [low, high] = [foot + 0.12, top - 0.5];
     const at = (step: number): Vec3 => {
-        const share = Math.min(1, Math.max(0, step / steps));
+        const share = clamp(step / steps, 0, 1);
         const angle = share * Math.PI * 6;
         // It keeps to its axis at either end, so the base and the capital sit square on it.
         const sway = 0.085 * Math.sin(share * Math.PI) ** 0.5;
-        return [x + Math.cos(angle) * sway, low + (high - low) * share, z + Math.sin(angle) * sway];
+        return [x + Math.cos(angle) * sway, lerp(low, high, share), z + Math.sin(angle) * sway];
     };
     // Each length runs on a little into the next, or the bends would open between them.
     for (let step = 0; step < steps; step++) mesh.tube('brass', at(step - 0.35), at(step + 1.35), 0.22, 10);
@@ -125,12 +127,7 @@ export const addCanopy = (context: ChunkContext, placement: PropPlacement, reach
             (reach + 0.1) * (1 - share) ** 1.5 * (1 + 0.35 * Math.sin(share * Math.PI)) + 0.16 * share,
             eaves + 0.55 + (crown - eaves - 0.55) * share,
         ];
-        for (const [sx, sz] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ])
+        for (const [sx, sz] of cornersRound)
             for (let step = 0; step < 9; step++) {
                 const [a, b] = [rib(step / 9), rib((step + 1) / 9)];
                 mesh.tube('basilicaGold', [sx * a[0], a[1], sz * a[0]], [sx * b[0], b[1], sz * b[0]], 0.13, 7);
@@ -514,6 +511,6 @@ export const addHighAltar = (context: ChunkContext, placement: PropPlacement, wi
             );
             drawCandle(context, [x, 1.68, -0.2], 'glows', 0.3);
         }
-        context.addLight([0, 2.4, 0.6], { color: 0xffc070, candela: 7, behavior: { kind: 'fire' } });
+        context.addLight([0, 2.4, 0.6], { color: 0xffc070, candela: 7, behavior: fireLight });
         context.addBoxCollider({ x0: -half - 0.35, z0: -0.75, x1: half + 0.35, z1: 0.85 }, { top: 1.1 });
     });

@@ -1,11 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { Cave } from '../../construction/elements/caveHollow';
 import { glowColorOf } from '../../construction/elements/lighting';
+import { polar } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { chamberWithPassages, hollow, hubOf } from './cave';
-import { layTrails, type Trail } from './recipes';
+import { anywhere, layTrails, type Trail } from './recipes';
 
 /** One worm on the rock over `at`: a bead of light no bigger than a match head, none where the rock comes down. */
 const addWorm = (context: ChunkContext, cave: Cave, at: Vec2): void => {
@@ -27,7 +28,7 @@ const driftOfWorms = (context: ChunkContext, cave: Cave, center: Vec2, reach: nu
     const { random } = context;
     for (let worm = 0; worm < count; worm++) {
         const [angle, away] = [random.range(0, Math.PI * 2), reach * random.next() ** 1.5];
-        addWorm(context, cave, [center[0] + Math.cos(angle) * away, center[1] + Math.sin(angle) * away]);
+        addWorm(context, cave, polar(center, angle, away));
     }
 };
 
@@ -62,7 +63,7 @@ const glowWormGrotto: Archetype = {
     label: 'Glow-worm grotto',
     weight: 2.4,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const roof = random.range(6, 8);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
@@ -70,12 +71,11 @@ const glowWormGrotto: Archetype = {
         const cave = hollow(context, chamberWithPassages(context, { hub, trails, roof }));
         for (const trail of trails) riverOfWorms(context, cave, trail);
         for (let drift = random.integer(5, 7); drift > 0; drift--) {
-            const center: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+            const center = anywhere(context, 3);
             driftOfWorms(context, cave, center, random.range(1.6, 3.4), random.integer(50, 80));
         }
         wormLight(context, cave, hub, 3.2);
-        for (const angle of [0.6, 2.7, 4.8])
-            wormLight(context, cave, [hub[0] + Math.cos(angle) * 3.4, hub[1] + Math.sin(angle) * 3.4], 1.8);
+        for (const angle of [0.6, 2.7, 4.8]) wormLight(context, cave, polar(hub, angle, 3.4), 1.8);
     },
 };
 

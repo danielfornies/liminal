@@ -1,3 +1,4 @@
+import { lerp } from '../../shared/math';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addHayBales, addHaystack } from '../props/farmProps';
@@ -118,7 +119,7 @@ const addBarnFrame = (context: ChunkContext, { half, deep, eaves, ridge }: Gable
     const { mesh } = context;
     const door = barnDoor;
     const aisle = deep - 1.15;
-    const plate = eaves + (ridge - eaves) * (1.15 / deep) - 0.16;
+    const plate = lerp(eaves, ridge, 1.15 / deep) - 0.16;
     for (const x of [-door - 0.25, door + 0.25]) {
         for (const side of [-1, 1]) {
             addPost(context, [x, side * aisle], plate);

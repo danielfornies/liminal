@@ -9,7 +9,6 @@ import {
     If,
     Loop,
     length,
-    mix,
     normalLocal,
     pow,
     sin,
@@ -18,6 +17,7 @@ import {
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SolidPattern } from '../materialSpec';
+import { latticeNoise } from './latticeNoise';
 import { namedLoop } from './namedLoop';
 
 /** A value from 0 to 1 for each point of a lattice, and only a rough one between them. */
@@ -30,20 +30,10 @@ export const solidHash = Fn(
 );
 
 /** Smooth noise from 0 to 1 at every point of space, a value to a metre. */
-export const solidNoise = Fn(
-    ([x]: [Node<'vec3'>]) => {
-        const i = floor(x).toVar();
-        const f = fract(x).toVar();
-        const u = f.mul(f).mul(f.mul(-2).add(3)).toVar();
-        const corner = (cx: number, cy: number, cz: number) => solidHash(i.add(vec3(cx, cy, cz)));
-        return mix(
-            mix(mix(corner(0, 0, 0), corner(1, 0, 0), u.x), mix(corner(0, 1, 0), corner(1, 1, 0), u.x), u.y),
-            mix(mix(corner(0, 0, 1), corner(1, 0, 1), u.x), mix(corner(0, 1, 1), corner(1, 1, 1), u.x), u.y),
-            u.z,
-        );
-    },
-    { x: 'vec3', return: 'float' },
-);
+export const solidNoise = Fn(([x]: [Node<'vec3'>]) => latticeNoise(x, (at) => solidHash(at)), {
+    x: 'vec3',
+    return: 'float',
+});
 
 export const solidFbm = Fn(
     ([point]: [Node<'vec3'>]) => {

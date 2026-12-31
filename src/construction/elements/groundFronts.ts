@@ -1,3 +1,5 @@
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { Bay, FacadeSite } from './facadeSite';
 import { addFall } from './fallingWater';
@@ -59,7 +61,7 @@ const outfall = { height: 4.6, mouth: 1, collar: 1.3 } as const;
 const circle = ([x, y]: Vec2, radius: number): Vec2[] =>
     Array.from({ length: 16 }, (_, index): Vec2 => {
         const angle = (index / 16) * Math.PI * 2;
-        return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+        return polar([x, y], angle, radius);
     });
 
 /** A great pipe's end high in the wall, the long stain under it, and now and then water still coming out. */
@@ -113,6 +115,6 @@ export const drawChannelBay = (site: FacadeSite, { span, base, street, passage }
     drawBacks(site, span, coping);
     site.slab('concrete', { span: [span[0] - 0.22, span[0] + 0.22], heights: [street, coping] }, [0, 0.42]);
     if (passage) drawSurround(site, passage, 'concrete', 0.5);
-    else if (random.chance(0.36)) drawOutfall(site, (span[0] + span[1]) / 2, street);
+    else if (random.chance(0.36)) drawOutfall(site, middleOfSpan(span), street);
     return 0.42;
 };

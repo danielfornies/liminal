@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeLength } from '../../construction/edgeFrame';
 import { leftDoor, type RoomDoorLook } from '../../construction/elements/doors';
 import { addTroffer, addTubeLight, trofferReach, tubeReach } from '../../construction/elements/lighting';
 import {
@@ -35,6 +36,7 @@ import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
+import { onAxis } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Axis, PropPlacement, Rect, Vec2 } from '../../types/geometry';
@@ -81,8 +83,7 @@ export const swivelled = (random: SeededRandom, chair: PropPlacement): PropPlace
 const deskAndCabinet = (context: ChunkContext, room: PlanRoom, desks: number): void => {
     const { random } = context;
     const back = backWallOf(room);
-    const wall =
-        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const wall = edgeLength(room.interior, back);
     const pair = desks > 1 && wall >= 3.6;
     const shift = random.range(-0.6, 0.6);
     for (let desk = 0; desk < (pair ? 2 : 1); desk++) {
@@ -299,24 +300,35 @@ export const sideRoomPlan: PlanStyle = {
  */
 const coreRoundRoomPlan: PlanStyle = { ...sideRoomPlan, solid: 0.85 };
 
-/** A conference table down the middle of `room`, chairs round it. False where none fits. */
-const meetingRoom = (context: ChunkContext, room: PlanRoom): boolean => {
+/** Where a table for a meeting stands down the middle of `room`, and how long it is, with the floor round it claimed. */
+export const claimMeetingTable = (
+    context: ChunkContext,
+    room: PlanRoom,
+): { length: number; placement: PropPlacement } | undefined => {
     const { long, axis } = roomShape(room);
     const length = Math.min(long - 2.6, 4.8);
-    if (length < 1.8) return false;
-    const half: Vec2 = axis === 'x' ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
-    const centre = roomCentre(room);
-    if (!freeInRoom(room, centre, half) || !context.placement.claim(rectAround(centre, half[0], half[1]))) return false;
-    addConferenceTable(context, { position: centre, turns: axis === 'x' ? 0 : 1 }, length);
-    return true;
+    if (length < 1.8) return undefined;
+
+    const half = onAxis(axis, length / 2 + 0.7, 1.3);
+    const position = roomCentre(room);
+    if (!freeInRoom(room, position, half) || !context.placement.claim(rectAround(position, half[0], half[1])))
+        return undefined;
+
+    return { length, placement: { position, turns: axis === 'x' ? 0 : 1 } };
+};
+
+/** A conference table down the middle of `room`, chairs round it. False where none fits. */
+const meetingRoom = (context: ChunkContext, room: PlanRoom): boolean => {
+    const table = claimMeetingTable(context, room);
+    if (table) addConferenceTable(context, table.placement, table.length);
+    return !!table;
 };
 
 /** A counter with a sink against the back wall, a water cooler, a table for lunch where it fits. */
 const kitchenette = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const back = backWallOf(room);
-    const wall =
-        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const wall = edgeLength(room.interior, back);
     const length = Math.min(2.7, wall - 0.8);
     const counter = length >= 1.4 && claimAgainstRoomWall(context, room.rect, back, [length, 0.6], 0);
     if (counter) addWashstand(context, counter, length);
@@ -441,7 +453,7 @@ export const roomOnFloor = (
     const { random, size } = context;
     const frame = axisFrame(preferredAxis(context));
     const [width, length] = [halfMetres(context, wide), halfMetres(context, long)];
-    const solid = frame.acrossSides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const solid = frame.acrossSides.filter((side) => context.edgeKind(side) === 'wall');
     const against = solid.length > 0 ? random.pick(solid) : undefined;
     const left =
         against === frame.acrossSides[0]

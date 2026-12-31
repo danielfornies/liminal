@@ -19,6 +19,7 @@ import {
 } from '../../construction/props/farmProps';
 import { addLotChair, addPicnicTable, addSwingSet } from '../../construction/props/outdoorProps';
 import { addDivingBoard, addLounger } from '../../construction/props/spaProps';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -29,6 +30,7 @@ import {
     askew,
     axisFrame,
     layTrails,
+    nearMiddle,
     preferredAxis,
     randomTurns,
     standsBare,
@@ -72,7 +74,7 @@ const drawGardenKind = (context: ChunkContext): Pick<Garden, 'kind' | 'crop' | '
 
 /** The one thing of a garden, set square in the lawn beside its path. */
 const layLawn = (context: ChunkContext, frame: AxisFrame, { along, across, kind, crop, fruit }: Garden): void => {
-    const middle = (along[0] + along[1]) / 2 - 0.8;
+    const middle = middleOfSpan(along) - 0.8;
     const lawn = (across[0] + 1.6 + across[1]) / 2;
     const put = (at: number, radius: number, draw: (placement: PropPlacement) => void): void => {
         const position = frame.point(at, lawn);
@@ -259,8 +261,8 @@ const treeHouse: Archetype = {
     label: 'Tree house',
     weight: 1,
     build: (context) => {
-        const { size, random } = context;
-        const centre: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const { random } = context;
+        const centre = nearMiddle(context, 1.5);
         context.placement.reserve(rectAround(centre, 2.4));
         addTreeHouse(context, { position: centre, turns: randomTurns(random) });
         context.addSight(centre, 3, 'tender');
@@ -311,7 +313,7 @@ const orchard: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
-        layTrails(context, [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)], 0.9);
+        layTrails(context, nearMiddle(context, 2.5), 0.9);
         const spacing = random.range(3.2, 4.2);
         const kind: FruitKind = random.pick(['apple', 'apple', 'pear', 'plum']);
         for (let across = 1.8 + random.range(0, 0.6); across < size - 1.2; across += spacing) {

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import type { PropPlacement } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
@@ -297,7 +298,7 @@ const drawAshStandDetails = (context: ChunkContext, height: number, metal: 'bron
     for (let butt = 0; butt < own.integer(2, 6); butt++) {
         const angle = own.range(0, Math.PI * 2);
         const reach = own.range(0.02, 0.1);
-        const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+        const [x, z] = polarOffset(angle, reach);
         mesh.tube(
             'plasticBeige',
             [x, height + 0.02, z],

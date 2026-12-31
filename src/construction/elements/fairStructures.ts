@@ -4,8 +4,10 @@
  */
 
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, groundDistance, headingTo, lerp2 } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
-import { lerp3 } from '../../shared/vectors';
+import { lerp3, minus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { bulbFringe, type FairLights } from '../props/fairProps';
@@ -22,11 +24,10 @@ export const canvases = [
 
 /** A triangle seen from both its faces, as a sheet of canvas is. */
 const sheet = (context: ChunkContext, material: MaterialKey, [a, b, c]: readonly [Vec3, Vec3, Vec3]): void => {
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const [ux, uy, uz] = minus(b, a);
+    const [vx, vy, vz] = minus(c, a);
     const cross: Vec3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    const length = Math.hypot(...cross) || 1;
-    const normal: Vec3 = [cross[0] / length, cross[1] / length, cross[2] / length];
+    const normal = unit(cross);
     context.mesh.triangle(material, [a, b, c], normal);
     context.mesh.triangle(material, [a, c, b], [-normal[0], -normal[1], -normal[2]]);
 };
@@ -54,7 +55,7 @@ export const addCanvasRoof = (context: ChunkContext, { canvas, heights, eaves, p
             [corner[0], low, corner[1]],
             [next[0], low, next[1]],
         ];
-        const count = Math.max(1, Math.round(Math.hypot(next[0] - corner[0], next[1] - corner[1]) / stripeWidth));
+        const count = Math.max(1, Math.round(distanceBetween(corner, next) / stripeWidth));
         for (let piece = 0; piece < count; piece++, stripe++) {
             const [a, b] = [lerp3(from, to, piece / count), lerp3(from, to, (piece + 1) / count)];
             const cloth = canvas[stripe % 2];
@@ -78,7 +79,7 @@ export const addBulbTruss = (
 ): void => {
     const { mesh } = context;
     const drop = (point: Vec3): Vec3 => [point[0], point[1] - 0.4, point[2]];
-    const span = Math.hypot(to[0] - from[0], to[2] - from[2]);
+    const span = groundDistance(from, to);
     mesh.tube(paint, from, to, 0.045, 4);
     mesh.tube(paint, drop(from), drop(to), 0.045, 4);
     const bays = Math.max(2, Math.round(span / 0.8));
@@ -99,12 +100,12 @@ export const addBulbTruss = (
 /** A wall of canvas from `from` to `to`, `height` high, in stripes, stopping whoever walks into it. */
 export const addCanvasWall = (context: ChunkContext, from: Vec2, to: Vec2, height: number, canvas: Canvas): void => {
     const { mesh } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const yaw = -Math.atan2(to[1] - from[1], to[0] - from[0]);
+    const length = distanceBetween(from, to);
+    const yaw = -headingTo(from, to);
     const count = Math.max(1, Math.round(length / 0.9));
     for (let piece = 0; piece < count; piece++) {
         const t = (piece + 0.5) / count;
-        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const [x, z] = lerp2(from, to, t);
         mesh.orientedBox(canvas[piece % 2], [x, height / 2, z], [(length / count) * 1.01, height, 0.07], [0, yaw, 0]);
     }
     for (const [x, z] of [from, to]) {
@@ -117,9 +118,9 @@ export const addCanvasWall = (context: ChunkContext, from: Vec2, to: Vec2, heigh
 /** A painted flat's timber bracing, seen from behind, along a line at `from` to `to` facing the room. */
 export const addFlatBracing = (context: ChunkContext, from: Vec2, to: Vec2, height: number): void => {
     const { mesh } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const bays = Math.max(1, Math.round(length / 2.2));
-    const at = (t: number, y: number): Vec3 => [from[0] + (to[0] - from[0]) * t, y, from[1] + (to[1] - from[1]) * t];
+    const at = (t: number, y: number): Vec3 => [lerp(from[0], to[0], t), y, lerp(from[1], to[1], t)];
     mesh.tube('oakBeam', at(0, height), at(1, height), 0.06, 4);
     mesh.tube('oakBeam', at(0, 0.3), at(1, 0.3), 0.05, 4);
     for (let bay = 0; bay <= bays; bay++) mesh.tube('oakBeam', at(bay / bays, 0), at(bay / bays, height), 0.05, 4);

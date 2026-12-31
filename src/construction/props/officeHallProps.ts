@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { expandRect } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -67,7 +69,7 @@ const post = { radius: 0.055, run: 3.55, mouth: 1.42, ring: 0.78 } as const;
 
 /** One tube out of the ceiling at `reach` from the middle, in along `angle`, and down to its mouth over the table. */
 const drawPostTube = ({ mesh, ceilingHeight }: ChunkContext, angle: number, reach: number): void => {
-    const at = (out: number, y: number): Vec3 => [Math.cos(angle) * out, y, Math.sin(angle) * out];
+    const at = (out: number, y: number): Vec3 => onCircle(angle, out, y);
     const { radius, run, mouth, ring } = post;
     const ends: Vec3[] = [
         at(reach, ceilingHeight),
@@ -91,7 +93,7 @@ const drawPostTube = ({ mesh, ceilingHeight }: ChunkContext, angle: number, reac
             segments: 9,
         },
     );
-    const joint = ring + (reach - ring) * 0.55;
+    const joint = lerp(ring, reach, 0.55);
     mesh.tube('metalDark', at(joint, run), at(joint + 0.1, run), radius * 1.2, 9);
 };
 

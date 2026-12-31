@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { smoothstep } from '../../shared/math';
+import { polarOffset } from '../../shared/geometry';
+import { lerp, smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -10,7 +11,7 @@ import { type AxisFrame, axisFrame, preferredAxis } from './recipes';
 const harp = { pillar: 2.6, strung: [3.5, 12.6], height: 16.5, strings: 33 } as const;
 
 /** A string's place from the long ones by the pillar, 0, to the short ones under the shoulder, 1, as metres across the hall. */
-const acrossAt = (share: number): number => harp.strung[0] + (harp.strung[1] - harp.strung[0]) * share;
+const acrossAt = (share: number): number => lerp(harp.strung[0], harp.strung[1], share);
 
 /** How high the sounding body lies under a string: sloping up from the pillar's foot to the shoulder. */
 const bodyAt = (share: number): number => 0.75 + share * 8.6;
@@ -38,7 +39,7 @@ const body = ({ mesh }: ChunkContext, at: (across: number, y: number, along?: nu
     mesh.cylinder('spireGold', [foot[0], foot[2]], 0.34, [1.4, harp.height - 1.2], { segments: 20 });
     for (let flute = 0; flute < 10; flute++) {
         const angle = (flute / 10) * Math.PI * 2;
-        const [dx, dz] = [Math.cos(angle) * 0.34, Math.sin(angle) * 0.34];
+        const [dx, dz] = polarOffset(angle, 0.34);
         mesh.tube(
             'spireGold',
             [foot[0] + dx, 1.6, foot[2] + dz],
@@ -160,7 +161,7 @@ const staves = ({ mesh, size }: ChunkContext, frame: AxisFrame): void => {
         const corner = (share: number, side: number): Vec3 => {
             const [x, z] = frame.point(
                 size / 2 + 0.6 + (end[0] - size / 2 - 0.6) * share,
-                across + (end[1] - across) * share + side * (0.02 - share * 0.013),
+                lerp(across, end[1], share) + side * (0.02 - share * 0.013),
             );
             return [x, 0.012, z];
         };

@@ -11,6 +11,8 @@ import {
 } from '../../construction/props/estateStreetProps';
 import { addAvenuePlane, addHedgeBlock } from '../../construction/props/estateTrees';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp2, polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { estateAxis, streetSections } from '../hillEstate';
@@ -143,7 +145,7 @@ const planeAvenue: Archetype = {
             { height: 5.2, extras },
         );
         const side = random.pick([0, 1] as const);
-        layManhole(context, frame.point(random.range(2, size - 2), (roads[side][0] + roads[side][1]) / 2), 0.02);
+        layManhole(context, frame.point(random.range(2, size - 2), middleOfSpan(roads[side])), 0.02);
         context.addSight(frame.point(size / 2, size / 2), 4, 'tender');
     },
 };
@@ -279,6 +281,15 @@ const raiseIsland = (context: ChunkContext, radius: number, material: MaterialKe
 /** How far in the promenade comes where there is something round in the middle of a crossing. */
 const roundReach = 2.1;
 
+/** The crossing of two avenues made ready for something round in its middle: its corners, its floor and the ends of the promenade. */
+const roundCrossing = (context: ChunkContext): AxisFrame => {
+    const frame = axisFrame(estateAxis(context.info.worldSeed));
+    turnCorners(context, frame);
+    openMiddle(context, frame, roundReach);
+    for (const end of [0, 1] as const) endPromenade(context, frame, end, roundReach);
+    return frame;
+};
+
 /** A roundabout on the avenue: an island of mown grass with one plane on it, a sign to every way in, and nothing going round. */
 const estateRoundabout: Archetype = {
     zone: 'backyards',
@@ -286,10 +297,7 @@ const estateRoundabout: Archetype = {
     weight: 1,
     build: (context) => {
         const { size } = context;
-        const frame = axisFrame(estateAxis(context.info.worldSeed));
-        turnCorners(context, frame);
-        openMiddle(context, frame, roundReach);
-        for (const end of [0, 1] as const) endPromenade(context, frame, end, roundReach);
+        const frame = roundCrossing(context);
         const radius = 2.9;
         raiseIsland(context, radius, 'showLawn', 'kerbYellow');
         const middle: Vec2 = [size / 2, size / 2];
@@ -317,15 +325,12 @@ const railQuarter = (context: ChunkContext, radius: number, angle: number): void
     const middle = context.size / 2;
     for (let span = 0; span < spans; span++) {
         const [from, to] = [span, span + 1].map((step) => angle + ((step / spans) * 2 - 1) * reach);
-        const [a, b] = [from, to].map(
-            (turn): Vec2 => [middle + Math.cos(turn) * radius, middle + Math.sin(turn) * radius],
-        );
+        const [a, b] = [from, to].map((turn): Vec2 => polar([middle, middle], turn, radius));
         for (const y of [0.45, 0.85])
             context.mesh.tube('metalPaint', [a[0], kerb + y, a[1]], [b[0], kerb + y, b[1]], 0.022, 6);
         for (const [x, z] of span === spans - 1 ? [a, b] : [a])
             context.mesh.tube('metalPaint', [x, kerb, z], [x, kerb + 0.87, z], 0.026, 6);
-        for (const t of [0, 0.25, 0.5, 0.75, 1])
-            context.addCircleCollider([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], 0.1, { top: 0.95 });
+        for (const t of [0, 0.25, 0.5, 0.75, 1]) context.addCircleCollider(lerp2(a, b, t), 0.1, { top: 0.95 });
     }
 };
 
@@ -336,10 +341,7 @@ const roundSquare: Archetype = {
     weight: 1,
     build: (context) => {
         const { size } = context;
-        const frame = axisFrame(estateAxis(context.info.worldSeed));
-        turnCorners(context, frame);
-        openMiddle(context, frame, roundReach);
-        for (const end of [0, 1] as const) endPromenade(context, frame, end, roundReach);
+        const frame = roundCrossing(context);
         const radius = 3.6;
         raiseIsland(context, radius, 'estatePaving', 'estateBrick');
         for (const quarter of [0, 1, 2, 3]) railQuarter(context, radius - 0.22, Math.PI / 4 + (quarter * Math.PI) / 2);

@@ -1,4 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersByRow, polarOffset } from '../../shared/geometry';
+import { lerp, middleOfSpan, sagAt } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { dangling, slung } from '../elements/cables';
@@ -163,11 +166,7 @@ export const addWires = (context: ChunkContext, from: WireAnchors, to: WireAncho
     const pieces = context.mesh.segments(14, 6);
     for (let wire = 0; wire < Math.min(from.length, to.length); wire++) {
         const [a, b] = [from[wire], to[wire]];
-        const at = (t: number): Vec3 => [
-            a[0] + (b[0] - a[0]) * t,
-            a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t),
-            a[2] + (b[2] - a[2]) * t,
-        ];
+        const at = (t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sagAt(sag, t), lerp(a[2], b[2], t)];
         slung(context.mesh, a, b, sag, () => {
             for (let piece = 0; piece < pieces; piece++)
                 context.mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.012, 4);
@@ -323,7 +322,7 @@ const addFlutes = (mesh: MeshBatcher, material: MaterialKey, radius: number, hei
         const angle = (flute / flutes) * Math.PI * 2;
         mesh.orientedBox(
             material,
-            [Math.cos(angle) * radius, (heights[0] + heights[1]) / 2, Math.sin(angle) * radius],
+            onCircle(angle, radius, middleOfSpan(heights)),
             [0.03, heights[1] - heights[0], 0.05],
             [0, -angle, 0],
         );
@@ -367,7 +366,7 @@ export const addColumnStump = (
             const r = random.range(0, radius * 0.6);
             mesh.orientedBox(
                 material,
-                [Math.cos(angle) * r, top + random.range(0.02, 0.1), Math.sin(angle) * r],
+                onCircle(angle, r, top + random.range(0.02, 0.1)),
                 [random.range(0.2, 0.4), random.range(0.08, 0.2), random.range(0.2, 0.35)],
                 [random.range(-0.3, 0.3), random.range(0, Math.PI), random.range(-0.3, 0.3)],
             );
@@ -377,11 +376,11 @@ export const addColumnStump = (
         const angle = [0, 1, 2, 3]
             .map((quarter) => start + (quarter * Math.PI) / 2)
             .find((each) => {
-                const [x, , z] = mesh.toChunk([Math.cos(each) * 1.4, 0, Math.sin(each) * 1.4]);
+                const [x, , z] = mesh.toChunk(onCircle(each, 1.4, 0));
                 return Math.min(x, z, context.size - x, context.size - z) > 0.7;
             });
         if (random.chance(0.5) && angle !== undefined) {
-            const [x, z] = [Math.cos(angle) * 1.4, Math.sin(angle) * 1.4];
+            const [x, z] = polarOffset(angle, 1.4);
             const tip = random.range(-0.25, 0.25);
             mesh.orientedBox(material, [x, 0.1, z], [0.95, 0.2, 0.95], [tip, angle, 0], 0.02);
             mesh.lathe(
@@ -410,7 +409,7 @@ export const addColumnStump = (
                     const [angle, y] = [detail.range(0, Math.PI * 2), detail.range(0.4, Math.max(0.5, top - 0.2))];
                     mesh.orientedBox(
                         'darkPaint',
-                        [Math.cos(angle) * radius, y, Math.sin(angle) * radius],
+                        onCircle(angle, radius, y),
                         [0.012, detail.range(0.15, 0.4), 0.01],
                         [0, -angle, detail.range(-0.4, 0.4)],
                     );
@@ -741,115 +740,6 @@ export const addTyres = (context: ChunkContext, placement: PropPlacement): void 
         context.addCircleCollider([0, 0], 0.42);
     });
 
-/** What was in a trolley when it was let go, if anything. */
-const fillTrolley = (context: ChunkContext): void => {
-    const { mesh, random } = context;
-    switch (random.weighted({ none: 3, box: 1.2, bag: 1.2, coat: 0.6 })) {
-        case 'box':
-            mesh.orientedBox('cardboard', [0, 0.45, -0.05], [0.4, 0.2, 0.34], [0, random.range(-0.3, 0.3), 0], 0.01);
-            break;
-        case 'bag':
-            mesh.ellipsoid(
-                random.pick(['plasticWhite', 'plasticRed', 'fabricDark'] as const),
-                [0.02, 0.5, -0.08],
-                [0.17, 0.2, 0.15],
-                [0, 1, 0],
-                0,
-                6,
-            );
-            break;
-        case 'coat':
-            mesh.orientedBox(
-                'fabricDark',
-                [0, 0.5, -0.05],
-                [0.5, 0.12, 0.4],
-                [0.1, random.range(-0.4, 0.4), 0.15],
-                0.04,
-            );
-            break;
-        default:
-            break;
-    }
-};
-
-/** A trolley's base chassis rails, castor forks and hubs, coin lock on the handle, basket rim and a trolley-park tag. */
-const detailTrolley = (context: ChunkContext, frame: MaterialKey, handle: MaterialKey): void => {
-    const { mesh } = context;
-    for (const x of [-0.28, 0.28]) {
-        mesh.tube(frame, [x, 0.3, -0.45], [x, 0.3, 0.35], 0.011, 4);
-        mesh.tube(frame, [x, 0.8, -0.45], [x, 0.8, 0.35], 0.011, 4);
-        mesh.tube(frame, [x, 0.3, -0.45], [x * 0.9, 0.12, -0.4], 0.01, 4);
-        mesh.tube(frame, [x, 0.3, 0.35], [x * 0.9, 0.12, 0.3], 0.01, 4);
-    }
-    for (const x of [-0.25, 0.25]) {
-        mesh.tube(frame, [x, 0.3, -0.4], [x, 0.1, -0.4], 0.006, 3);
-        mesh.tube(frame, [x, 0.3, 0.3], [x, 0.1, 0.3], 0.006, 3);
-    }
-    mesh.tube(frame, [-0.28, 0.8, 0.35], [0.28, 0.8, 0.35], 0.011, 4);
-    mesh.box('plasticYellow', [-0.05, 0.88, -0.65], [0.05, 0.93, -0.58]);
-    mesh.cylinder(handle, [-0.2, -0.62], 0.018, [0.88, 0.92], { segments: 6 });
-    context.withDetail(
-        'trolley',
-        () => {
-            for (const z of [-0.45, -0.15, 0.35]) mesh.tube(frame, [-0.28, 0.55, z], [0.28, 0.55, z], 0.004, 3);
-            for (const [x, z] of [
-                [-0.25, -0.4],
-                [0.25, -0.4],
-                [-0.25, 0.3],
-                [0.25, 0.3],
-            ] as Vec2[])
-                mesh.cylinder('metalDark', [x, z], 0.012, [0.03, 0.07], { segments: 5 });
-        },
-        true,
-    );
-};
-
-/** A supermarket trolley lying on its side in the grass, or standing where it was abandoned. */
-export const addTrolley = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const onSide = random.chance(0.45);
-        const frame: MaterialKey = random.pick(['chrome', 'chrome', 'metalRust', 'metalPaint'] as const);
-        const handle: MaterialKey = random.pick(['metalDark', 'plasticRed', 'plasticYellow'] as const);
-        const wires = random.integer(2, 4);
-        const draw = (): void => {
-            for (let rail = 0; rail < wires; rail++) {
-                const y = 0.35 + rail * (0.4 / (wires - 1));
-                mesh.tube(frame, [-0.28, y, -0.45], [-0.28, y, 0.35], 0.008, 4);
-                mesh.tube(frame, [0.28, y, -0.45], [0.28, y, 0.35], 0.008, 4);
-            }
-            for (const z of [-0.45, -0.15, 0.35]) {
-                mesh.tube(frame, [-0.28, 0.3, z], [-0.28, 0.78, z], 0.008, 4);
-                mesh.tube(frame, [0.28, 0.3, z], [0.28, 0.78, z], 0.008, 4);
-            }
-            mesh.box(frame, [-0.28, 0.28, -0.45], [0.28, 0.3, 0.35], ['n']);
-            mesh.tube(frame, [-0.28, 0.78, -0.45], [-0.28, 0.9, -0.62], 0.012, 4);
-            mesh.tube(frame, [0.28, 0.78, -0.45], [0.28, 0.9, -0.62], 0.012, 4);
-            mesh.tube(handle, [-0.28, 0.9, -0.62], [0.28, 0.9, -0.62], 0.014, 4);
-            // The flap of a child seat folded up behind the handle, or a bent wheel.
-            if (random.chance(0.3)) mesh.tube(frame, [-0.2, 0.55, -0.45], [0.2, 0.55, -0.45], 0.008, 4);
-            for (const [x, z] of [
-                [-0.25, -0.4],
-                [0.25, -0.4],
-                [-0.25, 0.3],
-                [0.25, 0.3],
-            ])
-                mesh.cylinder('rubber', [x, z], 0.04, [0.02, 0.1], { segments: 6 });
-            fillTrolley(context);
-            detailTrolley(context, frame, handle);
-        };
-        if (onSide) {
-            mesh.withFrame(
-                { position: [0, 0.3], turns: 0, pose: { roll: Math.PI / 2, yaw: random.range(-0.2, 0.2) } },
-                draw,
-            );
-            context.addBoxCollider({ x0: -1, z0: -0.7, x1: 0.1, z1: 0.45 });
-        } else {
-            draw();
-            context.addBoxCollider({ x0: -0.3, z0: -0.65, x1: 0.3, z1: 0.4 });
-        }
-    });
-
 /** The ways a chair left out can be made, each with the paints it came in. */
 const lotChairStyles = {
     shell: { seat: ['plasticWhite', 'plasticRed', 'plasticYellow', 'plasticBeige'], legs: 'metalDark' },
@@ -1014,7 +904,7 @@ const detailDrum = (context: ChunkContext, material: MaterialKey, height: number
             const angle = random.range(0, Math.PI * 2);
             mesh.orientedBox(
                 random.pick(['plasticWhite', 'plasticYellow', 'signalRed'] as const),
-                [Math.cos(angle) * 0.292, height * 0.5 - 0.05, Math.sin(angle) * 0.292],
+                onCircle(angle, 0.292, height * 0.5 - 0.05),
                 [0.12, 0.1, 0.006],
                 [0, -angle + Math.PI / 2, 0],
             );
@@ -1181,12 +1071,7 @@ export const addPicnicTable = (context: ChunkContext, placement: PropPlacement):
                 'table',
             );
         } else {
-            for (const [x, z] of [
-                [-1, -1],
-                [1, -1],
-                [-1, 1],
-                [1, 1],
-            ] as Vec2[])
+            for (const [x, z] of cornersByRow)
                 mesh.tube(
                     'metalPaint',
                     [x * (radius - 0.05), 0, z * (radius - 0.05)],
@@ -1208,7 +1093,7 @@ export const addPicnicTable = (context: ChunkContext, placement: PropPlacement):
 
             const angle = start + (index / seats) * Math.PI * 2 + random.range(-0.25, 0.25);
             const reach = radius + 0.35 + random.range(0, 0.25);
-            const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+            const [x, z] = polarOffset(angle, reach);
             context.withFrame({ position: [x, z], turns: 0, pose: { yaw: Math.PI / 2 - angle + Math.PI } }, () => {
                 if (style === 'round') {
                     mesh.cylinder('metalPaint', [0, 0], 0.03, [0, 0.42], { segments: 6 });
@@ -1216,12 +1101,7 @@ export const addPicnicTable = (context: ChunkContext, placement: PropPlacement):
                     context.addSurface({ x0: -0.1, z0: -0.1, x1: 0.1, z1: 0.1 }, 0.45, 'seat');
                     context.addSeat([0, 0.45, 0], { backless: true });
                 } else {
-                    for (const [lx, lz] of [
-                        [-1, -1],
-                        [1, -1],
-                        [-1, 1],
-                        [1, 1],
-                    ] as Vec2[])
+                    for (const [lx, lz] of cornersByRow)
                         mesh.tube('metalDark', [lx * 0.18, 0, lz * 0.18], [lx * 0.18, 0.44, lz * 0.18], 0.012, 4);
                     mesh.box(wood, [-0.2, 0.44, -0.2], [0.2, 0.47, 0.2]);
                     mesh.box(wood, [-0.2, 0.47, -0.2], [0.2, 0.9, -0.17]);
@@ -1244,12 +1124,7 @@ const detailPicnicTable = (context: ChunkContext, style: 'round' | 'square', rad
         mesh.cylinder('metalDark', [0, 0], 0.03, [0.74, 0.775], { segments: 6 });
         return;
     }
-    for (const [x, z] of [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-    ] as Vec2[])
+    for (const [x, z] of cornersByRow)
         mesh.cylinder('rubber', [x * (radius - 0.05), z * (radius - 0.05)], 0.025, [0, 0.02], { segments: 5 });
     for (const x of [-radius + 0.05, radius - 0.05])
         mesh.tube('metalPaint', [x, 0.3, -radius + 0.05], [x, 0.3, radius - 0.05], 0.01, 4);

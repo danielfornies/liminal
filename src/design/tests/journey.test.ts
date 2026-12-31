@@ -1,5 +1,5 @@
 import { type ChunkCoordinates, sides } from '../../types/world';
-import { edgeKey, neighborOf } from '../../world/chunkKeys';
+import { chunkOfKey, edgeKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave, parseSave } from '../../world/worldSave';
 import { districtOf } from '../../world/zoneMap';
@@ -20,11 +20,6 @@ const seeds = [1, 7920, 15839, 23758, 31677, 39596, 47515, 55434];
 
 /** The families of a plan's stretches, in order. */
 const familiesOf = (plan: JourneyPlan) => plan.stretches.map(({ family }) => family);
-
-const coordinatesOf = (key: string): ChunkCoordinates => {
-    const [x, z] = key.split(',').map(Number);
-    return { x, z };
-};
 
 describe('the journey', () => {
     test('sets off out of the bedroom door and runs a long way through every family to its far end', () => {
@@ -76,7 +71,7 @@ describe('the journey', () => {
             const quarters = [0, 0, 0, 0].map(() => ({ sum: 0, count: 0 }));
             for (const [key, place] of plan.places) {
                 if (place.deadEnd !== undefined || place.along < 6) continue;
-                const index = familiesOf(plan).indexOf(districtOf(seed, coordinatesOf(key)).family);
+                const index = familiesOf(plan).indexOf(districtOf(seed, chunkOfKey(key)).family);
                 if (index < 0) continue;
                 const quarter = quarters[Math.min(3, Math.floor((place.along / plan.length) * 4))];
                 quarter.sum += index;
@@ -125,7 +120,7 @@ describe('worlds from before there were journeys', () => {
         let open = 0;
         for (const [key, place] of plan.places) {
             if (place.deadEnd !== undefined) continue;
-            const chunk = coordinatesOf(key);
+            const chunk = chunkOfKey(key);
             for (const side of sides) {
                 if (placeOf(plan, neighborOf(chunk, side))) continue;
                 const edge = edgeKey(chunk, side);
@@ -155,7 +150,7 @@ describe('worlds of a preset', () => {
                     expect(families).toHaveLength(own.size);
                     for (const [key, place] of plan.places) {
                         if (place.along < 8) continue;
-                        const { family } = districtOf(seed, coordinatesOf(key));
+                        const { family } = districtOf(seed, chunkOfKey(key));
                         expect(own.has(family), `${preset} ${seed} ${key} ${family}`).toBe(true);
                     }
                 } finally {
@@ -171,7 +166,7 @@ describe('worlds of a preset', () => {
             try {
                 const plan = journeyPlan(seed);
                 for (const [key, place] of plan.places)
-                    if (place.along >= 8) expect(districtOf(seed, coordinatesOf(key)).zone).not.toBe('desert');
+                    if (place.along >= 8) expect(districtOf(seed, chunkOfKey(key)).zone).not.toBe('desert');
             } finally {
                 useDream(seed, defaultDream);
             }
@@ -217,7 +212,7 @@ describe('custom dreams', () => {
                     if (place.deadEnd !== undefined) continue;
                     const index = Math.min(steps.length - 1, Math.floor(place.along / stepLength));
                     counts[index].all++;
-                    if (districtOf(seed, coordinatesOf(key)).zone === steps[index].zone) counts[index].own++;
+                    if (districtOf(seed, chunkOfKey(key)).zone === steps[index].zone) counts[index].own++;
                 }
                 for (const [index, { own, all }] of counts.entries())
                     expect(own / all, `seed ${seed} step ${index}`).toBeGreaterThan(0.6);
@@ -233,7 +228,7 @@ describe('custom dreams', () => {
         try {
             const plan = journeyPlan(seed);
             const rooms = [...plan.places.keys()]
-                .map((key) => layout.chunk(coordinatesOf(key)))
+                .map((key) => layout.chunk(chunkOfKey(key)))
                 .filter(({ zone }) => zone === 'spa');
             const asked = rooms.filter(({ archetype }) => archetype === 'grandPool');
             expect(rooms.length).toBeGreaterThan(20);

@@ -4,8 +4,10 @@ import { addPaintedDoor, addPropDoor, doorwayOnWall } from '../../construction/e
 import { neonColors } from '../../construction/props/cityProps';
 import { type Face, faceBox, facePoint, faceQuad } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { DoorStyle } from '../../types/doors';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import { wingRandom } from '../moods';
 import { worldConfig } from '../worldConfig';
@@ -160,8 +162,7 @@ export const addSlit = (
         const at = from + ((to - from) * bar) / panes;
         faceBox(context, 'metalDark', face, [at - 0.015, at + 0.015], [sill, head], [0.01, 0.07], [face.side]);
     }
-    if (light === 'lamp')
-        context.addLight(middle, { color: glowColorOf(burning), candela: 5, behavior: { kind: 'steady' } });
+    if (light === 'lamp') context.addLight(middle, { color: glowColorOf(burning), candela: 5, behavior: steadyLight });
 };
 
 /** A capsule hung out of `face` over the way, on a slab of the mass, with one long slit in its front and, where somebody is in, a line of light along its foot. */
@@ -300,7 +301,7 @@ const openFront = (context: ChunkContext, frame: AxisFrame, { along: [near], acr
     const inside: Face = { side: frame.startSide, depth: inner - wallHalfThickness };
     const beside: Vec2 =
         across[1] - door > door - across[0] ? [door + 1, across[1] - 0.6] : [across[0] + 0.6, door - 1];
-    const middle = (beside[0] + beside[1]) / 2;
+    const middle = middleOfSpan(beside);
     const half = Math.min(0.8, (beside[1] - beside[0]) / 2);
     addSlit(context, outside, [middle - half, middle + half], 1.3, look, 'glow');
     addSlit(context, inside, [middle - half, middle + half], 1.3, look, 'dark');

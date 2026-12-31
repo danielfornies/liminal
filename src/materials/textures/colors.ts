@@ -1,15 +1,12 @@
+import { lerp3, times } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 
 /** An sRGB colour with channels in `[0, 1]`. */
 export type Rgb = Vec3;
 
-export const scaleRgb = ([r, g, b]: Rgb, factor: number): Rgb => [r * factor, g * factor, b * factor];
+export const scaleRgb = (color: Rgb, factor: number): Rgb => times(color, factor);
 
-export const mixRgb = (from: Rgb, to: Rgb, t: number): Rgb => [
-    from[0] + (to[0] - from[0]) * t,
-    from[1] + (to[1] - from[1]) * t,
-    from[2] + (to[2] - from[2]) * t,
-];
+export const mixRgb = (from: Rgb, to: Rgb, t: number): Rgb => lerp3(from, to, t);
 
 export const rgbFromHex = (hex: string): Rgb => {
     const value = Number.parseInt(hex.replace('#', ''), 16);

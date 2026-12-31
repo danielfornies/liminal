@@ -4,7 +4,7 @@ import { type RaisedOpening, raisedOpenings, wallFrame } from '../../constructio
 import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
+import { clamp, middleOfSpan } from '../../shared/math';
 import { rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, sides } from '../../types/world';
@@ -32,7 +32,7 @@ const flightGround = (
     { width, shift, beyond }: { width: number; shift: number; beyond: number },
 ) => {
     const { size } = context;
-    const middle = clamp((span[0] + span[1]) / 2 + shift, width / 2 + 2.4, size - width / 2 - 2.4);
+    const middle = clamp(middleOfSpan(span) + shift, width / 2 + 2.4, size - width / 2 - 2.4);
     const along: Vec2 = [
         Math.max(0, Math.min(span[0] - 0.4, middle - width / 2 - beyond)),
         Math.min(size, Math.max(span[1] + 0.4, middle + width / 2 + beyond)),

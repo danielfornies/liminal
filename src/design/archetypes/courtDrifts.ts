@@ -3,7 +3,7 @@ import { openSpanOf } from '../../construction/edgeFrame';
 import { addLooseSheet } from '../../construction/elements/looseSheets';
 import { addSheet } from '../../construction/elements/snowpack';
 import { addFallenExamChair, addPupilDesk } from '../../construction/props/classroomProps';
-import { smoothstep } from '../../shared/math';
+import { lerp, smoothstep } from '../../shared/math';
 import { valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
@@ -159,7 +159,7 @@ const dropSheet = (context: ChunkContext, { points, heights }: Heap, column: num
     );
     // The two triangles of a cell are each other turned half round.
     const [p, q] = s + t < 1 ? [t, s] : [1 - s, 1 - t];
-    const at = (axis: 0 | 1 | 2) => a[axis] + (b[axis] - a[axis]) * p + (c[axis] - a[axis]) * q;
+    const at = (axis: 0 | 1 | 2) => lerp(a[axis], b[axis], p) + (c[axis] - a[axis]) * q;
     const [x, y, z] = [at(0), at(1), at(2)];
     const spot = { x0: x - 0.2, z0: z - 0.2, x1: x + 0.2, z1: z + 0.2 };
     if (x < 0.3 || z < 0.3 || x > size - 0.3 || z > size - 0.3 || !context.clearOfStairs(spot)) return;

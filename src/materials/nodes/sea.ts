@@ -28,7 +28,7 @@ import { namedLoop } from './namedLoop';
  * colour goes and then light; `veils` what it takes of the sight of a thing, which is lost in the water's own light.
  * The water ahead is looked through in `steps`, for the shafts of sun and the glow of lamps in it.
  */
-export const seaLight = {
+const seaLight = {
     swallows: [0.3, 0.13, 0.122],
     veils: [0.2, 0.12, 0.13],
     steps: 5,

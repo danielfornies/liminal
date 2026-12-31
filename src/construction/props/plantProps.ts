@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
@@ -58,8 +59,8 @@ export const addGreatDuct = (
     { radius, axle }: { radius: number; axle: number },
 ): void => {
     const { mesh, ceilingHeight } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [ux, uz] = directionTo(from, to);
     mesh.tube('metalPaint', [from[0], axle, from[1]], [to[0], axle, to[1]], radius, 28);
     const seams = Math.round(length / 1.5);
     for (let seam = 0; seam <= seams; seam++) {

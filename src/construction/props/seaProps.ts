@@ -1,5 +1,8 @@
 import { CylinderGeometry, Matrix4 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -79,7 +82,7 @@ export const addSeaweedTuft = (
     const streams = random.range(0, Math.PI * 2);
     for (let frond = Math.round(radius * 26); frond > 0; frond--) {
         const [turn, reach] = [random.range(0, Math.PI * 2), radius * Math.sqrt(random.next())];
-        const foot: Vec2 = [position[0] + Math.cos(turn) * reach, position[1] + Math.sin(turn) * reach];
+        const foot = polar(position, turn, reach);
         const ground = context.groundHeight(foot) - 0.02;
         const heading = streams + random.range(-0.9, 0.9);
         const [x, z] = [Math.cos(heading), Math.sin(heading)];
@@ -265,7 +268,7 @@ export const addTetrapod = (context: ChunkContext, placement: PropPlacement, siz
             [0, 1, 0],
             ...[0, 1, 2].map((leg): Vec3 => {
                 const angle = turn + (leg * Math.PI * 2) / 3;
-                return [Math.cos(angle) * 0.943, -0.333, Math.sin(angle) * 0.943];
+                return onCircle(angle, 0.943, -0.333);
             }),
         ];
         for (const [x, y, z] of legs)
@@ -287,7 +290,7 @@ export const addIcePlate = (context: ChunkContext, [x, z]: Vec2, height: number,
     const outline = Array.from({ length: corners }, (_, corner): Vec2 => {
         const angle = (corner / corners) * Math.PI * 2 + random.range(-0.2, 0.2);
         const reach = radius * random.range(0.7, 1.1);
-        return [x + Math.cos(angle) * reach, z + Math.sin(angle) * reach];
+        return polar([x, z], angle, reach);
     });
     const [top, bottom] = [height + thick * 0.3, height - thick * 0.7];
     outline.forEach((from, corner) => {
@@ -324,7 +327,7 @@ export const addBathingCabin = (context: ChunkContext, placement: PropPlacement,
         for (let board = 0; board < boards; board++) {
             const [from, to] = [-half + (board * 2 * half) / boards, -half + ((board + 1) * 2 * half) / boards];
             const material = board % 2 ? 'plasticWhite' : paint;
-            const high = eaves + (ridge - eaves) * (1 - Math.abs((from + to) / 2) / half);
+            const high = lerp(eaves, ridge, 1 - Math.abs((from + to) / 2) / half);
             mesh.box(material, [from, 0.12, -deep], [to, high, -deep + 0.03]);
             if (board < 2 || board > 5) mesh.box(material, [from, 0.12, deep - 0.03], [to, high, deep]);
             else mesh.box(material, [from, 1.95, deep - 0.03], [to, high, deep]);
@@ -388,7 +391,7 @@ export const addSeaPost = (context: ChunkContext, position: Vec2, height: number
     const [dx, dz] = [random.range(-0.08, 0.08) * height, random.range(-0.08, 0.08) * height];
     // Furred as far up as the tide comes, bleached above it.
     const depth = (context.info.seaLevel ?? 0) - (context.info.record.elevation ?? 0) - ground;
-    const wet = Math.min(0.9, Math.max(0.12, (depth + 0.3) / height));
+    const wet = clamp((depth + 0.3) / height, 0.12, 0.9);
     const middle: Vec3 = [position[0] + dx * wet, ground + height * wet, position[1] + dz * wet];
     mesh.taperedTube('tideFur', [position[0], ground - 0.3, position[1]], middle, [0.17, 0.15], 8);
     mesh.taperedTube('bleachedWood', middle, [position[0] + dx, ground + height, position[1] + dz], [0.145, 0.12], 8);
@@ -499,9 +502,9 @@ export const addIronWreck = (
         const landed: Vec3 = [hawse[0] + 1.6, 0.05, hawse[2] - 1.1];
         for (let link = 0; link < 9; link++) {
             const at = (t: number): Vec3 => [
-                hawse[0] + (landed[0] - hawse[0]) * t ** 0.7,
-                Math.max(0.05, hawse[1] + (landed[1] - hawse[1]) * t),
-                hawse[2] + (landed[2] - hawse[2]) * t ** 0.7,
+                lerp(hawse[0], landed[0], t ** 0.7),
+                Math.max(0.05, lerp(hawse[1], landed[1], t)),
+                lerp(hawse[2], landed[2], t ** 0.7),
             ];
             mesh.tube('seaRust', at(link / 9), at((link + 0.8) / 9), 0.05, 5);
         }

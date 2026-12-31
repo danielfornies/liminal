@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { drawCushion } from '../../construction/elements/soft';
 import { addMaple, addPaperLantern, addUpsweptRoof, type MapleColour } from '../../construction/props/japaneseProps';
+import { polar } from '../../shared/geometry';
 import { rectAround, rectContains, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { paveTrails } from './gardenKit';
 import { afloat, fallenLeaves, lantern, maple, pond, pondBank, undergrowth } from './japaneseKit';
@@ -208,7 +209,7 @@ const floorLamp = (context: ChunkContext, [x, z]: Vec2): void => {
     ])
         mesh.box('cedar', [x + dx - 0.012, floor, z + dz - 0.012], [x + dx + 0.012, floor + 0.56, z + dz + 0.012]);
     context.addCircleCollider([x, z], 0.17, { top: floor + 0.56 });
-    context.addLight([x, floor + 0.7, z], { color: 0xffa860, candela: 4, behavior: { kind: 'flicker' } });
+    context.addLight([x, floor + 0.7, z], { color: 0xffa860, candela: 4, behavior: flickeringLight });
 };
 
 /** The floor of the house, a step up: the ring round the pond and the decks along both sides of it. */

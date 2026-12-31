@@ -82,7 +82,7 @@ const sheetGeometry = (): BufferGeometry => {
         const [forward, rise] = faceAt(Math.min(1, climb));
         const [run, risen] = [lastForward - forward, rise - lastRise];
         const step = climb <= 1 ? Math.hypot(run, risen) : height - rows[row - 1];
-        travelled += step / (1 + (drawnUp - 1) * Math.min(1, climb));
+        travelled += step / lerp(1, drawnUp, Math.min(1, climb));
         [lastForward, lastRise] = [forward, rise];
         const [below, above] = [faceAt(Math.max(0, Math.min(1, climb) - 0.01)), faceAt(Math.min(1, climb + 0.01))];
         const [leans, stands] = [below[0] - above[0], above[1] - below[1]];

@@ -28,7 +28,9 @@ import {
     towelStandSize,
 } from '../../construction/props/spaProps';
 import { muralMaterials } from '../../materials/materialCatalog';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { onAxis } from '../../shared/geometry';
+import { lerp, middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectCenter, rectSpan } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -230,10 +232,10 @@ const hallMural = (context: ChunkContext, frame: AxisFrame, along: Vec2, across:
     const ends: Side[] = [];
     if (along[0] <= 0.01) ends.push(frame.startSide);
     if (along[1] >= size - 0.01) ends.push(frame.endSide);
-    const side = ends.find((end) => context.info.edges[end].shape.kind === 'wall');
+    const side = ends.find((end) => context.edgeKind(end) === 'wall');
     if (!side || !random.chance(0.6)) return;
     // The end wall runs across the hall, so the hall's span across is its span along that wall.
-    const middle = (across[0] + across[1]) / 2;
+    const middle = middleOfSpan(across);
     const half = Math.min(3.2, (across[1] - across[0]) / 2 - 1);
     if (half < 1.5) return;
     addWallPanel(
@@ -266,7 +268,7 @@ const fillPoolHall = (context: ChunkContext, frame: AxisFrame, along: Vec2, acro
     const length = along[1] - along[0];
     const width = across[1] - across[0];
     const poolWidth = Math.min(random.range(3.4, 4.8), width - 4.6);
-    const middle: Vec2 = [(along[0] + along[1]) / 2, (across[0] + across[1]) / 2];
+    const middle: Vec2 = [middleOfSpan(along), middleOfSpan(across)];
     // As long as the hall allows, shortened and shifted off a doorway at either end where one is in the way.
     const longest = length - 2 * random.range(2.3, 3);
     const candidates = [0, 1.5, 3, 4.5].flatMap((trim) => [
@@ -284,7 +286,7 @@ const fillPoolHall = (context: ChunkContext, frame: AxisFrame, along: Vec2, acro
     );
     if (poolWidth >= 2.4 && span) {
         const poolLength = span[1] - span[0];
-        middle[0] = (span[0] + span[1]) / 2;
+        middle[0] = middleOfSpan(span);
         const pool = frame.rect(span, [middle[1] - poolWidth / 2, middle[1] + poolWidth / 2]);
         addPool(context, pool, {
             depth: random.range(1.2, 1.6),
@@ -403,10 +405,10 @@ const dressLightwell = (context: ChunkContext, core: Rect): void => {
 const lightCorridors = (context: ChunkContext, plan: FloorPlan, ceiling: number): void => {
     const { random } = context;
     for (const { rect, axis } of plan.corridors) {
-        const [a0, a1] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+        const [a0, a1] = rectSpan(rect, axis);
         const across = axis === 'x' ? (rect.z0 + rect.z1) / 2 : (rect.x0 + rect.x1) / 2;
         for (let along = a0 + 2; along < a1 - 1; along += 4) {
-            const point: Vec2 = axis === 'x' ? [along, across] : [across, along];
+            const point = onAxis(axis, along, across);
             if (plan.grid.spaceAt(point) !== spaces.corridor) continue;
             addCeilingGlobe(context, point, ceiling, fixtureState(random, lightOdds, context.blackoutAt(point)));
         }
@@ -419,8 +421,8 @@ const receptionRooms: PlanStyle = { ...hallRooms, roomWidth: [2.8, 4.2], locked:
 /** A turnstile pair and a ticket desk across a hall, a walk left at either end, shoe cubbies on the end wall. */
 const fitReception = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2): void => {
     const { random } = context;
-    const middle = (across[0] + across[1]) / 2;
-    const at = along[0] + (along[1] - along[0]) * 0.35;
+    const middle = middleOfSpan(across);
+    const at = lerp(along[0], along[1], 0.35);
     const turns = frame.facingAlong(1);
     for (const offset of [-0.55, 0.55]) {
         const position = frame.point(at, middle + offset);
@@ -459,15 +461,8 @@ const reception: Archetype = {
         for (const room of rooms) furnishBathRoom(context, room, { showers: 2, rest: 2, steam: 1, bare: 0.8 });
         lightRooms(context, rooms, ceiling);
         for (const at of gridCenters(along[1] - along[0], 4))
-            if (
-                context.random.chance(0.6) &&
-                !context.lampsOffAt(frame.point(along[0] + at, (across[0] + across[1]) / 2))
-            )
-                addPendant(
-                    context,
-                    frame.point(along[0] + at, (across[0] + across[1]) / 2),
-                    context.ceilingHeight - 2.4,
-                );
+            if (context.random.chance(0.6) && !context.lampsOffAt(frame.point(along[0] + at, middleOfSpan(across))))
+                addPendant(context, frame.point(along[0] + at, middleOfSpan(across)), context.ceilingHeight - 2.4);
     },
 };
 

@@ -19,15 +19,18 @@ import { gableFacade } from './gableFacades';
 import { gardenFacade } from './gardenFacades';
 import { addGlasshouseFront } from './glasshouse';
 import { cabinFacade, lodgeFacade } from './lodgeFacades';
-import { drawMinster, minsterFacade } from './minster';
+import { drawMinster } from './minster';
 import { plantFacade } from './plantFacades';
 import { drawRooftops } from './rooftops';
-import { drawSeawall, seawallFacade } from './seawall';
+import { drawSeawall } from './seawall';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
 import { suburbFacade } from './suburbFacades';
 import { templeFacade } from './templeFacades';
 import { drawTempleRoof } from './templeRoof';
+
+/** A wall that stands bare for its builder, such as {@link drawMinster}, which draws all there is before it and over it. */
+const bareFacade: FacadeBuilder = { bayWidths: [16, 16], drawBay: () => 0 };
 
 const facadeBuilders = {
     souk: soukFacade,
@@ -47,8 +50,8 @@ const facadeBuilders = {
     temple: templeFacade,
     store: storeFacade,
     office: officeFacade,
-    seawall: seawallFacade,
-    minster: minsterFacade,
+    seawall: bareFacade,
+    minster: bareFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**
@@ -127,7 +130,7 @@ export const drawBays = <Site extends FacadeSite>(site: Site, builder: FacadeBui
  */
 export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPlan): void => {
     if (!context.isOutdoor) return;
-    if (context.info.edges[side].shape.kind === 'open' && !isSeafrontEdge(context, side)) return;
+    if (context.edgeKind(side) === 'open' && !isSeafrontEdge(context, side)) return;
     if (context.builtOver.has(side) || context.bordered(side)) return;
 
     const beyond = context.info.edges[side].neighbor.zone;

@@ -1,7 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addChandelier } from '../../construction/props/grandProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { claimClear } from './schoolKit';
@@ -126,13 +128,13 @@ const chessPiece = (context: ChunkContext, position: Vec2, piece: Piece, stone: 
         if (piece === 'rook')
             for (let merlon = 0; merlon < 6; merlon++) {
                 const angle = (merlon / 6) * Math.PI * 2;
-                const [x, z] = [Math.cos(angle) * 0.5, Math.sin(angle) * 0.5];
+                const [x, z] = polarOffset(angle, 0.5);
                 mesh.box(stone, [x - 0.1, 2.33, z - 0.1], [x + 0.1, 2.56, z + 0.1], ['bottom']);
             }
         if (piece === 'queen')
             for (let point = 0; point < 9; point++) {
                 const angle = (point / 9) * Math.PI * 2;
-                mesh.sphere('gold', [Math.cos(angle) * 0.43, 3.36, Math.sin(angle) * 0.43], 0.07, 8);
+                mesh.sphere('gold', onCircle(angle, 0.43, 3.36), 0.07, 8);
             }
         if (piece === 'king') {
             mesh.box('gold', [-0.05, 3.7, -0.05], [0.05, 4.2, 0.05]);

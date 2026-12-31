@@ -1,9 +1,11 @@
 import { Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { groundDistance } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
+import { lerp3 } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addLimb, addSpray, type Foliage } from './nature';
+import { addLimb, addSpray, type Foliage, sprayOn } from './nature';
 
 /**
  * What grows over the ways of the convent and hangs down its rock: leaf on leaf, with nothing solid in it, so that the edge of
@@ -79,22 +81,13 @@ export const addLeafMass = (
             // Turned by the golden angle from one to the next, so no side is ever left bare.
             const rise = lerp(1, -0.8, (spray + random.range(0.2, 0.8)) / count);
             const angle = spray * 2.39996 + random.range(-0.3, 0.3);
-            const ring = Math.sqrt(Math.max(0, 1 - rise * rise));
             const reach = isInShade ? random.range(0.25, 0.5) : random.range(0.72, 1);
-            const centre = new Vector3(
-                at[0] + Math.cos(angle) * ring * radii[0] * reach,
-                at[1] + rise * radii[1] * reach,
-                at[2] + Math.sin(angle) * ring * radii[2] * reach,
+            const { centre, lit, facing } = sprayOn(
+                random,
+                { at, heart, radii },
+                { rise, angle, reach },
+                { lifted: 0.5, strays: 0.7 },
             );
-            const lit = new Vector3(
-                centre.x - heart[0],
-                centre.y - heart[1] + radii[1] * 0.5,
-                centre.z - heart[2],
-            ).normalize();
-            const facing = new Vector3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1))
-                .multiplyScalar(0.7)
-                .add(lit)
-                .normalize();
             addSpray(context, materialOf(context, creeper, isInShade), centre, {
                 facing,
                 lit,
@@ -131,12 +124,6 @@ export const addStrand = (context: ChunkContext, id: CreeperId, from: Vec3, leng
 /** The two edges of a roof of leaves at one place along it. */
 export type RoofRib = readonly [near: Vec3, far: Vec3];
 
-const between = (a: Vec3, b: Vec3, share: number): Vec3 => [
-    lerp(a[0], b[0], share),
-    lerp(a[1], b[1], share),
-    lerp(a[2], b[2], share),
-];
-
 /**
  * A roof of leaves laid over the `ribs` of a pergola, thick here and thin there, with holes in it that the sun stands in, and
  * strands let down from its edges and now and then from its middle, never below the height of a head.
@@ -152,8 +139,8 @@ export const layVineRoof = (
         const creeper = creepers[id];
         for (let bay = 0; bay + 1 < ribs.length; bay++) {
             const [[near, far], [nextNear, nextFar]] = [ribs[bay], ribs[bay + 1]];
-            const long = Math.hypot(nextNear[0] - near[0], nextNear[2] - near[2]);
-            const wide = Math.hypot(far[0] - near[0], far[2] - near[2]);
+            const long = groundDistance(near, nextNear);
+            const wide = groundDistance(near, far);
             const count = sprayCount(context, long * wide * perMeter);
             // A bay is thin on one side or the other, where the light comes through.
             const thin = random.range(0.15, 0.85);
@@ -162,7 +149,7 @@ export const layVineRoof = (
                 const isInShade = spray % 5 === 4;
                 if (Math.abs(across - thin) < 0.1 && random.chance(0.85)) continue;
 
-                const [x, y, z] = between(between(near, far, across), between(nextNear, nextFar, across), along);
+                const [x, y, z] = lerp3(lerp3(near, far, across), lerp3(nextNear, nextFar, across), along);
                 const sag = across < 0 || across > 1 ? -random.range(0.02, 0.2) : random.range(-0.06, 0.24);
                 // Every way a leaf may hang, so that none of them is ever seen for the card it is.
                 const facing = new Vector3(random.range(-1.3, 1.3), 1, random.range(-1.3, 1.3)).normalize();
@@ -176,7 +163,7 @@ export const layVineRoof = (
             for (const share of [-0.06, 1.06, random.range(0.3, 0.7)]) {
                 if (!random.chance(share < 0 || share > 1 ? hangs : hangs * 0.35)) continue;
 
-                const from = between(between(near, far, share), between(nextNear, nextFar, share), random.next());
+                const from = lerp3(lerp3(near, far, share), lerp3(nextNear, nextFar, share), random.next());
                 addStrand(context, id, from, share < 0 || share > 1 ? random.range(0.45, 1.3) : random.range(0.3, 0.6));
             }
             if (mesh.detail < 0.75) continue;
@@ -186,9 +173,9 @@ export const layVineRoof = (
                 context,
                 'deadwood',
                 [
-                    between(near, far, random.next()),
-                    between(between(near, far, 0.5), between(nextNear, nextFar, 0.5), 0.5),
-                    between(nextNear, nextFar, random.next()),
+                    lerp3(near, far, random.next()),
+                    lerp3(lerp3(near, far, 0.5), lerp3(nextNear, nextFar, 0.5), 0.5),
+                    lerp3(nextNear, nextFar, random.next()),
                 ].map(([x, y, z]): Vec3 => [x, y + 0.06, z]),
                 { radii: [0.035, 0.022], sides: 4, rings: 5, gnarl: 0.25 },
             );

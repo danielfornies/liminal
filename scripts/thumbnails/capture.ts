@@ -11,7 +11,17 @@
  * `--missing` takes only rooms with no photograph yet, and `--view` stands the camera at one `?view=` only.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { evaluate, inTab, measure, screenshot, sleep, startBrowser, type Tab, worldOpened } from '../browser.ts';
+import {
+    evaluate,
+    inTab,
+    measure,
+    optionOf,
+    screenshot,
+    sleep,
+    startBrowser,
+    type Tab,
+    worldOpened,
+} from '../browser.ts';
 
 /** How the photographs are taken: into which folder, how many pixels large, and whether a dark room is brightened. */
 const manners = {
@@ -71,16 +81,12 @@ const pageTimeoutMilliseconds = 180_000;
 type Options = { server: string; missing: boolean; rooms?: string[]; views: string[]; manner: Manner };
 
 const parseOptions = (words: string[]): Options => {
-    const valueOf = (flag: string) => {
-        const index = words.indexOf(flag);
-        return index >= 0 ? words[index + 1] : undefined;
-    };
-    const view = valueOf('--view');
+    const view = optionOf(words, '--view');
     const isForStore = words.includes('--store');
     return {
-        server: valueOf('--server') ?? 'http://localhost:5173',
+        server: optionOf(words, '--server') ?? 'http://localhost:5173',
         missing: words.includes('--missing'),
-        rooms: valueOf('--rooms')?.split(',') ?? (isForStore ? storeRooms : undefined),
+        rooms: optionOf(words, '--rooms')?.split(',') ?? (isForStore ? storeRooms : undefined),
         views: view ? [view] : views,
         manner: isForStore ? manners.store : manners.gallery,
     };

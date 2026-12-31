@@ -1,6 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
+import { lerp3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { furnishWays, layWays } from './skyway';
@@ -103,9 +105,9 @@ const chain = ({ mesh }: ChunkContext, from: Vec3, to: Vec3): void => {
     const at = (share: number): Vec3 => {
         const slack = Math.sin(share * Math.PI) * 1.5;
         return [
-            from[0] + (to[0] - from[0]) * share ** 1.5 + slack * 0.3,
-            from[1] + (to[1] - from[1]) * share,
-            from[2] + (to[2] - from[2]) * share ** 1.5 + slack * 0.2,
+            lerp(from[0], to[0], share ** 1.5) + slack * 0.3,
+            lerp(from[1], to[1], share),
+            lerp(from[2], to[2], share ** 1.5) + slack * 0.2,
         ];
     };
     const links = Math.round((to[1] - from[1]) / (link.long * 0.8));
@@ -117,11 +119,7 @@ const chain = ({ mesh }: ChunkContext, from: Vec3, to: Vec3): void => {
             point[1],
             point[2] + aside[2] * side * inward,
         ];
-        const middle = (share: number): Vec3 => [
-            a[0] + (b[0] - a[0]) * share,
-            a[1] + (b[1] - a[1]) * share,
-            a[2] + (b[2] - a[2]) * share,
-        ];
+        const middle = (share: number): Vec3 => lerp3(a, b, share);
         const loop = [
             beside(middle(0), 1, 0.35),
             beside(middle(0.22), 1, 1),

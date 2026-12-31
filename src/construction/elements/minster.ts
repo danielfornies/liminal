@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { cross, minus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -14,7 +15,7 @@ import {
     edgeWallHeight,
     ownStoneOn,
 } from '../walls';
-import { archHead, type FacadeBuilder } from './facadeSite';
+import { archHead } from './facadeSite';
 import { roomBehind } from './rooftops';
 
 /**
@@ -41,9 +42,6 @@ const minster = {
     glass: { stainedBlue: 1.2, stainedRuby: 1 },
     lit: 0.22,
 } as const;
-
-/** The wall stands bare for its builder: {@link drawMinster} draws all that stands before it and over it. */
-export const minsterFacade: FacadeBuilder = { bayWidths: [16, 16], drawBay: () => 0 };
 
 type Frame = {
     mesh: MeshBatcher;
@@ -158,7 +156,7 @@ const drawButtress = (frame: Frame, along: Vec2, [foot, top]: Vec2): void => {
     const over = Math.max(step, from + 1.3);
     if (!frame.isAfar) drawStage(frame, along, [over, over + 0.9], [deep, upper]);
     drawStage(frame, along, [frame.isAfar ? over : over + 0.9, top], [upper, upper]);
-    const middle = (along[0] + along[1]) / 2;
+    const middle = middleOfSpan(along);
     const half = Math.min(pinnacle.wide, along[1] - along[0]) / 2;
     const square = [middle - half, middle + half] as const;
     drawPoint(

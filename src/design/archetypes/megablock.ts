@@ -24,9 +24,12 @@ import {
     holoColors,
 } from '../../construction/props/sprawlProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { expandRect, rectAround, rectOf, rectsOverlap } from '../../shared/rect';
+import { lerp2, polar } from '../../shared/geometry';
+import { lerp, middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
+import { lerp3 } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { inwardOf, type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { claimAlongSide, claimSpot, facingInto, pointOnSide, randomSolidSide, sideStrip } from './cityRecipes';
@@ -50,10 +53,12 @@ import {
 } from './megablockKit';
 import {
     type AxisFrame,
+    anywhere,
     axisFrame,
     fixtureState,
     isSolidAt,
     mouthAcross,
+    nearMiddle,
     preferredAxis,
     randomTurns,
     turnsToward,
@@ -88,7 +93,7 @@ const neonCanyon: Archetype = {
 /** Whether `rect` stands in the way over an open edge that the next chunk's streets run to. */
 const blocksCrossing = (context: ChunkContext, rect: Rect): boolean =>
     sides.some((side) => {
-        if (context.info.edges[side].shape.kind !== 'open') return false;
+        if (context.edgeKind(side) !== 'open') return false;
 
         return rectsOverlap(rect, bandRect(side, mouthAcross(context, side), 2, context.size));
     });
@@ -120,12 +125,12 @@ const addPier = (context: ChunkContext, corner: Vec2, reach: number): Elevation[
     ];
     for (const { face, along } of faces) {
         for (let rib = 0; rib < 3; rib++) {
-            const at = along[0] + ((rib + 0.5) / 3) * (along[1] - along[0]);
+            const at = lerp(along[0], along[1], (rib + 0.5) / 3);
             faceBox(context, 'concrete', face, [at - 0.12, at + 0.12], [0, ceilingHeight], [0, 0.32], [face.side]);
         }
         faceBox(context, 'blockPanel', face, along, [0, 0.9], [0, 0.18], [face.side]);
     }
-    if (random.chance(0.7)) addPipeRiser(context, faces[0].face, (faces[0].along[0] + faces[0].along[1]) / 2, 20);
+    if (random.chance(0.7)) addPipeRiser(context, faces[0].face, middleOfSpan(faces[0].along), 20);
     return faces;
 };
 
@@ -139,7 +144,7 @@ const deadTree = (context: ChunkContext, center: Vec2, height: number): void => 
     for (let limb = 0; limb < limbs; limb++) {
         const angle = random.range(0, Math.PI * 2) + limb * 2.4;
         const start = random.range(0.55, 0.95);
-        const base: Vec3 = [x + (top[0] - x) * start, 0.1 + (height - 0.1) * start, z + (top[2] - z) * start];
+        const base: Vec3 = [lerp(x, top[0], start), lerp(0.1, height, start), lerp(z, top[2], start)];
         const reach = random.range(0.9, 1.9);
         const tip: Vec3 = [
             base[0] + Math.cos(angle) * reach,
@@ -149,11 +154,7 @@ const deadTree = (context: ChunkContext, center: Vec2, height: number): void => 
         mesh.taperedTube('deadWood', base, tip, [0.07, 0.025], 6);
         for (let twig = 0; twig < 2; twig++) {
             const t = random.range(0.5, 0.9);
-            const from: Vec3 = [
-                base[0] + (tip[0] - base[0]) * t,
-                base[1] + (tip[1] - base[1]) * t,
-                base[2] + (tip[2] - base[2]) * t,
-            ];
+            const from = lerp3(base, tip, t);
             const spread = random.range(0, Math.PI * 2);
             mesh.taperedTube(
                 'deadWood',
@@ -182,7 +183,7 @@ const dryFountain = (context: ChunkContext, center: Vec2, radius: number): void 
 /** A drained fountain with benches round it facing in, at the middle of the plaza if room can be found. */
 const plazaCentre = (context: ChunkContext): void => {
     const { random, size } = context;
-    const center: Vec2 = [size / 2 + random.range(-1.2, 1.2), size / 2 + random.range(-1.2, 1.2)];
+    const center = nearMiddle(context, 1.2);
     if (!context.placement.claim(rectAround(center, 3.1))) return;
 
     dryFountain(context, center, 2.6);
@@ -190,7 +191,7 @@ const plazaCentre = (context: ChunkContext): void => {
     const start = random.range(0, Math.PI * 2);
     for (let index = 0; index < benches; index++) {
         const angle = start + (index / benches) * Math.PI * 2 + random.range(-0.2, 0.2);
-        const position: Vec2 = [center[0] + Math.cos(angle) * 4.2, center[1] + Math.sin(angle) * 4.2];
+        const position = polar(center, angle, 4.2);
         if (position[0] < 1.4 || position[0] > size - 1.4 || position[1] < 1.4 || position[1] > size - 1.4) continue;
         context.placement.reserve(rectAround(position, 0.9));
         addBench(context, { position, turns: turnsToward([center[0] - position[0], center[1] - position[1]]) }, 2);
@@ -199,14 +200,14 @@ const plazaCentre = (context: ChunkContext): void => {
 
 /** Light columns and street lamps standing about the plaza, the lamps often failing. */
 const plazaFixtures = (context: ChunkContext): void => {
-    const { random, size } = context;
+    const { random } = context;
     for (let column = 0; column < 2; column++) {
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const position = anywhere(context, 2);
         if (context.placement.claim(rectAround(position, 1)))
             addLightColumn(context, position, random.pick(holoColors));
     }
     for (let lamp = 0; lamp < 2; lamp++) {
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const position = anywhere(context, 2);
         if (context.placement.claim(rectAround(position, 0.8)))
             addStreetLamp(
                 context,
@@ -292,7 +293,7 @@ const shutteredKiosk = (context: ChunkContext, rect: Rect, frame: AxisFrame, lit
         mesh.box('metalDark', a, b);
     }
     if (lit) {
-        const [x, z] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+        const [x, z] = rectCenter(rect);
         const out: Vec3 = faceAcross === 1 ? [x, 1.5, front + 0.5] : [front + 0.5, 1.5, z];
         context.addLight(out, { color: 0xff9ad8, candela: 6, behavior: behaviorOf('flickering') });
         mesh.box(
@@ -469,7 +470,7 @@ const lanternRow = (context: ChunkContext, from: Vec2, to: Vec2, height: number,
     mesh.tube('metalDark', [from[0], height, from[1]], [to[0], height, to[1]], 0.015, 4);
     for (let lantern = 0; lantern < count; lantern++) {
         const t = (lantern + 0.5) / count;
-        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const [x, z] = lerp2(from, to, t);
         const state = fixtureState(random, { flickering: 0.25, dead: 0.15 });
         if (state === 'dead') mesh.ellipsoid('screen', [x, height - 0.3, z], [0.17, 0.22, 0.17]);
         else
@@ -556,7 +557,7 @@ const laundromatLane: Archetype = {
         for (const along of [4, 8, 12]) {
             const placement = claimAlongSide(context, side, along, 1.8, 2.0, 1.8);
             if (placement && isSolidAt(context, side, along, 1.4))
-                addBench(context, { ...placement, turns: turnsToward(facingVector(side)) }, 1.6);
+                addBench(context, { ...placement, turns: turnsToward(inwardOf[side]) }, 1.6);
         }
         const change = claimAlongSide(context, side, size - 3, 1, 1, 0.5);
         if (change) addVendingMachine(context, change, 'plasticYellow');
@@ -569,10 +570,6 @@ const laundromatLane: Archetype = {
         overhead(context, frame, 1);
     },
 };
-
-/** The direction a thing standing against `side` looks, away from the wall. */
-const facingVector = (side: Side): Vec2 =>
-    ({ n: [0, 1] as Vec2, s: [0, -1] as Vec2, w: [1, 0] as Vec2, e: [-1, 0] as Vec2 })[side];
 
 /**
  * A capsule wall: stacks of sleeping pods three high against a block, each a lit or dark hatch, a ladder up the
@@ -667,7 +664,7 @@ const antennaRoof: Archetype = {
         const { random, size } = context;
         roofCrops[wingRandom(context.info, 'roofCrop').weighted({ masts: 3, vents: 1, coolers: 1 })](context);
         for (const side of sides) {
-            if (context.info.edges[side].shape.kind !== 'wall') continue;
+            if (context.edgeKind(side) !== 'wall') continue;
 
             const rect = sideStrip(context, side, 0.3, [0.4, size - 0.4], 0.05);
             context.mesh.box('concrete', [rect.x0, 0, rect.z0], [rect.x1, 1.1, rect.z1]);

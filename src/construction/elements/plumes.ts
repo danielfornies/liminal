@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -21,7 +22,7 @@ export const drawPlume = (
     const [around, up] = [mesh.segments(12, 8), mesh.segments(9, 5)];
     const ring = (level: number) => {
         const t = level / up;
-        const radius = mouth * (1 + (opens - 1) * t ** 0.8);
+        const radius = mouth * lerp(1, opens, t ** 0.8);
         // The wind bends it over more the higher it has got.
         const middle: Vec3 = [base[0] + lean[0] * t ** 1.6, base[1] + height * t, base[2] + lean[1] * t ** 1.6];
         return { t, radius, middle };

@@ -350,9 +350,9 @@ export const squallAt = (wall: number, { walls }: Pick<WeatherTraits, 'walls'>):
 export const weatherExposure = (open: number, traits: WeatherTraits): number => {
     const { fromFill, opens, widest } = weatherEyeConfig;
     const kept = fromFill * traits.fill + (1 - fromFill) * traits.sun;
-    return 1 + (Math.min(widest, (1 / Math.max(kept, 0.05)) ** opens) - 1) * open;
+    return lerp(1, Math.min(widest, (1 / Math.max(kept, 0.05)) ** opens), open);
 };
 
 /** The haze's density per metre under the weather, in a place `open` to the sky as far as that says, without its banks. */
 export const weatheredHazeDensity = (density: number, open: number, traits: WeatherTraits): number =>
-    density + (Math.max(density * traits.haze, traits.hazeFloor) - density) * open;
+    lerp(density, Math.max(density * traits.haze, traits.hazeFloor), open);

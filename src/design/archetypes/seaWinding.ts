@@ -22,12 +22,14 @@ import { valueNoise } from '../../construction/sculpt/sdf';
 import { lerp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import { distance3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Clifftop, clifftops } from '../clifftops';
 import { betweenTurns, faceOf, gardensAcross, legAcross, turnAlong, type WoundEnd } from '../windingWay';
 import type { Archetype } from './archetype';
 import { plantScrub, plantTerrace } from './cliffKit';
 import { cutSteps, isWithin, lineAcross, offTo, yawAt } from './faceLines';
+import { anywhere } from './recipes';
 import { drawGuard, postsAlong, railAlong, raiseColonnade, stopAt, upright } from './seaCliff';
 import { layGardens } from './seaGardens';
 import { shoreOfRoom } from './seaGround';
@@ -221,7 +223,7 @@ const along3 = (a: Vec3, b: Vec3, share: number, up = 0): Vec3 => [
 
 /** The point `by` metres past `to`, straight on from `from`. */
 const offBeyond = (from: Vec3, to: Vec3, by: number): Vec3 => {
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) || 1;
+    const long = distance3(from, to) || 1;
     return along3(from, to, 1 + by / long);
 };
 
@@ -379,13 +381,13 @@ const furnishTurns = (laying: Laying): void => {
  */
 const growOnRock = (laying: Laying): void => {
     const { context, face, isKept, rock } = laying;
-    const { random, size, origin } = context;
+    const { random, origin } = context;
     const { way } = face;
     const whole = faceOf(way);
     // Every try that finds no rock costs next to nothing, and most of them find none.
     let left = isKept ? 64 : 22;
     for (let tries = 0; left > 0 && tries < (isKept ? 900 : 240); tries++) {
-        const at: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
+        const at = anywhere(context, 0.6);
         const { along, across } = face.onFace(at);
         const leg = Array.from({ length: way.legs }, (_, each) => each).find(
             (each) =>

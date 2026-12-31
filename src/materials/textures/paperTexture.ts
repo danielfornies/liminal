@@ -1,3 +1,4 @@
+import { polar } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
 import {
     type Canvas2D,
@@ -154,11 +155,7 @@ const townPosters: readonly Painter[] = [
             const angle = (ray / 12) * Math.PI * 2;
             fillPolygon(
                 context,
-                [
-                    [128, 200],
-                    [128 + Math.cos(angle) * 400, 200 + Math.sin(angle) * 400],
-                    [128 + Math.cos(angle + 0.26) * 400, 200 + Math.sin(angle + 0.26) * 400],
-                ],
+                [[128, 200], polar([128, 200], angle, 400), polar([128, 200], angle + 0.26, 400)],
                 '#e2a238',
             );
         }
@@ -401,7 +398,7 @@ const housePosters: readonly Painter[] = [
             );
         for (let petal = 0; petal < 8; petal++) {
             const angle = (petal / 8) * Math.PI * 2;
-            fillEllipse(context, [134 + Math.cos(angle) * 23, 74 + Math.sin(angle) * 23], [20, 9], '#b8433a', angle);
+            fillEllipse(context, polar([134, 74], angle, 23), [20, 9], '#b8433a', angle);
         }
         fillEllipse(context, [134, 74], [11, 11], '#d9a02c');
         context.lineWidth = 2;
@@ -431,12 +428,7 @@ const housePosters: readonly Painter[] = [
             context.stroke();
             const angle = -Math.PI / 2 + Math.sin(index * 2.1) * 0.45;
             const size = [4, 7, 8, 6, 17, 14, 10][index];
-            fillEllipse(
-                context,
-                [sun[0] + Math.cos(angle) * reach, sun[1] + Math.sin(angle) * reach],
-                [size, size],
-                color,
-            );
+            fillEllipse(context, polar([sun[0], sun[1]], angle, reach), [size, size], color);
         }
     },
     // A swimmer in a long blue pool, seen from above.

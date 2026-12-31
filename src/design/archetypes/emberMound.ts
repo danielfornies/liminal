@@ -1,9 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addGlow } from '../../construction/elements/lighting';
-import { polar } from '../../construction/elements/organic';
 import { addBucket, addVihta } from '../../construction/props/saunaProps';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { anyWay, randomTurns } from './recipes';
 
@@ -17,20 +19,16 @@ const faceAt = (up: number): number => mound.radius * (1 - up / mound.height) **
 /** Stones as big as heads heaped up to a point, black on the outside, and the fire they lie on showing between them. */
 const stones = (context: ChunkContext, [x, z]: Vec2): void => {
     const { mesh, random } = context;
-    addGlow(
-        context,
-        'ember',
-        { behavior: { kind: 'fire' }, lightPosition: [x, mound.height + 1, z], candela: 34 },
-        (slot) =>
-            mesh.lathe(
-                slot,
-                [x, 0, z],
-                Array.from({ length: 7 }, (_, step): Vec2 => {
-                    const up = (step / 6) * mound.height * 0.9;
-                    return [Math.max(0, faceAt(up) - 0.24), up];
-                }),
-                18,
-            ),
+    addGlow(context, 'ember', { behavior: fireLight, lightPosition: [x, mound.height + 1, z], candela: 34 }, (slot) =>
+        mesh.lathe(
+            slot,
+            [x, 0, z],
+            Array.from({ length: 7 }, (_, step): Vec2 => {
+                const up = (step / 6) * mound.height * 0.9;
+                return [Math.max(0, faceAt(up) - 0.24), up];
+            }),
+            18,
+        ),
     );
     for (let up = 0.12; up < mound.height; up += 0.25) {
         const out = faceAt(up);
@@ -109,10 +107,7 @@ const benches = (context: ChunkContext, centre: Vec2, middle: number): void => {
         for (let step = 0; step < steps; step++) {
             const [a, b] = [step, step + 1].map((s) => middle - half + (s / steps) * half * 2);
             for (let slat = 0; slat < slats; slat++) {
-                const [near, far] = [
-                    inner + (slat / slats) * (outer - inner),
-                    inner + ((slat + 0.84) / slats) * (outer - inner),
-                ];
+                const [near, far] = [lerp(inner, outer, slat / slats), lerp(inner, outer, (slat + 0.84) / slats)];
                 const outline = [
                     polar(centre, a, near),
                     polar(centre, b, near),

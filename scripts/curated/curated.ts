@@ -13,19 +13,11 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createServer, createServerModuleRunner } from 'vite';
+import { root, runner, server } from '../gameModules.ts';
 
-const root = resolve(import.meta.dirname, '../..');
 const actsFolder = join(root, 'src/design/curated');
 const [command, file] = process.argv.slice(2);
 
-const server = await createServer({
-    root,
-    appType: 'custom',
-    logLevel: 'error',
-    server: { middlewareMode: true, hmr: false, watch: null },
-});
-const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
 const { curatedWorld } = await runner.import('/src/design/curated/index.ts');
 const plans = await runner.import('/src/world/curatedPlan.ts');
 

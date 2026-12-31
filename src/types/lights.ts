@@ -27,6 +27,8 @@ export type LightBehavior =
     | { kind: 'cycle'; periodSeconds: number; colors: readonly number[] };
 
 export const steadyLight = { kind: 'steady' } as const satisfies LightBehavior;
+export const flickeringLight = { kind: 'flicker' } as const satisfies LightBehavior;
+export const fireLight = { kind: 'fire' } as const satisfies LightBehavior;
 
 /**
  * The hook a hanging lamp swings from, `pivot`, and the length of its cable down to the lamp, which sets how

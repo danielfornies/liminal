@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -56,7 +58,7 @@ export const addLiftCage = (
         for (const [index, [ax, az]] of corners.entries()) {
             const [bx, bz] = corners[(index + 1) % 4];
             const normal: Vec3 = [Math.sign(ax + bx), 0, Math.sign(az + bz)];
-            const at = (share: number, y: number): Vec3 => [ax + (bx - ax) * share, y, az + (bz - az) * share];
+            const at = (share: number, y: number): Vec3 => [lerp(ax, bx, share), y, lerp(az, bz, share)];
             mesh.quad('chainLink', [at(0, from), at(1, from), at(1, to), at(0, to)], normal);
             for (let band = 0; band <= bands; band++) {
                 const y = from + ((to - from) * band) / bands;
@@ -139,7 +141,7 @@ export const addPram = (context: ChunkContext, placement: PropPlacement): void =
                 mesh.torus('rubber', [x, radius + 0.015, z], radius, 0.014, { axis: 'z' });
                 for (let spoke = 0; spoke < 4; spoke++) {
                     const angle = (spoke / 4) * Math.PI;
-                    const [dx, dy] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+                    const [dx, dy] = polarOffset(angle, radius);
                     const y = radius + 0.015;
                     mesh.tube('chrome', [x - dx, y - dy, z], [x + dx, y + dy, z], 0.004, 3);
                 }

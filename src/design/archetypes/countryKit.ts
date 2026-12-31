@@ -3,10 +3,11 @@ import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { distanceToPath } from '../../construction/elements/caveHollow';
 import { addCornFace, addCornTop, cornStream } from '../../construction/elements/corn';
 import { cornLines, eased } from '../../construction/elements/cornOutline';
+import { middleOfSpan } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { inwardOf, type Side, sides } from '../../types/world';
 import type { ArchetypeId } from '.';
 import type { AxisFrame } from './recipes';
 
@@ -19,19 +20,16 @@ const gateOf = (context: ChunkContext, side: Side): Vec2 | undefined => {
 
     // On an open side both chunks pick the same spot along it, so their ways meet.
     const span = shape.kind === 'open' ? undefined : openSpanOf(shape);
-    const along = span ? (span[0] + span[1]) / 2 : 3.2 + (hash(context.info.worldSeed, key, 'gate') % 97) / 10;
+    const along = span ? middleOfSpan(span) : 3.2 + (hash(context.info.worldSeed, key, 'gate') % 97) / 10;
     const [x, , z] = wallFacePoint(side, along, 0, -0.15);
     return [x, z];
 };
-
-/** The way in from each side. */
-const inward: Record<Side, Vec2> = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
 
 /** The sides the room opens on, with where each comes in and the spot 2 m on, square to the edge. */
 export const gatesOf = (context: ChunkContext): { side: Side; at: Vec2; inside: Vec2 }[] =>
     sides.flatMap((side) => {
         const at = gateOf(context, side);
-        const [dx, dz] = inward[side];
+        const [dx, dz] = inwardOf[side];
         return at ? [{ side, at, inside: [at[0] + dx * 2, at[1] + dz * 2] }] : [];
     });
 
@@ -39,7 +37,7 @@ export const gatesOf = (context: ChunkContext): { side: Side; at: Vec2; inside: 
 export const waysTo = (context: ChunkContext, hub: Vec2, wander = 2.6): Vec2[][] => {
     const { random, size } = context;
     return gatesOf(context).map(({ side, at, inside: first }) => {
-        const [dx, dz] = inward[side];
+        const [dx, dz] = inwardOf[side];
         const bend = random.range(-wander, wander);
         const middle: Vec2 = [
             Math.min(size - 2, Math.max(2, (first[0] + hub[0]) / 2 + (dz ? bend : 0))),

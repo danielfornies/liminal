@@ -11,8 +11,8 @@ import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { randomTurns } from './recipes';
 import { claimClear } from './schoolKit';
+import { roomSetColors } from './storeSteps';
 
-const walls = ['roomSetSage', 'roomSetClay', 'roomSetNavy', 'roomSetMustard', 'showroomWall'] as const;
 const cloths = ['fabric', 'fabricDark', 'velvet', 'linen', 'paintBlue', 'paintRed'] as const;
 const cell = { width: 3.6, height: 2.75, depth: 2.1 };
 
@@ -74,7 +74,7 @@ const openRoom = (context: ChunkContext, side: Side, middle: number, floor: numb
             out[0] < 0.01 ? [side] : [],
         );
     const half = cell.width / 2;
-    const paint = random.pick(walls);
+    const paint = random.pick(roomSetColors);
     const top = cell.height - 0.12;
     mesh.box(paint, wallFacePoint(side, middle - half, floor), wallFacePoint(side, middle + half, floor + top, 0.01), [
         side,

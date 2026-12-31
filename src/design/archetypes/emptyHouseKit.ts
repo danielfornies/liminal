@@ -6,6 +6,7 @@ import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { bladeSpan } from '../groundCover';
 import { zones } from '../zones';
 import { type AxisFrame, preferredAxis } from './recipes';
 
@@ -151,7 +152,7 @@ export const paperEdge = (
     material: MaterialKey,
     [bottom, top]: Vec2,
 ): void => {
-    if (context.info.edges[side].shape.kind === 'open') return;
+    if (context.edgeKind(side) === 'open') return;
 
     const isBeside = bottom < edgeOpeningTop(context, side) && top > edgeOpeningLevel(context, side);
     const way = isBeside ? wayAt(context, side, 0.12) : undefined;
@@ -190,9 +191,6 @@ export const addGardenWindow = (context: ChunkContext, side: Side, along: number
         sill: 0.16,
         strength: 1.2,
     });
-
-/** What a blade of grass must find free over the floor. */
-const bladeSpan = { bottom: 0.05, top: 0.6 };
 
 /** Long grass come up through the floor of `area`, `thickness` of what the gardens grow (0 to 1), off the way through. */
 export const letGrassIn = (context: ChunkContext, area: Rect, thickness: number): void => {

@@ -5,7 +5,7 @@ import { addSlab } from '../../construction/elements/organic';
 import { signedArea } from '../../construction/MeshBatcher';
 import { neonColors } from '../../construction/props/cityProps';
 import { addLightColumn, addSkyBridge } from '../../construction/props/sprawlProps';
-import { expandRect, rectCorners, rectOf } from '../../shared/rect';
+import { expandRect, rectCenter, rectCorners, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { type Face, rectFaces } from './megastructureFacades';
@@ -24,7 +24,7 @@ const lowerRoofs = (context: ChunkContext, gulf: Rect): void => {
         mesh.box('blockConcrete', [roof.x0, -endlessDepth - 10, roof.z0], [roof.x1, top, roof.z1], ['bottom']);
         for (const face of rectFaces(roof, 'out')) windowFace(context, face, [top - 1.4, top - 22], 0.3, 0.6);
         const sign = random.pick(neonColors);
-        const [cx, cz] = [(roof.x0 + roof.x1) / 2, (roof.z0 + roof.z1) / 2];
+        const [cx, cz] = rectCenter(roof);
         addGlow(context, sign, { lightPosition: [cx, top + 1.2, cz], candela: 0 }, (slot) =>
             mesh.box(slot, [cx - 0.8, top, cz - 0.05], [cx + 0.8, top + 0.9, cz + 0.05]),
         );

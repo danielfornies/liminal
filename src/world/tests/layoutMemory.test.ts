@@ -1,6 +1,6 @@
 import { parseSteps } from '../../design/dreamSteps';
 import type { ChunkCoordinates } from '../../types/world';
-import { neighborOf } from '../chunkKeys';
+import { chunkOfKey, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave } from '../worldSave';
 
@@ -8,11 +8,6 @@ import { emptySave } from '../worldSave';
 type Inside = {
     kept?: { chunks: Map<string, unknown> };
     memo?: unknown;
-};
-
-const chunkOf = (key: string): ChunkCoordinates => {
-    const [x, z] = key.split(',').map(Number);
-    return { x, z };
 };
 
 /** Builds the rooms round a walk of `steps` rooms towards the exit, calling `each` after every one. */
@@ -48,9 +43,9 @@ test.each([
         if (built % 9 !== 0 || !inside.kept) return;
 
         for (const key of [...inside.kept.chunks.keys()].filter((_, index) => index % 7 === built % 7)) {
-            const afresh = layout.chunk(chunkOf(key));
+            const afresh = layout.chunk(chunkOfKey(key));
             inside.memo = inside.kept;
-            const kept = layout.chunk(chunkOf(key));
+            const kept = layout.chunk(chunkOfKey(key));
             inside.memo = undefined;
             expect(kept).toEqual(afresh);
             checked++;

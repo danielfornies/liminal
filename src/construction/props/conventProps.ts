@@ -1,5 +1,8 @@
 import { CircleGeometry, Matrix4 } from 'three';
+import { distanceBetween } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
+import { onCircle, plus, times } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -183,7 +186,7 @@ export const addLemonTable = (context: ChunkContext, placement: PropPlacement, r
         );
         for (let leg = 0; leg < 3; leg++) {
             const angle = (leg / 3) * Math.PI * 2 + 0.4;
-            const at = (out: number, up: number): Vec3 => [Math.cos(angle) * out, up, Math.sin(angle) * out];
+            const at = (out: number, up: number): Vec3 => onCircle(angle, out, up);
             for (const [[a, b], [c, d]] of [
                 [
                     [0.34, top - 0.04],
@@ -304,7 +307,7 @@ export const addFireBasket = (context: ChunkContext, placement: PropPlacement, r
         for (let stave = 0; stave < staves; stave++) {
             const at = (turn: number, up: number): Vec3 => {
                 const angle = ((stave + turn) / staves) * Math.PI * 2;
-                return [Math.cos(angle) * radius, up, Math.sin(angle) * radius];
+                return onCircle(angle, radius, up);
             };
             mesh.tube('metalRust', at(0, 0.28), at(0, 0.42), 0.014, 4);
             mesh.tube('metalRust', at(0, 0.42), at(1, 0.6), 0.012, 4);
@@ -369,14 +372,14 @@ export const addPottedFir = (context: ChunkContext, placement: PropPlacement, he
             const angle = bulb * 2.4;
             mesh.sphere(
                 { material: 'bulbWarm', animation: steadyLight },
-                [Math.cos(angle) * reach, 0.7 + (height - 0.8) * t, Math.sin(angle) * reach],
+                onCircle(angle, reach, 0.7 + (height - 0.8) * t),
                 0.014,
                 4,
             );
         }
         for (let plant = 0; plant < 7; plant++) {
             const angle = (plant / 7) * Math.PI * 2;
-            const at: Vec3 = [Math.cos(angle) * 0.68, 0.16, Math.sin(angle) * 0.68];
+            const at = onCircle(angle, 0.68, 0.16);
             addLeafMass(context, 'vine', [at[0], 0.08, at[2]], { radii: [0.17, 0.1, 0.17], sprays: 12 });
             for (let flower = 0; flower < 5; flower++)
                 mesh.ellipsoid(
@@ -411,7 +414,7 @@ export const addPoinsettiaUrn = (context: ChunkContext, placement: PropPlacement
         for (let flower = 0; flower < 9; flower++) {
             const angle = flower * 2.4;
             const out = 0.3 * Math.sqrt((flower + 0.4) / 9);
-            const heart: Vec3 = [Math.cos(angle) * out, height + 0.3 - out * 0.35, Math.sin(angle) * out];
+            const heart = onCircle(angle, out, height + 0.3 - out * 0.35);
             for (let petal = 0; petal < 7; petal++) {
                 const turn = (petal / 7) * Math.PI * 2 + random.range(-0.15, 0.15);
                 const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -487,11 +490,7 @@ export const addDragonTree = (context: ChunkContext, placement: PropPlacement, h
             addLimb(
                 context,
                 'planeBark',
-                [
-                    [c * 0.12, fork - 0.15, s * 0.12],
-                    [c * out * 0.42, fork + (head[1] - fork) * 0.5, s * out * 0.42],
-                    head,
-                ],
+                [[c * 0.12, fork - 0.15, s * 0.12], [c * out * 0.42, lerp(fork, head[1], 0.5), s * out * 0.42], head],
                 { radii: [0.1, 0.055], sides: 6, rings: 6 },
             );
             const blades = 26;
@@ -499,13 +498,9 @@ export const addDragonTree = (context: ChunkContext, placement: PropPlacement, h
                 const heading = blade * 2.4 + limb;
                 const rise = 1.4 - (blade / blades) * 1.7;
                 const long = height * random.range(0.085, 0.115);
-                const along: Vec3 = [
-                    Math.cos(heading) * Math.cos(rise),
-                    Math.sin(rise),
-                    Math.sin(heading) * Math.cos(rise),
-                ];
+                const along = onCircle(heading, Math.cos(rise), Math.sin(rise));
                 const [sx, sz] = [-Math.sin(heading) * 0.03, Math.cos(heading) * 0.03];
-                const tip: Vec3 = [head[0] + along[0] * long, head[1] + along[1] * long, head[2] + along[2] * long];
+                const tip = plus(head, along, long);
                 const up: Vec3 = [
                     -Math.cos(heading) * Math.sin(rise),
                     Math.cos(rise),
@@ -515,7 +510,7 @@ export const addDragonTree = (context: ChunkContext, placement: PropPlacement, h
                     mesh.triangle(
                         'foliageDark',
                         [[head[0] + sx, head[1], head[2] + sz], [head[0] - sx, head[1], head[2] - sz], tip],
-                        [up[0] * face, up[1] * face, up[2] * face],
+                        times(up, face),
                     );
             }
         }
@@ -648,7 +643,7 @@ export const layKeyBorder = ({ mesh }: ChunkContext, { x0, z0, x1, z1 }: Rect, u
     corners.forEach((from, index) => {
         const next = (index + 1) % 4;
         const [to, inTo, inFrom] = [corners[next], inner[next], inner[index]];
-        const long = Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.96;
+        const long = distanceBetween(from, to) / 0.96;
         const cut = wide / 0.96;
         mesh.quad(
             'keyBorder',
@@ -671,12 +666,12 @@ export const addWattleBed = (context: ChunkContext, placement: PropPlacement, [w
         const [x, z] = [wide / 2, deep / 2];
         mesh.box('cornEarth', [-x + 0.03, 0, -z + 0.03], [x - 0.03, 0.22, z - 0.03], ['bottom']);
         const side = (from: Vec2, to: Vec2) => {
-            const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+            const long = distanceBetween(from, to);
             const stakes = Math.round(long / 0.34);
             const at = (t: number, up: number, out: number): Vec3 => [
-                from[0] + (to[0] - from[0]) * t + ((to[1] - from[1]) / long) * out,
+                lerp(from[0], to[0], t) + ((to[1] - from[1]) / long) * out,
                 up,
-                from[1] + (to[1] - from[1]) * t - ((to[0] - from[0]) / long) * out,
+                lerp(from[1], to[1], t) - ((to[0] - from[0]) / long) * out,
             ];
             for (let stake = 0; stake <= stakes; stake++)
                 mesh.tube('bark', at(stake / stakes, 0, 0), at(stake / stakes, 0.36, 0), 0.016, 4);

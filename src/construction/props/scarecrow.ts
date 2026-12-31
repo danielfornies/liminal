@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { capsule, displace, ellipsoid, roundBox, roundCone, type Solid, smoothUnion } from '../sculpt/sdf';
@@ -67,11 +68,7 @@ const sackSolid = (): Solid => {
         capsule([0.075, 0.235, 0], [0.115, 0.285, -0.01], 0.016),
         capsule([-0.075, 0.235, 0], [-0.125, 0.265, 0.01], 0.014),
     );
-    return displace(
-        sack,
-        (x, y, z) => Math.sin(Math.atan2(z, x) * 9) * 0.008 * Math.max(0, Math.min(1, (0.14 - y) * 9)),
-        0.009,
-    );
+    return displace(sack, (x, y, z) => Math.sin(Math.atan2(z, x) * 9) * 0.008 * clamp((0.14 - y) * 9, 0, 1), 0.009);
 };
 
 /** A felt hat with its crown knocked in and its brim gone soft, standing on a head whose top is at the origin. */

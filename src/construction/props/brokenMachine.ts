@@ -1,7 +1,7 @@
 import { Euler, Quaternion } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
-import { lerp3, minus, plus } from '../../shared/vectors';
+import { lerp3, minus, onCircle, plus } from '../../shared/vectors';
 import type { WreckPlate } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -363,7 +363,7 @@ const limbs: Record<`${LimbPiece}:${Side}`, (mesh: MeshBatcher, metals: MachineM
         for (let hose = 0; hose < 3; hose++) {
             const on = (share: number, off: number): Vec3 => {
                 const angle = hose * 2.1 + share * 3.4;
-                return [Math.cos(angle) * off, -long * share, Math.sin(angle) * off];
+                return onCircle(angle, off, -long * share);
             };
             drawHose(mesh, [on(0.05, 0.03), on(0.35, 0.045), on(0.7, 0.04), on(1, 0.026)], 0.016, 'cable', 5);
         }

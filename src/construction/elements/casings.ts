@@ -1,6 +1,7 @@
 import { type OpeningStyle, openingsOf } from '../../design/openingLooks';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -112,7 +113,7 @@ const casings = {
         surround(piece, material, doorway, [0.24, 0.045]);
         lintel(piece, material, doorway, [0.32, 0.3, 0.09]);
         const { span, level, height, top } = doorway;
-        const middle = (span[0] + span[1]) / 2;
+        const middle = middleOfSpan(span);
         piece(
             material,
             [middle - 0.1, middle + 0.1],

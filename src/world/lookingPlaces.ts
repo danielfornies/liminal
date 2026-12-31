@@ -1,6 +1,7 @@
 import { lookedAtConfig } from '../design/lookedAt';
 import { worldConfig } from '../design/worldConfig';
-import { distanceBetween } from '../shared/geometry';
+import { compass, distanceBetween, lerp2, yawTo } from '../shared/geometry';
+import { clamp } from '../shared/math';
 import type { Sight } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 import type { Standing } from '../types/statue';
@@ -17,12 +18,6 @@ const { chunkSize } = worldConfig;
 /** Metres between the points of a line of sight, and how far behind a hung thing its wall may be. */
 const step = 0.25;
 const wallDepths = [0.05, 0.2, 0.4];
-const axes: readonly Vec2[] = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-];
 /**
  * How far round it tries, in radians: from about the way in for a thing that stands free, and from straight out of
  * the wall for one against it.
@@ -43,7 +38,7 @@ const isWallAt = (walls: readonly Collider[], [x, z]: Vec2): boolean =>
  */
 const facesOf = (walls: readonly Collider[], thing: Vec2, entrance: Vec2): { way: Vec2; wall?: Vec2 }[] => {
     const turned = (bearing: number, swing: number): Vec2 => [Math.sin(bearing + swing), Math.cos(bearing + swing)];
-    const out = axes.filter(
+    const out = compass.filter(
         (way) =>
             wallDepths.some((depth) => isWallAt(walls, along(thing, way, -depth))) &&
             !isWallAt(walls, along(thing, way, 0.9)),
@@ -53,7 +48,7 @@ const facesOf = (walls: readonly Collider[], thing: Vec2, entrance: Vec2): { way
             wallSwings.map((swing) => ({ way: turned(Math.atan2(wall[0], wall[1]), swing), wall })),
         );
 
-    const bearing = Math.atan2(entrance[0] - thing[0], entrance[1] - thing[1]);
+    const bearing = yawTo(thing, entrance);
     return freeSwings.map((swing) => ({ way: turned(bearing, swing) }));
 };
 
@@ -62,7 +57,7 @@ const facesOf = (walls: readonly Collider[], thing: Vec2, entrance: Vec2): { way
  * wall is as wide as the wall runs; one standing free, as wide as it looks from there.
  */
 export const shownPast = (from: Vec2, at: Vec2, { position: thing, radius }: Sight, wall?: Vec2): number => {
-    const bearing = Math.atan2(thing[0] - from[0], thing[1] - from[1]);
+    const bearing = yawTo(from, thing);
     const bearingOf = ([x, z]: Vec2) => {
         const turn = Math.atan2(x - from[0], z - from[1]) - bearing;
         return Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -85,7 +80,7 @@ const isClearBetween = ({ physics }: StatueWorld, from: Vec2, to: Vec2, feet: nu
     const length = distanceBetween(from, to);
     const points = Array.from({ length: Math.floor(length / step) }, (_, index): Vec2 => {
         const share = ((index + 1) * step) / length;
-        return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+        return lerp2(from, to, share);
     });
     return !physics.isAnyBlocked(points, feet + 1.2, 0.5);
 };
@@ -107,7 +102,7 @@ function* judge(
 
     // How far it faces from straight away from the way in.
     const [ex, ez] = [at[0] - entrance.at[0], at[1] - entrance.at[1]];
-    const turned = Math.acos(Math.max(-1, Math.min(1, -(ex * way[0] + ez * way[1]) / (Math.hypot(ex, ez) || 1))));
+    const turned = Math.acos(clamp(-(ex * way[0] + ez * way[1]) / (Math.hypot(ex, ez) || 1), -1, 1));
     const shown = shownPast(entrance.at, at, sight, wall);
     if (turned > lookedAtConfig.turned || shown < lookedAtConfig.shows.share) return undefined;
 

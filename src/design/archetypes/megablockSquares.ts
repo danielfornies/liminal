@@ -6,6 +6,7 @@ import { holoColors } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { plazaAt } from '../blockPlan';
 import type { Archetype } from './archetype';
@@ -43,7 +44,7 @@ const lightLip = (
     { at, height, color }: { at: number; height: number; color: MaterialKey },
 ): void => {
     const corner = point(at, at);
-    addGlow(context, color, { behavior: { kind: 'steady' } }, (slot) => {
+    addGlow(context, color, { behavior: steadyLight }, (slot) => {
         for (const end of [point(endU, at), point(at, endV)])
             context.mesh.tube(slot, [corner[0], height, corner[1]], [end[0], height, end[1]], 0.035, 4);
     });
@@ -121,7 +122,7 @@ const sunkSquare: Archetype = {
         context.addLight([x, 3.2 - steps.count * steps.fall, z], {
             color: 0x9fe4ff,
             candela: 70,
-            behavior: { kind: 'steady' },
+            behavior: steadyLight,
         });
 
         const walls = sides.flatMap((side) => wallElevations(context, side));
@@ -154,14 +155,14 @@ const haloSquare: Archetype = {
         const [middleX, middleZ] = point(size, size);
         // One quarter draws the whole ring, so that it has no joints, and each has the light it gives over itself.
         if (first)
-            addGlow(context, color, { behavior: { kind: 'steady' } }, (slot) =>
+            addGlow(context, color, { behavior: steadyLight }, (slot) =>
                 mesh.torus(slot, [middleX, height, middleZ], radius, thick),
             );
         const [lightX, lightZ] = at(0.5, radius);
         context.addLight([lightX, height - 0.6, lightZ], {
             color: glowColorOf(color),
             candela: 90,
-            behavior: { kind: 'steady' },
+            behavior: steadyLight,
         });
         for (const share of [0.17, 0.83]) {
             const [x, z] = at(share, radius);

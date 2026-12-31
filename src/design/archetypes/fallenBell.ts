@@ -1,10 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { deadTrees, layRow, plantYews } from './cemeteryKit';
-import { claimAcrossWays, layTrails } from './recipes';
+import { claimAcrossWays, layTrails, nearMiddle } from './recipes';
 
 /** The bell from its lip up: radius and height, as a founder draws it. */
 const profile: readonly Vec2[] = [
@@ -140,7 +140,7 @@ const fallenBell: Archetype = {
     weight: 1.5,
     build: (context) => {
         const { random, size, placement, mesh } = context;
-        const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const centre = nearMiddle(context, 1);
         const crack = random.range(0, Math.PI * 2);
         context.flatten(rectAround(centre, 4));
         const hub = polar(centre, crack, 4.9);

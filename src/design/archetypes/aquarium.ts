@@ -1,9 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLightCone } from '../../construction/elements/lightVolumes';
-import { polar } from '../../construction/elements/organic';
 import { addAnimal, animalExtent } from '../../construction/props/animals';
 import { addBench } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar, polarOffset } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -101,7 +101,7 @@ const glassDrum = (context: ChunkContext, centre: Vec2): void => {
         const lean = random.range(-0.3, 0.3);
         const wide = random.range(0.05, 0.1);
         const turn = random.range(0, Math.PI);
-        const [dx, dz] = [Math.cos(turn) * wide, Math.sin(turn) * wide];
+        const [dx, dz] = polarOffset(turn, wide);
         for (const facing of [1, -1])
             mesh.triangle(
                 'enamelGreen',

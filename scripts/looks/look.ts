@@ -16,6 +16,7 @@ import {
     listening,
     type Measure,
     measure,
+    optionOf,
     screenshot,
     startBrowser,
     type Tab,
@@ -153,15 +154,11 @@ const tableOf = (looks: Look[], draws: Drawing): string =>
 
 const main = async () => {
     const words = process.argv.slice(2);
-    const valueOf = (flag: string): string | undefined => {
-        const index = words.indexOf(flag);
-        return index >= 0 ? words[index + 1] : undefined;
-    };
-    const server = valueOf('--server') ?? 'http://localhost:5173';
-    const draws = valueOf('--draws') ?? 'webgpu';
+    const server = optionOf(words, '--server') ?? 'http://localhost:5173';
+    const draws = optionOf(words, '--draws') ?? 'webgpu';
     if (!isDrawing(draws)) throw new Error(`The game draws with ${Object.keys(canvases).join(' or ')}, not ${draws}`);
 
-    const names = valueOf('--only')?.split(',') ?? Object.keys(places);
+    const names = optionOf(words, '--only')?.split(',') ?? Object.keys(places);
     const unknown = names.filter((name) => !isPlace(name));
     if (unknown.length) throw new Error(`No such place: ${unknown.join(', ')}`);
 

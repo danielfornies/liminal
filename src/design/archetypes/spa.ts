@@ -2,20 +2,15 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { otherAxis } from '../../construction/edgeFrame';
 import { addPendant, fixtureLights } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
-import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool } from '../../construction/elements/pool';
-import {
-    addDome,
-    addDomeRibs,
-    addRoundRoom,
-    openCeilingOverCircle,
-    type RoundRoomGap,
-} from '../../construction/elements/rotunda';
+import { addDome, addDomeRibs, addRoundRoom, inGap, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addColumn, addFountain, addSkylight } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
 import { addBench, addLounger, addPoolsideTable, addSpaStool } from '../../construction/props/spaProps';
+import { compass, polar, yawAlong } from '../../shared/geometry';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { addVaultOnArcades, decorateWalls, furnishWalls, loungerRow, maybeDaylight } from './bathRecipes';
@@ -24,11 +19,11 @@ import {
     axisFrame,
     columnGrid,
     gridCenters,
+    nearMiddle,
     nudged,
     poolSite,
     preferredAxis,
     turnsToward,
-    yawToward,
 } from './recipes';
 import { spaPlaceArchetypes } from './spaPlaces';
 
@@ -84,7 +79,7 @@ const grandPool: Archetype = {
         if (random.chance(0.85)) loungerRow(context, frame, across + lounging, -1, [2.4, size - 2.4]);
         decorateWalls(context);
         furnishWalls(context);
-        context.setSpawn(frame.point(site.along[0] - 1.6, across), yawToward(frame.point(1, 0)));
+        context.setSpawn(frame.point(site.along[0] - 1.6, across), yawAlong(frame.point(1, 0)));
     },
 };
 
@@ -136,18 +131,13 @@ const fountainHall: Archetype = {
     takesStairs: false,
     weight: 2,
     build: (context) => {
-        const { size, random } = context;
-        const center: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
+        const { random } = context;
+        const center = nearMiddle(context, 0.5);
         const radius = random.range(2, 2.6);
         addFountain(context, center, radius);
         addSkylight(context, rectAround(center, radius + 0.8), { mullionSpacing: 1.1 });
         columnGrid(context, { spacing: 4, style: 'round', avoid: [rectAround(center, radius + 1)] });
-        for (const [dx, dz] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-        ]) {
+        for (const [dx, dz] of compass) {
             const position: Vec2 = [center[0] + dx * (radius + 1.8), center[1] + dz * (radius + 1.8)];
             if (!context.placement.claim(rectAround(position, 1, 1))) continue;
 
@@ -183,7 +173,7 @@ const addSconce = (context: ChunkContext, center: Vec2, radius: number, angle: n
     context.mesh.tube('metalDark', [bx, height - 0.15, bz], [gx, height - 0.15, gz], 0.02, 6);
     context.mesh.cylinder('metalDark', [gx, gz], 0.07, [height - 0.22, height - 0.12], { segments: 12 });
     context.mesh.sphere('globe', [gx, height, gz], 0.16, 16);
-    context.addLight([gx, height - 0.1, gz], { ...fixtureLights.pendant, candela: 6, behavior: { kind: 'steady' } });
+    context.addLight([gx, height - 0.1, gz], { ...fixtureLights.pendant, candela: 6, behavior: steadyLight });
 };
 
 /** A ring of columns under a round beam, standing in the walk between a round pool and the wall. */
@@ -198,13 +188,6 @@ const addTholos = (context: ChunkContext, center: Vec2, radius: number, count: n
     context.mesh.ring('marbleWhite', center, band[0], [top - 0.7, top], 'inward');
     context.mesh.ring('marbleWhite', center, band[1], [top - 0.7, top], 'outward');
     context.mesh.ring('coping', center, band[0] - 0.04, [top - 0.78, top - 0.7], 'inward');
-};
-
-/** Whether `angle` falls within `margin` of a round room's gap, however the angles wrap. */
-const inGap = (angle: number, gap: RoundRoomGap, margin: number): boolean => {
-    const middle = (gap.from + gap.to) / 2;
-    const offset = Math.atan2(Math.sin(angle - middle), Math.cos(angle - middle));
-    return Math.abs(offset) <= (gap.to - gap.from) / 2 + margin;
 };
 
 const domedRotunda: Archetype = {
@@ -234,7 +217,7 @@ const domedRotunda: Archetype = {
         context.addDaylight(rectAround(center, oculus), collarTop - 1);
         addRoundPool(context, center, random.range(2.6, 3.2), { depth: random.range(1.2, 1.6) });
         addTholos(context, center, 5.2, 8);
-        const clear = (angle: number, margin: number) => !gaps.some((gap) => inGap(angle, gap, margin));
+        const clear = (angle: number, margin: number) => !inGap(gaps, angle, margin);
         for (let i = 0; i < 8; i++) {
             const angle = ((i + 0.5) / 8) * Math.PI * 2;
             if (clear(angle, 0.15)) addSconce(context, center, inner, angle, 3.1);

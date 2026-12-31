@@ -1,4 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
+import { headingTo } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { rectCenter, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
@@ -81,7 +83,7 @@ const waysDown = (
     width: number,
 ): WayDown[] => {
     const { size } = context;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const offsets = Array.from({ length: 25 }, (_, index) => (index - 12) * 0.6);
     const frame = wallFrame(side);
     const straight = offsets.map((offset): WayDown => {
@@ -196,7 +198,7 @@ const plan = (context: ChunkContext, options: WallGalleryOptions, width: number)
     const openings = raisedOpenings(context).flatMap((opening): RaisedOpening[] => {
         if (options.skip(opening)) return [];
 
-        const isOpen = context.info.edges[opening.side].shape.kind === 'open';
+        const isOpen = context.edgeKind(opening.side) === 'open';
         return [isOpen ? { ...opening, span: middleOfOpen } : opening];
     });
     const passableDoorways = openings.map(({ side }) => side);
@@ -271,7 +273,7 @@ const buildLink = (
         const way = end > start ? 1 : -1;
         const run = count * tread;
         const [a, b] = [frame.point(start, width / 2), frame.point(end, width / 2)];
-        const heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const heading = headingTo(a, b);
         const roomOnRight = Math.cos(heading + Math.PI / 2 - frame.heading) > 0;
         if (count)
             addFlight(context, {

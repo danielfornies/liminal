@@ -1,11 +1,12 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, distanceBetween, headingTo, lerp2, polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addEdgeGuard, addSlab, type GuardOptions, orientedRect, polar } from './organic';
+import { addEdgeGuard, addSlab, type GuardOptions, orientedRect } from './organic';
 import { addSpiralGuard, addWallHandrail } from './spiralGuards';
 import type { FormFrame, StepPlace } from './stairFormKit';
 import { isSignatureForm, type SignatureForm, signatureForms } from './stairForms';
@@ -98,7 +99,7 @@ const clipHeights = (polygon: readonly Vec2[], low: number, high: number): Vec2[
             const out: Vec2[] = keep(point[1]) ? [point] : [];
             if (keep(point[1]) !== keep(next[1])) {
                 const t = (bound - point[1]) / (next[1] - point[1]);
-                out.push([point[0] + (next[0] - point[0]) * t, bound]);
+                out.push([lerp(point[0], next[0], t), bound]);
             }
             return out;
         });
@@ -625,9 +626,7 @@ const wedge = (center: Vec2, [inner, outer]: Vec2, [a0, a1]: Vec2): Vec2[] => {
 /** Points spaced evenly along the open path `path`, `count` + 1 of them from its start to its end, with
  * the path's own corners between them: each run of points from one spaced point to the next. */
 const splitPath = (path: readonly Vec2[], count: number): Vec2[][] => {
-    const lengths = path
-        .slice(1)
-        .map((point, index) => Math.hypot(point[0] - path[index][0], point[1] - path[index][1]));
+    const lengths = path.slice(1).map((point, index) => distanceBetween(path[index], point));
     const total = lengths.reduce((sum, length) => sum + length, 0);
     const pointAt = (distance: number): { point: Vec2; segment: number } => {
         let left = distance;
@@ -635,7 +634,7 @@ const splitPath = (path: readonly Vec2[], count: number): Vec2[][] => {
             if (left <= lengths[segment] + 1e-9 || segment === lengths.length - 1) {
                 const t = lengths[segment] > 0 ? Math.min(1, left / lengths[segment]) : 0;
                 const [a, b] = [path[segment], path[segment + 1]];
-                return { point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], segment };
+                return { point: lerp2(a, b, t), segment };
             }
             left -= lengths[segment];
         }
@@ -674,8 +673,8 @@ const addWinderNosing = (
     { ray, other, top }: { ray: Vec2; other: Vec2; top: number },
 ): void => {
     const { pivot } = options;
-    const length = Math.hypot(ray[0] - pivot[0], ray[1] - pivot[1]);
-    const direction = Math.atan2(ray[1] - pivot[1], ray[0] - pivot[0]);
+    const length = distanceBetween(pivot, ray);
+    const direction = headingTo(pivot, ray);
     const normal = direction + Math.PI / 2;
     const facing = Math.sign(Math.cos(normal) * (other[0] - pivot[0]) + Math.sin(normal) * (other[1] - pivot[1]));
     const from = options.newel.radius + 0.02;
@@ -693,14 +692,10 @@ const addWinderGuard = (
     top: number,
     guard: GuardOptions,
 ): void => {
-    const lengths = edge.slice(1).map((point, i) => Math.hypot(point[0] - edge[i][0], point[1] - edge[i][1]));
+    const lengths = edge.slice(1).map((point, i) => distanceBetween(edge[i], point));
     const total = lengths.reduce((sum, length) => sum + length, 0) || 1;
     const inset = (point: Vec2): Vec2 =>
-        polar(
-            point,
-            Math.atan2(pivot[1] - point[1], pivot[0] - point[0]),
-            Math.min(0.04, Math.hypot(point[0] - pivot[0], point[1] - pivot[1])),
-        );
+        polar(point, headingTo(point, pivot), Math.min(0.04, distanceBetween(pivot, point)));
     let walked = 0;
     for (let i = 0; i < lengths.length; i++) {
         const heights: Vec2 = [top + (rise * walked) / total, top + (rise * (walked + lengths[i])) / total];
@@ -1045,10 +1040,7 @@ const roundedLanding = (turn: SwitchbackTurn): Vec2[] => {
         ...arc([reach - radius, across - radius], 0),
         turnPoint(turn, 0, across),
     ];
-    return points.filter(
-        (point, index) =>
-            index === 0 || Math.hypot(point[0] - points[index - 1][0], point[1] - points[index - 1][1]) > 0.01,
-    );
+    return points.filter((point, index) => index === 0 || distanceBetween(points[index - 1], point) > 0.01);
 };
 
 /**

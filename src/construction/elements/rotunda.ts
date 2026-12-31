@@ -1,4 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan, turnTo } from '../../shared/math';
+import { unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -26,6 +29,10 @@ export type RoundRoomOptions = {
 /** A gap in a round room's wall: the angles it spans and how high it reaches. */
 export type RoundRoomGap = { side: Side; from: number; to: number; height: number };
 
+/** Whether `angle` falls within `margin` radians of one of a round room's `gaps`, however the angles wrap. */
+export const inGap = (gaps: readonly RoundRoomGap[], angle: number, margin: number): boolean =>
+    gaps.some(({ from, to }) => Math.abs(turnTo(middleOfSpan([from, to]), angle)) <= (to - from) / 2 + margin);
+
 /** How far outside the polygon of `sides` faces and `apothem`, set squarely to the axes about `centre`, `point` lies. */
 const outsidePolygon = (point: Vec2, centre: Vec2, sides: number, apothem: number): number => {
     let farthest = Number.NEGATIVE_INFINITY;
@@ -45,7 +52,7 @@ const wallPoint = (centre: Vec2, options: RoundRoomOptions, angle: number): Vec2
         const face = Math.round(angle / step) * step;
         radius = (options.radius * Math.cos(step / 2)) / Math.cos(angle - face);
     }
-    return [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius];
+    return polar(centre, angle, radius);
 };
 
 /** The angle of the point on the wall reached by walking in from `side` at `along`. */
@@ -221,7 +228,7 @@ export const addDome = (
     const pictured = (ring: number, step: number): Vec2 => {
         const reach = 0.5 * (1 - ((ring / rings) * top) / (Math.PI / 2));
         const theta = (step / around) * Math.PI * 2;
-        return [0.5 + Math.cos(theta) * reach, 0.5 + Math.sin(theta) * reach];
+        return polar([0.5, 0.5], theta, reach);
     };
     for (let ring = 0; ring < rings; ring++) {
         for (let step = 0; step < around; step++) {
@@ -237,11 +244,10 @@ export const addDome = (
                 -(my - spring) / rise ** 2,
                 -(mz - center[1]) / radius ** 2,
             ];
-            const length = Math.hypot(...inward) || 1;
             context.mesh.quad(
                 material,
                 corners,
-                [inward[0] / length, inward[1] / length, inward[2] / length],
+                unit(inward),
                 options.isPicture
                     ? [
                           pictured(ring, step),

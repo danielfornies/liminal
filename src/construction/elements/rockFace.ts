@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
+import { minus, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { valueNoise } from '../sculpt/sdf';
@@ -33,15 +34,12 @@ export const layRock = (
         const [a, b, c] = [corner(positions, 0), corner(positions, 3), corner(positions, 6)];
         if ([a, b, c].every(isHidden)) continue;
 
-        const [e, f] = [
-            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
-        ];
+        const [e, f] = [minus(b, a), minus(c, a)];
         const cross: Vec3 = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
         const length = Math.hypot(...cross);
         if (length < 1e-6) continue;
 
-        const flat: Vec3 = [cross[0] / length, cross[1] / length, cross[2] / length];
+        const flat = unit(cross);
         const shaded = [0, 3, 6].map((at): Vec3 => {
             const own = corner(normals, at);
             const mixed: Vec3 = [
@@ -50,7 +48,7 @@ export const layRock = (
                 lerp(own[2], flat[2], facet),
             ];
             const long = Math.hypot(...mixed);
-            return long < 0.2 ? flat : [mixed[0] / long, mixed[1] / long, mixed[2] / long];
+            return long < 0.2 ? flat : unit(mixed);
         });
         const patch = valueNoise((a[0] + ox) * 0.7, a[1] * 0.7, (a[2] + oz) * 0.7) * 0.18;
         const grown = flat[1] > 0.68 + patch;

@@ -10,7 +10,7 @@ import { worldConfig } from './worldConfig';
  * goes and the deeper it goes into each stretch of places. Each new stretch begins plausible again, though
  * less so the later it comes. Over that, a slow noise lets whole wings stay ordinary or fray together.
  */
-export const strangenessConfig = {
+const strangenessConfig = {
     /** Metres across a wing of strangeness: whole stretches this size stay plausible, or fray, together. */
     wingMeters: 72,
     /** How much of the rise comes from the whole walk, and how much from the way into a stretch. */

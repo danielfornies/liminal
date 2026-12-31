@@ -21,7 +21,7 @@ import { smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { inwardOf, type Side, sides, turnsFromWall } from '../../types/world';
 import { bankOverLock } from '../seaLock';
 import type { Archetype } from './archetype';
 import { againstWall } from './bathRecipes';
@@ -111,13 +111,8 @@ const seaHatch: Archetype = {
     },
 };
 
-/** Quarter turns that face the dry door of a lock towards a side of the room. */
-const dryDoorTo = { n: 0, w: 1, s: 2, e: 3 } as const satisfies Record<Side, QuarterTurns>;
-
 /** The side of the chunk a lock's dry door faces, by its quarter turns. */
 const frontOf = ['n', 'w', 's', 'e'] as const satisfies readonly Side[];
-
-const inward = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] } as const satisfies Record<Side, Readonly<Vec2>>;
 
 /**
  * The way down from a lock's dry door: how far the lock lies over the floor of the room, the landing before its door, and the
@@ -224,19 +219,19 @@ const buildLockRoom = (context: ChunkContext, cast?: MaterialKey): void => {
     context.raiseCeiling(roomHeight);
     const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
     const [faces = 's'] = open;
-    const [x, z] = inward[faces];
+    const [x, z] = inwardOf[faces];
     // With one way out the rock closes the whole of the far side. Where there are more, they lead round it.
     const isEnd = open.length <= 1;
     const deep = size / 2 - (isEnd ? 2.75 : 3.6);
     const position: Vec2 = [size / 2 + x * deep, size / 2 + z * deep];
-    const turns = dryDoorTo[faces];
+    const turns = turnsFromWall[faces];
     const from: FromLock = (across, ahead) => [
         position[0] - x * ahead - z * across,
         position[1] - z * ahead + x * across,
     ];
     const wide = isEnd ? size / 2 : 2.7;
     addRock(context, { position, turns }, from, { across: [-wide, wide], back: isEnd ? 2.75 : 2.5, cast });
-    addWayDown(context, from, inward[faces]);
+    addWayDown(context, from, inwardOf[faces]);
     placement.reserve(rectAround(from(0, 11), 1.3));
     addSeaLock(context, { position, turns, elevation: wayDown.climbs }, 'land');
 

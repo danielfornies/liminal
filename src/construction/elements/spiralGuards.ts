@@ -1,7 +1,9 @@
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { type GuardOptions, guardFor, guardHeightOf, isMassive, polar } from './organic';
+import { type GuardOptions, guardFor, guardHeightOf, isMassive } from './organic';
 
 /**
  * What runs along a spiral stair: guards and handrails drawn as one curve the whole way round, rather than
@@ -22,7 +24,7 @@ const piecesOf = ({ sweep }: Helix): number => Math.max(2, Math.ceil(Math.abs(sw
 /** The point `share` of the way along a helix, `lift` above it and `out` further from its middle. */
 const alongHelix = (helix: Helix, share: number, lift: number, out = 0): Vec3 => {
     const [x, z] = polar(helix.center, helix.startAngle + helix.sweep * share, helix.radius + out);
-    return [x, helix.from + (helix.to - helix.from) * share + lift, z];
+    return [x, lerp(helix.from, helix.to, share) + lift, z];
 };
 
 /** A round bar bent along a helix, `lift` above it, its ends rounded off. */

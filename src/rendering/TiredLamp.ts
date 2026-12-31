@@ -2,6 +2,7 @@ import { fixtureLights } from '../construction/elements/lighting';
 import { statueConfig } from '../design/dreamerStatue';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { smoothFraction } from '../shared/math';
+import { distance3 } from '../shared/vectors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
 import type { LightFixture, Seat } from '../types/world';
@@ -36,13 +37,11 @@ export const lampOver = (
                 lamp.color !== fixtureLights.window.color &&
                 distance <= lampWithin &&
                 lamp.position[1] - hips[1] >= overSeat &&
-                lamps.every((other) => other === lamp || distanceOf(other.position, lamp.position) > lampApart) &&
+                lamps.every((other) => other === lamp || distance3(other.position, lamp.position) > lampApart) &&
                 inSight([lamp.position[0], lamp.position[2]]),
         )
         .sort((a, b) => a.cost - b.cost)[0]?.lamp;
 };
-
-const distanceOf = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /**
  * One lamp near the statue's bench, dim for as long as the place beside it is empty. It goes dim out of sight and
@@ -85,7 +84,7 @@ export class TiredLamp {
     /** How much light a lamp at `position` gives, from 0 to 1: less only for the one gone dim. */
     levelAt([x, y, z]: Vec3): number {
         const { lamp } = this;
-        const isIt = lamp && distanceOf(lamp.position, [x, y, z]) < lampApart / 2;
+        const isIt = lamp && distance3(lamp.position, [x, y, z]) < lampApart / 2;
         return isIt ? this.shared.u_tiredLamp.value.w : 1;
     }
 

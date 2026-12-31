@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { edgeSpan, openSpanOf } from '../../construction/edgeFrame';
 import {
     addBunting,
     addEaselBoard,
@@ -40,9 +40,9 @@ import {
     addWallClock,
 } from '../../construction/props/schoolProps';
 import { addPlant } from '../../construction/props/spaProps';
-import { rectOf } from '../../shared/rect';
+import { rectBetween, rectCenter, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
-import { oppositeSide, type Side } from '../../types/world';
+import { oppositeSide, outwardOf, type Side } from '../../types/world';
 import { claimAgainstRoomWall, turnsToward } from './recipes';
 import { roomWallFace } from './schoolKit';
 import type { SchoolRoom } from './schoolPlan';
@@ -62,8 +62,6 @@ const eras = [
 
 /** The school of this chunk's wing: its finish decides whether it is a 1970s secondary, an infants', an old grammar school, a university or a modern primary. */
 export const schoolEraOf = (context: ChunkContext): SchoolEra => eras[context.info.record.finish ?? 0] ?? 'secondary';
-
-const towards: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
 
 /**
  * A classroom seen from its front wall, the one with the board: `at(back, lateral)` is the floor point `back`
@@ -87,12 +85,12 @@ export type RoomFrame = {
 const wallAllowance = 0.1;
 
 export const frameOfRoom = (room: Rect, front: Side): RoomFrame => {
-    const forward = towards[front];
+    const forward = outwardOf[front];
     const across: Vec2 = [forward[1], -forward[0]];
     const lengthways = forward[0] !== 0;
     const depth = (lengthways ? room.x1 - room.x0 : room.z1 - room.z0) - wallAllowance * 2;
     const width = (lengthways ? room.z1 - room.z0 : room.x1 - room.x0) - wallAllowance * 2;
-    const centre: Vec2 = [(room.x0 + room.x1) / 2, (room.z0 + room.z1) / 2];
+    const centre = rectCenter(room);
     const at = (back: number, lateral: number): Vec2 => [
         centre[0] + forward[0] * (depth / 2 - back) + across[0] * lateral,
         centre[1] + forward[1] * (depth / 2 - back) + across[1] * lateral,
@@ -108,7 +106,7 @@ export const frameOfRoom = (room: Rect, front: Side): RoomFrame => {
         towardsBack: turnsToward([-forward[0], -forward[1]]),
         block: (back, lateral, half, ahead, behind) => {
             const [a, b] = [at(back - ahead, lateral - half), at(back + behind, lateral + half)];
-            return rectOf(a[0], a[1], b[0], b[1]);
+            return rectBetween(a, b);
         },
     };
 };
@@ -122,7 +120,7 @@ const openOnEdge = (context: ChunkContext, room: Rect, side: Side): boolean => {
     ];
     if (!span || !onEdge) return false;
 
-    const [from, to] = side === 'n' || side === 's' ? [room.x0, room.x1] : [room.z0, room.z1];
+    const [from, to] = edgeSpan(room, side);
     return span[0] < to && span[1] > from;
 };
 
@@ -183,8 +181,8 @@ const deskRows = (context: ChunkContext, frame: RoomFrame, options: GridOptions)
     return placed;
 };
 
-/** A teacher's own desk and chair against the front wall, `offset` along it. */
-const teacherDesk = (context: ChunkContext, frame: RoomFrame, offset: number): void => {
+/** A teacher's own desk and chair against the front wall, `offset` along it, the chair turned up to `swing` from the desk. */
+const teacherDesk = (context: ChunkContext, frame: RoomFrame, offset: number, swing = 0.4): void => {
     const desk = claimAgainstRoomWall(context, frame.rect, frame.front, [1.4, 0.7], 1.0, offset);
     if (!desk) return;
 
@@ -195,7 +193,7 @@ const teacherDesk = (context: ChunkContext, frame: RoomFrame, offset: number): v
         {
             position: [desk.position[0] - dx * 0.75, desk.position[1] - dz * 0.75],
             turns: frame.towardsFront,
-            pose: { yaw: context.random.range(-0.4, 0.4) },
+            pose: { yaw: context.random.range(-swing, swing) },
         },
         'task',
     );
@@ -439,20 +437,7 @@ const modernClassroom = (context: ChunkContext, room: SchoolRoom, frame: RoomFra
     );
     addFrieze(context, { ...roomWallFace(context, room.rect, frame.front, 0), elevation: 0.2 }, frame.width - 1.0);
     const teacherSide = random.chance(0.5) ? 1 : -1;
-    const desk = claimAgainstRoomWall(context, room.rect, frame.front, [1.4, 0.7], 1.0, teacherSide * (half - 0.9));
-    if (desk) {
-        addDesk(context, desk, 1.3, 0.7, { screen: true });
-        const [dx, dz] = frame.forward;
-        addOfficeChair(
-            context,
-            {
-                position: [desk.position[0] - dx * 0.75, desk.position[1] - dz * 0.75],
-                turns: frame.towardsFront,
-                pose: { yaw: random.range(-0.5, 0.5) },
-            },
-            'task',
-        );
-    }
+    teacherDesk(context, frame, teacherSide * (half - 0.9), 0.5);
     const sink = claimAgainstRoomWall(context, room.rect, frame.front, [1.2, 0.5], 0, -teacherSide * (half - 0.8));
     if (sink) addInfantsSink(context, sink);
     const reading = random.chance(0.5) ? (1 as const) : -1;

@@ -13,7 +13,7 @@ const climbs = ({ edges }: ChunkInfo): boolean =>
     sides.some((side) => edges[side].shape.kind !== 'wall' && edges[side].level > 0.05);
 
 /** Whether every opening of a built room can be reached from every other on foot. */
-export const isJoinedUp = (context: ChunkContext): boolean => {
+const isJoinedUp = (context: ChunkContext): boolean => {
     const graph = buildWalkGraph(context);
     const [first, ...others] = openingCells(context, graph);
     if (!first) return true;

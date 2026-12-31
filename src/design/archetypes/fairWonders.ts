@@ -5,9 +5,14 @@
  */
 
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addCanvasRoof, addCanvasWall, addCoasterTrack, canvases } from '../../construction/elements/fairStructures';
+import {
+    addCanvasRoof,
+    addCanvasWall,
+    addCoasterTrack,
+    type Canvas,
+    canvases,
+} from '../../construction/elements/fairStructures';
 import { addLightCone } from '../../construction/elements/lightVolumes';
-import { polar } from '../../construction/elements/organic';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import {
     addCarousel,
@@ -15,13 +20,15 @@ import {
     addFestoon,
     addGlyphSign,
     type FairLights,
-    type FairStripe,
 } from '../../construction/props/fairProps';
 import { drawPressedFace } from '../../construction/props/screamingHead';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { hashUnit } from '../../shared/random';
 import { rectAround, rectOf } from '../../shared/rect';
+import { lerp3, raised } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import type { ZoneId } from '../../types/world';
 import { spiralOf, stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
@@ -36,9 +43,7 @@ import {
     lightsOf,
 } from './fair';
 import { layPark, plantPark } from './fairPark';
-import { axisFrame, preferredAxis } from './recipes';
-
-const lifted = ([x, z]: Vec2, y: number): Vec3 => [x, y, z];
+import { axisFrame, nearMiddle, preferredAxis } from './recipes';
 
 /**
  * A great wheel raised on its frames so far overhead that the midway runs on beneath it: its gondolas hang
@@ -78,7 +83,7 @@ export const greatWheel = (style: FairStyle): Archetype => ({
 const climb = { inner: 1.05, outer: 2.85, deck: 5.2, sweep: 4.8, deckArc: 2.5 } as const;
 
 /** The deck round the top of the climbable helter-skelter, from `from` radians, with its rail. */
-const skelterDeck = (context: ChunkContext, centre: Vec2, from: number, [paint, trim]: FairStripe): void => {
+const skelterDeck = (context: ChunkContext, centre: Vec2, from: number, [paint, trim]: Canvas): void => {
     const { mesh } = context;
     const { inner, outer, deck, deckArc } = climb;
     const pieces = 7;
@@ -95,10 +100,10 @@ const skelterDeck = (context: ChunkContext, centre: Vec2, from: number, [paint, 
         context.addPolygonCollider(outline, { bottom: deck - 0.24, top: deck - 0.02 });
     }
     const rail = (a: Vec2, b: Vec2) => {
-        mesh.tube(paint, lifted(a, deck + 1.05), lifted(b, deck + 1.05), 0.045, 5);
-        mesh.tube(trim, lifted(a, deck + 0.55), lifted(b, deck + 0.55), 0.025, 4);
-        mesh.tube(paint, lifted(a, deck), lifted(a, deck + 1.05), 0.035, 4);
-        mesh.tube(paint, lifted(b, deck), lifted(b, deck + 1.05), 0.035, 4);
+        mesh.tube(paint, raised(a, deck + 1.05), raised(b, deck + 1.05), 0.045, 5);
+        mesh.tube(trim, raised(a, deck + 0.55), raised(b, deck + 0.55), 0.025, 4);
+        mesh.tube(paint, raised(a, deck), raised(a, deck + 1.05), 0.035, 4);
+        mesh.tube(paint, raised(b, deck), raised(b, deck + 1.05), 0.035, 4);
         context.addSegmentCollider(a, b, 0.06, { bottom: deck, top: deck + 1.05 });
     };
     for (let piece = 0; piece < pieces; piece++) {
@@ -115,7 +120,7 @@ const skelterSlide = (context: ChunkContext, centre: Vec2, from: number, paint: 
     const radius = climb.outer + 0.35;
     const [sweep, steps] = [4.5, 36];
     const at = (step: number, reach: number, rise: number): Vec3 =>
-        lifted(
+        raised(
             polar(centre, from + (sweep * step) / steps, reach),
             climb.deck - ((climb.deck - 0.25) * step) / steps + rise,
         );
@@ -132,7 +137,7 @@ const skelterSlide = (context: ChunkContext, centre: Vec2, from: number, paint: 
             mesh.tube(
                 'metalDark',
                 [x, y, z],
-                lifted(polar(centre, from + (sweep * step) / steps, climb.inner), y - 0.6),
+                raised(polar(centre, from + (sweep * step) / steps, climb.inner), y - 0.6),
                 0.035,
                 4,
             );
@@ -152,8 +157,8 @@ export const helterClimb = (style: FairStyle): Archetype => ({
     standsTall: true,
     takesStairs: false,
     build: (context) => {
-        const { size, random, mesh } = context;
-        const centre: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+        const { random, mesh } = context;
+        const centre = nearMiddle(context, 0.6);
         const { inner, outer, deck, sweep } = climb;
         context.flatten(rectAround(centre, outer + 1.4));
         context.placement.reserve(rectAround(centre, outer + 0.8));
@@ -186,7 +191,7 @@ export const helterClimb = (style: FairStyle): Archetype => ({
         const crown = deck + 3.75;
         mesh.cylinder('fairSoot', centre, 0.6, [crown, crown + 0.55], { segments: 10 });
         mesh.cylinder(paint, centre, 0.95, [crown + 0.55, crown + 1.5], { topRadius: 0.05, segments: 12 });
-        mesh.tube('gold', lifted(centre, crown + 1.5), lifted(centre, crown + 2.4), 0.03, 4);
+        mesh.tube('gold', raised(centre, crown + 1.5), raised(centre, crown + 2.4), 0.03, 4);
         const lights = lightsOf(context, style, 0.5);
         const park = layPark(context, polar(centre, start, outer + 1.3));
         for (let pole = 0; pole < 4; pole++) {
@@ -196,7 +201,7 @@ export const helterClimb = (style: FairStyle): Archetype => ({
                 3.4,
                 trim,
             );
-            if (tie) addFestoon(context, lifted(centre, crown + 0.5), tie, random.range(0.9, 1.6), lights);
+            if (tie) addFestoon(context, raised(centre, crown + 0.5), tie, random.range(0.9, 1.6), lights);
         }
         boothFacing(context, style, polar(centre, start - 0.7, outer + 2.2), centre);
         plantPark(context, park);
@@ -268,14 +273,7 @@ export const coasterYard = (style: FairStyle): Archetype => ({
             const swoop = 7.2 + 3.4 * Math.sin(t * Math.PI * 3 + 0.4) - 1.2 * t;
             return [x, context.groundHeight([x, z]) + Math.max(3, swoop), z];
         });
-        const join = (from: Vec3, to: Vec3): Vec3[] =>
-            [0.25, 0.5, 0.75].map(
-                (t): Vec3 => [
-                    from[0] + (to[0] - from[0]) * t,
-                    from[1] + (to[1] - from[1]) * t,
-                    from[2] + (to[2] - from[2]) * t,
-                ],
-            );
+        const join = (from: Vec3, to: Vec3): Vec3[] => [0.25, 0.5, 0.75].map((t): Vec3 => lerp3(from, to, t));
         const path = [west, ...join(west, coil[0]), ...coil, ...join(coil[steps], east), east];
         const lines = railway(context);
         addCoasterTrack(context, { path, ...lines, bent: 3 });
@@ -325,19 +323,19 @@ const trapezePoles = (context: ChunkContext, centre: Vec2, radius: number, peak:
     const { mesh } = context;
     for (const sign of [-1, 1]) {
         const pole: Vec2 = [centre[0] + sign * 3, centre[1]];
-        mesh.tube('oakBeam', lifted(pole, 0), lifted(pole, peak - 1.4), 0.12, 6);
+        mesh.tube('oakBeam', raised(pole, 0), raised(pole, peak - 1.4), 0.12, 6);
         context.addCircleCollider(pole, 0.14);
         for (const angle of [sign > 0 ? 0.8 : 2.3, sign > 0 ? -0.8 : -2.3])
-            addFestoon(context, lifted(pole, 5.4), lifted(polar(centre, angle, radius - 0.3), 3.1), 0.5, lights);
+            addFestoon(context, raised(pole, 5.4), raised(polar(centre, angle, radius - 0.3), 3.1), 0.5, lights);
         // The trapeze's ropes and bar.
         const hang: Vec2 = [centre[0] + sign * 0.55, centre[1]];
-        mesh.tube('rubber', lifted(hang, peak - 0.9), lifted(hang, 4.6), 0.012, 3);
+        mesh.tube('rubber', raised(hang, peak - 0.9), raised(hang, 4.6), 0.012, 3);
     }
     mesh.tube('chrome', [centre[0] - 0.65, 4.6, centre[1]], [centre[0] + 0.65, 4.6, centre[1]], 0.03, 5);
 };
 
 /** The ring: its sawdust, its curb to step over and a drum left in the middle of it. */
-const sawdustRing = (context: ChunkContext, centre: Vec2, [paint, trim]: FairStripe): void => {
+const sawdustRing = (context: ChunkContext, centre: Vec2, [paint, trim]: Canvas): void => {
     const { mesh, random } = context;
     mesh.disc('cardboard', centre, [0, 2.7], 0.012);
     for (const [index, [x, z]] of ringOf(centre, 2.8, 20).entries()) {
@@ -396,7 +394,7 @@ export const bigTop = (style: FairStyle): Archetype => ({
                 topRadius: 0.25,
                 candela: 16,
             });
-        else context.addLight([centre[0], 4, centre[1]], { color: 0xffc890, candela: 9, behavior: { kind: 'steady' } });
+        else context.addLight([centre[0], 4, centre[1]], { color: 0xffc890, candela: 9, behavior: steadyLight });
         boothAtCorner(context, style, centre);
     },
 });
@@ -463,9 +461,9 @@ const mazeWall = (context: ChunkContext, from: Vec2, to: Vec2): void => {
         ? [Math.abs(to[0] - from[0]), height - 0.3, 0.06]
         : [0.06, height - 0.3, Math.abs(to[1] - from[1])];
     mesh.orientedBox(panel, [(from[0] + to[0]) / 2, (height - 0.3) / 2 + 0.12, (from[1] + to[1]) / 2], size, [0, 0, 0]);
-    mesh.tube('gold', lifted(from, height - 0.14), lifted(to, height - 0.14), 0.045, 5);
-    mesh.tube('fairSoot', lifted(from, 0.06), lifted(to, 0.06), 0.06, 4);
-    mesh.tube('gold', lifted(from, 0), lifted(from, height), 0.05, 5);
+    mesh.tube('gold', raised(from, height - 0.14), raised(to, height - 0.14), 0.045, 5);
+    mesh.tube('fairSoot', raised(from, 0.06), raised(to, 0.06), 0.06, 4);
+    mesh.tube('gold', raised(from, 0), raised(from, height), 0.05, 5);
     context.addSegmentCollider(from, to, 0.07);
 };
 
@@ -521,15 +519,15 @@ export const mirrorMaze = (style: FairStyle): Archetype => ({
                 [from, size - from],
             ],
         ] satisfies [Vec2, Vec2][]) {
-            addFestoon(context, lifted(a, 3.4), [centre[0], 5, centre[1]], 0.3, lights);
-            addFestoon(context, [centre[0], 5, centre[1]], lifted(b, 3.4), 0.3, lights);
-            for (const end of [a, b]) context.mesh.tube(stripe[0], lifted(end, 0), lifted(end, 3.4), 0.06, 5);
+            addFestoon(context, raised(a, 3.4), [centre[0], 5, centre[1]], 0.3, lights);
+            addFestoon(context, [centre[0], 5, centre[1]], raised(b, 3.4), 0.3, lights);
+            for (const end of [a, b]) context.mesh.tube(stripe[0], raised(end, 0), raised(end, 3.4), 0.06, 5);
         }
         for (let each = 0; each < 3; each++)
             context.addLight([at(random.integer(1, cells - 1)), 2.9, at(random.integer(1, cells - 1))], {
                 color: random.pick([0xffb0d0, 0xa8d8ff, 0xffd8a0]),
                 candela: 4,
-                behavior: { kind: 'steady' },
+                behavior: steadyLight,
             });
     },
 });
@@ -677,7 +675,7 @@ export const darkRide = (style: FairStyle): Archetype => ({
         ] as const;
         for (const [x, z, color] of lamps) {
             mesh.sphere('fairSoot', [x, 0.18, z], 0.12, 6);
-            context.addLight([x, 1.1, z], { color, candela: 4, behavior: { kind: 'flicker' } });
+            context.addLight([x, 1.1, z], { color, candela: 4, behavior: flickeringLight });
         }
         addGlyphSign(
             context,

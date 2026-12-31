@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeAxis, edgeLength } from '../../construction/edgeFrame';
 import { letDaylightIn } from '../../construction/elements/backlit';
 import { addNeonTube } from '../../construction/elements/fittings';
 import { addGlow, addTubeLight } from '../../construction/elements/lighting';
@@ -30,9 +31,10 @@ import { addBoxStack } from '../../construction/props/officeProps';
 import { addChangingCabin, addLockerBank, addWashstand } from '../../construction/props/serviceProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround, rectOf, rectSpan } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import { flickeringLight } from '../../types/lights';
 import { oppositeSide, type Side } from '../../types/world';
 import { wingRandom } from '../moods';
 import { keyboardSteps } from './arcadeSteps';
@@ -62,7 +64,7 @@ const neonOf = ({ info }: ChunkContext): MaterialKey => wingRandom(info, 'arcade
 const switchedOff = ({ info }: ChunkContext): boolean => wingRandom(info, 'arcadeSwitchedOff').chance(0.3);
 
 const neonBehavior = (context: ChunkContext): LightBehavior =>
-    context.random.chance(0.85) ? { kind: 'buzz' } : { kind: 'flicker' };
+    context.random.chance(0.85) ? { kind: 'buzz' } : flickeringLight;
 
 /** A straight neon tube just under the ceiling, down the frame's axis at `across`. */
 export const ceilingNeon = (
@@ -286,7 +288,7 @@ const neonPassage: Archetype = {
         ceilingNeon(context, frame, corridor[0] + 0.5, neonOf(context));
         if (random.chance(0.6)) ceilingNeon(context, frame, corridor[1] - 0.5, neonOf(context));
         for (const room of rooms) {
-            const along: Vec2 = frame.axis === 'x' ? [room.rect.x0, room.rect.x1] : [room.rect.z0, room.rect.z1];
+            const along = rectSpan(room.rect, frame.axis);
             const acrossRange: Vec2 = frame.axis === 'x' ? [room.rect.z0, room.rect.z1] : [room.rect.x0, room.rect.x1];
             const facesHigher = acrossRange[1] <= corridor[0] + 0.01;
             const wall = facesHigher ? corridor[0] + 0.09 : corridor[1] - 0.09;
@@ -380,8 +382,7 @@ const serviceCounter = (
 const prizeCounter = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const back = backWallOf(room);
-    const width =
-        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const width = edgeLength(room.interior, back);
     const shelf = claimAgainstRoomWall(context, room.rect, back, [Math.min(3, width - 0.6), 0.6], 0.3);
     if (shelf) addShelving(context, shelf, Math.min(3, width - 0.6), 2.2);
     const length = width - 2.6;
@@ -753,7 +754,7 @@ const foodCourt: Archetype = {
 
 /** A neon tube run along the wall at `side`, near the ceiling, in one colour. */
 const neonStrip = (context: ChunkContext, side: Side): void => {
-    const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
+    const frame = axisFrame(edgeAxis(side));
     const across = side === 'n' || side === 'w' ? 0.4 : context.size - 0.4;
     ceilingNeon(context, frame, across, neonOf(context), [1.5, context.size - 1.5]);
 };

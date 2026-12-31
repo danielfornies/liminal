@@ -15,6 +15,7 @@ import type { Storage3DTexture, WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { joined } from '../../shared/arrays';
 import { clamp, smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates, Collider } from '../../types/world';
@@ -61,7 +62,7 @@ type Job = { chunk: LoadedChunk; neighbors: Neighborhood; steps: Generator<undef
  * the same slots as the field, `cellsPerMetre` texels a metre, each blocked where a wall comes within
  * `radius` of its centre (see `castsLightShadow`).
  */
-export const occlusionConfig = { cellsPerMetre: 4, radius: 0.15 } as const;
+const occlusionConfig = { cellsPerMetre: 4, radius: 0.15 } as const;
 
 /** How long a chunk's light takes to ease over to a later bake, once more of what is around it is known. */
 const easeSeconds = 3;
@@ -110,16 +111,6 @@ const turnedLayers = (block: Uint8Array, first: number): Uint8Array => {
             const from = blockIndex(0, layer, z);
             out.set(block.subarray(from, from + cellsPerChunk * 4), blockIndex(0, (layer + first) % layers, z));
         }
-    return out;
-};
-
-const concatenate = (arrays: Float32Array[]): Float32Array => {
-    const out = new Float32Array(arrays.reduce((sum, array) => sum + array.length, 0));
-    let offset = 0;
-    for (const array of arrays) {
-        out.set(array, offset);
-        offset += array.length;
-    }
     return out;
 };
 
@@ -392,7 +383,7 @@ export class LightField {
             origin,
             floor: chunk.elevation,
             fixtures: present.flatMap((neighbor) => neighbor.fixtures.map(toFieldFixture)),
-            surfaces: concatenate(surfaces),
+            surfaces: joined(surfaces),
             occupancy,
             outdoor,
             darkness,

@@ -7,7 +7,6 @@ import type { FacadeStyle } from '../../types/zones';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
-import type { FacadeBuilder } from './facadeSite';
 
 /**
  * How the wall against the sea is cut, in metres. Blades of its own concrete grow out of it every `every` or so: each comes
@@ -23,9 +22,6 @@ const seawall = {
     clear: 1.6,
     least: 9,
 } as const satisfies { concrete: MaterialKey; dark: MaterialKey } & Record<string, unknown>;
-
-/** The sea wall stands bare up to where its blades start, which {@link drawSeawall} draws. */
-export const seawallFacade: FacadeBuilder = { bayWidths: [16, 16], drawBay: () => 0 };
 
 /**
  * Cuts the wall on `side` into the wall against the sea, where its front is one. A chunk far off draws the same one as when

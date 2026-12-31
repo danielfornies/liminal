@@ -1,4 +1,5 @@
 import { huntingFrame, restingLegs, type WolfLeg, type WolfPiece, wolfLegs } from '../construction/props/huntingWolf';
+import { distanceBetween, headingTo, polar } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
 import { type BeastPose, footAt, shareOf } from './beastPose';
@@ -47,9 +48,9 @@ export const wolfGait = {
 export type PieceStance = { at: Vec3; pitch: number; yaw?: number; roll?: number; splay?: number };
 
 type Point = readonly [y: number, z: number];
-const distance = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const distance = (a: Point, b: Point): number => distanceBetween(b, a);
 /** Which way a bone points in the plane the wolf walks in, as a turn about the axis across it. */
-const turnOf = (from: Point, to: Point): number => Math.atan2(to[1] - from[1], to[0] - from[0]);
+const turnOf = (from: Point, to: Point): number => headingTo(from, to);
 const inPlane = ([, y, z]: Vec3): Point => [y, z];
 
 /** The bones of each leg as cut: how long they are, how they point, and which way the first two bend. */
@@ -159,8 +160,8 @@ const legStance = (leg: WolfLeg, hip: Vec3, footing: Footing): [WolfPiece, Piece
     // The first bone opens from the straight line between the joints by the angle the three lengths make.
     const opening = Math.acos(clamp((long * long + reach * reach - short * short) / (2 * long * reach), -1, 1));
     const first = towards - bend * opening;
-    const elbow: Point = [root[0] + Math.cos(first) * long, root[1] + Math.sin(first) * long];
-    const end: Point = [root[0] + Math.cos(towards) * reach, root[1] + Math.sin(towards) * reach];
+    const elbow: Point = polar([root[0], root[1]], first, long);
+    const end: Point = polar([root[0], root[1]], towards, reach);
     const { root: cut, upper, lower } = restingLegs[leg];
     /** `x` as cut, swung out about the hip. */
     const swung = (x: number, [y, z]: Point): Vec3 => {

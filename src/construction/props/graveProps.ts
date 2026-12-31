@@ -1,6 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween, polarOffset } from '../../shared/geometry';
 import { hashUnit, type SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
@@ -19,7 +22,7 @@ const drawMossMat = (mesh: MeshBatcher, [x, y, z]: Vec3, [wide, thick, deep]: Ve
     const rim = Array.from({ length: sides }, (_, side) => {
         const turn = (side / sides) * Math.PI * 2;
         const ragged = 0.62 + hashUnit(Math.round(x * 1000), Math.round(z * 1000), side) * 0.5;
-        return [Math.cos(turn) * ragged, Math.sin(turn) * ragged] as const;
+        return polarOffset(turn, ragged);
     });
     const at = (side: number, share: number, height: number): Vec3 => {
         const [across, along] = rim[side % sides];
@@ -324,10 +327,10 @@ export const addGraveAngel = (context: ChunkContext, placement: PropPlacement, s
 /** A rail of iron bars along `from`–`to` on the floor of the chunk, spear-tipped, stopping a body at its line. */
 export const addIronFence = (context: ChunkContext, from: Vec2, to: Vec2, height = 1.15): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     if (length < 0.3) return;
 
-    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const [ux, uz] = directionTo(from, to);
     const bars = Math.max(2, Math.round(length / 0.16));
     const ground = (at: Vec2) => context.groundHeight(at);
     for (let bar = 0; bar <= bars; bar++) {
@@ -362,13 +365,11 @@ const drawYewGrowth = (context: ChunkContext, height: number, girth: (y: number)
             const angle = ((tuft + (ring % 2) / 2) / tufts) * Math.PI * 2 + context.random.range(-0.2, 0.2);
             const size = 0.1 + reach * 0.26;
             const out = Math.max(0, reach - size * 0.55);
-            addLeafClump(
-                context,
-                'yewHedge',
-                [Math.cos(angle) * out, y, Math.sin(angle) * out],
-                { radii: [size, size * 1.1, size] },
-                [0, y - 0.1, 0],
-            );
+            addLeafClump(context, 'yewHedge', onCircle(angle, out, y), { radii: [size, size * 1.1, size] }, [
+                0,
+                y - 0.1,
+                0,
+            ]);
         }
     }
 };
@@ -451,7 +452,7 @@ export const addYew = (
         );
         for (let mass = 0; mass < 3; mass++) {
             const angle = (mass / 3) * Math.PI * 2 + random.range(0, 1);
-            const at: Vec3 = [Math.cos(angle) * 0.9, height * (0.5 + mass * 0.12), Math.sin(angle) * 0.9];
+            const at = onCircle(angle, 0.9, height * (0.5 + mass * 0.12));
             addLeafClump(context, 'foliageDark', at, { radii: [1.3, 0.85, 1.3], roughness: 0.2, facets: 0 }, [
                 0,
                 height * 0.5,
@@ -476,7 +477,7 @@ export const addGraveLantern = (context: ChunkContext, placement: PropPlacement,
             addGlow(
                 context,
                 'lanternGlow',
-                { behavior: { kind: 'flicker' }, lightPosition: [0.4, 1.9, 0], candela: 6 },
+                { behavior: flickeringLight, lightPosition: [0.4, 1.9, 0], candela: 6 },
                 (slot) => mesh.cylinder(slot, [0.4, 0], 0.05, [1.82, 2.0], { segments: 6 }),
             );
         }
@@ -855,7 +856,7 @@ const drawRoundTomb = (
         addGlow(
             context,
             'lanternGlow',
-            { behavior: { kind: 'flicker' }, lightPosition: [0, 1.1, reach + 0.3], candela: 7 },
+            { behavior: flickeringLight, lightPosition: [0, 1.1, reach + 0.3], candela: 7 },
             (slot) => mesh.box(slot, [-0.05, 0, reach - 0.4], [0.05, lintel - 0.04, reach - 0.38], ['bottom']),
         );
     if (ajar)

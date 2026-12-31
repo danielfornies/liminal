@@ -24,9 +24,12 @@ import { addWires } from '../../construction/props/outdoorProps';
 import { addSteamVent, faceBox } from '../../construction/props/sprawlProps';
 import { addBicycle, addBikeRack, addDrum, addRollerDoor, addWashingLine } from '../../construction/props/streetProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { outsideOf } from '../../shared/geometry';
+import { groundDistance, outsideOf } from '../../shared/geometry';
+import { lerp, sagAt } from '../../shared/math';
 import { rectAround, rectCorners, rectOf } from '../../shared/rect';
+import { boxCorners } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
@@ -85,11 +88,7 @@ const airConditioners = (context: ChunkContext, side: Side, inset = 0): void => 
 
         const a = offWall(side, along - 0.4, height, inset);
         const b = offWall(side, along + 0.4, height + 0.55, 0.5 + inset);
-        context.mesh.box(
-            'metalPaint',
-            [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
-            [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])],
-        );
+        context.mesh.box('metalPaint', ...boxCorners(a, b));
     }
 };
 
@@ -102,11 +101,7 @@ const fireEscape = (context: ChunkContext, side: Side, start: number, inset = 0)
         context.mountOnWall(side, [start, start + length], [height, height + 0.06]);
         const a = offWall(side, start, height, inset);
         const b = offWall(side, start + length, height + 0.06, 1.2 + inset);
-        mesh.box(
-            'metalDark',
-            [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
-            [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])],
-        );
+        mesh.box('metalDark', ...boxCorners(a, b));
         const corners = [offWall(side, start, 0, 1.15 + inset), offWall(side, start + length, 0, 1.15 + inset)].map(
             ([x, , z]): Vec2 => [x, z],
         );
@@ -137,11 +132,7 @@ export const bladeSign = (context: ChunkContext, side: Side, along: number, inse
     const [bottom, top] = [floor + 3.2, floor + random.range(5.5, 7.5)];
     const a = offWall(side, along - 0.06, bottom, 0.2 + inset);
     const b = offWall(side, along + 0.06, top, 1.4 + inset);
-    mesh.box(
-        'darkPaint',
-        [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
-        [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])],
-    );
+    mesh.box('darkPaint', ...boxCorners(a, b));
     const material = random.pick(neonColors);
     for (const offset of [-0.09, 0.09]) {
         const outline = [
@@ -190,7 +181,7 @@ const backDoor = (context: ChunkContext, side: Side, along: number, inset = 0, d
         context.mesh.sphere('deadBulb', bulb, 0.06, 8);
         return;
     }
-    const behavior = context.random.chance(0.4) ? ({ kind: 'flicker' } as const) : ({ kind: 'steady' } as const);
+    const behavior = context.random.chance(0.4) ? flickeringLight : steadyLight;
     addGlow(context, 'bulbWarm', { behavior, lightPosition: [bulb[0], bulb[1] - 0.2, bulb[2]], candela: 6 }, (slot) =>
         context.mesh.sphere(slot, bulb, 0.06, 8),
     );
@@ -338,7 +329,7 @@ const backAlley: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const lane = laneOf(context, frame);
         const idea = alleyIdeaOf(context);
-        const kindOf = (side: Side) => context.info.edges[side].shape.kind;
+        const kindOf = (side: Side) => context.edgeKind(side);
         const ranked =
             frame.acrossSides.find((side) => kindOf(side) === 'wall') ??
             frame.acrossSides.find((side) => kindOf(side) !== 'open');
@@ -368,11 +359,11 @@ const backAlley: Archetype = {
 /** A string of bulbs sagging between two points. */
 const bulbString = (context: ChunkContext, from: Vec3, to: Vec3, sag: number): void => {
     addWires(context, [from], [to], sag);
-    const count = Math.round(Math.hypot(to[0] - from[0], to[2] - from[2]) / 0.7);
+    const count = Math.round(groundDistance(from, to) / 0.7);
     const at = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t) - 0.08,
-        from[2] + (to[2] - from[2]) * t,
+        lerp(from[0], to[0], t),
+        lerp(from[1], to[1], t) - sagAt(sag, t) - 0.08,
+        lerp(from[2], to[2], t),
     ];
     addGlow(context, 'bulbWarm', { behavior: { kind: 'buzz' }, lightPosition: at(0.5), candela: 6 }, (slot) => {
         for (let bulb = 1; bulb < count; bulb++) context.mesh.sphere(slot, at(bulb / count), 0.045, 6);
@@ -444,7 +435,7 @@ const neonCourt: Archetype = {
                 alike(() => tableForTwo(context, frame, frame.point(size / 2 + along, size / 2 + across)));
         context.addSight([size / 2, size / 2], 1, 'nostalgic');
         for (const side of frame.acrossSides) {
-            if (context.info.edges[side].shape.kind !== 'wall') continue;
+            if (context.edgeKind(side) !== 'wall') continue;
 
             const along = random.range(4, size - 4);
             const width = random.range(1.6, 3);
@@ -532,7 +523,7 @@ const subwayStairs: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         subwayTrench(context, frame);
         for (const side of frame.acrossSides) {
-            if (context.info.edges[side].shape.kind !== 'wall') continue;
+            if (context.edgeKind(side) !== 'wall') continue;
             pipes(context, side, random.range(2, size - 2));
             airConditioners(context, side);
         }
@@ -593,7 +584,7 @@ const tenementDecks: Archetype = {
 export const backFacades = (context: ChunkContext, sides: readonly Side[]): void => {
     const { random, size } = context;
     for (const side of sides) {
-        if (context.info.edges[side].shape.kind !== 'wall') continue;
+        if (context.edgeKind(side) !== 'wall') continue;
 
         if (random.chance(0.6)) pipes(context, side, random.range(1.5, size - 1.5));
         if (random.chance(0.6)) airConditioners(context, side);
@@ -641,7 +632,7 @@ const washingCourt: Archetype = {
         washingLines(context, frame, [4, 8, 12]);
         loneChair(context, { position: frame.point(6, size / 2), turns: frame.facingAcross(1) });
         for (const side of frame.acrossSides) {
-            if (context.info.edges[side].shape.kind === 'wall' && random.chance(0.6))
+            if (context.edgeKind(side) === 'wall' && random.chance(0.6))
                 fireEscape(context, side, random.range(1.5, size - 5.5));
         }
         const bulb: Vec3 = [size / 2 + random.range(-1, 1), 4.8, size / 2 + random.range(-1, 1)];
@@ -912,7 +903,7 @@ const escapeWell: Archetype = {
     build: (context) => {
         const { random, size } = context;
         for (const side of sides) {
-            if (context.info.edges[side].shape.kind !== 'wall') continue;
+            if (context.edgeKind(side) !== 'wall') continue;
 
             escapeStair(context, side, random.range(1.2, size - 5), Math.min(context.ceilingHeight, 12));
             if (random.chance(0.7)) pipes(context, side, random.range(1.5, size - 1.5));
@@ -929,7 +920,7 @@ const escapeWell: Archetype = {
         });
         // The cone of light swings with the bulb on its long cable.
         context.hanging({ pivot: [bulb[0], top, bulb[2]], length: top - bulb[1] }, () =>
-            addLightCone(context, [bulb[0], bulb[1] - 0.1, bulb[2]], 3, { behavior: { kind: 'steady' }, candela: 10 }),
+            addLightCone(context, [bulb[0], bulb[1] - 0.1, bulb[2]], 3, { behavior: steadyLight, candela: 10 }),
         );
         // The one thing down here stands under the lamp.
         loneChair(context, {

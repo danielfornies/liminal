@@ -2,7 +2,7 @@ import type { ArchetypeId } from '../../design/archetypes';
 import type { japaneseGardenArchetypes } from '../../design/archetypes/japaneseGarden';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
-import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { cross, lerp3, minus, onCircle, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -314,7 +314,7 @@ const drawBare = (mesh: MeshBatcher, kind: FarTree & Bare, [x, y, z]: Vec3, rand
         const from = lerp3(bend, top, up);
         const angle = first + limb * 2.4;
         const reach = random.range(...kind.wide) * (1 - up * 0.45);
-        const tip = plus(from, [Math.cos(angle) * reach, reach * random.range(0.25, 0.95), Math.sin(angle) * reach]);
+        const tip = plus(from, onCircle(angle, reach, reach * random.range(0.25, 0.95)));
         drawSpike(mesh, stem, from, tip, [girth * 0.42, 0]);
     }
 };

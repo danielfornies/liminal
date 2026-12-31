@@ -20,12 +20,13 @@ import {
     addWrack,
 } from '../../construction/props/seaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { hash, hashUnit, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ShoreStyle } from '../shores';
 import { freeSpot } from './openLand';
-import { anyWay, askew, randomTurns } from './recipes';
+import { anyWay, anywhere, askew, randomTurns } from './recipes';
 import { addSeaRock, depthAt, layShoreBed, shoreOfRoom } from './seaGround';
 
 /**
@@ -306,11 +307,10 @@ const byShore: Partial<Record<ShoreStyle, readonly Thing[]>> = {
 
 /** Scatters `count` of the things the sea itself leaves over a room, each where the water is as deep as it belongs in. */
 export const strewSeaThings = (context: ChunkContext, count: number, most = Number.POSITIVE_INFINITY): void => {
-    const { random, size } = context;
     const pool = [...everywhere, ...(byShore[shoreOfRoom(context)] ?? [])].filter(({ radius }) => radius <= most);
     for (let index = 0; index < count; index++) {
         // The depth hereabouts first, then something that belongs in it.
-        const near = depthAt(context, [random.range(3, size - 3), random.range(3, size - 3)]);
+        const near = depthAt(context, anywhere(context, 3));
         const choices = pool.filter(({ depth }) => near >= depth[0] && near <= depth[1]);
         if (choices.length) layThing(context, pickOf(context, choices));
     }
@@ -375,7 +375,7 @@ const layReef = (context: ChunkContext): void => {
     const { random, size } = context;
     const [least, most] = stretches.reef.depth;
     for (let attempt = 0; attempt < 5; attempt++) {
-        const heart: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const heart = anywhere(context, 2);
         const depth = depthAt(context, heart);
         const into = intoStretch(context, 'reef', heart);
         if (into < 0 || depth < least || depth > most) continue;
@@ -386,7 +386,7 @@ const layReef = (context: ChunkContext): void => {
         addSeaRock(context, heart, great);
         for (let rock = random.integer(3, 6); rock > 0; rock--) {
             const [turn, away] = [random.range(0, Math.PI * 2), great * random.range(1, 1.9)];
-            const at: Vec2 = [heart[0] + Math.cos(turn) * away, heart[1] + Math.sin(turn) * away];
+            const at = polar(heart, turn, away);
             const small = great * random.range(0.2, 0.5);
             if (!context.placement.claim(rectAround(at, small * 0.8))) continue;
 
@@ -394,7 +394,7 @@ const layReef = (context: ChunkContext): void => {
         }
         for (let tuft = random.integer(2, 4); tuft > 0; tuft--) {
             const [turn, away] = [random.range(0, Math.PI * 2), great * random.range(1.1, 2.1)];
-            const at: Vec2 = [heart[0] + Math.cos(turn) * away, heart[1] + Math.sin(turn) * away];
+            const at = polar(heart, turn, away);
             if (Math.min(...at) > 0.6 && Math.max(...at) < size - 0.6)
                 addSeaweedTuft(context, at, random.range(0.3, 0.7), weedOf(context));
         }
@@ -403,10 +403,10 @@ const layReef = (context: ChunkContext): void => {
 
 /** Stands kelp close together through whatever of a forest of it lies in the room, thinning out at its edge. */
 const growKelp = (context: ChunkContext): void => {
-    const { random, size } = context;
+    const { random } = context;
     const [least, most] = stretches.kelp.depth;
     for (let attempt = 0; attempt < 26; attempt++) {
-        const at: Vec2 = [random.range(0.4, size - 0.4), random.range(0.4, size - 0.4)];
+        const at = anywhere(context, 0.4);
         const depth = depthAt(context, at);
         const into = intoStretch(context, 'kelp', at);
         if (depth < least || depth > most || !random.chance(into * 4)) continue;

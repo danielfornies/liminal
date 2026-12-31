@@ -2,12 +2,12 @@ import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkInfo } from '../types/chunk';
-import { type Mood, type MoodTint, moods } from '../types/moods';
+import { type Mood, type MoodOdds, type MoodTint, moods } from '../types/moods';
 import { type MusicMood, moodAxes } from '../types/music';
 import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { churchMoods } from './churchWings';
 import { dreamerConfig, favour, type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
@@ -123,17 +123,13 @@ export const moodConfig = {
         bedroom: { serene: 1 },
         realBedroom: { serene: 1 },
         house: { hopeful: 1 },
-    } satisfies Record<ZoneId, Partial<Record<Mood, number>>> as Record<ZoneId, Partial<Record<Mood, number>>>,
+    } satisfies Record<ZoneId, MoodOdds> as Record<ZoneId, MoodOdds>,
     /** Added to a mood's odds where the world frays fully; never at home. */
-    fraying: { dreamy: 2, eerie: 1.5, curious: 0.8 } satisfies Partial<Record<Mood, number>> as Partial<
-        Record<Mood, number>
-    >,
+    fraying: { dreamy: 2, eerie: 1.5, curious: 0.8 } satisfies MoodOdds as Partial<Record<Mood, number>>,
     /** What a mood's odds are multiplied by on the shore of a walk's last bay, where the great wave is nearest. */
-    lastBay: { eerie: 1.5, menacing: 4 } satisfies Partial<Record<Mood, number>> as Partial<Record<Mood, number>>,
+    lastBay: { eerie: 1.5, menacing: 4 } satisfies MoodOdds as MoodOdds,
     /** What a mood's odds are multiplied by in the last room of a dead end. */
-    deadEnd: { eerie: 2, creepy: 2.5, lonely: 1.5, menacing: 1.5 } satisfies Partial<Record<Mood, number>> as Partial<
-        Record<Mood, number>
-    >,
+    deadEnd: { eerie: 2, creepy: 2.5, lonely: 1.5, menacing: 1.5 } satisfies MoodOdds as Partial<Record<Mood, number>>,
     /** Rooms that bring their own mood, whatever the wing's: crawls and secret ways, rooms gone wrong. */
     rooms: {
         lionHall: 'solitary',
@@ -781,8 +777,8 @@ const moodOdds = (
     zone: ZoneId,
     strangeness: number,
     deadEnd: boolean,
-    own: Partial<Record<Mood, number>> = moodConfig.zones[zone],
-): Partial<Record<Mood, number>> => {
+    own: MoodOdds = moodConfig.zones[zone],
+): MoodOdds => {
     const odds = { ...own };
     if (zone in homeZones || Object.keys(odds).length === 1) return odds;
 
@@ -904,10 +900,7 @@ const suits = (archetype: ArchetypeId, mood: Mood): boolean =>
     moodConfig.rooms[archetype] === mood || moodConfig.suits[mood].includes(archetype);
 
 /** The odds of each room, turned towards the rooms that suit `mood`. */
-export const moodedOdds = (
-    odds: Partial<Record<ArchetypeId, number>>,
-    mood: Mood,
-): Partial<Record<ArchetypeId, number>> =>
+export const moodedOdds = (odds: RoomOdds, mood: Mood): RoomOdds =>
     Object.fromEntries(
         typedEntries(odds).map(([id, weight = 0]) => [id, weight * (suits(id, mood) ? moodConfig.favour : 1)]),
     );
@@ -917,10 +910,7 @@ export const moodedOdds = (
  * each mood they suit, but kept between `dreamerConfig.choosing.rooms` times their own: a room that suits
  * none of them still comes up.
  */
-export const leanedRoomOdds = (
-    odds: Partial<Record<ArchetypeId, number>>,
-    leaning: Leaning,
-): Partial<Record<ArchetypeId, number>> => {
+export const leanedRoomOdds = (odds: RoomOdds, leaning: Leaning): RoomOdds => {
     const rooms = typedEntries(odds);
     const fits = rooms.map(([id]): [ArchetypeId, number] => [
         id,

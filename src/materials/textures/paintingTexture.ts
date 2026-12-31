@@ -546,10 +546,7 @@ const finishOf = (subject: PaintingSubject): PaintingFinish =>
           : 'oil';
 
 /** The scene of `subject` painted and finished, before varnish: the canvas and its size in texels. */
-export const paintScene = (
-    subject: PaintingSubject,
-    seed: number,
-): { context: Canvas2D; columns: number; rows: number } => {
+const paintScene = (subject: PaintingSubject, seed: number): { context: Canvas2D; columns: number; rows: number } => {
     const rows = paintingRows[subject] ?? defaultRows;
     const columns = Math.round((rows * paintingAspect[subject]) / 32) * 32;
     const composed = new OffscreenCanvas(columns, rows).getContext('2d');

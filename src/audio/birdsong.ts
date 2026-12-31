@@ -1,3 +1,4 @@
+import { clamp } from '../shared/math';
 import { anyBetween } from '../shared/random';
 import { filter, gain } from './soundBeds';
 import type { Output, Placement } from './soundEvents';
@@ -92,5 +93,5 @@ export const birdsong = (context: AudioContext, output: Output, at: Placement): 
         oscillator.start(start);
         oscillator.stop(end + 0.02);
     }
-    output(out, 0.25, Math.max(-1, Math.min(1, at.pan + anyBetween(-0.2, 0.2))));
+    output(out, 0.25, clamp(at.pan + anyBetween(-0.2, 0.2), -1, 1));
 };

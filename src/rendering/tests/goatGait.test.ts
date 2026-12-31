@@ -3,21 +3,9 @@ import type { GoatPiece } from '../../construction/props/cubistGoat';
 import { drawHuntingGoat } from '../../construction/props/huntingGoat';
 import { fromPiece, type PieceStance } from '../../construction/props/jointed';
 import type { Vec3 } from '../../types/geometry';
-import type { BeastPose } from '../beastPose';
 import { goatGait, goatStanceIn, hoovesFallen } from '../goatGait';
+import { pose } from './beastPoses';
 
-const pose = (changes: Partial<BeastPose> = {}): BeastPose => ({
-    walked: 0,
-    headYaw: 0,
-    headPitch: 0,
-    gape: 0.1,
-    leap: 0,
-    coil: 0,
-    rear: 0,
-    low: 0,
-    bend: 0,
-    ...changes,
-});
 const sides = [0, 1] as const;
 const endOf = (pieces: Map<GoatPiece, PieceStance>, piece: GoatPiece, long: number): Vec3 => {
     const stance = pieces.get(piece);

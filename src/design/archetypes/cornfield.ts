@@ -9,10 +9,12 @@ import { addHayBales, addScarecrow, addWheelbarrow } from '../../construction/pr
 import { addRockingChair } from '../../construction/props/homeProps';
 import { addLoneDoorframe, addLotChair } from '../../construction/props/outdoorProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { hash, hashUnit, type SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import { flickeringLight } from '../../types/lights';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
@@ -28,7 +30,7 @@ import {
     waysTo,
     within,
 } from './countryKit';
-import { anyWay, askew, axisFrame, footprintOf, preferredAxis, randomTurns, turnsToward } from './recipes';
+import { anyWay, anywhere, askew, axisFrame, footprintOf, preferredAxis, randomTurns, turnsToward } from './recipes';
 
 /**
  * The corn: fields grown taller than a head in an evening that never ends, narrow ways winding through them, and
@@ -53,7 +55,7 @@ const cornWays: Archetype = {
         const hub = middleOf(size, random, 3);
         const ways = waysTo(context, hub, 4.5);
         // Blind turnings off the ways, each ending in a little trodden room with something left in it.
-        const dens: Vec2[] = [0, 1, 2].map(() => [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)]);
+        const dens: Vec2[] = [0, 1, 2].map(() => anywhere(context, 2.5));
         for (const den of dens) ways.push([hub, [(hub[0] + den[0]) / 2 + random.range(-2, 2), den[1]], den]);
         plantCorn(context, [along(ways, 0.9), around(hub, 1.7), ...dens.map((den) => around(den, 1.5))]);
         const leavings = [
@@ -194,7 +196,7 @@ const scarecrowField: Archetype = {
         for (let each = 0; each < count; each++) {
             const angle = (each / count) * Math.PI * 2;
             const reach = 4.3 + random.range(-0.4, 0.5);
-            const position: Vec2 = [hub[0] + Math.cos(angle) * reach, hub[1] + Math.sin(angle) * reach];
+            const position = polar(hub, angle, reach);
             if (!context.placement.claim(rectAround(position, 0.45), { borderMargin: 0.3 })) continue;
 
             const turns = turnsToward([hub[0] - position[0], hub[1] - position[1]]);
@@ -459,7 +461,7 @@ const doorRing: Archetype = {
         }
         if (room) {
             addLotChair(context, { position: room, turns: turnsToward([-kept.out[0], -kept.out[1]]) });
-            context.addLight([room[0], 1.6, room[1]], { color: 0xffc98a, candela: 5, behavior: { kind: 'flicker' } });
+            context.addLight([room[0], 1.6, room[1]], { color: 0xffc98a, candela: 5, behavior: flickeringLight });
         }
         context.placement.reserve(rectAround(hub, 1));
         context.addSight(hub, 2.6, 'wondrous');

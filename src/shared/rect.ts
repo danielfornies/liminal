@@ -1,4 +1,4 @@
-import type { Rect, Vec2 } from '../types/geometry';
+import type { Axis, Rect, Vec2 } from '../types/geometry';
 
 /** A rect from any two opposite corners. */
 export const rectOf = (ax: number, az: number, bx: number, bz: number): Rect => ({
@@ -7,6 +7,9 @@ export const rectOf = (ax: number, az: number, bx: number, bz: number): Rect => 
     x1: Math.max(ax, bx),
     z1: Math.max(az, bz),
 });
+
+/** The rect with two points at its opposite corners. */
+export const rectBetween = (a: Readonly<Vec2>, b: Readonly<Vec2>): Rect => rectOf(a[0], a[1], b[0], b[1]);
 
 export const rectAround = ([x, z]: Vec2, halfWidth: number, halfDepth = halfWidth): Rect =>
     rectOf(x - halfWidth, z - halfDepth, x + halfWidth, z + halfDepth);
@@ -30,6 +33,16 @@ export const rectsOverlap = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && 
 
 export const rectContains = (rect: Rect, [x, z]: Vec2) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1;
 
+/** Whether a point lies inside a rect grown by `margin`, and not on its edge. */
+export const rectEncloses = (rect: Rect, [x, z]: Vec2, margin = 0): boolean =>
+    x > rect.x0 - margin && x < rect.x1 + margin && z > rect.z0 - margin && z < rect.z1 + margin;
+
+/** How far a point lies outside a rect, or, less than 0, how deep inside it. */
+export const depthOutside = (rect: Rect, [x, z]: Vec2): number => {
+    const [dx, dz] = [Math.max(rect.x0 - x, x - rect.x1), Math.max(rect.z0 - z, z - rect.z1)];
+    return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
+};
+
 /** How far a point lies from a rect: 0 inside it. */
 export const distanceToRect = ([x, z]: Vec2, rect: Rect): number =>
     Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
@@ -37,6 +50,9 @@ export const distanceToRect = ([x, z]: Vec2, rect: Rect): number =>
 export const rectCenter = (rect: Rect): Vec2 => [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
 
 export const rectSize = (rect: Rect): Vec2 => [rect.x1 - rect.x0, rect.z1 - rect.z0];
+
+/** The extent of a rect along an axis. */
+export const rectSpan = (rect: Rect, axis: Axis): Vec2 => (axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1]);
 
 export const rectArea = (rect: Rect): number => (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
 

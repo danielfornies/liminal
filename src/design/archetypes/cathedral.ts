@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLeafClump } from '../../construction/elements/nature';
-import { addRoundRoom, type RoundRoomGap } from '../../construction/elements/rotunda';
+import { addRoundRoom, inGap } from '../../construction/elements/rotunda';
 import {
     addArchRib,
     addClusteredPier,
@@ -30,8 +30,11 @@ import {
     addWell,
     layLedgers,
 } from '../../construction/props/sacredProps';
+import { polar } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { rectAround, rectCorners, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import { churchGlassOf } from '../churchGlass';
 import { wingRandom } from '../moods';
@@ -57,7 +60,7 @@ const solidEnd = (context: ChunkContext, frame: AxisFrame, prefer: 1 | -1): 1 | 
                   [-1, frame.startSide],
                   [1, frame.endSide],
               ];
-    return ends.find(([, side]) => context.info.edges[side].shape.kind === 'wall')?.[0];
+    return ends.find(([, side]) => context.edgeKind(side) === 'wall')?.[0];
 };
 
 /** A slab of floor `height` up over `rect`, which the player steps onto. */
@@ -173,7 +176,7 @@ const crossing: Archetype = {
             context.mesh.tube(
                 stone,
                 [x, top - 0.4, z],
-                [x + (middle - x) * 0.58, context.ceilingHeight - 0.2, z + (middle - z) * 0.58],
+                [lerp(x, middle, 0.58), context.ceilingHeight - 0.2, lerp(z, middle, 0.58)],
                 0.13,
                 6,
             );
@@ -277,14 +280,6 @@ const chapels: Archetype = {
 const vaultHeight = (distance: number): number =>
     13 + 9 * Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, distance / 4.5)) ** 2));
 
-/** Whether `angle` falls within `margin` of one of a round room's `gaps`, however the angles wrap. */
-const inGap = (gaps: readonly RoundRoomGap[], angle: number, margin: number): boolean =>
-    gaps.some((gap) => {
-        const middle = (gap.from + gap.to) / 2;
-        const offset = Math.atan2(Math.sin(angle - middle), Math.cos(angle - middle));
-        return Math.abs(offset) <= (gap.to - gap.from) / 2 + margin;
-    });
-
 /**
  * A chapter house: an octagon of walls with a great window of four lancets in every solid face, a single clustered
  * pier in the middle, eight ribs fanning from its capital to the corners and eight more to the faces, stone
@@ -314,7 +309,7 @@ const chapterHouse: Archetype = {
             const wallGap = (at: number) => (toCorner ? (reach + 0.2 - at) * Math.cos(Math.PI / 8) : reach + 0.2 - at);
             const points = Array.from({ length: 13 }, (_, step): Vec3 => {
                 const at = 0.9 + ((reach - 0.9) * step) / 12;
-                const blend = Math.min(1, Math.max(0, (at - 0.9) / 2.6));
+                const blend = clamp((at - 0.9) / 2.6, 0, 1);
                 const height = capital * (1 - blend) + (vaultHeight(wallGap(at)) - 0.35) * blend;
                 return [middle + cos * at, height, middle + sin * at];
             });
@@ -330,10 +325,7 @@ const chapterHouse: Archetype = {
             if (inGap(gaps, angle, Math.PI / 8)) continue;
 
             const inward = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
-            const wallAt: Vec2 = [
-                middle + Math.cos(angle) * (apothem - 0.2),
-                middle + Math.sin(angle) * (apothem - 0.2),
-            ];
+            const wallAt = polar([middle, middle], angle, apothem - 0.2);
             mesh.withFrame({ position: wallAt, ...inward }, () =>
                 addStainedWindow(
                     context,
@@ -343,10 +335,7 @@ const chapterHouse: Archetype = {
             );
             context.withFrame(
                 {
-                    position: [
-                        middle + Math.cos(angle) * (apothem - 0.75),
-                        middle + Math.sin(angle) * (apothem - 0.75),
-                    ],
+                    position: polar([middle, middle], angle, apothem - 0.75),
                     ...inward,
                 },
                 () => {
@@ -416,7 +405,7 @@ const cloister: Archetype = {
         const edge = walk / 2;
         for (const x of [edge, size - edge])
             for (const z of [edge, size - edge])
-                context.addLight([x, soffit - 0.6, z], { color: 0xffb35c, candela: 5, behavior: { kind: 'fire' } });
+                context.addLight([x, soffit - 0.6, z], { color: 0xffb35c, candela: 5, behavior: fireLight });
     },
 };
 

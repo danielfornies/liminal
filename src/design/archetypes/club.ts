@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeLength } from '../../construction/edgeFrame';
 import { addNeonTube } from '../../construction/elements/fittings';
 import { addBulb, addGlow } from '../../construction/elements/lighting';
 import { addPlatform } from '../../construction/elements/platforms';
@@ -28,10 +29,11 @@ import { addSofa } from '../../construction/props/homeProps';
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addChangingCabin, addMopBucket, addWashstand } from '../../construction/props/serviceProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { yawTo } from '../../shared/geometry';
+import { onAxis, yawTo } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type LightBehavior, steadyLight } from '../../types/lights';
+import { flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
 import { oppositeSide, type Side } from '../../types/world';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
@@ -83,7 +85,7 @@ const hungTube = (
     axis: 'x' | 'z',
     behavior: LightBehavior,
 ): void => {
-    const [dx, dz] = axis === 'x' ? [0.6, 0] : [0, 0.6];
+    const [dx, dz] = onAxis(axis, 0.6, 0);
     addGlow(context, 'tube', { behavior, lightPosition: [x, height - 0.3, z], candela: 8 }, (slot) =>
         context.mesh.tube(slot, [x - dx, height - 0.06, z - dz], [x + dx, height - 0.06, z + dz], 0.02, 8),
     );
@@ -280,11 +282,11 @@ const lineTheWay = (context: ChunkContext, { rooms, frame, corridor: span }: Cel
         if (!position) continue;
 
         const wall = frame.point(along, side < 0 ? span[0] : span[1]);
-        const middle = frame.point(along, (span[0] + span[1]) / 2);
+        const middle = frame.point(along, middleOfSpan(span));
         standInTheWay(context, position, {
             middle,
             wall,
-            down: frame.point(along + random.pick([-3, 3]), (span[0] + span[1]) / 2),
+            down: frame.point(along + random.pick([-3, 3]), middleOfSpan(span)),
         });
         placed++;
     }
@@ -306,10 +308,10 @@ const corridor: Archetype = {
         const ceiling = lowerCeiling(context, 3.1, crushingOdds);
         const plan = cellularPlan(context, { corridorWidth: 2.1, roomLength: [3, 4.4] });
         const { rooms, frame, corridor: span } = plan;
-        const middle = (span[0] + span[1]) / 2;
+        const middle = middleOfSpan(span);
         for (const along of [2.5, 8, 13.5]) {
             const at = frame.point(along, middle);
-            hungTube(context, at, ceiling, frame.axis, random.chance(0.4) ? { kind: 'flicker' } : { kind: 'buzz' });
+            hungTube(context, at, ceiling, frame.axis, random.chance(0.4) ? flickeringLight : { kind: 'buzz' });
         }
         lineTheWay(context, plan, random.integer(7, 10));
         // Every door of a wing opens on the same small room.
@@ -319,7 +321,7 @@ const corridor: Archetype = {
             if (room.doorway) redOverDoor(context, frame, room.doorway, ceiling);
             const kind = random.chance(0.25) ? 'bare' : behindTheDoors;
             furnishCell(context, room.rect, backOf(room, frame, span), kind);
-            const lamp: Vec2 = [(room.rect.x0 + room.rect.x1) / 2, (room.rect.z0 + room.rect.z1) / 2];
+            const lamp = rectCenter(room.rect);
             if (random.chance(0.5))
                 context.addLight([lamp[0], ceiling - 0.4, lamp[1]], {
                     color: 0xff2030,
@@ -344,7 +346,7 @@ const strobeRun: Archetype = {
         const ceiling = lowerCeiling(context, 3, crushingOdds);
         const plan = cellularPlan(context, { corridorWidth: 2, roomLength: [3.4, 4] });
         const { rooms, frame, corridor: span } = plan;
-        const middle = (span[0] + span[1]) / 2;
+        const middle = middleOfSpan(span);
         const strobes = 7;
         for (let strobe = 0; strobe < strobes; strobe++) {
             const along = 1.4 + (strobe * (context.size - 2.8)) / (strobes - 1);
@@ -400,7 +402,7 @@ const toilets: Archetype = {
                 [x, size * 0.5],
                 ceiling,
                 'x',
-                random.pick<LightBehavior>([{ kind: 'buzz' }, { kind: 'flicker' }, steadyLight]),
+                random.pick<LightBehavior>([{ kind: 'buzz' }, flickeringLight, steadyLight]),
             );
         dancersIn(context, innerRect(context, 2.4), random.integer(5, 8), { crowd: 'packed', watching: 0.6 });
     },
@@ -605,7 +607,7 @@ const djRoom: Archetype = {
             }
         }
         rankOf(context, 5, [0.45, 0.45], (placement) => addCrateStack(context, placement), 0.7);
-        hungTube(context, [size / 2, size / 2], ceiling, 'x', { kind: 'flicker' });
+        hungTube(context, [size / 2, size / 2], ceiling, 'x', flickeringLight);
         dancersIn(context, innerRect(context, 2), random.integer(5, 8), { crowd: 'packed', watching: 0.8 });
     },
 };
@@ -620,7 +622,7 @@ const furnishPeepRoom = (context: ChunkContext, rect: Rect, back: Side, kind: Pe
         const form = random.pick<FusedForm>(['siamese', 'chain', 'knot']);
         const half = Math.max(...fusedFootprint[form]);
         // Against one of the side walls, since a way may run through the room past it.
-        const across = back === 'n' || back === 's' ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
+        const across = edgeLength(rect, back);
         const aside = Math.max(0, across / 2 - half - 0.12) * random.pick([-1, 1]);
         const position: Vec2 =
             back === 'n' || back === 's' ? [centre[0] + aside, centre[1]] : [centre[0], centre[1] + aside];

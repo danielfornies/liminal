@@ -1,4 +1,4 @@
-import { clamp } from '../../shared/math';
+import { clamp, lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Axis, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -34,7 +34,7 @@ const spanFrom = (start: number, length: number): Vec2 => {
 };
 
 /** Fills a corridor `width` cells wide along `axis`, between `along` (cell coordinates) and centred on `across`. */
-export const carveStraight = (carver: Carver, axis: Axis, along: Vec2, across: number, width = carver.width) => {
+const carveStraight = (carver: Carver, axis: Axis, along: Vec2, across: number, width = carver.width) => {
     const low = Math.max(0, Math.floor(Math.min(...along) - width / 2));
     const high = Math.min(planCells, Math.ceil(Math.max(...along) + width / 2));
     const [c0, c1] = spanFrom(across - width / 2, width);
@@ -44,7 +44,7 @@ export const carveStraight = (carver: Carver, axis: Axis, along: Vec2, across: n
 };
 
 /** A corridor from `from` to `to` (cell coordinates as `[i, j]`), along `first` and then round one corner. */
-export const carveElbow = (carver: Carver, from: Vec2, to: Vec2, first: Axis): void => {
+const carveElbow = (carver: Carver, from: Vec2, to: Vec2, first: Axis): void => {
     const corner: Vec2 = first === 'x' ? [to[0], from[1]] : [from[0], to[1]];
     const index = (axis: Axis) => (axis === 'x' ? 0 : 1);
     const [a, b] = [index(first), index(otherAxis(first))];
@@ -61,7 +61,7 @@ const elbowMeetsStair = (grid: PlanGrid, from: Vec2, to: Vec2, first: Axis): boo
     ].some(([a, b]) => {
         const steps = Math.ceil(Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])) * 2;
         return Array.from({ length: steps + 1 }, (_, step) => step / Math.max(1, steps)).some(
-            (t) => grid.at(Math.floor(a[0] + (b[0] - a[0]) * t), Math.floor(a[1] + (b[1] - a[1]) * t)) === spaces.stair,
+            (t) => grid.at(Math.floor(lerp(a[0], b[0], t)), Math.floor(lerp(a[1], b[1], t))) === spaces.stair,
         );
     });
 };

@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
+import { distanceBetween, polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -160,12 +160,7 @@ export const lilyHouse: Archetype = {
             for (let attempt = 0; attempt < 160 && lying.length < 16; attempt++) {
                 const radius = lying.length ? random.range(0.5, 1.15) : 1.45;
                 const at = polar(centre, random.range(0, Math.PI * 2), random.range(0, basin.radius - 0.55 - radius));
-                if (
-                    lying.some(
-                        (other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < other.radius + radius + 0.06,
-                    )
-                )
-                    continue;
+                if (lying.some((other) => distanceBetween(at, other.at) < other.radius + radius + 0.06)) continue;
 
                 lying.push({ at, radius });
                 pad(context, at, radius);
@@ -173,8 +168,7 @@ export const lilyHouse: Archetype = {
             tea(context, lying[0].at);
             for (let flower = 0, attempt = 0; flower < 6 && attempt < 90; attempt++) {
                 const at = polar(centre, random.range(0, Math.PI * 2), random.range(0, basin.radius - 0.9));
-                if (lying.some((other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < other.radius + 0.42))
-                    continue;
+                if (lying.some((other) => distanceBetween(at, other.at) < other.radius + 0.42)) continue;
 
                 lying.push({ at, radius: 0.42 });
                 lily(context, at);

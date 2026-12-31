@@ -1,7 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addEdgeGuard, type GuardOptions, polar } from '../../construction/elements/organic';
+import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
 import { addFlight } from '../../construction/elements/stairs';
 import { addArmchair } from '../../construction/props/grandProps';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';

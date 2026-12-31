@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersRound, polar } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { drawBlade, drawRim, type Hub, roundHub } from '../elements/turnedParts';
 
@@ -77,7 +79,7 @@ export const addCombine = (context: ChunkContext, placement: PropPlacement): voi
         mesh.box('metalPaint', [0.9, 0.7, -0.5], [1.7, 1.2, 0.5]);
         for (let slat = 0; slat < 6; slat++) {
             const angle = (slat / 6) * Math.PI * 2;
-            const [x, y] = [2.45 + Math.cos(angle) * 0.55, 1.05 + Math.sin(angle) * 0.55];
+            const [x, y] = polar([2.45, 1.05], angle, 0.55);
             mesh.box('sunYellow', [x - 0.04, y - 0.04, -2.15], [x + 0.04, y + 0.04, 2.15]);
         }
         for (const z of [-2.18, 0, 2.18])
@@ -85,7 +87,7 @@ export const addCombine = (context: ChunkContext, placement: PropPlacement): voi
                 mesh.orientedBox('metalDark', [2.45, 1.05, z], [1.12, 0.05, 0.05], [0, 0, angle]);
         for (const z of [-1.35, 1.35]) addWheel(context, [0.35, z], 0.95, 0.5);
         for (const z of [-1.15, 1.15]) addWheel(context, [-2.0, z], 0.55, 0.35);
-        context.addLight([2.1, 3.4, 0], { color: 0xffe2a8, candela: 8, behavior: { kind: 'steady' } });
+        context.addLight([2.1, 3.4, 0], { color: 0xffe2a8, candela: 8, behavior: steadyLight });
         context.addBoxCollider({ x0: -2.8, z0: -1.65, x1: 1.5, z1: 1.65 });
         context.addBoxCollider({ x0: 1.5, z0: -2.25, x1: 3.05, z1: 2.25 });
     });
@@ -133,7 +135,7 @@ export const addFarmHouse = (context: ChunkContext, placement: PropPlacement): v
         }
         mesh.box('litWindow', [-0.35, 3.0, 0.6], [0.35, 3.35, 0.63], ['n']);
         mesh.box('litWindow', [-0.12, 2.33, 0.6], [0.12, 2.5, 0.78]);
-        context.addLight([0, 2.25, 1.2], { color: 0xffb860, candela: 16, behavior: { kind: 'steady' } });
+        context.addLight([0, 2.25, 1.2], { color: 0xffb860, candela: 16, behavior: steadyLight });
         context.addBoxCollider({ x0: -2.85, z0: -1.95, x1: 2.85, z1: 0.65 });
         for (const x of [-2.7, -1, 1, 2.7]) context.addCircleCollider([x, 1.91], 0.1);
     });
@@ -192,12 +194,7 @@ export const addWindPump = (context: ChunkContext, placement: PropPlacement, hei
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
         const spread = 1.5;
-        const corners: Vec2[] = [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ];
+        const corners = cornersRound;
         for (const [index, [sx, sz]] of corners.entries()) {
             mesh.tube('metalRust', [sx * spread, -0.2, sz * spread], [sx * 0.25, height, sz * 0.25], 0.06, 5);
             const [nx, nz] = corners[(index + 1) % 4];

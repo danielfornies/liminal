@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
@@ -53,7 +55,7 @@ export const addLeaf = (context: ChunkContext, material: LeafMaterial, from: Vec
         spine[index] = { at: [x + c * run, y + (Math.sin(pitch) * length) / count, z + s * run], pitch };
     }
     const half = width / 2;
-    const [level, lifted] = [Math.cos(fold) * half, Math.sin(fold) * half];
+    const [level, lifted] = polarOffset(fold, half);
     for (const hand of [-1, 1] as const) {
         /** So far out to this hand's side of the midrib, and so far up from it, at `pitch`. */
         const off = (pitch: number, out: number, up: number): Vec3 => {
@@ -106,7 +108,7 @@ export const addRosette = (context: ChunkContext, material: LeafMaterial, at: Ve
         const foot: Vec3 = [at[0] + Math.cos(heading) * out, at[1], at[2] + Math.sin(heading) * out];
         addLeaf(context, material, foot, {
             heading,
-            rise: rise[0] + (rise[1] - rise[0]) * age,
+            rise: lerp(rise[0], rise[1], age),
             droop: random.range(...droop),
             length: long,
             width: width * (long / length[1]),

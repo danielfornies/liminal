@@ -12,6 +12,7 @@ import {
     addObelisk,
     addSpadeAndSpoil,
 } from '../../construction/props/graveProps';
+import { directionTo, midpoint } from '../../shared/geometry';
 import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { wingRandom } from '../moods';
@@ -36,10 +37,11 @@ import {
     axisFrame,
     footprintOf,
     forwardOf,
-    layTrails,
+    nearMiddle,
     type Trail,
     turnsToward,
     twinsIn,
+    waysMeeting,
 } from './recipes';
 
 /**
@@ -53,10 +55,8 @@ const graveRows: Archetype = {
     label: 'Rows of graves',
     weight: 3,
     build: (context) => {
-        const { random, size, placement } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, 0.95);
-        placement.reserve(rectAround(hub, 1.2));
+        const { random, size } = context;
+        const { trails } = waysMeeting(context, { wander: 2.5, half: 0.95, clear: 1.2 });
         const ground = wingRandom(context.info, 'grave rows');
         const era = ground.weighted({ old: 2, victorian: 3, plain: 1 } satisfies Record<
             keyof typeof stoneEras,
@@ -103,9 +103,8 @@ const fenceRound = (context: ChunkContext, rect: Rect, gate: 0 | 1 | 2 | 3): voi
             addIronFence(context, from, to);
             return;
         }
-        const middle: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+        const middle = midpoint(from, to);
+        const [ux, uz] = directionTo(from, to);
         addIronFence(context, from, [middle[0] - ux * 0.55, middle[1] - uz * 0.55]);
         addIronFence(context, [middle[0] + ux * 0.55, middle[1] + uz * 0.55], to);
     });
@@ -219,9 +218,7 @@ const lychGate: Archetype = {
     weight: 1.3,
     build: (context) => {
         const { random, size, placement } = context;
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
-        const trails = layTrails(context, hub, 1.0);
-        placement.reserve(rectAround(hub, 1.2));
+        const { hub, trails } = waysMeeting(context, { wander: 1.5, half: 1.0, clear: 1.2 });
         const trail = random.pick(trails.length ? trails : [{ side: 'n' as const, points: [hub, hub] }]);
         const index = Math.min(trail.points.length - 2, Math.round(trail.points.length * 0.3));
         const [at, next] = [trail.points[index], trail.points[index + 1]];
@@ -256,7 +253,7 @@ const openGrave: Archetype = {
     build: (context) => {
         const { random, size, placement } = context;
         const alongX = random.chance(0.5);
-        const middle: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const middle = nearMiddle(context, 1);
         placement.reserve(rectAround(middle, 3.2));
         // The ways meet at the foot of the grave, where the boards run up to it.
         const trails = layRound(

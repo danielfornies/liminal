@@ -38,6 +38,7 @@ import { addChain } from '../../construction/props/hellProps';
 import { yawTo } from '../../shared/geometry';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { innerRect, lowerCeiling } from './cityRecipes';
@@ -269,7 +270,7 @@ const mirrorRoom: Archetype = {
             context.addDownlight([at[0], height - 0.1, at[1]], 1.1, 0.6, {
                 color: 0xffc890,
                 candela: 26,
-                behavior: { kind: 'steady' },
+                behavior: steadyLight,
             });
         }
         const velvet = random.pick(['velvet', 'clubVelvet'] as const);
@@ -310,7 +311,7 @@ const pensAlongWalls = (context: ChunkContext, frame: AxisFrame): void => {
     const pen = { width: 3, depth: 2, height: 2.7 };
     let pens = 0;
     for (const side of [...frame.acrossSides, frame.endSide, frame.startSide]) {
-        if (context.info.edges[side].shape.kind === 'open') continue;
+        if (context.edgeKind(side) === 'open') continue;
 
         for (const offset of [-4.7, -1.6, 1.5, 4.6]) {
             if (pens === 8) break;
@@ -318,7 +319,7 @@ const pensAlongWalls = (context: ChunkContext, frame: AxisFrame): void => {
             const at = hugWall(context, side, [pen.width, pen.depth], 1.05, offset);
             if (!at || !context.clearOfStairs(rectAround(at.position, pen.width / 2))) continue;
 
-            const light = random.chance(0.3) ? ({ kind: 'flicker' } as const) : ({ kind: 'buzz' } as const);
+            const light = random.chance(0.3) ? flickeringLight : ({ kind: 'buzz' } as const);
             addPen(context, at, { ...pen, light }, () => fillPen(context, pen.width, pen.depth));
             pens++;
         }
@@ -400,7 +401,7 @@ const shutteredWindow = (context: ChunkContext, side: Side, along: number, heigh
     }
     const at = wallFacePoint(side, along, low + 1, 1);
     if (behavior) context.addLight(at, { color: 0xffffff, candela: 34, behavior });
-    else context.addLight(at, { color: 0x9fc4ea, candela: 8, behavior: { kind: 'steady' } });
+    else context.addLight(at, { color: 0x9fc4ea, candela: 8, behavior: steadyLight });
 };
 
 /** A cluster of loudspeakers hung on chains over `[x, z]`, its foot at `bottom`, facing `target`. */

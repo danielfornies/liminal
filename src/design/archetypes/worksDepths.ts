@@ -19,9 +19,12 @@ import {
 import { addPlantBlock, type PlantBlockKind } from '../../construction/props/plantBlocks';
 import { addRobot } from '../../construction/props/robotProps';
 import { edgeOpeningTop } from '../../construction/walls';
-import { rectAround } from '../../shared/rect';
+import { distanceBetween, polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { rectAround, rectCenter, rectEncloses } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { fireLight } from '../../types/lights';
+import { type Side, sides, turnsFromWall } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
     addBeacon,
@@ -34,7 +37,7 @@ import {
     layWreck,
     standMachines,
 } from './industryKit';
-import { axisFrame, footprintOf } from './recipes';
+import { axisFrame, footprintOf, nearMiddle } from './recipes';
 
 /** The blocks that fill the floor between the ways, the biggest first, with how many of each may stand. */
 const blockSizes: readonly { size: Vec2; most: number }[] = [
@@ -47,8 +50,7 @@ const blockSizes: readonly { size: Vec2; most: number }[] = [
 /** Pipes in bundles across the ways just over a head, each run out of one block and into another. */
 const pipeOver = (context: ChunkContext, ways: readonly Rect[], blocks: readonly Rect[]): void => {
     const { random, mesh } = context;
-    const inBlock = (x: number, z: number) =>
-        blocks.some((block) => x > block.x0 && x < block.x1 && z > block.z0 && z < block.z1);
+    const inBlock = (x: number, z: number) => blocks.some((block) => rectEncloses(block, [x, z]));
     for (const { x0, x1, z0, z1 } of ways) {
         const frame = axisFrame(x1 - x0 > z1 - z0 ? 'x' : 'z');
         const [from, to] = frame.axis === 'x' ? [x0, x1] : [z0, z1];
@@ -76,9 +78,9 @@ const machineWarren: Archetype = {
     windingStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         context.standAlone();
-        const hub: Vec2 = [size / 2 + random.range(-3, 3), size / 2 + random.range(-3, 3)];
+        const hub = nearMiddle(context, 3);
         const ways = layAisles(context, hub, 0.72);
         const rate = random.range(0.3, 0.42);
         const kinds: PlantBlockKind[] = [];
@@ -121,8 +123,8 @@ const machineWarren: Archetype = {
         addTaskLamp(context, [hub[0], 3.4, hub[1]], ceilingHeight, { radius: 0.95, candela: 60 });
         // A room walled on every side has no ways.
         const far = ways.length ? random.pick(ways) : null;
-        const corner: Vec2 = far ? [(far.x0 + far.x1) / 2, (far.z0 + far.z1) / 2] : hub;
-        if (Math.hypot(corner[0] - hub[0], corner[1] - hub[1]) > 2.5)
+        const corner: Vec2 = far ? rectCenter(far) : hub;
+        if (distanceBetween(hub, corner) > 2.5)
             addTaskLamp(context, [corner[0], 3.2, corner[1]], ceilingHeight, {
                 radius: 0.9,
                 candela: 60,
@@ -277,7 +279,7 @@ const drawDeck = (context: ChunkContext, kind: DeckKind, half: number): void => 
                 mesh.tube('worksPlate', [x - 2, 1.5, 0.9], [x + 2, 1.5, 0.9], 0.8, 16, true);
                 for (const at of [-1.4, 0, 1.4])
                     mesh.tube('sootyIron', [x + at - 0.08, 1.5, 0.9], [x + at + 0.08, 1.5, 0.9], 0.85, 16, true);
-                addGlow(context, 'underfloorFire', { behavior: { kind: 'fire' } }, (slot) => {
+                addGlow(context, 'underfloorFire', { behavior: fireLight }, (slot) => {
                     for (const slit of [-0.12, 0, 0.12])
                         mesh.box(slot, [x - 0.3, 1.5 + slit - 0.03, 1.66], [x + 0.3, 1.5 + slit + 0.03, 1.74]);
                 });
@@ -304,11 +306,10 @@ const stackWalls = (context: ChunkContext): Vec3[] => {
     const anchors: Vec3[] = [];
     let turning: Side | null = null;
     for (const side of sides) {
-        if (context.info.edges[side].shape.kind === 'open' || !context.clearOfStairs(againstSide(context, side, 1.9)))
-            continue;
+        if (context.edgeKind(side) === 'open' || !context.clearOfStairs(againstSide(context, side, 1.9))) continue;
 
         const kinds = random.shuffle<DeckKind>(['gears', 'rams', 'beams', 'fans', 'tanks', 'cabin']);
-        const turns = ({ n: 0, w: 1, s: 2, e: 3 } as const)[side];
+        const turns = turnsFromWall[side];
         const position = (
             {
                 n: [size / 2, 0.12],
@@ -359,7 +360,7 @@ const addDriveColumn = (context: ChunkContext): Vec3[] => {
     addGlow(
         context,
         'furnaceMouth',
-        { behavior: { kind: 'fire' }, lightPosition: [middle[0], 1.4, middle[1] + 2.7], candela: 16 },
+        { behavior: fireLight, lightPosition: [middle[0], 1.4, middle[1] + 2.7], candela: 16 },
         (slot) => {
             for (let slit = 0; slit < 12; slit++) {
                 const angle = ((slit + 0.5) / 12) * Math.PI * 2;
@@ -405,7 +406,7 @@ const addDriveColumn = (context: ChunkContext): Vec3[] => {
     // Rams all round its foot, one after another.
     for (let ram = 0; ram < 6; ram++) {
         const angle = (ram / 6) * Math.PI * 2;
-        const at: Vec2 = [middle[0] + Math.cos(angle) * 1.5, middle[1] + Math.sin(angle) * 1.5];
+        const at = polar(middle, angle, 1.5);
         mesh.driven({ kind: 'slide', travel: [0, 0.55, 0], rate: 0.4, phase: ram / 6 }, () => {
             mesh.cylinder('wornSteel', at, 0.17, [2, 3.8], { segments: 10, capped: false });
             mesh.cylinder('greasyIron', at, 0.27, [3.8, 4.05], { segments: 10 });
@@ -577,7 +578,7 @@ const machineShaft: Archetype = {
         for (const [index, at] of spots.entries())
             if (placement.isFree(rectAround(at, 0.3), { ignoreDoorways: true })) {
                 placement.reserve(rectAround(at, 0.35));
-                const above: Vec3 = [size / 2 + (at[0] - size / 2) * 0.25, 15, size / 2 + (at[1] - size / 2) * 0.25];
+                const above: Vec3 = [lerp(size / 2, at[0], 0.25), 15, lerp(size / 2, at[1], 0.25)];
                 addFloorLamp(context, at, above, { tone: index ? 'sodium' : 'cold', candela: 850 });
             }
         standMachines(context, 2, [1.7, 1.4], ({ position }) => addBucketChain(context, position));

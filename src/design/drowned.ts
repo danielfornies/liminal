@@ -1,7 +1,7 @@
 import { typedEntries } from '../shared/objects';
 import type { Mood } from '../types/moods';
 import type { ChunkRecord, ZoneId } from '../types/world';
-import { type ArchetypeId, archetypes } from './archetypes';
+import { type ArchetypeId, archetypes, type RoomOdds } from './archetypes';
 import { floodConfig } from './floods';
 import { type WaveManner, waveMannerOf, waveManners } from './greatWave';
 import { starsOfFinish } from './hotelStars';
@@ -128,10 +128,7 @@ export const soakedOdds = (
 const spared = 0.12;
 
 /** The odds of the rooms of a place in such a dream: few that it would have filled to the ceiling. */
-export const sunkenOdds = (
-    zone: ZoneId,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> => {
+export const sunkenOdds = (zone: ZoneId, odds: RoomOdds): RoomOdds => {
     const dry = places[zone];
     if (!dry) return odds;
 

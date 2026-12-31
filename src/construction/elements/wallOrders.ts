@@ -26,8 +26,7 @@ export const raiseWallOrder = (context: ChunkContext): void => {
     const corners = planCorners(context);
     const head = wallHeadOf(context);
     for (const side of sides)
-        if (context.info.edges[side].shape.kind !== 'open')
-            drawBays(new OrderSite(context, side, corners, head), orderBays[order]);
+        if (context.edgeKind(side) !== 'open') drawBays(new OrderSite(context, side, corners, head), orderBays[order]);
 };
 
 /**

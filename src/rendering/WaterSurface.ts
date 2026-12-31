@@ -36,6 +36,7 @@ import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 
 import { worldConfig } from '../design/worldConfig';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { distanceBetween } from '../shared/geometry';
 import type { StandingWater } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, FloorRegion } from '../types/world';
@@ -368,7 +369,7 @@ export class WaterSurface {
      */
     private follow(eye: Vec2, seconds: number, chunks: () => Iterable<WaterChunk>, version: number): Vec2 {
         const { recenter, texelMeters } = waterSurfaceConfig;
-        const moved = !this.center || Math.hypot(eye[0] - this.center[0], eye[1] - this.center[1]) > recenter;
+        const moved = !this.center || distanceBetween(this.center, eye) > recenter;
         const drained = this.shared.u_drained.value;
         const isOther = version !== this.maskVersion || Math.abs(drained - this.maskDrained) > levelStep;
         const changed = isOther && seconds - this.maskSeconds > 0.5;

@@ -3,7 +3,6 @@ import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFloorBreach, addWallBreach, type BreachSense } from '../construction/elements/breach';
 import { addFalseDoor } from '../construction/elements/doors';
 import { addBulb } from '../construction/elements/lighting';
-import { polar } from '../construction/elements/organic';
 import { addPool } from '../construction/elements/pool';
 import { addFlight, addSpiralStair } from '../construction/elements/stairs';
 import {
@@ -86,6 +85,7 @@ import {
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { wallHeadOf } from '../construction/softening';
 import type { PaintingSubject } from '../materials/textures/paintingTexture';
+import { polar, polarOffset } from '../shared/geometry';
 import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
@@ -95,7 +95,7 @@ import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
 import type { ArchetypeId } from './archetypes';
-import { claimFreeSpot, type FreeSpotOptions, randomTurns, turnsToward } from './archetypes/recipes';
+import { claimFreeSpot, type FreeSpotOptions, randomTurns, solidSides, turnsToward } from './archetypes/recipes';
 import {
     addArtwork,
     addTableau,
@@ -121,7 +121,7 @@ import { worldConfig } from './worldConfig';
  * How often the world stops making sense. A slow noise over the world sets how strange each wing is, so
  * whole stretches stay plausible and others fray: there, most rooms hold something that should not be there.
  */
-export const oddityConfig = {
+const oddityConfig = {
     /** Odds that a room holds an oddity, where reality holds and where it frays most. */
     chance: [0.03, 0.6] as Vec2,
     /** How often one comes under the sky, against indoors: it is seen from far off there, and from many rooms at once. */
@@ -740,7 +740,7 @@ const floatingThing = (context: ChunkContext, random: SeededRandom): boolean => 
 
 /** Daylight where there can be none: a window onto a fair sky in a bare wall, or a painted sky overhead. */
 const impossibleSky = (context: ChunkContext, random: SeededRandom): boolean => {
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const walls = solidSides(context);
     if (walls.length && bareWalledZones.includes(context.info.record.zone) && random.chance(0.55)) {
         const side = random.pick(walls);
         const width = random.range(1.4, 3.2);
@@ -774,7 +774,7 @@ const impossibleSky = (context: ChunkContext, random: SeededRandom): boolean => 
  * bricks, a painted sky, or nothing at all.
  */
 const falseDoor = (context: ChunkContext, random: SeededRandom): boolean => {
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const walls = solidSides(context);
     if (!walls.length || context.isOutdoor) return false;
 
     const side: Side = random.pick(walls);
@@ -801,7 +801,7 @@ const falseDoor = (context: ChunkContext, random: SeededRandom): boolean => {
 
 /** A door no higher than a child, low in a bare wall, light leaking round it. */
 const tinyDoor = (context: ChunkContext, random: SeededRandom): boolean => {
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const walls = solidSides(context);
     if (!walls.length) return false;
 
     const side: Side = random.pick(walls);
@@ -1198,7 +1198,7 @@ const wrongScaleAnimal = (context: ChunkContext, random: SeededRandom): boolean 
                 const scale = random.range(0.08, 0.14);
                 context.withFrame(
                     {
-                        position: [Math.cos(angle) * reach, Math.sin(angle) * reach],
+                        position: polarOffset(angle, reach),
                         turns: 0,
                         pose: { scale, yaw: random.range(-3, 3) },
                     },
@@ -1416,7 +1416,7 @@ const wallPieceOdds = { beast: 2.2, face: 1.6, hand: 1.4, ball: 1.2, skull: 0.9 
  * colossal head face first, driven into it from the room.
  */
 const throughTheWall = (context: ChunkContext, random: SeededRandom): boolean => {
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const walls = solidSides(context);
     if (!walls.length || context.isOutdoor) return false;
 
     const room = headroom(context) - (context.ceilingHeight - wallHeadOf(context).springing);
@@ -1590,7 +1590,7 @@ const birdMobile = (context: ChunkContext, random: SeededRandom): boolean => {
             const scale = random.range(0.28, 0.45);
             const angle = (bird / count) * Math.PI * 2 + random.range(-0.3, 0.3);
             const reach = random.range(0.2, 0.8);
-            const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+            const [x, z] = polarOffset(angle, reach);
             const y = random.range(1.9, top - 0.6 - height * scale);
             context.withFrame(
                 {
@@ -1883,7 +1883,7 @@ export const letIn = (context: ChunkContext, random: SeededRandom, id: OddityId)
 export const oddityIds = typedKeys(oddities);
 
 /** How strange the wing around a chunk is, from 0 (plausible) to 1 (fraying), by slow noise over the world. */
-export const strangenessAt = (context: ChunkContext): number =>
+const strangenessAt = (context: ChunkContext): number =>
     chunkStrangeness(context.info.worldSeed, context.info.coordinates);
 
 export type OddityOptions = {

@@ -15,7 +15,7 @@ export type BlockPlace = 'plaza' | 'lanes' | 'stacked';
  * end, and what is left between the plazas falls into patches of tight lanes and patches of stacked streets,
  * so a walk keeps going from the tight to the enormous and back.
  */
-export const blockPlanConfig = {
+const blockPlanConfig = {
     /** The zone laid out so. */
     zone: 'megablock' satisfies ZoneId as ZoneId,
     /** Chunks along a precinct, and the share of precincts that hold a plaza. */

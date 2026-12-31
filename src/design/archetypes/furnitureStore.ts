@@ -41,6 +41,8 @@ import {
 } from '../../construction/props/storeProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersByRow } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
 import { wingRandom } from '../moods';
@@ -56,12 +58,11 @@ import {
     solidSides,
     twinsIn,
 } from './recipes';
-import { bedSteps } from './storeSteps';
+import { bedSteps, roomSetColors } from './storeSteps';
 
 const storeLights = (context: ChunkContext, frame: AxisFrame): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.06, dead: 0.18 } });
 
-const roomSetColors = ['roomSetSage', 'roomSetClay', 'roomSetNavy', 'roomSetMustard', 'showroomWall'] as const;
 const covers = ['sofaGrey', 'sofaOat', 'fabric', 'velvet', 'fabricDark', 'damask', 'linen', 'quilt'] as const;
 const woods = ['birch', 'birch', 'woodPanel', 'teak', 'plasticWhite'] as const;
 
@@ -86,7 +87,7 @@ const placeInBay = (
 ): boolean => {
     const { frame, along, back, facing } = bay;
     const placement: PropPlacement = {
-        position: frame.point((along[0] + along[1]) / 2 + offset, back + facing * depth),
+        position: frame.point(middleOfSpan(along) + offset, back + facing * depth),
         turns: ((frame.facingAcross(facing) + turns) % 4) as QuarterTurns,
     };
     if (!context.placement.claim(footprintOf(placement, size))) return false;
@@ -101,7 +102,7 @@ const bayWidth = (bay: Bay) => bay.along[1] - bay.along[0] - 0.3;
 /** A rug laid in a bay, `depth` (from, to) in from its back and most of its width. */
 const bayRug = (context: ChunkContext, bay: Bay, [from, to]: Vec2): void => {
     const half = Math.min(1.6, bayWidth(bay) / 2 - 0.2);
-    const middle = (bay.along[0] + bay.along[1]) / 2;
+    const middle = middleOfSpan(bay.along);
     const [a, b] = [bay.back + bay.facing * from, bay.back + bay.facing * to];
     const rug = bay.frame.rect([middle - half, middle + half], [Math.min(a, b), Math.max(a, b)]);
     context.mesh.level(
@@ -202,7 +203,7 @@ const roomSets = {
                 0.1,
             )
         ) {
-            const [x, z] = bay.frame.point((bay.along[0] + bay.along[1]) / 2, bay.back + bay.facing * 2.4);
+            const [x, z] = bay.frame.point(middleOfSpan(bay.along), bay.back + bay.facing * 2.4);
             addShowroomPendant(context, [x, z], 1.6, {
                 shade: random.pick(['plasticWhite', 'brass', 'roomSetNavy', 'roomSetMustard'] as const),
                 lit: random.chance(0.35),
@@ -581,7 +582,7 @@ const warehouse: Archetype = {
                 const across = row.sides.length === 2 ? row.across + sign * 0.6 : row.across;
                 for (const range of ranges) {
                     const placement: PropPlacement = {
-                        position: frame.point((range[0] + range[1]) / 2, across),
+                        position: frame.point(middleOfSpan(range), across),
                         turns: frame.axis === 'x' ? 0 : 1,
                     };
                     if (context.placement.claim(footprintOf(placement, [5.5, 1.2])))
@@ -672,12 +673,7 @@ const addCafeTable = (context: ChunkContext, center: Vec2, frame: AxisFrame): vo
             0.008,
             1,
         );
-        for (const [dx, dz] of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-        ] as const)
+        for (const [dx, dz] of cornersByRow)
             mesh.box(
                 'chrome',
                 [center[0] + dx * (radius - 0.05) - 0.02, 0, center[1] + dz * (radius - 0.05) - 0.02],

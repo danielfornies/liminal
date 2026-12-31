@@ -1,10 +1,12 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addRosette } from '../elements/leaves';
 import { addLeafClump, addLimb, addLump, type Foliage } from '../elements/nature';
-import { polar } from '../elements/organic';
 import type { Quad } from '../quads';
 
 /**
@@ -44,18 +46,14 @@ const addLayeredTree = (context: ChunkContext, [x, z]: Vec2, options: LayeredTre
         // The higher a limb goes the less far out it reaches, so the crown is a dome of shelves.
         const out = spread * (1.25 - (tall / height) * 0.65) * random.range(0.85, 1.05);
         const [ex, ez] = polar([x, z], angle, out);
-        const elbow: Vec3 = [
-            fork[0] + (ex - fork[0]) * 0.45,
-            fork[1] + (tall - fork[1]) * 0.72,
-            fork[2] + (ez - fork[2]) * 0.45,
-        ];
+        const elbow: Vec3 = [lerp(fork[0], ex, 0.45), lerp(fork[1], tall, 0.72), lerp(fork[2], ez, 0.45)];
         addLimb(context, 'bark', [fork, elbow, [ex, tall, ez]], { radii: [0.11, 0.025], sides: 5, gnarl: 0.15 });
         for (const share of shares) {
             const wide = pad[0] * (0.7 + share * 0.3) * random.range(0.85, 1.15);
             const at: Vec3 = [
-                fork[0] + (ex - fork[0]) * share + random.range(-0.3, 0.3),
-                fork[1] + (tall - fork[1]) * Math.min(1, share * 1.15) + pad[1] * 0.4,
-                fork[2] + (ez - fork[2]) * share + random.range(-0.3, 0.3),
+                lerp(fork[0], ex, share) + random.range(-0.3, 0.3),
+                lerp(fork[1], tall, Math.min(1, share * 1.15)) + pad[1] * 0.4,
+                lerp(fork[2], ez, share) + random.range(-0.3, 0.3),
             ];
             addLeafClump(context, foliage, at, { radii: [wide, pad[1], wide], cover }, heart);
         }
@@ -309,10 +307,10 @@ export const addUpsweptRoof = (context: ChunkContext, roof: UpsweptRoof): void =
     const { mesh } = context;
     const { half, eaves, ridge, ridgeHalf, sweep, wood = 'bridgeRed' } = roof;
     const at: RoofPoint = (turn, s, t, drop = 0) => {
-        const [ex, ez] = [half[0] + (ridgeHalf - half[0]) * t, half[1] * (1 - t)];
+        const [ex, ez] = [lerp(half[0], ridgeHalf, t), half[1] * (1 - t)];
         const corner = Math.abs(s) ** 3 * (1 - t) ** 2;
         const flung = 1 + 0.07 * corner;
-        const y = eaves + (ridge - eaves) * t ** 1.55 + sweep * corner - drop;
+        const y = lerp(eaves, ridge, t ** 1.55) + sweep * corner - drop;
         const [x, z] = turn % 2 ? [ex, s * ez] : [s * ex, ez];
         return turn < 2 ? [x * flung, y, z * flung] : [-x * flung, y, -z * flung];
     };
@@ -354,9 +352,9 @@ const fretBay = (
 ): void => {
     const { mesh } = context;
     const at = (share: number, y: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * share,
+        lerp(from[0], to[0], share),
         floor + y,
-        from[1] + (to[1] - from[1]) * share,
+        lerp(from[1], to[1], share),
     ];
     const fret: MaterialKey = isFull && wood === 'bridgeRed' ? 'latticeGreen' : wood;
     const reach = isFull ? top - 0.5 : 0.62;
@@ -498,7 +496,7 @@ export const addPaperLantern = (context: ChunkContext, [x, y, z]: Vec3, radius =
             middle + end * radius * 1.06 - 0.018,
             middle + end * radius * 1.06 + 0.018,
         ]);
-    context.addLight([x, middle - radius - 0.1, z], { color: 0xff9a4a, candela: 3, behavior: { kind: 'flicker' } });
+    context.addLight([x, middle - radius - 0.1, z], { color: 0xff9a4a, candela: 3, behavior: flickeringLight });
 };
 
 /** A low mound of moss, `radii` across and `height` high, soft underfoot to look at and never walked on. */

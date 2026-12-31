@@ -1,4 +1,4 @@
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import type { FootstepSurface } from '../types/world';
 import type { PlayerSounds } from './playerSounds';
 import type { TakePlayback } from './recordedTakes';
@@ -121,7 +121,7 @@ const wade = (context: AudioContext, output: Output, noise: NoiseBank, sounds: P
         sounds.play(take, output, {
             rate,
             level: level[id] * weight * (intensity / stepTouch.walking) ** stepTouch.loudness * jitter(0.12),
-            brightness: dullest + (brightest - dullest) * hardness,
+            brightness: lerp(dullest, brightest, hardness),
             pan: foot * stepTouch.side * jitter(0.3),
             reverb,
         });
@@ -200,7 +200,7 @@ export const playFootstep = (
     const pan = echo ? echo.pan : step.foot * side * jitter(sideJitter / side);
     const reverb = voice.reverb * (echo ? 2.2 : 1);
     const delay = echo?.delay ?? 0;
-    const brightness = (dullest + (brightest - dullest) * hardness ** 1.5) * (1 - wetDulling * wet);
+    const brightness = lerp(dullest, brightest, hardness ** 1.5) * (1 - wetDulling * wet);
     sounds.play(take, output, {
         rate,
         level,

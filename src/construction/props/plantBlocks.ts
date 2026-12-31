@@ -1,5 +1,7 @@
+import { cornersRound } from '../../shared/geometry';
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addSlackCable } from '../elements/cables';
 import { addGlow } from '../elements/lighting';
@@ -70,7 +72,7 @@ const drawBoilerBay = (context: ChunkContext, { half: [x, z], random }: Bay): vo
             context,
             'furnaceMouth',
             {
-                behavior: { kind: 'fire' },
+                behavior: fireLight,
                 ...(side > 0 ? { lightPosition: [door, middle, z + 0.4], candela: 9 } : {}),
             },
             (slot) => {
@@ -185,12 +187,7 @@ export const addPlantBlock = (
         const paint = random.pick(paints);
         const bay: Bay = { half: [x, z], tempo, random };
         mesh.box('sootyIron', [-x, 0, -z], [x, sill, z], ['bottom']);
-        for (const [px, pz] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ])
+        for (const [px, pz] of cornersRound)
             mesh.box(
                 'sootyIron',
                 [px * x, sill, pz * z],

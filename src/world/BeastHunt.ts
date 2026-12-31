@@ -20,6 +20,7 @@ import { feetFallen } from '../rendering/machineGait';
 import { gaitMetres, treadBegun, treadOn, type WolfPlace, type WolfTread } from '../rendering/wolfTread';
 import { distanceBetween, groundDistance } from '../shared/geometry';
 import { clamp, dampFactor, lerp, smoothFraction, smoothstep, turnTo } from '../shared/math';
+import { anyWithin } from '../shared/random';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
@@ -160,13 +161,13 @@ type Hunter = Omit<BeastStanding, 'paws'> & {
 /** Seconds until the motor of one of `kind` catches again. */
 const untilItCatches = (kind: Beast): number => {
     const { catches } = beasts[kind];
-    return catches ? lerp(...catches.every, Math.random()) : 0;
+    return catches ? anyWithin(catches.every) : 0;
 };
 
 /** Seconds on stairs until one of `kind` misses its footing again. */
 const untilItStumbles = (kind: Beast): number => {
     const { stumbles } = beasts[kind];
-    return stumbles ? lerp(...stumbles.every, Math.random()) : 0;
+    return stumbles ? anyWithin(stumbles.every) : 0;
 };
 
 /** A beast of `kind` at `feet`, about to set out for the player at `to`. */
@@ -204,7 +205,7 @@ export const springAt = (seconds: number, gathers: number): Pick<BeastPose, 'coi
         coil: sprung ? Math.max(0, 1 - sprung * springConfig.uncoils) : 1 - (1 - clamp(seconds / gathers, 0, 1)) ** 2,
         leap: 1 - (1 - sprung) ** springConfig.bursts,
         gape: lerp(
-            open * smoothstep(0, gathers + (leaps - gathers) * 0.6, seconds),
+            open * smoothstep(0, lerp(gathers, leaps, 0.6), seconds),
             shut,
             smoothstep(leaps - snaps, leaps + shuts * 0.3, seconds),
         ),
@@ -773,7 +774,7 @@ export class BeastHunt {
         const onward = low > 0 ? facingAlong(physics, beast, this.wayBefore(beast, feet)) : Math.atan2(dx, dz);
         const heading = isEnd ? Math.atan2(feet[0] - x, feet[2] - z) : onward;
         const share = beast.barred || beast.hunt.speed === 0 ? 0 : step / look;
-        const moved: Vec2 = [x + (toX - x) * share, z + (toZ - z) * share];
+        const moved: Vec2 = [lerp(x, toX, share), lerp(z, toZ, share)];
         const under = physics.floorAt(moved, y).height;
         beast.feet = [moved[0], share ? lerp(y, under, dampFactor(9, deltaSeconds)) : y, moved[1]];
 

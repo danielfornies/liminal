@@ -146,7 +146,7 @@ const foldedStreet: Archetype = {
     weight: 1.7,
     build: (context) => {
         const { random, size, mesh, placement } = context;
-        const open = sides.filter((side) => context.info.edges[side].shape.kind !== 'wall');
+        const open = sides.filter((side) => context.edgeKind(side) !== 'wall');
         const turns = footTurns[random.pick(open.length ? open : [...sides])];
         const outer = road.half + road.kerb;
         context.withFrame({ position: [size / 2, size / 2], turns, decay: 'whole' }, () => {

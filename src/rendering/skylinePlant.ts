@@ -27,6 +27,7 @@ import { throughSmog } from '../materials/nodes/smog';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { SkylineLook, ThroughAir } from '../materials/standInMaterial';
 import { dustNoise } from '../materials/volumeMaterial';
+import { lerp } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import { ambientFactor, defaultDarkness } from './lightField/bake';
 import { clearThrough, skyAir } from './skyAir';
@@ -230,9 +231,9 @@ const lancet = (middle: number, wide: number, low: number, high: number): Vec2[]
         [middle - half, low],
         [middle + half, low],
         [middle + half, springs],
-        [middle + half * 0.62, springs + (high - springs) * 0.6],
+        [middle + half * 0.62, lerp(springs, high, 0.6)],
         [middle, high],
-        [middle - half * 0.62, springs + (high - springs) * 0.6],
+        [middle - half * 0.62, lerp(springs, high, 0.6)],
         [middle - half, springs],
     ];
 };

@@ -11,6 +11,7 @@ import { addPlainChair } from '../../construction/elements/surreal';
 import { addCastBunk, addCastCounter, addCastTable } from '../../construction/props/cellProps';
 import { type Face, faceBox, facePoint } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, sides } from '../../types/world';
@@ -65,7 +66,7 @@ const layCell = (
     const hatch = random.range(across[0] + 0.8, across[1] - 0.8);
     box('metalDark', [back + 0.06, back + 0.12], [hatch - half, hatch + half], [0, height]);
     box(light === 'dark' ? 'metalPaint' : seam, [back + 0.12, back + 0.13], [hatch + 0.36, hatch + 0.39], [0.1, 1.98]);
-    const thing = hatch > (across[0] + across[1]) / 2 ? across[0] + 0.55 : across[1] - 0.55;
+    const thing = hatch > middleOfSpan(across) ? across[0] + 0.55 : across[1] - 0.55;
     const kind = random.weighted({ bunk: 5, table: 3, nothing: 2 });
     if (kind === 'bunk') {
         box(homeLining, [back + 0.1, back + 2.2], [thing - 0.45, thing + 0.45], [0, 0.4]);
@@ -76,7 +77,7 @@ const layCell = (
     }
     if (light === 'dark') return;
 
-    addCellLamp(context, frame.point(back + 1.3, (across[0] + across[1]) / 2), floor, light === 'lamp' ? 9 : 0);
+    addCellLamp(context, frame.point(back + 1.3, middleOfSpan(across)), floor, light === 'lamp' ? 9 : 0);
 };
 
 /** One storey of the tower the cell belongs to: its slab, its walls, and two cells side by side open to the drop. */

@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addTicketBooth, addToppledWheel, rustStripes } from '../../construction/props/fairProps';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, directionTo, distanceBetween, onAxis, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -84,7 +84,7 @@ const swanBoat = (context: ChunkContext, headless: boolean): void => {
 /** A swan boat at `at`, turned to look at `toward`; those afloat dip on the water, each in its own time. */
 const float = (context: ChunkContext, at: Vec2, toward: Vec2, sunk: number, headless: boolean): void => {
     const { mesh, random } = context;
-    const yaw = Math.atan2(toward[0] - at[0], toward[1] - at[1]);
+    const yaw = yawTo(at, toward);
     const pose = { yaw, roll: sunk ? random.pick([-1, 1]) * 0.35 : 0, pitch: sunk ? 0.18 : 0 };
     mesh.withFrame(
         { position: at, turns: 0, pose },
@@ -108,8 +108,8 @@ const float = (context: ChunkContext, at: Vec2, toward: Vec2, sunk: number, head
 /** The landing: planks out over the water from the bank to `end`, on posts. */
 const jetty = (context: ChunkContext, from: Vec2, end: Vec2): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(end[0] - from[0], end[1] - from[1]);
-    const [ux, uz] = [(end[0] - from[0]) / length, (end[1] - from[1]) / length];
+    const length = distanceBetween(from, end);
+    const [ux, uz] = directionTo(from, end);
     const at = (along: number, across: number): Vec2 => [
         from[0] + ux * along - uz * across,
         from[1] + uz * along + ux * across,
@@ -142,7 +142,7 @@ export const swanLake: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const towards = random.pick([-1, 1]);
         const centre = frame.point(size / 2 - towards * 0.4, size / 2 + random.range(-0.6, 0.6));
-        const radii: Vec2 = frame.axis === 'x' ? [5.9, 5.1] : [5.1, 5.9];
+        const radii = onAxis(frame.axis, 5.9, 5.1);
         // Before the lake, whose rim takes the floor of all four corners round it.
         const booth = frame.point(size / 2 + towards * 5.9, size / 2 - 5.7);
         if (placement.claim(rectAround(booth, 0.95), { ignoreCorners: true }))
@@ -165,11 +165,11 @@ export const swanLake: Archetype = {
                 centre[0] + Math.cos(angle) * radii[0] * out,
                 centre[1] + Math.sin(angle) * radii[1] * out,
             ];
-            const offLanding = Math.hypot(at[0] - end[0], at[1] - end[1]);
+            const offLanding = distanceBetween(end, at);
             const alongside = frame.axis === 'x' ? Math.abs(at[1] - end[1]) : Math.abs(at[0] - end[0]);
             const behind = towards * (frame.axis === 'x' ? at[0] - end[0] : at[1] - end[1]) > -0.5;
             if (offLanding < 2.6 || (behind && alongside < 2.4)) continue;
-            if (taken.some((other) => Math.hypot(at[0] - other[0], at[1] - other[1]) < 2.7)) continue;
+            if (taken.some((other) => distanceBetween(other, at) < 2.7)) continue;
 
             taken.push(at);
             float(context, at, end, afloat === 2 ? 0.5 : 0, afloat === 4);

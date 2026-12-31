@@ -216,14 +216,9 @@ export class PlayerController {
         return this.lowCeilingAhead;
     }
 
-    /** Whether something overhead keeps the player crouched though they have asked to stand. */
-    get keptDown(): boolean {
-        return this.heldDown;
-    }
-
     /** How tall the body stands now, between upright and crouched. */
     private get bodyHeight(): number {
-        return worldConfig.bodyHeight + (crouch.bodyHeight - worldConfig.bodyHeight) * this.duck;
+        return lerp(worldConfig.bodyHeight, crouch.bodyHeight, this.duck);
     }
 
     /** Horizontal velocity in metres a second along `x` and `z`. */
@@ -359,7 +354,7 @@ export class PlayerController {
         const left = depth > 0 ? abyssPace(depth, this.depthAhead(wish), this.physics.brink) : 1;
         this.heldAtLip = moving && left < heldPace;
         const pace = wadingPace(drag, onSteps) * wadingSurge(drag, this.stridePhase) * left;
-        const speed = upright * this.quake.pace * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
+        const speed = upright * this.quake.pace * lerp(1, movement.crouchFactor, this.duck) * pace;
         if (this.slope) this.slideDown(this.slope, deltaSeconds);
         else if (this.plunge !== 'airborne')
             this.velocity.lerp(
@@ -613,15 +608,13 @@ export class PlayerController {
         const sway = swing * movement.bobSway * bob * (1 + 1.4 * wading) * (1 + 0.5 * this.duck);
         // Hurt, every other step gives way a little.
         const limp = this.stamina.hurting * bob * Math.max(0, Math.sin(this.stridePhase));
-        const eye = worldConfig.eyeHeight + (crouch.eyeHeight - worldConfig.eyeHeight) * this.duckEye;
+        const eye = lerp(worldConfig.eyeHeight, crouch.eyeHeight, this.duckEye);
         const lean = movement.crouchLean * this.duckEye;
         this.stoop = lerp(this.stoop, this.stamina.spent ? 1 : 0, dampFactor(3, deltaSeconds));
         const roll =
             -swing *
                 bob *
-                (movement.strideRoll +
-                    (movement.crouchedStrideRoll - movement.strideRoll) * this.duck +
-                    movement.wadingRoll * wading) +
+                (lerp(movement.strideRoll, movement.crouchedStrideRoll, this.duck) + movement.wadingRoll * wading) +
             movement.limpRoll * limp;
         // Wading, the head dips as each leg shoves through.
         const shove = movement.wadingLean * wading * bob * (1 + 0.5 * Math.cos(this.stridePhase * 2));

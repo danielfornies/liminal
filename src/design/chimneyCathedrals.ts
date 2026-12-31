@@ -1,3 +1,5 @@
+import { polarOffset } from '../shared/geometry';
+import { lerp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { PipeRank, RoofChimney, RoofStorey } from './roofChimneys';
@@ -23,7 +25,7 @@ export type Cathedral = {
     windows: readonly FurnaceWindow[];
 };
 
-export const chimneyCathedralConfig = {
+const chimneyCathedralConfig = {
     /**
      * The two ranks round a dream, the far ones in the gaps of the near: how many there are, how far off, how far from its
      * crossing the nave runs, and how high the tower over the crossing stands, in metres.
@@ -95,7 +97,7 @@ const raiseTower = (
 ): void => {
     const { random, reach, tower, storeys } = work;
     const stages = 4;
-    const heightAt = (stage: number): number => tower * (from + (roof - from) * (stage / stages) ** 0.62);
+    const heightAt = (stage: number): number => tower * lerp(from, roof, (stage / stages) ** 0.62);
     const halfAt = (stage: number): number => reach * half * (1 - 0.15 * stage);
     for (let stage = 0; stage < stages; stage++) {
         const [wide, low, high] = [halfAt(stage), heightAt(stage), heightAt(stage + 1)];
@@ -304,7 +306,7 @@ export const chimneyCathedrals = (seed: number): StandingCathedral[] => {
         return Array.from({ length: count }, (_, index) => {
             const bearing = first + ((index + random.range(-0.25, 0.25)) / count) * Math.PI * 2;
             const distance = random.range(away[0], away[1]);
-            const middle: Vec2 = [Math.cos(bearing) * distance, Math.sin(bearing) * distance];
+            const middle = polarOffset(bearing, distance);
             // Square across the view is a quarter turn from the way it lies; its front is as often at one end as the other.
             const { turned } = chimneyCathedralConfig;
             const across = -bearing + (random.chance(0.5) ? 0.5 : -0.5) * Math.PI + random.range(-turned, turned);

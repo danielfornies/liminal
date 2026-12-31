@@ -4,6 +4,7 @@ import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
+import { boxCorners } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { Side, ZoneId } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
@@ -99,12 +100,7 @@ export const drawCourtRoof = (
         wallFacePoint(side, from, top + rise * 0.5, -ridge + 0.3),
         wallFacePoint(side, from + chimney.wide, peak + chimney.over, -ridge - 0.3),
     ];
-    mesh.box(
-        facing,
-        [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
-        [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])],
-        ['bottom'],
-    );
+    mesh.box(facing, ...boxCorners(a, b), ['bottom']);
 };
 
 /**

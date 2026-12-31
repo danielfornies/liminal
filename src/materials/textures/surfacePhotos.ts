@@ -1,3 +1,4 @@
+import { clamp, lerp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { servedUrl } from '../../shared/served';
 import type { Vec2 } from '../../types/geometry';
@@ -12,7 +13,7 @@ export type DecodedImage = { columns: number; rows: number; pixels: Uint8Clamped
  * The pixels of one image under `public/textures/`, with its bottom row first, as three.js lays an image
  * it loads, so a normal map's green still points up the texture.
  */
-export const decodeImage = async (path: string): Promise<DecodedImage> => {
+const decodeImage = async (path: string): Promise<DecodedImage> => {
     const response = await fetch(servedUrl(`textures/${path}`));
     if (!response.ok) throw new Error(`No image at ${path}: ${response.status}`);
 
@@ -213,9 +214,9 @@ export const paintPhoto = (
     const lit = (shade * (0.4 + 0.6 * sample.occlusion)) / (0.4 + 0.6 * mean.occlusion);
     for (let channel = 0; channel < 3; channel++) {
         const ratio = sample.color[channel] / Math.max(mean.color[channel], 0.01);
-        texel.color[channel] = color[channel] * lit * Math.max(0, 1 + (ratio - 1) * contrast);
+        texel.color[channel] = color[channel] * lit * Math.max(0, lerp(1, ratio, contrast));
     }
-    texel.roughness = Math.min(1, Math.max(0.05, roughness + (sample.roughness - mean.roughness) * contrast));
+    texel.roughness = clamp(roughness + (sample.roughness - mean.roughness) * contrast, 0.05, 1);
     texel.tilt[0] = sample.tilt[0];
     texel.tilt[1] = sample.tilt[1];
 };

@@ -1,7 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, polarOffset, unit2 } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
+import { rectEncloses } from '../../shared/rect';
+import { onCircle, toPlan } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
-import type { LightBehavior } from '../../types/lights';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
@@ -15,15 +18,13 @@ import { addFigure, drawMoltenFigure, drawSunkFigure, type FigurePose } from './
  * lava in the floor, the damned cut in black stone or swallowed half into the rock, and a great iron door.
  */
 
-const fire = { kind: 'fire' } as const satisfies LightBehavior;
-
 /**
  * A fire at `base`, about `height` tall: three flames set round one another, with a flickering light a little
  * above them if `candela` gives one.
  */
 const addFlame = (context: ChunkContext, base: Vec3, height: number, candela: number): void => {
     const [x, y, z] = base;
-    addGlow(context, 'fireFlame', { behavior: fire, lightPosition: [x, y + height * 0.6, z], candela }, (slot) => {
+    addGlow(context, 'fireFlame', { behavior: fireLight, lightPosition: [x, y + height * 0.6, z], candela }, (slot) => {
         const { mesh, random } = context;
         for (let tongue = 0; tongue < 3; tongue++) {
             const beside = (tongue - 1) * height * 0.13;
@@ -36,7 +37,7 @@ const addFlame = (context: ChunkContext, base: Vec3, height: number, candela: nu
 
 /** A bed of coals under a fire, glowing in the gaps between them. */
 const addCoals = (context: ChunkContext, [x, z]: Vec2, radius: number, height: number): void =>
-    addGlow(context, 'ember', { behavior: fire }, (slot) => context.mesh.disc(slot, [x, z], [0, radius], height));
+    addGlow(context, 'ember', { behavior: fireLight }, (slot) => context.mesh.disc(slot, [x, z], [0, radius], height));
 
 /** Stones set in a ring `radius` out from `[x, z]`, for a fire to burn in. */
 const addStoneRing = (context: ChunkContext, [x, z]: Vec2, radius: number): void => {
@@ -91,13 +92,7 @@ export const addIronBrazier = (context: ChunkContext, placement: PropPlacement):
         const { mesh } = context;
         for (let leg = 0; leg < 3; leg++) {
             const angle = (leg / 3) * Math.PI * 2 + 0.4;
-            mesh.tube(
-                'hellIron',
-                [Math.cos(angle) * 0.32, 0, Math.sin(angle) * 0.32],
-                [Math.cos(angle) * 0.1, 0.78, Math.sin(angle) * 0.1],
-                0.025,
-                5,
-            );
+            mesh.tube('hellIron', onCircle(angle, 0.32, 0), onCircle(angle, 0.1, 0.78), 0.025, 5);
         }
         mesh.lathe(
             'hellIron',
@@ -120,8 +115,7 @@ export const addIronBrazier = (context: ChunkContext, placement: PropPlacement):
 /** A cup of fire on a bracket bolted to the rock at `spot`; `lit`, it throws its light round it, else only glows. */
 export const addWallFire = (context: ChunkContext, { position, normal }: RockSpot, lit = true): void => {
     const { mesh } = context;
-    const out = Math.hypot(normal[0], normal[2]) || 1;
-    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [ux, uz] = unit2(toPlan(normal));
     const [x, y, z] = position;
     const cup: Vec3 = [x + ux * 0.32, y, z + uz * 0.32];
     mesh.tube('hellIron', [x - ux * 0.05, y - 0.05, z - uz * 0.05], [cup[0], y - 0.12, cup[2]], 0.02, 5);
@@ -164,7 +158,7 @@ export const addBonePile = (context: ChunkContext, placement: PropPlacement, rad
         for (let bone = 0; bone < Math.round(radius * 14); bone++) {
             const angle = random.range(0, Math.PI * 2);
             const reach = random.range(0.05, radius);
-            const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+            const [x, z] = polarOffset(angle, reach);
             const heading = random.range(0, Math.PI * 2);
             const half = random.range(0.1, 0.24);
             mesh.tube(
@@ -294,8 +288,7 @@ export const addMoltenFigure = (context: ChunkContext, at: Vec2, yaw: number): v
 /** Thorns of basalt jutting from the rock at `spot`, raking out and down towards whoever passes under them. */
 export const addThorns = (context: ChunkContext, { position, normal }: RockSpot, count = 3): void => {
     const { mesh, random } = context;
-    const out = Math.hypot(normal[0], normal[2]) || 1;
-    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [ux, uz] = unit2(toPlan(normal));
     const [tx, tz] = [-uz, ux];
     const [x, y, z] = position;
     for (let thorn = 0; thorn < count; thorn++) {
@@ -321,9 +314,7 @@ const onCrust = (context: ChunkContext, [x, z]: Vec2): boolean =>
     z > 0.6 &&
     x < context.size - 0.6 &&
     z < context.size - 0.6 &&
-    !context.floorHoles.some(
-        (hole) => x > hole.x0 - 0.3 && x < hole.x1 + 0.3 && z > hole.z0 - 0.3 && z < hole.z1 + 0.3,
-    );
+    !context.floorHoles.some((hole) => rectEncloses(hole, [x, z], 0.3));
 
 /**
  * A thread of lava running over the floor along `path`, about `half` either side of it and swelling and
@@ -341,14 +332,14 @@ export const addLavaRill = (context: ChunkContext, path: readonly Vec2[], half: 
     );
     const edge = (index: number, sign: number): Vec3 => {
         const [a, b] = [kept[Math.max(0, index - 1)], kept[Math.min(kept.length - 1, index + 1)]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const length = distanceBetween(a, b) || 1;
         const [nx, nz] = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
         return [kept[index][0] + nx * widths[index] * sign, 0.012, kept[index][1] + nz * widths[index] * sign];
     };
     for (let index = 0; index + 1 < kept.length; index++)
         mesh.quad('lava', [edge(index, -1), edge(index, 1), edge(index + 1, 1), edge(index + 1, -1)], [0, 1, 0]);
     const [x, z] = kept[Math.floor(kept.length / 2)];
-    context.addLight([x, 0.5, z], { color: 0xff5a14, candela: 12, behavior: fire });
+    context.addLight([x, 0.5, z], { color: 0xff5a14, candela: 12, behavior: fireLight });
 };
 
 /**
@@ -388,14 +379,13 @@ export const addLavaCracks = (context: ChunkContext, from: Vec2, reach: number, 
 
     for (let fork = 0; fork <= forks; fork++)
         crack(from, random.range(0, Math.PI * 2), reach * random.range(0.6, 1), random.range(0.07, 0.16), 2);
-    context.addLight([from[0], 0.5, from[1]], { color: 0xff5a14, candela: 10, behavior: fire });
+    context.addLight([from[0], 0.5, from[1]], { color: 0xff5a14, candela: 10, behavior: fireLight });
 };
 
 /** A few sets of long scratches clawed into the rock at `spot`, four to a set. */
 export const addScratches = (context: ChunkContext, { position, normal }: RockSpot): void => {
     const { mesh, random } = context;
-    const out = Math.hypot(normal[0], normal[2]) || 1;
-    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [ux, uz] = unit2(toPlan(normal));
     const [tx, tz] = [-uz, ux];
     const [x, y, z] = position;
     const length = random.range(0.4, 0.8);
@@ -410,8 +400,7 @@ export const addScratches = (context: ChunkContext, { position, normal }: RockSp
 /** A crack of glowing rock at `spot`, wandering down the wall, its heat lighting the stone round it. */
 export const addLavaSeam = (context: ChunkContext, { position, normal }: RockSpot, length = 1.2): void => {
     const { random } = context;
-    const out = Math.hypot(normal[0], normal[2]) || 1;
-    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [ux, uz] = unit2(toPlan(normal));
     const [tx, tz] = [-uz, ux];
     const [x, y, z] = position;
     const steps = 5;
@@ -423,7 +412,7 @@ export const addLavaSeam = (context: ChunkContext, { position, normal }: RockSpo
     addGlow(
         context,
         'lavaSeam',
-        { behavior: fire, lightPosition: [x + ux * 0.4, y - length * 0.4, z + uz * 0.4], candela: 8 },
+        { behavior: fireLight, lightPosition: [x + ux * 0.4, y - length * 0.4, z + uz * 0.4], candela: 8 },
         (slot) => {
             let before = point(0, 0);
             for (let step = 1; step <= steps; step++) {
@@ -441,8 +430,7 @@ export const addLavaSeam = (context: ChunkContext, { position, normal }: RockSpo
  */
 export const addIronDoor = (context: ChunkContext, { position, normal }: RockSpot, [width, height]: Vec2): void => {
     const { mesh } = context;
-    const out = Math.hypot(normal[0], normal[2]) || 1;
-    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [ux, uz] = unit2(toPlan(normal));
     const [tx, tz] = [-uz, ux];
     const [x, , z] = position;
     const turn = -Math.atan2(tz, tx);
@@ -474,7 +462,7 @@ export const addIronDoor = (context: ChunkContext, { position, normal }: RockSpo
         });
     }
     slab(0, height + 0.3, 0.25, [width + 1.5, 0.7, 0.7], 'hellBasaltRed');
-    addGlow(context, 'lavaSeam', { behavior: fire, lightPosition: at(0, 1.4, 1.2), candela: 24 }, (slot) =>
+    addGlow(context, 'lavaSeam', { behavior: fireLight, lightPosition: at(0, 1.4, 1.2), candela: 24 }, (slot) =>
         mesh.orientedBox(slot, at(0, height / 2, 0.19), [0.05, height - 0.1, 0.02], [0, turn, 0]),
     );
 };

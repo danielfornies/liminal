@@ -9,6 +9,7 @@ import {
 import { addArcade, addBarrelVault, addDropCeiling, addVaultRib } from '../../construction/elements/vaults';
 import { buildInteriorWall, type WallFinish } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
@@ -93,7 +94,7 @@ export const alongSolidWalls = (
     originDepth?: number,
 ): void => {
     for (const side of only) {
-        if (context.info.edges[side].shape.kind !== 'wall') continue;
+        if (context.edgeKind(side) !== 'wall') continue;
 
         alongWall(context, side, spacing, footprint, (position, turns) => place(position, turns, side), originDepth);
     }
@@ -128,7 +129,7 @@ export const insetFaceOffset = 0.2;
 export const doorwayOf = (context: ChunkContext, frame: AxisFrame, index: 0 | 1, width = 2.4): Vec2 => {
     const span = openSpanOf(context.info.edges[frame.acrossSides[index]].shape);
     const reach = width / 2 + 0.4;
-    const middle = span ? Math.min(context.size - reach, Math.max(reach, (span[0] + span[1]) / 2)) : context.size / 2;
+    const middle = span ? Math.min(context.size - reach, Math.max(reach, middleOfSpan(span))) : context.size / 2;
     return [middle - width / 2, middle + width / 2];
 };
 

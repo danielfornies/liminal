@@ -1,4 +1,5 @@
 import { colliderBounds, pointInPolygon } from '../../shared/geometry';
+import { clamp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { Collider } from '../../types/world';
 
@@ -25,7 +26,7 @@ export const castsLightShadow = (collider: Collider, floor = 0): boolean =>
 const segmentDistance = ([px, pz]: Vec2, [ax, az]: Vec2, [bx, bz]: Vec2): number => {
     const [dx, dz] = [bx - ax, bz - az];
     const lengthSquared = dx * dx + dz * dz;
-    const t = lengthSquared > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lengthSquared)) : 0;
+    const t = lengthSquared > 0 ? clamp(((px - ax) * dx + (pz - az) * dz) / lengthSquared, 0, 1) : 0;
     return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 };
 
@@ -100,13 +101,4 @@ export const isBlocked = (occupancy: Occupancy, from: Vec2, to: Vec2, margin: nu
         if (blocked[row * columns + column]) return true;
     }
     return false;
-};
-
-/** Whether a solid stands at `point`. Outside the grid nothing does. */
-export const isOccupied = (occupancy: Occupancy, [x, z]: Vec2): boolean => {
-    const { origin, cell, columns, rows, blocked } = occupancy;
-    const column = Math.floor((x - origin[0]) / cell);
-    const row = Math.floor((z - origin[1]) / cell);
-    if (column < 0 || row < 0 || column >= columns || row >= rows) return false;
-    return blocked[row * columns + column] === 1;
 };

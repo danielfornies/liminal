@@ -1,4 +1,5 @@
 import type { Variation } from '../design/reactions';
+import { anyBetween } from '../shared/random';
 import type { NoiseBank } from './soundBeds';
 import { noiseBurst, type Output, thump } from './soundEvents';
 
@@ -16,8 +17,6 @@ const unchanged: SoundChange = { far: 0.5, slow: 1, extra: 0 };
 /** How much louder a sound is, and how much more of the room is in it, for how far off it comes from. */
 const heardFrom = (far: number) => ({ loud: 1.3 - 0.6 * far, room: 0.5 + far });
 
-const randomBetween = (low: number, high: number) => low + Math.random() * (high - low);
-
 /** Two or three slow breaths, close by: in through the nose, out through the mouth. */
 export const breath = (
     context: AudioContext,
@@ -30,9 +29,9 @@ export const breath = (
     const count = (Math.random() < 0.5 ? 2 : 3) + extra;
     let delay = 0;
     for (let index = 0; index < count; index++) {
-        const inhale = randomBetween(1, 1.4) * slow;
+        const inhale = anyBetween(1, 1.4) * slow;
         noiseBurst(context, output, noise, {
-            frequency: randomBetween(1300, 1700),
+            frequency: anyBetween(1300, 1700),
             q: 0.9,
             seconds: inhale,
             attack: inhale * 0.7,
@@ -41,9 +40,9 @@ export const breath = (
             pan,
             delay,
         });
-        const exhale = randomBetween(1.3, 1.8) * slow;
+        const exhale = anyBetween(1.3, 1.8) * slow;
         noiseBurst(context, output, noise, {
-            frequency: randomBetween(600, 800),
+            frequency: anyBetween(600, 800),
             q: 0.7,
             seconds: exhale,
             attack: exhale * 0.25,
@@ -52,15 +51,15 @@ export const breath = (
             pan,
             delay: delay + inhale + 0.15,
         });
-        delay += inhale + exhale + randomBetween(0.6, 1.4) * slow;
+        delay += inhale + exhale + anyBetween(0.6, 1.4) * slow;
     }
 };
 
 /** One long sigh let out behind someone: a short breath in, and a slow one out, falling as it goes. */
 export const sigh = (context: AudioContext, output: Output, noise: NoiseBank, level: number): void => {
-    const inhale = randomBetween(0.6, 0.8);
+    const inhale = anyBetween(0.6, 0.8);
     noiseBurst(context, output, noise, {
-        frequency: randomBetween(1300, 1600),
+        frequency: anyBetween(1300, 1600),
         q: 0.9,
         seconds: inhale,
         attack: inhale * 0.7,
@@ -72,9 +71,9 @@ export const sigh = (context: AudioContext, output: Output, noise: NoiseBank, le
         [560, 0.8, 0.35],
     ])
         noiseBurst(context, output, noise, {
-            frequency: frequency * randomBetween(0.93, 1.07),
+            frequency: frequency * anyBetween(0.93, 1.07),
             q: 0.8,
-            seconds: randomBetween(1.5, 1.8),
+            seconds: anyBetween(1.5, 1.8),
             attack: 0.35,
             level: 0.34 * share * level,
             reverb: 0.5,
@@ -91,22 +90,22 @@ export const whisper = (
     { far, slow, extra } = unchanged,
 ): void => {
     const { loud, room } = heardFrom(far);
-    const syllables = Math.floor(randomBetween(9, 16)) + 3 * extra;
+    const syllables = Math.floor(anyBetween(9, 16)) + 3 * extra;
     let delay = 0;
     for (let index = 0; index < syllables; index++) {
         const hiss = Math.random() < 0.45;
-        const seconds = (hiss ? randomBetween(0.05, 0.14) : randomBetween(0.08, 0.2)) * slow;
+        const seconds = (hiss ? anyBetween(0.05, 0.14) : anyBetween(0.08, 0.2)) * slow;
         noiseBurst(context, output, noise, {
-            frequency: hiss ? randomBetween(3500, 6000) : randomBetween(700, 1500),
+            frequency: hiss ? anyBetween(3500, 6000) : anyBetween(700, 1500),
             q: hiss ? 3 : 6,
             seconds,
             attack: seconds * 0.4,
             level: (hiss ? 0.03 : 0.045) * loud,
             reverb: 0.3 * room,
-            pan: pan + randomBetween(-0.05, 0.05),
+            pan: pan + anyBetween(-0.05, 0.05),
             delay,
         });
-        delay += seconds + randomBetween(0.02, 0.12) + (Math.random() < 0.15 ? 0.35 : 0);
+        delay += seconds + anyBetween(0.02, 0.12) + (Math.random() < 0.15 ? 0.35 : 0);
     }
 };
 
@@ -119,10 +118,10 @@ export const knockBeside = (
     { far, slow, extra } = unchanged,
 ): void => {
     const { loud, room } = heardFrom(far);
-    const gap = randomBetween(0.32, 0.5) * slow;
+    const gap = anyBetween(0.32, 0.5) * slow;
     const count = 3 + extra;
     for (let knock = 0; knock < count; knock++) {
-        const delay = knock * gap + (knock === count - 1 ? randomBetween(0.2, 0.5) : 0);
+        const delay = knock * gap + (knock === count - 1 ? anyBetween(0.2, 0.5) : 0);
         noiseBurst(context, output, noise, {
             frequency: 260,
             q: 2.5,
@@ -145,14 +144,14 @@ export const knockBeside = (
 
 /** Someone running, far off, from one side across to the other, and then not. */
 export const runner = (context: AudioContext, output: Output, noise: NoiseBank, from: number): void => {
-    const steps = Math.floor(randomBetween(7, 11));
-    const interval = randomBetween(0.16, 0.21);
+    const steps = Math.floor(anyBetween(7, 11));
+    const interval = anyBetween(0.16, 0.21);
     for (let step = 0; step < steps; step++) {
         const t = step / (steps - 1);
         const pan = from * (1 - 2 * t) * 0.85;
         const delay = step * interval;
         noiseBurst(context, output, noise, {
-            frequency: randomBetween(1200, 1800),
+            frequency: anyBetween(1200, 1800),
             q: 1.4,
             seconds: 0.04,
             level: 0.05 * Math.sin(Math.PI * (0.2 + 0.6 * t)),
@@ -174,12 +173,12 @@ export const lampDying = (
     thump(context, output, { frequency: 78, seconds: 0.16, level: 0.3 * level, reverb: 1.6, pan });
     noiseBurst(context, output, noise, { frequency: 900, q: 2, seconds: 0.05, level: 0.32 * level, reverb: 2, pan });
     noiseBurst(context, output, noise, {
-        frequency: randomBetween(3200, 4600),
+        frequency: anyBetween(3200, 4600),
         q: 8,
         seconds: 0.03,
         level: 0.07 * level,
         pan,
-        delay: randomBetween(0.12, 0.3),
+        delay: anyBetween(0.12, 0.3),
     });
 };
 
@@ -239,7 +238,7 @@ export const swell = (context: AudioContext, output: Output, seconds: number): v
 export const ringing = (context: AudioContext, output: Output, seconds: number): void => {
     const now = context.currentTime;
     const oscillator = context.createOscillator();
-    oscillator.frequency.value = randomBetween(6800, 7600);
+    oscillator.frequency.value = anyBetween(6800, 7600);
     const level = context.createGain();
     level.gain.setValueAtTime(0, now);
     level.gain.linearRampToValueAtTime(0.0045, now + Math.min(2.5, seconds * 0.4));

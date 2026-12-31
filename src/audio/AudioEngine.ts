@@ -378,13 +378,13 @@ export class AudioEngine {
         const throughWalls = 1 - sheltered * weatherVoice.keptOut;
         const { windBed, draught, gale, rainBed, rush, rustle, follow } = weatherVoice;
         const blowing = Math.min(gale, Math.sqrt(wind));
-        const outside = (windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing * throughWalls;
+        const outside = lerp(windBed[0], windBed[1], gust) * blowing * throughWalls;
         const windLevel = indoors ? draught.level * draughtAt(now) : outside;
         this.windWalls?.frequency.setTargetAtTime(indoors ? draught.hertz : openAir, now, follow * 3);
         this.bedScales.get('wind')?.gain.setTargetAtTime(windLevel, now, follow);
         this.bedScales.get('rain')?.gain.setTargetAtTime(rainBed * rain * throughWalls, now, follow * 3);
         gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust * blowing * throughWalls, now, follow);
-        gustVoice.band.frequency.setTargetAtTime(rush.hertz[0] + (rush.hertz[1] - rush.hertz[0]) * gust, now, follow);
+        gustVoice.band.frequency.setTargetAtTime(lerp(rush.hertz[0], rush.hertz[1], gust), now, follow);
         const leafy = Math.min(1, leaves / rustle.fullLeaves);
         gustVoice.rustle.gain.setTargetAtTime(
             rustle.level * leafy * windHere * gust * gust * gust * throughWalls,
@@ -455,7 +455,7 @@ export class AudioEngine {
         const { index, presence } = beatSpell(now + this.beatOffset, this.beatSeed);
         if (mixedZone && 'techno' in zones[mixedZone].soundscape.beds) clubBeat.play(index);
         const cutoff = Math.min(cutoffHertz, far.cutoffHertz);
-        scale.gain.setTargetAtTime(level * (far.share + (1 - far.share) * presence), now, 0.8);
+        scale.gain.setTargetAtTime(level * lerp(far.share, 1, presence), now, 0.8);
         beatWalls.frequency.setTargetAtTime(cutoff * (cutoffHertz / cutoff) ** presence, now, 0.6);
     }
 

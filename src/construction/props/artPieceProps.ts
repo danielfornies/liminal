@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { ellipsoid, roundCone, smoothUnion } from '../sculpt/sdf';
@@ -261,7 +263,7 @@ export const addStandingStones = (
             const angle = (stone / stones) * Math.PI * 2;
             const tall = random.range(1.6, 2.6);
             heights.push(tall);
-            const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+            const [x, z] = polarOffset(angle, radius);
             mesh.orientedBox(
                 material,
                 [x, tall / 2, z],
@@ -273,14 +275,8 @@ export const addStandingStones = (
         }
         if (random.chance(0.6)) {
             const [a, b] = [0, 1];
-            const [ax, az] = [
-                Math.cos((a / stones) * Math.PI * 2) * radius,
-                Math.sin((a / stones) * Math.PI * 2) * radius,
-            ];
-            const [bx, bz] = [
-                Math.cos((b / stones) * Math.PI * 2) * radius,
-                Math.sin((b / stones) * Math.PI * 2) * radius,
-            ];
+            const [ax, az] = polarOffset((a / stones) * Math.PI * 2, radius);
+            const [bx, bz] = polarOffset((b / stones) * Math.PI * 2, radius);
             const top = Math.min(heights[a], heights[b]);
             mesh.orientedBox(
                 material,
@@ -346,18 +342,18 @@ export const addHangingSpiral = (context: ChunkContext, placement: PropPlacement
             const t = step / steps;
             const angle = t * turns * Math.PI * 2;
             const radius = (diameter / 2) * (0.08 + 0.92 * t);
-            const point: [number, number, number] = [
-                Math.cos(angle) * radius,
+            const point: [number, number, number] = onCircle(
+                angle,
+                radius,
                 ceiling - 0.9 - t * (ceiling - 0.9 - bottom),
-                Math.sin(angle) * radius,
-            ];
+            );
             if (previous) mesh.tube(material, previous, point, 0.018 + 0.012 * t, 5);
             previous = point;
         }
     });
 
 /** A low round white plinth `radius` across and `height` tall, a thin shadow gap at its foot; returns its top. */
-export const drawRoundPlinth = (
+const drawRoundPlinth = (
     mesh: ChunkContext['mesh'],
     radius: number,
     height: number,
@@ -413,7 +409,7 @@ export const addRadioTower = (context: ChunkContext, placement: PropPlacement, h
                     [0, turn, 0],
                     0.012,
                 );
-                const [fx, fz] = [Math.cos(angle) * (ring + depth * 0.2), Math.sin(angle) * (ring + depth * 0.2)];
+                const [fx, fz] = polarOffset(angle, ring + depth * 0.2);
                 if (!random.chance(0.78)) continue;
 
                 mesh.orientedBox(
@@ -512,7 +508,7 @@ export const addDressForm = (context: ChunkContext, placement: PropPlacement, he
                     const count = 14;
                     for (let spike = 0; spike < count; spike++) {
                         const angle = ((spike + (row % 2) * 0.5) / count) * Math.PI * 2;
-                        const base: [number, number, number] = [Math.cos(angle) * ring, y, Math.sin(angle) * ring];
+                        const base: [number, number, number] = onCircle(angle, ring, y);
                         mesh.taperedTube(form, base, [base[0] * 1.35, y + 0.025, base[2] * 1.35], [0.018, 0.002], 5);
                     }
                 }

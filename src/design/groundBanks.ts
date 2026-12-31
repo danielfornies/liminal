@@ -1,6 +1,6 @@
 import { openSpanOf } from '../construction/edgeFrame';
 import { closestOnSegment, distanceBetween } from '../shared/geometry';
-import { clamp, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { BankCrest, BankKind, CornerEdge } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
@@ -206,6 +206,6 @@ export const isBlownBare = (worldSeed: number, crests: readonly BankCrest[], poi
 
     const wind = hashUnit(worldSeed, 'ash wind') * Math.PI * 2;
     const intoWind = toCrest[0] * Math.cos(wind) + toCrest[1] * Math.sin(wind);
-    const from = bared.lee + (bared.windward - bared.lee) * smoothstep(-0.6, 0.6, intoWind);
+    const from = lerp(bared.lee, bared.windward, smoothstep(-0.6, 0.6, intoWind));
     return share > from + patchy * 0.16;
 };

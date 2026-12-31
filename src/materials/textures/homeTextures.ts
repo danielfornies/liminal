@@ -2,7 +2,7 @@ import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions, type TextureSet, type TwiceInkedOptions } from './TexelCanvas';
 
 /** Woven checks: broad bands crossing at right angles over a twill, as on a blanket or a shirt. */
 export const tartanTexture = ({
@@ -63,17 +63,7 @@ export const tickingTexture = ({
 };
 
 /** A flat-woven rug: stepped diamonds in bands of two inks across a ground, frayed at nothing in particular. */
-export const kilimTexture = ({
-    seed,
-    ground,
-    inks,
-    size = 512,
-}: {
-    seed: number;
-    ground: Rgb;
-    inks: [Rgb, Rgb];
-    size?: number;
-}): TextureSet => {
+export const kilimTexture = ({ seed, ground, inks, size = 512 }: TwiceInkedOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {

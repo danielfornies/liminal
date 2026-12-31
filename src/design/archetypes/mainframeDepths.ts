@@ -14,10 +14,11 @@ import {
     tierHeight,
 } from '../../construction/props/mainframeProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround, rectCorners } from '../../shared/rect';
+import { lerp } from '../../shared/math';
+import { rectAround, rectCenter, rectCorners } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
-import { type Side, sides } from '../../types/world';
+import { inwardOf, type Side, sides } from '../../types/world';
 import { longAislesAt } from '../longAisles';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
@@ -44,8 +45,7 @@ const cliffOnWall = (context: ChunkContext, side: Side, heights: Vec2): void => 
         w: [face, size / 2],
         e: [size - face, size / 2],
     };
-    const inward: Record<Side, Vec2> = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
-    addRackCliff(context, { position: middle[side], turns: turnsToward(inward[side]) }, size - face * 2, heights);
+    addRackCliff(context, { position: middle[side], turns: turnsToward(inwardOf[side]) }, size - face * 2, heights);
 };
 
 /** How far from the middle of the tower its ring of racks stands, how many of them close it, and how high it goes. */
@@ -107,8 +107,8 @@ const slingCables = (context: ChunkContext, slot: Rect, alongX: boolean, count: 
         const point = (share: number): Vec3 => {
             const y = height - Math.sin(share * Math.PI) * sag;
             return alongX
-                ? [slot.x0 + (slot.x1 - slot.x0) * at, y, slot.z0 + (slot.z1 - slot.z0) * share]
-                : [slot.x0 + (slot.x1 - slot.x0) * share, y, slot.z0 + (slot.z1 - slot.z0) * at];
+                ? [lerp(slot.x0, slot.x1, at), y, lerp(slot.z0, slot.z1, share)]
+                : [lerp(slot.x0, slot.x1, share), y, lerp(slot.z0, slot.z1, at)];
         };
         const material = random.pick(['cable', 'cable', 'toyBlue'] as const);
         for (let piece = 0; piece < 7; piece++) mesh.tube(material, point(piece / 7), point((piece + 1) / 7), 0.045, 5);
@@ -144,7 +144,7 @@ const rackChasm: Archetype = {
         placement.reserve(slot);
         const outline = rectCorners(slot);
         mesh.wall('serverBlack', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
-        const [x, z] = [(slot.x0 + slot.x1) / 2, (slot.z0 + slot.z1) / 2];
+        const [x, z] = rectCenter(slot);
         const banks: [Vec2, Vec2, number][] = [
             [[x, slot.z0 + 0.01], [0, 1], slot.x1 - slot.x0],
             [[x, slot.z1 - 0.01], [0, -1], slot.x1 - slot.x0],
@@ -174,7 +174,7 @@ const rackChasm: Archetype = {
             coldLightAt(context, [x, y, z], candela);
         for (const across of [low - 2.3, high + 2.3])
             for (const along of [3.4, size - 3.4]) addColdVent(context, frame.point(along, across));
-        for (const side of sides.filter((each) => context.info.edges[each].shape.kind !== 'open'))
+        for (const side of sides.filter((each) => context.edgeKind(each) !== 'open'))
             alongWall(context, side, rackSize.width, [rackSize.width, rackSize.depth], (position, turns) =>
                 addTwinRack(context, { position, turns }),
             );

@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/math';
+import { lerp, smoothstep } from '../../shared/math';
 import { hash } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { type Rgb, writeRgb } from './colors';
@@ -87,7 +87,7 @@ export const tileTexture = (options: TileTextureOptions): TextureSet => {
         const edge = smoothstep(groutHalf, groutHalf + bevel, cell.edgeDistance);
         texel.relief = 0.35 + 0.65 * edge + (glossUnit - 0.5) * 0.04 + speck * 0.02;
         const [roughMin, roughMax] = options.roughnessRange;
-        texel.roughness = roughMin + (roughMax - roughMin) * (glossUnit * 0.5 + blotch * 0.5) + (1 - edge) * 0.15;
+        texel.roughness = lerp(roughMin, roughMax, glossUnit * 0.5 + blotch * 0.5) + (1 - edge) * 0.15;
     };
 
     return new TexelCanvas(size)

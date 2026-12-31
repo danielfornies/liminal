@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SheetCell } from '../../materials/wallSheets';
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -191,7 +192,7 @@ export const writing = (
     spacing = 0.035,
 ): void => {
     for (let y = rows[1]; y > rows[0]; y -= spacing) {
-        const end = span[0] + (span[1] - span[0]) * random.range(0.45, 1);
+        const end = lerp(span[0], span[1], random.range(0.45, 1));
         context.mesh.box(ink, [span[0], y - spacing * 0.22, depth], [end, y, depth + 0.002]);
     }
 };

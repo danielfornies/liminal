@@ -22,7 +22,7 @@ import { addMossPatch } from '../../construction/props/rockProps';
 import { addMattress } from '../../construction/props/sculptureProps';
 import { addBench } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
+import { clamp, middleOfSpan } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -426,7 +426,7 @@ const metroPlatform: Archetype = {
         const reach: Vec2 = [hall[0] || -half - 1, hall[1] === size ? size + half + 1 : hall[1]];
         const [ax, az] = [frame.point(0, 0), frame.point(1, 0)];
         const tube = slabField(
-            frame.point((reach[0] + reach[1]) / 2, middle),
+            frame.point(middleOfSpan(reach), middle),
             [az[0] - ax[0], az[1] - ax[1]],
             [(reach[1] - reach[0]) / 2, half],
         );

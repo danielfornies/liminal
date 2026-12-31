@@ -23,8 +23,10 @@ import {
 } from '../../construction/props/mainframeProps';
 import { addCableTray, addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { cellWalls, type MazeEdge, treeOf } from './officeKit';
@@ -65,7 +67,7 @@ const standMazeWall = (context: ChunkContext, wall: MazeEdge, isGlass: boolean):
         turns: alongX ? 0 : 1,
     });
     if (isGlass) {
-        const placement = placed((span[0] + span[1]) / 2);
+        const placement = placed(middleOfSpan(span));
         if (!context.placement.claim(footprintOf(placement, [length, 0.12]), { borderMargin: 0.1 })) return false;
 
         addColdGlass(context, placement, length);
@@ -99,7 +101,7 @@ const addTerminal = (context: ChunkContext, middle: Vec2, [dx, dz]: Vec2): boole
     context.addLight([desk.position[0] - dx * 0.4, 1.15, desk.position[1] - dz * 0.4], {
         color: 0x7fb4ff,
         candela: 3,
-        behavior: { kind: 'steady' },
+        behavior: steadyLight,
     });
     const chair: PropPlacement = { position: [middle[0], middle[1]], turns: turnsToward([dx, dz]), pose: { yaw: 0.5 } };
     if (placement.claim(footprintOf(chair, [0.6, 0.6]))) addOfficeChair(context, chair, 'task');

@@ -1,8 +1,10 @@
+import { lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
-import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import { isOnSolidWall } from './backlit';
 
 /** How far off the wall the view stands, and how many metres of it a repeat of its painting covers. */
 const view = { depth: 0.012, across: 9 };
@@ -16,10 +18,7 @@ const view = { depth: 0.012, across: 9 };
 export const addNightGlass = (context: ChunkContext, side: Side, along: Vec2): boolean => {
     const { mesh, random } = context;
     const top = context.ceilingHeight - 0.05;
-    const span = openSpanOf(context.info.edges[side].shape);
-    const margin = 0.4;
-    if (span && along[1] > span[0] - margin && along[0] < span[1] + margin) return false;
-    if (along[0] < 0.6 || along[1] > context.size - 0.6) return false;
+    if (!isOnSolidWall(context, side, along)) return false;
     if (!context.mountOnWall(side, along, [0, top])) return false;
 
     const point = (at: number, height: number, depth: number): Vec3 => wallFacePoint(side, at, height, depth);
@@ -51,7 +50,7 @@ export const addNightGlass = (context: ChunkContext, side: Side, along: Vec2): b
     mesh.box('metalDark', point(along[0], 0, 0.02), point(along[1], 0.12, 0.1));
     const lamps = Math.max(1, Math.round((along[1] - along[0]) / 5));
     for (let lamp = 0; lamp < lamps; lamp++) {
-        const [x, , z] = point(along[0] + ((lamp + 0.5) / lamps) * (along[1] - along[0]), 1.5, 1.4);
+        const [x, , z] = point(lerp(along[0], along[1], (lamp + 0.5) / lamps), 1.5, 1.4);
         context.addLight([x, 1.5, z], {
             color: 0xc9a27c,
             candela: 7,

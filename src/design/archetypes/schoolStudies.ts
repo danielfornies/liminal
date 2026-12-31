@@ -11,6 +11,7 @@ import {
     addTinyChair,
 } from '../../construction/props/schoolProps';
 import { addEasel } from '../../construction/props/sculptureProps';
+import { polarOffset } from '../../shared/geometry';
 import { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -102,7 +103,7 @@ const artRoom: Archetype = {
         const [seed, variant] = [random.integer(1, 2 ** 30), random.integer(0, 2)];
         for (let easel = 0; easel < easels.count; easel++) {
             const angle = ((easel + 0.5) / easels.count) * Math.PI * 2;
-            const [out, off] = [Math.cos(angle) * easels.radius, Math.sin(angle) * easels.radius];
+            const [out, off] = polarOffset(angle, easels.radius);
             if (Math.min(Math.abs(out), Math.abs(off)) < easels.wayIn) continue;
 
             const placement = {

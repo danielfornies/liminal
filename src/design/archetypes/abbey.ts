@@ -17,7 +17,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { deadTrees, lanternBeside, layRow, plantYews } from './cemeteryKit';
-import { type AxisFrame, askew, axisFrame, claimAcrossWays, layTrails } from './recipes';
+import { type AxisFrame, askew, axisFrame, claimAcrossWays, layTrails, nearMiddle, waysMeeting } from './recipes';
 
 /** A stretch of wall that stands, for hanging ivy on. */
 type Standing = { position: Vec2; width: number };
@@ -150,12 +150,10 @@ const ruinedAbbey: Archetype = {
     label: 'Ruined abbey',
     weight: 2.2,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, size } = context;
         const frame = axisFrame(random.chance(0.5) ? 'x' : 'z');
         const crossing = axisFrame(frame.axis === 'x' ? 'z' : 'x');
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-        const trails = layTrails(context, hub, 1);
-        placement.reserve(rectAround(hub, 1.4));
+        const { trails } = waysMeeting(context, { wander: 2, half: 1, clear: 1.4 });
         const aisle = random.range(4.3, 4.6);
         const [north, south] = [size / 2 - aisle, size / 2 + aisle];
         const run: WallRun = { height: random.range(4.6, 5.6), thickness: 0.85, bayWidth: [2.8, 3.4] };
@@ -270,7 +268,7 @@ const crumblingChapel: Archetype = {
         const { random, size, placement } = context;
         const frame = axisFrame(random.chance(0.5) ? 'x' : 'z');
         const crossing = axisFrame(frame.axis === 'x' ? 'z' : 'x');
-        const middle: Vec2 = [size / 2 + random.range(-1.2, 1.2), size / 2 + random.range(-1.2, 1.2)];
+        const middle = nearMiddle(context, 1.2);
         const [nave, chancel, width] = [random.range(5.4, 6.2), 2.6, random.range(4.8, 5.4)];
         const chancelWidth = width - 1.4;
         const centre = frame.axis === 'x' ? middle[0] : middle[1];
@@ -279,9 +277,7 @@ const crumblingChapel: Archetype = {
         const [a1, a2] = [a0 + nave, a0 + nave + chancel];
         const [c0, c1] = [side - width / 2, side + width / 2];
         const [d0, d1] = [side - chancelWidth / 2, side + chancelWidth / 2];
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-        const trails = layTrails(context, hub, 0.95);
-        placement.reserve(rectAround(hub, 1.2));
+        const { trails } = waysMeeting(context, { wander: 2, half: 0.95, clear: 1.2 });
         const run: WallRun = {
             height: random.range(4, 4.8),
             thickness: 0.7,

@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
+import { polar, polarOffset } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -41,7 +41,7 @@ const cuttingFace = (context: ChunkContext): void => {
             if (reach > radius - 0.3) continue;
 
             const wheel = on(angle, reach, face + 0.12);
-            const [nx, ny] = [Math.cos(angle) * 0.09, Math.sin(angle) * 0.09];
+            const [nx, ny] = polarOffset(angle, 0.09);
             mesh.tube(
                 'wornSteel',
                 [wheel[0] - nx, wheel[1] - ny, wheel[2]],

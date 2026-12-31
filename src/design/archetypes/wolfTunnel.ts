@@ -206,7 +206,7 @@ const darkOf = (context: ChunkContext, { path: [exit], mouth, out }: Lie): Lair[
 /** Raises the bank from one closed side of the room to the other, and bores the tunnel through it. */
 const raiseBank = (context: ChunkContext, { side, path, lair, back, open }: Lie, trails: readonly Trail[]): Crags => {
     // A way in through a gap in the bank's own stretch of a side is cut through it.
-    const ways = trails.filter((trail) => context.info.edges[trail.side].shape.kind !== 'open');
+    const ways = trails.filter((trail) => context.edgeKind(trail.side) !== 'open');
     return raiseCrags(context, {
         mass: {
             ways: [rectKeepout(open, 0), ...trailKeepouts(ways, 1.4)],

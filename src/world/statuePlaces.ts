@@ -2,14 +2,14 @@ import { wallFacePoint } from '../construction/edgeFrame';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
 import { keepingPlace, retracing, statueConfig } from '../design/dreamerStatue';
 import { worldConfig } from '../design/worldConfig';
-import { distanceBetween } from '../shared/geometry';
+import { distanceBetween, headingOf } from '../shared/geometry';
 import type { ChunkContents } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Standing, StatueSeat, StoodPlace } from '../types/statue';
 import type { ChunkCoordinates, EdgeShape, Seat, Side, ZoneId } from '../types/world';
 import { chunkAt, neighborOf } from './chunkKeys';
 import type { StatueWish } from './DreamerStatue';
-import { hasRoomRound, headingOf, walkOut } from './footholds';
+import { hasRoomRound, walkOut } from './footholds';
 import type { WorldPhysics } from './WorldPhysics';
 
 /** The opening by which the way on to the exit leaves a chunk, and the world height one walks through it at. */

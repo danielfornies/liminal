@@ -1,6 +1,8 @@
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, headingTo, polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -285,7 +287,7 @@ export const archHead = (kind: ArchKind, [x0, x1]: Vec2, springing: number, segm
         case 'round':
             return Array.from({ length: segments + 1 }, (_, index): Vec2 => {
                 const angle = Math.PI - (index / segments) * Math.PI;
-                return [middle + Math.cos(angle) * half, springing + Math.sin(angle) * half];
+                return polar([middle, springing], angle, half);
             });
         case 'horseshoe': {
             // The circle runs a sixth of a turn past each springing, pinching in at the foot.
@@ -294,7 +296,7 @@ export const archHead = (kind: ArchKind, [x0, x1]: Vec2, springing: number, segm
             const center = springing + Math.sin(over) * radius;
             return Array.from({ length: segments + 1 }, (_, index): Vec2 => {
                 const angle = Math.PI + over - (index / segments) * (Math.PI + 2 * over);
-                return [middle + Math.cos(angle) * radius, center + Math.sin(angle) * radius];
+                return polar([middle, center], angle, radius);
             });
         }
         case 'pointed': {
@@ -342,15 +344,15 @@ export const voussoirs = (
     const lowest = Math.min(...head.map(([, y]) => y));
     for (let index = 0; index + 1 < head.length; index++) {
         const [a, b] = [head[index], head[index + 1]];
-        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const angle = headingTo(a, b);
+        const length = distanceBetween(a, b);
         // Outwards from the opening: away from the middle and up.
         let [nx, ny] = [-Math.sin(angle), Math.cos(angle)];
         const toward = [(a[0] + b[0]) / 2 - middle, (a[1] + b[1]) / 2 - lowest];
         if (nx * toward[0] + ny * toward[1] < 0) [nx, ny] = [-nx, -ny];
         site.mesh.orientedBox(
             materials[index % materials.length],
-            [(a[0] + b[0]) / 2 + (nx * ring) / 2, (a[1] + b[1]) / 2 + (ny * ring) / 2, (depth[0] + depth[1]) / 2],
+            [(a[0] + b[0]) / 2 + (nx * ring) / 2, (a[1] + b[1]) / 2 + (ny * ring) / 2, middleOfSpan(depth)],
             [length + 0.015, ring, depth[1] - depth[0]],
             [0, 0, angle],
         );

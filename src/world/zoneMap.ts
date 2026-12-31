@@ -27,10 +27,8 @@ import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 
-type Cell = { x: number; z: number };
-
 /** The jittered point of a grid cell, in the grid's own units scaled by `cellSize`. */
-export const cellPoint = (cell: Cell, cellSize: number, seed: number): Cell => ({
+export const cellPoint = (cell: ChunkCoordinates, cellSize: number, seed: number): ChunkCoordinates => ({
     x: (cell.x + 0.15 + hashUnit(seed, cell.x, cell.z, 0) * 0.7) * cellSize,
     z: (cell.z + 0.15 + hashUnit(seed, cell.x, cell.z, 1) * 0.7) * cellSize,
 });
@@ -44,10 +42,10 @@ export const voronoiCell = (
     z: number,
     cellSize: number,
     seed: number,
-): { cell: Cell; point: Cell; depth: number } => {
+): { cell: ChunkCoordinates; point: ChunkCoordinates; depth: number } => {
     const gridX = Math.floor(x / cellSize);
     const gridZ = Math.floor(z / cellSize);
-    let best: Cell = { x: gridX, z: gridZ };
+    let best: ChunkCoordinates = { x: gridX, z: gridZ };
     let bestPoint = cellPoint(best, cellSize, seed);
     let [first, second] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
     for (let dx = -2; dx <= 2; dx++) {
@@ -69,10 +67,10 @@ export const voronoiCell = (
 };
 
 /** The jittered grid cell whose point lies nearest `(x, z)`: a Voronoi cell, in grid coordinates. */
-export const nearestCell = (x: number, z: number, cellSize: number, seed: number): Cell => {
+export const nearestCell = (x: number, z: number, cellSize: number, seed: number): ChunkCoordinates => {
     const gridX = Math.floor(x / cellSize);
     const gridZ = Math.floor(z / cellSize);
-    let best: Cell = { x: gridX, z: gridZ };
+    let best: ChunkCoordinates = { x: gridX, z: gridZ };
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let dx = -1; dx <= 1; dx++) {
         for (let dz = -1; dz <= 1; dz++) {
@@ -88,10 +86,8 @@ export const nearestCell = (x: number, z: number, cellSize: number, seed: number
     return best;
 };
 
-type Point = { x: number; z: number };
-
 /** A chunk's centre, bent by slow noise so every border wanders instead of running straight. */
-const warped = (seed: number, { x, z }: ChunkCoordinates): Point => {
+const warped = (seed: number, { x, z }: ChunkCoordinates): ChunkCoordinates => {
     const { amount, frequency } = regionConfig.warp;
     const fine = frequency * 3.1;
     const bend = (axis: string) =>
@@ -107,7 +103,7 @@ const presetOf = (seed: number): WorldPreset | undefined => {
 };
 
 /** How much likelier each theme is at a district's point than its family has it: by the world's preset, and by the sea. */
-const leanedThemes = (seed: number, point: Point): Partial<Record<ZoneId, number>> | undefined => {
+const leanedThemes = (seed: number, point: ChunkCoordinates): Partial<Record<ZoneId, number>> | undefined => {
     const own = presetOf(seed)?.themes;
     const { cliffTerraces: bySea } = seasideThemes(seed, point);
     return bySea === undefined ? own : { ...own, cliffTerraces: (own?.cliffTerraces ?? 1) * bySea };
@@ -123,7 +119,7 @@ const districtThemes = new Map<string, Theme>();
  * {@link stretchMixAt}), so a whole district shares one theme, and districts where one stretch gives way
  * to the next take either, or a theme both share.
  */
-const districtTheme = (seed: number, cell: Cell, point: Point): Theme => {
+const districtTheme = (seed: number, cell: ChunkCoordinates, point: ChunkCoordinates): Theme => {
     const key = `${worldKey(seed)},${cell.x},${cell.z}`;
     let theme = districtThemes.get(key);
     if (!theme) {
@@ -143,7 +139,7 @@ const districtTheme = (seed: number, cell: Cell, point: Point): Theme => {
  * dream the theme is drawn at the point itself, on its district's stream, so every step holds its own
  * stretch of the way even where no district's centre falls inside it.
  */
-const districtAt = (seed: number, point: Point): Theme & { depth: number } => {
+const districtAt = (seed: number, point: ChunkCoordinates): Theme & { depth: number } => {
     const { districts } = regionConfig;
     const district = voronoiCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
     const theme =
@@ -157,7 +153,7 @@ const districtAt = (seed: number, point: Point): Theme & { depth: number } => {
 };
 
 /** A pocket of a related theme, if the small cell around the point holds one: as often as the world's preset says. */
-const pocketAt = (seed: number, point: Point, odds: ZoneOdds): ZoneId | undefined => {
+const pocketAt = (seed: number, point: ChunkCoordinates, odds: ZoneOdds): ZoneId | undefined => {
     if (Object.keys(odds).length === 0) return undefined;
 
     const pocket = nearestCell(point.x, point.z, regionConfig.pockets.cellSize, hash(seed, 'pocket'));

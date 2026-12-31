@@ -28,7 +28,7 @@ const hasRoad = (style: ShoreStyle): style is keyof typeof coastRoadConfig.surfa
 type Ashore = { x: number; z: number; out: number };
 
 /** How whole the road is at a point, from 0 where it was never laid or the sea has taken it to 1. */
-export const roadLeft = (shares: ShoreShares, { x, z }: Ashore): number => {
+const roadLeft = (shares: ShoreShares, { x, z }: Ashore): number => {
     const share = shares.reduce((sum, [style, own]) => sum + (hasRoad(style) ? own : 0), 0);
     if (share <= 0) return 0;
 

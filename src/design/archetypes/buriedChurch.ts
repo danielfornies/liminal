@@ -1,11 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { scatterTrees } from './openLand';
-import { layTrails } from './recipes';
+import { layTrails, nearMiddle } from './recipes';
 import { bootPrints, drifts, windfall } from './winter';
 
 const tower = { half: 1.95, wall: 0.38, eaves: 4.4, spire: 9.5, arch: 1.25, spring: 2 };
@@ -91,7 +93,7 @@ const spire = (context: ChunkContext): void => {
     for (let slope = 0; slope < 4; slope++) {
         const [a, b] = [corners[slope], corners[(slope + 1) % 4]];
         const out = Math.PI / 2 - (slope * Math.PI) / 2;
-        const normal: Vec3 = [Math.cos(out) * 0.98, 0.2, Math.sin(out) * 0.98];
+        const normal = onCircle(out, 0.98, 0.2);
         const lifted = (corner: Vec3, up: number): Vec3 => [
             corner[0] * (1 - up) + Math.cos(out) * 0.05,
             eaves + rise * up,
@@ -174,7 +176,7 @@ const belfry = (context: ChunkContext): void => {
         ],
         8,
     );
-    context.addLight([-0.5, 1.5, 0.2], { color: 0xffb060, candela: 11, behavior: { kind: 'fire' } });
+    context.addLight([-0.5, 1.5, 0.2], { color: 0xffb060, candela: 11, behavior: fireLight });
 };
 
 /** The ridge of the nave behind its tower, all that shows of the roof, going down into the snow toward the east. */
@@ -210,9 +212,9 @@ const buriedChurch: Archetype = {
     label: 'The church under the snow',
     weight: 1.6,
     build: (context) => {
-        const { random, size, mesh, placement } = context;
+        const { random, mesh, placement } = context;
         const turns = random.pick([0, 1, 2, 3] as const);
-        const centre: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
+        const centre = nearMiddle(context, 0.5);
         const heading = Math.PI / 2 - (turns * Math.PI) / 2;
         const stand = polar(centre, heading, 1.2);
         const door = polar(centre, heading, 3.4);

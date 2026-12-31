@@ -1,6 +1,5 @@
 import type { Atmosphere, ZoneDefinition, ZoneForm } from '../../types/zones';
-
-const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
+import { enclosedSky } from './skies';
 
 /** The hotel's own air: brass lamps in a burgundy dusk. */
 const hotelAtmosphere = {

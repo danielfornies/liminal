@@ -32,7 +32,7 @@ import { farPlane } from './farPlane';
 import { skyAir } from './skyAir';
 
 /** How the fire comes down out of the blood-red aurora. Metres are those of the sky, far past anything drawn. */
-export const fireballConfig = {
+const fireballConfig = {
     count: 150,
     /** How long one takes from the aurora to the horizon, at the least and the most. */
     seconds: [75, 130],

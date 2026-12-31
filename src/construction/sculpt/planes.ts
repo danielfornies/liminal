@@ -1,4 +1,5 @@
 import { hashUnit } from '../../shared/random';
+import { cross, minus } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { Field } from './sdf';
 import type { SculptedMesh } from './surfaceNets';
@@ -46,8 +47,8 @@ export const inPlanes = ({ positions }: SculptedMesh, size: Field): SculptedMesh
             const { sum, count } = blocks.get(name) ?? { sum: [0, 0, 0], count: 1 };
             return [sum[0] / count, sum[1] / count, sum[2] / count];
         });
-        const [u, v] = [b, c].map((corner): Vec3 => [corner[0] - a[0], corner[1] - a[1], corner[2] - a[2]]);
-        const across: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const [u, v] = [b, c].map((corner): Vec3 => minus(corner, a));
+        const across = cross(u, v);
         const area = Math.hypot(...across);
         if (area < 1e-12) continue;
 

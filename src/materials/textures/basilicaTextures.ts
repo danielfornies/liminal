@@ -1,3 +1,4 @@
+import { polarOffset } from '../../shared/geometry';
 import { hashUnit, SeededRandom } from '../../shared/random';
 import { type CeilingPicture, ceilingPictures } from '../wallSheets';
 import { lift, shade } from './paintingFigures';
@@ -266,7 +267,7 @@ const ceilingPainters: Record<CeilingPicture, Painter> = {
         for (let ray = 0; ray < 26; ray++)
             fillEllipse(
                 context,
-                [Math.cos(ray * 0.2417) * 170, Math.sin(ray * 0.2417) * 170],
+                polarOffset(ray * 0.2417, 170),
                 [150, ray % 2 ? 3 : 6],
                 'rgba(255, 236, 178, 0.5)',
                 ray * 0.2417,

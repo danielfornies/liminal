@@ -1,7 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectOf } from '../../shared/rect';
+import { middleOfSpan } from '../../shared/math';
+import { rectBetween } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFaceNormal } from '../edgeFrame';
@@ -61,7 +62,7 @@ const sideFrame = (side: Side, size: number): SideFrame => {
         },
         rect: ([a0, a1], [d0, d1]) => {
             const [p, q] = [point(a0, d0), point(a1, d1)];
-            return rectOf(p[0], p[1], q[0], q[1]);
+            return rectBetween(p, q);
         },
         alongHeading: side === 'n' || side === 's' ? 0 : Math.PI / 2,
         inwardHeading,
@@ -192,7 +193,7 @@ const addFront = (context: ChunkContext, frame: SideFrame, options: DeckBlockOpt
             context.addLight(frame.at(middle - 0.8, floor + 2.2, depth + 0.6), {
                 color: 0xffc98a,
                 candela: 4,
-                behavior: random.chance(0.15) ? { kind: 'flicker' } : steadyLight,
+                behavior: random.chance(0.15) ? flickeringLight : steadyLight,
             });
         }
     }
@@ -224,7 +225,7 @@ const planStair = (context: ChunkContext, frame: SideFrame, options: DeckBlockOp
         { end: side === 'n' || side === 's' ? 'e' : 's', landing: size - 0.4 - length, heading: frame.alongHeading },
     ];
     const passage = options.passage;
-    const ordered = passage && (passage[0] + passage[1]) / 2 < size / 2 ? ends.reverse() : ends;
+    const ordered = passage && middleOfSpan(passage) < size / 2 ? ends.reverse() : ends;
     for (const { end, landing, heading } of ordered) {
         if (blocksOpening(context, side, end, reach + 0.6)) continue;
         if (passage && landing - length < passage[1] + 1 && landing + length > passage[0] - 1) continue;
@@ -327,7 +328,7 @@ export const deckBlockSides = (context: ChunkContext, depth: number): Side[] => 
             const ends: Side[] = side === 'n' || side === 's' ? ['w', 'e'] : ['n', 's'];
             return !ends.some((end) => blocksOpening(context, side, end, depth + 0.4));
         })
-        .sort((a, b) => rank[context.info.edges[a].shape.kind] - rank[context.info.edges[b].shape.kind]);
+        .sort((a, b) => rank[context.edgeKind(a)] - rank[context.edgeKind(b)]);
 };
 
 /** The way through a block against `side`: lined up with the chunk's opening there, or anywhere on an open side. */

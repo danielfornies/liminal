@@ -4,10 +4,11 @@ import { addPaintedDoor, doorwayOnFace } from '../../construction/elements/paint
 import { addParkedCar } from '../../construction/props/car';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { yawTo } from '../../shared/geometry';
 import { expandRect } from '../../shared/rect';
 import type { PropPose, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { fixtureState, layTrails } from './recipes';
+import { anywhere, fixtureState, layTrails, nearMiddle } from './recipes';
 
 /**
  * Where the street grid has frayed away (`design/streetGrid.ts`), the city comes apart: its blocks drift
@@ -106,9 +107,9 @@ const driftBlock = (context: ChunkContext): void => {
 
 /** Pieces of the street that ran here, lying every way: dashes of its middle line and a scrap of a crossing. */
 const roadScraps = (context: ChunkContext): void => {
-    const { random, mesh, size } = context;
+    const { random, mesh } = context;
     for (let scrap = 0; scrap < random.integer(3, 6); scrap++) {
-        const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        const position = anywhere(context, 1.5);
         const zebra = random.chance(0.3);
         mesh.withFrame(
             { position, turns: 0, pose: { yaw: random.range(0, Math.PI * 2) } },
@@ -127,9 +128,9 @@ const roadScraps = (context: ChunkContext): void => {
 
 /** A lamp or two still lit among it all, now and then leaning; a car parked the way the street no longer runs. */
 const strayStreetThings = (context: ChunkContext): void => {
-    const { random, size } = context;
+    const { random } = context;
     for (let lamp = 0; lamp < 2; lamp++) {
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const position = anywhere(context, 2);
         if (!claimTurned(context, position, [0.3, 0.3], 0)) continue;
 
         const lean = random.chance(0.4) ? random.range(-0.25, 0.25) : 0;
@@ -140,7 +141,7 @@ const strayStreetThings = (context: ChunkContext): void => {
         );
     }
     for (let car = 0; car < random.integer(0, 2); car++) {
-        const position: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+        const position = anywhere(context, 3);
         const yaw = random.range(0, Math.PI * 2);
         if (claimTurned(context, position, [1.05, 2.4], yaw))
             addParkedCar(context, { position, turns: 0, pose: { yaw } }, random);
@@ -157,8 +158,7 @@ const blocksAdrift: Archetype = {
     label: 'Blocks adrift',
     weight: 1.6,
     build: (context) => {
-        const { random, size } = context;
-        layTrails(context, [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)], 1.1);
+        layTrails(context, nearMiddle(context, 2), 1.1);
         roadScraps(context);
         for (let attempt = 0; attempt < 16; attempt++) driftBlock(context);
         strayStreetThings(context);
@@ -202,7 +202,7 @@ const standFront = (context: ChunkContext, corner: Vec2, hub: Vec2): void => {
         const reach = propReach(height);
         const position: Vec2 = [corner[0] + random.range(-1.2, 1.2), corner[1] + random.range(-1.2, 1.2)];
         // Facing the middle, more or less, so the timbers behind it reach into the corner.
-        const yaw = Math.atan2(hub[0] - position[0], hub[1] - position[1]) + random.range(-0.45, 0.45);
+        const yaw = yawTo(position, hub) + random.range(-0.45, 0.45);
         const middle: Vec2 = [position[0] - (Math.sin(yaw) * reach) / 2, position[1] - (Math.cos(yaw) * reach) / 2];
         if (!claimTurned(context, middle, [width / 2, reach / 2 + 0.3], yaw)) continue;
 
@@ -226,7 +226,7 @@ const frontsWithNothingBehind: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const hub = nearMiddle(context, 1.5);
         layTrails(context, hub, 0.9);
         roadScraps(context);
         for (const corner of [

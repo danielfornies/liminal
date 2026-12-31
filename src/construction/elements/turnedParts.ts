@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween } from '../../shared/geometry';
 import { turnRound } from '../../shared/math';
 import { cross, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -59,7 +60,7 @@ export const drawRim = (
         plus(plus(hub.center, rounds[piece].out, reach), rounds[piece].along, along);
     for (let face = 1; face < profile.length; face++) {
         const [from, to] = [profile[face - 1], profile[face]];
-        const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const long = distanceBetween(from, to);
         const [outwards, onwards] = [(to[1] - from[1]) / long, (from[0] - to[0]) / long];
         const normal = (piece: number) => plus(times(rounds[piece].out, outwards), rounds[piece].along, onwards);
         for (let piece = 0; piece < pieces; piece++) {

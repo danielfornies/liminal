@@ -12,6 +12,7 @@ import {
     type SheetCell,
     type WallPaint,
 } from '../../materials/wallSheets';
+import { middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -246,7 +247,7 @@ export const layStain = (
 
     const profile: Profile = {
         points: seen.map(([height]) => ({ out: stainOut, height, normal: [1, 0], length: height - span[0] })),
-        corner: { out: 0, height: (span[0] + span[1]) / 2 },
+        corner: { out: 0, height: middleOfSpan(span) },
         covers: seen.map(([, cover]) => cover),
     };
     context.wallBands.push({ material, profile, blocked: blockedBeside(site, stretches) });

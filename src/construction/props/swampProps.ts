@@ -1,8 +1,9 @@
 import type { ScanId } from '../../design/scans';
 import { turnedFigures } from '../../design/turnedAway';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
-import { plus } from '../../shared/vectors';
+import { onCircle, plus, slungAt } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addLimb, trunkFoot } from '../elements/nature';
@@ -29,7 +30,7 @@ export type TwistedTree = {
     lean?: Vec2;
 };
 
-const turnedOut = (angle: number, out: number, y: number): Vec3 => [Math.cos(angle) * out, y, Math.sin(angle) * out];
+const turnedOut = (angle: number, out: number, y: number): Vec3 => onCircle(angle, out, y);
 
 /** Twigs like fingers at the end of a bough, bent at every joint and hooked back down. */
 const addClaw = (context: ChunkContext, from: Vec3, heading: number, reach: number, radius: number): void => {
@@ -84,7 +85,7 @@ export const addTwistedTree = (context: ChunkContext, placement: PropPlacement, 
         /** The middle of the trunk at a height, from 0 at its foot to 1 at its top. */
         const middle = (t: number): Vec3 => [
             lean[0] * t ** 1.4 + swayX * Math.sin(t * 5),
-            foot + (height - foot) * t,
+            lerp(foot, height, t),
             lean[1] * t ** 1.4 + swayZ * Math.sin(t * 5 + 1),
         ];
         const first = random.range(0, Math.PI * 2);
@@ -139,7 +140,7 @@ const mudOn = (body: Solid, at: number, share = 1): Solid => {
     return {
         field: (x, y, z) => {
             const runs = valueNoise(x * 15 + 5, 0, z * 15 + 9) * 0.5 + 0.5;
-            const top = at + (climbs.least + (climbs.most - climbs.least) * runs) * share;
+            const top = at + lerp(climbs.least, climbs.most, runs) * share;
             return Math.max(body.field(x, y, z) - climbs.thick, y - top, at - 0.12 - y);
         },
         bounds: [
@@ -315,11 +316,7 @@ export const haulingHands: Vec3 = [0, 0.94, 0.12];
 /** A rope from `from` to `to` in the current frame, sagging `sag` metres between them. */
 export const addHeavyRope = (context: ChunkContext, from: Vec3, to: Vec3, sag: number): void => {
     const steps = 8;
-    const at = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
-        from[2] + (to[2] - from[2]) * t,
-    ];
+    const at = (t: number): Vec3 => slungAt(from, to, sag, t);
     for (let step = 0; step < steps; step++)
         context.mesh.tube('bleachedWood', at(step / steps), at((step + 1) / steps), 0.016, 5);
 };

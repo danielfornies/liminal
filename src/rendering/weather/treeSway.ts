@@ -25,7 +25,7 @@ import { hangAttribute, hangingPosition, windSpeedAt } from './swing';
  * crown, leaning with the gust and rocking slowly about that lean. The taller it is, the further its crown goes
  * and the longer it takes over it. Its limbs rise and dip the further they reach out from the trunk.
  */
-export const treeSwayConfig = {
+const treeSwayConfig = {
     /** The lean of the crown, as a share of the tree's height, for each (metre a second)² of wind that reaches it. */
     push: 0.006,
     /** The furthest a crown leans, as a share of its height, however hard it blows. */

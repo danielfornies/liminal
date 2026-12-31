@@ -21,6 +21,7 @@ import { addLemonTree } from '../../construction/props/estateProps';
 import { addFallenDrum, addRubbleHeap } from '../../construction/props/sacredProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { repeatMetersOf } from '../../materials/materialCatalog';
+import { distanceBetween, midpoint, pacedAlong, yawAlong } from '../../shared/geometry';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
@@ -41,16 +42,7 @@ import {
     terraceGround,
     wayInAt,
 } from './cliffKit';
-import {
-    type AxisFrame,
-    askew,
-    axisFrame,
-    axisFrameTowards,
-    claimAcrossWays,
-    layEarth,
-    nearMiddle,
-    yawToward,
-} from './recipes';
+import { type AxisFrame, askew, axisFrame, axisFrameTowards, claimAcrossWays, layEarth, nearMiddle } from './recipes';
 
 /**
  * The terraces of the convent on the cliff. Everything is on a ledge: a colonnade under leaves that goes on from ledge to
@@ -63,19 +55,6 @@ const walk = { half: 1.95, pitch: 16 / 6, floor: 2.6 } as const;
 
 /** Which way every colonnade of a world runs, so that one runs on into the next. */
 const colonnadeAxis = (seed: number): Axis => (hash(seed, 'colonnade') % 2 ? 'x' : 'z');
-
-/** Points `step` or so apart along the straight legs through `corners`. */
-const alongLegs = (corners: readonly Vec2[], step = 0.4): Vec2[] =>
-    corners.slice(1).reduce<Vec2[]>(
-        (points, to, leg) => {
-            const from = corners[leg];
-            const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / step));
-            for (let index = 1; index <= steps; index++)
-                points.push([lerp(from[0], to[0], index / steps), lerp(from[1], to[1], index / steps)]);
-            return points;
-        },
-        [corners[0]],
-    );
 
 /**
  * The long colonnade: fat white columns in two rows, logs over them and a roof of dark leaves on the logs, which goes on
@@ -120,12 +99,12 @@ const colonnadeWalk: Archetype = {
             const bay = clamp(Math.round(along / walk.pitch), 1, 5);
             entered.get(way)?.add(bay);
             const gate = frame.point(bay * walk.pitch, middle + way * (walk.half + 1.5));
-            const points = alongLegs([entry, gate, frame.point(bay * walk.pitch, middle)]);
+            const points = pacedAlong([entry, gate, frame.point(bay * walk.pitch, middle)], 0.4);
             for (const point of points) context.placement.reserveWay(rectAround(point, 0.95));
             layTerracePath(context, points.slice(0, -5));
         });
 
-        const floor = alongLegs([frame.point(0, middle), frame.point(size, middle)], 0.5);
+        const floor = pacedAlong([frame.point(0, middle), frame.point(size, middle)], 0.5);
         for (const point of floor) context.placement.reserveWay(rectAround(point, 1.05));
         layEarth(context, 'conventPaving', floor, walk.floor);
         const ends = frame.axis === 'x' ? (['w', 'e'] as const) : (['n', 's'] as const);
@@ -163,7 +142,7 @@ const colonnadeWalk: Archetype = {
                 const [ax, az] = [from[0] + step[0], from[1] + step[1]];
                 if (way === downhill) railBetween(context, [ax, az], [to[0] - step[0], to[1] - step[1]]);
                 else if (random.chance(0.4)) {
-                    const at: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+                    const at = midpoint(from, to);
                     if (context.placement.claim(rectAround(at, 0.4)))
                         addClayPot(
                             context,
@@ -306,7 +285,10 @@ const windingPath: Archetype = {
             corners.push(turnsAt(leg));
         }
         corners.push([0, legs * pitch + 0.8]);
-        const climbs = alongLegs(corners.map(([u, v]) => placeOf(u, v)));
+        const climbs = pacedAlong(
+            corners.map(([u, v]) => placeOf(u, v)),
+            0.4,
+        );
         for (const point of climbs) context.placement.reserveWay(rectAround(point, 0.5));
         layEarth(context, 'conventPaving', climbs, 0.52);
         for (let leg = 1; leg <= legs; leg++) {
@@ -323,7 +305,7 @@ const windingPath: Archetype = {
         const edge = deep - 0.12;
         addPoleRail(
             context,
-            alongLegs(
+            pacedAlong(
                 [
                     placeOf(half - 0.12, legs * pitch + 0.1),
                     placeOf(half - 0.12, edge),
@@ -350,11 +332,12 @@ const windingPath: Archetype = {
             [-half - 1.9, deep + 1.6],
             [-half - 1.9, -1.5],
         ];
-        const round = alongLegs(
+        const round = pacedAlong(
             ring.map(([u, v]) => {
                 const [x, z] = placeOf(u, v);
                 return [clamp(x, 1.5, size - 1.5), clamp(z, 1.5, size - 1.5)] as Vec2;
             }),
+            0.4,
         );
         for (const point of round) context.placement.reserveWay(rectAround(point, 0.75));
         layEarth(context, 'conventPaving', round, 0.6);
@@ -364,12 +347,9 @@ const windingPath: Archetype = {
             if (!entry) continue;
 
             const near = round.reduce((best, point) =>
-                Math.hypot(point[0] - entry[0], point[1] - entry[1]) <
-                Math.hypot(best[0] - entry[0], best[1] - entry[1])
-                    ? point
-                    : best,
+                distanceBetween(entry, point) < distanceBetween(entry, best) ? point : best,
             );
-            const points = alongLegs([entry, near]);
+            const points = pacedAlong([entry, near], 0.4);
             for (const point of points) context.placement.reserveWay(rectAround(point, 0.75));
             layEarth(context, 'conventPaving', points, 0.7);
             ways.push(points);
@@ -573,7 +553,7 @@ const caneDeck: Archetype = {
                 position,
                 turns: 0,
                 decay: 'whole',
-                pose: { yaw: yawToward([-toward[0], -toward[1]]) + random.range(-0.12, 0.12) },
+                pose: { yaw: yawAlong([-toward[0], -toward[1]]) + random.range(-0.12, 0.12) },
             });
         }
         context.addSight([at[0] + facing[0] * 3.5, at[1] + facing[1] * 3.5], 2, 'wondrous');

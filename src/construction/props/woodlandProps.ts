@@ -1,5 +1,8 @@
 import { addNatural } from '../../design/overgrowth';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween, lerp2, polarOffset } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
@@ -139,14 +142,14 @@ export const addRangerHut = (
 /** Flat stones across a stream from `from` to `to`, each a step apart, a few wet and a few tipped. */
 export const addSteppingStones = (context: ChunkContext, from: Vec2, to: Vec2): void => {
     const { random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const count = Math.max(3, Math.round(length / 0.7));
     const laid: { at: Vec2; size: number }[] = [];
     for (let stone = 0; stone <= count; stone++) {
         const t = stone / count;
         const at: Vec2 = [
-            from[0] + (to[0] - from[0]) * t + random.range(-0.1, 0.1),
-            from[1] + (to[1] - from[1]) * t + random.range(-0.1, 0.1),
+            lerp(from[0], to[0], t) + random.range(-0.1, 0.1),
+            lerp(from[1], to[1], t) + random.range(-0.1, 0.1),
         ];
         if (random.chance(0.06)) continue;
 
@@ -188,8 +191,8 @@ export const addSteppingStones = (context: ChunkContext, from: Vec2, to: Vec2): 
  */
 export const addBoardwalk = (context: ChunkContext, from: Vec2, to: Vec2, width = 1.1): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [ux, uz] = directionTo(from, to);
     const [nx, nz] = [-uz, ux];
     const rail = random.chance(0.4) ? random.pick([-1, 1]) : 0;
     const across = width / 2 - 0.05;
@@ -199,7 +202,7 @@ export const addBoardwalk = (context: ChunkContext, from: Vec2, to: Vec2, width 
         if (random.chance(0.03)) continue;
 
         const t = (step + 0.5) / steps;
-        const centre: Vec2 = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const centre = lerp2(from, to, t);
         const [left, right] = [-1, 1].map((side) => context.groundHeight(edgeOf(centre, side)));
         mesh.orientedBox(
             'plankOld',
@@ -272,14 +275,7 @@ const drawRingGillsDetails = (
     }
     for (let button = context.random.integer(2, 4); button > 0; button--) {
         const [angle, reach] = [context.random.range(0, Math.PI * 2), context.random.range(0.3, 0.9) * radius];
-        mesh.ellipsoid(
-            'toadstool',
-            [Math.cos(angle) * reach, 0.02, Math.sin(angle) * reach],
-            [0.025, 0.02, 0.025],
-            [0, 1, 0],
-            0,
-            5,
-        );
+        mesh.ellipsoid('toadstool', onCircle(angle, reach, 0.02), [0.025, 0.02, 0.025], [0, 1, 0], 0, 5);
     }
 };
 
@@ -292,7 +288,7 @@ export const addMushroomRing = (context: ChunkContext, placement: PropPlacement,
         const placed: { at: Vec2; height: number; cap: number }[] = [];
         for (let stool = 0; stool < count; stool++) {
             const angle = (stool / count) * Math.PI * 2 + random.range(-0.1, 0.1);
-            const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+            const [x, z] = polarOffset(angle, radius);
             const height = random.range(0.1, 0.34);
             const cap = random.range(0.07, 0.16);
             const fallen = random.chance(0.1);
@@ -571,7 +567,7 @@ const drawMoundDetails = (context: ChunkContext, radius: number): void => {
         const y = radius * 0.1 + radius * 0.75 * Math.sqrt(1 - 0.88 * 0.88) * 0.95;
         mesh.ellipsoid(
             'darkPaint',
-            [Math.cos(angle) * d, y, Math.sin(angle) * d],
+            onCircle(angle, d, y),
             [0.08, 0.03, 0.06],
             [Math.cos(angle), 0.6, Math.sin(angle)],
             0,
@@ -604,7 +600,7 @@ export const addCharcoalMound = (context: ChunkContext, placement: PropPlacement
         });
         for (let stone = 0; stone < 6; stone++) {
             const angle = (stone / 6) * Math.PI * 2;
-            mesh.sphere('mossStone', [Math.cos(angle) * 0.18, radius * 0.8, Math.sin(angle) * 0.18], 0.1, 5);
+            mesh.sphere('mossStone', onCircle(angle, 0.18, radius * 0.8), 0.1, 5);
         }
         for (let pole = random.integer(3, 6); pole > 0; pole--) {
             const angle = random.range(0, Math.PI * 2);
@@ -780,14 +776,7 @@ const drawSignFootStones = (context: ChunkContext): void => {
     const { mesh } = context;
     for (let stone = 0; stone < 4; stone++) {
         const angle = (stone / 4) * Math.PI * 2 + context.random.range(0, 1);
-        mesh.ellipsoid(
-            'mossStone',
-            [Math.cos(angle) * 0.14, 0.03, Math.sin(angle) * 0.14],
-            [0.08, 0.05, 0.07],
-            [0, 1, 0],
-            angle,
-            5,
-        );
+        mesh.ellipsoid('mossStone', onCircle(angle, 0.14, 0.03), [0.08, 0.05, 0.07], [0, 1, 0], angle, 5);
     }
 };
 

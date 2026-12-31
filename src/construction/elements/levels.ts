@@ -1,7 +1,8 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { outsideOf } from '../../shared/geometry';
-import { expandRect, rectOf, rectsOverlap, subtractRects, unionRect } from '../../shared/rect';
+import { middleOfSpan } from '../../shared/math';
+import { expandRect, rectBetween, rectOf, rectsOverlap, subtractRects, unionRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -72,12 +73,7 @@ export const wallFrame = (side: Side) => {
         alongAngle: edgeAxis(side) === 'x' ? 0 : Math.PI / 2,
         rect: ([u0, u1]: Vec2, [d0, d1]: Vec2): Rect => {
             const [a, b] = [point(u0, d0), point(u1, d1)];
-            return {
-                x0: Math.min(a[0], b[0]),
-                z0: Math.min(a[1], b[1]),
-                x1: Math.max(a[0], b[0]),
-                z1: Math.max(a[1], b[1]),
-            };
+            return rectBetween(a, b);
         },
         outline: ([u0, u1]: Vec2, [d0, d1]: Vec2): Vec2[] => [
             point(u0, d0),
@@ -284,7 +280,7 @@ export const addStairTower = (context: ChunkContext, options: StairTowerOptions)
 };
 
 /** The gaps a tower leaves in the front edge of the balcony it meets at step `index` of its heights. */
-export const towerGaps = (tower: StairTower, index: number, count: number): Vec2[] => {
+const towerGaps = (tower: StairTower, index: number, count: number): Vec2[] => {
     const gaps: Vec2[] = [];
     if (index > 0) gaps.push(tower.arriving);
     if (index < count - 1) gaps.push(tower.leaving);
@@ -305,7 +301,7 @@ export type WallTowerOptions = {
 };
 
 /** How deep from its wall a wall tower reaches: two lanes and the well between them. */
-export const wallTowerDepth = (width: number): number => width * 2 + laneGap;
+const wallTowerDepth = (width: number): number => width * 2 + laneGap;
 
 /** How far along its wall a wall tower runs from where it arrives: a flight and the half landing. */
 const wallTowerLength = (heights: readonly number[], width: number): number => {
@@ -314,7 +310,7 @@ const wallTowerLength = (heights: readonly number[], width: number): number => {
 };
 
 /** The ground a wall tower would take, before it is built, its landings between storeys included. */
-export const wallTowerFootprint = (options: Omit<WallTowerOptions, 'style'>, width: number): Rect => {
+const wallTowerFootprint = (options: Omit<WallTowerOptions, 'style'>, width: number): Rect => {
     const { arrive, direction, heights } = options;
     const behind = heights.length > 2 ? width + 0.4 : 0;
     const ends = [arrive - direction * behind, arrive + direction * wallTowerLength(heights, width)];
@@ -384,7 +380,7 @@ const towerLanding = (
  * out of the way of the room. Between storeys it lays a landing beyond `arrive`; at the top, whatever it
  * arrives at (a balcony) meets it there.
  */
-export const addWallTower = (context: ChunkContext, options: WallTowerOptions): void => {
+const addWallTower = (context: ChunkContext, options: WallTowerOptions): void => {
     const { side, arrive, direction, heights, style } = options;
     const width = style.stair.width;
     const frame = wallFrame(side);
@@ -415,7 +411,7 @@ export const addWallTower = (context: ChunkContext, options: WallTowerOptions): 
             rock.push(rockUnderFlight(start, end, width, [from, to]));
             context.hewn.air.push(airOverFlight(start, end, width, [from, to], (to - from) / steps));
         }
-        return expandRect(rectOf(start[0], start[1], end[0], end[1]), width / 2);
+        return expandRect(rectBetween(start, end), width / 2);
     };
     const landing = (along: Vec2, height: number, openAt: number, thickness?: number) => {
         const outline = towerLanding(context, frame, style, [along[0], along[1], height, openAt], thickness);
@@ -672,7 +668,7 @@ export const wallStretch = (
 /** Where along its wall a stair tower up to `opening` stands, `offset` from the opening's middle. */
 const towerAlong = (opening: RaisedOpening, stretch: Vec2, width: number, offset: number, hand: 1 | -1): number => {
     const pair = width * 2 + laneGap;
-    const middle = (opening.span[0] + opening.span[1]) / 2;
+    const middle = middleOfSpan(opening.span);
     const center = Math.min(stretch[1] - pair / 2 - 0.2, Math.max(stretch[0] + pair / 2 + 0.2, middle + offset));
     return center - (hand * (width + laneGap)) / 2;
 };
@@ -774,7 +770,7 @@ export type RingOptions = {
 };
 
 /** The well a ring of galleries leaves open in the middle of the hall. */
-export const ringWell = (context: ChunkContext, ringSides: readonly Side[], depth: number): Rect => {
+const ringWell = (context: ChunkContext, ringSides: readonly Side[], depth: number): Rect => {
     const edge = worldConfig.wallHalfThickness;
     const reach = (side: Side) => (ringSides.includes(side) ? edge + depth : edge);
     return { x0: reach('w'), z0: reach('n'), x1: context.size - reach('e'), z1: context.size - reach('s') };
@@ -797,7 +793,7 @@ export const addRingTiers = (context: ChunkContext, options: RingOptions): Rect 
     // Each wall's run, and where its front edge borders the well.
     const run = (side: Side): { along: Vec2; front: Vec2; ends: [boolean, boolean] } => {
         const [low, high] = [cornerSide(side, true), cornerSide(side, false)];
-        const end = (corner: Side) => (context.info.edges[corner].shape.kind === 'open' ? 0.6 : edge);
+        const end = (corner: Side) => (context.edgeKind(corner) === 'open' ? 0.6 : edge);
         if (edgeAxis(side) === 'x')
             return {
                 along: [end(low), size - end(high)],
@@ -944,7 +940,7 @@ const waysUp = (
     const { side, level, span } = opening;
     const margin = (atStart: boolean) => (raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.3 : 0.12);
     const whole: Vec2 = [margin(true), size - margin(false)];
-    const isOpen = context.info.edges[side].shape.kind === 'open';
+    const isOpen = context.edgeKind(side) === 'open';
     // In the open no wall stands between it and the ground beyond, whose sill would floor the way across.
     const back = isOpen ? -worldConfig.wallHalfThickness : 0;
     const fronts: Vec2[] = isOpen

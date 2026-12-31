@@ -2,6 +2,7 @@ import { frontOn } from '../design/fronts';
 import { heightFromAfar } from '../design/standingHeights';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
+import { middleOfSpan } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { swellAt } from '../shared/swell';
 import { cross, dot, minus, times, unit } from '../shared/vectors';
@@ -45,7 +46,7 @@ import {
  * metres behind the faces of the chunk's real walls, so the two never flicker into each other while one
  * gives way to the other. A ground that runs out over another lies `laidLift` over it, as far off as it is seen from.
  */
-export const standInConfig = {
+const standInConfig = {
     groundCellMeters: { near: 2, far: 4 },
     landCellMeters: { near: 4, far: 8 },
     wallInset: 0.06,
@@ -226,7 +227,7 @@ const heapPlantAfar = (step: PlantStep, [bottom, top]: Vec2): void => {
 /** The chimneys out of the top of a step, `foot` metres up: a cathedral of them where it is a `spire`, or else one. */
 const raiseChimneysAfar = ({ mesh, side, random, cladding, span }: PlantStep, foot: number, isSpire: boolean): void => {
     const { chimney, spire } = plantOutline;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const raise = (along: number, radius: number, top: number, hasLip = true): void => {
         const [x, , z] = wallFacePoint(side, along, 0, random.range(...chimney.out));
         const [lip, segments] = [radius * chimney.taper, hasLip ? chimney.sides : spire.sidesBeside];

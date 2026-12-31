@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -15,7 +16,7 @@ const hangTiers = (context: ChunkContext, [x, z]: Vec2): void => {
     for (let tier = 0; tier < tiers; tier++) {
         const top = ceiling - tier * rise;
         // Drawn in a little faster at the top, so it seems to hang by less than it should.
-        const half = narrowest + (widest - narrowest) * (1 - tier / (tiers - 1)) ** 1.15;
+        const half = lerp(narrowest, widest, (1 - tier / (tiers - 1)) ** 1.15);
         mesh.box(
             tier % 2 ? 'hallBush' : 'hallRibbed',
             [x - half, top - rise, z - half],

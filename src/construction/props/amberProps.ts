@@ -1,4 +1,7 @@
+import { cornersByRow } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -7,7 +10,7 @@ import { wallFacePoint } from '../edgeFrame';
 import { band, rivet } from '../elements/fixings';
 
 /** How high a deck's boards stand over the floor plane: just proud of the coping, clear of the water. */
-export const deckTop = 0.06;
+const deckTop = 0.06;
 
 /**
  * A low deck of timber laid on the floor and out over the water, its boards `deckTop` above the plane and
@@ -49,7 +52,7 @@ const drawLightSlitDetails = (
         wallFacePoint(side, along + half + 0.14, top + 0.15, 0.09),
     );
     for (const t of [0.25, 0.5, 0.75]) {
-        const y = bottom + (top - bottom) * t;
+        const y = lerp(bottom, top, t);
         mesh.box(
             'amberBronze',
             wallFacePoint(side, along - half - 0.02, y - 0.012, 0.05),
@@ -206,12 +209,7 @@ const drawGreatPlinthDetails = (
             );
         }
     }
-    for (const [dx, dz] of [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-    ])
+    for (const [dx, dz] of cornersByRow)
         rivet(mesh, 'amberBronze', [x + dx * (upper + 0.03), height - 0.04, z + dz * (upper + 0.03)], 0.022);
 };
 
@@ -440,7 +438,7 @@ const drawWellHeadDetails = (context: ChunkContext, radius: number): void => {
         const turn = ((block + 0.5) / 12) * Math.PI * 2;
         mesh.orientedBox(
             'amberSand',
-            [Math.cos(turn) * radius, 0.1 + (block % 2) * 0.2, Math.sin(turn) * radius],
+            onCircle(turn, radius, 0.1 + (block % 2) * 0.2),
             [0.02, 0.1, 0.22],
             [0, -turn, 0],
         );
@@ -513,7 +511,7 @@ const drawBrazierDetails = (context: ChunkContext, radius: number): void => {
         const reach = radius * 0.35 * ((lump % 3) / 2);
         mesh.orientedBox(
             'amberDarkStone',
-            [Math.cos(turn) * reach, 0.72 + (lump % 2) * 0.02, Math.sin(turn) * reach],
+            onCircle(turn, reach, 0.72 + (lump % 2) * 0.02),
             [0.07, 0.05, 0.06],
             [lump, turn, 0],
             0.01,

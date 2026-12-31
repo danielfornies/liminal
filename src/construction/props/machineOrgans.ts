@@ -1,8 +1,8 @@
 import { type BufferGeometry, Euler, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { smoothstep, turnRound } from '../../shared/math';
+import { lerp, smoothstep, turnRound } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
-import { lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { lerp3, minus, onCircle, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 
@@ -139,7 +139,7 @@ export const drawPolyps = (
             const angle = polyp * 2.4 + draw(0);
             const off = spread * Math.sqrt((polyp + 0.3) / count);
             const radius = girth * (0.4 + 0.75 * draw(1) * (1 - 0.4 * (off / spread)));
-            const foot: Vec3 = [Math.cos(angle) * off, -radius, Math.sin(angle) * off];
+            const foot = onCircle(angle, off, -radius);
             const tip: Vec3 = [
                 foot[0] * (1.25 + 0.5 * draw(2)),
                 radius * (1.4 + 3.2 * draw(3)),
@@ -164,7 +164,7 @@ export const drawValve = (
         const rim = 8;
         const on = (step: number): Vec3 => {
             const angle = (step / rim) * turnRound;
-            return [Math.cos(angle) * radius, long, Math.sin(angle) * radius];
+            return onCircle(angle, radius, long);
         };
         // A piece of its rim is gone.
         for (let step = 0; step < rim - 1; step++) mesh.tube(metal, on(step), on(step + 1), radius * 0.13, 3);
@@ -201,8 +201,8 @@ export const drawBurst = (
         const reach = (long - whole) * (0.3 + 0.7 * draw(1));
         const peel = radius * (0.25 + 1.5 * draw(2) ** 1.5);
         const at = (share: number, off: number, up: number): Vec3 => {
-            const angle = (from + (to - from) * share) * turnRound;
-            return [Math.cos(angle) * off, up, Math.sin(angle) * off];
+            const angle = lerp(from, to, share) * turnRound;
+            return onCircle(angle, off, up);
         };
         const lean = 0.2 + 0.6 * draw(3);
         const rows: Vec3[][] = [

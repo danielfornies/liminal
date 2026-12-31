@@ -3,6 +3,7 @@ import { bankBetween } from '../../design/groundBanks';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { cornStandSize, cornStandSolid } from '../../materials/textures/cornTextures';
+import { lerp2 } from '../../shared/geometry';
 import { smoothstep } from '../../shared/math';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import { cross, minus, times, unit } from '../../shared/vectors';
@@ -133,7 +134,7 @@ const drawFlowerBank = (context: ChunkContext, side: Side, [from, to]: Vec2): vo
         const part = random.integer(0, flowerSlope.length - 2);
         const [low, high] = [flowerSlope[part], flowerSlope[part + 1]];
         const share = random.next();
-        const on: Vec2 = [low[0] + (high[0] - low[0]) * share, low[1] + (high[1] - low[1]) * share];
+        const on = lerp2(low, high, share);
         const along = random.range(from + 0.1, to - 0.1);
         const [x, y, z] = point(along, on);
         const raised = y - context.groundHeight([x, z]);

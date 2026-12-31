@@ -1,5 +1,6 @@
 import { type OpeningStyle, openingsOf } from '../../design/openingLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -46,12 +47,7 @@ export type BacklitOptions = {
  * pane's start on the face of a wall, +x along the pane and +z out into the room. Draws inside whatever frame
  * the caller set up, so the same pane serves an edge wall, a partition or a screen standing on its own.
  */
-export const drawBacklitPane = (
-    context: ChunkContext,
-    length: number,
-    [bottom, top]: Vec2,
-    options: BacklitOptions,
-): void => {
+const drawBacklitPane = (context: ChunkContext, length: number, [bottom, top]: Vec2, options: BacklitOptions): void => {
     const { mesh } = context;
     const [repeatU, repeatV] = [length, top - bottom];
     const z = options.frame ? 0.025 : 0.012;
@@ -234,6 +230,15 @@ const inPaneFrame = (context: ChunkContext, [x, z]: Vec2, yaw: number, draw: () 
 /** The yaw that turns +z to `normal` on the floor plane. */
 const yawOf = ([nx, nz]: Vec2): number => Math.atan2(nx, nz);
 
+/** Whether a stretch of the wall at `side` is clear of its opening and of the corners of the room. */
+export const isOnSolidWall = (context: ChunkContext, side: Side, [from, to]: Vec2): boolean => {
+    const span = openSpanOf(context.info.edges[side].shape);
+    const margin = 0.4;
+    if (span && to > span[0] - margin && from < span[1] + margin) return false;
+
+    return from >= 0.6 && to <= context.size - 0.6;
+};
+
 /**
  * Backlit glass on the room's own side of the edge wall at `side`, from `along[0]` to `along[1]` metres along
  * it over `heights`. Only on solid wall, clear of the edge's opening, and nowhere something already hangs
@@ -246,10 +251,7 @@ export const addBacklitWindow = (
     heights: Vec2,
     options: BacklitOptions,
 ): boolean => {
-    const span = openSpanOf(context.info.edges[side].shape);
-    const margin = 0.4;
-    if (span && along[1] > span[0] - margin && along[0] < span[1] + margin) return false;
-    if (along[0] < 0.6 || along[1] > context.size - 0.6) return false;
+    if (!isOnSolidWall(context, side, along)) return false;
     if (context.stairwells.some((well) => meetsStretch(side, along, 0.8, well))) return false;
     if (!context.mountOnWall(side, along, [heights[0] - 0.1, heights[1] + 0.1])) return false;
 
@@ -343,9 +345,9 @@ export const addBacklitCeiling = (
         for (let row = 0; row < rows; row++)
             context.addLight(
                 [
-                    rect.x0 + ((column + 0.5) / columns) * (rect.x1 - rect.x0),
+                    lerp(rect.x0, rect.x1, (column + 0.5) / columns),
                     height - 0.5,
-                    rect.z0 + ((row + 0.5) / rows) * (rect.z1 - rect.z0),
+                    lerp(rect.z0, rect.z1, (row + 0.5) / rows),
                 ],
                 { color, candela, behavior: steadyLight, fill: true },
             );
@@ -385,7 +387,7 @@ export const letDaylightIn = (
         random.weighted(options.layouts ?? { ribbon: 2, tall: 3, clerestory: 2, wall: 1, squares: 1.2 });
     const frame = options.frame ?? random.pick(openingsOf(context.info.record).frames);
     const style = { glass, frame, strength: options.strength };
-    const notOpen = (side: Side) => context.info.edges[side].shape.kind !== 'open';
+    const notOpen = (side: Side) => context.edgeKind(side) !== 'open';
     const solid = options.sides
         ? options.sides.filter(notOpen)
         : random.shuffle((['n', 'e', 's', 'w'] as const).filter(notOpen));

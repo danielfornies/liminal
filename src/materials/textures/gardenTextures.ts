@@ -392,7 +392,7 @@ const sprayTexture = (
             u: 0.5 + Math.cos(around) * reach,
             v: 0.5 + Math.sin(around) * reach,
             points: around + (hashUnit(seed, index, 3) - 0.5) * 1.6,
-            length: length[0] + (length[1] - length[0]) * hashUnit(seed, index, 4),
+            length: lerp(length[0], length[1], hashUnit(seed, index, 4)),
             tone: hashUnit(seed, index, 5),
         };
     });

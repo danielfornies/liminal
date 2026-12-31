@@ -28,7 +28,7 @@ import {
     addWoodpile,
 } from '../../construction/props/woodlandProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, headingTo, polar } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -40,15 +40,18 @@ import { leaveLoneLight } from './loneLights';
 import { layRound } from './openCabins';
 import { anySpot, freeSpot, layWindthrow, plantAt, scatterTrees } from './openLand';
 import {
+    anywhere,
     askew,
     axisFrame,
     besideTrail,
     forwardOf,
     layTrails,
+    nearMiddle,
     preferredAxis,
     randomTurns,
     type Trail,
     turnsToward,
+    waysMeeting,
 } from './recipes';
 
 type FloorGrowth = { ferns: number; deadwood: number };
@@ -136,7 +139,7 @@ export const lanternPost = (context: ChunkContext, trails: Trail[]): void => {
 
     const ground = context.groundHeight(position);
     const toward = trail.points[index];
-    const heading = Math.atan2(toward[1] - position[1], toward[0] - position[0]);
+    const heading = headingTo(position, toward);
     const [x, z] = position;
     const top = ground + 2.1;
     const hook: [number, number, number] = [x + Math.cos(heading) * 0.45, top - 0.05, z + Math.sin(heading) * 0.45];
@@ -210,10 +213,8 @@ const forestPath: Archetype = {
     label: 'Forest path',
     weight: 3,
     build: (context) => {
-        const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, 0.85);
-        context.placement.reserve(rectAround(hub, 1.2));
+        const { random } = context;
+        const { trails } = waysMeeting(context, { wander: 2.5, half: 0.85, clear: 1.2 });
         scatterTrees(context, {
             attempts: 150,
             kinds: { broadleaf: 3, conifer: 1.6, dead: 0.6, birch: 1.2 },
@@ -242,7 +243,7 @@ const centrepieces = {
 
             const angle = start + (stone / count) * Math.PI * 2 + random.range(-0.12, 0.12);
             const reach = ring + random.range(-0.2, 0.2);
-            const position: Vec2 = [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
+            const position = polar(center, angle, reach);
             const [width, height] = [random.range(0.22, 0.46), random.range(0.5, 2.3)];
             const depth = random.range(0.14, 0.26);
             context.withFrame(
@@ -311,7 +312,7 @@ const centrepieces = {
         const ring = random.range(1.1, 1.5);
         for (let stump = 0; stump < count; stump++) {
             const angle = start + (stump / count) * Math.PI * 2 + random.range(-0.2, 0.2);
-            const position: Vec2 = [center[0] + Math.cos(angle) * ring, center[1] + Math.sin(angle) * ring];
+            const position = polar(center, angle, ring);
             addStump(context, { position, turns: 0, pose: askew(random, Math.PI, 0.04) }, random.range(0.2, 0.3));
         }
         context.mesh.cylinder('darkPaint', center, 0.5, [0, 0.015], { segments: 10 });
@@ -350,8 +351,8 @@ const clearing: Archetype = {
     label: 'Clearing',
     weight: 1.5,
     build: (context) => {
-        const { random, size } = context;
-        const center: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const { random } = context;
+        const center = nearMiddle(context, 1);
         const radius = random.range(3.6, 4.6);
         context.flatten(rectAround(center, radius - 0.6));
         const trails = layTrails(context, center, 0.8);
@@ -432,10 +433,7 @@ const birchGrove: Archetype = {
     label: 'Birch grove',
     weight: 2.2,
     build: (context) => {
-        const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, 0.85);
-        context.placement.reserve(rectAround(hub, 1.2));
+        const { trails } = waysMeeting(context, { wander: 2.5, half: 0.85, clear: 1.2 });
         scatterTrees(context, {
             attempts: 170,
             kinds: { birch: 1 },
@@ -453,10 +451,7 @@ const autumnWood: Archetype = {
     label: 'Autumn wood',
     weight: 1.8,
     build: (context) => {
-        const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, 0.85);
-        context.placement.reserve(rectAround(hub, 1.2));
+        const { trails } = waysMeeting(context, { wander: 2.5, half: 0.85, clear: 1.2 });
         scatterTrees(context, {
             attempts: 110,
             kinds: { autumn: 4, aspen: 1 },
@@ -475,10 +470,8 @@ const boulderField: Archetype = {
     label: 'Boulder field',
     weight: 1.4,
     build: (context) => {
-        const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, 0.95);
-        context.placement.reserve(rectAround(hub, 1.4));
+        const { random } = context;
+        const { trails } = waysMeeting(context, { wander: 2.5, half: 0.95, clear: 1.4 });
         // The biggest first, while there is still room for them.
         for (const radius of [2.4, 2.1, 1.8, 1.5, 1.2, 1.2, 0.9, 0.9, 0.9]) {
             const position = freeSpot(context, radius + 0.3, radius + 0.5);
@@ -551,8 +544,8 @@ const rangerStation: Archetype = {
     weight: 1.3,
     relief: 0.6,
     build: (context) => {
-        const { random, size } = context;
-        const hut: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const { random } = context;
+        const hut = nearMiddle(context, 1);
         const turns = randomTurns(random);
         const [ahead, across] = forwardOf(turns);
         context.flatten(rectAround(hut, 4.5));
@@ -624,8 +617,8 @@ const fairyRing: Archetype = {
     label: 'Toadstool ring',
     weight: 1,
     build: (context) => {
-        const { random, size } = context;
-        const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const { random } = context;
+        const centre = nearMiddle(context, 1);
         context.flatten(rectAround(centre, 4));
         const trails = layTrails(context, centre, 0.8);
         const scale = random.range(1.2, 2.2);
@@ -660,15 +653,13 @@ const bog: Archetype = {
     relief: 0.4,
     build: (context) => {
         const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, 0.9);
-        context.placement.reserve(rectAround(hub, 1.2));
+        const { trails } = waysMeeting(context, { wander: 2.5, half: 0.9, clear: 1.2 });
         const peat = ragged(context, [size / 2, size / 2], [size * 0.42, size * 0.42], { rough: 0.2, corners: 22 });
         context.flatten(boundsOf(peat));
         context.mesh.polygon('peat', peat, 0.012, 'up');
         for (let pool = random.integer(2, 4); pool > 0; pool--) {
             const radii: Vec2 = [random.range(1.3, 2.4), random.range(1, 1.8)];
-            const centre: Vec2 = [random.range(3.5, size - 3.5), random.range(3.5, size - 3.5)];
+            const centre = anywhere(context, 3.5);
             if (!context.placement.isFree(rectAround(centre, Math.max(...radii) + 0.8))) continue;
 
             addRockPool(context, ragged(context, centre, radii, { turn: random.range(0, Math.PI) }), {
@@ -688,7 +679,7 @@ const bog: Archetype = {
             spacing: 0.6,
         });
         for (let reeds = random.integer(10, 20); reeds > 0; reeds--) {
-            const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+            const position = anywhere(context, 1);
             if (context.placement.isFree(rectAround(position, 0.4))) addReeds(context, { position, turns: 0 });
         }
         beastAmong(context, 0.1);
@@ -701,12 +692,10 @@ const ancientGrove: Archetype = {
     label: 'Ancient grove',
     weight: 1.1,
     build: (context) => {
-        const { random, size } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-        const trails = layTrails(context, hub, 0.95);
-        context.placement.reserve(rectAround(hub, 1.4));
+        const { random } = context;
+        const { trails } = waysMeeting(context, { wander: 2, half: 0.95, clear: 1.4 });
         for (let giant = random.integer(2, 4); giant > 0; giant--) {
-            const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
+            const position = anywhere(context, 2.5);
             plantAt(
                 context,
                 position,

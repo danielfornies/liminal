@@ -1,13 +1,13 @@
 import type { ChunkInfo } from '../types/chunk';
 import { sides } from '../types/world';
-import type { ArchetypeId } from './archetypes';
+import type { RoomOdds } from './archetypes';
 import { tallnessOf } from './moodBends';
 
 /**
  * How high the walls round a court stand, in metres, by the kind of building it lies in the middle of; the rest stand as high
  * as their zone's. A chunk far off is drawn with the same ones as when it is built, or its walls would jump as they come near.
  */
-const courtWalls: Partial<Record<ArchetypeId, number>> = {
+const courtWalls: RoomOdds = {
     openDeck: 16.1,
     clubYard: 12,
     gardenDepartment: 9,
@@ -27,7 +27,7 @@ const courtWalls: Partial<Record<ArchetypeId, number>> = {
  * How high a room whose recipe raises its ceiling stands, in metres, or halfway between the heights it may stand at. It is drawn
  * so high from afar: the built room raises its own.
  */
-const raisedRooms: Partial<Record<ArchetypeId, number>> = {
+const raisedRooms: RoomOdds = {
     // spa
     tiledWave: 8,
     balconyBaths: 13.5,
@@ -236,7 +236,7 @@ const raisedRooms: Partial<Record<ArchetypeId, number>> = {
 const leastStorey = 3.2;
 
 /** The rooms that rise less over the highest way out than their zone's ceiling, by how much they do. */
-const lowOverWays: Partial<Record<ArchetypeId, number>> = { rockfall: 4, slagFall: 4 };
+const lowOverWays: RoomOdds = { rockfall: 4, slagFall: 4 };
 
 /**
  * How high a room stands over its floor before its recipe raises it: its zone's ceiling, or under the sky the fronts round it,

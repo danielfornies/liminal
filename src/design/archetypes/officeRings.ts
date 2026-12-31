@@ -1,10 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { addGlow } from '../../construction/elements/lighting';
-import { polar } from '../../construction/elements/organic';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { edgeOpeningTop } from '../../construction/walls';
+import { polar, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -87,7 +87,7 @@ const ringsOfDesks = (context: ChunkContext, centre: Vec2): void => {
             if (!context.isClear(area) || !context.clearOfStairs(area)) continue;
 
             // A desk's user sits at its +z: here on the side of the box.
-            const yaw = Math.atan2(centre[0] - position[0], centre[1] - position[1]);
+            const yaw = yawTo(position, centre);
             addDesk(context, { position, turns: 0, pose: { yaw } }, 1.4, 0.7, { screen: true });
             addCrtMonitor(context, { position, turns: 0, pose: { yaw } }, random.chance(0.45));
             if (random.chance(0.9))

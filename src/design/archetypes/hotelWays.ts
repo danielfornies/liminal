@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { edgeSpan, openSpanOf } from '../../construction/edgeFrame';
 import { hangRoomDoor } from '../../construction/elements/doors';
 import { addColumn } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
@@ -19,7 +19,8 @@ import { addStoreClock } from '../../construction/props/storeHallProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
-import { rectAround } from '../../shared/rect';
+import { middleOfSpan } from '../../shared/math';
+import { rectAround, rectSpan } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { paintingSubjects } from '../artworks';
@@ -61,7 +62,7 @@ const isWayThrough = (context: ChunkContext, rect: Rect): boolean =>
         if (shape.kind === 'wall' || !isBeside[side]) return false;
 
         const [start, end] = openSpanOf(shape) ?? [0, context.size];
-        const [from, to] = side === 'n' || side === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+        const [from, to] = edgeSpan(rect, side);
         return start < to && end > from;
     });
 
@@ -140,7 +141,7 @@ export const layLongCorridor = (context: ChunkContext, manner?: CorridorManner):
     const { runner, lamps, door } = starLookOf(context);
     const painted = manner ? { paint: manner.door } : {};
     const states = starRandom(context, 'lamps');
-    const middle = (corridor[0] + corridor[1]) / 2;
+    const middle = middleOfSpan(corridor);
     if (manner) manner.line({ frame, corridor, rooms });
     else {
         if (runner) context.mesh.level(runner, frame.rect([0, size], [middle - 0.65, middle + 0.65]), 0.006);
@@ -303,7 +304,7 @@ const keyWall = (context: ChunkContext, rect: Rect, face: { axis: Axis; at: numb
     const tall = 3.7;
     mesh.box(trim, [rect.x0, 0, rect.z0], [rect.x1, tall, rect.z1], ['bottom']);
     context.addBoxCollider(rect, { top: tall });
-    const [from, to] = face.axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const [from, to] = rectSpan(rect, face.axis);
     const point = (along: number, up: number, out: number): [number, number, number] =>
         face.axis === 'x' ? [along, up, face.at + face.facing * out] : [face.at + face.facing * out, up, along];
     mesh.box('keyRack', point(from + 0.5, 0.95, 0), point(to - 0.5, 2.71, 0.03));

@@ -37,6 +37,7 @@ import {
 } from './fair';
 import { layPark, plantPark, railOffRide } from './fairPark';
 import { bigTop, coasterYard, darkRide, greatWheel, helterClimb, mirrorMaze } from './fairWonders';
+import { nearMiddle } from './recipes';
 
 /** Moods in which the fair at night burns old warm bulbs, a carnival out of an old film. Elsewhere it runs in neon. */
 const carnivalMoods: readonly Mood[] = ['eerie', 'creepy', 'menacing', 'melancholy'];
@@ -82,8 +83,7 @@ const flats = (context: ChunkContext): void => {
             [size - inset, size - 0.6],
         ],
     };
-    for (const side of sides)
-        if (context.info.edges[side].shape.kind === 'wall') addFlatBracing(context, ...lines[side], 3.2);
+    for (const side of sides) if (context.edgeKind(side) === 'wall') addFlatBracing(context, ...lines[side], 3.2);
 };
 
 /**
@@ -228,8 +228,8 @@ const waltzer = (style: FairStyle): Archetype => ({
     label: 'Waltzer',
     weight: 1.6,
     build: (context) => {
-        const { size, random } = context;
-        const centre: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
+        const { random } = context;
+        const centre = nearMiddle(context, 0.6);
         const radius = random.range(4, 4.6);
         context.flatten(rectAround(centre, radius + 1.5));
         context.placement.reserve(rectAround(centre, radius + 0.7));

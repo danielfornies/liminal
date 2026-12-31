@@ -1,5 +1,6 @@
 import { type Scan, type ScanId, scans, sharedScanIds } from '../../design/scans';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -188,7 +189,7 @@ const evolved = (id: ScanId, seed: number): Solid => {
 const mirrored = (id: ScanId, cut: number): Solid => {
     const solid = scanSolid(id);
     const [min, max] = solid.bounds;
-    const seam = min[2] + (max[2] - min[2]) * cut;
+    const seam = lerp(min[2], max[2], cut);
     const reach = max[2] - seam;
     return {
         field: (x, y, z) => solid.field(x, y, seam + Math.abs(z)),
@@ -346,7 +347,7 @@ export const visionReach = (id: ScanId, vision: ScanVision): Vec3 => {
         case 'mirrored':
             return [1, 1, 2 * (1 - vision.cut)];
         case 'echoed':
-            return [1, 1, 1 + (vision.count - 1) * echoStep];
+            return [1, 1, lerp(1, vision.count, echoStep)];
         // An animal's heads and its block are big for its body, and reach out as far from a slim one as from a stout.
         case 'evolved':
             return isAnimal(id) ? outBy(0.14) : grown(0.12);

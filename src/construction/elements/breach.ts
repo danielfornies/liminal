@@ -1,8 +1,10 @@
 import { turnsToward } from '../../design/archetypes/recipes';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween, polar } from '../../shared/geometry';
 import { clamp, lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectContains } from '../../shared/rect';
+import { minus } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -98,7 +100,7 @@ const shrunk = (outline: readonly Vec2[], gap: number): Vec2[] => {
     return outline.map(([x, z]): Vec2 => {
         const distance = Math.hypot(cx - x, cz - z);
         const t = distance > gap * 2 ? gap / distance : 0.5;
-        return [x + (cx - x) * t, z + (cz - z) * t];
+        return [lerp(x, cx, t), lerp(z, cz, t)];
     });
 };
 
@@ -165,8 +167,8 @@ const drawSlab = (
     outline.forEach((point, index) => {
         const next = outline[(index + 1) % outline.length];
         const [a, b] = [top(point), top(next)];
-        const [ux, uy, uz] = [a[0] - middle[0], a[1] - middle[1], a[2] - middle[2]];
-        const [vx, vy, vz] = [b[0] - middle[0], b[1] - middle[1], b[2] - middle[2]];
+        const [ux, uy, uz] = minus(a, middle);
+        const [vx, vy, vz] = minus(b, middle);
         const cross: Vec3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
         const length = Math.hypot(...cross);
         if (length < 1e-9) return;
@@ -191,7 +193,7 @@ const drawSlab = (
 
 /** One straight length of a crack from `from` to `to`, `widths` across at each end, just proud of the surface. */
 const crackLength = (context: ChunkContext, from: Vec2, to: Vec2, [near, far]: Vec2): void => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     if (length < 1e-6) return;
 
     const [nx, nz] = [-(to[1] - from[1]) / length, (to[0] - from[0]) / length];
@@ -221,7 +223,7 @@ const drawCrack = (
     for (let step = 0; step < steps; step++) {
         heading += random.range(-0.45, 0.45);
         const reach = (length / steps) * random.range(0.7, 1.3);
-        const next: Vec2 = [point[0] + Math.cos(heading) * reach, point[1] + Math.sin(heading) * reach];
+        const next = polar(point, heading, reach);
         if (!surface.holds(next)) return;
 
         const narrower = breadth * random.range(0.55, 0.8);
@@ -290,8 +292,7 @@ const tipOf = (
     outline: readonly Vec2[],
 ): ((point: Vec2) => number) => {
     const centroid = centroidOf(outline);
-    const outward = Math.hypot(centroid[0] - ring.center[0], centroid[1] - ring.center[1]) || 1;
-    const [dx, dz] = [(centroid[0] - ring.center[0]) / outward, (centroid[1] - ring.center[1]) / outward];
+    const [dx, dz] = directionTo(ring.center, centroid);
     const along = ([x, z]: Vec2) => (x - ring.center[0]) * dx + (z - ring.center[1]) * dz;
     const across = ([x, z]: Vec2) => (x - centroid[0]) * -dz + (z - centroid[1]) * dx;
     const [nearest, farthest] = [Math.min(...outline.map(along)), Math.max(...outline.map(along))];

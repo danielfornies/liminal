@@ -11,7 +11,7 @@ import { worldConfig } from './worldConfig';
  * few metres and comes down again every hundred or so. A way never tilts to one side, since the waves lie square across
  * the walk. Lengths are in metres.
  */
-export const skySwellConfig = {
+const skySwellConfig = {
     waves: [
         { height: 1.7, length: 104 },
         { height: 0.8, length: 190 },

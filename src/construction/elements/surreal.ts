@@ -1,6 +1,8 @@
 import { IcosahedronGeometry, Matrix4 } from 'three';
 import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { rectArea } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -202,7 +204,7 @@ export const drawWindowFrame = (
         const along = a0 + ((a1 - a0) * pane) / panes;
         piece([along - bar / 2, along + bar / 2], [y0, y1], 0.05);
     }
-    const across = y0 + (y1 - y0) * rail;
+    const across = lerp(y0, y1, rail);
     piece([a0, a1], [across - bar / 2, across + bar / 2], 0.05);
 };
 
@@ -268,8 +270,8 @@ export const addPaintedSky = (context: ChunkContext, rect: Rect, height = contex
     const area = rectArea(rect);
     for (let column = 0; column < columns; column++) {
         for (let row = 0; row < rows; row++) {
-            const x = rect.x0 + ((column + 0.5) / columns) * (rect.x1 - rect.x0);
-            const z = rect.z0 + ((row + 0.5) / rows) * (rect.z1 - rect.z0);
+            const x = lerp(rect.x0, rect.x1, (column + 0.5) / columns);
+            const z = lerp(rect.z0, rect.z1, (row + 0.5) / rows);
             context.addLight([x, height - 0.6, z], {
                 color: 0xd8e8ff,
                 candela: (area / (columns * rows)) * 0.35,
@@ -334,8 +336,8 @@ export const addCurtain = (
     heights: Vec2,
     material: MaterialKey = 'velvet',
 ): void => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [dx, dz] = directionTo(from, to);
     const folds = Math.max(4, Math.round(length / context.random.range(0.24, 0.4)));
     const depth = context.random.range(0.05, 0.11);
     const steps = folds * 6;

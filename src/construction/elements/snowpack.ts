@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
+import { distance3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
@@ -48,7 +49,7 @@ export type Slope = { a: Vec3; b: Vec3; c: Vec3; d: Vec3 };
  */
 export const addSnowBlanket = (context: ChunkContext, { a, b, c, d }: Slope, depth: number): void => {
     const { random } = context;
-    const span = (from: Vec3, to: Vec3) => Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const span = (from: Vec3, to: Vec3) => distance3(from, to);
     const columns = Math.max(6, Math.round(span(a, b) / 0.35));
     const rows = Math.max(5, Math.round(span(a, d) / 0.35));
     const waves = Array.from({ length: 5 }, () => ({

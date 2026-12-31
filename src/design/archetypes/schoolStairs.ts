@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { RaisedOpening } from '../../construction/elements/levels';
 import { addPendant } from '../../construction/elements/lighting';
-import { addEdgeGuard, polar } from '../../construction/elements/organic';
+import { addEdgeGuard } from '../../construction/elements/organic';
 import { addNoticeBoard } from '../../construction/props/hallProps';
 import { addExitSign, addFireExtinguisher } from '../../construction/props/schoolProps';
+import { polar } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { wingRandom } from '../moods';

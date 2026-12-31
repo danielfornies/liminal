@@ -1,7 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp, middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame } from '../elements/fixings';
 import { glowColorOf } from '../elements/lighting';
@@ -95,7 +98,7 @@ const drawServer = (unit: Unit): void => {
 
 const drawSwitch = (unit: Unit): void => {
     const { random, inner, lamp } = unit;
-    const middle = (unit.span[0] + unit.span[1]) / 2;
+    const middle = middleOfSpan(unit.span);
     for (let port = 0; port < 10; port++) {
         const x = -inner + 0.04 + port * ((inner * 2 - 0.08) / 10);
         if (random.chance(0.8))
@@ -251,7 +254,7 @@ export const addColdVent = (context: ChunkContext, [x, z]: Vec2): void => {
         const at = x - 0.23 + slot * 0.085;
         mesh.level('coolantGlow', { x0: at, z0: z - 0.24, x1: at + 0.035, z1: z + 0.24 }, 0.007);
     }
-    context.addLight([x, 0.35, z], { color: glowColorOf('coolantGlow'), candela: 2.6, behavior: { kind: 'steady' } });
+    context.addLight([x, 0.35, z], { color: glowColorOf('coolantGlow'), candela: 2.6, behavior: steadyLight });
 };
 
 /** The pictures of the sheet `screenPictures`, in its order (`materials/textures/screenTextures.ts`). */
@@ -295,7 +298,7 @@ const pictureOdds: Record<ScreenPicture, number> = {
     face: 0.15,
 };
 
-export const pickPicture = (random: SeededRandom): ScreenPicture => random.weighted(pictureOdds);
+const pickPicture = (random: SeededRandom): ScreenPicture => random.weighted(pictureOdds);
 
 /** One picture laid over a rectangle facing +z at depth `z`, shimmering now and then where it is `failing`. */
 const drawPicture = (
@@ -311,7 +314,7 @@ const drawPicture = (
     // Kept a hair inside its own cell, so no neighbour shows along an edge.
     const [near, far] = [0.004, 0.246];
     mesh.quad(
-        failing ? { material: 'screenPictures', animation: { kind: 'flicker' } } : 'screenPictures',
+        failing ? { material: 'screenPictures', animation: flickeringLight } : 'screenPictures',
         [
             [x0, y0, z],
             [x1, y0, z],
@@ -410,7 +413,7 @@ export const addScreenWall = (context: ChunkContext, placement: PropPlacement, o
             );
         }
         for (const x of [-half * 0.6, 0, half * 0.6])
-            context.addLight([x, foot + 1.5, 1.3], { color: 0x8fc4e6, candela: 9, behavior: { kind: 'steady' } });
+            context.addLight([x, foot + 1.5, 1.3], { color: 0x8fc4e6, candela: 9, behavior: steadyLight });
         drawScreenWallBack(context, half, top);
         context.addEmitter('serverRack', [0, 1.2, -depth]);
         context.addWallCollider({ x0: -half, z0: -depth - 0.24, x1: half, z1: 0.05 });
@@ -466,7 +469,7 @@ export const addConsole = (context: ChunkContext, placement: PropPlacement, only
             }
         mesh.roundedBox('plasticBeige', [-0.24, 0.76, 0.26], [0.24, 0.785, 0.41], 0.008, 1);
         context.addSurface({ x0: half - 0.6, z0: 0.24, x1: half - 0.06, z1: 0.44 }, 0.76, 'desk');
-        context.addLight([0, 1.05, 0.35], { color: 0x8fc4e6, candela: 2.4, behavior: { kind: 'steady' } });
+        context.addLight([0, 1.05, 0.35], { color: 0x8fc4e6, candela: 2.4, behavior: steadyLight });
         context.addBoxCollider({ x0: -half, z0: -0.47, x1: half, z1: 0.46 });
     });
 
@@ -586,7 +589,7 @@ export const addProcessor = (context: ChunkContext, placement: PropPlacement, co
             context.addLight([0, 1.4, facing * (deep + 0.5)], {
                 color: glowColorOf('panelLamp'),
                 candela: 3,
-                behavior: { kind: 'steady' },
+                behavior: steadyLight,
             });
         }
         context.addEmitter('serverRack', [0, 1.2, 0]);
@@ -786,7 +789,7 @@ export const addCableTrunk = (context: ChunkContext, [x, z]: Vec2, height: numbe
             const at = (piece: number): Vec3 => {
                 const up = piece / pieces;
                 const [angle, reach] = [start + up * twist * Math.PI, 0.62 - Math.sin(up * Math.PI) * 0.22];
-                return [Math.cos(angle) * reach, 1.05 + up * (height - 1.05), Math.sin(angle) * reach];
+                return onCircle(angle, reach, lerp(1.05, height, up));
             };
             for (let piece = 0; piece < pieces; piece++) mesh.tube(material, at(piece), at(piece + 1), thick, 6);
         }

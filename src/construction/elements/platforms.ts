@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { outsideOf } from '../../shared/geometry';
 import { expandRect, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -117,18 +118,6 @@ export type PlatformOptions = {
     railing?: RailingOptions | false;
 };
 
-/** The pieces of `[start, end]` left once `gaps` are cut out. */
-const withoutGaps = ([start, end]: Vec2, gaps: Vec2[]): Vec2[] => {
-    const pieces: Vec2[] = [];
-    let cursor = start;
-    for (const [from, to] of [...gaps].sort((a, b) => a[0] - b[0])) {
-        if (from > cursor) pieces.push([cursor, Math.min(from, end)]);
-        cursor = Math.max(cursor, to);
-    }
-    if (cursor < end) pieces.push([cursor, end]);
-    return pieces.filter(([from, to]) => to - from > 0.05);
-};
-
 /**
  * Edges of a raised rect, minus where stairs land: the player would otherwise float up onto it, as the
  * controller climbs any rise. Guards collide on the edge line and carry a railing unless told otherwise.
@@ -141,7 +130,7 @@ const guardEdges = (context: ChunkContext, rect: Rect, options: PlatformOptions)
             .map((stairs) => flightSpan(rect, side, stairs.width ?? 1.6, stairs.along));
         const line = { n: rect.z0, s: rect.z1, w: rect.x0, e: rect.x1 }[side];
         const railLine = line + (side === 'n' || side === 'w' ? inset : -inset);
-        for (const [from, to] of withoutGaps(edgeSpan(rect, side), gaps)) {
+        for (const [from, to] of outsideOf(edgeSpan(rect, side), gaps)) {
             const horizontal = side === 'n' || side === 's';
             context.addBoxCollider(
                 horizontal

@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { turnRound } from '../../shared/math';
+import { polarOffset } from '../../shared/geometry';
+import { lerp, turnRound } from '../../shared/math';
+import { distance3, onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -73,7 +75,7 @@ export const addChimney = (
         const { mesh, random } = context;
         const material = ({ brick: 'worksBrick', concrete: 'worksConcrete', steel: 'worksPlate' } as const)[body];
         const top = radius * (body === 'steel' ? 0.9 : 0.62);
-        const radiusAt = (y: number) => radius + (top - radius) * (y / height);
+        const radiusAt = (y: number) => lerp(radius, top, y / height);
         mesh.cylinder(material, [0, 0], radius, [0, height], { topRadius: top, segments: 20, capped: false });
         mesh.cylinder('sootyIron', [0, 0], radius + 0.2, [0, 0.5], { segments: 20 });
         mesh.cylinder('greasyIron', [0, 0], top + 0.14, [height - 0.7, height + 0.1], { segments: 20 });
@@ -131,7 +133,7 @@ export const addStackPier = (context: ChunkContext, placement: PropPlacement): V
             mesh.cylinder('rustDeep', [0, 0], 1.95 - y * 0.012, [y, y + 0.3], { segments: 12 });
         for (let shaft = 0; shaft < shafts; shaft++) {
             const angle = (shaft / shafts) * turnRound;
-            const at: Vec2 = [Math.cos(angle) * 1.5, Math.sin(angle) * 1.5];
+            const at = polarOffset(angle, 1.5);
             const [radius, top] = [random.range(0.26, 0.44), 15 + ((shaft * 3) % shafts) * 4 + random.range(0, 3)];
             const steel = random.pick(['worksPlate', 'rustDeep', 'sootyIron'] as const);
             mesh.cylinder(steel, at, radius, [0.8, top], { topRadius: radius * 0.85, segments: 8, capped: false });
@@ -171,7 +173,7 @@ export const addFlareStack = (
         const foot = (leg: number, y: number): Vec3 => {
             const angle = (leg / 3) * turnRound;
             const out = spread * (1 - (y / (height * 0.86)) * 0.75);
-            return [Math.cos(angle) * out, y, Math.sin(angle) * out];
+            return onCircle(angle, out, y);
         };
         const stages = Math.max(3, Math.round(height / 2.2));
         for (let leg = 0; leg < 3; leg++) {
@@ -223,15 +225,13 @@ export const addArc = (context: ChunkContext, from: Vec3, to: Vec3, candela = 30
             candela,
         },
         (slot) => {
-            const reach = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+            const reach = distance3(from, to);
             const pieces = Math.max(4, Math.round(reach * 5));
             let last = from;
             for (let piece = 1; piece <= pieces; piece++) {
                 const t = piece / pieces;
                 const stray = piece === pieces ? 0 : reach * 0.09;
-                const next = from.map(
-                    (value, axis) => value + (to[axis] - value) * t + random.range(-stray, stray),
-                ) as Vec3;
+                const next = from.map((value, axis) => lerp(value, to[axis], t) + random.range(-stray, stray)) as Vec3;
                 context.mesh.tube(slot, last, next, 0.018, 3);
                 last = next;
             }
@@ -438,7 +438,7 @@ export const addStorageTank = (
         const steps = Math.round((height - 2.3) / 0.28);
         for (let step = 0; step < steps; step++) {
             const angle = step * (0.3 / radius) + 0.4;
-            const at: Vec3 = [Math.cos(angle) * (radius + 0.32), 2.3 + step * 0.28, Math.sin(angle) * (radius + 0.32)];
+            const at = onCircle(angle, radius + 0.32, 2.3 + step * 0.28);
             mesh.orientedBox('grating', at, [0.6, 0.04, 0.3], [0, -angle, 0]);
             if (step % 3 === 0)
                 mesh.box('rustBright', [at[0] - 0.02, at[1], at[2] - 0.02], [at[0] + 0.02, at[1] + 0.95, at[2] + 0.02]);
@@ -484,7 +484,7 @@ export const addProcessColumn = (
         for (let pipe = 0; pipe < 4; pipe++) {
             const angle = 0.7 + pipe * 0.55;
             const out = radius + 0.22;
-            const at: Vec2 = [Math.cos(angle) * out, Math.sin(angle) * out];
+            const at = polarOffset(angle, out);
             const top = height * random.range(0.5, 0.95);
             mesh.tube('rustDeep', [at[0], 0.4, at[1]], [at[0], top, at[1]], random.range(0.06, 0.15), 7);
             mesh.tube('rustDeep', [at[0], top, at[1]], [at[0] * 0.5, top + 0.35, at[1] * 0.5], 0.09, 6);

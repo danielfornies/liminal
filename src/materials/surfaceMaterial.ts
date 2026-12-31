@@ -69,6 +69,8 @@ import {
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
 import { carriedPosition, shadowsAtRest } from '../rendering/weather/treeSway';
 import { alongWind, windGustAt } from '../rendering/weather/wind';
+import { unit2 } from '../shared/geometry';
+import type { Vec2 } from '../types/geometry';
 import type { Motion } from '../types/machinery';
 import type { StandardSpec } from './materialSpec';
 import { movedPosition } from './movedPosition';
@@ -831,23 +833,16 @@ const givingWay = (position: Node<'vec3'>, reach: number): Node<'vec3'> => {
 const swellMotion = (
     shared: SharedUniforms,
     position: Node<'vec2'>,
-    direction: Vec2Value,
+    direction: Vec2,
     frequency: number,
     amplitude: number,
 ): Node<'vec3'> => {
-    const [x, z] = unit(direction);
+    const [x, z] = unit2(direction);
     const phase = dot(position, vec2(x, z))
         .mul(frequency)
         .add(shared.u_time.mul(0.5 * Math.sqrt(9.81 * frequency)))
         .toVar();
     return vec3(cos(phase).mul(x), sin(phase), cos(phase).mul(z)).mul(amplitude);
-};
-
-type Vec2Value = [number, number];
-
-const unit = ([x, z]: Vec2Value): Vec2Value => {
-    const length = Math.hypot(x, z);
-    return [x / length, z / length];
 };
 
 /**

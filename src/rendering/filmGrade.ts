@@ -26,6 +26,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { type Node, type PerspectiveCamera, type TextureNode, Vector3 } from 'three/webgpu';
+import { bayer } from '../materials/nodes/dither';
 import { turnedDisc } from '../materials/nodes/turnedDisc';
 import type { Arrivals } from './Arrivals';
 import { blurredShare, lensConfig, spreadOf, viewDistanceOf } from './LensBlur';
@@ -80,14 +81,6 @@ const hash = (position: Node<'vec2'>) => {
     p.addAssign(dot(p, p.yzx.add(33.33)));
     return fract(p.x.add(p.y).mul(p.z));
 };
-
-const bayer2 = (cell: Node<'vec2'>) => {
-    const at = floor(cell);
-    return fract(at.x.div(2).add(at.y.mul(at.y).mul(0.75)));
-};
-
-/** A 4×4 ordered dither threshold in [0, 1), the pattern of old consoles' 15-bit colour. */
-const bayer = (cell: Node<'vec2'>) => bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell));
 
 /**
  * Where the picture is read from: swaying underwater, and wavering in heat rising off hot ground, where far

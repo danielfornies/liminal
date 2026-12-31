@@ -40,7 +40,7 @@ const grid = (columns: number, rows: number, [top, bottom]: Vec2 = [1, 0]): Shee
 /** Two rows of posters over two rows of small papers: memos, charts, photographs, drawings, flyers. */
 export const posterCells = grid(4, 2, [1, 0.25]);
 /** What is printed on the posters of each sheet of paper, in their cells' order. */
-export const posters = {
+const posters = {
     town: ['spiral', 'picture', 'cat', 'circus', 'drink', 'liner', 'face', 'butterfly'],
     house: ['mountains', 'shapes', 'safety', 'flower', 'planets', 'swimmer', 'works', 'eyes'],
 } as const;
@@ -81,7 +81,6 @@ export type CeilingPicture = (typeof ceilingPictures)[number];
 export const ceilingPictureCells = grid(2, 2);
 
 /** The paintings of the palace's walls, each twice as wide as tall and whole to its gilt border. */
-export const palaceFrescoes = ['lampsAtDusk', 'supper'] as const;
 export const palaceFrescoCells = grid(1, 2);
 
 /** Mould on a wall that has been wet too long, each growth fading into the wall round it. */

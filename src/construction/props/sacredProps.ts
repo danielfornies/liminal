@@ -1,6 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { archHead, extrudeOutline } from '../elements/facadeSite';
 import { raisedFrame, stud } from '../elements/fixings';
@@ -16,7 +18,7 @@ import { drawRecumbent, type Repose } from './recumbent';
  */
 
 const candleLight = 0xffb35c;
-const flame = { material: 'nakedFlame', animation: { kind: 'fire' } } as const;
+const flame = { material: 'nakedFlame', animation: fireLight } as const;
 
 /** A candle `height` tall with its flame, standing at `at` (the foot of the wax). */
 const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, height: number): void => {
@@ -115,7 +117,7 @@ export const addAltar = (context: ChunkContext, placement: PropPlacement, width 
             mesh.cylinder('brass', [x, 0], 0.05, [1.08, 1.14], { segments: 8 });
             drawCandle(context, [x, 1.14, 0], 0.32);
         }
-        context.addLight([0, 1.7, 0.6], { color: candleLight, candela: 5, behavior: { kind: 'fire' } });
+        context.addLight([0, 1.7, 0.6], { color: candleLight, candela: 5, behavior: fireLight });
         context.addBoxCollider({ x0: -half - 0.2, z0: -0.65, x1: half + 0.2, z1: 0.65 });
         context.withDetail('altar', () => {
             const arches = Math.max(3, Math.round(width / 0.5));
@@ -238,9 +240,9 @@ export const addCandelabrum = (context: ChunkContext, placement: PropPlacement, 
         mesh.torus('wroughtIron', [0, height - 0.2, 0], 0.26, 0.015, { axis: 'y' });
         for (let candle = 0; candle < 5; candle++) {
             const angle = (candle / 5) * Math.PI * 2;
-            drawCandle(context, [Math.cos(angle) * 0.26, height - 0.2, Math.sin(angle) * 0.26], 0.28);
+            drawCandle(context, onCircle(angle, 0.26, height - 0.2), 0.28);
         }
-        context.addLight([0, height + 0.3, 0], { color: candleLight, candela: 5, behavior: { kind: 'fire' } });
+        context.addLight([0, height + 0.3, 0], { color: candleLight, candela: 5, behavior: fireLight });
         context.addCircleCollider([0, 0], 0.22);
     });
 
@@ -256,7 +258,7 @@ export const addPaschalCandle = (context: ChunkContext, at: Vec2, height = 1.3):
     mesh.cylinder('gothicStone', at, 0.36, [0, 0.1], { segments: 20 });
     mesh.cylinder('candleWax', at, 0.075, [0.1, height], { segments: 12 });
     mesh.flame(flame, [at[0], height, at[1]], 0.15, 16);
-    context.addLight([at[0], height + 0.35, at[1]], { color: candleLight, candela: 15, behavior: { kind: 'fire' } });
+    context.addLight([at[0], height + 0.35, at[1]], { color: candleLight, candela: 15, behavior: fireLight });
     context.addCircleCollider(at, 0.36, { top: height });
 };
 
@@ -276,7 +278,7 @@ export const addVotiveRack = (context: ChunkContext, placement: PropPlacement): 
                 }
             }
         }
-        context.addLight([0, 1.6, 0.5], { color: candleLight, candela: 6, behavior: { kind: 'fire' } });
+        context.addLight([0, 1.6, 0.5], { color: candleLight, candela: 6, behavior: fireLight });
         context.addBoxCollider({ x0: -0.65, z0: -0.25, x1: 0.65, z1: 0.25 });
     });
 
@@ -299,7 +301,7 @@ export const addCandleCrown = (context: ChunkContext, [x, z]: Vec2, bottom: numb
         const angle = (candle / 8) * Math.PI * 2;
         drawCandle(context, [x + Math.cos(angle) * radius, bottom + 0.03, z + Math.sin(angle) * radius], 0.2);
     }
-    context.addLight([x, bottom + 0.6, z], { color: candleLight, candela: 11, behavior: { kind: 'fire' } });
+    context.addLight([x, bottom + 0.6, z], { color: candleLight, candela: 11, behavior: fireLight });
 };
 
 /** The carving of an effigy's tomb: arched heads and mullions to its side panels, and posts between them. */
@@ -595,16 +597,11 @@ export const addGoldenTree = (context: ChunkContext, [x, z]: Vec2, height: numbe
     for (let limb = 0; limb < limbs; limb++) {
         const angle = (limb / limbs) * Math.PI * 2 + random.range(-0.3, 0.3);
         const reach = random.range(2.6, 3.6);
-        const path = wanderingPath(
-            context,
-            [x, fork, z],
-            [Math.cos(angle) * reach, height - fork, Math.sin(angle) * reach],
-            {
-                steps: 3,
-                wander: 0.5,
-                rise: 0.3,
-            },
-        );
+        const path = wanderingPath(context, [x, fork, z], onCircle(angle, reach, height - fork), {
+            steps: 3,
+            wander: 0.5,
+            rise: 0.3,
+        });
         addLimb(context, 'spireGold', path, { radii: [0.2, 0.06], sides: 6, gnarl: 0.05, caps: { end: true } });
         const tip = path[path.length - 1];
         addLeafClump(context, 'leafGold', tip, { radii: [1.5, 1.0, 1.5], roughness: 0.35, detail: 1 }, [x, height, z]);
@@ -673,7 +670,7 @@ export const addReliquary = (context: ChunkContext, placement: PropPlacement): v
             mesh.box('spireGlow', [-0.41, 1.3, z - 0.06], [-0.4, 1.42, z + 0.06]);
             mesh.box('spireGlow', [0.4, 1.3, z - 0.06], [0.41, 1.42, z + 0.06]);
         }
-        context.addLight([0, 2.4, 0], { color: 0xffe3a0, candela: 14, behavior: { kind: 'steady' } });
+        context.addLight([0, 2.4, 0], { color: 0xffe3a0, candela: 14, behavior: steadyLight });
         context.addBoxCollider({ x0: -0.7, z0: -1.1, x1: 0.7, z1: 1.1 });
         context.withDetail('reliquary', () => {
             for (const turns of [1, 3] as const)

@@ -1,6 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp2 } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
-import { type LightBehavior, steadyLight } from '../../types/lights';
+import { flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
@@ -80,7 +83,7 @@ const drawFortHouse = (context: ChunkContext, floor: number): void => {
             );
         else band(from, to, floor + 1.5, floor + 2.5, 'darkWindow');
         for (const t of [0, 1 / 3, 2 / 3]) {
-            const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+            const [x, z] = lerp2(from, to, t);
             mesh.tube('seaRust', [x, floor, z], [x, floor + high + 0.95, z], t ? 0.045 : 0.08, 5);
         }
         for (const [height, a, b] of [
@@ -105,7 +108,7 @@ export const addSeaFort = (context: ChunkContext, placement: PropPlacement, dept
         const floor = depth + clear;
         const at = (corner: number, y: number): Vec3 => {
             const t = y / floor;
-            const reach = fort.splay + (fort.half * 0.78 - fort.splay) * t;
+            const reach = lerp(fort.splay, fort.half * 0.78, t);
             const turn = Math.PI / 4 + (corner * Math.PI) / 2;
             return [Math.cos(turn) * reach * Math.SQRT1_2 * 1.4, y, Math.sin(turn) * reach * Math.SQRT1_2 * 1.4];
         };
@@ -231,7 +234,7 @@ export const addOutfall = (context: ChunkContext, placement: PropPlacement, radi
             mesh.tube('seaRust', [x, up - reach, mouth], [x, up + reach, mouth], 0.045, 5);
             context.addCircleCollider([x, mouth], 0.08);
         }
-        const behavior: LightBehavior = { kind: 'flicker' };
+        const behavior: LightBehavior = flickeringLight;
         const lamp: Vec3 = [0, up + radius - 0.22, -long * 0.55];
         addGlow(context, 'bulbWarm', { behavior, lightPosition: [0, lamp[1] - 0.25, lamp[2]], candela: 12 }, (slot) =>
             mesh.ellipsoid(slot, lamp, [0.1, 0.08, 0.16]),
@@ -342,11 +345,7 @@ export const addDrownedBandstand = (context: ChunkContext, placement: PropPlacem
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const { posts, radius, high, crown } = bandstand;
-        const on = (turn: number, reach: number, y: number): Vec3 => [
-            Math.cos(turn) * reach,
-            y,
-            Math.sin(turn) * reach,
-        ];
+        const on = (turn: number, reach: number, y: number): Vec3 => onCircle(turn, reach, y);
         mesh.cylinder('drownedStone', [0, 0], radius + 0.75, [-0.7, 0.14], { segments: 32, capped: false });
         mesh.ring('drownedStone', [0, 0], radius + 0.75, [-0.7, 0.14], 'outward');
         mesh.disc('drownedTile', [0, 0], [0, radius + 0.75], 0.14);
@@ -439,8 +438,8 @@ export const addSeaCave = (
         for (const side of [-1, 1])
             for (let index = 0; index + 1 < way.length; index++)
                 for (const t of [0, 0.5]) {
-                    const z = way[index][1] + (way[index + 1][1] - way[index][1]) * t;
-                    const middle = way[index][0] + (way[index + 1][0] - way[index][0]) * t;
+                    const z = lerp(way[index][1], way[index + 1][1], t);
+                    const middle = lerp(way[index][0], way[index + 1][0], t);
                     const out = Math.sqrt(Math.max(0, 1 - (z / radius) ** 2)) * radius;
                     const [near, far] = [
                         Math.abs(z) < 1.6 ? 2.2 : 1.45,

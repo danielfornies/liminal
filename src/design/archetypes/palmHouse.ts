@@ -9,7 +9,7 @@ import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { layGardenPaths, plantJungle, plantThickly } from './gardenKit';
 import { buildSpiralHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
-import { alongHeading, axisFrame, preferredAxis } from './recipes';
+import { alongHeading, axisFrame, nearMiddle, preferredAxis } from './recipes';
 
 /** An iron seat running all the way round the foot of a tree at `at`. */
 const ringSeat = (context: ChunkContext, at: Vec2): void => {
@@ -39,9 +39,9 @@ export const palmHouse: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { size, random } = context;
+        const { random } = context;
         context.finishIn({ floor: 'plotSoil' });
-        const hub: Vec2 = [size / 2 + random.range(-1.2, 1.2), size / 2 + random.range(-1.2, 1.2)];
+        const hub = nearMiddle(context, 1.2);
         layGardenPaths(context, hub, { half: 0.6, clearing: 1.95 });
         const heading = alongHeading(axisFrame(preferredAxis(context)));
         addTravellersPalm(

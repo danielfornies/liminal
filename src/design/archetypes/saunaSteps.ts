@@ -1,6 +1,7 @@
-import { polar } from '../../construction/elements/organic';
 import { addFlushLight } from '../../construction/props/grandProps';
 import { addSaunaStove } from '../../construction/props/saunaProps';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import { solidForms, stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
@@ -45,7 +46,7 @@ export const benchSteps: Archetype = {
                 ({ foot, top, front, back }) =>
                     context.withFrame(
                         {
-                            position: frame.point((across[0] + across[1]) / 2, (front + back) / 2),
+                            position: frame.point(middleOfSpan(across), (front + back) / 2),
                             turns,
                             elevation: foot,
                         },

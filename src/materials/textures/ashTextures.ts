@@ -1,5 +1,6 @@
 import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import { times } from '../../shared/vectors';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
@@ -84,7 +85,7 @@ export const driftedAshTexture = ({
                 rise = Math.max(rise, clear * high);
                 bare = Math.max(bare, clear);
             }
-            const ash: Rgb = [texel.color[0] * shade, texel.color[1] * shade, texel.color[2] * shade];
+            const ash: Rgb = times(texel.color, shade);
             texel.color = mixRgb(ash, cinder, bare * 0.7);
             texel.tilt[0] *= 0.6;
             texel.tilt[1] *= 0.6;

@@ -1,5 +1,4 @@
-import type { ArchetypeId } from '../../design/archetypes';
-import { layLine, lineEndAt, lineOf, waysOut } from '../../design/archetypes/metroLineKit';
+import { layLine, lineEndAt, lineOf, lineRooms, waysOut } from '../../design/archetypes/metroLineKit';
 import { parseSteps } from '../../design/dreamSteps';
 import type { Vec2 } from '../../types/geometry';
 import { oppositeSide, sides } from '../../types/world';
@@ -10,8 +9,6 @@ import { ChunkContext } from '../ChunkContext';
 import { flood, openingCells } from '../walkGraph';
 import { build, walkGraph } from './archetypeChecks';
 
-const tracked: readonly ArchetypeId[] = ['metroTunnel', 'metroPlatform'];
-
 /** Every room with a track in the first part of a few dreams of the metro, built one after the other as they are walked. */
 const rooms = [3, 7, 11].flatMap((seed) => {
     const steps = parseSteps('street,metro,metro,megablock').steps;
@@ -20,7 +17,7 @@ const rooms = [3, 7, 11].flatMap((seed) => {
         .filter(([, { deadEnd, along }]) => deadEnd === undefined && along >= 0)
         .sort(([, a], [, b]) => a.along - b.along)
         .map(([key]) => layout.commitInfo(chunkOfKey(key)))
-        .filter(({ record }) => tracked.includes(record.archetype));
+        .filter(({ record }) => lineRooms.includes(record.archetype));
 });
 
 const byKey = new Map(rooms.map((info) => [`${info.worldSeed} ${chunkKey(info.coordinates)}`, info]));

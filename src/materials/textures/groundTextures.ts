@@ -1,5 +1,6 @@
 import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import { times } from '../../shared/vectors';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
@@ -111,7 +112,7 @@ export const wetMudTexture = ({
             const damp = 1 - smoothstep(level, level + 0.16, height);
             paintPhoto(texel, mud.photo, mud.at(u, v), { color, roughness: 0.86, contrast: 1 });
             const shade = (0.78 + height * 0.42) * (1 - damp * 0.24) * (1 - drowned * 0.32);
-            texel.color = [texel.color[0] * shade, texel.color[1] * shade, texel.color[2] * shade];
+            texel.color = times(texel.color, shade);
             texel.roughness = Math.max(0.7, texel.roughness - damp * 0.08);
             texel.tilt[0] *= 1 - drowned;
             texel.tilt[1] *= 1 - drowned;
@@ -146,7 +147,7 @@ export const rippledSandTexture = ({
             const grit = smoothstep(0.22, 0, height) * kept;
             paintPhoto(texel, sand.photo, sand.at(u, v), { color, roughness: 0.92, contrast: 0.9 });
             const shade = (0.84 + height * 0.24) * (1 - grit * 0.3);
-            texel.color = [texel.color[0] * shade, texel.color[1] * shade, texel.color[2] * shade];
+            texel.color = times(texel.color, shade);
             texel.relief = height * 5;
         })
         .toTextureSet(1);

@@ -1,6 +1,6 @@
 import { hash, SeededRandom } from '../shared/random';
 import type { Dreamer } from '../types/dreamer';
-import type { Mood } from '../types/moods';
+import type { Mood, MoodOdds } from '../types/moods';
 import type { StatueMemory } from '../types/statue';
 import { dreamerConfig } from './dreamer';
 import { kindnessOf } from './dreamerStatue';
@@ -24,7 +24,7 @@ export const waveAnswerConfig = {
     ships: { faced: 'home', fled: 'gone' },
 } as const satisfies {
     least: number;
-    moods: Record<WaveAnswer, Partial<Record<Mood, number>>>;
+    moods: Record<WaveAnswer, MoodOdds>;
     manners: Record<WaveAnswer, keyof typeof waveManners>;
     ships: Record<WaveAnswer, ShipBound>;
 };

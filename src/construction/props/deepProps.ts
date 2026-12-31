@@ -1,4 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { distanceBetween, polar, polarOffset, yawTo } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { onCircle, plus } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -30,14 +33,8 @@ export const addSmoker = (context: ChunkContext, [x, z]: Vec2, height: number): 
         // Crust builds out where the water has broken through the side.
         if (random.chance(0.6)) {
             const [away, reach] = [random.range(0, Math.PI * 2), next * random.range(0.9, 1.5)];
-            const out: Vec3 = [Math.cos(away) * reach, random.range(0.1, 0.5), Math.sin(away) * reach];
-            mesh.taperedTube(
-                'smokerCrust',
-                to,
-                [to[0] + out[0], to[1] + out[1], to[2] + out[2]],
-                [next * 0.75, next * 0.25],
-                6,
-            );
+            const out = onCircle(away, reach, random.range(0.1, 0.5));
+            mesh.taperedTube('smokerCrust', to, plus(to, out), [next * 0.75, next * 0.25], 6);
         }
         wide = next;
     }
@@ -47,7 +44,7 @@ export const addSmoker = (context: ChunkContext, [x, z]: Vec2, height: number): 
         mouth: wide * 0.8,
         opens: random.range(5, 8),
         height: height * random.range(0.9, 1.5) + 2,
-        lean: [Math.cos(turn) * 1.5, Math.sin(turn) * 1.5],
+        lean: polarOffset(turn, 1.5),
     });
     context.addCircleCollider([x, z], girth * 1.8);
 };
@@ -64,7 +61,7 @@ export const addGlowColony = (
     const stream = random.range(0, Math.PI * 2);
     for (let stalk = Math.round(9 + radius * 13); stalk > 0; stalk--) {
         const [turn, away] = [random.range(0, Math.PI * 2), radius * random.range(0, 1) ** 0.7];
-        const foot: Vec2 = [x + Math.cos(turn) * away, z + Math.sin(turn) * away];
+        const foot = polar([x, z], turn, away);
         if (Math.min(...foot) < 0.1 || Math.max(...foot) > size - 0.1) continue;
 
         // The oldest stand in the middle.
@@ -94,15 +91,15 @@ export const addGlowColony = (
 export const addGreatChain = (context: ChunkContext, from: Vec2, to: Vec2): void => {
     const { mesh, random } = context;
     const [radius, iron] = [0.62, 0.15];
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const heading = Math.atan2(to[0] - from[0], to[1] - from[1]);
+    const long = distanceBetween(from, to);
+    const heading = yawTo(from, to);
     const links = Math.max(1, Math.floor(long / (radius * 1.62)));
     const sway = random.range(0, Math.PI * 2);
     const at = (t: number): Vec2 => {
         const aside = Math.sin(t * 5 + sway) * 0.7 * Math.sin(Math.PI * t);
         return [
-            from[0] + (to[0] - from[0]) * t + Math.cos(heading) * aside,
-            from[1] + (to[1] - from[1]) * t - Math.sin(heading) * aside,
+            lerp(from[0], to[0], t) + Math.cos(heading) * aside,
+            lerp(from[1], to[1], t) - Math.sin(heading) * aside,
         ];
     };
     for (let link = 0; link < links; link++) {
@@ -159,7 +156,7 @@ export const addDivingBell = (context: ChunkContext, placement: PropPlacement, c
         // Weights on a frame round it, and the cable up into the dark.
         for (let leg = 0; leg < 6; leg++) {
             const angle = (leg / 6) * Math.PI * 2 + 0.2;
-            const [x, z] = [Math.cos(angle) * 1.32, Math.sin(angle) * 1.32];
+            const [x, z] = polarOffset(angle, 1.32);
             mesh.tube('seaRust', [x, middle - 0.75, z], [x * 0.8, middle + 0.75, z * 0.8], 0.035, 6);
             mesh.box('wreckIron', [x - 0.14, middle - 1.05, z - 0.14], [x + 0.14, middle - 0.72, z + 0.14]);
         }
@@ -190,7 +187,7 @@ export const addGreatJaws = (context: ChunkContext, placement: PropPlacement, he
             /** A point of the jaw, from its foot in the mud at 0 to where it meets the other overhead at 1. */
             const at = (t: number): Vec3 => [
                 side * wide * Math.cos((t ** 1.15 * Math.PI) / 2) ** 0.75,
-                foot + (height - foot) * Math.sin((t * Math.PI) / 2),
+                lerp(foot, height, Math.sin((t * Math.PI) / 2)),
                 -height * 0.2 * Math.sin(t * Math.PI * 0.9),
             ];
             const thick = (t: number) => height * (0.075 - 0.045 * t);
@@ -206,13 +203,7 @@ export const addGreatJaws = (context: ChunkContext, placement: PropPlacement, he
                 const long = height * random.range(0.07, 0.13) * (1.15 - t * 0.5);
                 // They point in, and a little back, so what came in did not leave.
                 const inward: Vec3 = [-side * long * 0.8, -long * (0.2 + t * 0.7), -long * 0.45];
-                mesh.taperedTube(
-                    bone,
-                    root,
-                    [root[0] + inward[0], root[1] + inward[1], root[2] + inward[2]],
-                    [thick(t) * 0.62, 0.012],
-                    6,
-                );
+                mesh.taperedTube(bone, root, plus(root, inward), [thick(t) * 0.62, 0.012], 6);
             }
             context.addCircleCollider([side * wide, 0], height * 0.09);
         }

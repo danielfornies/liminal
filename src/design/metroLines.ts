@@ -1,11 +1,12 @@
+import { onAxis } from '../shared/geometry';
 import { clamp, floorMod } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
-import type { Mood } from '../types/moods';
+import type { MoodOdds } from '../types/moods';
 import type { ChunkCoordinates } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
-import type { ArchetypeId } from './archetypes';
+import type { RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
 import { strangenessAt } from './strangeness';
 import { type EdgeOdds, worldConfig } from './worldConfig';
@@ -49,10 +50,10 @@ export const metroLineConfig = {
     darkMoods: { creepy: 3, menacing: 2.4, eerie: 2.4, melancholy: 1 },
     moods: { lonely: 3, melancholy: 2, solitary: 2, eerie: 1.6, curious: 1, creepy: 0.5 },
 } as const satisfies {
-    rooms: Record<string, Partial<Record<ArchetypeId, number>>>;
+    rooms: Record<string, RoomOdds>;
     beside: Record<string, EdgeOdds>;
-    darkMoods: Partial<Record<Mood, number>>;
-    moods: Partial<Record<Mood, number>>;
+    darkMoods: MoodOdds;
+    moods: MoodOdds;
     [key: string]: unknown;
 };
 
@@ -81,7 +82,7 @@ export const metroPlaceAt = (seed: number, coordinates: ChunkCoordinates): Metro
     const { rows, every, platforms } = metroLineConfig;
     const axis = random.pick(['x', 'z'] as const);
     const [rowsOn, stopsOn] = [random.integer(0, rows - 1), random.integer(0, every - 1)];
-    const [along, across] = axis === 'x' ? [coordinates.x, coordinates.z] : [coordinates.z, coordinates.x];
+    const [along, across] = onAxis(axis, coordinates.x, coordinates.z);
     const past = floorMod(along + stopsOn, every);
     const isStation = past < platforms;
     const isBehind = floorMod(across + rowsOn, rows) === rows - 1;
@@ -131,14 +132,10 @@ export const keepsToLine = (seed: number, coordinates: ChunkCoordinates): boolea
     hashUnit(seed, 'metro climbs', coordinates.x, coordinates.z) >= metroLineConfig.climbs;
 
 /** The rooms of a chunk's part of its floor, out of those that may stand there by `odds`; undefined where none may. */
-export const metroRoomOdds = (
-    seed: number,
-    coordinates: ChunkCoordinates,
-    odds: Partial<Record<ArchetypeId, number>>,
-): Partial<Record<ArchetypeId, number>> | undefined => {
-    const rooms = typedEntries(
-        metroLineConfig.rooms[metroPlaceAt(seed, coordinates).part] as Partial<Record<ArchetypeId, number>>,
-    ).filter(([id]) => (odds[id] ?? 0) > 0);
+export const metroRoomOdds = (seed: number, coordinates: ChunkCoordinates, odds: RoomOdds): RoomOdds | undefined => {
+    const rooms = typedEntries(metroLineConfig.rooms[metroPlaceAt(seed, coordinates).part] as RoomOdds).filter(
+        ([id]) => (odds[id] ?? 0) > 0,
+    );
     return rooms.length ? Object.fromEntries(rooms) : undefined;
 };
 
@@ -156,7 +153,7 @@ export const metroFinishAt = (seed: number, coordinates: ChunkCoordinates): numb
 };
 
 /** The odds of each mood along the lines a chunk lies on, darker where they were given up. */
-export const metroMoods = (seed: number, coordinates: ChunkCoordinates): Partial<Record<Mood, number>> =>
+export const metroMoods = (seed: number, coordinates: ChunkCoordinates): MoodOdds =>
     metroFinishAt(seed, coordinates) === metroLineConfig.finishes.dark
         ? metroLineConfig.darkMoods
         : metroLineConfig.moods;

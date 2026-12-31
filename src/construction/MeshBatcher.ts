@@ -21,7 +21,10 @@ import type { ScanId } from '../design/scans';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
 import { driveStride, encodedDrive, liftDrive } from '../shared/drives';
 import { flameCard } from '../shared/flameCard';
+import { cornersRound, distanceBetween } from '../shared/geometry';
+import { clamp } from '../shared/math';
 import { swellAt, swellSlope } from '../shared/swell';
+import { dot, minus } from '../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Hang, LightBehavior } from '../types/lights';
 import type { Drive } from '../types/machinery';
@@ -204,12 +207,7 @@ const easedBoxGeometry = (size: Vec3, radius: number): BufferGeometry => {
         const at = (other: number) => signs[other] * (other === axis ? outer[other] : inner[other]);
         return [at(0), at(1), at(2)];
     };
-    const around: Vec2[] = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-    ];
+    const around = cornersRound;
     for (const axis of [0, 1, 2]) {
         const next = (axis + 1) % 3;
         for (const sign of [-1, 1]) {
@@ -242,6 +240,13 @@ const easedBoxGeometry = (size: Vec3, radius: number): BufferGeometry => {
     geometry.setAttribute('normal', new BufferAttribute(new Float32Array(soup.normals), 3));
     return geometry;
 };
+
+/** What a lathe turns `profile` into, `around` sides round. */
+const latheShape = (profile: readonly Vec2[], around: number) =>
+    cachedShape(`lathe:${profile.join(';')}:${around}`, () => {
+        const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
+        return new LatheGeometry(points, around);
+    });
 
 /**
  * Meshed sculptures by name and fineness. Meshing a solid is far slower than building a lathe, and the same
@@ -298,8 +303,8 @@ const sideNormal = ([x0, z0]: Vec2, [x1, z1]: Vec2, facing: 1 | -1): Vec3 => {
 };
 
 const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
-    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const e1 = minus(b, a);
+    const e2 = minus(c, a);
     const cross = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     return cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2] < 0;
 };
@@ -620,7 +625,7 @@ export class MeshBatcher {
         if ('scale' in placed) placed.scale *= this.frameScale;
         if ('travel' in placed) {
             const [from, to] = [this.toChunk([0, 0, 0]), this.toChunk(placed.travel)];
-            placed.travel = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+            placed.travel = minus(to, from);
         }
         const [x, , z] = this.toChunkDirection([0, 0, 1]);
         return encodedDrive(placed, Math.atan2(x, z));
@@ -1058,10 +1063,7 @@ export class MeshBatcher {
         options: { scale?: Vec3; rotation?: Vec3; segments?: number } = {},
     ): void {
         const around = this.segments(options.segments ?? 20, 5);
-        const shape = cachedShape(`lathe:${profile.join(';')}:${around}`, () => {
-            const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
-            return new LatheGeometry(points, around);
-        });
+        const shape = latheShape(profile, around);
         const matrix = scratchShapeMatrix.compose(
             new Vector3(...base),
             new Quaternion().setFromEuler(new Euler(...(options.rotation ?? [0, 0, 0]))),
@@ -1280,7 +1282,7 @@ export class MeshBatcher {
             let distance = 0;
             outline.forEach((from, index) => {
                 const to = outline[(index + 1) % outline.length];
-                const length = Math.hypot(to.point[0] - from.point[0], to.point[1] - from.point[1]);
+                const length = distanceBetween(from.point, to.point);
                 if (length < 1e-6) return;
 
                 const [u0, u1] = [distance / repeatU, (distance + length) / repeatU];
@@ -1330,10 +1332,7 @@ export class MeshBatcher {
     lathe(input: SlotInput, base: Vec3, profile: readonly Vec2[], segments = 24, stretch: Vec2 = [1, 1]): void {
         const widest = Math.max(...profile.map(([radius]) => radius)) * Math.max(...stretch);
         const { drawn: around, refined } = this.sidesOf(segments, 5, widest, smallRadius);
-        const shape = cachedShape(`lathe:${profile.join(';')}:${around}`, () => {
-            const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
-            return new LatheGeometry(points, around);
-        });
+        const shape = latheShape(profile, around);
         const matrix = scratchShapeMatrix.makeScale(stretch[0], 1, stretch[1]).setPosition(...base);
         this.appendShape(input, shape, matrix, 'planar', 1, refined / around);
     }
@@ -1363,7 +1362,7 @@ export class MeshBatcher {
         // Finer than that, no detail shows.
         const around = Math.min(this.segments(Math.min(wanted, enough), 4), Math.max(enough, 4));
         // A thin wire needs few sides round its section: a plate's rim or a napkin ring is a millimetre or two.
-        const radial = this.segments(Math.min(8, Math.max(4, Math.round(tube * 400))), 3);
+        const radial = this.segments(clamp(Math.round(tube * 400), 4, 8), 3);
         const shape = cachedShape(
             `torus:${radius}:${tube}:${radial}:${around}:${arc}`,
             () => new TorusGeometry(radius, tube, radial, around, arc),
@@ -1381,7 +1380,7 @@ export class MeshBatcher {
         // A point repeated (as clipping an outline leaves) would make a side of no size, and no facing.
         const outline = given.filter((point, index) => {
             const next = given[(index + 1) % given.length];
-            return Math.hypot(point[0] - next[0], point[1] - next[1]) > 1e-5;
+            return distanceBetween(next, point) > 1e-5;
         });
         if (outline.length < 3) return;
         const width = xRange[1] - xRange[0] - bevel * 2;
@@ -1456,7 +1455,7 @@ export class MeshBatcher {
         let distance = 0;
         for (let i = 0; i <= last; i++) {
             const [a, b] = [points[i], points[i + 1]];
-            const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            const length = distanceBetween(a, b);
             if (length < 1e-6) continue;
 
             const [u0, u1] = [distance / repeatU, (distance + length) / repeatU];
@@ -1500,8 +1499,8 @@ export class MeshBatcher {
     strip(input: SlotInput, a: readonly Vec3[], b: readonly Vec3[], toward: Vec3): void {
         for (let i = 0; i < a.length - 1; i++) {
             const quad: Quad = [a[i], a[i + 1], b[i + 1], b[i]];
-            const e1 = [a[i + 1][0] - a[i][0], a[i + 1][1] - a[i][1], a[i + 1][2] - a[i][2]];
-            const e2 = [b[i][0] - a[i][0], b[i][1] - a[i][1], b[i][2] - a[i][2]];
+            const e1 = minus(a[i + 1], a[i]);
+            const e2 = minus(b[i], a[i]);
             const cross: Vec3 = [
                 e1[1] * e2[2] - e1[2] * e2[1],
                 e1[2] * e2[0] - e1[0] * e2[2],
@@ -1510,7 +1509,7 @@ export class MeshBatcher {
             const length = Math.hypot(...cross);
             if (length < 1e-9) continue;
 
-            const sign = cross[0] * toward[0] + cross[1] * toward[1] + cross[2] * toward[2] < 0 ? -1 : 1;
+            const sign = dot(cross, toward) < 0 ? -1 : 1;
             this.quad(input, quad, [
                 (cross[0] / length) * sign,
                 (cross[1] / length) * sign,
@@ -1587,7 +1586,7 @@ export class MeshBatcher {
      * rather than a wall or a floor; says whether it did.
      */
     private easedBox(input: SlotInput, min: Vec3, max: Vec3): boolean {
-        const size: Vec3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+        const size = minus(max, min);
         const [smallest, largest] = [Math.min(...size), Math.max(...size)];
         const { thinnest, largest: longest, leastDetail } = easedBoxLimits;
         if (this.propEdgeRadius <= 0 || this.detail < leastDetail || smallest < thinnest || largest > longest)

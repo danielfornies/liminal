@@ -10,6 +10,8 @@ import { addIronBed, addRockingChair, addTelevision, addWheelchair } from '../..
 import { addHungSheet } from '../../construction/props/laundryProps';
 import { addPram, addRockingHorse } from '../../construction/props/sculptureProps';
 import { addMopBucket } from '../../construction/props/serviceProps';
+import { polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
@@ -180,7 +182,7 @@ export const drawBoards = ({ mesh }: ChunkContext, random: SeededRandom, width: 
 
 /** The frame of a door in a corridor's wall: its middle at 0 and the corridor towards +z. */
 const doorPlacement = ({ frame, walls }: Corridor, { wall, span }: CorridorDoor): PropPlacement => ({
-    position: frame.point((span[0] + span[1]) / 2, walls[wall]),
+    position: frame.point(middleOfSpan(span), walls[wall]),
     turns: frame.facingAcross(wall === 0 ? 1 : -1),
     decay: 'whole',
 });
@@ -211,7 +213,7 @@ const lightCandles = (context: ChunkContext, random: SeededRandom, [x, z]: Vec2,
     for (let candle = 0; candle < count; candle++) {
         const angle = (candle / count) * Math.PI * 2 + random.range(-0.4, 0.4);
         const away = candle === 0 ? 0 : random.range(0.09, 0.22);
-        const foot: Vec2 = [x + Math.cos(angle) * away, z + Math.sin(angle) * away];
+        const foot = polar([x, z], angle, away);
         context.mesh.ellipsoid('candleWax', [foot[0], 0.004, foot[1]], [0.05, 0.007, 0.042], [0, 1, 0], angle, 8);
         drawCandle(context, [foot[0], 0.004, foot[1]], candle === 0 ? true : 'glows', random.range(0.05, 0.24));
     }
@@ -265,7 +267,7 @@ const corridorScenes: Record<HotelHorror, (stage: Stage) => void> = {
     },
     flooded: ({ context, random, corridor }) => {
         const { frame, along, walls } = corridor;
-        const middle = (walls[0] + walls[1]) / 2;
+        const middle = middleOfSpan(walls);
         const half = (walls[1] - walls[0]) / 2;
         for (let at = along[0] + random.range(0, 1.2); at < along[1]; at += random.range(2.4, 3.8)) {
             const across = middle + random.range(-0.25, 0.25);
@@ -512,7 +514,7 @@ const roomScenes = {
         const count = 9;
         for (let candle = 0; candle < count; candle++) {
             const angle = (candle / count) * Math.PI * 2;
-            const foot: Vec2 = [at[0] + Math.cos(angle) * 0.72, at[1] + Math.sin(angle) * 0.72];
+            const foot = polar(at, angle, 0.72);
             const lit = lights > 0 && candle === 0;
             drawCandle(context, [foot[0], 0.006, foot[1]], lit ? true : 'glows', random.range(0.06, 0.2));
         }

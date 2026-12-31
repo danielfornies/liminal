@@ -1,7 +1,15 @@
 import { worldConfig } from '../design/worldConfig';
-import { closestOnSegment, distanceBetween } from '../shared/geometry';
+import {
+    closestOnSegment,
+    directionTo,
+    distanceBetween,
+    groundDistance,
+    headingOf,
+    lerp2,
+    yawAlong,
+} from '../shared/geometry';
 import { clamp } from '../shared/math';
-import { dot, plus } from '../shared/vectors';
+import { distance3, dot, minus, plus } from '../shared/vectors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Standing } from '../types/statue';
 import type { Rail, Seat } from '../types/world';
@@ -54,13 +62,8 @@ export const resting = {
     holding: { apart: 1.24, lean: 0.12, drop: 0.05 },
 } as const;
 
-/** Unit vector along the floor that yaw looks along. */
-const forwardOf = (yaw: number): Vec2 => [-Math.sin(yaw), -Math.cos(yaw)];
-
 /** Unit vector to the right of the way yaw looks. */
 const rightOf = (yaw: number): Vec2 => [Math.cos(yaw), -Math.sin(yaw)];
-
-const yawAlong = ([dx, dz]: Vec2): number => Math.atan2(-dx, -dz);
 
 /**
  * Where a ray from `origin` along the unit `direction` passes closest to the segment `from`–`to`: how far
@@ -72,8 +75,8 @@ export const rayToSegment = (
     from: Vec3,
     to: Vec3,
 ): { distance: number; fraction: number; gap: number } => {
-    const segment: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
-    const offset: Vec3 = [origin[0] - from[0], origin[1] - from[1], origin[2] - from[2]];
+    const segment = minus(to, from);
+    const offset = minus(origin, from);
     const lengthSquared = dot(segment, segment);
     const along = dot(direction, segment);
     const ahead = dot(direction, offset);
@@ -89,7 +92,7 @@ export const rayToSegment = (
     }
     const onRay = plus(origin, direction, distance);
     const onSegment = plus(from, segment, fraction);
-    const gap = Math.hypot(onRay[0] - onSegment[0], onRay[1] - onSegment[1], onRay[2] - onSegment[2]);
+    const gap = distance3(onSegment, onRay);
     return { distance, fraction, gap };
 };
 
@@ -100,7 +103,7 @@ export const rayToSegment = (
 const aimLine = (seat: Seat): [Vec3, Vec3] => {
     const [x, y, z] = seat.hips;
     if (seat.posture !== 'upright') {
-        const [fx, fz] = forwardOf(seat.yaw);
+        const [fx, fz] = headingOf(seat.yaw);
         return [
             [x - fx * 0.6, y + 0.1, z - fz * 0.6],
             [x + fx * 0.9, y + 0.1, z + fz * 0.9],
@@ -126,7 +129,7 @@ export const aimedSeat = (eye: Vec3, direction: Vec3, feet: number, seats: Itera
     let bestDistance: number = resting.reach;
     for (const seat of seats) {
         if (Math.abs(seat.floor - feet) > resting.floorReach) continue;
-        if (Math.hypot(seat.hips[0] - eye[0], seat.hips[2] - eye[2]) > resting.reach + seat.span + 1) continue;
+        if (groundDistance(eye, seat.hips) > resting.reach + seat.span + 1) continue;
 
         const [from, to] = aimLine(seat);
         const { distance, fraction, gap } = rayToSegment(eye, direction, from, to);
@@ -156,7 +159,7 @@ export const approachTo = (seat: Seat, body: Vec2): Vec2[] => {
     const points: Vec2[] = [];
     for (let step = 1; step < steps; step++) {
         const t = step / steps;
-        const point: Vec2 = [body[0] + (target[0] - body[0]) * t, body[1] + (target[1] - body[1]) * t];
+        const point = lerp2(body, target, t);
         if (t * length > 0.35 && distanceBetween(point, closestOnSegment(point, a, b)) > over) points.push(point);
     }
     return points;
@@ -169,9 +172,9 @@ export const approachTo = (seat: Seat, body: Vec2): Vec2[] => {
  */
 export const sittingOn = ({ seat, along }: AimedSeat, body: Vec2): Rest => {
     const toBody: Vec2 = [body[0] - seat.hips[0], body[1] - seat.hips[2]];
-    const facingAway = toBody[0] * forwardOf(seat.yaw)[0] + toBody[1] * forwardOf(seat.yaw)[1] < 0;
+    const facingAway = toBody[0] * headingOf(seat.yaw)[0] + toBody[1] * headingOf(seat.yaw)[1] < 0;
     const yaw = seat.backless && facingAway ? seat.yaw + Math.PI : seat.yaw;
-    const [fx, fz] = forwardOf(yaw);
+    const [fx, fz] = headingOf(yaw);
     const [rx, rz] = rightOf(yaw);
     const offset = clamp(seat.backless && facingAway ? -along : along, -seat.span, seat.span);
     const hips: Vec3 = [seat.hips[0] + rx * offset, seat.hips[1], seat.hips[2] + rz * offset];
@@ -212,14 +215,14 @@ export type RailAhead = { rail: Rail; point: Vec2; outward: Vec2 };
  * floor, close in front of it, faced squarely enough, and not at its very end. The nearest wins.
  */
 export const railAhead = (body: Vec2, feet: number, yaw: number, rails: Iterable<Rail>): RailAhead | undefined => {
-    const facing = forwardOf(yaw);
+    const facing = headingOf(yaw);
     let best: RailAhead | undefined;
     let bestDistance: number = resting.railReach;
     for (const rail of rails) {
         if (Math.abs(rail.floor - feet) > resting.floorReach) continue;
 
         const length = distanceBetween(rail.from, rail.to);
-        const along: Vec2 = [(rail.to[0] - rail.from[0]) / length, (rail.to[1] - rail.from[1]) / length];
+        const along = directionTo(rail.from, rail.to);
         const reach = (body[0] - rail.from[0]) * along[0] + (body[1] - rail.from[1]) * along[1];
         if (reach < resting.railEndMargin || reach > length - resting.railEndMargin) continue;
 
@@ -227,7 +230,7 @@ export const railAhead = (body: Vec2, feet: number, yaw: number, rails: Iterable
         const distance = distanceBetween(point, body);
         if (distance < 0.05 || distance > bestDistance) continue;
 
-        const outward: Vec2 = [(point[0] - body[0]) / distance, (point[1] - body[1]) / distance];
+        const outward = directionTo(body, point);
         if (outward[0] * facing[0] + outward[1] * facing[1] < resting.railFacing) continue;
 
         bestDistance = distance;

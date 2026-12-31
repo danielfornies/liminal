@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from './facadeSite';
@@ -22,7 +23,7 @@ const addTombColumn = (
     const { mesh } = context;
     mesh.box(stone, [x - radius * 1.35, foot, 0], [x + radius * 1.35, foot + 0.2, radius * 1.7]);
     mesh.box(stone, [x - radius * 1.5, top - 0.12, 0], [x + radius * 1.5, top, radius * 1.85]);
-    const shaftTop = worn ? foot + (top - foot) * context.random.range(0.35, 0.7) : top - 0.12;
+    const shaftTop = worn ? lerp(foot, top, context.random.range(0.35, 0.7)) : top - 0.12;
     mesh.lathe(
         stone,
         [x, foot + 0.2, radius * 0.35],

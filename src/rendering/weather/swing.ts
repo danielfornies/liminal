@@ -16,6 +16,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { airChannel } from '../../materials/nodes/air';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { minus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Hang } from '../../types/lights';
 import { channels } from '../atmosphere/atmosphereBlend';
@@ -79,7 +80,7 @@ export const swungPoint = (point: Vec3, pivot: Vec3, [tx, tz]: Vec2): Vec3 => {
 
     // Rodrigues' rotation about the level axis square to the tilt.
     const [ax, az] = [-tz / angle, tx / angle];
-    const [vx, vy, vz] = [point[0] - pivot[0], point[1] - pivot[1], point[2] - pivot[2]];
+    const [vx, vy, vz] = minus(point, pivot);
     const [cosine, sine] = [Math.cos(angle), Math.sin(angle)];
     const along = (ax * vx + az * vz) * (1 - cosine);
     return [

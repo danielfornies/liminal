@@ -1,3 +1,4 @@
+import { clamp } from '../../shared/math';
 import { blobPath, fillEllipse, fillPolygon, type Painter, type Point } from './paintingKit';
 
 const primaries = ['#c8281e', '#1c3a8a', '#e8c42a'] as const;
@@ -237,12 +238,10 @@ export const paintDots: Painter = (context, random, width, height) => {
             if (Math.hypot(x - sun[0], y - sun[1]) < width * 0.08) colour = palette.sun;
         } else {
             const wave = Math.sin(x / 18 + (y - horizon) / 5);
-            colour = palette.ground.map((value) =>
-                Math.max(0, Math.min(1, value + wave * 0.12 + (random.next() - 0.5) * 0.2)),
-            );
+            colour = palette.ground.map((value) => clamp(value + wave * 0.12 + (random.next() - 0.5) * 0.2, 0, 1));
         }
         const [red, green, blue] = colour.map((value) =>
-            Math.round(Math.max(0, Math.min(1, value + (random.next() - 0.5) * 0.12)) * 255),
+            Math.round(clamp(value + (random.next() - 0.5) * 0.12, 0, 1) * 255),
         );
         context.fillStyle = `rgb(${red}, ${green}, ${blue})`;
         context.beginPath();

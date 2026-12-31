@@ -2,6 +2,8 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addSkylight } from '../../construction/elements/structure';
 import { drawPlate } from '../../construction/elements/turnedParts';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -47,7 +49,7 @@ const storey = (context: ChunkContext, [x, z]: Vec2, [from, to]: Vec2, chairs: n
     const rate = 0.075 / (1 + from * 0.28);
     mesh.driven({ kind: 'turn', pivot: [x, 0, z], axis: [0, 1, 0], rate, phase: 0 }, () => {
         for (let flung = 0; flung < chairs; flung++) {
-            const up = from + ((flung + random.next()) / chairs) * (to - from);
+            const up = lerp(from, to, (flung + random.next()) / chairs);
             const angle = up * 2.1 + (flung % 3) * ((Math.PI * 2) / 3) + random.range(-0.35, 0.35);
             const out = reachAt(up) + random.range(-0.25, 0.3);
             const tumble = Math.min(1, up / 3);
@@ -57,7 +59,7 @@ const storey = (context: ChunkContext, [x, z]: Vec2, [from, to]: Vec2, chairs: n
                 roll: random.range(-1.5, 1.5) * tumble,
             };
             mesh.withFrame(
-                { position: [x + Math.cos(angle) * out, z + Math.sin(angle) * out], turns: 0, pose },
+                { position: polar([x, z], angle, out), turns: 0, pose },
                 () => chair(context, random.pick(shells)),
                 up + 0.42,
             );
@@ -82,7 +84,7 @@ const desks = (context: ChunkContext, centre: Vec2): void => {
     for (const [ring, radius] of [4.7, 6.5].entries())
         for (let place = 0; place < 10 + ring * 5; place++) {
             const angle = ((place + ring * 0.5) / (10 + ring * 5)) * Math.PI * 2;
-            const at: Vec2 = [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius];
+            const at = polar(centre, angle, radius);
             if (!context.isClear(rectAround(at, 0.6)) || !placement.claim(rectAround(at, 0.46))) continue;
 
             const pose = { yaw: -angle + Math.PI / 2 + random.range(-0.12, 0.12) };

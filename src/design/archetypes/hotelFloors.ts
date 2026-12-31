@@ -9,6 +9,7 @@ import { addSwitchback } from '../../construction/elements/stairs';
 import { addArmchair, addChandelier, addLampTable, addUrn } from '../../construction/props/grandProps';
 import { buildWallRun, edgeOpeningTop, type WallFinish } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { elevationConfig } from '../elevation';
@@ -157,7 +158,7 @@ const buildBlocks = (context: ChunkContext, frame: AxisFrame, level: number): vo
             if (look.horror === 'boardedUp' && random.chance(0.6))
                 context.withFrame(
                     {
-                        position: frame.point((span[0] + span[1]) / 2, outer),
+                        position: frame.point(middleOfSpan(span), outer),
                         turns: frame.facingAcross(facing),
                         decay: 'whole',
                     },
@@ -170,7 +171,7 @@ const buildBlocks = (context: ChunkContext, frame: AxisFrame, level: number): vo
                     centre: [number[0], 1.55, number[1]],
                     normal: frame.axis === 'x' ? [0, 0, facing] : [facing, 0, 0],
                 },
-                { axis: frame.axis, along: (span[0] + span[1]) / 2, isOdd: facing > 0, elevation: level },
+                { axis: frame.axis, along: middleOfSpan(span), isOdd: facing > 0, elevation: level },
             );
         }
     }
@@ -231,7 +232,7 @@ const hangOuterDoors = (context: ChunkContext, level: number): void => {
 const buildStair = (context: ChunkContext, frame: AxisFrame, level: number, isTop: boolean): void => {
     const look = stairLookFor(context);
     const { along, across } = floor.well;
-    const middle = (across[0] + across[1]) / 2;
+    const middle = middleOfSpan(across);
     const { width, gap } = stair;
     const lane = (sign: 1 | -1) => middle + (sign * (width + gap)) / 2;
     const { finish, ...drawn } = stairOf(look);

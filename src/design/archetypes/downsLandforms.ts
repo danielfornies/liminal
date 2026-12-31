@@ -1,7 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { type Landform, mound, shapeGround } from '../../construction/elements/relief';
+import { distanceBetween, polar } from '../../shared/geometry';
 import { labyrinthWay } from '../../shared/labyrinth';
-import { smoothstep } from '../../shared/math';
+import { lerp, middleOfSpan, smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -139,17 +140,17 @@ const chalkPit: Archetype = {
                 (dx * Math.cos(uphill) + dz * Math.sin(uphill)) / Math.max(distance, 0.1),
             );
             const [face, front] = [1 - smoothstep(...pit.face, distance), 1 - smoothstep(0.5, pit.front, distance)];
-            return -pit.deep * (front + (face - front) * back);
+            return -pit.deep * lerp(front, face, back);
         };
         shapeGround(context, [dug], settle);
         // A crescent of chalk, as broad as the face at its back and run out to nothing where the bank does.
         const arc = (side: number): Vec2[] =>
             Array.from({ length: 25 }, (_, step): Vec2 => {
                 const round = step / 12 - 1;
-                const [middle, half] = [(pit.face[0] + pit.face[1]) / 2, (pit.face[1] - pit.face[0]) * 0.62];
+                const [middle, half] = [middleOfSpan(pit.face), (pit.face[1] - pit.face[0]) * 0.62];
                 const out = middle + side * half * Math.sqrt(1 - round ** 2);
                 const angle = uphill + round * pit.round;
-                return [center[0] + Math.cos(angle) * out, center[1] + Math.sin(angle) * out];
+                return polar(center, angle, out);
             });
         context.bareGround({ soil: 'downsPath', outline: [...arc(1), ...arc(-1).reverse()] });
         context.addSight(center, 1, 'sombre');
@@ -187,7 +188,7 @@ const dewPond: Archetype = {
 
         const surface = context.groundHeight(center) - 0.12;
         const lie: Landform = (point) => {
-            const distance = Math.hypot(point[0] - center[0], point[1] - center[1]);
+            const distance = distanceBetween(center, point);
             const bed = surface - pond.deep * (1 - (distance / radius) ** 2);
             const wanted = distance < radius ? bed : surface + 0.1 * smoothstep(0, 0.6, distance - radius);
             return (wanted - context.groundHeight(point)) * (1 - smoothstep(radius + 0.6, reach, distance));
@@ -196,7 +197,7 @@ const dewPond: Archetype = {
         context.fillHollow({ center, radius: radius + 0.6, surface });
         const shore = Array.from({ length: 49 }, (_, step): Vec2 => {
             const angle = (step / 48) * Math.PI * 2;
-            return [center[0] + Math.cos(angle) * (radius + 0.2), center[1] + Math.sin(angle) * (radius + 0.2)];
+            return polar(center, angle, radius + 0.2);
         });
         layEarth(context, 'downsPath', shore, pond.rim);
         context.keptClear.push(rectAround(center, radius * 0.75));

@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { addParkedCar } from '../../construction/props/car';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar, yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -96,7 +96,7 @@ const berths = (context: ChunkContext, centre: Vec2, first: number): void => {
 
             const position = polar(centre, angle, apothem + 0.12);
             // The car's nose, its frame's +z, looks in at the middle of the hall.
-            const yaw = Math.atan2(centre[0] - position[0], centre[1] - position[1]);
+            const yaw = yawTo(position, centre);
             mesh.withFrame(
                 { position, turns: 0, pose: { yaw } },
                 () => berthedCar(context, random.pick(paints), random.chance(0.12)),

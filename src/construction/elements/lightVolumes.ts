@@ -1,12 +1,50 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
-import type { Rect, Vec3 } from '../../types/geometry';
+import { onCircle } from '../../shared/vectors';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
-import type { Quad } from '../quads';
+import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 import { insideEdgeWalls } from '../walls';
 import { glowColorOf } from './lighting';
+
+/**
+ * The side of a cone of light or steam, shaded round: `foot` and `head` give the points of its rims at an angle, and its
+ * picture runs from `pictured[0]` at the foot to `pictured[1]` at the head. `outward` is the way it faces, level unless it leans.
+ */
+export const drawConeSide = (
+    mesh: MeshBatcher,
+    slot: SlotInput,
+    segments: number,
+    {
+        foot,
+        head,
+        pictured,
+        outward = (angle) => onCircle(angle, 1, 0),
+    }: {
+        foot: (angle: number) => Vec3;
+        head: (angle: number) => Vec3;
+        pictured: Vec2;
+        outward?: (angle: number) => Vec3;
+    },
+): void => {
+    for (let step = 0; step < segments; step++) {
+        const [a, b] = [step, step + 1].map((at) => (at / segments) * Math.PI * 2);
+        const [outA, outB] = [outward(a), outward(b)];
+        mesh.smoothQuad(
+            slot,
+            [foot(a), foot(b), head(b), head(a)],
+            [outA, outB, outB, outA],
+            [
+                [0.5, pictured[0]],
+                [0.5, pictured[0]],
+                [0.5, pictured[1]],
+                [0.5, pictured[1]],
+            ],
+        );
+    }
+};
 
 /**
  * A beam of sunlight slanting down from `rect` at height `top` to the floor, along the sun's direction,
@@ -66,24 +104,12 @@ export const addLightCone = (
     });
     const topRadius = options.topRadius ?? 0.08;
     const slot = { material, animation: options.behavior };
-    for (let i = 0; i < segments; i++) {
-        const angles = [i, i + 1].map((step) => (step / segments) * Math.PI * 2);
-        // The cone spreads no further than the chunk's walls, flattening against them where it would pass through.
-        const ring = (r: number, y: number, angle: number): Vec3 =>
-            insideEdgeWalls(context, [x + Math.cos(angle) * r, y, z + Math.sin(angle) * r]);
-        const quad: Quad = [
-            ring(radius, bottom, angles[0]),
-            ring(radius, bottom, angles[1]),
-            ring(topRadius, top, angles[1]),
-            ring(topRadius, top, angles[0]),
-        ];
-        const outward = (angle: number): Vec3 => [Math.cos(angle), 0, Math.sin(angle)];
-        const normals: Quad = [outward(angles[0]), outward(angles[1]), outward(angles[1]), outward(angles[0])];
-        context.mesh.smoothQuad(slot, quad, normals, [
-            [0.5, 0],
-            [0.5, 0],
-            [0.5, 1],
-            [0.5, 1],
-        ]);
-    }
+    // The cone spreads no further than the chunk's walls, flattening against them where it would pass through.
+    const ring = (r: number, y: number, angle: number): Vec3 =>
+        insideEdgeWalls(context, [x + Math.cos(angle) * r, y, z + Math.sin(angle) * r]);
+    drawConeSide(context.mesh, slot, segments, {
+        foot: (angle) => ring(radius, bottom, angle),
+        head: (angle) => ring(topRadius, top, angle),
+        pictured: [0, 1],
+    });
 };

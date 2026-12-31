@@ -7,8 +7,18 @@ import { addSkylight } from '../../construction/elements/structure';
 import { signedArea } from '../../construction/MeshBatcher';
 import { edgeOpeningTop } from '../../construction/walls';
 import { outsideOf } from '../../shared/geometry';
+import { clamp, middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCorners, rectOf, subtractRects } from '../../shared/rect';
+import {
+    expandRect,
+    rectAround,
+    rectBetween,
+    rectCenter,
+    rectCorners,
+    rectOf,
+    rectSpan,
+    subtractRects,
+} from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -22,13 +32,14 @@ import {
     guardRim,
     hangingCables,
     highCells,
+    openEndlessShaft,
     openingRandom,
     openOntoStructure,
     overOpening,
     railing,
     windowFace,
 } from './megastructureParts';
-import { type AxisFrame, axisFrame, preferredAxis } from './recipes';
+import { type AxisFrame, anywhere, axisFrame, nearMiddle, preferredAxis, solidSides } from './recipes';
 
 /** How high a bridge's deck stands over the floor it meets, enough that no one trips on the lip. */
 const deckTop = 0.03;
@@ -61,7 +72,7 @@ const addArch = (
     const { along, span, springing, rise, thickness, radial } = arch;
     const chord = span[1] - span[0];
     const radius = (chord * chord) / 4 / (2 * rise) + rise / 2;
-    const centre: Vec2 = [(span[0] + span[1]) / 2, springing + rise - radius];
+    const centre: Vec2 = [middleOfSpan(span), springing + rise - radius];
     const half = Math.asin(Math.min(1, chord / 2 / radius));
     const blocks = Math.max(9, Math.round(half * 9));
     for (let block = 0; block < blocks; block++) {
@@ -114,7 +125,7 @@ export const addChasm = (
     const fall = depth === 'endless' ? endlessDepth : depth;
     mesh.wall('megaPanel', outline, [-fall, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
     if (depth !== 'endless') {
-        const [x, z] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+        const [x, z] = rectCenter(rect);
         addGlow(context, 'chasmGlow', { lightPosition: [x, 3 - depth, z], candela: 46 }, (slot) =>
             mesh.level(slot, rect, -depth),
         );
@@ -187,7 +198,7 @@ const archOver = (context: ChunkContext, frame: AxisFrame, slot: Rect, along: nu
  */
 const archesOverChasm = (context: ChunkContext, frame: AxisFrame, slot: Rect, bridgeAt: number | null): void => {
     const { random } = context;
-    const [from, to] = frame.axis === 'x' ? [slot.x0, slot.x1] : [slot.z0, slot.z1];
+    const [from, to] = rectSpan(slot, frame.axis);
     const steps = Math.max(0, Math.floor((to - from - 1.2) / 3) + 1);
     const spots = random
         .shuffle(Array.from({ length: steps }, (_, step) => from + 1.2 + step * 3))
@@ -223,7 +234,7 @@ const archChasm: Archetype = {
         if (slot) {
             const open = opening.chance(0.7);
             const [low, high] = frame.axis === 'x' ? [slot.z0, slot.z1] : [slot.x0, slot.x1];
-            const [from, to] = frame.axis === 'x' ? [slot.x0, slot.x1] : [slot.z0, slot.z1];
+            const [from, to] = rectSpan(slot, frame.axis);
             if (open) openOntoStructure(context, frame.rect([from - 1, to + 1], [low - 3.5, high + 3.5]));
             const hungFrom = context.ceilingHeight + (open ? overOpening : 0);
             const at = random.range(from + 2.4, to - 2.4);
@@ -311,7 +322,7 @@ const seaFrame = (context: ChunkContext, inset: number, turn: number): SeaFrame 
         place,
         rectUv: ({ u0, v0, u1, v1 }) => {
             const [a, b] = [place([u0, v0]), place([u1, v1])];
-            return rectOf(a[0], a[1], b[0], b[1]);
+            return rectBetween(a, b);
         },
         guardAround: (rect, gaps = {}) => {
             run(true, rect.v0, [rect.u0, rect.u1], gaps.v0);
@@ -328,7 +339,7 @@ const seaFrame = (context: ChunkContext, inset: number, turn: number): SeaFrame 
                     ? [place([edges[0], across]), place([edges[1], across])]
                     : [place([across, edges[0]]), place([across, edges[1]])],
             );
-            addBridge(context, rectOf(a[0], a[1], b[0], b[1]), rails);
+            addBridge(context, rectBetween(a, b), rails);
         },
     };
 };
@@ -361,7 +372,7 @@ const rooftopSea: Archetype = {
     takesStairs: false,
     weight: 1.6,
     build: (context) => {
-        const { size, random, mesh } = context;
+        const { size, random } = context;
         context.raiseCeiling(random.pick([36, 42, 48]));
         const inset = random.range(2.2, 2.8);
         const { span, place, rectUv, guardAround, bridge } = seaFrame(context, inset, random.integer(0, 7));
@@ -371,7 +382,7 @@ const rooftopSea: Archetype = {
         const far: UvRect = { u0: span - 4, v0: span - 4.6, u1: span - 1.2, v1: span - 1.2 };
         const farMiddle = (far.v0 + far.v1) / 2;
         const meeting: Vec2 = [Math.max(stepping.u0, far.u0) + 0.05, Math.min(stepping.u1, far.u1) - 0.05];
-        const hop = (meeting[0] + meeting[1]) / 2;
+        const hop = middleOfSpan(meeting);
         const hopHalf = Math.min(0.65, (meeting[1] - meeting[0]) / 2);
         const [hopGap, toRim, fromFar, toStepping]: Vec2[] = [
             [hop - hopHalf, hop + hopHalf],
@@ -380,14 +391,7 @@ const rooftopSea: Archetype = {
             [1.85, 3.15],
         ];
 
-        context.floorHoles.push(hole);
-        context.placement.reserve(expandRect(hole, 0.3));
-        const outline = rectCorners(hole);
-        mesh.wall('megaPanel', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
-        rectFaces(hole, 'in').forEach((face, index) => {
-            windowFace(context, face, [-2.4, -24], 0.2);
-            lightsGoingDown(context, face, [-25, 6 - endlessDepth], `rim${index}`);
-        });
+        openEndlessShaft(context, hole, { heights: [-2.4, -24], lit: () => 0.2, part: 'rim' });
         guardAround({ u0: 0, v0: 0, u1: span, v1: span }, { u0: [toRim], u1: [fromFar] });
         for (const island of [big, stepping, far]) {
             const rect = rectUv(island);
@@ -483,7 +487,7 @@ const lightWell: Archetype = {
     build: (context) => {
         const { size, random, mesh, placement } = context;
         context.raiseCeiling(random.pick([54, 60, 64]));
-        const [cx, cz] = [size / 2 + random.range(-1.2, 1.2), size / 2 + random.range(-1.2, 1.2)];
+        const [cx, cz] = nearMiddle(context, 1.2);
         const half = random.range(1.7, 2.1);
         addSkylight(context, rectAround([cx, cz], half), {
             sunbeam: false,
@@ -530,7 +534,7 @@ const lightWell: Archetype = {
             }
         }
         for (let bulb = random.integer(1, 2); bulb > 0; bulb--) {
-            const [x, z] = [random.range(2, size - 2), random.range(2, size - 2)];
+            const [x, z] = anywhere(context, 2);
             coldBulb(context, [x, random.range(3, 4.4), z], context.ceilingHeight);
         }
         hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(2, 4), 6);
@@ -646,8 +650,8 @@ const passageCuts = (context: ChunkContext, frame: AxisFrame, [near, far]: Vec2)
         const span = openSpanOf(context.info.edges[side].shape);
         if (!span) continue;
 
-        const reach = Math.max(1.6, Math.min(span[1] - span[0], 2.8));
-        const centre = Math.min(size - reach / 2, Math.max(reach / 2, (span[0] + span[1]) / 2));
+        const reach = clamp(span[1] - span[0], 1.6, 2.8);
+        const centre = Math.min(size - reach / 2, Math.max(reach / 2, middleOfSpan(span)));
         const [low, high] = [centre - reach / 2, centre + reach / 2];
         if (side === frame.acrossSides[0] || side === frame.acrossSides[1]) {
             free.push(frame.rect([low, high], side === frame.acrossSides[0] ? [0, near] : [far, size]));
@@ -666,7 +670,7 @@ const addMass = (context: ChunkContext, free: Rect[], height: number): void => {
     const { size, mesh, ceilingHeight } = context;
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
     const solid = subtractRects(area, free);
-    const buried = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const buried = solidSides(context);
     const hiddenAt = (rect: Rect): Side[] =>
         buried.filter((side) => ({ n: rect.z0 <= 0, s: rect.z1 >= size, w: rect.x0 <= 0, e: rect.x1 >= size })[side]);
     for (const rect of solid) {
@@ -710,7 +714,7 @@ const lowPassage: Archetype = {
         }
         const lit = random.chance(0.5);
         const strip = frame.rect(lit ? [size - 3.6, size - 1.2] : [1.2, 3.6], [near + 0.3, far - 0.3]);
-        const [sx, sz] = [(strip.x0 + strip.x1) / 2, (strip.z0 + strip.z1) / 2];
+        const [sx, sz] = rectCenter(strip);
         addGlow(context, 'stripLight', { lightPosition: [sx, height - 0.5, sz], candela: 15 }, (slot) =>
             mesh.level(slot, strip, height - 0.02, 'down'),
         );

@@ -2,6 +2,7 @@ import type { ArchetypeId } from '../../design/archetypes';
 import { courtOf } from '../../design/archetypes/courtKit';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { ChunkInfo } from '../../types/chunk';
+import { steadyLight } from '../../types/lights';
 import type { Side, ZoneId } from '../../types/world';
 import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
 import { drawChannelBay, drawDepartmentBay } from './groundFronts';
@@ -231,7 +232,7 @@ const drawOpenWindow = (site: FacadeSite, { span: [start, end], street }: Bay): 
     mesh.box('litWindow', [middle - half, sill, 0.068], [middle + half, top, 0.076], ['n']);
     for (const hand of [-1, 1]) swingLeaf(site, middle + hand * half, sill, half, hand);
     spillSheets(site, middle, sill);
-    context.addLight([middle, sill + 0.8, 1.4], { color: 0xffd9a0, candela: 26, behavior: { kind: 'steady' } });
+    context.addLight([middle, sill + 0.8, 1.4], { color: 0xffd9a0, candela: 26, behavior: steadyLight });
 };
 
 export const courtFacade: FacadeBuilder = {

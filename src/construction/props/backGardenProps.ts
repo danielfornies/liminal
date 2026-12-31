@@ -1,6 +1,9 @@
 import { wingRandom } from '../../design/moods';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween, polarOffset } from '../../shared/geometry';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { slung } from '../elements/cables';
 import { addLeafClump } from '../elements/nature';
@@ -25,8 +28,8 @@ export const addPaling = (
     paint: MaterialKey = wingRandom(context.info, 'fence paint').pick(fencePaints),
 ): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [dx, dz] = directionTo(from, to);
     const point = (along: number, out = 0): Vec2 => [from[0] + dx * along - dz * out, from[1] + dz * along + dx * out];
     const yaw = -Math.atan2(dz, dx);
     const inGap = (along: number) => gaps.some(([start, end]) => along > start && along < end);
@@ -110,11 +113,11 @@ export const addTrampoline = (context: ChunkContext, placement: PropPlacement, r
         mesh.disc('blockPanelBlue', [0, 0], [radius - 0.18, radius], 0.9);
         for (let leg = 0; leg < 8; leg++) {
             const angle = (leg / 8) * Math.PI * 2;
-            const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+            const [x, z] = polarOffset(angle, radius);
             const slump = leg === 2 && random.chance(0.5) ? 0.55 : 0;
             mesh.tube('metalDark', [x, 0, z], [x, 2.25 - slump, z], 0.025, 5);
             const next = ((leg + 1) / 8) * Math.PI * 2;
-            mesh.tube('rope', [x, 2.2 - slump, z], [Math.cos(next) * radius, 2.2, Math.sin(next) * radius], 0.012, 3);
+            mesh.tube('rope', [x, 2.2 - slump, z], onCircle(next, radius, 2.2), 0.012, 3);
         }
         context.addCircleCollider([0, 0], radius);
     });
@@ -225,6 +228,6 @@ export const addTreeHouse = (context: ChunkContext, placement: PropPlacement): v
         for (let y = 0.35; y < floor; y += 0.36) mesh.box('deadwood', [-0.3, y, 0.55], [0.3, y + 0.07, 0.68]);
         mesh.tube('rope', [2.0, 6.4, 1.2], [2.1, 0.9, 1.3], 0.02, 4);
         mesh.ring('darkPaint', [2.1, 1.3], 0.38, [0.62, 0.86], 'outward');
-        context.addLight([0.6, floor + 1.2, 1.3], { color: 0xffc070, candela: 7, behavior: { kind: 'steady' } });
+        context.addLight([0.6, floor + 1.2, 1.3], { color: 0xffc070, candela: 7, behavior: steadyLight });
         context.addCircleCollider([0, 0], 0.75);
     });

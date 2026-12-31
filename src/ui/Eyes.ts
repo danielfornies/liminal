@@ -1,3 +1,4 @@
+import { clamp } from '../shared/math';
 import { element } from './dom';
 
 /**
@@ -24,7 +25,7 @@ export class Eyes {
     set openness(value: number) {
         this.lids.classList.toggle('hidden', value >= 1);
         this.lids.classList.toggle('shut', value <= 0);
-        this.lids.style.setProperty('--openness', String(Math.min(1, Math.max(0, value))));
+        this.lids.style.setProperty('--openness', String(clamp(value, 0, 1)));
     }
 
     /** How far open the eyes are after a blow: shut they are black, with none of the light that wakes a sleeper. */

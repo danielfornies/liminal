@@ -2,8 +2,10 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { discKeepout } from '../../construction/elements/rock';
 import { addLavaRill } from '../../construction/props/hellProps';
 import { drawScreamingHead } from '../../construction/props/screamingHead';
+import { yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { chamberWithPassages, clearings } from './cave';
 import { carve, dressRock } from './hell';
@@ -45,7 +47,7 @@ const hellMouth: Archetype = {
             ...clearings(at ? [discKeepout(at, 2.6)] : [], 7.4),
         ]);
         if (at) {
-            const yaw = Math.atan2(hub[0] - at[0], hub[1] - at[1]);
+            const yaw = yawTo(at, hub);
             const [ux, uz] = [Math.sin(yaw), Math.cos(yaw)];
             const beside = (across: number, along: number): Vec2 => [
                 at[0] + uz * across + ux * along,
@@ -62,7 +64,7 @@ const hellMouth: Archetype = {
             );
             addLavaRill(context, course, 0.24);
             const [x, z] = beside(1.9, 3.9);
-            context.addLight([x, 1.5, z], { color: 0xff8a4a, candela: 85, behavior: { kind: 'fire' } });
+            context.addLight([x, 1.5, z], { color: 0xff8a4a, candela: 85, behavior: fireLight });
             context.addSight(at, 3, 'dreadful');
         }
         dressRock(context, cave, trails, { ordeal: 'thorns' });

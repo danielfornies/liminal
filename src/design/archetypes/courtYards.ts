@@ -2,8 +2,11 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addCarHelix } from '../../construction/elements/carHelix';
 import { deck } from '../../construction/elements/yardFronts';
 import { addWhiteChair } from '../../construction/props/outdoorProps';
+import { distanceBetween, headingTo } from '../../shared/geometry';
+import { lerp, sagAt } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { type Court, courtOf } from './courtKit';
 
@@ -38,11 +41,11 @@ const raiseHelix = (context: ChunkContext, { point }: Court): void => {
     context.placement.claim(rectAround(center, 1.6), { ignoreOpenEdges: true });
     addCarHelix(context, {
         center,
-        startAngle: Math.atan2(wall[1] - center[1], wall[0] - center[0]),
+        startAngle: headingTo(center, wall),
         toDecks: inset - deck.out,
     });
     const [x, z] = point(inset + 2.6, inset + 2.6);
-    context.addLight([x, 2.6, z], { color: 0xffa64d, candela: 7, behavior: { kind: 'steady' } });
+    context.addLight([x, 2.6, z], { color: 0xffa64d, candela: 7, behavior: steadyLight });
     context.addSight(center, 4);
 };
 
@@ -61,7 +64,7 @@ export const openDeck: Archetype = {
         const court = courtOf(context);
         paintBays(context, court);
         const [x, z] = court.point(2.4, 11);
-        context.addLight([x, 2.4, z], { color: 0xffa64d, candela: 9, behavior: { kind: 'steady' } });
+        context.addLight([x, 2.4, z], { color: 0xffa64d, candela: 9, behavior: steadyLight });
         if (court.first) raiseHelix(context, court);
     },
 };
@@ -73,11 +76,7 @@ const strings = { from: 9.4, apart: 3.2, hoop: 3.3, ring: 0.85, sag: 1.1, spacin
 const hangString = (context: ChunkContext, [ax, az]: Vec2, [bx, bz]: Vec2): void => {
     const { mesh, random } = context;
     const { from, hoop, sag, spacing, pieces } = strings;
-    const at = (t: number): Vec3 => [
-        ax + (bx - ax) * t,
-        from + (hoop - from) * t - sag * 4 * t * (1 - t),
-        az + (bz - az) * t,
-    ];
+    const at = (t: number): Vec3 => [lerp(ax, bx, t), lerp(from, hoop, t) - sagAt(sag, t), lerp(az, bz, t)];
     for (let piece = 0; piece < pieces; piece++)
         mesh.tube('metalDark', at(piece / pieces), at((piece + 1) / pieces), 0.008, 3);
     const length = Math.hypot(bx - ax, from - hoop, bz - az);
@@ -95,7 +94,7 @@ const stringQuarter = (context: ChunkContext, { point }: Court): void => {
     const middle = point(size, size);
     const hang = (u: number, v: number) => {
         const anchor = point(u, v);
-        const away = Math.hypot(anchor[0] - middle[0], anchor[1] - middle[1]);
+        const away = distanceBetween(middle, anchor);
         const end: Vec2 = [
             middle[0] + ((anchor[0] - middle[0]) * ring) / away,
             middle[1] + ((anchor[1] - middle[1]) * ring) / away,
@@ -126,7 +125,7 @@ export const clubYard: Archetype = {
         const { point, first } = court;
         stringQuarter(context, court);
         const [x, z] = point(size - 3.5, size - 3.5);
-        context.addLight([x, 3, z], { color: 0xffbe78, candela: 16, behavior: { kind: 'steady' } });
+        context.addLight([x, 3, z], { color: 0xffbe78, candela: 16, behavior: steadyLight });
         if (!first) return;
 
         const [middleX, middleZ] = point(size, size);

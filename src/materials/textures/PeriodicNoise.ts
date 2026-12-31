@@ -1,4 +1,4 @@
-import { smoothFraction } from '../../shared/math';
+import { floorMod, lerp, smoothFraction } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 
 /**
@@ -20,15 +20,15 @@ export class PeriodicNoise {
         const yFloor = Math.floor(y);
         const tx = smoothFraction(x - xFloor);
         const ty = smoothFraction(y - yFloor);
-        const x0 = wrap(xFloor, periodU);
-        const y0 = wrap(yFloor, periodV);
+        const x0 = floorMod(xFloor, periodU);
+        const y0 = floorMod(yFloor, periodV);
         const x1 = (x0 + 1) % periodU;
         const y1 = (y0 + 1) % periodV;
         const a = lattice[y0 * periodU + x0];
         const b = lattice[y0 * periodU + x1];
         const c = lattice[y1 * periodU + x0];
         const d = lattice[y1 * periodU + x1];
-        return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+        return lerp(a, b, tx) + (c - a) * ty + (a - b - c + d) * tx * ty;
     }
 
     /** Several octaves, each twice the frequency and half the amplitude of the last, in `[0, 1]`. */
@@ -59,5 +59,3 @@ export class PeriodicNoise {
 
 /** Larger than any period, so two periods make one number to look a lattice up by. */
 const latticeKeyStride = 1 << 16;
-
-const wrap = (value: number, period: number) => ((value % period) + period) % period;

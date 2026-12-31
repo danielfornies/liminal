@@ -3,7 +3,10 @@ import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addSlackCable, slung } from '../../construction/elements/cables';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { groundDistance } from '../../shared/geometry';
+import { lerp, sagAt } from '../../shared/math';
 import { hashUnit, type SeededRandom } from '../../shared/random';
+import { rectCenter } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 
@@ -226,7 +229,7 @@ const risers = (context: ChunkContext, face: Face, { along: [from], heights: [bo
         mesh.box(
             'lightSeam',
             face.at(from - 0.12, bottom, 0),
-            face.at(from - 0.05, bottom + (top - bottom) * random.range(0.5, 1), 0.05),
+            face.at(from - 0.05, lerp(bottom, top, random.range(0.5, 1)), 0.05),
             ['top', 'bottom'],
         );
 };
@@ -291,9 +294,9 @@ export const dressFace = (
 
 /** The curve of a cable from `from` to `to`, `sag` metres deep in the middle, `share` of the way along. */
 const onCable = (from: Vec3, to: Vec3, sag: number, share: number): Vec3 => [
-    from[0] + (to[0] - from[0]) * share,
-    from[1] + (to[1] - from[1]) * share - sag * 4 * share * (1 - share),
-    from[2] + (to[2] - from[2]) * share,
+    lerp(from[0], to[0], share),
+    lerp(from[1], to[1], share) - sagAt(sag, share),
+    lerp(from[2], to[2], share),
 ];
 
 /** Cables slung between two points, sagging into a catenary `sag` metres deep. */
@@ -303,7 +306,7 @@ export const slungCable = (context: ChunkContext, from: Vec3, to: Vec3, sag: num
 /** A run of cables made fast at `from` and `to`: a bundle hanging at different depths, lamps strung along some, ends trailing from others. */
 const cableRun = (context: ChunkContext, from: Vec3, to: Vec3): void => {
     const { random, mesh } = context;
-    const span = Math.hypot(to[0] - from[0], to[2] - from[2]);
+    const span = groundDistance(from, to);
     const strands = random.integer(1, 4);
     const sag = span * random.range(0.08, 0.24);
     for (let strand = 0; strand < strands; strand++) {
@@ -408,7 +411,7 @@ export const towersOver = (context: ChunkContext, rect: Rect, from: number): voi
             standing.push(rim);
             const shoulder = from + random.range(14, 30);
             const top = from + random.range(...towerRise);
-            const [cx, cz] = [(rim.x0 + rim.x1) / 2, (rim.z0 + rim.z1) / 2];
+            const [cx, cz] = rectCenter(rim);
             const [halfX, halfZ] = [(rim.x1 - rim.x0) / 2, (rim.z1 - rim.z0) / 2];
             const upper = {
                 x0: cx - halfX * 0.72,
@@ -436,8 +439,8 @@ export const towersOver = (context: ChunkContext, rect: Rect, from: number): voi
         for (let run = random.integer(3, 6); run > 0; run--) {
             const y = from + random.range(4, 34);
             const middleOf = ({ x0, z0, x1, z1 }: Rect): Vec2 => [
-                x0 + (x1 - x0) * random.range(0.2, 0.8),
-                z0 + (z1 - z0) * random.range(0.2, 0.8),
+                lerp(x0, x1, random.range(0.2, 0.8)),
+                lerp(z0, z1, random.range(0.2, 0.8)),
             ];
             const [p, q] = [middleOf(a), middleOf(b)];
             cableRun(context, [p[0], y, p[1]], [q[0], y + random.range(-3, 3), q[1]]);

@@ -38,8 +38,8 @@ import {
 } from '../../construction/props/sacredProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
-import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import { clamp, middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectCenter, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import { indoorStyle } from '../doors';
@@ -60,6 +60,7 @@ import {
     alongIn,
     alongWall,
     anyWay,
+    anywhere,
     askew,
     axisFrame,
     frameTowards,
@@ -203,7 +204,7 @@ type CryptKind = 'ossuary' | 'tombs' | 'fallen';
 const fillCrypt = (context: ChunkContext, basement: Basement, height: number): void => {
     const { random, size } = context;
     const claim = spotsApart([expandRect(basement.well, 0.5), expandRect(basement.foot, 0.9)]);
-    const foot: Vec2 = [(basement.foot.x0 + basement.foot.x1) / 2, (basement.foot.z0 + basement.foot.z1) / 2];
+    const foot = rectCenter(basement.foot);
     const depthIn = ([x, z]: Vec2): number => givenWay(Math.hypot(x - foot[0], z - foot[1]), [2.5, 9.5]);
     for (const x of [4, 8, 12])
         for (const z of [4, 8, 12])
@@ -270,7 +271,7 @@ const sacristy: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         lowerCeiling(context, random.range(4.6, 6));
         const look = stairLookFor(context);
         const slab = 0.3;
@@ -286,7 +287,7 @@ const sacristy: Archetype = {
         const { press, rails, pews } =
             sacristyFurniture[random.pick(['presses', 'wardrobe', 'vestry', 'cleared'] as const)];
         for (const side of sides)
-            if (context.info.edges[side].shape.kind !== 'open')
+            if (context.edgeKind(side) !== 'open')
                 alongWall(context, side, 2.6, [2.4, 1], (position, turns) => {
                     if (random.chance(press)) addVestmentPress(context, { position, turns }, random.range(1.7, 2.3));
                 });
@@ -294,7 +295,7 @@ const sacristy: Archetype = {
         rankOf(context, pews, [1.1, 0.5], (at) => addNavePew(context, at, 2), 0.6);
         rankOf(context, random.integer(2, 4), [0.3, 0.3], (at) => addCandelabrum(context, at, random.range(1.3, 1.8)));
         for (let stone = random.integer(1, 4); stone > 0; stone--) {
-            const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+            const position = anywhere(context, 2);
             const stoneRect = rectAround(position, 1.1);
             if (!context.floorHoles.some((hole) => rectsOverlap(hole, stoneRect)))
                 addLedgerStone(context, { position, turns: random.pick([0, 1] as const) });
@@ -340,7 +341,7 @@ const clubEnds = {
     },
     /** A wall of LEDs where the last wall is whole, else a lit floor. */
     leds: (context: ChunkContext, frame: AxisFrame, area: Rect) => {
-        if (context.info.edges[frame.endSide].shape.kind !== 'wall') clubEnds.floor(context, frame, area);
+        if (context.edgeKind(frame.endSide) !== 'wall') clubEnds.floor(context, frame, area);
         else addLedWall(context, frame.endSide, [3, 13], [0.6, Math.min(3, context.headroom - 0.4)]);
     },
 } satisfies Record<string, (context: ChunkContext, frame: AxisFrame, area: Rect) => void>;
@@ -459,7 +460,7 @@ const buildSet = (
 /** What stands in the set, as a museum would show it: one thing over and over in rows, or one thing alone. */
 const furnishSet = (context: ChunkContext, zone: ExhibitZone, floor: Rect, door: Rect): void => {
     const { random } = context;
-    const [x, z]: Vec2 = [(floor.x0 + floor.x1) / 2, (floor.z0 + floor.z1) / 2];
+    const [x, z]: Vec2 = rectCenter(floor);
     // The places in rows over the floor where a thing `reach` either way stands clear of the door.
     const placesFor = (reach: number): Vec2[] => {
         const inside = expandRect(floor, -reach);
@@ -509,7 +510,7 @@ const exhibitRoom: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const beside = sides
-            .filter((side) => context.info.edges[side].shape.kind !== 'wall')
+            .filter((side) => context.edgeKind(side) !== 'wall')
             .map((side) => context.info.edges[side].neighbor.zone)
             .filter(isExhibited);
         const zone = beside.length ? random.pick(beside) : random.pick(Object.keys(exhibits).filter(isExhibitKey));
@@ -533,7 +534,7 @@ const exhibitRoom: Archetype = {
             across,
             random.pick(['back', 'corner', 'stage'] as const),
         );
-        const [a, c] = [along[1], (doorway.span[0] + doorway.span[1]) / 2];
+        const [a, c] = [along[1], middleOfSpan(doorway.span)];
         furnishSet(context, zone, expandRect(floor, -0.12), frame.rect([a - 1.4, a], [c - 0.7, c + 0.7]));
         hangRoomDoor(
             context,

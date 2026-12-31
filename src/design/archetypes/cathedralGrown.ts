@@ -23,6 +23,7 @@ import { addCandelabrum, addLedgerStone } from '../../construction/props/sacredP
 import { addColossalHead } from '../../construction/props/sculptureProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { yawTo } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { WindowDesign } from '../../shared/windowDesign';
@@ -32,7 +33,7 @@ import { type Side, sides } from '../../types/world';
 import { churchGlassOf } from '../churchGlass';
 import type { Archetype } from './archetype';
 import { rankOf } from './grandKit';
-import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
+import { anywhere, axisFrame, claimFreeSpot, preferredAxis } from './recipes';
 
 /** The stone a wing's grown rooms are of: honey-coloured, or ashen where the wing is black with smoke. */
 const grownStoneOf = (context: ChunkContext): MaterialKey =>
@@ -386,7 +387,7 @@ const passionHall: Archetype = {
             const [pose, scale] = [random.pick(cubistPoses), random.range(1.05, 1.3)];
             if (!context.placement.claim(rectAround(at, 0.9))) continue;
 
-            const yaw = Math.atan2(middle[0] - at[0], middle[1] - at[1]);
+            const yaw = yawTo(at, middle);
             mesh.withFrame({ position: at, turns: 0, pose: { yaw, scale } }, () =>
                 drawCubistFigure(mesh, stone, pose, { face, hand }),
             );
@@ -408,7 +409,7 @@ const glassChapel: Archetype = {
     takesStairs: false,
     worksWalls: true,
     build: (context) => {
-        const { random, size, mesh } = context;
+        const { random, mesh } = context;
         const frame = axisFrame(preferredAxis(context));
         glazeWalls(context, { style: 'tracery', stone: 'gothicStone', widest: 11.5, sill: 1.6, top: 15.5 });
         const spot = claimFreeSpot(context, random, [1.6, 1.6], { clearance: 1 });
@@ -434,7 +435,7 @@ const glassChapel: Archetype = {
         }
         for (let slab = random.integer(1, 3); slab > 0; slab--)
             addLedgerStone(context, {
-                position: [random.range(3, size - 3), random.range(3, size - 3)],
+                position: anywhere(context, 3),
                 turns: random.pick([0, 1] as const),
             });
     },

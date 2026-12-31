@@ -1,10 +1,11 @@
 import { addBacklitCeiling, addBacklitWindow } from '../../construction/elements/backlit';
-import { polar } from '../../construction/elements/organic';
 import { addRoundRoom } from '../../construction/elements/rotunda';
 import { addGalleryBench, addGallerySpot, addVideoScreen } from '../../construction/props/galleryProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { abstractSubjects, markPainting } from '../artworks';
@@ -111,7 +112,7 @@ const brickGallery: Archetype = {
                 for (let piece = 0; piece < hung; piece++) {
                     const subject = random.pick(abstractSubjects);
                     const width = random.range(1.4, 2.6);
-                    const along = from + ((piece + 0.5) / hung) * (to - from);
+                    const along = lerp(from, to, (piece + 0.5) / hung);
                     context.withFrame(
                         { position: frame.point(along, across + sign * 0.104), turns: frame.facingAcross(sign) },
                         () => {

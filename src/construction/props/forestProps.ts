@@ -1,7 +1,10 @@
 import { addNatural } from '../../design/overgrowth';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { alongPath, onCircle } from '../../shared/vectors';
+import { cornersRound, polar, polarOffset } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
+import { alongPath, lerp3, onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import {
@@ -57,8 +60,8 @@ const trunkAt = (path: readonly Vec3[], y: number): Vec3 => {
         const [a, b] = [path[index - 1], path[index]];
         if (y > b[1] && index < path.length - 1) continue;
 
-        const t = Math.min(1, Math.max(0, (y - a[1]) / (b[1] - a[1] || 1)));
-        return [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t];
+        const t = clamp((y - a[1]) / (b[1] - a[1] || 1), 0, 1);
+        return [lerp(a[0], b[0], t), y, lerp(a[2], b[2], t)];
     }
     return [0, y, 0];
 };
@@ -1092,7 +1095,7 @@ export const addFern = (context: ChunkContext, placement: PropPlacement, size = 
             const angle = start + (frond / fronds) * Math.PI * 2 + random.range(-0.3, 0.3);
             const length = size * random.range(0.7, 1.1) * (bracken ? 0.7 : 1);
             const droop = bracken ? random.range(0.7, 1.3) : random.range(0.3, 0.9);
-            const up: Vec3 = [Math.cos(angle) * 0.85, droop, Math.sin(angle) * 0.85];
+            const up = onCircle(angle, 0.85, droop);
             mesh.ellipsoid(
                 leaf,
                 [up[0] * length * 0.5, up[1] * length * 0.5, up[2] * length * 0.5],
@@ -1111,7 +1114,7 @@ export const addFern = (context: ChunkContext, placement: PropPlacement, size = 
                         context.random.range(-0.06, 0.06),
                         context.random.range(0, Math.PI * 2),
                     ];
-                    const [dx, dz] = [Math.cos(lean) * 0.05, Math.sin(lean) * 0.05];
+                    const [dx, dz] = polarOffset(lean, 0.05);
                     mesh.taperedTube('fern', [x, 0, z], [x + dx, size * 0.22, z + dz], [0.008, 0.005], 3);
                     mesh.taperedTube(
                         'fern',
@@ -1187,9 +1190,7 @@ export const addToadstools = (context: ChunkContext, placement: PropPlacement): 
         const gilled: { at: Vec2; height: number; width: number }[] = [];
         for (let stool = count; stool > 0; stool--) {
             const angle = (stool / count) * Math.PI * 2;
-            const [x, z] = ring
-                ? [Math.cos(angle) * 0.35, Math.sin(angle) * 0.35]
-                : [random.range(-0.25, 0.25), random.range(-0.25, 0.25)];
+            const [x, z] = ring ? polarOffset(angle, 0.35) : [random.range(-0.25, 0.25), random.range(-0.25, 0.25)];
             const height = lone ? random.range(0.15, 0.25) : random.range(0.04, 0.14);
             const width = lone ? random.range(0.07, 0.1) : random.range(0.025, 0.06);
             context.withDetail(`toadstool ${stool}`, () => drawToadstool(context, [x, z], height, width, cap));
@@ -1276,7 +1277,7 @@ export const addBoulder = (context: ChunkContext, position: Vec2, radius: number
             radius * random.range(1, 1.5),
             radius * random.range(0.12, 0.3),
         ];
-        const at: Vec2 = [position[0] + Math.cos(angle) * reach, position[1] + Math.sin(angle) * reach];
+        const at = polar(position, angle, reach);
         addLump(context, stone, [at[0], context.groundHeight(at) + small * 0.15, at[1]], {
             radii: [small * 1.2, small * 0.7, small],
             facets: 2,
@@ -1340,7 +1341,7 @@ export const addWaymarker = (context: ChunkContext, placement: PropPlacement, ba
                         const angle = context.random.range(0, Math.PI * 2);
                         mesh.ellipsoid(
                             'mossStone',
-                            [Math.cos(angle) * 0.1, 0.01, Math.sin(angle) * 0.1],
+                            onCircle(angle, 0.1, 0.01),
                             [0.06, 0.04, 0.05],
                             [0, 1, 0],
                             angle,
@@ -1390,7 +1391,7 @@ export const addHangingLantern = (context: ChunkContext, hook: Vec3, lit: boolea
         addGlow(
             context,
             'bulbWarm',
-            { behavior: { kind: 'flicker' }, lightPosition: [x, body - 0.1, z], candela: 3 },
+            { behavior: flickeringLight, lightPosition: [x, body - 0.1, z], candela: 3 },
             (slot) => mesh.cylinder(slot, [x, z], 0.045, [body - 0.08, body + 0.06], { segments: 8 }),
         );
     });
@@ -1408,7 +1409,7 @@ const addLadder = (context: ChunkContext, floor: number, half: number, foot: num
         if (random.chance(0.1)) continue;
 
         const t = (rung * 0.35) / floor;
-        const z = foot + (half + 0.05 - foot) * t;
+        const z = lerp(foot, half + 0.05, t);
         mesh.tube('deadwood', [-0.25, rung * 0.35, z], [0.25, rung * 0.35, z], 0.022, 4);
     }
 };
@@ -1420,12 +1421,7 @@ const addHighSeatFrame = (
 ): void => {
     const { mesh } = context;
     const legAt = (sign: number, y: number) => sign * half * (1.18 - (0.18 * (y + 0.2)) / (floor + 1.3));
-    for (const [signX, signZ] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-    ] as Vec2[]) {
+    for (const [signX, signZ] of cornersRound) {
         const [nextX, nextZ] = signX === signZ ? [-signX, signZ] : [signX, -signZ];
         mesh.tube(
             'deadwood',
@@ -1578,11 +1574,7 @@ export const addBoughs = (context: ChunkContext, placement: PropPlacement): void
             () => {
                 for (const { from, to } of laid) {
                     const t = context.random.range(0.25, 0.7);
-                    const at: Vec3 = [
-                        from[0] + (to[0] - from[0]) * t,
-                        from[1] + (to[1] - from[1]) * t,
-                        from[2] + (to[2] - from[2]) * t,
-                    ];
+                    const at = lerp3(from, to, t);
                     const side = context.random.pick([-1, 1]);
                     const reach = context.random.range(0.15, 0.3);
                     mesh.taperedTube(

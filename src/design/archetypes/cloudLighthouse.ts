@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { slabThickness } from '../../construction/elements/skyPaths';
+import { polar } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -15,7 +16,7 @@ const tower = (context: ChunkContext, centre: Vec2, doorway: number): void => {
     const { mesh } = context;
     const [x, z] = centre;
     const { radius, top, height } = light;
-    const wide = (at: number) => radius + (top - radius) * (at / height) ** 0.8;
+    const wide = (at: number) => lerp(radius, top, (at / height) ** 0.8);
     const bands = 7;
     for (let band = 0; band < bands; band++) {
         const [from, to] = [(band / bands) * height, ((band + 1) / bands) * height];

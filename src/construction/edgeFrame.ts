@@ -1,4 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
+import { rectSpan } from '../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { EdgeShape, Side } from '../types/world';
 
@@ -11,8 +12,27 @@ export const edgeAxis = (side: Side): Axis => (side === 'n' || side === 's' ? 'x
 export const otherAxis = (axis: Axis): Axis => (axis === 'x' ? 'z' : 'x');
 
 /** The span of `rect` along its `side`: its x extent on the north and south sides, its z extent on the others. */
-export const edgeSpan = (rect: Rect, side: Side): Vec2 =>
-    edgeAxis(side) === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+export const edgeSpan = (rect: Rect, side: Side): Vec2 => rectSpan(rect, edgeAxis(side));
+
+/** How long the side of `rect` at `side` is. */
+export const edgeLength = (rect: Rect, side: Side): number => {
+    const [from, to] = edgeSpan(rect, side);
+    return to - from;
+};
+
+/** The point `along` the border of a chunk `size` across, at `side`. */
+export const borderPoint = (size: number, side: Side, along: number): Vec2 => {
+    switch (side) {
+        case 'n':
+            return [along, 0];
+        case 's':
+            return [along, size];
+        case 'w':
+            return [0, along];
+        case 'e':
+            return [size, along];
+    }
+};
 
 /**
  * A chunk point relative to the inner face of the wall at `side`.

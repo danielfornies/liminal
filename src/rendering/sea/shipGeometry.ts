@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { clamp, lerp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import { minus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 
 /** How far the ship is drawn, in metres: from its stern to its bow along z, and its keel, which lies under the water. */
@@ -34,8 +35,8 @@ class Shipyard {
     lit = 0;
 
     triangle(a: Vec3, b: Vec3, c: Vec3, paint: Paint): void {
-        const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-        const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const [ux, uy, uz] = minus(b, a);
+        const [vx, vy, vz] = minus(c, a);
         const normal: Vec3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
         const length = Math.hypot(...normal);
         if (length < 1e-6) return;

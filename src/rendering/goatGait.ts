@@ -26,13 +26,17 @@ export const goatGait = {
 
 const { hooves, clawAfter, stride } = goatGait;
 const fall = (start: number) => footAt(start, goatGait);
+/** How far round its stride it is having `walked` so far, and where that has its hooves and its claws. */
+const strideAt = (walked: number) => ({
+    turn: (walked / stride) * Math.PI * 2,
+    hind: hooves.map((start) => fall(shareOf(walked, stride, start))),
+    fore: hooves.map((start) => fall(shareOf(walked, stride, start + clawAfter))),
+});
 /** How open its jaws are when the player is right before it. */
 const widest = 0.45;
 
 const crawl = ({ walked, headPitch, headYaw, gape }: BeastPose): GoatHold => {
-    const turn = (walked / stride) * Math.PI * 2;
-    const hind = hooves.map((start) => fall(shareOf(walked, stride, start)));
-    const fore = hooves.map((start) => fall(shareOf(walked, stride, start + clawAfter)));
+    const { turn, hind, fore } = strideAt(walked);
     const claw = (side: 0 | 1): Vec3 => [side ? 0.34 : -0.37, fore[side].up, 0.2 + fore[side].ahead];
     const reaching = (side: 0 | 1): Vec3 => [
         side ? 0.8 : -0.85,
@@ -95,9 +99,7 @@ const upright = ({ walked, headPitch, headYaw, gape }: BeastPose): GoatHold => {
  * pushed out along the ground, so that all of it passes the lowest tunnel of hell.
  */
 const squeezing = ({ walked, headPitch, headYaw, gape }: BeastPose): GoatHold => {
-    const turn = (walked / stride) * Math.PI * 2;
-    const hind = hooves.map((start) => fall(shareOf(walked, stride, start)));
-    const fore = hooves.map((start) => fall(shareOf(walked, stride, start + clawAfter)));
+    const { turn, hind, fore } = strideAt(walked);
     const claw = (side: 0 | 1): Vec3 => [side ? 0.24 : -0.24, fore[side].up * 0.5, 0.3 + fore[side].ahead];
     const reaching = (side: 0 | 1): Vec3 => [
         side ? 0.24 : -0.24,

@@ -1,6 +1,8 @@
 import { statueConfig } from '../design/dreamerStatue';
 import { worldConfig } from '../design/worldConfig';
-import { distanceBetween } from '../shared/geometry';
+import { distanceBetween, yawTo } from '../shared/geometry';
+import { lerp } from '../shared/math';
+import { toPlan } from '../shared/vectors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Standing } from '../types/statue';
 import type { ChunkCoordinates, Collider, LightFixture } from '../types/world';
@@ -69,7 +71,6 @@ const pathTo = (step: Step): Step[] => {
     return path;
 };
 
-const flat = ([x, , z]: Vec3): Vec2 => [x, z];
 const alongOf = ([x, z]: Vec2, [toX, toZ]: Vec2, [hx, hz]: Vec2) => (toX - x) * hx + (toZ - z) * hz;
 
 /** Whether `at` is in view of someone walking from `from` towards `next`. */
@@ -142,7 +143,7 @@ export class WayAhead {
             const key = `${Math.round((x - from[0]) / pitch)},${Math.round((z - from[2]) / pitch)}`;
             const length = step.length + pitch * Math.hypot(i, j);
             if (this.reached.has(key) || length > this.furthest) continue;
-            if (alongOf(flat(from), [x, z], heading) < -backwards) continue;
+            if (alongOf(toPlan(from), [x, z], heading) < -backwards) continue;
 
             const floor = this.world.floorAt([x, z], y);
             if (floor.water || Math.abs(floor.height - y) > worldConfig.maximumStep) continue;
@@ -157,7 +158,7 @@ export class WayAhead {
     private unseenSteps(): Step[] {
         const { soonest, from, heading } = this.settingOut;
         const [nearest] = warning.seenFrom;
-        const forward = this.steps.filter(({ at }) => alongOf(flat(from), flat(at), heading) > 0);
+        const forward = this.steps.filter(({ at }) => alongOf(toPlan(from), toPlan(at), heading) > 0);
         const farOn = forward.filter(({ length }) => length >= soonest + warning.within / 2);
         this.ways = shuffled(farOn)
             .slice(0, mostWays)
@@ -173,20 +174,20 @@ export class WayAhead {
         const [nearest, furthest] = warning.seenFrom;
         const path = pathTo(step);
         const nearEnough = ({ at, length }: Step) =>
-            length >= soonest && distanceBetween(flat(at), flat(step.at)) <= furthest;
+            length >= soonest && distanceBetween(toPlan(at), toPlan(step.at)) <= furthest;
         const first = path.findIndex((each) => (!openly || nearEnough(each)) && this.isInSight(each.at, step.at));
         const seenFrom = path[first];
         const further = path[first + lasting];
         if (!further || seenFrom.length < soonest) return;
 
-        const [eye, next, at] = [flat(seenFrom.at), flat(further.at), flat(step.at)];
+        const [eye, next, at] = [toPlan(seenFrom.at), toPlan(further.at), toPlan(step.at)];
         const distance = distanceBetween(eye, at);
         if (distance < nearest || distance > furthest || !isAheadOf(eye, next, at)) return;
         if (!path.slice(first, first + lasting + 1).every((each) => this.isInSight(each.at, step.at))) return;
         if (!this.world.hidden(step.at) || !this.world.mayStand(step.at)) return;
         if (!this.world.isInDaylight?.(step.at) && this.lightOn(step.at, eye) < warning.lit) return;
 
-        this.meetings.push({ feet: step.at, turn: Math.atan2(eye[0] - at[0], eye[1] - at[1]) });
+        this.meetings.push({ feet: step.at, turn: yawTo(at, eye) });
     }
 
     /** Takes one more way on into account for a meeting, and scores it after the last. */
@@ -210,23 +211,23 @@ export class WayAhead {
         const front: Vec2 = [Math.sin(turn), Math.cos(turn)];
         const { soonest, standing: already } = this.settingOut;
         const least = standing === already ? 0 : soonest;
-        const at = flat(feet);
+        const at = toPlan(feet);
         const [nearest, furthest] = warning.seenFrom;
         return way.some((each, index) => {
-            const distance = distanceBetween(flat(each.at), at);
+            const distance = distanceBetween(toPlan(each.at), at);
             const next = way[index + 1];
             if (!next || each.length < least || distance < nearest || distance > furthest) return false;
-            if (alongOf(at, flat(each.at), front) < Math.cos(withinFacing) * distance) return false;
+            if (alongOf(at, toPlan(each.at), front) < Math.cos(withinFacing) * distance) return false;
 
-            return isAheadOf(flat(each.at), flat(next.at), at) && this.isInSight(each.at, feet);
+            return isAheadOf(toPlan(each.at), toPlan(next.at), at) && this.isInSight(each.at, feet);
         });
     }
 
     /** Ranks a meeting: the more of the ways on meet it, and the straighter on it lies, the better. */
     private score(standing: Standing, met: number): void {
         const { from, heading, standing: already } = this.settingOut;
-        const at = flat(standing.feet);
-        const straight = alongOf(flat(from), at, heading) / Math.max(distanceBetween(flat(from), at), 1e-6);
+        const at = toPlan(standing.feet);
+        const straight = alongOf(toPlan(from), at, heading) / Math.max(distanceBetween(toPlan(from), at), 1e-6);
         const onTheWay = this.world.isOnTheWay(chunkAt(at[0], at[1], chunkSize)) ? 0.3 : 0;
         const score = 2 * met + 0.4 * straight + onTheWay + (standing === already ? staying : 0);
         this.ranked.push({ standing, score });
@@ -249,12 +250,12 @@ export class WayAhead {
 
     /** Whether nothing hides the statue at `to`, from the knees up, from someone at `from`. */
     private isInSight(from: Vec3, to: Vec3): boolean {
-        const length = distanceBetween(flat(from), flat(to));
+        const length = distanceBetween(toPlan(from), toPlan(to));
         const count = Math.floor(length / 0.3);
         for (let index = 1; index < count; index++) {
             const share = index / count;
-            const point: Vec2 = [from[0] + (to[0] - from[0]) * share, from[2] + (to[2] - from[2]) * share];
-            const feet = from[1] + (to[1] - from[1]) * share;
+            const point: Vec2 = [lerp(from[0], to[0], share), lerp(from[2], to[2], share)];
+            const feet = lerp(from[1], to[1], share);
             if (this.obstacles.isBlocked(point, feet + 0.6, 0.95, 0.15)) return false;
         }
         return true;

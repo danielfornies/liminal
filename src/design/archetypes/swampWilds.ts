@@ -1,9 +1,11 @@
 import { addGabledRoof } from '../../construction/elements/farmBuildings';
 import { type Landform, shapeGround } from '../../construction/elements/relief';
 import { addGrassTuft } from '../../construction/props/groundCover';
+import { polar } from '../../shared/geometry';
 import { smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import { bankLift } from '../groundBanks';
 import type { Archetype } from './archetype';
 import { layTrails, nearMiddle } from './recipes';
@@ -64,14 +66,14 @@ const dryPlace: Archetype = {
         const shore = Array.from({ length: 24 }, (_, step): Vec2 => {
             const angle = (step / 24) * Math.PI * 2;
             const out = knoll.dry * random.range(0.86, 1.1);
-            return [center[0] + Math.cos(angle) * out, center[1] + Math.sin(angle) * out];
+            return polar(center, angle, out);
         });
         context.bareGround({ soil: 'driedMud', outline: shore });
         for (let tuft = 0; tuft < 170; tuft++) {
             const angle = random.range(0, Math.PI * 2);
             // Thickest along its shore, so that the dried ground frays out into the wet.
             const out = knoll.dry * (tuft % 2 ? random.range(0.88, 1.16) : Math.sqrt(random.range(0.06, 1)));
-            const point: Vec2 = [center[0] + Math.cos(angle) * out, center[1] + Math.sin(angle) * out];
+            const point = polar(center, angle, out);
             addGrassTuft(context, random, point, random.range(0.3, 0.7), 'reedTuft', { raised: -0.06 });
         }
         context.addSight(center, 1.5, 'tender');
@@ -115,7 +117,7 @@ const sunkHouse: Archetype = {
             mesh.box('bulbWarm', [window - 0.06, 0.79, -0.33], [window - 0.05, 1.43, 0.33]);
             mesh.box('deadwood', [window - 0.08, 0.76, -0.02], [window - 0.05, 1.46, 0.02]);
             mesh.box('deadwood', [window - 0.08, 1.09, -0.36], [window - 0.05, 1.13, 0.36]);
-            context.addLight([window - 0.7, 1.1, 0], { color: 0xffc27a, candela: 5, behavior: { kind: 'fire' } });
+            context.addLight([window - 0.7, 1.1, 0], { color: 0xffc27a, candela: 5, behavior: fireLight });
             context.addSegmentCollider([-half + 1.6, 0], [half - 1.6, 0], deep * 0.86);
         });
         context.addSight(center, 3, 'dreadful');

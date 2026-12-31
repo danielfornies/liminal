@@ -22,6 +22,7 @@ import {
     addTrayLine,
     addTrolleyBay,
 } from '../../construction/props/storeProps';
+import { onAxis } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -89,7 +90,7 @@ const kitchenShowroom: Archetype = {
             [frame.acrossSides[1], -1],
         ] as const) {
             const across = facing === 1 ? cabinetDepth + 0.12 : size - cabinetDepth - 0.12;
-            const isWhole = context.info.edges[side].shape.kind === 'wall';
+            const isWhole = context.edgeKind(side) === 'wall';
             for (const [from, to] of (isWhole
                 ? [[2, 14]]
                 : [
@@ -197,7 +198,7 @@ const childrensDepartment: Archetype = {
         };
         const top: Vec2 = [6.4, 4.4];
         const table = { position: frame.point(middle, middle), turns: frame.facingAcross(1) };
-        if (standsAt(table.position, frame.axis === 'x' ? [2.8, 1.8] : [1.8, 2.8])) addGiantTable(context, table, top);
+        if (standsAt(table.position, onAxis(frame.axis, 2.8, 1.8))) addGiantTable(context, table, top);
         for (const [along, facing] of [
             [middle - 1.7, 1],
             [middle + 1.7, -1],

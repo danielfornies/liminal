@@ -34,7 +34,7 @@ import { clearThrough, skyAir } from './skyAir';
  * off than `near`, past the last block that is built, its towers go down to the ground too. A ray crosses at most `cells`
  * lots.
  */
-export const cityBeyondConfig = {
+const cityBeyondConfig = {
     span: 58,
     tier: 62,
     foot: 46,

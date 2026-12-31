@@ -3,7 +3,7 @@ import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { leafPose, leafSegment, swingToward } from '../../shared/doorMath';
-import { distanceToSegment } from '../../shared/geometry';
+import { distanceToSegment, lerp2, onAxis } from '../../shared/geometry';
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import { rectContains } from '../../shared/rect';
 import { toPlan } from '../../shared/vectors';
@@ -113,9 +113,7 @@ const freeSwing = (context: ChunkContext, door: Door, leaf: DoorLeaf): number =>
         others.every(([from, to]) => distanceToSegment(point, from, to) > radius + 0.05);
     const clearAt = (angle: number) => {
         const [from, to] = leafSegment(leaf, door.thickness, angle);
-        return [0.3, 0.55, 0.8, 1].every((t) =>
-            clearOf([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]),
-        );
+        return [0.3, 0.55, 0.8, 1].every((t) => clearOf(lerp2(from, to, t)));
     };
     let reached = 0;
     for (let angle = 0.26; angle <= doorConfig.widestSwing + 1e-6; angle += 0.08) {
@@ -1235,8 +1233,8 @@ export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, option
     const { style, initial, hingeAtStart, sign, sealed, paint, stops = 'doorFrame' } = options;
     const thickness = thicknesses[style];
     const { recess, latchGap, underGap, overGap, stopWidth } = doorLayout;
-    const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
-    const forward: Vec2 = axis === 'x' ? [1, 0] : [0, 1];
+    const point = (along: number, across: number): Vec2 => onAxis(axis, along, across);
+    const forward = onAxis(axis, 1, 0);
     const normal: Vec2 = axis === 'x' ? [0, into] : [into, 0];
     const face = at + into * half;
     const inset = thickness + 0.006;

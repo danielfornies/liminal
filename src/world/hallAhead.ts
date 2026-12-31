@@ -1,10 +1,10 @@
 import { takenConfig } from '../design/takenByDark';
 import { worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
-import { distanceBetween } from '../shared/geometry';
+import { distanceBetween, headingOf } from '../shared/geometry';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { chunkAt } from './chunkKeys';
-import { headingOf, walkOut } from './footholds';
+import { walkOut } from './footholds';
 import { isAbroad, mayStand, type StatueWorld } from './statuePlaces';
 
 /** A straight clear way down a hall: where it sets out from, which way it runs, and where someone may stand along it. */

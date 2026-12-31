@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween, headingTo } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -14,7 +16,7 @@ import { drawGlassWheel } from './stainedWindow';
  */
 
 /** How far a pointed arch rises over half its span (`archHead`'s `pointed`: radius 1.6 times the half span). */
-export const pointedRise = Math.sqrt(1.6 ** 2 - 0.6 ** 2);
+const pointedRise = Math.sqrt(1.6 ** 2 - 0.6 ** 2);
 
 /** The colour of the light behind each kind of coloured glass. */
 export const glassLight = (glass: MaterialKey): number =>
@@ -61,7 +63,7 @@ export const addClusteredPier = (context: ChunkContext, center: Vec2, options: P
         );
     }
     for (const at of [0.5, 0.82])
-        mesh.torus(capital, [x, 0.55 + (crown - 0.55) * at, z], radius * 0.88, 0.05, { axis: 'y' });
+        mesh.torus(capital, [x, lerp(0.55, crown, at), z], radius * 0.88, 0.05, { axis: 'y' });
     mesh.lathe(
         capital,
         [x, crown, z],
@@ -91,18 +93,18 @@ export const addArchRib = (
     options: { material: MaterialKey; width?: number; boss?: MaterialKey },
 ): void => {
     const { mesh } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const yaw = Math.atan2(-(to[1] - from[1]), to[0] - from[0]);
     const width = options.width ?? 0.34;
     const head = archHead('pointed', [0, length], springing, mesh.segments(14, 6));
     mesh.withFrame({ position: from, turns: 0, pose: { yaw } }, () => {
         for (let index = 0; index + 1 < head.length; index++) {
             const [a, b] = [head[index], head[index + 1]];
-            const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            const angle = headingTo(a, b);
             mesh.orientedBox(
                 options.material,
                 [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0],
-                [Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.04, width, width],
+                [distanceBetween(a, b) + 0.04, width, width],
                 [0, 0, angle],
             );
         }
@@ -168,9 +170,9 @@ const drawArcadeBay = (context: ChunkContext, [a, b]: Vec2, inset: number, optio
  */
 export const addPointedArcade = (context: ChunkContext, from: Vec2, to: Vec2, options: ArcadeOptions): void => {
     const radius = options.pierRadius ?? 0.55;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const bay = length / options.bays;
-    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const [dx, dz] = directionTo(from, to);
     for (let index = 0; index <= options.bays; index++) {
         const center: Vec2 = [from[0] + dx * bay * index, from[1] + dz * bay * index];
         if (context.placement.claim(rectAround(center, radius * 1.5), { borderMargin: 0 }))
@@ -211,7 +213,7 @@ export const addLantern = (
     const corners: Vec2[] = rectCorners(rect);
     for (let wall = 0; wall < 4; wall++) {
         const [a, b] = [corners[wall], corners[(wall + 1) % 4]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const length = distanceBetween(a, b);
         const yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
         const glass = random.pick(options.glass);
         mesh.withFrame({ position: a, turns: 0, pose: { yaw } }, () => {

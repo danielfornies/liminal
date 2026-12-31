@@ -1,3 +1,4 @@
+import { floorMod } from '../shared/math';
 import { hash, hashUnit } from '../shared/random';
 import type { Axis } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
@@ -18,8 +19,6 @@ export const cityGridConfig = {
 
 export type CityGrid = { axis: Axis; period: number; offset: number; rowOffset: number };
 
-const modulo = (value: number, divisor: number): number => ((value % divisor) + divisor) % divisor;
-
 export const cityGridOf = (seed: number): CityGrid => {
     const { periods } = cityGridConfig;
     const period = periods[hash(seed, 'streetPeriod') % periods.length];
@@ -36,7 +35,7 @@ export const gridPosition = (grid: CityGrid, { x, z }: ChunkCoordinates): { alon
     grid.axis === 'x' ? { along: x, across: z } : { along: z, across: x };
 
 export const onCrossing = (grid: CityGrid, chunk: ChunkCoordinates): boolean =>
-    modulo(gridPosition(grid, chunk).along - grid.offset, grid.period) === 0;
+    floorMod(gridPosition(grid, chunk).along - grid.offset, grid.period) === 0;
 
 /** The block a chunk lies in, by its number along the streets and that of its pair of rows across them. */
 const blockOf = (grid: CityGrid, chunk: ChunkCoordinates): { block: number; pair: number } => {
@@ -60,7 +59,7 @@ const behindStreet = (
 ): { first: ChunkCoordinates; isBuilt: boolean } | undefined => {
     const grid = cityGridOf(seed);
     const { across } = gridPosition(grid, chunk);
-    const isBehind = modulo(across - grid.rowOffset, 2) === 1;
+    const isBehind = floorMod(across - grid.rowOffset, 2) === 1;
     if (!isBehind || onCrossing(grid, chunk) || squareOf(seed, grid, chunk)) return undefined;
 
     const { block, pair } = blockOf(grid, chunk);

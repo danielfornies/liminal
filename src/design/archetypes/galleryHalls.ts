@@ -1,13 +1,6 @@
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { polar } from '../../construction/elements/organic';
-import {
-    addDome,
-    addDomeRibs,
-    addRoundRoom,
-    openCeilingOverCircle,
-    type RoundRoomGap,
-} from '../../construction/elements/rotunda';
+import { addDome, addDomeRibs, addRoundRoom, inGap, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
 import {
     addCurvedBarrier,
@@ -19,6 +12,7 @@ import {
 import { addStatue, drawPainting } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
+import { polar } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
@@ -28,14 +22,6 @@ import type { Archetype } from './archetype';
 import { dressFloor, dressWalls, hangOnCurve, vastSubjects } from './galleryKit';
 import { fullRect, rankOf } from './grandKit';
 import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
-
-/** Whether `angle` round a round room lies clear of every one of its `gaps`, to within `margin` radians. */
-const clearOfGaps = (gaps: readonly RoundRoomGap[], angle: number, margin: number): boolean =>
-    !gaps.some((gap) => {
-        const middle = (gap.from + gap.to) / 2;
-        const offset = Math.atan2(Math.sin(angle - middle), Math.cos(angle - middle));
-        return Math.abs(offset) <= (gap.to - gap.from) / 2 + margin;
-    });
 
 /**
  * A round hall under a dome with an oculus open to the sky: a ring of marble columns, statues on plinths
@@ -92,7 +78,7 @@ const rotunda: Archetype = {
         for (let sector = 0; sector < sectors; sector++) {
             const width = random.range(1.8, 2.4);
             const angle = sectorAngle(sector + 0.5);
-            if (!clearOfGaps(gaps, angle, width / 2 / wall + 0.06)) continue;
+            if (inGap(gaps, angle, width / 2 / wall + 0.06)) continue;
 
             hangOnCurve(context, centre, wall, angle, {
                 subject: random.pick(classicSubjects),
@@ -110,7 +96,7 @@ const rotunda: Archetype = {
         }
         for (let sector = 0; sector < sectors; sector++) {
             const angle = sectorAngle(sector);
-            if (!clearOfGaps(gaps, angle, 0.12)) continue;
+            if (inGap(gaps, angle, 0.12)) continue;
 
             const facing = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
             const column = polar(centre, angle, 5.5);
@@ -257,7 +243,7 @@ const darkRoom: Archetype = {
         dressFloor(context, random.pick(['grandEbony', 'galleryDarkOak']));
         context.mesh.level('galleryCharcoal', fullRect(context), context.ceilingHeight - 0.01, 'down');
         dressWalls(context, random.pick(['galleryOxblood', 'galleryGreen', 'galleryCharcoal', 'galleryBlack']));
-        const walls = random.shuffle(sides.filter((side) => context.info.edges[side].shape.kind !== 'open'));
+        const walls = random.shuffle(sides.filter((side) => context.edgeKind(side) !== 'open'));
         let hung = 0;
         for (let attempt = 0; attempt < 40 && hung < 11; attempt++) {
             const side = random.pick(walls);

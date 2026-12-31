@@ -9,13 +9,14 @@ import {
     addSkullShelf,
 } from '../../construction/props/catacombProps';
 import { reposes } from '../../construction/props/recumbent';
-import { distanceToSegment } from '../../shared/geometry';
+import { distanceToSegment, quarterTurned, unit2 } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { wingRandom } from '../moods';
 import { facingAlong } from '../seating';
 import { candleBurns } from './catacombKit';
+import { anywhere } from './recipes';
 import {
     add,
     bays,
@@ -27,12 +28,10 @@ import {
     type Mouth,
     mitredField,
     mouthsOf,
-    perpendicular,
     sharpestTurn,
     slabField,
     turnsOf,
     unionOf,
-    unit,
     type WallSpot,
 } from './sweeps';
 
@@ -74,7 +73,7 @@ const chamberFits = (
     size: number,
 ) => {
     const centre = centreOf(chamber);
-    const across = perpendicular(chamber.heading);
+    const across = quarterTurned(chamber.heading);
     const spots: Vec2[] = [centre];
     for (const [u, v] of [
         [1, 1],
@@ -108,7 +107,7 @@ const legFrom = (context: ChunkContext, mouth: Mouth, hub: Vec2, half: number, b
         for (let bend = 1; bend <= count; bend++) {
             const along = bend / (count + 1);
             const base: Vec2 = [lerp(knee[0], hub[0], along), lerp(knee[1], hub[1], along)];
-            points.push(keptIn(add(base, perpendicular(mouth.inward), random.range(-2.4, 2.4)), half));
+            points.push(keptIn(add(base, quarterTurned(mouth.inward), random.range(-2.4, 2.4)), half));
         }
         points.push(hub);
         const inside = points.slice(1).every(([x, z]) => x > 1 && x < size - 1 && z > 1 && z < size - 1);
@@ -138,12 +137,12 @@ const cutBranch = (context: ChunkContext, style: GalleryStyle, layout: Layout): 
         const host = random.pick(paths.length ? paths : [[hub, add(hub, [1, 0], 1)]]);
         const segment = random.integer(0, host.length - 2);
         const [from, to] = [host[segment], host[segment + 1]];
-        const along = unit(add(to, from, -1));
+        const along = unit2(add(to, from, -1));
         const start = add(from, add(to, from, -1), random.range(0.3, 0.7));
         const swing = random.range(-0.5, 0.5);
         const handed = random.chance(0.5) ? 1 : -1;
-        const sideways = perpendicular(along);
-        const heading = unit([
+        const sideways = quarterTurned(along);
+        const heading = unit2([
             (sideways[0] * Math.cos(swing) + along[0] * Math.sin(swing)) * handed,
             (sideways[1] * Math.cos(swing) + along[1] * Math.sin(swing)) * handed,
         ]);
@@ -171,7 +170,7 @@ const cutChamber = (context: ChunkContext, layout: Layout): void => {
         if (Math.hypot(...add(to, from, -1)) < 3.2) continue;
 
         const side = random.chance(0.5) ? 1 : -1;
-        const [px, pz] = perpendicular(unit(add(to, from, -1)));
+        const [px, pz] = quarterTurned(unit2(add(to, from, -1)));
         const heading: Vec2 = [px * side, pz * side];
         const centre = add(from, add(to, from, -1), random.range(0.35, 0.65));
         const chamber: Chamber = { entry: add(centre, heading, half + 0.7), heading };
@@ -186,10 +185,10 @@ const cutChamber = (context: ChunkContext, layout: Layout): void => {
 
 /** The galleries of a chunk: legs from each opening to a junction, dead-end branches, and chambers off them. */
 const layGalleries = (context: ChunkContext, style: GalleryStyle): Galleries => {
-    const { random, size } = context;
+    const { random } = context;
     const mouths = mouthsOf(context);
     const half = random.range(...style.half);
-    const hub = keptIn([random.range(5, size - 5), random.range(5, size - 5)], 2.4);
+    const hub = keptIn(anywhere(context, 5), 2.4);
     const paths = mouths.map((mouth) => legFrom(context, mouth, hub, half, style.bends));
     const layout: Layout = { half, hub, paths, chambers: [], fixed: paths.length };
     for (let branch = random.integer(...style.branches); branch > 0; branch--) cutBranch(context, style, layout);
@@ -222,13 +221,13 @@ const dressWalls = (context: ChunkContext, swept: Swept, style: GalleryStyle): v
 /** A wall's middle at the far side of a chamber, as a spot to hang something facing into it. */
 const wallOf = (chamber: Chamber, toward: Vec2): WallSpot => {
     const normal: Vec2 = [-toward[0], -toward[1]];
-    return { at: add(centreOf(chamber), toward, chamberHalf - 0.01), heading: perpendicular(normal), normal };
+    return { at: add(centreOf(chamber), toward, chamberHalf - 0.01), heading: quarterTurned(normal), normal };
 };
 
 /** A burial chamber's furnishings: a tomb along one wall and an arcosolium across from it, or arcosolia on three walls. */
 const furnishChamber = (context: ChunkContext, chamber: Chamber): void => {
     const { random } = context;
-    const across = perpendicular(chamber.heading);
+    const across = quarterTurned(chamber.heading);
     const [centre, back] = [centreOf(chamber), chamber.heading];
     const tombSide = random.chance(0.5) ? 1 : -1;
     const onWall = (toward: Vec2, width: number) => {
@@ -281,7 +280,7 @@ export const buildGalleries = (context: ChunkContext, style: GalleryStyle): void
         const blind = path.length === 2 && galleries.chambers.every((chamber) => chamber.entry !== end);
         if (!blind || Math.hypot(...add(end, galleries.hub, -1)) < 1) continue;
 
-        const heading = unit(add(end, path[0], -1));
+        const heading = unit2(add(end, path[0], -1));
         const bricked = { position: add(end, heading, -0.01), ...facingAlong([-heading[0], -heading[1]]) };
         addLoculiBank(context, bricked, galleries.half * 2 - 0.1, { tiers: 4, sealed: 1 });
     }

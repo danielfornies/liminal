@@ -4,16 +4,15 @@ import type { PropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { wingRandom } from '../moods';
-import { type AxisFrame, askew, blightOf, standsBare } from './recipes';
+import { type AxisFrame, anywhere, askew, blightOf, standsBare } from './recipes';
 
 /**
  * A free spot with `radius` clear round it, away from the chunk's border, or nothing: it is claimed.
  * `margin` keeps it that far from the edges.
  */
 export const freeSpot = (context: ChunkContext, radius: number, margin = 3): Vec2 | null => {
-    const { random, size } = context;
     for (let attempt = 0; attempt < 10; attempt++) {
-        const position: Vec2 = [random.range(margin, size - margin), random.range(margin, size - margin)];
+        const position = anywhere(context, margin);
         if (context.placement.claim(rectAround(position, radius))) return position;
     }
     return null;
@@ -98,10 +97,10 @@ const blighted = (context: ChunkContext, kinds: Planting['kinds']): Planting['ki
 
 /** Trees scattered wherever there is room, as a wood grows on its own. */
 export const scatterTrees = (context: ChunkContext, { attempts, kinds, height, spacing }: Planting): void => {
-    const { random, size } = context;
+    const { random } = context;
     const odds = blighted(context, kinds);
     for (let attempt = 0; attempt < attempts; attempt++) {
-        const position: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
+        const position = anywhere(context, 0.6);
         plantAt(context, position, random.weighted(odds), random.range(height[0], height[1]), spacing);
     }
 };

@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { RaisedOpening } from '../../construction/elements/levels';
 import { addTroffer } from '../../construction/elements/lighting';
-import { polar } from '../../construction/elements/organic';
 import { addDrawerBlock, addOpenDrawer, drawerFace } from '../../construction/props/officeHallProps';
+import { polar } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 import { solidForms, stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';

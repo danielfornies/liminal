@@ -1,3 +1,4 @@
+import { lerp } from '../../shared/math';
 import { drawHorse, folds, lift, paintBody, paintFace, paintRuff, shade } from './paintingFigures';
 import {
     type Canvas2D,
@@ -205,17 +206,22 @@ const halo = (context: Canvas2D, [x, y]: Point, radius: number) => {
     }
 };
 
-/** A pointed arch panel of tooled gold: a saint or a Madonna and child in robes of folds, the haloes punched and rayed. */
-export const paintGoldPanel: Painter = (context, random, width, height) => {
-    context.fillStyle = '#3a2410';
-    context.fillRect(0, 0, width, height);
-    context.save();
+/** Begins the outline of a panel under a pointed arch, open along its foot. */
+const tracePointedPanel = (context: Canvas2D, width: number, height: number): void => {
     context.beginPath();
     context.moveTo(width * 0.04, height * 0.97);
     context.lineTo(width * 0.04, height * 0.32);
     context.quadraticCurveTo(width * 0.06, height * 0.14, width / 2, height * 0.03);
     context.quadraticCurveTo(width * 0.94, height * 0.14, width * 0.96, height * 0.32);
     context.lineTo(width * 0.96, height * 0.97);
+};
+
+/** A pointed arch panel of tooled gold: a saint or a Madonna and child in robes of folds, the haloes punched and rayed. */
+export const paintGoldPanel: Painter = (context, random, width, height) => {
+    context.fillStyle = '#3a2410';
+    context.fillRect(0, 0, width, height);
+    context.save();
+    tracePointedPanel(context, width, height);
     context.closePath();
     context.clip();
     tooledGround(context, width, height);
@@ -293,12 +299,7 @@ export const paintGoldPanel: Painter = (context, random, width, height) => {
     context.restore();
     context.strokeStyle = '#6a3a0c';
     context.lineWidth = 4;
-    context.beginPath();
-    context.moveTo(width * 0.04, height * 0.97);
-    context.lineTo(width * 0.04, height * 0.32);
-    context.quadraticCurveTo(width * 0.06, height * 0.14, width / 2, height * 0.03);
-    context.quadraticCurveTo(width * 0.94, height * 0.14, width * 0.96, height * 0.32);
-    context.lineTo(width * 0.96, height * 0.97);
+    tracePointedPanel(context, width, height);
     context.stroke();
     context.fillStyle = 'rgba(50, 28, 8, 0.3)';
     for (let crack = 0; crack < 30; crack++)
@@ -320,7 +321,7 @@ export const paintPanelScene: Painter = (context, random, width, height) => {
     for (let row = 0; row < 8; row++)
         for (let column = -8; column < 9; column++) {
             const [t0, t1] = [(row / 8) ** 1.6, ((row + 1) / 8) ** 1.6];
-            const [y0, y1] = [floor + (height - floor) * t0, floor + (height - floor) * t1];
+            const [y0, y1] = [lerp(floor, height, t0), lerp(floor, height, t1)];
             const [s0, s1] = [width * (0.04 + t0 * 0.14), width * (0.04 + t1 * 0.14)];
             fillPolygon(
                 context,

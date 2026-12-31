@@ -1,6 +1,6 @@
 import type { ArchetypeId } from '../design/archetypes';
 import type { Motif, Tone } from './dreamer';
-import type { Rect, Vec2, Vec3 } from './geometry';
+import type { QuarterTurns, Rect, Vec2, Vec3 } from './geometry';
 import type { HighWater } from './highWater';
 import type { Hang, LightBehavior } from './lights';
 import type { Mood, MoodTint } from './moods';
@@ -10,6 +10,18 @@ export const sides = ['n', 'e', 's', 'w'] as const;
 export type Side = (typeof sides)[number];
 
 export const oppositeSide = { n: 's', s: 'n', e: 'w', w: 'e' } as const satisfies Record<Side, Side>;
+
+/** Where each side comes in {@link sides}, as the corners and landings of a square are counted round it. */
+export const sideIndex = { n: 0, e: 1, s: 2, w: 3 } as const satisfies Record<Side, number>;
+
+/** A step on the floor plane out through each side of a chunk. */
+export const outwardOf: Record<Side, Vec2> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+
+/** A step on the floor plane away from the wall at each side, into the chunk. */
+export const inwardOf: Record<Side, Vec2> = { n: [0, 1], e: [-1, 0], s: [0, -1], w: [1, 0] };
+
+/** Quarter turns that face a prop away from the wall at each side. */
+export const turnsFromWall = { n: 0, w: 1, s: 2, e: 3 } as const satisfies Record<Side, QuarterTurns>;
 
 export const zoneIds = [
     'spa',

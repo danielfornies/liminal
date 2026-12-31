@@ -1,8 +1,8 @@
-import { typedEntries } from '../shared/objects';
+import { leaned } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
-import type { Mood } from '../types/moods';
+import type { MoodOdds } from '../types/moods';
 import type { ChunkCoordinates } from '../types/world';
-import type { ArchetypeId } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { isInConvent } from './convent';
 import { worldKey } from './journey';
 import { wingCellOf } from './moods';
@@ -15,8 +15,6 @@ import { type StandingRule, standingAt } from './wingStanding';
  */
 export const churchKinds = ['ruined', 'gothic', 'basilica'] as const;
 export type ChurchKind = (typeof churchKinds)[number];
-
-type RoomOdds = Partial<Record<ArchetypeId, number>>;
 
 export const churchConfig = {
     /**
@@ -88,7 +86,7 @@ export const churchConfig = {
     finishes: Record<ChurchKind, readonly number[]>;
     convent: number;
     from: Record<Exclude<ChurchKind, 'ruined'>, number>;
-    moods: Partial<Record<ChurchKind, Partial<Record<Mood, number>>>>;
+    moods: Partial<Record<ChurchKind, MoodOdds>>;
     rooms: Record<ChurchKind, { others: number; named: RoomOdds }>;
 };
 
@@ -152,10 +150,10 @@ export const churchFinishFor = (
 };
 
 /** The odds of each mood in the wing of the church a chunk lies in, or undefined where they are the cathedral's own. */
-export const churchMoods = (seed: number, coordinates: ChunkCoordinates): Partial<Record<Mood, number>> | undefined => {
+export const churchMoods = (seed: number, coordinates: ChunkCoordinates): MoodOdds | undefined => {
     if (isInConvent(seed, coordinates, 'cathedral')) return { serene: 3, solitary: 2, dreamy: 1.5, hopeful: 1 };
 
-    const { moods }: { moods: Partial<Record<ChurchKind, Partial<Record<Mood, number>>>> } = churchConfig;
+    const { moods }: { moods: Partial<Record<ChurchKind, MoodOdds>> } = churchConfig;
     return moods[wingChurch(seed, coordinates)];
 };
 
@@ -165,5 +163,5 @@ export const churchRooms = (seed: number, coordinates: ChunkCoordinates, odds: R
     if (isInConvent(seed, coordinates, 'cathedral')) return odds;
 
     const kind = wingChurch(seed, coordinates);
-    return Object.fromEntries(typedEntries(odds).map(([id, weight = 0]) => [id, weight * leanOf(kind, id)]));
+    return leaned(odds, (id) => leanOf(kind, id));
 };

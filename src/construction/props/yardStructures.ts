@@ -1,7 +1,8 @@
-import { turnRound } from '../../shared/math';
+import { polar } from '../../shared/geometry';
+import { lerp, turnRound } from '../../shared/math';
 import { rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { fireLight, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addFire, addSmoke } from '../elements/plumes';
@@ -17,7 +18,7 @@ export const addCoolingShell = (context: ChunkContext, [x, z]: Vec2, radius: num
         const t = step / 8;
         // Narrowest three quarters of the way up, and opening a little again to its lip.
         const waist = 0.6 + 0.4 * ((t - 0.76) / 0.76) ** 2;
-        return [radius * waist, lift + (height - lift) * t];
+        return [radius * waist, lerp(lift, height, t)];
     });
     mesh.lathe('worksConcrete', [x, 0, z], profile, 32);
     mesh.lathe('worksConcrete', [x, 0, z], profile.map(([r, y]): Vec2 => [r - 0.22, y]).reverse(), 28);
@@ -32,7 +33,7 @@ export const addCoolingShell = (context: ChunkContext, [x, z]: Vec2, radius: num
     const legs = 12;
     for (let leg = 0; leg < legs; leg++) {
         const angle = ((leg + 0.5) / legs) * turnRound;
-        const base: Vec2 = [x + Math.cos(angle) * (radius + 0.25), z + Math.sin(angle) * (radius + 0.25)];
+        const base = polar([x, z], angle, radius + 0.25);
         mesh.cylinder('worksConcrete', base, 0.42, [0, 0.35], { segments: 10 });
         for (const side of [-1, 1]) {
             const head = angle + (side * turnRound) / legs / 2;
@@ -165,7 +166,7 @@ export const addReactorRuin = (context: ChunkContext, placement: PropPlacement):
         // The vent stack, in red and white, caged in scaffolding.
         const [sx, sz, high] = [-half + 1.9, -1.2, 25];
         for (let band = 0; band < 7; band++) {
-            const [y0, y1] = [tall + (band / 7) * (high - tall), tall + ((band + 1) / 7) * (high - tall)];
+            const [y0, y1] = [lerp(tall, high, band / 7), lerp(tall, high, (band + 1) / 7)];
             mesh.cylinder(band % 2 ? 'warningPaint' : 'worksConcrete', [sx, sz], 0.8, [y0, y1], {
                 segments: 16,
                 capped: band === 6,
@@ -251,13 +252,7 @@ export const addPipeRack = (
             const at: Vec3 = [random.range(-half * 0.5, half * 0.5), decks[1] + 0.35, side * 0.4];
             const shape = { mouth: 0.16, opens: 5, height: 3, lean: [0.5, 0.3] satisfies Vec2 as Vec2 };
             if (leaks === 'steam') addSmoke(context, at, shape, 'ashSmoke');
-            else
-                addFire(
-                    context,
-                    at,
-                    { ...shape, opens: 2.6, height: 2.2 },
-                    { behavior: { kind: 'fire' }, candela: 40 },
-                );
+            else addFire(context, at, { ...shape, opens: 2.6, height: 2.2 }, { behavior: fireLight, candela: 40 });
         }
     });
     return anchors;
@@ -381,7 +376,7 @@ export const addFactoryBlock = (
             { mouth: 0.36, opens: 5, height: 7, lean: [2.6, 1.5] },
             'sootSmoke',
         );
-        context.addLight([0, 2.6, z + 0.6], { color: 0xff7a2a, candela: 16, behavior: { kind: 'fire' } });
+        context.addLight([0, 2.6, z + 0.6], { color: 0xff7a2a, candela: 16, behavior: fireLight });
         for (const side of [-x, x])
             anchors.push(mesh.toChunk([side, height - 0.2, z]), mesh.toChunk([side, height - 0.2, -z]));
         context.addBoxCollider({ x0: -x - 0.1, z0: -z - 0.1, x1: x + 0.1, z1: z + 0.1 });

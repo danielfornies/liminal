@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { edgeLength, openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { type BacklitGlass, letDaylightIn } from '../../construction/elements/backlit';
 import { addPlatform, stairsFootprint } from '../../construction/elements/platforms';
 import { addArcade, addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
@@ -312,6 +312,15 @@ export const addSaunaExtras = (context: ChunkContext, room: Rect, buckets: numbe
     }
 };
 
+/** Tiered benches `length` long against the `back` wall of a sauna, and its stove. */
+export const fitBenchesAndStove = (context: ChunkContext, rect: Rect, back: Side, length: number): void => {
+    const { random } = context;
+    const benches = claimAgainstRoomWall(context, rect, back, [length, 1.22], 0.62);
+    if (benches) addTieredBenches(context, benches, length);
+    const stove = stoveSpot(rect, back, random);
+    if (context.placement.claim(footprintOf(stove, [1.3, 1.3]))) addSaunaStove(context, nudged(random, stove, 0.08));
+};
+
 /**
  * A sauna in `room`: tiered benches across the back wall, and down a side wall too in a big one, the stove
  * against the other side near the door, a bucket by it and a dish of light overhead.
@@ -319,18 +328,14 @@ export const addSaunaExtras = (context: ChunkContext, room: Rect, buckets: numbe
 export const fitSauna = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const back = backWallOf(room);
-    const backLength = back === 'n' || back === 's' ? room.rect.x1 - room.rect.x0 : room.rect.z1 - room.rect.z0;
+    const backLength = edgeLength(room.rect, back);
     const benchLength = Math.min(4.2, backLength - 0.4);
-    const benches = claimAgainstRoomWall(context, room.rect, back, [benchLength, 1.22], 0.62);
-    if (benches) addTieredBenches(context, benches, benchLength);
-    const stove = stoveSpot(room.rect, back, random);
-    if (context.placement.claim(footprintOf(stove, [1.3, 1.3]))) addSaunaStove(context, nudged(random, stove, 0.08));
+    fitBenchesAndStove(context, room.rect, back, benchLength);
     if (roomShape(room).short >= 4.2) {
         const doors = doorSidesOf(room);
         for (const side of random.shuffle(sides.filter((side) => side !== back && side !== oppositeSide[back]))) {
             if (doors.includes(side)) continue;
-            const sideLength =
-                (side === 'n' || side === 's' ? room.rect.x1 - room.rect.x0 : room.rect.z1 - room.rect.z0) - 2.8;
+            const sideLength = edgeLength(room.rect, side) - 2.8;
             const offset = (back === 'n' || back === 'w' ? -1 : 1) * 1.2;
             const along =
                 sideLength >= 1.6 && claimAgainstRoomWall(context, room.rect, side, [sideLength, 1.22], 0.62, offset);
@@ -437,7 +442,7 @@ export const municipalSides = (
     ) {
         addPlatform(context, deck, { height, material: materials.top, sideMaterial: materials.side, stairs: [steps] });
         context.placement.reserve(approach);
-        const bench: Vec2 = rectCenter(deck);
+        const bench = rectCenter(deck);
         addBench(
             context,
             {

@@ -1,3 +1,4 @@
+import { polar } from '../../shared/geometry';
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import { type Fresco, frescoes, type RockPicture, rockPictures } from '../wallSheets';
 import {
@@ -151,7 +152,7 @@ const frescoPainters: Record<Fresco, Painter> = {
             if (x === 160)
                 for (let ray = 0; ray < 16; ray++) {
                     const angle = (ray / 16) * Math.PI * 2;
-                    fillEllipse(context, [x + Math.cos(angle) * 78, 256 + Math.sin(angle) * 78], [26, 7], color, angle);
+                    fillEllipse(context, polar([x, 256], angle, 78), [26, 7], color, angle);
                 }
             fillEllipse(context, [x, 256], [60, 60], color);
             for (const side of [-1, 1]) fillEllipse(context, [x + side * 20, 244], [8, 5], plaster.dark);

@@ -1,17 +1,11 @@
 /**
- * How much taller or lower a room may stand than its stand-in, in metres or as a share of its height: a storey and a bit, since
- * some halls climb one more than they are asked to, and some recipes pick their height.
- */
-const mostOff = { taller: 5.6, lower: 7.1, share: 0.2 } as const;
-
-import { dealt } from '../../../scripts/tests/dealt';
-import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
-import type { Archetype } from '../../design/archetypes/archetype';
-/**
  * The checks every built room must pass, shared by the files that run them: `archetypes.N.test.ts` deal out
  * every archetype, climbing and descending room, oddity and overgrown zone, and `house.test.ts` checks the
  * house and bedroom.
  */
+import { dealt } from '../../../scripts/tests/dealt';
+import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
+import type { Archetype } from '../../design/archetypes/archetype';
 import { fenceGreen } from '../../design/archetypes/hillEstate';
 import { leaveMark } from '../../design/moodMarks';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
@@ -29,6 +23,12 @@ import { joinedUp } from '../joinedUp';
 import { buildShell } from '../shell';
 import { buildWalkGraph, cellMeters, flood, isEntered, openingCells, type WalkGraph } from '../walkGraph';
 import { heldByTurns, roomsUnderTest, someRoomsOnly, testedAt } from './roomsUnderTest';
+
+/**
+ * How much taller or lower a room may stand than its stand-in, in metres or as a share of its height: a storey and a bit, since
+ * some halls climb one more than they are asked to, and some recipes pick their height.
+ */
+const mostOff = { taller: 5.6, lower: 7.1, share: 0.2 } as const;
 
 const seeds = [3, 41, 977];
 const chunksPerSeed = 8;

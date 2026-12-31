@@ -3,7 +3,7 @@ import { hash, hashUnit } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { ChunkCoordinates } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
-import { type ArchetypeId, archetypes } from './archetypes';
+import { archetypes, type RoomOdds } from './archetypes';
 import { moodConfig } from './moods';
 import { frayingOf } from './strangeness';
 
@@ -14,7 +14,7 @@ import { frayingOf } from './strangeness';
  * the dream loses its right angles as it comes loose, and the wing's mood leans them too (`winding` in
  * `moods.ts`).
  */
-export const windingConfig = {
+const windingConfig = {
     /** How many chunks across a stretch runs, on average. */
     cellSize: 4,
     /** The share of stretches that wind where the world is plausible. */
@@ -32,9 +32,9 @@ export const windingConfig = {
 export const windingOdds = (
     seed: number,
     { x, z }: ChunkCoordinates,
-    odds: Partial<Record<ArchetypeId, number>>,
+    odds: RoomOdds,
     { strangeness, mood }: { strangeness: number; mood: Mood },
-): Partial<Record<ArchetypeId, number>> => {
+): RoomOdds => {
     const { cell } = voronoiCell(x + 0.5, z + 0.5, windingConfig.cellSize, hash(seed, 'winding'));
     const share = windingConfig.share + windingConfig.fraying * frayingOf(strangeness);
     const stretch = hashUnit(seed, 'winds', cell.x, cell.z) < share ? windingConfig.favour : 1;

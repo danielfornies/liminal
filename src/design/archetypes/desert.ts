@@ -29,7 +29,7 @@ import { addHoodoo, addRowBoat, addSandDrift, addWindKeel } from '../../construc
 import { addLounger } from '../../construction/props/spaProps';
 import { addReeds } from '../../construction/props/woodlandProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, cornersRound, onAxis, polar } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectCorners, subtractRects } from '../../shared/rect';
@@ -49,6 +49,7 @@ import {
     claimAcrossWays,
     footprintOf,
     layTrails,
+    nearMiddle,
     preferredAxis,
     randomTurns,
     twinsIn,
@@ -136,7 +137,7 @@ const drainedPool: Archetype = {
         const [lx, lz] = frame.point(middle + 3, middle + 2.4);
         for (const offset of [-0.25, 0.25]) {
             const [x, z] = frame.axis === 'x' ? [lx + offset, lz] : [lx, lz + offset];
-            const inward = frame.axis === 'x' ? [0, -0.16] : [-0.16, 0];
+            const inward = onAxis(frame.axis, 0, -0.16);
             context.mesh.tube(
                 'chrome',
                 [x + inward[0], -1.2, z + inward[1]],
@@ -211,7 +212,7 @@ const stepwellLip = (context: ChunkContext, rim: Rect, center: Vec2): void => {
         const inward = Math.hypot(center[0] - mx, center[1] - mz);
         const normal: Vec3 = [(center[0] - mx) / inward, 0, (center[1] - mz) / inward];
         for (let step = 0; step < steps; step++) {
-            const at = (t: number): Vec2 => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
+            const at = (t: number): Vec2 => [lerp(x0, x1, t), lerp(z0, z1, t)];
             const [a, b] = [at(step / steps), at((step + 1) / steps)];
             const [ha, hb] = [a, b].map((point) => context.groundHeight(point) + 0.04);
             if (ha <= 0.05 && hb <= 0.05) continue;
@@ -287,12 +288,7 @@ const stepwell: Archetype = {
         if (!random.chance(0.5)) return;
 
         const [alike, height] = [twinsIn(context), random.range(2.4, 3.4)];
-        for (const [dx, dz] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ]) {
+        for (const [dx, dz] of cornersRound) {
             const position: Vec2 = [center[0] + dx * 7.2, center[1] + dz * 7.2];
             const elevation = context.groundHeight(position) - 0.1;
             alike(() => addColumnStump(context, { position, turns: 0, elevation }, { height }));
@@ -310,7 +306,7 @@ const oasis: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { size, random } = context;
-        const centre: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const centre = nearMiddle(context, 1.5);
         const radii: Vec2 = [random.range(2.4, 3.4), random.range(1.8, 2.6)];
         layTrails(context, centre, 0.9);
         addRockPool(context, ragged(context, centre, radii, { turn: random.range(0, Math.PI) }), {
@@ -323,7 +319,7 @@ const oasis: Archetype = {
         for (let palm = 0; palm < palms; palm++) {
             const angle = (palm / palms) * Math.PI * 2 + random.range(-0.3, 0.3);
             const reach = Math.max(...radii) + random.range(1.1, 2.4);
-            const position: Vec2 = [centre[0] + Math.cos(angle) * reach, centre[1] + Math.sin(angle) * reach];
+            const position = polar(centre, angle, reach);
             if (
                 position[0] > 1.5 &&
                 position[1] > 1.5 &&
@@ -340,7 +336,7 @@ const oasis: Archetype = {
         for (let reeds = random.integer(3, 6); reeds > 0; reeds--) {
             const angle = random.range(0, Math.PI * 2);
             const reach = Math.max(...radii) + 0.7;
-            const position: Vec2 = [centre[0] + Math.cos(angle) * reach, centre[1] + Math.sin(angle) * reach];
+            const position = polar(centre, angle, reach);
             if (context.placement.isFree(rectAround(position, 0.4))) addReeds(context, { position, turns: 0 });
         }
         beastAmong(context, 0.12);
@@ -392,8 +388,8 @@ const saltPan: Archetype = {
     label: 'Salt pan',
     weight: 1.4,
     build: (context) => {
-        const { size, random } = context;
-        const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const { random } = context;
+        const centre = nearMiddle(context, 1);
         const outline = ragged(context, centre, [random.range(6.4, 7.2), random.range(6, 7)], {
             turn: random.range(0, Math.PI),
             rough: 0.14,
@@ -412,8 +408,8 @@ const waterTowerYard: Archetype = {
     label: 'Water tower',
     weight: 1.2,
     build: (context) => {
-        const { size, random } = context;
-        const centre: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+        const { random } = context;
+        const centre = nearMiddle(context, 2);
         layTrails(context, centre, 0.9);
         context.flatten(rectAround(centre, 3));
         context.placement.reserve(rectAround(centre, 2.2));
@@ -499,8 +495,8 @@ const plantedCars = (context: ChunkContext): void => {
 
 /** One car the dune has nearly finished with, its roof and a mirror showing. */
 const drownedCar = (context: ChunkContext): void => {
-    const { random, size } = context;
-    const position: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+    const { random } = context;
+    const position = nearMiddle(context, 2);
     if (!context.placement.claim(rectAround(position, 2.4))) return;
 
     addCar(

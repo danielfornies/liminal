@@ -2,7 +2,7 @@ import { Euler, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { lerp3, minus, plus, times, unit } from '../../shared/vectors';
+import { dot, lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { BeastEye } from './beastPieces';
@@ -420,7 +420,7 @@ export const cutApart = (stones: readonly Stone[], { hips, withers, head }: Fram
     const plane = (at: Vec3, facing: Vec3): Plane => {
         const length = Math.hypot(...facing);
         const unit = times(facing, 1 / length);
-        return { facing: unit, reach: unit[0] * at[0] + unit[1] * at[1] + unit[2] * at[2] };
+        return { facing: unit, reach: dot(unit, at) };
     };
     const chest = plane(lerp3(hips, withers, 0.74), [0, 0.25, 1]);
     const waist = plane(lerp3(hips, withers, 0.3), [0, -0.2, 1]);
@@ -438,7 +438,7 @@ export type UnderPaws = readonly [number, number, number, number];
 export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey; ground?: UnderPaws };
 
 /** `frame` as the wolf stands on `ground`: each paw on what lies under it, and its body along the slope from its hind ones to its fore ones. */
-export const standingOn = (frame: Frame, ground: UnderPaws): Frame => {
+const standingOn = (frame: Frame, ground: UnderPaws): Frame => {
     const { hips, withers, head, feet, tail } = frame;
     const [fore, hind] = [0, 2].map((leg) => ({
         height: (ground[leg] + ground[leg + 1]) / 2,

@@ -1,12 +1,14 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDescendingShaft } from '../../construction/elements/descent';
-import { addEdgeGuard, polar } from '../../construction/elements/organic';
+import { addEdgeGuard } from '../../construction/elements/organic';
 import { facing, normalOf } from '../../construction/elements/ramps';
 import { rectKeepout } from '../../construction/elements/rock';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { sideAngle } from '../../construction/elements/windingShaft';
 import { drawBanked } from '../../construction/props/hellProps';
 import type { Quad } from '../../construction/quads';
+import { groundDistance, polar } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -70,8 +72,8 @@ const heightAt = ({ gap, turn, from, to, head, foot }: Circle, angle: number): n
     const whole = Math.PI * 2 - gap * 2;
     if (along < -1e-6 || along > whole + 1e-6) return undefined;
 
-    const share = Math.min(1, Math.max(0, (along - head) / (whole - head - foot)));
-    return from + (to - from) * share;
+    const share = clamp((along - head) / (whole - head - foot), 0, 1);
+    return lerp(from, to, share);
 };
 
 /** The angles a circle is cut at, from one side of the cleft to the other. */
@@ -187,7 +189,7 @@ const crowdBrink = (context: ChunkContext, { path, towards }: Brink, turned: { l
     let ahead = crowd.apart / 2;
     for (let index = 0; index + 1 < path.length; index++) {
         const [a, b] = [path[index], path[index + 1]];
-        const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        const long = groundDistance(a, b);
         const across: Vec2 = [-(b[2] - a[2]) / long, (b[0] - a[0]) / long];
         const faces = across[0] * (towards[0] - a[0]) + across[1] * (towards[1] - a[2]) > 0 ? 1 : -1;
         const [ox, oz] = [across[0] * faces, across[1] * faces];
@@ -195,7 +197,7 @@ const crowdBrink = (context: ChunkContext, { path, towards }: Brink, turned: { l
         addEdgeGuard(context, off(a), off(b), [a[1], b[1]], { style: 'none' });
         for (; ahead < long; ahead += crowd.apart * random.range(0.92, 1.08)) {
             const share = ahead / long;
-            const position: Vec2 = [a[0] + (b[0] - a[0]) * share, a[2] + (b[2] - a[2]) * share];
+            const position: Vec2 = [lerp(a[0], b[0], share), lerp(a[2], b[2], share)];
             const hasTurned = turned.left === 0;
             turned.left--;
             const yaw = Math.atan2(ox, oz) + (hasTurned ? Math.PI : random.range(-0.3, 0.3));
@@ -203,7 +205,7 @@ const crowdBrink = (context: ChunkContext, { path, towards }: Brink, turned: { l
             mesh.withFrame(
                 { position, turns: 0, pose },
                 () => drawBanked(context, 'hellBasalt', hasTurned),
-                a[1] + (b[1] - a[1]) * share,
+                lerp(a[1], b[1], share),
             );
         }
         ahead -= long;

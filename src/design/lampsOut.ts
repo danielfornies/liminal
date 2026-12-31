@@ -1,3 +1,4 @@
+import { directionTo, distanceBetween } from '../shared/geometry';
 import { hash, hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 
@@ -23,8 +24,8 @@ export const lampsOutConfig = {
 /** The world points the lamps stand at, from the way down at `from` to the lock at `to`. */
 export const lampsOut = (seed: number, from: Vec2, to: Vec2): Vec2[] => {
     const { apart, strays, begins, stops } = lampsOutConfig;
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [x, z] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    const long = distanceBetween(from, to);
+    const [x, z] = directionTo(from, to);
     const own = hash(seed, Math.round(from[0]), Math.round(from[1]), 'lamps out');
     return Array.from({ length: Math.max(0, Math.floor((long - begins - stops) / apart) + 1) }, (_, index): Vec2 => {
         const [out, aside] = [begins + index * apart, (hashUnit(own, index) * 2 - 1) * strays];

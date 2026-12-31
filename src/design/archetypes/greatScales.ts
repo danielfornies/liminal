@@ -1,8 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { drawModelHouse, fullHouse } from '../../construction/props/modelHouse';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { preferredAxis } from './recipes';
 
@@ -155,7 +156,7 @@ const greatScales: Archetype = {
         context.addLight([centre[0] + dx * 1.5, beam - 1.4, centre[1] + dz * 1.5], {
             color: 0xffe3a8,
             candela: 60,
-            behavior: { kind: 'steady' },
+            behavior: steadyLight,
         });
         context.addSight(centre, 3, 'wondrous');
     },

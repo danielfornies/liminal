@@ -11,6 +11,7 @@ import {
     type WoundEnd,
 } from '../../design/windingWay';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { gridReader } from '../../shared/arrays';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -94,7 +95,7 @@ export type Stretch = {
 };
 
 /** A run of a leg as it is laid, alike in every room that has a part of it. */
-export const stretchOf = (face: CliffFace, turn: number, leg: number): Stretch => {
+const stretchOf = (face: CliffFace, turn: number, leg: number): Stretch => {
     const { seed, way } = face;
     const roll = (what: string) => hashUnit(seed, what, turn, leg);
     const [start, end] = [turnAlong(way, turn) + way.level, turnAlong(way, turn + 1) - way.level];
@@ -211,13 +212,7 @@ const cliffField = (context: ChunkContext, face: CliffFace, columns: Columns, st
     const wholeFace = faceOf(way);
     const lastOuter = legAcross(way, way.legs - 1)[1];
     return (x, y, z) => {
-        const [u, v] = [clamp(x / cell + 2, 0, count - 1.001), clamp(z / cell + 2, 0, count - 1.001)];
-        const [i, j] = [Math.floor(u), Math.floor(v)];
-        const [s, t] = [u - i, v - j];
-        const at = j * count + i;
-        const [w00, w10, w01, w11] = [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t];
-        const read = (values: Float32Array) =>
-            values[at] * w00 + values[at + 1] * w10 + values[at + count] * w01 + values[at + count + 1] * w11;
+        const read = gridReader(count, x / cell + 2, z / cell + 2);
         const across = read(columns.across);
         if (across < -3) return 3;
 
@@ -266,7 +261,7 @@ const cliffField = (context: ChunkContext, face: CliffFace, columns: Columns, st
             high * (0.65 + 1.3 * buttress + 0.75 * swell + 0.7 * coarse - 0.62 * ledge * bedded - 0.9 * gully) +
             (0.07 + 0.16 * high) * middle +
             splitAt(wx, wy, wz) * (0.12 + 0.55 * high);
-        const furthestOut = Math.min(stands.body + (stands.most - stands.body) * high, 0.5 + Math.max(0, drop) * 0.3);
+        const furthestOut = Math.min(lerp(stands.body, stands.most, high), 0.5 + Math.max(0, drop) * 0.3);
         const reach = clamp(
             relief,
             stands.least,

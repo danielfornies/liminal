@@ -11,7 +11,7 @@ import { addFall } from '../../construction/elements/fallingWater';
 import { addIcicles } from '../../construction/elements/ice';
 import { addBulb, addGlow, glowColorOf } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
-import { addSlab, polar } from '../../construction/elements/organic';
+import { addSlab } from '../../construction/elements/organic';
 import {
     addFissure,
     addRockPool,
@@ -65,12 +65,15 @@ import { addFrozenBlock, frozenThings } from '../../construction/props/winterPro
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rockPictureCells } from '../../materials/wallSheets';
-import { boundsOf, distanceBetween } from '../../shared/geometry';
+import { boundsOf, directionTo, distanceBetween, groundDistance, onAxis, polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectCorners, rectsOverlap } from '../../shared/rect';
+import { dot, minus, plus } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
-import type { ChunkRecord, Side } from '../../types/world';
+import type { ChunkRecord } from '../../types/world';
+import { sideIndex } from '../../types/world';
 import { pieceOf, placePiece } from '../artworks';
 import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
@@ -84,11 +87,13 @@ import { layRound } from './openCabins';
 import {
     type AxisFrame,
     alongHeading,
+    anywhere,
     askew,
     axisFrame,
     axisFrameTowards,
     fixtureState,
     layTrails,
+    nearMiddle,
     pointsOf,
     preferredAxis,
     randomTurns,
@@ -215,10 +220,10 @@ export const chamberWithPassages = (
 
 /** Rock left standing in a chamber as pillars, up to `count`, where the floor round them is free. */
 export const pillars = (context: ChunkContext, count: number): CaveSpace[] => {
-    const { random, size, placement } = context;
+    const { random, placement } = context;
     const standing: CaveSpace[] = [];
     for (let attempt = 0; attempt < count * 4 && standing.length < count; attempt++) {
-        const center: Vec2 = [random.range(5, size - 5), random.range(5, size - 5)];
+        const center = anywhere(context, 5);
         const radius = random.range(0.6, 1.1);
         if (!placement.claim(rectAround(center, radius * 2 + 0.9))) continue;
 
@@ -230,12 +235,7 @@ export const pillars = (context: ChunkContext, count: number): CaveSpace[] => {
 /** Patches of glow moss on the rock, between `heights` up: the only light that grows here. */
 export const mossOn = (context: ChunkContext, cave: Cave, count: number, heights: Vec2): void => {
     for (const { position, normal } of cave.wallSpots(count, heights))
-        addMossPatch(
-            context,
-            [position[0] + normal[0] * 0.03, position[1] + normal[1] * 0.03, position[2] + normal[2] * 0.03],
-            normal,
-            context.random.range(0.5, 1.1),
-        );
+        addMossPatch(context, plus(position, normal, 0.03), normal, context.random.range(0.5, 1.1));
 };
 
 /**
@@ -316,28 +316,22 @@ const dripstone = (
     cave: Cave,
     { floor, roof, columns }: { floor: number; roof: number; columns: number },
 ): void => {
-    const { random, size, placement } = context;
+    const { random, placement } = context;
     for (let column = 0; column < columns; column++) {
-        const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const at = anywhere(context, 2);
         const radius = random.range(0.3, 0.5);
         const top = cave.roofAt(at);
         if (top !== undefined && placement.claim(rectAround(at, radius * 1.8 + 0.4)))
             addDripstoneColumn(context, at, top + 0.3, radius);
     }
     for (let spike = 0; spike < floor; spike++) {
-        const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        const at = anywhere(context, 1.5);
         const radius = random.range(0.12, 0.38);
         if (placement.claim(rectAround(at, radius + 0.35)))
             addStalagmite(context, at, random.range(0.4, 1) + radius * random.range(3, 7), radius);
     }
     for (let spike = 0; spike < roof; spike++)
-        stalactiteAt(
-            context,
-            cave,
-            [random.range(1, size - 1), random.range(1, size - 1)],
-            random.range(0.6, 3.5),
-            random.range(0.1, 0.4),
-        );
+        stalactiteAt(context, cave, anywhere(context, 1), random.range(0.6, 3.5), random.range(0.1, 0.4));
 };
 
 /**
@@ -345,12 +339,9 @@ const dripstone = (
  * lit by. Claim it before the rock is carved, and keep the rock off it with {@link clearings}.
  */
 const nookBy = (context: ChunkContext, hub: Vec2, half: number): Vec2 | undefined => {
-    const { random, size, placement } = context;
+    const { placement } = context;
     const margin = half + 0.9;
-    const tried = Array.from(
-        { length: 60 },
-        (): Vec2 => [random.range(margin, size - margin), random.range(margin, size - margin)],
-    )
+    const tried = Array.from({ length: 60 }, (): Vec2 => anywhere(context, margin))
         .filter((at) => placement.isFree(rectAround(at, half)) && context.clearOfStairs(rectAround(at, half)))
         .sort((a, b) => distanceBetween(a, hub) - distanceBetween(b, hub));
     return tried.find((at) => placement.claim(rectAround(at, half)));
@@ -400,7 +391,7 @@ const lampBeside = (context: ChunkContext, trail: Trail, index: number): void =>
     for (let attempt = 0; attempt < 6; attempt++) {
         const at = Math.min(points.length - 2, Math.max(1, index + random.integer(-2, 2)));
         const [a, b] = [points[at - 1], points[at + 1]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const length = distanceBetween(a, b) || 1;
         const side = random.chance(0.5) ? 1 : -1;
         const spot: Vec2 = [
             points[at][0] - ((b[1] - a[1]) / length) * 1.45 * side,
@@ -454,14 +445,14 @@ const floodHeight = 1.6;
  */
 const floodTarget = (cave: Cave, walls: RockSpot[], head: Vec3, heading: number): Vec3 | undefined => {
     const index = walls.findIndex(({ position, normal }) => {
-        const toward: Vec3 = [head[0] - position[0], head[1] - position[1], head[2] - position[2]];
+        const toward = minus(head, position);
         const range = Math.hypot(...toward);
-        const facing = (normal[0] * toward[0] + normal[1] * toward[1] + normal[2] * toward[2]) / range;
+        const facing = dot(normal, toward) / range;
         return range > 3.5 && range < 11 && facing > 0.25;
     });
     if (index >= 0) return walls.splice(index, 1)[0].position;
 
-    const under: Vec2 = [head[0] + Math.cos(heading) * 2.5, head[2] + Math.sin(heading) * 2.5];
+    const under = polar([head[0], head[2]], heading, 2.5);
     const roof = cave.roofAt(under);
     return roof !== undefined && roof > head[1] + 2.5 ? [under[0], roof - 0.1, under[1]] : undefined;
 };
@@ -481,7 +472,7 @@ const floodsAcross = (context: ChunkContext, cave: Cave, hub: Vec2, count: numbe
         for (let attempt = 0; attempt < 16 && !placed; attempt++) {
             const heading = random.range(0, Math.PI * 2);
             const away = random.range(1, 5);
-            const foot: Vec2 = [hub[0] + Math.cos(heading) * away, hub[1] + Math.sin(heading) * away];
+            const foot = polar(hub, heading, away);
             if (!placement.isFree(rectAround(foot, 0.45)) || !context.isClear(rectAround(foot, 1))) continue;
 
             const target = floodTarget(cave, walls, [foot[0], floodHeight, foot[1]], heading);
@@ -572,12 +563,7 @@ export const longestTrail = (trails: readonly Trail[]): Trail | undefined =>
 /** Moss glowing at the foot of each mouth, where a cave keeps no lamps. */
 export const mossyMouths = (context: ChunkContext, cave: Cave, trails: readonly Trail[]): void =>
     mouthLamps(context, cave, trails, ({ position, normal }) =>
-        addMossPatch(
-            context,
-            [position[0] + normal[0] * 0.03, position[1] + normal[1] * 0.03, position[2] + normal[2] * 0.03],
-            normal,
-            1.1,
-        ),
+        addMossPatch(context, plus(position, normal, 0.03), normal, 1.1),
     );
 
 /**
@@ -634,7 +620,7 @@ const lampString = (context: ChunkContext, cave: Cave, trail: Trail, spacing: nu
         });
     for (let index = 0; index + 1 < hung.length; index++) {
         const [a, b] = [hung[index], hung[index + 1]];
-        if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 2) mesh.tube('cable', a, [b[0], b[1] - 0.04, b[2]], 0.018, 4);
+        if (groundDistance(a, b) < 2) mesh.tube('cable', a, [b[0], b[1] - 0.04, b[2]], 0.018, 4);
     }
     for (let index = 2; index < hung.length - 1; index += spacing) {
         const [x, y, z] = hung[index];
@@ -658,10 +644,10 @@ const caveCrawlway: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const half = random.range(0.85, 1.05);
         const roof = random.range(2.35, 2.75);
-        const hub: Vec2 = [size / 2 + random.range(-3, 3), size / 2 + random.range(-3, 3)];
+        const hub = nearMiddle(context, 3);
         const trails = layTrails(context, hub, half);
         const cave = hollow(context, [
             ...trails.map(({ points }): CaveSpace => ({ kind: 'passage', points, half, roof, core: crawlCore })),
@@ -670,13 +656,7 @@ const caveCrawlway: Archetype = {
         const long = longestTrail(trails);
         if (long) lampString(context, cave, long, random.integer(4, 6));
         for (let spike = random.integer(5, 9); spike > 0; spike--)
-            stalactiteAt(
-                context,
-                cave,
-                [random.range(1, size - 1), random.range(1, size - 1)],
-                random.range(0.2, 0.4),
-                random.range(0.05, 0.12),
-            );
+            stalactiteAt(context, cave, anywhere(context, 1), random.range(0.2, 0.4), random.range(0.05, 0.12));
         mossOn(context, cave, random.integer(3, 5), [0.3, 1.4]);
         lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(4, 8) });
     },
@@ -782,9 +762,6 @@ const sinkhole: Archetype = {
         }),
 };
 
-/** The edge of a rect's outline facing each side, as {@link addSlab} counts its open edges. */
-export const edgeFacing: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
-
 /** What a rockfall's room is dressed with once its stair is built and its rock carved. */
 export type RockfallParts = { cave: Cave; trails: Trail[]; hub: Vec2; climbs: boolean };
 
@@ -802,15 +779,12 @@ export const buildRockfall = (
     const roof = Math.max(random.range(8, 10.5), (target?.level ?? 0) + 4.4);
     context.raiseCeiling(Math.max(roof + 1.2, raisedCeiling(context, 4)));
     const spaces: CaveSpace[] = [];
-    let hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
+    let hub: Vec2 = nearMiddle(context, 2.5);
     let lamp: Vec3 | undefined;
     if (target) {
         const frame = axisFrameTowards(target.side);
         const [width, height] = [random.range(2.6, 3.4), target.level];
-        const middle = Math.min(
-            size - width / 2 - 1.6,
-            Math.max(width / 2 + 1.6, (target.span[0] + target.span[1]) / 2),
-        );
+        const middle = Math.min(size - width / 2 - 1.6, Math.max(width / 2 + 1.6, middleOfSpan(target.span)));
         const across: Vec2 = [
             Math.max(0.4, Math.min(middle - width / 2 - 1.2, target.span[0] - 0.3)),
             Math.min(size - 0.4, Math.max(middle + width / 2 + 1.2, target.span[1] + 0.3)),
@@ -838,7 +812,7 @@ export const buildRockfall = (
             material: dryOf(context),
             sideMaterial: wetOf(context),
             guard: false,
-            openEdges: [edgeFacing[frame.startSide], edgeFacing[frame.endSide]],
+            openEdges: [sideIndex[frame.startSide], sideIndex[frame.endSide]],
         });
         spaces.push(...clearings([rectKeepout(zone, 0.3)], height + 3.2));
         const [lx, lz] = frame.point(size - 2.2, middle);
@@ -873,9 +847,9 @@ const rockfall: Archetype = {
         buildRockfall(context, {
             lamp: 'workLamp',
             furnish: ({ cave, trails, hub, climbs }) => {
-                const { random, size, placement } = context;
+                const { random, placement } = context;
                 for (let boulder = random.integer(3, 6); boulder > 0; boulder--) {
-                    const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+                    const at = anywhere(context, 2);
                     const radius = random.range(0.4, 1.1);
                     if (placement.claim(rectAround(at, radius + 0.4)))
                         addBoulder(context, at, radius, random.pick(stoneOf(context)));
@@ -982,10 +956,10 @@ export const waysToBridge = (
     trails: readonly Trail[],
 ): Rect[] =>
     trails.flatMap(({ points }) => {
-        const path = points.map(([x, z]): Vec2 => (frame.axis === 'x' ? [x, z] : [z, x]));
+        const path = points.map(([x, z]): Vec2 => onAxis(frame.axis, x, z));
         const near = path[0][1] < across + width / 2;
         const back = (at: number) => (near ? across - at : at - across - width);
-        const reached = path.find(([, at]) => back(at) < (bankWay[0] + bankWay[1]) / 2);
+        const reached = path.find(([, at]) => back(at) < middleOfSpan(bankWay));
         if (!reached || back(path[0][1]) < bankWay[0]) return [];
 
         const edge = near ? across : across + width;
@@ -1032,7 +1006,7 @@ const chasm: Archetype = {
             {
                 kind: 'chamber',
                 center: frame.point(size / 2, across + width / 2),
-                radii: frame.axis === 'x' ? [long, wide] : [wide, long],
+                radii: onAxis(frame.axis, long, wide),
                 turn: 0,
                 roof,
             },
@@ -1076,7 +1050,7 @@ const fernsAround = (context: ChunkContext, center: Vec2, [inner, outer]: Vec2, 
     for (let fern = 0; fern < count; fern++) {
         const angle = random.range(0, Math.PI * 2);
         const reach = random.range(inner, outer);
-        const at: Vec2 = [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
+        const at = polar(center, angle, reach);
         if (
             at[0] > 1 &&
             at[0] < context.size - 1 &&
@@ -1167,7 +1141,7 @@ const fallenRoof: Archetype = {
             const angle = random.range(0, Math.PI * 2);
             const reach = Math.sqrt(random.range(0, 1)) * heap * 0.8;
             const radius = random.range(0.45, 0.95) * (1.25 - reach / (heap * 1.1));
-            const at: Vec2 = [landing[0] + Math.cos(angle) * reach, landing[1] + Math.sin(angle) * reach];
+            const at = polar(landing, angle, reach);
             addRockBlob(
                 context,
                 [at[0], radius * 0.45 + (1 - reach / heap) * 0.5, at[1]],
@@ -1242,8 +1216,7 @@ const crystalGrotto: Archetype = {
 /** Which way a path runs at its point `index`, as a unit vector. */
 export const headingAt = (points: readonly Vec2[], index: number): Vec2 => {
     const [a, b] = [points[Math.max(0, index - 1)], points[Math.min(points.length - 1, index + 1)]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    return directionTo(a, b);
 };
 
 /**
@@ -1259,12 +1232,8 @@ const mineStations = (context: ChunkContext, hub: Vec2, trails: readonly Trail[]
     };
     const alone = (point: Vec2): boolean =>
         Math.min(point[0], point[1], size - point[0], size - point[1]) > 3.4 &&
-        Math.hypot(point[0] - hub[0], point[1] - hub[1]) > 4.5 &&
-        trails.every(
-            (trail) =>
-                trail === long ||
-                trail.points.every((other) => Math.hypot(point[0] - other[0], point[1] - other[1]) > 3.4),
-        );
+        distanceBetween(hub, point) > 4.5 &&
+        trails.every((trail) => trail === long || trail.points.every((other) => distanceBetween(other, point) > 3.4));
     return (index: number): boolean => straight(index) && alone(points[index]);
 };
 
@@ -1281,7 +1250,7 @@ const mineGallery: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const half = random.range(1.25, 1.5);
         const hub = hubOf(context, 3);
         const trails = layTrails(context, hub, half);
@@ -1354,13 +1323,7 @@ const mineGallery: Archetype = {
         }
         lampString(context, cave, long, random.integer(4, 6));
         for (let spike = random.integer(3, 6); spike > 0; spike--)
-            stalactiteAt(
-                context,
-                cave,
-                [random.range(1, size - 1), random.range(1, size - 1)],
-                random.range(0.2, 0.4),
-                random.range(0.05, 0.12),
-            );
+            stalactiteAt(context, cave, anywhere(context, 1), random.range(0.2, 0.4), random.range(0.05, 0.12));
         mossOn(context, cave, random.integer(1, 3), [0.3, 1.2]);
         lightTheWay(context, cave, { trails, hub, floods: 1, stones: random.integer(8, 12) });
     },
@@ -1377,10 +1340,10 @@ const lakeShore: Archetype = {
     takesStairs: false,
     weight: 1.6,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         const roof = random.range(5.5, 7.5);
         context.raiseCeiling(roof + 1.2);
-        const center: Vec2 = [size / 2 + random.range(-0.8, 0.8), size / 2 + random.range(-0.8, 0.8)];
+        const center = nearMiddle(context, 0.8);
         const radii: Vec2 = [random.range(3.4, 4.1), random.range(2.3, 2.9)];
         const turn = random.range(0, Math.PI);
         const outline = ragged(context, center, radii, { turn });
@@ -1436,18 +1399,12 @@ const lakeShore: Archetype = {
             ...clearings([rectKeepout(water, 1.4)], 3.4),
         ]);
         for (let straws = random.integer(2, 4); straws > 0; straws--) {
-            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+            const at = anywhere(context, 2);
             const top = cave.roofAt(at);
             if (top !== undefined) addSodaStraws(context, at, top + 0.1, random.integer(6, 12));
         }
         for (let spike = random.integer(6, 10); spike > 0; spike--)
-            stalactiteAt(
-                context,
-                cave,
-                [random.range(1, size - 1), random.range(1, size - 1)],
-                random.range(1, 3),
-                random.range(0.12, 0.35),
-            );
+            stalactiteAt(context, cave, anywhere(context, 1), random.range(1, 3), random.range(0.12, 0.35));
         mossyMouths(context, cave, trails);
         scree(context, cave, random.integer(4, 8));
     },
@@ -1462,7 +1419,7 @@ const batDome: Archetype = {
     label: 'Bat roost',
     weight: 1.2,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, placement } = context;
         const roof = random.range(10, 13);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
@@ -1473,7 +1430,7 @@ const batDome: Archetype = {
         context.addDaylight(rectAround(landing, 1.2), 4);
         const cave = hollow(context, [...chamberWithPassages(context, { hub, trails, roof, inset: 2 }), space]);
         for (let attempt = 0, roosts = 0, wanted = random.integer(4, 7); attempt < 40 && roosts < wanted; attempt++) {
-            const at: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
+            const at = anywhere(context, 2.5);
             const top = cave.roofAt(at);
             if (top === undefined || top < 6 || !placement.claim(rectAround(at, 1.1))) continue;
 
@@ -1484,7 +1441,7 @@ const batDome: Archetype = {
             roosts++;
         }
         for (let patch = random.integer(2, 4); patch > 0; patch--) {
-            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+            const at = anywhere(context, 2);
             const top = cave.roofAt(at);
             if (top !== undefined) addBatRoost(context, [at[0], top - 0.15, at[1]], random.integer(12, 24));
         }
@@ -1543,7 +1500,7 @@ const flowstoneTerraces: Archetype = {
             columns: random.integer(0, 2),
         });
         for (let straws = random.integer(1, 3); straws > 0; straws--) {
-            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+            const at = anywhere(context, 2);
             const top = cave.roofAt(at);
             if (top !== undefined) addSodaStraws(context, at, top + 0.1, random.integer(6, 12));
         }
@@ -1602,8 +1559,8 @@ const piercedRoof: Archetype = {
         for (const landing of landings) fernsAround(context, landing, [0.4, 2], random.integer(4, 7));
         dripstone(context, cave, { floor: random.integer(2, 5), roof: 0, columns: 0 });
         for (let spike = random.integer(5, 9); spike > 0; spike--) {
-            const at: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
-            if (landings.some((landing) => Math.hypot(at[0] - landing[0], at[1] - landing[1]) < 2)) continue;
+            const at = anywhere(context, 1);
+            if (landings.some((landing) => distanceBetween(landing, at) < 2)) continue;
 
             stalactiteAt(context, cave, at, random.range(0.8, 3), random.range(0.1, 0.4));
         }
@@ -1621,7 +1578,7 @@ const iceCave: Archetype = {
     label: 'Ice cave',
     weight: 1.1,
     build: (context) => {
-        const { random, size, placement, mesh } = context;
+        const { random, placement, mesh } = context;
         const roof = random.range(4.8, 8);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
@@ -1639,7 +1596,7 @@ const iceCave: Archetype = {
         });
         mesh.polygon('blackIce', lake, 0.012, 'up');
         for (let row = random.integer(16, 26); row > 0; row--) {
-            const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+            const at = anywhere(context, 1.5);
             const top = cave.roofAt(at);
             if (top === undefined || top < 2.6) continue;
 
@@ -1670,7 +1627,7 @@ const iceCave: Archetype = {
                 });
         if (random.chance(0.45))
             for (let attempt = 0; attempt < 12; attempt++) {
-                const at: Vec2 = [random.range(4, size - 4), random.range(4, size - 4)];
+                const at = anywhere(context, 4);
                 if ((cave.roofAt(at) ?? 0) < 3.2 || !placement.claim(rectAround(at, 1.2))) continue;
 
                 addFrozenBlock(context, { position: at, turns: randomTurns(random) }, random.pick(frozenThings));

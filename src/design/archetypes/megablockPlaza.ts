@@ -11,9 +11,12 @@ import {
     faceQuad,
     holoColors,
 } from '../../construction/props/sprawlProps';
-import { rectAround, rectCenter, rectOf } from '../../shared/rect';
+import { headingTo } from '../../shared/geometry';
+import { rectAround, rectBetween, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { type ChunkCoordinates, type Side, sides } from '../../types/world';
+import { neighborOf } from '../../world/chunkKeys';
 import { plazaAt } from '../blockPlan';
 import type { Archetype } from './archetype';
 import {
@@ -35,7 +38,7 @@ import {
     wetStreet,
 } from './megablockKit';
 import { railing } from './megastructureParts';
-import { randomTurns, turnsToward } from './recipes';
+import { anywhere, randomTurns, turnsToward } from './recipes';
 
 /** The tower over a plaza: how high it hangs, how high it goes, and how wide the well up its middle is. */
 const tower = { foot: 21, top: 62, wellReach: 5.5, rim: 3 } as const;
@@ -65,7 +68,7 @@ export const quarterAt = (size: number, [qx, qz]: Vec2): Quarter => {
         point,
         rect: ([u0, u1], [v0, v1]) => {
             const [a, b] = [point(u0, v0), point(u1, v1)];
-            return rectOf(a[0], a[1], b[0], b[1]);
+            return rectBetween(a, b);
         },
         inward: [qx ? 'w' : 'e', qz ? 'n' : 's'],
         outward: [qx ? 'e' : 'w', qz ? 's' : 'n'],
@@ -83,9 +86,8 @@ export const quarterOf = ({ size, info }: ChunkContext): Quarter =>
 export const runsOn = (context: ChunkContext, side: Side): boolean => {
     const { worldSeed, coordinates, edges, record } = context.info;
     const { shape, neighbor, level } = edges[side];
-    const [dx, dz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[side];
     const own = plazaAt(worldSeed, coordinates);
-    const next = plazaAt(worldSeed, { x: coordinates.x + dx, z: coordinates.z + dz });
+    const next = plazaAt(worldSeed, neighborOf(coordinates, side));
     return (
         shape.kind === 'open' &&
         Math.abs(level) < 0.05 &&
@@ -134,7 +136,7 @@ const hangTower = (context: ChunkContext, { rect, outward }: Quarter): Elevation
     for (const panel of [ux, vz]) {
         mesh.box('blockPanel', [panel.x0, foot - random.range(1, 2.6), panel.z0], [panel.x1, foot, panel.z1], ['top']);
         const [x, z] = rectCenter(panel);
-        context.addLight([x, 13, z], { color: 0xbfe6ff, candela: 60, behavior: { kind: 'steady' } });
+        context.addLight([x, 13, z], { color: 0xbfe6ff, candela: 60, behavior: steadyLight });
     }
 
     return shown;
@@ -186,7 +188,7 @@ const hangWalkway = (context: ChunkContext, quarter: Quarter): void => {
     const [start, end] = [point(outer[1] + 0.8, head + flightLength(deckHeight)), point(outer[1] + 0.8, head)];
     addFlight(context, {
         start,
-        heading: Math.atan2(end[1] - start[1], end[0] - start[0]),
+        heading: headingTo(start, end),
         width: 1.4,
         from: 0,
         to: deckHeight,
@@ -218,7 +220,7 @@ const layDais = (context: ChunkContext, { point }: Quarter): void => {
         const top = (step + 1) * 0.16;
         mesh.prism('blockPaving', outline, [0, top], { sides: 'blockConcrete', hidden: ['bottom'] });
         context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
-        addGlow(context, step === 1 ? 'neonPink' : 'neonCyan', { behavior: { kind: 'steady' } }, (slot) => {
+        addGlow(context, step === 1 ? 'neonPink' : 'neonCyan', { behavior: steadyLight }, (slot) => {
             for (let index = 0; index + 1 < arc.length; index++) {
                 const [a, b] = [arc[index], arc[index + 1]];
                 mesh.tube(slot, [a[0], top - 0.05, a[1]], [b[0], top - 0.05, b[1]], 0.03, 4);
@@ -227,7 +229,7 @@ const layDais = (context: ChunkContext, { point }: Quarter): void => {
     });
     const far = point(size, size);
     const near = point(size - 4.8, size - 4.8);
-    context.placement.reserve(rectOf(near[0], near[1], far[0], far[1]));
+    context.placement.reserve(rectBetween(near, far));
 };
 
 /** The hologram over the middle of the plaza: hoops of light one over another, each burning in its turn. */
@@ -241,7 +243,7 @@ const raiseHologram = (context: ChunkContext, { point }: Quarter): void => {
         const [height, radius] = [3.6 + share * 11, 0.7 + Math.sin(share * Math.PI) * 1.9];
         const behavior = { kind: 'pulse', periodSeconds: 5, minimum: 0.12 } as const;
         const lean = (hoop % 2 ? 0.16 : -0.16) * radius;
-        addGlow(context, colors[hoop % 3], { behavior: hoop % 3 ? behavior : { kind: 'steady' } }, (slot) => {
+        addGlow(context, colors[hoop % 3], { behavior: hoop % 3 ? behavior : steadyLight }, (slot) => {
             const at = (index: number): Vec3 => {
                 const angle = (index / 20) * Math.PI * 2;
                 return [x + Math.cos(angle) * radius, height + Math.sin(angle) * lean, z + Math.sin(angle) * radius];
@@ -255,7 +257,7 @@ const raiseHologram = (context: ChunkContext, { point }: Quarter): void => {
     context.addLight([...point(size - 0.5, size - 0.5)].toSpliced(1, 0, 5) as Vec3, {
         color: 0x4fd8ff,
         candela: 70,
-        behavior: { kind: 'steady' },
+        behavior: steadyLight,
     });
 };
 
@@ -264,7 +266,7 @@ const furnish = (context: ChunkContext, { point }: Quarter): void => {
     const { random, size } = context;
     const spot = (half: number): Vec2 | undefined => {
         for (let attempt = 0; attempt < 12; attempt++) {
-            const at: Vec2 = [random.range(1.6, size - 1.6), random.range(1.6, size - 1.6)];
+            const at = anywhere(context, 1.6);
             if (context.placement.claim(rectAround(at, half))) return at;
         }
         return undefined;

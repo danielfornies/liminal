@@ -4,8 +4,9 @@ import { addFalseDoor } from '../../construction/elements/doors';
 import { addPathWall, offsetPath } from '../../construction/elements/organic';
 import { addFlushLight } from '../../construction/props/grandProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
+import { directionTo, distanceBetween } from '../../shared/geometry';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
-import { oppositeSide, type Side } from '../../types/world';
+import { oppositeSide, type Side, turnsFromWall } from '../../types/world';
 import { hallwayConfig } from '../hallways';
 import type { Archetype } from './archetype';
 import { houseHall } from './house';
@@ -20,8 +21,6 @@ const wallThickness = 0.14;
 const half = hallwayConfig.width / 2;
 /** The runner's half width, and how far short of a door it stops. */
 const runner = { half: 0.45, short: 0.6 };
-/** Quarter turns that face something out from a wall on each side. */
-const facingFrom = { n: 0, w: 1, s: 2, e: 3 } as const satisfies Record<Side, QuarterTurns>;
 
 /**
  * What a room of the hallway has on its walls, by how far it lies from home: a door or two that never open and
@@ -72,8 +71,8 @@ const stretchesOf = (line: readonly Vec2[]): Stretch[] =>
 
 /** How long a stretch is, and the point `along` it from its start. */
 const measure = ({ from, to }: Stretch): { length: number; at: (along: number) => Vec2 } => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [dx, dz] = directionTo(from, to);
     return { length, at: (along) => [from[0] + dx * along, from[1] + dz * along] };
 };
 
@@ -122,7 +121,7 @@ const hangHousePainting = (context: ChunkContext, side: Side, [x, z]: Vec2): voi
     const out = side === 'n' || side === 'w' ? -half : half;
     const position: Vec2 = isAcross(side) ? [x + out, z] : [x, z + out];
     const { subject, width, bottom } = houseHall.painting;
-    context.withFrame({ position, turns: facingFrom[side] }, () =>
+    context.withFrame({ position, turns: turnsFromWall[side] }, () =>
         drawPainting(context.mesh, subject, width, bottom, 'woodPanel', 0),
     );
 };
@@ -216,7 +215,7 @@ export const layHallwayToExit = (
     ];
     raiseWalls(context, [from, [center[0] + through[0] * 1.2, center[1] + through[1] * 1.2]]);
     fitOut(context, [from, center], hallway.step, false);
-    return { center, turns: facingFrom[oppositeSide[mouth.side]], through };
+    return { center, turns: turnsFromWall[oppositeSide[mouth.side]], through };
 };
 
 /**
@@ -238,7 +237,7 @@ const homeHallway: Archetype = {
 
         // The one that recalls the house's hall is laid from its door at home, whichever side that is on.
         const recalled = hallway.leads === 'out' && hallway.step === 0;
-        const isFirst = ({ side }: Mouth) => (recalled ? context.info.edges[side].shape.kind === 'door' : side === 's');
+        const isFirst = ({ side }: Mouth) => (recalled ? context.edgeKind(side) === 'door' : side === 's');
         const [from, to] = [...hallway.mouths].sort((a, b) => Number(isFirst(b)) - Number(isFirst(a)));
         if (!from || !to) return;
 

@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { edgeAxis, openSpanOf, otherAxis } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import {
     type Burrow,
@@ -20,9 +20,10 @@ import { addSmallThing } from '../../construction/props/smallThings';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround, rectCenter } from '../../shared/rect';
+import { middleOfSpan } from '../../shared/math';
+import { rectAround, rectCenter, rectSpan } from '../../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type LightBehavior, steadyLight } from '../../types/lights';
+import { fireLight, flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { anyWay, fixtureState, randomTurns } from './recipes';
@@ -54,13 +55,10 @@ type BurrowLayout = { burrow: Burrow; chamber: Rect; approaches: Approach[]; sha
 
 const inward: Record<Side, 1 | -1> = { n: 1, s: -1, w: 1, e: -1 };
 
-/** Runs along a side: x on the north and south, z on the west and east. */
-const alongAxis = (side: Side): Axis => (side === 'n' || side === 's' ? 'x' : 'z');
-
 /** A rectangle from ranges along a side and in from it. */
 const sideRect = (side: Side, along: Vec2, depth: Vec2, size: number): Rect => {
     const [d0, d1] = side === 'n' || side === 'w' ? depth : [size - depth[1], size - depth[0]];
-    return alongAxis(side) === 'x'
+    return edgeAxis(side) === 'x'
         ? { x0: along[0], x1: along[1], z0: d0, z1: d1 }
         : { x0: d0, x1: d1, z0: along[0], z1: along[1] };
 };
@@ -95,9 +93,9 @@ const approachFrom = (
     hallDepth: number,
 ): Approach => {
     const { random, size } = context;
-    const axis = alongAxis(side);
-    const [lo, hi] = axis === 'x' ? [chamber.x0, chamber.x1] : [chamber.z0, chamber.z1];
-    const opening = (span[0] + span[1]) / 2;
+    const axis = edgeAxis(side);
+    const [lo, hi] = rectSpan(chamber, axis);
+    const opening = middleOfSpan(span);
     const middle = snapToBurrow(
         Math.min(hi - width / 2 - 0.2, Math.max(lo + width / 2 + 0.2, opening + random.range(-1.5, 1.5))),
     );
@@ -204,13 +202,13 @@ const neglected = { flickering: 0.3, dead: 0.45 };
 /** Points along the middle of `passage`, `spacing` apart, and the wall each is fixed to. */
 const alongPassage = (approach: Approach, spacing: number, offset: number): { at: Vec2; wall: Vec2 }[] => {
     const { passage, axis } = approach;
-    const [start, end] = axis === 'x' ? [passage.x0, passage.x1] : [passage.z0, passage.z1];
+    const [start, end] = rectSpan(passage, axis);
     const length = end - start;
     const count = Math.floor(length / spacing);
     const points: { at: Vec2; wall: Vec2 }[] = [];
     for (let index = 0; index < count; index++) {
         const along = start + (index + 0.5) * (length / count);
-        const [left, right] = axis === 'x' ? [passage.z0, passage.z1] : [passage.x0, passage.x1];
+        const [left, right] = rectSpan(passage, otherAxis(axis));
         const wall = index % 2 === 0 ? left + offset : right - offset;
         const middle = (left + right) / 2;
         points.push(
@@ -284,8 +282,6 @@ const lampsUnderWater = (context: ChunkContext, layout: BurrowLayout, behavior: 
     }
 };
 
-const flicker = { kind: 'flicker' } as const satisfies LightBehavior;
-
 /** Builds the burrow in `finish` and `style`, then hands what was hollowed to `furnish`. */
 const burrowRoom =
     (
@@ -336,7 +332,7 @@ const floodedCulverts: Archetype = {
         }),
         (context) => zoneFinish(context, { passage: 'poolTile', roof: 'poolTile', basin: 'poolTile' }),
         (context, layout) => {
-            lampsUnderWater(context, layout, context.random.chance(0.4) ? flicker : steadyLight, 2.2);
+            lampsUnderWater(context, layout, context.random.chance(0.4) ? flickeringLight : steadyLight, 2.2);
             hallBulb(context, layout, layout.chamber, { flickering: 0.35, dead: 0.5 });
         },
     ),
@@ -368,7 +364,7 @@ const drownedPassage: Archetype = {
                 water: 'darkWater',
             }),
         (context, layout) => {
-            lampsUnderWater(context, layout, flicker, 1.4);
+            lampsUnderWater(context, layout, flickeringLight, 1.4);
         },
     ),
 };
@@ -377,8 +373,8 @@ const drownedPassage: Archetype = {
 const soffitPipes = (context: ChunkContext, layout: BurrowLayout, material: MaterialKey): void => {
     const { random } = context;
     for (const { passage, axis } of layout.approaches) {
-        const [start, end] = axis === 'x' ? [passage.x0, passage.x1] : [passage.z0, passage.z1];
-        const [left, right] = axis === 'x' ? [passage.z0, passage.z1] : [passage.x0, passage.x1];
+        const [start, end] = rectSpan(passage, axis);
+        const [left, right] = rectSpan(passage, otherAxis(axis));
         for (const offset of random.chance(0.5) ? [0.16] : [0.14, 0.32]) {
             const across = random.chance(0.5) ? left + offset : right - offset;
             const y = layout.shape.spring - 0.1;
@@ -714,11 +710,11 @@ const scorchedSqueeze: Archetype = {
                 [chamber.x0 + 0.15, 0, chamber.z0 + 0.05],
                 [chamber.x1 - 0.15, 0.05, chamber.z0 + 0.14],
             );
-            context.addLight([x, 0.25, chamber.z0 + 0.6], { color: 0xff4a14, candela: 11, behavior: { kind: 'fire' } });
+            context.addLight([x, 0.25, chamber.z0 + 0.6], { color: 0xff4a14, candela: 11, behavior: fireLight });
             dressChamber(context, layout, { kinds: { dropped: 3, empty: 3 } });
             hallBulb(context, layout, layout.chamber, { flickering: 0.5, dead: 0.3 }, 'fireGlow');
             if (context.random.chance(0.5))
-                context.addLight([x, 0.3, z + 0.5], { color: 0xff4a14, candela: 6, behavior: { kind: 'fire' } });
+                context.addLight([x, 0.3, z + 0.5], { color: 0xff4a14, candela: 6, behavior: fireLight });
         },
     ),
 };
@@ -806,7 +802,7 @@ const drainRuns: Archetype = {
         (context) => zoneFinish(context, { passage: 'concrete', roof: 'concrete', basin: 'serviceFloor' }),
         (context, layout) => {
             soffitPipes(context, layout, 'metalPaint');
-            lampsUnderWater(context, layout, flicker, 1.2);
+            lampsUnderWater(context, layout, flickeringLight, 1.2);
             wallBulbs(context, layout, 4, 4);
         },
     ),
@@ -904,8 +900,8 @@ const lightThroughFloor = (context: ChunkContext, layout: BurrowLayout): void =>
 const lampsInTheWalls = (context: ChunkContext, layout: BurrowLayout): void => {
     const { mesh, random } = context;
     for (const { passage, axis } of layout.approaches) {
-        const [start, end] = axis === 'x' ? [passage.x0, passage.x1] : [passage.z0, passage.z1];
-        const [left, right] = axis === 'x' ? [passage.z0, passage.z1] : [passage.x0, passage.x1];
+        const [start, end] = rectSpan(passage, axis);
+        const [left, right] = rectSpan(passage, otherAxis(axis));
         for (const [wall, out] of [
             [left, 1],
             [right, -1],

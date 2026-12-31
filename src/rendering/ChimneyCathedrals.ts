@@ -9,6 +9,7 @@ import { materialCatalog } from '../materials/materialCatalog';
 import { createFireMaterial, createHighSmokeMaterial } from '../materials/plumeMaterial';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { createStandInMaterial, type SkylineLook } from '../materials/standInMaterial';
+import { groundDistance } from '../shared/geometry';
 import { lightLevel } from '../shared/lightBehavior';
 import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -263,7 +264,7 @@ const partMatrices = {
     ranks: ({ ranks }) => ranks.map((rank) => placeRank(new Matrix4(), rank, rank.foot)),
     pipes: ({ pipes }) =>
         pipes.map(({ from, to }) => {
-            const run = Math.hypot(to[0] - from[0], to[2] - from[2]);
+            const run = groundDistance(from, to);
             return new Matrix4()
                 .makeRotationY(Math.atan2(to[0] - from[0], to[2] - from[2]))
                 .multiply(new Matrix4().makeScale(cathedralsConfig.thick.pipe, to[1] - from[1], run))

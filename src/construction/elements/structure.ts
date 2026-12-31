@@ -1,5 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { compass } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -184,12 +186,7 @@ const addPylon = (context: ChunkContext, { center, radius, material, top }: Shaf
     });
     // A seam of light up the middle of each face, from above head height to the haunch.
     const seam = 0.035;
-    for (const [dx, dz] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-    ]) {
+    for (const [dx, dz] of compass) {
         const [fx, fz] = [x + dx * (radius + 0.005), z + dz * (radius + 0.005)];
         const [ax, az] = [Math.abs(dz) * seam, Math.abs(dx) * seam];
         mesh.box(
@@ -269,7 +266,7 @@ export const addSkylight = (context: ChunkContext, rect: Rect, options: Skylight
     ];
     for (const [corners, normal] of shaftWalls) mesh.quad('plaster', corners, normal);
     if (!options.open) mesh.level('sky', rect, top, 'down');
-    const barHeight = bottom + (top - bottom) * 0.55;
+    const barHeight = lerp(bottom, top, 0.55);
     const columns = Math.max(1, Math.round((x1 - x0) / spacing));
     const rows = Math.max(1, Math.round((z1 - z0) / spacing));
     for (let i = 1; i < columns; i++) {

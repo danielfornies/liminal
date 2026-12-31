@@ -1,5 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
-import { distanceBetween } from '../shared/geometry';
+import { groundDistance, polar, polarOffset } from '../shared/geometry';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { hasRoomRound, roughGround } from './footholds';
 import { longestStep, type WorldPhysics } from './WorldPhysics';
@@ -32,8 +32,6 @@ const storeys = [0, 1.5, 3, 4.5, -1.5, -4.5];
 const keyOf = ([x, y, z]: Vec3): string =>
     `${Math.floor(x / cells[0])},${Math.round(y / cells[1])},${Math.floor(z / cells[0])}`;
 
-const across = (a: Vec3, b: Vec3): number => distanceBetween([a[0], a[2]], [b[0], b[2]]);
-
 /** A walk, crouched and stepping off edges, to everywhere a body can get to from `from`, a few steps at a time. */
 class Search {
     private readonly seen = new Map<string, Vec3>();
@@ -50,7 +48,8 @@ class Search {
     /** Whether the walk came by `place`, or so near that a body there stands with the rest. */
     cameBy(place: Vec3): boolean {
         return [...this.seen.values()].some(
-            (each) => across(each, place) < bodyRadius && Math.abs(each[1] - place[1]) < worldConfig.maximumStep,
+            (each) =>
+                groundDistance(each, place) < bodyRadius && Math.abs(each[1] - place[1]) < worldConfig.maximumStep,
         );
     }
 
@@ -60,11 +59,11 @@ class Search {
         do {
             const next = this.takeFurthest();
             if (!next) return 'held';
-            if (across(next, this.from) > heldConfig.beyond) return 'free';
+            if (groundDistance(next, this.from) > heldConfig.beyond) return 'free';
 
             for (let index = 0; index < 8; index++) {
                 const angle = (index / 8) * Math.PI * 2;
-                const place = this.stepTo(next, [Math.cos(angle) * stride, Math.sin(angle) * stride]);
+                const place = this.stepTo(next, polarOffset(angle, stride));
                 // A body climbs out of water by itself, and a slide carries it on.
                 if (place === 'carried') return 'free';
                 const key = keyOf(place);
@@ -80,7 +79,8 @@ class Search {
     private takeFurthest(): Vec3 | undefined {
         let furthest = 0;
         for (let index = 1; index < this.open.length; index++)
-            if (across(this.open[index], this.from) > across(this.open[furthest], this.from)) furthest = index;
+            if (groundDistance(this.open[index], this.from) > groundDistance(this.open[furthest], this.from))
+                furthest = index;
         return this.open.splice(furthest, 1)[0];
     }
 
@@ -118,7 +118,7 @@ export class HeldFast {
 
     /** Where to set down a body with its feet at `feet` that no way leads out for, once that is known. */
     update(deltaSeconds: number, feet: Vec3, isPushing: boolean): Vec3 | undefined {
-        if (!this.began || across(feet, this.began) > heldConfig.within) this.setOutFrom(feet);
+        if (!this.began || groundDistance(feet, this.began) > heldConfig.within) this.setOutFrom(feet);
         if (isPushing) {
             this.pushing += deltaSeconds;
             this.walking += deltaSeconds;
@@ -142,7 +142,7 @@ export class HeldFast {
         this.pushing = 0;
         this.wait = heldConfig.seconds;
         // Going round and round in one place crowds out nowhere else.
-        const elsewhere = this.passed.filter((place) => across(place, feet) > heldConfig.within);
+        const elsewhere = this.passed.filter((place) => groundDistance(place, feet) > heldConfig.within);
         this.passed = [...elsewhere, [...feet] satisfies Vec3].slice(-heldConfig.kept);
     }
 
@@ -169,7 +169,7 @@ export class HeldFast {
         return Array.from({ length: 16 }, (_, ring) => 0.5 + ring * 0.5).flatMap((radius) =>
             storeys.flatMap((height) =>
                 Array.from({ length: 12 }, (_, index) => (index / 12) * Math.PI * 2).flatMap((angle): Vec3[] => {
-                    const point: Vec2 = [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
+                    const point = polar([x, z], angle, radius);
                     const floor = this.ground.floorAt(point, y + height);
                     const place: Vec3 = [point[0], floor.height, point[1]];
                     return hasRoomRound(this.ground, place, worldConfig.bodyHeight, roughGround) ? [place] : [];

@@ -3,22 +3,18 @@
  * painted boards, the striped flanks of big tops, the timber trestle of a scenic railway, a ghost train's
  * black front and painted scenery; and over an opening, the way into whatever stands beyond.
  */
+
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp, middleOfSpan } from '../../shared/math';
 import { hash } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
-import {
-    addGlyphRow,
-    bulbFringe,
-    type FairLights,
-    type FairStripe,
-    fairStripes,
-    rustStripes,
-} from '../props/fairProps';
+import { addGlyphRow, bulbFringe, type FairLights, fairStripes, rustStripes } from '../props/fairProps';
 import { drawIvy } from './facadeIvy';
 import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
+import type { Canvas } from './fairStructures';
 
 /** How a fair's sides are kept: lit at night, rusted in the overgrown park. */
-const keeping = ({ context }: FacadeSite): { lights: FairLights; stripes: readonly FairStripe[]; rusted: boolean } => {
+const keeping = ({ context }: FacadeSite): { lights: FairLights; stripes: readonly Canvas[]; rusted: boolean } => {
     const { zone } = context.info.record;
     const rusted = zone === 'ghostPark';
     // One beat for every lamp along the sides, so they all cost one draw.
@@ -26,7 +22,7 @@ const keeping = ({ context }: FacadeSite): { lights: FairLights; stripes: readon
 };
 
 /** The pair of paints every bay of a chunk's sides shares. */
-const paintsOf = (site: FacadeSite): FairStripe => {
+const paintsOf = (site: FacadeSite): Canvas => {
     const { worldSeed, coordinates } = site.context.info;
     const { stripes } = keeping(site);
     return stripes[hash(worldSeed, coordinates.x, coordinates.z, 'fair sides') % stripes.length];
@@ -220,14 +216,7 @@ const scenery = (site: FacadeSite, { span, base, street }: Bay): number => {
     const sky: MaterialKey = rusted ? 'metalRust' : random.pick(['fairBlue', 'fairPlum', 'fairTeal'] as const);
     site.slab(sky, { span, heights: [base - 0.3, top] }, [0, 0.06]);
     const sun: MaterialKey = random.chance(0.5) ? 'fairYellow' : 'fairCream';
-    mesh.ellipsoid(
-        sun,
-        [from + (to - from) * random.range(0.2, 0.8), top - 1, 0.07],
-        [0.55, 0.55, 0.03],
-        [0, 1, 0],
-        0,
-        12,
-    );
+    mesh.ellipsoid(sun, [lerp(from, to, random.range(0.2, 0.8)), top - 1, 0.07], [0.55, 0.55, 0.03], [0, 1, 0], 0, 12);
     for (const [paint, lift, depth] of [
         ['fairTeal', 2.6, 0.1],
         ['fairGreen', 1.6, 0.13],
@@ -250,7 +239,7 @@ const gatePylons = (
     site: FacadeSite,
     [from, to]: Vec2,
     [left, right]: Vec2,
-    { street, head, paints }: { street: number; head: number; paints: FairStripe },
+    { street, head, paints }: { street: number; head: number; paints: Canvas },
 ): void => {
     const { mesh } = site;
     const [paint, trim] = paints;
@@ -321,7 +310,7 @@ const gateway = (site: FacadeSite, { span, base, street, passage }: Bay): number
     const board: Vec2 = [head + 0.72, head + 1.5];
     mesh.box('fairSoot', [left, board[0], 0.05], [right, board[1], 0.18]);
     const { lights } = keeping(site);
-    addGlyphRow(site.context, [middle, (board[0] + board[1]) / 2, 0.21], [right - left - 0.4, 0.5], lights);
+    addGlyphRow(site.context, [middle, middleOfSpan(board), 0.21], [right - left - 0.4, 0.5], lights);
     bulbRow(site, [left - 0.2, right + 0.2], board[1] + 0.1, 0.22, true);
     gateGable(site, span, board[1], head, trim);
     return 0.36;

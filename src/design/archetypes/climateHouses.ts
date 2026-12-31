@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLeafClump, addLimb, addLump, wanderingPath } from '../../construction/elements/nature';
-import { polar } from '../../construction/elements/organic';
 import { addPuddle } from '../../construction/elements/puddles';
 import {
     addAgave,
@@ -10,11 +9,14 @@ import {
     addOrchidPot,
     addStalkedClump,
 } from '../../construction/props/gardenProps';
+import { headingTo, polar } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
+import { raised } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { layGardenPaths, plantFerns, plantThickly } from './gardenKit';
-import { alongHeading, axisFrame, preferredAxis } from './recipes';
+import { alongHeading, axisFrame, nearMiddle, preferredAxis } from './recipes';
 
 /** Mossy rocks piled up either side of a path, so it runs between them as along the bed of a gully. */
 const rockwork = (context: ChunkContext): void => {
@@ -49,9 +51,9 @@ export const fernHouse: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { size, random } = context;
+        const { random } = context;
         context.finishIn({ floor: 'moss' });
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+        const hub = nearMiddle(context, 2);
         const trails = layGardenPaths(context, hub, { half: 0.65, clearing: 1.2, paving: 'cryptFlags' });
         for (const { points } of trails) {
             const point = points[random.integer(4, points.length - 1)];
@@ -84,7 +86,7 @@ export const cactusHouse: Archetype = {
             const share = cactus / (count - 1);
             const reach = 2.7 + 10.6 * share ** 1.12;
             const at = frame.point(turned ? 16 - reach : reach, 8);
-            const height = shortest + (tallest - shortest) * share ** 1.35;
+            const height = lerp(shortest, tallest, share ** 1.35);
             placement.reserve(rectAround(at, 0.5));
             if (height < 0.6) addBarrelCactus(context, { position: at, turns: 0, decay: 'whole' }, height / 2);
             else
@@ -120,19 +122,18 @@ const pottingBench = (
     across: number,
 ): void => {
     const { mesh } = context;
-    const lift = ([x, z]: Vec2, y: number): Vec3 => [x, y, z];
     for (let slat = -3; slat <= 3; slat++) {
         const [a, b] = [frame.point(from, across + slat * 0.15), frame.point(to, across + slat * 0.15)];
-        mesh.tube('clownWhite', lift(a, bench.height - 0.02), lift(b, bench.height - 0.02), 0.018, 4);
+        mesh.tube('clownWhite', raised(a, bench.height - 0.02), raised(b, bench.height - 0.02), 0.018, 4);
     }
     for (let leg = 0; leg <= 4; leg++) {
         const along = from + 0.15 + ((to - from - 0.3) * leg) / 4;
         for (const side of [-0.42, 0.42]) {
             const foot = frame.point(along, across + side);
-            mesh.tube('gardenIron', lift(foot, 0), lift(foot, bench.height - 0.04), 0.025, 5);
+            mesh.tube('gardenIron', raised(foot, 0), raised(foot, bench.height - 0.04), 0.025, 5);
         }
         const [a, b] = [frame.point(along, across - 0.45), frame.point(along, across + 0.45)];
-        mesh.tube('gardenIron', lift(a, bench.height - 0.05), lift(b, bench.height - 0.05), 0.02, 4);
+        mesh.tube('gardenIron', raised(a, bench.height - 0.05), raised(b, bench.height - 0.05), 0.02, 4);
     }
     const rect = frame.rect([from, to], [across - 0.5, across + 0.5]);
     context.placement.reserve(rect);
@@ -194,7 +195,7 @@ const floorRoots = (context: ChunkContext, foot: Vec2): void => {
         const points = Array.from({ length: 6 }, (_, step): Vec3 => {
             const share = step / 5;
             const [x, z] = polar(foot, angle + Math.sin(share * 4 + root) * 0.22, 0.4 + reach * share);
-            return [Math.min(15.6, Math.max(0.4, x)), 0.16 - share * 0.17, Math.min(15.6, Math.max(0.4, z))];
+            return [clamp(x, 0.4, 15.6), 0.16 - share * 0.17, clamp(z, 0.4, 15.6)];
         });
         addLimb(context, 'bark', points, { radii: [0.24, 0.05], gnarl: 0.12, sides: 6, rings: 10 });
     }
@@ -208,11 +209,11 @@ const hangingRoots = (context: ChunkContext, foot: Vec2): void => {
         if (!placement.claim(rectAround(at, 0.35))) continue;
 
         root++;
-        const from = polar(foot, Math.atan2(at[1] - foot[1], at[0] - foot[0]), random.range(1, 2.4));
+        const from = polar(foot, headingTo(foot, at), random.range(1, 2.4));
         const path = wanderingPath(
             context,
             [at[0], -0.05, at[1]],
-            [from[0] + (at[0] - from[0]) * 0.6, fig.fork + random.range(0.6, 1.8), from[1] + (at[1] - from[1]) * 0.6],
+            [lerp(from[0], at[0], 0.6), fig.fork + random.range(0.6, 1.8), lerp(from[1], at[1], 0.6)],
             { steps: 4, wander: 0.05 },
         );
         addLimb(context, 'bark', path, { radii: [random.range(0.07, 0.15), 0.05], flare: 0.7, gnarl: 0.1, sides: 6 });
@@ -228,19 +229,19 @@ const strangler = (context: ChunkContext, foot: Vec2): void => {
         const angle = (stem / 6) * Math.PI * 2 + random.range(-0.2, 0.2);
         const twist = angle + random.range(0.7, 1.5);
         const points = [0, 0.3, 0.65, 1].map((share): Vec3 => {
-            const [px, pz] = polar(foot, angle + (twist - angle) * share, fig.trunk * (1 - share * 0.55));
+            const [px, pz] = polar(foot, lerp(angle, twist, share), fig.trunk * (1 - share * 0.55));
             return [px, fig.fork * share - 0.05, pz];
         });
         addLimb(context, 'bark', points, { radii: [0.42, 0.26], flare: 0.8, gnarl: 0.14, sides: 8, rings: 9 });
         const [bx, bz] = polar(foot, twist, 5.4);
-        const tip: Vec3 = [Math.min(14.8, Math.max(1.2, bx)), ceilingHeight + 0.5, Math.min(14.8, Math.max(1.2, bz))];
+        const tip: Vec3 = [clamp(bx, 1.2, 14.8), ceilingHeight + 0.5, clamp(bz, 1.2, 14.8)];
         const bough = wanderingPath(context, points[3], tip, { steps: 4, wander: 0.09 });
         addLimb(context, 'bark', bough, { radii: [0.25, 0.08], gnarl: 0.1, sides: 7 });
         for (const share of [0.45, 0.7, 0.95]) {
             const at: Vec3 = [
-                points[3][0] + (tip[0] - points[3][0]) * share + random.range(-0.5, 0.5),
-                points[3][1] + (tip[1] - points[3][1]) * share + random.range(0.1, 0.6),
-                points[3][2] + (tip[2] - points[3][2]) * share + random.range(-0.5, 0.5),
+                lerp(points[3][0], tip[0], share) + random.range(-0.5, 0.5),
+                lerp(points[3][1], tip[1], share) + random.range(0.1, 0.6),
+                lerp(points[3][2], tip[2], share) + random.range(-0.5, 0.5),
             ];
             const wide = random.range(1.1, 1.7);
             addLeafClump(context, 'foliageDark', at, { radii: [wide, wide * 0.6, wide] });

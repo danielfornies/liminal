@@ -23,6 +23,7 @@ import {
     warinessAfter,
 } from '../design/reactions';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
+import { headingOf, unit2 } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { anyBetween } from '../shared/random';
 import type { Beast } from '../types/chunk';
@@ -868,10 +869,4 @@ const takingOf = (dark: FollowingDark, isFaced: boolean): DarkAdvance => ({
 
 /** The way the player is going, or, standing still, the way they look. */
 const wayOf = ({ velocity, yaw }: UneaseState): Vec2 =>
-    Math.hypot(...velocity) > 0.1 ? unit(velocity) : [-Math.sin(yaw), -Math.cos(yaw)];
-
-/** `vector` at a length of 1. */
-const unit = ([x, z]: Vec2): Vec2 => {
-    const length = Math.hypot(x, z);
-    return [x / length, z / length];
-};
+    Math.hypot(...velocity) > 0.1 ? unit2(velocity) : headingOf(yaw);

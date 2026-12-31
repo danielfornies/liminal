@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { sagAt } from '../../shared/math';
+import { boxCorners } from '../../shared/vectors';
 import type { Axis, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { slung } from './cables';
@@ -25,12 +27,7 @@ const boxOn = (
 ): void => {
     const a = pointOf(run, along[0], offset[0], height[0], run.across);
     const b = pointOf(run, along[1], offset[1], height[1], run.across);
-    context.mesh.box(
-        material,
-        [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2])],
-        [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])],
-        hidden,
-    );
+    context.mesh.box(material, ...boxCorners(a, b), hidden);
 };
 
 /** Threaded rods from the ceiling to a run's underside, every `spacing` metres along it. */
@@ -294,7 +291,7 @@ export const addWiring = (context: ChunkContext, run: CeilingRun): void => {
                     run,
                     hook(bay) + (hook(bay + 1) - hook(bay)) * share,
                     offset * (1 + 4 * share * (1 - share)),
-                    y - sag * 4 * share * (1 - share),
+                    y - sagAt(sag, share),
                     run.across,
                 );
             slung(mesh, at(0), at(1), sag, () => {

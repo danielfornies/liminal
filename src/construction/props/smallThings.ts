@@ -1,7 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { turnedOffset } from '../../shared/geometry';
+import { cornersByRow, polar, turnedOffset } from '../../shared/geometry';
 import { toCentimetres } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -770,19 +771,13 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             const angle = pen * 1.9;
             mesh.tube(
                 pick(random, ['fairBlue', 'rubber', 'plasticRed', 'plasticYellow', 'chrome'] as const),
-                [Math.cos(angle) * 0.015, 0.02, Math.sin(angle) * 0.015],
-                [Math.cos(angle) * 0.04, 0.16, Math.sin(angle) * 0.04],
+                onCircle(angle, 0.015, 0.02),
+                onCircle(angle, 0.04, 0.16),
                 0.004,
                 4,
             );
             if (mesh.showsFineParts)
-                mesh.tube(
-                    'metalDark',
-                    [Math.cos(angle) * 0.0388, 0.152, Math.sin(angle) * 0.0388],
-                    [Math.cos(angle) * 0.04, 0.16, Math.sin(angle) * 0.04],
-                    0.0048,
-                    4,
-                );
+                mesh.tube('metalDark', onCircle(angle, 0.0388, 0.152), onCircle(angle, 0.04, 0.16), 0.0048, 4);
         }
     },
     stapler: (mesh, random) => {
@@ -893,7 +888,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             const angle = key * 0.9 + random.range(-0.2, 0.2);
             mesh.orientedBox(
                 pick(random, ['chrome', 'brass', 'carSilver'] as const),
-                [Math.cos(angle) * 0.04, 0.002, Math.sin(angle) * 0.04],
+                onCircle(angle, 0.04, 0.002),
                 [0.055, 0.003, 0.014],
                 [0, -angle, 0],
             );
@@ -1115,7 +1110,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         ] as const);
         let [x, z, heading] = [-0.2, 0, random.range(-0.4, 0.4)];
         for (let fold = 0; fold < 4; fold++) {
-            const [nx, nz] = [x + Math.cos(heading) * 0.14, z + Math.sin(heading) * 0.14];
+            const [nx, nz] = polar([x, z], heading, 0.14);
             mesh.orientedBox(
                 cloth,
                 [(x + nx) / 2, 0.012 + (fold % 2) * 0.006, (z + nz) / 2],
@@ -1351,12 +1346,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             0.055,
         );
         mesh.sphere('rubber', [0, 0.133, 0], 0.008, 5);
-        for (const [x, z] of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-        ] as Vec2[])
+        for (const [x, z] of cornersByRow)
             mesh.sphere(
                 'gold',
                 [x * (toCentimetres(w) / 2 - 0.004), 0.075, z * (toCentimetres(d) / 2 - 0.004)],
@@ -1421,8 +1411,8 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             const angle = butt * 1.7 + random.range(0, 0.6);
             mesh.tube(
                 butt % 2 ? 'plasticWhite' : 'signOrange',
-                [Math.cos(angle) * 0.02, 0.016, Math.sin(angle) * 0.02],
-                [Math.cos(angle) * 0.06, 0.03, Math.sin(angle) * 0.06],
+                onCircle(angle, 0.02, 0.016),
+                onCircle(angle, 0.06, 0.03),
                 0.004,
                 4,
             );
@@ -1471,9 +1461,9 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             const droop = kind === 'dead' ? 0.4 : 0;
             mesh.ellipsoid(
                 leaf,
-                [Math.cos(angle) * 0.05, 0.15 - droop * 0.08, Math.sin(angle) * 0.05],
+                onCircle(angle, 0.05, 0.15 - droop * 0.08),
                 [0.018, 0.07, 0.008],
-                [Math.cos(angle) * (0.4 + droop), 1, Math.sin(angle) * (0.4 + droop)],
+                onCircle(angle, 0.4 + droop, 1),
                 angle,
                 5,
             );

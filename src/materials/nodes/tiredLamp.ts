@@ -3,7 +3,7 @@ import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../sharedUniforms';
 
 /** How far from its light a lamp's glass may reach, and how far aside of it the glow it throws down does, in metres. */
-export const tiredLampReach = { glass: 0.95, glow: 2.6 } as const;
+const tiredLampReach = { glass: 0.95, glow: 2.6 } as const;
 
 /** How much of its glow the glass at a world point keeps: less than 1 only on the one lamp gone dim (see `rendering/TiredLamp.ts`). */
 export const leftByTiredLamp = (shared: SharedUniforms, position: Node<'vec3'>): Node<'float'> => {

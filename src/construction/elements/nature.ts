@@ -8,7 +8,9 @@ import {
     Vector3,
 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
+import { minus, times } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
@@ -177,7 +179,7 @@ const limbSection = (context: ChunkContext, options: LimbOptions): ((t: number, 
     const phases = [random.range(0, Math.PI * 2), random.range(0, Math.PI * 2), random.range(0, Math.PI * 2)];
     const twists = [random.range(-3, 3), random.range(-5, 5)];
     return (t, angle) => {
-        const taper = r0 + (r1 - r0) * t;
+        const taper = lerp(r0, r1, t);
         const swell = 1 + flare * Math.exp(-t * 12);
         const section =
             1 +
@@ -289,6 +291,38 @@ export const addSpray = (
     );
 };
 
+/** Where a spray of a bush or a crown grows: `rise` up it, from -1 to 1, and `reach` of the way out to its skin at `angle`. */
+type SprayPlace = { rise: number; angle: number; reach: number };
+
+/**
+ * A spray's middle on a lump of leaves about `at`, the way it is lit from, out from the lump's `heart` and so much `lifted`,
+ * and the way it faces, which strays from that.
+ */
+export const sprayOn = (
+    random: SeededRandom,
+    { at, heart, radii }: { at: Vec3; heart: Vec3; radii: Vec3 },
+    { rise, angle, reach }: SprayPlace,
+    { lifted, strays }: { lifted: number; strays: number },
+): { centre: Vector3; lit: Vector3; facing: Vector3 } => {
+    const ring = Math.sqrt(Math.max(0, 1 - rise * rise));
+    const centre = new Vector3(
+        at[0] + Math.cos(angle) * ring * radii[0] * reach,
+        at[1] + rise * radii[1] * reach,
+        at[2] + Math.sin(angle) * ring * radii[2] * reach,
+    );
+    // Out from the heart, and a little up, so the tops of a crown catch the most of the sky.
+    const lit = new Vector3(
+        centre.x - heart[0],
+        centre.y - heart[1] + radii[1] * lifted,
+        centre.z - heart[2],
+    ).normalize();
+    const facing = new Vector3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1))
+        .multiplyScalar(strays)
+        .add(lit)
+        .normalize();
+    return { centre, lit, facing };
+};
+
 /**
  * A lump of leaves. `cover` is its share of the usual sprays: a crown of many clumps that lie over one another needs fewer
  * on each, since every spray is drawn in full even where the next one hides it.
@@ -312,30 +346,20 @@ export const addLeafClump = (
         addLump(context, foliages[leaves].core, at, {
             ...lump,
             detail: 0,
-            radii: [radii[0] * coreShrink, radii[1] * coreShrink, radii[2] * coreShrink],
+            radii: times(radii, coreShrink),
         });
         const random = streamAt(context, at, 'leaves');
         const sprays = Math.round((context.mesh.detail < 0.75 ? 8 : 14) * (lump.cover ?? 1));
         for (let spray = 0; spray < sprays; spray++) {
             const rise = random.range(-0.55, 1);
             const angle = random.range(0, Math.PI * 2);
-            const ring = Math.sqrt(1 - rise * rise);
             const reach = random.range(0.65, 1.05);
-            const centre = new Vector3(
-                at[0] + Math.cos(angle) * ring * radii[0] * reach,
-                at[1] + rise * radii[1] * reach,
-                at[2] + Math.sin(angle) * ring * radii[2] * reach,
+            const { centre, lit, facing } = sprayOn(
+                random,
+                { at, heart, radii },
+                { rise, angle, reach },
+                { lifted: 0.4, strays: 0.55 },
             );
-            // Out from the heart, and a little up, so the tops of a crown catch the most of the sky.
-            const lit = new Vector3(
-                centre.x - heart[0],
-                centre.y - heart[1] + radii[1] * 0.4,
-                centre.z - heart[2],
-            ).normalize();
-            const facing = new Vector3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1))
-                .multiplyScalar(0.55)
-                .add(lit)
-                .normalize();
             const half = Math.max(radii[0], radii[2]) * random.range(0.55, 0.8);
             addSpray(context, foliages[leaves].spray, centre, { facing, lit, half, turn: random.range(-0.5, 0.5) });
         }
@@ -457,7 +481,7 @@ export const wanderingPath = (
     options: { steps: number; wander: number; rise?: number },
 ): Vec3[] => {
     const { random } = context;
-    const [dx, dy, dz] = [toward[0] - from[0], toward[1] - from[1], toward[2] - from[2]];
+    const [dx, dy, dz] = minus(toward, from);
     const length = Math.hypot(dx, dy, dz) || 1;
     const points: Vec3[] = [from];
     let drift: Vec3 = [0, 0, 0];

@@ -1,5 +1,6 @@
 import { churchGlassOf, isWindowless } from '../../design/churchGlass';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp, middleOfSpan } from '../../shared/math';
 import type { WindowPalette } from '../../shared/windowDesign';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -138,7 +139,7 @@ const drawBlindArch = (site: OrderSite, bay: Bay) => {
     const half = Math.min(room, (crown - plinth - 1.2) / riseOverHalf[kind]);
     if (half < 0.7) return;
 
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const span: Vec2 = [middle - half, middle + half];
     const springing = crown - half * riseOverHalf[kind];
     const ring = 0.2;
@@ -219,7 +220,7 @@ const drawLancet = (site: OrderSite, bay: Bay, style: GothicStyle) => {
     }
     if (isWindowless(site.context.info)) return;
 
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const half = Math.min(lancetHalf, (bay.span[1] - bay.span[0]) / 2 - 0.9);
     const crown = site.springing - 0.7;
     const sill = 3.4;
@@ -282,7 +283,7 @@ const drawShaftCluster = (site: OrderSite, x: number, style: GothicStyle) => {
         [0, 0.3, 0.11],
     ] as const)
         mesh.cylinder(style.trim, [x + dx, depth], radius, [base, top], { segments: 10, capped: false });
-    for (const height of [base + (top - base) * 0.45, top - 0.45]) {
+    for (const height of [lerp(base, top, 0.45), top - 0.45]) {
         mesh.box(style.trim, [x - 0.36, height, 0], [x + 0.36, height + 0.09, 0.18], ['n']);
         mesh.torus(style.trim, [x, height + 0.04, 0.3], 0.12, 0.03, { axis: 'y' });
     }
@@ -320,7 +321,7 @@ const drawGreatWindow = (site: OrderSite, bay: Bay, palette: WindowPalette) => {
     const height = Math.min(site.springing - greatWindow.over - sill, 14);
     if (height < greatWindow.height) return;
 
-    const [middle, room] = [(bay.span[0] + bay.span[1]) / 2, bay.span[1] - bay.span[0] - 1.7];
+    const [middle, room] = [middleOfSpan(bay.span), bay.span[1] - bay.span[0] - 1.7];
     const width = Math.min(room, widestTracery(height), 7.4);
     if (width < greatWindow.width) return;
 

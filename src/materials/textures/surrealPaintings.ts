@@ -1,3 +1,4 @@
+import { polar } from '../../shared/geometry';
 import {
     blobPath,
     figure,
@@ -777,7 +778,7 @@ export const paintJungleFigure: Painter = (context, random, width, height) => {
         for (let petal = 0; petal < 6; petal++)
             fillEllipse(
                 context,
-                [fx + Math.cos(petal) * 9, fy + Math.sin(petal) * 9],
+                polar([fx, fy], petal, 9),
                 [7, 4],
                 random.pick(['#f06a8a', '#f4c43a', '#f0f0f0']),
                 petal,

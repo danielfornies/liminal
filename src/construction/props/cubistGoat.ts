@@ -327,7 +327,7 @@ const greatHorn = (): Stone[] => {
 
 /** What is left of the other: a stump, broken off slantwise. */
 const snappedHorn = (): Stone[] => {
-    const root: Vec3 = plus([0.052, 0.095, -0.03], slip);
+    const root = plus([0.052, 0.095, -0.03], slip);
     const along: Vec3 = [0.045, 0.15, -0.06];
     const [low, high] = [plus(root, times(along, 0.5)), plus(root, along)];
     const breaks = unit([-0.75, 0.8, 0.35]);
@@ -391,7 +391,7 @@ const headStones = (): Stone[] => {
     ];
     const ears = sides.flatMap((side) => {
         const out = outOf(side);
-        const root: Vec3 = plus([out * 0.07, 0.07, -0.045], side === 1 ? slip : [0, 0, 0]);
+        const root = plus([out * 0.07, 0.07, -0.045], side === 1 ? slip : [0, 0, 0]);
         // One ear hangs, and half of the other is gone.
         const tip = plus(root, side === 0 ? [out * 0.23, -0.08, -0.03] : [out * 0.12, 0.02, -0.045]);
         return [
@@ -617,7 +617,7 @@ const ofHead = (stone: Stone): Stone => ({
 export const huntingGoatEyes: readonly BeastEye[] = sides.map((side) => {
     const out = outOf(side);
     const facing = unit([out * 0.5, 0.08, 0.8]);
-    const at: Vec3 = plus([out * 0.0655, 0.062, 0.105], times(facing, 0.0016));
+    const at = plus([out * 0.0655, 0.062, 0.105], times(facing, 0.0016));
     return { at: times(side === 1 ? plus(at, slip) : at, headScale), facing };
 });
 

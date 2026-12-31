@@ -1,3 +1,5 @@
+import { middleOfSpan } from '../../shared/math';
+import { plus } from '../../shared/vectors';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -11,7 +13,7 @@ const wayOnOf = ({ onward, edges }: ChunkInfo): Vec2 | undefined => {
     const span = onward && openSpanOf(edges[onward].shape);
     if (!onward || !span) return undefined;
 
-    const [x, , z] = wallFacePoint(onward, (span[0] + span[1]) / 2, 0);
+    const [x, , z] = wallFacePoint(onward, middleOfSpan(span), 0);
     return [x, z];
 };
 
@@ -25,7 +27,7 @@ export const wayAlong = (context: ChunkContext, at: Vec3, heading: Vec3): 1 | -1
     if (!goal) return undefined;
 
     const [x, , z] = context.mesh.toChunk(at);
-    const [tx, , tz] = context.mesh.toChunk([at[0] + heading[0], at[1] + heading[1], at[2] + heading[2]]);
+    const [tx, , tz] = context.mesh.toChunk(plus(at, heading));
     const [dx, dz] = [tx - x, tz - z];
     const [gx, gz] = [goal[0] - x, goal[1] - z];
     const cosine = (dx * gx + dz * gz) / (Math.hypot(dx, dz) * Math.hypot(gx, gz) || 1);

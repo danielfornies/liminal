@@ -17,7 +17,7 @@ import {
 } from '../../construction/props/metroProps';
 import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addTicketDesk } from '../../construction/props/spaProps';
-import { clamp } from '../../shared/math';
+import { clamp, lerp, middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { StairLook } from '../stairLooks';
@@ -194,8 +194,8 @@ const layBalustrades = (context: ChunkContext, { frame, middle, width, low, high
         if (line === 0 || line === lanes) continue;
 
         for (const share of [0.24, 0.74]) {
-            const [x, z] = frame.point(along, high[0] + (low[0] - high[0]) * share);
-            const y = high[1] + (low[1] - high[1]) * share + 0.98;
+            const [x, z] = frame.point(along, lerp(high[0], low[0], share));
+            const y = lerp(high[1], low[1], share) + 0.98;
             mesh.tube('brass', [x, y, z], [x, y + 0.62, z], 0.022, 7);
             addBulb(context, [x, y + 0.72, z], { candela: 12, state: fixtureState(random, odds) });
         }
@@ -220,7 +220,7 @@ const findDoubled = (context: ChunkContext): Doubled | undefined => {
     const frame = wallFrame(opening.side);
     const run = flightLength(opening.level / 2, flightTread);
     const far = headDepth + run;
-    const middle = clamp((opening.span[0] + opening.span[1]) / 2, width / 2 + 0.6, size - width / 2 - 0.6);
+    const middle = clamp(middleOfSpan(opening.span), width / 2 + 0.6, size - width / 2 - 0.6);
     const along: Vec2 = [
         Math.max(0, Math.min(opening.span[0] - 0.4, middle - width / 2 - 0.2)),
         Math.min(size, Math.max(opening.span[1] + 0.4, middle + width / 2 + 0.2)),

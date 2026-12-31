@@ -2,6 +2,7 @@ import { wingRandom } from '../../design/moods';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
+import { doorPaints } from './estateFacades';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadeSite } from './facadeSite';
 import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
@@ -17,8 +18,6 @@ const walls = ['fieldBrick', 'fieldRender', 'renderOchre', 'renderSage'] as cons
 const storey = 2.75;
 
 const roofs = ['slate', 'corrugatedRust', 'corrugatedGrey'] as const satisfies readonly MaterialKey[];
-
-const doorPaints = ['paintGreen', 'metalRust', 'darkPaint'] as const satisfies readonly MaterialKey[];
 
 /** A sash window over `span` from `sill`, `height` high, with its sill and lintel. */
 export const drawWindow = (site: FacadeSite, [x0, x1]: Vec2, [sill, height]: Vec2): void => {

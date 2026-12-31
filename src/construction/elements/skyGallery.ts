@@ -1,6 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -155,7 +156,7 @@ const archLine = (pointed: boolean): Vec2[] => {
     return Array.from({ length: steps + 1 }, (_, index): Vec2 => {
         const share = (index * 2) / steps - 1;
         const rise = pointed ? (1 - Math.abs(share)) ** 0.8 : Math.sqrt(1 - share * share);
-        return [share * half, springing + (crown - springing) * rise];
+        return [share * half, lerp(springing, crown, rise)];
     });
 };
 

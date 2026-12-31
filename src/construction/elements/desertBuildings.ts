@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { expandRect, rectCorners } from '../../shared/rect';
+import { cornersRound, distanceBetween, lerp2 } from '../../shared/geometry';
+import { expandRect, rectCenter, rectCorners } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { buildInteriorWall } from '../walls';
@@ -253,12 +254,12 @@ export const addShrine = (context: ChunkContext, placement: PropPlacement): void
 /** Merlons stepped to a point along a parapet from `from` to `to`, on a wall `top` high. */
 const addMerlons = (context: ChunkContext, wall: MaterialKey, from: Vec2, to: Vec2, top: number): void => {
     const { mesh } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const count = Math.max(1, Math.round(length / 1.05));
     const alongX = Math.abs(to[0] - from[0]) > Math.abs(to[1] - from[1]);
     for (let merlon = 0; merlon < count; merlon++) {
         const t = (merlon + 0.5) / count;
-        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const [x, z] = lerp2(from, to, t);
         for (const [half, foot, head] of [
             [0.33, 0, 0.28],
             [0.18, 0.28, 0.54],
@@ -320,7 +321,7 @@ export const addCaravanserai = (
 ): void => {
     const { mesh, random } = context;
     const { gates, wall } = options;
-    const [cx, cz] = [(outer.x0 + outer.x1) / 2, (outer.z0 + outer.z1) / 2];
+    const [cx, cz] = rectCenter(outer);
     const court: Rect = { x0: cx - courtReach, z0: cz - courtReach, x1: cx + courtReach, z1: cz + courtReach };
     const height = 4.5;
     const gate = 1.15;
@@ -374,12 +375,7 @@ export const addCaravanserai = (
         ])
             mesh.tube('plankOld', [along, galleryRoof - 0.05, z0], [along, galleryRoof - 0.05, z1], 0.06, 5);
 
-    const [sx, sz] = random.pick([
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-    ]);
+    const [sx, sz] = random.pick(cornersRound);
     const corner = (outer.x1 - outer.x0) / 2 - 1.35;
     addWindcatcher(context, wall, [cx + sx * corner, cz + sz * corner], galleryRoof, 8.4);
     mesh.lathe(

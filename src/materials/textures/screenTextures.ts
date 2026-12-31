@@ -1,10 +1,8 @@
+import { clamp } from '../../shared/math';
 import { SeededRandom } from '../../shared/random';
-import type { Canvas2D } from './paintingKit';
+import type { Canvas2D, Painter } from './paintingKit';
 import { inCells, paintedCanvas, sheetTexture } from './sheetKit';
 import type { TextureSet } from './TexelCanvas';
-
-/** Paints one screen's picture, `width` by `height` pixels, over a dark tube. */
-type Picture = (context: Canvas2D, random: SeededRandom, width: number, height: number) => void;
 
 const fill = (context: Canvas2D, color: string, x: number, y: number, width: number, height: number): void => {
     context.fillStyle = color;
@@ -21,13 +19,13 @@ const stroke = (context: Canvas2D, color: string, width: number, points: readonl
 
 /** Lines of writing in no alphabet, run on down the screen: words of blocks, indented here and there. */
 const listing =
-    (color: string, back: string, bright: string): Picture =>
+    (color: string, back: string, bright: string): Painter =>
     (context, random, width, height) => {
         fill(context, back, 0, 0, width, height);
         const line = height / 20;
         let indent = 0;
         for (let row = 1; row < 19; row++) {
-            indent = Math.max(0, Math.min(4, indent + random.integer(-1, 1)));
+            indent = clamp(indent + random.integer(-1, 1), 0, 4);
             if (random.chance(0.12)) continue;
 
             const end = width * random.range(0.35, 0.92);
@@ -41,7 +39,7 @@ const listing =
     };
 
 /** Traces wandering over a ruled grid. */
-const traces: Picture = (context, random, width, height) => {
+const traces: Painter = (context, random, width, height) => {
     fill(context, '#04121a', 0, 0, width, height);
     for (let rule = 1; rule < 10; rule++) {
         fill(context, '#0e3142', (rule * width) / 10, 0, 1, height);
@@ -50,14 +48,14 @@ const traces: Picture = (context, random, width, height) => {
     for (const color of ['#54e0ff', '#ffb648', '#7dff9c']) {
         let y = random.range(0.25, 0.75);
         const points = Array.from({ length: 60 }, (_, index) => {
-            y = Math.max(0.08, Math.min(0.92, y + random.range(-0.07, 0.07)));
+            y = clamp(y + random.range(-0.07, 0.07), 0.08, 0.92);
             return [(index / 59) * width, y * height] as const;
         });
         stroke(context, color, 2.4, points);
     }
 };
 
-const bars: Picture = (context, random, width, height) => {
+const bars: Painter = (context, random, width, height) => {
     fill(context, '#0a0f1c', 0, 0, width, height);
     for (let bar = 0; bar < 18; bar++) {
         const tall = random.range(0.08, 0.82) * height;
@@ -67,7 +65,7 @@ const bars: Picture = (context, random, width, height) => {
 };
 
 /** The plan of a maze, one square of it lit: you are here, or something is. */
-const plan: Picture = (context, random, width, height) => {
+const plan: Painter = (context, random, width, height) => {
     fill(context, '#03140c', 0, 0, width, height);
     const cell = height / 12;
     for (let x = 0; x < width; x += cell)
@@ -78,7 +76,7 @@ const plan: Picture = (context, random, width, height) => {
     fill(context, '#ff4a36', cell * 9 + 5, cell * 5 + 5, cell - 8, cell - 8);
 };
 
-const waves: Picture = (context, random, width, height) => {
+const waves: Painter = (context, random, width, height) => {
     fill(context, '#020a06', 0, 0, width, height);
     for (let wave = 0; wave < 5; wave++) {
         const [turns, phase] = [random.range(1.5, 7), random.range(0, 6)];
@@ -92,7 +90,7 @@ const waves: Picture = (context, random, width, height) => {
 };
 
 /** Rank on rank of little figures, a few of them gone red. */
-const figures: Picture = (context, random, width, height) => {
+const figures: Painter = (context, random, width, height) => {
     fill(context, '#050b12', 0, 0, width, height);
     for (let column = 0; column < 16; column++)
         for (let row = 0; row < 14; row++) {
@@ -102,7 +100,7 @@ const figures: Picture = (context, random, width, height) => {
         }
 };
 
-const snow: Picture = (context, random, width, height) => {
+const snow: Painter = (context, random, width, height) => {
     for (let x = 0; x < width; x += 3)
         for (let y = 0; y < height; y += 3) {
             const level = Math.round(random.range(20, 190));
@@ -112,7 +110,7 @@ const snow: Picture = (context, random, width, height) => {
 
 /** What a camera over a corridor sees: its walls going away, lamps along its roof, and now and then `someone` at its end. */
 const corridor =
-    (someone: boolean): Picture =>
+    (someone: boolean): Painter =>
     (context, _random, width, height) => {
         fill(context, '#1c2422', 0, 0, width, height);
         const [cx, cy] = [width * 0.5, height * 0.46];
@@ -147,7 +145,7 @@ const corridor =
         fill(context, '#e8fff0', width * 0.05, height * 0.06, width * 0.2, height * 0.03);
     };
 
-const radar: Picture = (context, random, width, height) => {
+const radar: Painter = (context, random, width, height) => {
     fill(context, '#02100a', 0, 0, width, height);
     const [cx, cy, reach] = [width / 2, height / 2, height * 0.45];
     context.strokeStyle = '#1f8a55';
@@ -169,7 +167,7 @@ const radar: Picture = (context, random, width, height) => {
 };
 
 /** A box laid over whatever was being done, with one thing to press. */
-const alarm: Picture = (context, random, width, height) => {
+const alarm: Painter = (context, random, width, height) => {
     listing('#4a2320', '#160606', '#6b2f2a')(context, random, width, height);
     fill(context, '#e23a28', width * 0.16, height * 0.28, width * 0.68, height * 0.44);
     fill(context, '#1a0505', width * 0.18, height * 0.36, width * 0.64, height * 0.33);
@@ -178,7 +176,7 @@ const alarm: Picture = (context, random, width, height) => {
 };
 
 /** Nothing at all but a mark, waiting. */
-const waiting: Picture = (context, _random, width, height) => {
+const waiting: Painter = (context, _random, width, height) => {
     fill(context, '#0a2f8c', 0, 0, width, height);
     for (const [row, wide] of [
         [0.1, 0.34],
@@ -189,7 +187,7 @@ const waiting: Picture = (context, _random, width, height) => {
 };
 
 /** What is joined to what: everything, by way of one of them. */
-const web: Picture = (context, random, width, height) => {
+const web: Painter = (context, random, width, height) => {
     fill(context, '#0b0716', 0, 0, width, height);
     const middle = [width * 0.52, height * 0.5] as const;
     const others = Array.from(
@@ -203,7 +201,7 @@ const web: Picture = (context, random, width, height) => {
     fill(context, '#ffffff', middle[0] - 8, middle[1] - 8, 16, 16);
 };
 
-const colourBars: Picture = (context, _random, width, height) => {
+const colourBars: Painter = (context, _random, width, height) => {
     const colors = ['#b9b9b9', '#b7b51f', '#22b5b5', '#22b022', '#b124b1', '#b02222', '#2424b0'];
     for (const [index, color] of colors.entries())
         fill(context, color, (index * width) / 7, 0, width / 7 + 1, height * 0.78);
@@ -212,7 +210,7 @@ const colourBars: Picture = (context, _random, width, height) => {
 };
 
 /** A face of blocks, looking out, as something drew it that had only had faces described to it. */
-const face: Picture = (context, random, width, height) => {
+const face: Painter = (context, random, width, height) => {
     fill(context, '#020706', 0, 0, width, height);
     const cell = height / 22;
     for (let x = 0; x < width; x += cell)
@@ -231,7 +229,7 @@ const face: Picture = (context, random, width, height) => {
 };
 
 /** The pictures, left to right and top to bottom, as `screenPictures` in `construction/props/mainframeProps.ts` names them. */
-const pictures: readonly Picture[] = [
+const pictures: readonly Painter[] = [
     listing('#37c46b', '#02120a', '#c2ffd6'),
     listing('#d58a2c', '#140b02', '#ffe0b0'),
     traces,

@@ -1,5 +1,5 @@
 import { beasts } from '../design/huntingBeasts';
-import { distanceBetween, groundDistance } from '../shared/geometry';
+import { directionTo, distanceBetween, groundDistance } from '../shared/geometry';
 import { clamp, lerp, turnTo } from '../shared/math';
 import type { Beast } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -10,7 +10,8 @@ import type { WorldPhysics } from './WorldPhysics';
  * sees the low roof coming, squares up before the mouth, folds round the corner and draws its hindquarters after it.
  */
 
-type Ground = Pick<WorldPhysics, 'floorAt' | 'isAnyBlocked' | 'resolveCircle'>;
+/** The physics' questions about where a body may lie or stand. */
+export type BodyGround = Pick<WorldPhysics, 'floorAt' | 'isAnyBlocked' | 'resolveCircle'>;
 
 /** Room to rear up, too `low` for that, or `tooLow` even to go on all fours. */
 export type Roof = 'high' | 'low' | 'tooLow';
@@ -51,7 +52,7 @@ const pointsAlong = (way: readonly Vec3[], furthest: number): Vec2[] => {
 };
 
 /** Over which of `points`, each a stride on from the last, something hangs lower than `height` that it can pass under. */
-const lowOver = (ground: Ground, points: readonly Vec2[], feet: number, kind: Beast, height: number): boolean[] => {
+const lowOver = (ground: BodyGround, points: readonly Vec2[], feet: number, kind: Beast, height: number): boolean[] => {
     const floors: number[] = [];
     for (const point of points) floors.push(ground.floorAt(point, floors.at(-1) ?? feet).height);
     const lowest = Math.min(...floors);
@@ -66,7 +67,7 @@ const lowOver = (ground: Ground, points: readonly Vec2[], feet: number, kind: Be
 };
 
 /** What hangs over it, all along its body and over `way`, the way before it from where it is. */
-export const roofOver = (ground: Ground, { kind, feet, turn, trailing }: Crawler, way: readonly Vec3[]): Roof => {
+export const roofOver = (ground: BodyGround, { kind, feet, turn, trailing }: Crawler, way: readonly Vec3[]): Roof => {
     const { crawls, rears } = beasts[kind];
     if (!crawls) return 'high';
 
@@ -90,7 +91,7 @@ export const roofOver = (ground: Ground, { kind, feet, turn, trailing }: Crawler
 };
 
 /** Which way it faces: to where `way` lies a head's reach before it, off the walls. */
-export const facingAlong = (ground: Ground, { kind, feet: [x, y, z] }: Crawler, way: readonly Vec3[]): number => {
+export const facingAlong = (ground: BodyGround, { kind, feet: [x, y, z] }: Crawler, way: readonly Vec3[]): number => {
     const { body: trunk, crawls } = beasts[kind];
     const points = pointsAlong(way, body.head * 2);
     const end = way[way.length - 1];
@@ -101,7 +102,7 @@ export const facingAlong = (ground: Ground, { kind, feet: [x, y, z] }: Crawler, 
 
 /** Its hindquarters drawn after it: where they end, and how far they lie from the way it faces, in radians. */
 export const drawnAlong = (
-    ground: Ground,
+    ground: BodyGround,
     { kind, feet: [x, y, z], turn, trailing }: Crawler,
 ): { trailing: Vec2; bend: number } => {
     const waist: Vec2 = [x - Math.sin(turn) * body.waist, z - Math.cos(turn) * body.waist];
@@ -114,7 +115,7 @@ export const drawnAlong = (
 };
 
 /** Whether a body that wide could go straight from `from` to `to` over a floor at `height`. */
-const isClear = (ground: Ground, from: Vec3, to: Vec3, kind: Beast): boolean => {
+const isClear = (ground: BodyGround, from: Vec3, to: Vec3, kind: Beast): boolean => {
     const { radius, height } = beasts[kind].body;
     return !ground.isAnyBlocked(pointsAlong([from, to], groundDistance(from, to)), from[1], height, radius - 0.02);
 };
@@ -123,7 +124,7 @@ const isClear = (ground: Ground, from: Vec3, to: Vec3, kind: Beast): boolean => 
  * The places of `way` after its first, where it is, led straight into or out of the next tunnel's mouth along its
  * middle, so that it does not cut the corner with its shoulders. The same places where no mouth is near.
  */
-export const squaredUp = (ground: Ground, kind: Beast, way: readonly Vec3[]): readonly Vec3[] => {
+export const squaredUp = (ground: BodyGround, kind: Beast, way: readonly Vec3[]): readonly Vec3[] => {
     const [feet, ...places] = way;
     const { crawls, body: trunk } = beasts[kind];
     if (!crawls || !places.length) return places;
@@ -143,7 +144,7 @@ export const squaredUp = (ground: Ground, kind: Beast, way: readonly Vec3[]): re
     const length = distanceBetween(mouth, depth);
     if (length < stride / 2) return places;
 
-    const out: Vec2 = [(mouth[0] - depth[0]) / length, (mouth[1] - depth[1]) / length];
+    const out = directionTo(depth, mouth);
     const placeAt = ([x, z]: Vec2): Vec3 => [x, ground.floorAt([x, z], feet[1]).height, z];
     const within = placeAt(mouth);
     const outside = squaresAt

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { stud } from '../elements/fixings';
@@ -144,7 +145,7 @@ export const addChairTower = (context: ChunkContext, placement: PropPlacement, h
             drawChairFrame(
                 context,
                 {
-                    position: [Math.cos(lean) * sway, Math.sin(lean) * sway],
+                    position: polarOffset(lean, sway),
                     turns: 0,
                     elevation,
                     pose: { yaw: elevation * 0.9 + random.range(-0.25, 0.25) },

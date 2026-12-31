@@ -37,7 +37,7 @@ import { viewDistanceOf } from './LensBlur';
 import { type Aside, asideOf, type SmallPasses, type Texel } from './SmallPasses';
 
 /** How what is built or taken down comes into the view. */
-export const arrivalConfig = {
+const arrivalConfig = {
     /** How long the view as it was takes to give way to the view as it is, in seconds. */
     seconds: 1.5,
     /**

@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling, addBacklitWindow } from '../../construction/elements/backlit';
 import { addRailing } from '../../construction/elements/fittings';
+import { onAxis } from '../../shared/geometry';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -149,7 +150,7 @@ const addGreatWork = (context: ChunkContext, frame: AxisFrame): void => {
             across += random.range(-0.9, 0.9);
             const next = frame.point(along, across);
             const width = 0.14 + 0.14 * Math.sin((along / size) * Math.PI);
-            const side: Vec2 = frame.axis === 'x' ? [0, width] : [width, 0];
+            const side = onAxis(frame.axis, 0, width);
             context.mesh.quad(
                 'galleryBlack',
                 [

@@ -3,6 +3,7 @@ import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFan, type FanOptions } from '../construction/elements/fans';
 import { addRug } from '../construction/props/homeFurniture';
 import { addPoolToy, type PoolToy, poolToyReach } from '../construction/props/spaProps';
+import { distanceBetween } from '../shared/geometry';
 import { lerp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import { rectAround, rectOf, rectsOverlap } from '../shared/rect';
@@ -398,7 +399,7 @@ const placeFan = (context: ChunkContext, random: SeededRandom, dressing: FanDres
 
     for (const side of random.shuffle([...sides])) {
         const along = random.range(2.5, context.size - 2.5);
-        if (context.info.edges[side].shape.kind !== 'wall' && !isSolidAt(context, side, along, radius + 0.8)) continue;
+        if (context.edgeKind(side) !== 'wall' && !isSolidAt(context, side, along, radius + 0.8)) continue;
 
         const [x0, , z0] = wallFacePoint(side, along - radius - 0.3, 0, 0);
         const [x1, , z1] = wallFacePoint(side, along + radius + 0.3, 0, 0.5);
@@ -491,13 +492,7 @@ const placeToys = (context: ChunkContext, random: SeededRandom, toys: NonNullabl
         const reach = poolToyReach[toy];
         const position = pointInWater(context, random.pick(waters), raised, random, reach + 0.1);
         if (!position) continue;
-        if (
-            context.sights.some(
-                (sight) =>
-                    Math.hypot(sight.position[0] - position[0], sight.position[1] - position[1]) <
-                    sight.radius + reach + 0.2,
-            )
-        )
+        if (context.sights.some((sight) => distanceBetween(position, sight.position) < sight.radius + reach + 0.2))
             continue;
 
         addPoolToy(

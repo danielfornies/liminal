@@ -12,6 +12,7 @@ import {
     addSpaStool,
     addTowelStand,
 } from '../../construction/props/spaProps';
+import { lerp, middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -50,7 +51,7 @@ const nightLagoon: Archetype = {
             addShowerColumn(context, { position: frame.point(1.3, across - 1.6), turns: frame.facingAlong(1) });
         }
         for (const share of [0.25, 0.75]) {
-            const opening = rectAround(frame.point(along[0] + (along[1] - along[0]) * share, across), 1.1);
+            const opening = rectAround(frame.point(lerp(along[0], along[1], share), across), 1.1);
             addSkylight(context, opening, { mullionSpacing: 0.75, beam: 'moonShaft' });
         }
         loungersAlong(context, frame, across - width / 2 - 1.7, 1);
@@ -98,7 +99,7 @@ const vaultedBaths: Archetype = {
         ];
         for (const aisle of aisles) {
             if (vaulted) addDropCeiling(context, frame.rect([0, size], aisle), 4.2, 'darkPlaster');
-            const across = (aisle[0] + aisle[1]) / 2;
+            const across = middleOfSpan(aisle);
             for (const along of gridCenters(size, 4)) {
                 if (random.chance(0.7)) addPendant(context, frame.point(along, across), 2.9);
             }
@@ -114,7 +115,7 @@ const vaultedBaths: Archetype = {
         // Cubicles against the outer wall of each aisle, a way left through them at the middle; benches between the
         // arches in front, facing the water, and a stool or a stand left by one.
         for (const [index, aisle] of aisles.entries()) {
-            const across = (aisle[0] + aisle[1]) / 2;
+            const across = middleOfSpan(aisle);
             if (random.chance(0.7))
                 addCubicleRow(context, frame, {
                     across: index === 0 ? 0.35 : size - 0.35,

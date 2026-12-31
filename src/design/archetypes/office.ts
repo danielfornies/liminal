@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { endSides } from '../../construction/edgeFrame';
 import { letDaylightIn } from '../../construction/elements/backlit';
 import { addBasement, type Basement } from '../../construction/elements/basement';
 import { hangRoomDoor, leftDoor } from '../../construction/elements/doors';
@@ -26,7 +27,7 @@ import {
     addWorkstation,
 } from '../../construction/props/officeProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
-import type { SeededRandom } from '../../shared/random';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectsOverlap, unionRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
@@ -36,15 +37,16 @@ import type { Archetype } from './archetype';
 import { officeFloorArchetypes } from './officeFloors';
 import { officeHallArchetypes } from './officeHalls';
 import {
+    cellWalls,
     furnishOffice,
     furnishSideRoom,
     leftInOffice,
     lightOfficePlan,
-    type MazeEdge,
     officeDoor,
     sideRoomPlan,
     strayThings,
     swivelled,
+    treeOf,
 } from './officeKit';
 import { stairwellVoid } from './officeWell';
 import { dressCore, freeInRoom, lightPlan, lowerCorridors, placeHall } from './planRecipes';
@@ -130,44 +132,6 @@ const openPlan: Archetype = {
     },
 };
 
-/** Interior walls between the cells of an `count` × `count` grid, as cell-index pairs. */
-const mazeEdges = (count: number, cellSize: number): MazeEdge[] => {
-    const edges: MazeEdge[] = [];
-    for (let i = 0; i < count; i++) {
-        for (let j = 0; j < count; j++) {
-            const cell = i * count + j;
-            if (i < count - 1)
-                edges.push({
-                    from: [(i + 1) * cellSize, j * cellSize],
-                    to: [(i + 1) * cellSize, (j + 1) * cellSize],
-                    cells: [cell, cell + count],
-                });
-            if (j < count - 1)
-                edges.push({
-                    from: [i * cellSize, (j + 1) * cellSize],
-                    to: [(i + 1) * cellSize, (j + 1) * cellSize],
-                    cells: [cell, cell + 1],
-                });
-        }
-    }
-    return edges;
-};
-
-/** Edges of a random spanning tree over the maze cells (Kruskal), so every cell is reachable. */
-const spanningTree = (random: SeededRandom, count: number, edges: MazeEdge[]): Set<MazeEdge> => {
-    const parent = Array.from({ length: count * count }, (_, index) => index);
-    const root = (cell: number): number => (parent[cell] === cell ? cell : (parent[cell] = root(parent[cell])));
-    const tree = new Set<MazeEdge>();
-    for (const edge of random.shuffle([...edges])) {
-        const [a, b] = edge.cells.map(root);
-        if (a === b) continue;
-
-        parent[a] = b;
-        tree.add(edge);
-    }
-    return tree;
-};
-
 const backrooms: Archetype = {
     zone: 'office',
     label: 'Backrooms maze',
@@ -177,8 +141,8 @@ const backrooms: Archetype = {
         const { random, size } = context;
         const count = 4;
         const cellSize = size / count;
-        const edges = mazeEdges(count, cellSize);
-        const tree = spanningTree(random, count, edges);
+        const edges = cellWalls(count, cellSize);
+        const tree = treeOf(random, count, edges);
         for (const edge of edges) {
             const passable = tree.has(edge) || random.chance(0.3);
             if (passable && random.chance(0.45)) continue;
@@ -262,9 +226,7 @@ const cellular: Archetype = {
             cellExtra(context, room.rect, back);
             const deep = (frame.axis === 'x' ? room.rect.z1 - room.rect.z0 : room.rect.x1 - room.rect.x0) > 6;
             if (context.random.chance(deep ? 0.9 : 0.35)) {
-                const sideWall = context.random.pick(
-                    back === 'n' || back === 's' ? (['w', 'e'] as const) : (['n', 's'] as const),
-                );
+                const sideWall = context.random.pick(endSides[back]);
                 furnishAgainstWall(
                     context,
                     context.random,
@@ -321,8 +283,8 @@ const deskRows = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: 
     const walk = 1.1;
     const rows = Math.floor((across[1] - across[0] - 2 * walk) / cell);
     const columns = Math.floor((along[1] - along[0] - 2 * walk) / cell);
-    const firstRow = (across[0] + across[1]) / 2 - (rows * cell) / 2 + cell / 2;
-    const firstColumn = (along[0] + along[1]) / 2 - (columns * cell) / 2 + cell / 2;
+    const firstRow = middleOfSpan(across) - (rows * cell) / 2 + cell / 2;
+    const firstColumn = middleOfSpan(along) - (columns * cell) / 2 + cell / 2;
     for (let row = 2; row < rows; row += 3)
         addAisleColumns(context, frame, firstRow + row * cell, firstColumn, columns, cell, 6);
     for (let row = 0; row < rows; row++) {

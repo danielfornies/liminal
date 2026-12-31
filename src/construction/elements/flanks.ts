@@ -8,6 +8,7 @@ import { standsOverLand } from '../borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
+import type { LayFace } from './farFronts';
 
 /** The fronts no taller than a booth or a garden wall, over which a wall that hides something higher up would stand bare. */
 const lowStyles: ReadonlySet<FacadeStyle> = new Set(['fair', 'garden']);
@@ -64,9 +65,6 @@ export const drawFlank = (
         isAfar: behind > 0,
     });
 };
-
-/** Lays an upright piece of a wall, so long and so high, `out` metres before it. */
-type LayFace = (material: MaterialKey, along: Vec2, heights: Vec2, out: number) => void;
 
 /** Lays pieces `depth` metres before the face of the wall on `side`, or with `isBack`, before its other face, turned to the land beyond. */
 const facesOn =

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Cut, cutTo, joined, laidOver, largestPiece, parted } from '../sculpt/cuts';
@@ -55,7 +56,7 @@ const crestAt = (forward: number): number => {
     if (next < 1) return next < 0 ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
 
     const [[x0, y0], [x1, y1]] = [crest[next - 1], crest[next]];
-    return y0 + ((forward - x0) / (x1 - x0)) * (y1 - y0);
+    return lerp(y0, y1, (forward - x0) / (x1 - x0));
 };
 
 const isMane = ([x, y, z]: Vec3): boolean =>

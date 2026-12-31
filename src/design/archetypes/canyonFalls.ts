@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addFoam, addWaterSheet } from '../../construction/elements/fallingWater';
 import { addRockMass, addRockPool, discKeepout, ragged } from '../../construction/elements/rock';
 import { addHangingLantern } from '../../construction/props/forestProps';
+import { onAxis } from '../../shared/geometry';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { strataOf } from '../canyonBeds';
 import { worldConfig } from '../worldConfig';
@@ -64,7 +65,7 @@ const pourOver = (context: ChunkContext, frame: AxisFrame, front: number, across
         );
     }
     const landing = frame.point(front - fall.before - 0.15, across);
-    const churned: Vec2 = frame.axis === 'x' ? [1.1, fall.half + 0.6] : [fall.half + 0.6, 1.1];
+    const churned = onAxis(frame.axis, 1.1, fall.half + 0.6);
     addFoam(context, landing, churned, worldConfig.waterLevel + 0.02, 'riverFall');
     // Over the lip it runs in from the back of the cliff.
     addWaterSheet(
@@ -128,7 +129,7 @@ const blueFall: Archetype = {
         const court = frontCourt(context, hollow, (place) => [discKeepout(poolAt(place), pool.breadth + 0.5)]);
         const { hub, radius, trails, frame, front, across, feet } = court;
         const middle = poolAt(court);
-        const radii: Vec2 = frame.axis === 'x' ? [pool.reach, pool.breadth] : [pool.breadth, pool.reach];
+        const radii = onAxis(frame.axis, pool.reach, pool.breadth);
         addRockPool(context, ragged(context, middle, radii, { rough: 0.08, corners: 22 }), {
             depth: pool.depth,
             rim: strataOf(context).at(-1) ?? 'canyonRockPale',

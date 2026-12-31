@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { borderPoint, openSpanOf } from '../../construction/edgeFrame';
 import { addCliffVillage, villageSize } from '../../construction/elements/cliffVillage';
 import {
     addRockMass,
@@ -10,13 +10,14 @@ import {
     trailKeepouts,
 } from '../../construction/elements/rock';
 import { addBoulder } from '../../construction/props/rockProps';
+import { middleOfSpan } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { strataOf } from '../canyonBeds';
 import type { Archetype } from './archetype';
 import { courtPoints, cutSlot, frontCourt, openCourt, sunInto } from './canyon';
-import { layTrails, pointsOf, type Trail } from './recipes';
+import { layTrails, nearMiddle, pointsOf, type Trail } from './recipes';
 
 /**
  * The places where the canyon is something other than a crack: a river that fills it from wall to wall, a tower of rock the way
@@ -34,7 +35,7 @@ const bankAt = (context: ChunkContext, side: Side): number => {
     const span = openSpanOf(context.info.edges[side].shape);
     if (!span) return riverBank.least;
 
-    const steps = [span[0], (span[0] + span[1]) / 2, span[1]].map((along) =>
+    const steps = [span[0], middleOfSpan(span), span[1]].map((along) =>
         Math.abs(context.groundHeight(edgePoint(side, along, context.size))),
     );
     const step = Math.max(...steps);
@@ -43,8 +44,7 @@ const bankAt = (context: ChunkContext, side: Side): number => {
 };
 
 /** A point on the chunk's own edge at `side`, `along` metres from its lower end. */
-const edgePoint = (side: Side, along: number, size: number): Vec2 =>
-    ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] })[side] as Vec2;
+const edgePoint = (side: Side, along: number, size: number): Vec2 => borderPoint(size, side, along);
 
 /** The river's edge: a square of water a stride short of the chunk's edges where the way on is level, its banks wavering. */
 const riverOutline = (context: ChunkContext): Vec2[] => {
@@ -72,9 +72,9 @@ const narrows: Archetype = {
     weight: 2.4,
     takesStairs: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const half = random.range(1.5, 2.1);
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const hub = nearMiddle(context, 1.5);
         const trails = layTrails(context, hub, half, 0.4, true);
         addRockPool(context, riverOutline(context), {
             depth: 0.34,

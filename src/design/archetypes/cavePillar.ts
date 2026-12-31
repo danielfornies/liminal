@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulb } from '../../construction/elements/lighting';
-import { polar } from '../../construction/elements/organic';
 import type { WindingShaft } from '../../construction/elements/windingShaft';
 import type { Quad } from '../../construction/quads';
+import { polar } from '../../shared/geometry';
 import { valueNoise } from '../../shared/random';
+import { minus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { buildSinkhole, lampState, lightTheWay } from './cave';
@@ -41,7 +42,7 @@ const drawPillar = (context: ChunkContext, center: Vec2, heights: Vec2): void =>
         const [a, b] = [at(side + pillar.sides - 1, course), at(side + 1, course)];
         const [c, d] = [at(side, Math.max(0, course - 1)), at(side, course + 1)];
         const around: Vec3 = [b[0] - a[0], 0, b[2] - a[2]];
-        const up: Vec3 = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
+        const up = minus(d, c);
         const across: Vec3 = [up[1] * around[2], up[2] * around[0] - up[0] * around[2], -up[1] * around[0]];
         const long = Math.hypot(...across) || 1;
         // Leant outward, so that no crease is so deep that its face turns from whoever looks at it.

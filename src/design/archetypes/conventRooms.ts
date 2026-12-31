@@ -22,6 +22,7 @@ import { addFloorLamp, addSideTable, addSofa } from '../../construction/props/ho
 import { addNavePew } from '../../construction/props/sacredProps';
 import { addLounger, addTowelStand } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polar } from '../../shared/geometry';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
@@ -164,7 +165,7 @@ const conventCloister: Archetype = {
             const start = shared.range(0, Math.PI * 2);
             for (let chair = 0; chair < 6; chair++) {
                 const angle = start + (chair / 6) * Math.PI * 2;
-                const position: Vec2 = [fire[0] + Math.cos(angle) * 1.95, fire[1] + Math.sin(angle) * 1.95];
+                const position = polar(fire, angle, 1.95);
                 addRockingLounger(context, {
                     position,
                     turns: 0,

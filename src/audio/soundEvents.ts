@@ -1,3 +1,4 @@
+import { clamp, lerp } from '../shared/math';
 import type { NoiseBank } from './soundBeds';
 
 /** Where a one-shot sound goes: dry to the master, `reverb` times as loud into the hall, panned by `pan`. */
@@ -56,7 +57,7 @@ export class Somewhere {
     readonly panner: PannerNode;
     /** Where it is heard from in the world, as a heading like the player's `yaw`. */
     private heading = Math.random() * 2 * Math.PI;
-    private readonly drift = (Math.random() < 0.5 ? -1 : 1) * (wander[0] + Math.random() * (wander[1] - wander[0]));
+    private readonly drift = (Math.random() < 0.5 ? -1 : 1) * lerp(wander[0], wander[1], Math.random());
 
     constructor(context: BaseAudioContext) {
         this.panner = aroundTheHead(context, 0);
@@ -98,7 +99,7 @@ export class PassingSounds {
 
 /** The bearing of `pan`, from -1 (left) to 1 (right), turned through the front or, `behind`, through the back. */
 export const bearingOf = (pan: number, behind: boolean): number => {
-    const ahead = (Math.max(-1, Math.min(1, pan)) * Math.PI) / 2;
+    const ahead = (clamp(pan, -1, 1) * Math.PI) / 2;
     return behind ? (pan < 0 ? -Math.PI : Math.PI) - ahead : ahead;
 };
 

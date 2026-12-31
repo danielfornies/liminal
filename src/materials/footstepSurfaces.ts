@@ -7,7 +7,7 @@ import type { MaterialSpec } from './materialSpec';
  * hangings) are never taken for the ground: the floor below them is heard instead. So it is with what only lies on
  * the ground, such as a tuft of grass or a painted line, which would change the sound of a single step.
  */
-export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = {
+const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = {
     spaFloor: 'tile',
     poolTile: 'tile',
     poolLane: 'tile',

@@ -1,11 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { polar } from '../../construction/elements/organic';
 import { addGalleryBench, addWallLabel } from '../../construction/props/galleryProps';
 import { drawPainting, type PaintingFrame } from '../../construction/props/sculptureProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -145,7 +145,7 @@ export const hangInLine = (
 ): number => {
     let hung = 0;
     for (const side of sides) {
-        if (context.info.edges[side].shape.kind === 'open') continue;
+        if (context.edgeKind(side) === 'open') continue;
 
         for (const along of gridCenters(context.size, pitch))
             if (hangPainting(context, side, along, { ...picture, variant: hung % 3, centre: 1.55 })) hung++;

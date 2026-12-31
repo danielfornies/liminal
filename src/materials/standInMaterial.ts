@@ -26,6 +26,7 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { clearnessOf, horizonAir, skyAir } from '../rendering/skyAir';
 import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
+import { bayer } from './nodes/dither';
 import { leftByDark } from './nodes/followingDark';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -33,15 +34,7 @@ import type { SharedUniforms } from './sharedUniforms';
  * How bright a stand-in's fill from the room environment is, as a factor on its place's environment
  * intensity: matched by eye against the chunk it stands in for.
  */
-export const standInLight = { environmentFill: 0.35 } as const;
-
-const bayer2 = (cell: Node<'vec2'>): Node<'float'> => {
-    const whole = floor(cell).toVar();
-    return fract(whole.x.div(2).add(whole.y.mul(whole.y).mul(0.75)));
-};
-
-/** A 4×4 ordered dither threshold in [0, 1). */
-const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell));
+const standInLight = { environmentFill: 0.35 } as const;
 
 /**
  * How the last of the land is lost in the air, so the world never ends in an edge against the sky: over which share of the
@@ -58,7 +51,7 @@ const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0
  * What the air takes turns the colour of the sky behind it, which in clear air darkens over the horizon towards the zenith,
  * quicker the greater `deepens`: given the air of the horizon itself, a dark ruin would stand white against the blue.
  */
-export const farAir = {
+const farAir = {
     from: 0.72,
     to: 0.97,
     keepsOutline: [0, 0.09],

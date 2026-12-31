@@ -1,4 +1,7 @@
+import { lerp2, polarOffset } from '../../shared/geometry';
+import { lerp, smoothstep } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
+import { cross, lerp3, minus, plus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 
 /**
@@ -82,7 +85,8 @@ type Vertex = { p: Vec3; n: Vec3; uv: Vec2 };
 
 type Bounds = { min: Vec3; max: Vec3; size: number };
 
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const middleOfTriangle = ([a, b, c]: readonly Vertex[]): Vec3 =>
+    [0, 1, 2].map((axis) => (a.p[axis] + b.p[axis] + c.p[axis]) / 3) as Vec3;
 
 const boundsOf = (soups: readonly Soup[]): Bounds => {
     const min: Vec3 = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
@@ -99,7 +103,7 @@ const boundsOf = (soups: readonly Soup[]): Bounds => {
 /** The size of the prop drawn as `soups`, along each axis. */
 export const extentOf = (soups: readonly Soup[]): Vec3 => {
     const { min, max } = boundsOf(soups);
-    return [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+    return minus(max, min);
 };
 
 const vertexOf = (soup: Soup, index: number): Vertex => ({
@@ -116,9 +120,9 @@ const push = (soup: Soup, { p, n, uv }: Vertex): void => {
 };
 
 const lerpVertex = (a: Vertex, b: Vertex, t: number): Vertex => ({
-    p: [a.p[0] + (b.p[0] - a.p[0]) * t, a.p[1] + (b.p[1] - a.p[1]) * t, a.p[2] + (b.p[2] - a.p[2]) * t],
-    n: [a.n[0] + (b.n[0] - a.n[0]) * t, a.n[1] + (b.n[1] - a.n[1]) * t, a.n[2] + (b.n[2] - a.n[2]) * t],
-    uv: [a.uv[0] + (b.uv[0] - a.uv[0]) * t, a.uv[1] + (b.uv[1] - a.uv[1]) * t],
+    p: lerp3(a.p, b.p, t),
+    n: lerp3(a.n, b.n, t),
+    uv: lerp2(a.uv, b.uv, t),
 });
 
 /** The triangles of a soup, as vertex triples. */
@@ -181,7 +185,7 @@ const planesAlong = (bounds: Bounds, decay: PropDecay, count: number, from = dec
     const planes: number[] = [];
     for (let i = 0; i <= count; i++) {
         const u = from + ((to - from) * i) / count;
-        planes.push(min[axis] + (decay.flip ? 1 - u : u) * (max[axis] - min[axis]));
+        planes.push(lerp(min[axis], max[axis], decay.flip ? 1 - u : u));
     }
     return planes;
 };
@@ -192,7 +196,7 @@ const progressOf =
     (p: Vec3): number => {
         const extent = bounds.max[axis] - bounds.min[axis] || 1;
         const along = (p[axis] - bounds.min[axis]) / extent;
-        return smooth(((flip ? 1 - along : along) - from) / Math.max(0.05, to - from));
+        return smoothstep(0, 1, ((flip ? 1 - along : along) - from) / Math.max(0.05, to - from));
     };
 
 /** The two axes across `axis`. */
@@ -213,11 +217,10 @@ const turned = (v: Vec3, axis: number, angle: number, center?: Vec3): Vec3 => {
 };
 
 const faceNormal = ([a, b, c]: readonly Vertex[]): Vec3 => {
-    const [ux, uy, uz] = [b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]];
-    const [vx, vy, vz] = [c.p[0] - a.p[0], c.p[1] - a.p[1], c.p[2] - a.p[2]];
+    const [ux, uy, uz] = minus(b.p, a.p);
+    const [vx, vy, vz] = minus(c.p, a.p);
     const n: Vec3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    const length = Math.hypot(...n) || 1;
-    return [n[0] / length, n[1] / length, n[2] / length];
+    return unit(n);
 };
 
 /**
@@ -243,7 +246,7 @@ const deform = (
                     const n = vertex.n;
                     return {
                         ...vertex,
-                        n: [n[0] + (face[0] - n[0]) * t, n[1] + (face[1] - n[1]) * t, n[2] + (face[2] - n[2]) * t],
+                        n: lerp3(n, face, t),
                     };
                 });
             }),
@@ -285,7 +288,7 @@ const melted = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup[
     const center = centerOf(bounds);
     const drips = random.range(3, 7);
     const vertical: PropDecay = { ...decay, axis: 1, flip: false };
-    const sag = (p: Vec3) => smooth(((p[1] - min[1]) / height - decay.from * 0.5) / (1 - decay.from * 0.5));
+    const sag = (p: Vec3) => smoothstep(0, 1, ((p[1] - min[1]) / height - decay.from * 0.5) / (1 - decay.from * 0.5));
     const move = (vertex: Vertex): Vertex => {
         const [x, y, z] = vertex.p;
         const h = (y - min[1]) / height;
@@ -296,9 +299,9 @@ const melted = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup[
         return {
             ...vertex,
             p: [
-                center[0] + (x - center[0]) * spread + lean[0] * t * t,
+                lerp(center[0], x, spread) + lean[0] * t * t,
                 Math.max(min[1] + 0.004, y - fall),
-                center[2] + (z - center[2]) * spread + lean[1] * t * t,
+                lerp(center[2], z, spread) + lean[1] * t * t,
             ],
         };
     };
@@ -375,13 +378,7 @@ const pixelated = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): So
     const progress = progressOf(bounds, decay);
     const { min, max, size } = bounds;
     const cell = size * random.range(0.055, 0.09);
-    const cut = planesAlong(
-        bounds,
-        decay,
-        1,
-        decay.from + (decay.to - decay.from) * 0.5,
-        decay.from + (decay.to - decay.from) * 0.5,
-    )[0];
+    const cut = planesAlong(bounds, decay, 1, lerp(decay.from, decay.to, 0.5), lerp(decay.from, decay.to, 0.5))[0];
     const center = centerOf(bounds);
     const snap = (value: number) => Math.round(value / cell) * cell;
     let blocks = 0;
@@ -389,14 +386,12 @@ const pixelated = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): So
         const kept: Vertex[][] = [];
         const cells = new Map<string, Vec3>();
         for (const triangle of splitAlong(trianglesOf(soup), decay.axis, [cut])) {
-            const middle: Vec3 = [0, 1, 2].map(
-                (axis) => (triangle[0].p[axis] + triangle[1].p[axis] + triangle[2].p[axis]) / 3,
-            ) as Vec3;
+            const middle = middleOfTriangle(triangle);
             const t = progress(middle);
             if (t < 0.5) {
                 kept.push(
                     triangle.map((vertex) => {
-                        const s = smooth(progress(vertex.p) / 0.5) * 0.85;
+                        const s = smoothstep(0, 1, progress(vertex.p) / 0.5) * 0.85;
                         const p = vertex.p.map((value) => value + (snap(value) - value) * s) as Vec3;
                         return { ...vertex, p };
                     }),
@@ -447,9 +442,7 @@ const growth = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup[
     const candidates: { soup: number; triangle: Vertex[]; weight: number }[] = [];
     soups.forEach((soup, index) => {
         for (const triangle of trianglesOf(soup)) {
-            const middle: Vec3 = [0, 1, 2].map(
-                (axis) => (triangle[0].p[axis] + triangle[1].p[axis] + triangle[2].p[axis]) / 3,
-            ) as Vec3;
+            const middle = middleOfTriangle(triangle);
             const t = settling(middle);
             if (t < 0.12) continue;
             const [ux, uy, uz] = [0, 1, 2].map((axis) => triangle[1].p[axis] - triangle[0].p[axis]);
@@ -469,7 +462,7 @@ const growth = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup[
         const [s, q] = r1 + r2 > 1 ? [1 - r1, 1 - r2] : [r1, r2];
         const [a, b, c] = chosen.triangle;
         const point: Vec3 = [0, 1, 2].map(
-            (axis) => a.p[axis] + (b.p[axis] - a.p[axis]) * s + (c.p[axis] - a.p[axis]) * q,
+            (axis) => lerp(a.p[axis], b.p[axis], s) + (c.p[axis] - a.p[axis]) * q,
         ) as Vec3;
         const normal = faceNormal(chosen.triangle);
         const t = progress(point);
@@ -537,7 +530,7 @@ const doubled = (soups: readonly Soup[], bounds: Bounds, decay: PropDecay): Soup
                 const p = turned(vertex.p, 1, angle, center);
                 return {
                     ...vertex,
-                    p: [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]] as Vec3,
+                    p: plus(p, shift) as Vec3,
                     n: turned(vertex.n, 1, angle),
                 };
             }),
@@ -651,7 +644,7 @@ const addCube = (soup: Soup, center: Vec3, edge: number, [rx, ry, rz]: Vec3): vo
     const rotate = (v: Vec3): Vec3 => turned(turned(turned(v, 0, rx), 1, ry), 2, rz);
     const corner = (x: number, y: number, z: number): Vec3 => {
         const r = rotate([x * h, y * h, z * h]);
-        return [center[0] + r[0], center[1] + r[1], center[2] + r[2]];
+        return plus(center, r);
     };
     const faces: [Vec3, Vec3, Vec3, Vec3][] = [
         [corner(1, -1, -1), corner(1, 1, -1), corner(1, 1, 1), corner(1, -1, 1)],
@@ -672,19 +665,9 @@ const addEllipsoid = (soup: Soup, center: Vec3, given: Vec3, up: Vec3, segments:
     // Never flat: a radius of nothing would leave its normals undefined.
     const radii = given.map((radius) => Math.max(0.01, radius)) as Vec3;
     // A frame with `up` as its second axis.
-    const length = Math.hypot(...up) || 1;
-    const u: Vec3 = [up[0] / length, up[1] / length, up[2] / length];
+    const u = unit(up);
     const helper: Vec3 = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    const cross = (a: Vec3, b: Vec3): Vec3 => [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ];
-    const normalise = (v: Vec3): Vec3 => {
-        const l = Math.hypot(...v) || 1;
-        return [v[0] / l, v[1] / l, v[2] / l];
-    };
-    const e1 = normalise(cross(helper, u));
+    const e1 = unit(cross(helper, u));
     const e2 = cross(u, e1);
     const at = (ring: number, segment: number): [Vec3, Vec3] => {
         const theta = (ring / rings) * Math.PI;
@@ -697,7 +680,7 @@ const addEllipsoid = (soup: Soup, center: Vec3, given: Vec3, up: Vec3, segments:
                 u[axis] * local[1] * radii[1] +
                 e2[axis] * local[2] * radii[2],
         ) as Vec3;
-        const n = normalise(
+        const n = unit(
             [0, 1, 2].map(
                 (axis) =>
                     (e1[axis] * local[0]) / radii[0] +
@@ -720,22 +703,16 @@ const addEllipsoid = (soup: Soup, center: Vec3, given: Vec3, up: Vec3, segments:
 
 /** A cone from a base of `radius` at `base` to a point at `tip`. */
 const addCone = (soup: Soup, base: Vec3, tip: Vec3, radius: number): void => {
-    const axis: Vec3 = [tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]];
-    const length = Math.hypot(...axis) || 1;
-    const u: Vec3 = [axis[0] / length, axis[1] / length, axis[2] / length];
+    const axis = minus(tip, base);
+    const u = unit(axis);
     const helper: Vec3 = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    const e1Raw: Vec3 = [
-        helper[1] * u[2] - helper[2] * u[1],
-        helper[2] * u[0] - helper[0] * u[2],
-        helper[0] * u[1] - helper[1] * u[0],
-    ];
-    const l1 = Math.hypot(...e1Raw) || 1;
-    const e1: Vec3 = [e1Raw[0] / l1, e1Raw[1] / l1, e1Raw[2] / l1];
-    const e2: Vec3 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]];
+    const e1Raw = cross(helper, u);
+    const e1 = unit(e1Raw);
+    const e2 = cross(u, e1);
     const segments = 7;
     const rim = (i: number): Vec3 => {
         const angle = (i / segments) * Math.PI * 2;
-        const [c, s] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        const [c, s] = polarOffset(angle, radius);
         return [0, 1, 2].map((k) => base[k] + e1[k] * c + e2[k] * s) as Vec3;
     };
     for (let i = 0; i < segments; i++) pushTriangle(soup, rim(i), tip, rim(i + 1));

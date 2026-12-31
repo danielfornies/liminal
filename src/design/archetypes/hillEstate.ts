@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { edgeAxis, openSpanOf } from '../../construction/edgeFrame';
 import {
     addCottage,
     addFlatHouse,
@@ -45,6 +45,7 @@ import { addCloudPine } from '../../construction/props/japaneseProps';
 import { addLotChair, addParkBench } from '../../construction/props/outdoorProps';
 import { addPedestrianBarrier } from '../../construction/props/streetProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp, sagAt } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -268,7 +269,7 @@ const hangWires = (context: ChunkContext, frame: AxisFrame): void => {
             const at = (along: number): Vec3 => {
                 const t = (along - from) / size;
                 const [x, z] = frame.point(along, pole[1]);
-                return [x, height - sag * 4 * t * (1 - t), z];
+                return [x, height - sagAt(sag, t), z];
             };
             const [start, end] = [Math.max(0, from), Math.min(size, from + size)];
             for (let piece = 0; piece < pieces; piece++)
@@ -468,7 +469,7 @@ const fenceSides = (context: ChunkContext): void => {
     for (const side of sides) {
         if (!info.edges[side].isFenced) continue;
 
-        const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
+        const frame = axisFrame(edgeAxis(side));
         const isFar = side === 's' || side === 'e';
         wallAlong(
             context,
@@ -571,7 +572,7 @@ const layClimbingRoad = (context: ChunkContext, frame: AxisFrame, level: number)
 const wallClimb = (context: ChunkContext, frame: AxisFrame, level: number): void => {
     const { size } = context;
     const [foot, head] = climbing;
-    const lift = (along: number) => Math.min(1, Math.max(0, (along - foot) / (head - foot))) * level;
+    const lift = (along: number) => clamp((along - foot) / (head - foot), 0, 1) * level;
     for (const towards of [1, -1] as const) {
         const across = towards === 1 ? pavementEdges[0] - wallInset : pavementEdges[1] + wallInset;
         wallAlong(
@@ -606,7 +607,7 @@ const climbingStreet: Archetype = {
         }
         const { side, level } = first;
         const isStreet = side === street.startSide || side === street.endSide;
-        const isOpen = context.info.edges[side].shape.kind === 'open';
+        const isOpen = context.edgeKind(side) === 'open';
         if (others.length || !isStreet || !isOpen || level > hillEstateConfig.climb.most) {
             buildTerraces(context);
             fenceSides(context);

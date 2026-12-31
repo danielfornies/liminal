@@ -1,6 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { groundDistance } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type LightBehavior, type LustreFigure, steadyLight } from '../../types/lights';
+import { fireLight, type LightBehavior, type LustreFigure, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { band, thinRing } from '../elements/fixings';
 import { glowColorOf } from '../elements/lighting';
@@ -11,8 +13,6 @@ import type { MeshBatcher, SlotInput } from '../MeshBatcher';
  * throws a star, a fall of crystal that throws rainbows, a globe of pierced gilt that throws lace, and, dim, a wheel and
  * a tree of candles whose light laps over itself (`Spot`'s `lustre`).
  */
-
-const fire = { kind: 'fire' } as const satisfies LightBehavior;
 
 /**
  * The star that a chandelier of a `radius` over a metre throws, from its lights at `height`: what a hall hung with ordinary ones
@@ -134,7 +134,8 @@ const drawBurner = (mesh: MeshBatcher, metal: MaterialKey, [x, y, z]: Vec3, size
     const isWax = burner.kind === 'flame';
     const top = foot + (isWax ? 0.12 : 0.1) * size;
     mesh.cylinder(isWax ? 'candleWax' : 'plasticWhite', [x, z], 0.017 * size, [foot, top], { segments: 5 });
-    if (burner.kind === 'flame') mesh.flame({ material: 'nakedFlame', animation: fire }, [x, top, z], 0.15 * size, 12);
+    if (burner.kind === 'flame')
+        mesh.flame({ material: 'nakedFlame', animation: fireLight }, [x, top, z], 0.15 * size, 12);
     else mesh.lathe(burner.lit, [x, top, z], scaled(profiles.bulb, 0.12 * size), 5);
 };
 
@@ -145,11 +146,7 @@ const swanNeck = (from: Vec3, to: Vec3, sag: number, steps: number): Vec3[] =>
         // It leaves level, dips past the middle and comes up steeply under the light.
         const out = Math.sin((t * Math.PI) / 2) ** 0.9;
         const dip = Math.sin(t * Math.PI) ** 1.2 * sag;
-        return [
-            from[0] + (to[0] - from[0]) * out,
-            from[1] + (to[1] - from[1]) * t ** 2 - dip,
-            from[2] + (to[2] - from[2]) * out,
-        ];
+        return [lerp(from[0], to[0], out), lerp(from[1], to[1], t ** 2) - dip, lerp(from[2], to[2], out)];
     });
 
 const drawBranch = (mesh: MeshBatcher, metal: MaterialKey, points: readonly Vec3[], radius: number): void => {
@@ -188,12 +185,12 @@ const drawTier = (
 const hangCrystal = (mesh: MeshBatcher, tips: readonly Vec3[], size: number): void => {
     for (const [index, tip] of tips.entries()) {
         const next = tips[(index + 1) % tips.length];
-        const apart = Math.hypot(next[0] - tip[0], next[2] - tip[2]);
+        const apart = groundDistance(tip, next);
         const beads = 4;
         for (let bead = 1; bead < beads; bead++) {
             const t = bead / beads;
             const y = tip[1] - apart * 1.1 * t * (1 - t);
-            const at: Vec3 = [tip[0] + (next[0] - tip[0]) * t, y, tip[2] + (next[2] - tip[2]) * t];
+            const at: Vec3 = [lerp(tip[0], next[0], t), y, lerp(tip[2], next[2], t)];
             drawDrop(mesh, at, size * (bead === 2 ? 0.13 : 0.07));
         }
         drawDrop(mesh, [tip[0], tip[1] - 0.01, tip[2]], size * 0.17);
@@ -289,8 +286,8 @@ export const addCrystalCascade = (context: ChunkContext, at: Vec2, { bottom, rad
                 const angle = ((strand + (hoop % 2) / 2) / strands) * Math.PI * 2;
                 for (let drop = 0; drop < 3; drop++) {
                     const t = (drop + 0.2) / 3;
-                    const out = reach + (below - reach) * t ** 1.8;
-                    const y = height + (foot - height) * t;
+                    const out = lerp(reach, below, t ** 1.8);
+                    const y = lerp(height, foot, t);
                     drawDrop(mesh, [x + Math.cos(angle) * out, y, z + Math.sin(angle) * out], 0.09 + drop * 0.035);
                 }
             }
@@ -396,7 +393,7 @@ export const addCandleWheel = (context: ChunkContext, at: Vec2, { bottom, radius
         candela: 46,
         fill: 14,
         color: glowColorOf('candleFlame'),
-        behavior: fire,
+        behavior: fireLight,
         within,
     });
 };
@@ -442,7 +439,7 @@ export const addCandleTree = (context: ChunkContext, placement: PropPlacement, h
         candela: 24,
         fill: 7,
         color: glowColorOf('candleFlame'),
-        behavior: fire,
+        behavior: fireLight,
         within,
     });
 };

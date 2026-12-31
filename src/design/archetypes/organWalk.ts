@@ -1,11 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { compass, distanceBetween, headingTo, polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
+import { fireLight, steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
-import { layTrails, type Trail, turnsToward } from './recipes';
+import { type Trail, turnsToward, waysMeeting } from './recipes';
 
 const forest = { gap: 0.94, lowest: 2.6, tallest: 19 };
 
@@ -47,17 +47,14 @@ const plantPipes = (context: ChunkContext, hub: Vec2, trails: readonly Trail[]):
             ];
             if (position[0] > size - 0.6) continue;
 
-            const depth = Math.min(
-                awayFrom(trails, position) - 1.15,
-                Math.hypot(position[0] - hub[0], position[1] - hub[1]) - 2.5,
-            );
+            const depth = Math.min(awayFrom(trails, position) - 1.15, distanceBetween(hub, position) - 2.5);
             if (depth < 0) continue;
 
             const height = Math.min(forest.tallest, forest.lowest + depth * 4.4 + random.range(-0.4, 1.4));
             const radius = 0.075 + height * 0.0165;
             if (!placement.claim(rectAround(position, radius), { borderMargin: 0.2 })) continue;
 
-            const facing = Math.atan2(hub[1] - position[1], hub[0] - position[0]);
+            const facing = headingTo(position, hub);
             pipe(context, position, height, random.pick(metals), facing);
         }
 };
@@ -100,7 +97,7 @@ const keysAndBench = (context: ChunkContext, hub: Vec2, facing: Vec2): void => {
         mesh.box('pewOak', [-0.6, 0.48, 0.52], [0.6, 0.54, 0.86]);
         for (const x of [-0.55, 0.47]) mesh.box('pewOak', [x, 0, 0.55], [x + 0.08, 0.48, 0.83]);
         context.addBoxCollider({ x0: -1.05, z0: -0.5, x1: 1.05, z1: 0.1 });
-        context.addLight([0, 2.1, 0.5], { color: 0xffbf78, candela: 12, behavior: { kind: 'fire' } });
+        context.addLight([0, 2.1, 0.5], { color: 0xffbf78, candela: 12, behavior: fireLight });
     });
 };
 
@@ -115,22 +112,11 @@ const organWalk: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random } = context;
         context.raiseCeiling(21);
-        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
-        const trails = layTrails(context, hub, 0.95);
-        placement.reserve(rectAround(hub, 2.2));
+        const { hub, trails } = waysMeeting(context, { wander: 1, half: 0.95, clear: 2.2 });
         context.mesh.withoutRefinement(() => plantPipes(context, hub, trails));
-        keysAndBench(
-            context,
-            hub,
-            random.pick<Vec2>([
-                [1, 0],
-                [-1, 0],
-                [0, 1],
-                [0, -1],
-            ]),
-        );
+        keysAndBench(context, hub, random.pick<Vec2>(compass));
         context.addLight([hub[0], 13, hub[1]], { color: 0xcfe0ff, candela: 60, behavior: steadyLight, fill: true });
         context.addSight(hub, 1.6, 'wondrous');
     },

@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { borderPoint, openSpanOf } from '../../construction/edgeFrame';
 import { type Landform, shapeGround } from '../../construction/elements/relief';
 import { addGrassTuft } from '../../construction/props/groundCover';
 import { addWhiteBench } from '../../construction/props/heavenProps';
-import { clamp, lerp, smoothstep } from '../../shared/math';
+import { distanceBetween, pacedAlong, polar } from '../../shared/geometry';
+import { clamp, middleOfSpan, smoothstep } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -32,23 +33,9 @@ const wayInAt = (context: ChunkContext, side: Side): Vec2 => {
     const { size, info } = context;
     const { shape } = info.edges[side];
     const span = openSpanOf(shape) ?? [0, size];
-    const along = shape.kind === 'open' ? crossingOf(context, side) : (span[0] + span[1]) / 2;
-    const across: Record<Side, Vec2> = { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] };
-    return across[side];
+    const along = shape.kind === 'open' ? crossingOf(context, side) : middleOfSpan(span);
+    return borderPoint(size, side, along);
 };
-
-/** Points about `step` metres apart along the straight legs through `corners`. */
-const alongLine = (corners: readonly Vec2[], step: number): Vec2[] =>
-    corners.slice(1).reduce<Vec2[]>(
-        (points, to, leg) => {
-            const from = corners[leg];
-            const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / step));
-            for (let index = 1; index <= steps; index++)
-                points.push([lerp(from[0], to[0], index / steps), lerp(from[1], to[1], index / steps)]);
-            return points;
-        },
-        [corners[0]],
-    );
 
 /** A point of the bulb fields by how far along their rows it lies and how far across them. */
 type RowPoint = (along: number, across: number) => Vec2;
@@ -78,7 +65,7 @@ const layLanes = (context: ChunkContext, runsSouth: boolean, at: RowPoint): Vec2
         const entry = enters(side);
         return [entry, at(clamp(runsSouth ? entry[1] : entry[0], 3, context.size - 3), middle)];
     });
-    return [lane, ...joins].map((points) => alongLine(points, 0.4));
+    return [lane, ...joins].map((points) => pacedAlong(points, 0.4));
 };
 
 /**
@@ -155,7 +142,7 @@ const spiralPath = (center: Vec2, start: number): Vec2[] => {
         const distance = spiral.foot - (round + shelf / 2) * spiral.pitch;
         const angle = start + round * Math.PI * 2;
         const reach = Math.max(0.2, distance);
-        return [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach] as Vec2;
+        return polar(center, angle, reach) as Vec2;
     });
 };
 
@@ -167,7 +154,7 @@ const waysIn = (context: ChunkContext, center: Vec2): Vec2[][] =>
             const entry = context.stairFeet[side] ?? wayInAt(context, side);
             const [dx, dz] = [entry[0] - center[0], entry[1] - center[1]];
             const scale = spiral.ring / Math.hypot(dx, dz);
-            return alongLine([entry, [center[0] + dx * scale, center[1] + dz * scale]], 0.4);
+            return pacedAlong([entry, [center[0] + dx * scale, center[1] + dz * scale]], 0.4);
         });
 
 /**
@@ -188,7 +175,7 @@ const spiralHill: Archetype = {
         const climb = spiralPath(center, start);
         const ring = Array.from({ length: 65 }, (_, step): Vec2 => {
             const angle = start + (step / 64) * Math.PI * 2;
-            return [center[0] + Math.cos(angle) * spiral.ring, center[1] + Math.sin(angle) * spiral.ring];
+            return polar(center, angle, spiral.ring);
         });
         const ways = waysIn(context, center);
         for (const points of [climb, ring, ...ways])
@@ -199,7 +186,7 @@ const spiralHill: Archetype = {
         for (let x = size / 2 - spiral.foot; x < size / 2 + spiral.foot; x += spacing)
             for (let z = size / 2 - spiral.foot; z < size / 2 + spiral.foot; z += spacing) {
                 const point: Vec2 = [x + random.range(-0.12, 0.12), z + random.range(-0.12, 0.12)];
-                const distance = Math.hypot(point[0] - center[0], point[1] - center[1]);
+                const distance = distanceBetween(center, point);
                 if (distance > spiral.foot - 0.1 || distance < spiral.top + 0.2 || !isOpenGround(context, point))
                     continue;
                 addGrassTuft(context, random, point, random.range(0.34, 0.46), flower, { cards: 2 });

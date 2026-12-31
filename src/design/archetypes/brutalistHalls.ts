@@ -20,6 +20,7 @@ import {
 } from '../../construction/props/hallProps';
 import { addLectern } from '../../construction/props/salonProps';
 import { addPlant } from '../../construction/props/spaProps';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
 import { linePlinths } from '../artworks';
@@ -182,7 +183,7 @@ const councilChamber: Archetype = {
                 addLectureRow(
                     context,
                     {
-                        position: frame.point(along((distances[0] + distances[1]) / 2 + 0.2), middle + side * 2.25),
+                        position: frame.point(along(middleOfSpan(distances) + 0.2), middle + side * 2.25),
                         turns: toChair,
                         elevation: height,
                     },

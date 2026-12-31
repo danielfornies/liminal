@@ -28,6 +28,7 @@ import {
 import { addKitchenette } from '../../construction/props/officeProps';
 import { addBarCounter, addBunkBed, addGrandPiano } from '../../construction/props/salonProps';
 import { addLockerBank, addShowerStall, addWashstand } from '../../construction/props/serviceProps';
+import { middleOfSpan } from '../../shared/math';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
@@ -58,6 +59,7 @@ import {
     claimFreeSpot,
     fixtureState,
     gridCenters,
+    nearMiddle,
     nudged,
 } from './recipes';
 
@@ -462,7 +464,7 @@ const penthouse: Archetype = {
     label: 'Penthouse',
     weight: 0.9,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         context.standAlone();
         context.raiseCeiling(6.2);
         const windowed = random.shuffle([...sides]).flatMap((side) => {
@@ -471,7 +473,7 @@ const penthouse: Archetype = {
         });
         const glazed = windowed.slice(0, random.integer(1, 2));
         for (const { side, span } of glazed) addNightGlass(context, side, span);
-        const middle: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const middle = nearMiddle(context, 1);
         const pit: Rect = { x0: middle[0] - 2.2, z0: middle[1] - 1.8, x1: middle[0] + 2.2, z1: middle[1] + 1.8 };
         if (context.placement.isFree(expandRect(pit, 0.6), { borderMargin: 1 })) {
             const depth = 0.45;
@@ -498,7 +500,7 @@ const penthouse: Archetype = {
         if (piano && random.chance(0.6)) addGrandPiano(context, { position: piano, turns: random.pick([0, 2]) });
         // One armchair drawn up to the middle of each window.
         for (const { side, span } of glazed) {
-            const seat = pointOnSide(context, side, (span[0] + span[1]) / 2, 2.2);
+            const seat = pointOnSide(context, side, middleOfSpan(span), 2.2);
             if (context.placement.claim(rectAround(seat, 0.5)))
                 addArmchair(context, { position: seat, turns: facingInto(oppositeSide[side]) });
         }

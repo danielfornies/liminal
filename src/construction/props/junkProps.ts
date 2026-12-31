@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { turnRound } from '../../shared/math';
 import { hash, type SeededRandom } from '../../shared/random';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -77,7 +78,7 @@ const drawGear: JunkPiece = (mesh, random) => {
     const teeth = 11;
     for (let tooth = 0; tooth < teeth; tooth++) {
         const angle = (tooth / teeth) * turnRound;
-        const at: Vec3 = [Math.cos(angle) * (radius + 0.03), 0.045, Math.sin(angle) * (radius + 0.03)];
+        const at = onCircle(angle, radius + 0.03, 0.045);
         mesh.orientedBox(iron, at, [0.1, 0.085, 0.08], [0, -angle, 0]);
     }
     mesh.cylinder('greasyIron', [0, 0], radius * 0.32, [0.06, 0.15], { segments: 8 });

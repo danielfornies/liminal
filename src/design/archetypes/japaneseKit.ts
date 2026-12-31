@@ -1,5 +1,4 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addFernClump } from '../../construction/props/gardenProps';
 import {
@@ -11,6 +10,8 @@ import {
 } from '../../construction/props/japaneseProps';
 import { addStoneLantern } from '../../construction/props/spaProps';
 import { addReeds } from '../../construction/props/woodlandProps';
+import { polar } from '../../shared/geometry';
+import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { worldConfig } from '../worldConfig';
@@ -83,7 +84,7 @@ export const fallenLeaves = (
         const [half, turn] = [random.range(0.5, 0.95), random.range(0, Math.PI * 2)];
         const corner = (step: number): Vec3 => {
             const [cx, cz] = polar([px, pz], turn + (step * Math.PI) / 2, half);
-            return [Math.min(15.8, Math.max(0.2, cx)), height + drift * 0.001, Math.min(15.8, Math.max(0.2, cz))];
+            return [clamp(cx, 0.2, 15.8), height + drift * 0.001, clamp(cz, 0.2, 15.8)];
         };
         mesh.quad(
             colour,

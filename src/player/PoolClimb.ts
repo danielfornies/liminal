@@ -1,5 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { WorldPhysics } from '../world/WorldPhysics';
 import { curveThrough } from './motion';
@@ -175,9 +175,9 @@ export class PoolClimb {
         const forward = curveThrough(poses.forward, at);
         return {
             position: [
-                x + (this.landing[0] - x) * forward,
-                y + (this.landing[1] - y) * curveThrough(poses.rise, at),
-                z + (this.landing[2] - z) * forward,
+                lerp(x, this.landing[0], forward),
+                lerp(y, this.landing[1], curveThrough(poses.rise, at)),
+                lerp(z, this.landing[2], forward),
             ],
             lower: curveThrough(poses.lower, at),
             nod: curveThrough(poses.nod, at),

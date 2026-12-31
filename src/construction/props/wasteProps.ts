@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { turnRound } from '../../shared/math';
+import { lerp, turnRound } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addLump } from '../elements/nature';
@@ -66,7 +66,7 @@ export const strewClinker = (context: ChunkContext): void =>
             for (let each = 0; each < strewn.tries; each++) {
                 const point: Vec2 = [random.range(0.1, size - 0.1), random.range(0.1, size - 0.1)];
                 // Small ones by far the most.
-                const across = strewn.size[0] + (strewn.size[1] - strewn.size[0]) * random.next() ** 3;
+                const across = lerp(strewn.size[0], strewn.size[1], random.next() ** 3);
                 if (!random.chance(soilAt(terrain, point) === 'clinker' ? 0.7 : 0.04)) continue;
 
                 const sunk = across * random.range(0, 0.35);

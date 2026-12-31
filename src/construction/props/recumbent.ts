@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp } from '../../shared/math';
 import type { MeshBatcher } from '../MeshBatcher';
 import { above, displace, ellipsoid, roundBox, roundCone, type Solid, smoothUnion, valueNoise } from '../sculpt/sdf';
 
@@ -48,7 +49,7 @@ const bodySolid = (repose: Repose): Solid => {
             roundBox([0, 0.03, 0.55], [0.2, 0.03, 0.34], 0.03),
         ),
         (x, _y, z) => {
-            const fall = Math.min(1, Math.max(0, (z + 0.25) / 0.5));
+            const fall = clamp((z + 0.25) / 0.5, 0, 1);
             return 0.016 * fall * (Math.abs(Math.sin(x * 34 + valueNoise(x * 3, 1, z * 2.4) * 2.2)) - 0.6);
         },
         0.016,
@@ -64,7 +65,7 @@ const sheetSolid = (): Solid =>
     displace(
         smoothUnion(0.085, headSolid(), bodySolid('crossed'), roundBox([0, 0, 0.02], [0.3, 0.05, 0.97], 0.045)),
         (x, y, z) => {
-            const raised = Math.min(1, Math.max(0, (y - 0.04) / 0.05));
+            const raised = clamp((y - 0.04) / 0.05, 0, 1);
             const crease = Math.abs(Math.sin(z * 15 + x * 19 + valueNoise(x * 4, y * 4, z * 3) * 3.4));
             return 0.013 * raised * (crease - 0.64);
         },

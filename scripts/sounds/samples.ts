@@ -8,12 +8,11 @@
  * are crossfaded so it comes round without a seam. It encodes each to mono AAC in `public/sounds/`. The
  * songs, crowds, whispers and birds were cut by hand, and are not here.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loopPadding, type SampleId, sampleLibrary } from '../../src/design/sampleLibrary.ts';
 import { typedEntries } from '../../src/shared/objects.ts';
-import { cacheFolder, previewOf, samplesOf, withoutRumble, writeWave } from './recordings.ts';
+import { cacheFolder, encodeVariable, previewOf, samplesOf, withoutRumble } from './recordings.ts';
 
 const soundFolder = join(resolve(import.meta.dirname, '../..'), 'public/sounds');
 
@@ -316,16 +315,9 @@ mkdirSync(cacheFolder, { recursive: true });
 for (const [id, cut] of typedEntries<SampleId, Cut>(cuts)) {
     if (!cut || (chosen.length > 0 && !chosen.includes(id))) continue;
 
-    const wave = join(cacheFolder, `${id}.wav`);
-    const target = join(soundFolder, `${id}.m4a`);
-    writeWave(cutSample(id, cut), cut.rate, wave);
-    try {
-        const quality = ['-s', '3', '-u', 'vbrq', String(encodeQuality), '-q', '127'];
-        execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', ...quality, wave, target]);
-    } finally {
-        rmSync(wave, { force: true });
-    }
-    process.stdout.write(
-        `  ${id}: ${(cut.to - cut.from).toFixed(1)} s, ${Math.round(statSync(target).size / 1024)} KB\n`,
-    );
+    encodeVariable(cutSample(id, cut), { sampleRate: cut.rate }, join(soundFolder, `${id}.m4a`), {
+        quality: encodeQuality,
+        id,
+        seconds: cut.to - cut.from,
+    });
 }

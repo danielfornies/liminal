@@ -16,6 +16,7 @@ import { seaLockConfig } from '../../design/seaLock';
 import type { LockSignSettings } from '../../materials/lockSignsMaterial';
 import { createLockJetMaterial, createLockWaterMaterial, type JetSettings } from '../../materials/lockWaterMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { lerp } from '../../shared/math';
 import type { LockPlace } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
 import { type BasinFlow, type LockBasin, landsAt } from '../../world/LockBasin';
@@ -32,7 +33,7 @@ const jetGeometry = ([x, y, z]: readonly [number, number, number]): TubeGeometry
     const lands = landsAt(x);
     const points = Array.from({ length: 9 }, (_, step) => {
         const share = step / 8;
-        return new Vector3(from + (lands - from) * share ** 0.55, (y - mouth.down) * (1 - share), z);
+        return new Vector3(lerp(from, lands, share ** 0.55), (y - mouth.down) * (1 - share), z);
     });
     return new TubeGeometry(new CatmullRomCurve3(points), 28, 0.075, 12);
 };

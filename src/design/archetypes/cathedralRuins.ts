@@ -14,10 +14,11 @@ import {
 } from '../../construction/props/sacredProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import { ruinRandom } from '../churchRuin';
 import type { Archetype } from './archetype';
 import { rankOf } from './grandKit';
-import { axisFrame, claimAcrossWays, preferredAxis } from './recipes';
+import { anywhere, axisFrame, claimAcrossWays, preferredAxis } from './recipes';
 
 /** How a pier of a ruin stands: whole, or broken off at some height, or gone to its stump of plinth. */
 type Ruin = { kind: 'whole' } | { kind: 'broken'; height: number } | { kind: 'gone' };
@@ -90,20 +91,9 @@ const ruinedNave: Archetype = {
         );
         rankOf(context, random.integer(2, 4), [1.4, 0.5], (placement) => addNavePew(context, placement, 2.4), 0.5);
         for (let patch = 0; patch < 6; patch++)
-            addMossCushion(
-                context,
-                random,
-                [random.range(2, size - 2), random.range(2, size - 2)],
-                random.range(0.8, 1.6),
-            );
+            addMossCushion(context, random, anywhere(context, 2), random.range(0.8, 1.6));
         for (let tuft = 0; tuft < 14; tuft++)
-            addGrassTuft(
-                context,
-                random,
-                [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)],
-                random.range(0.3, 0.7),
-                'grassTuft',
-            );
+            addGrassTuft(context, random, anywhere(context, 1.5), random.range(0.3, 0.7), 'grassTuft');
         layLedgers(context, random.integer(2, 4));
     },
 };
@@ -116,7 +106,7 @@ const addEmbers = (context: ChunkContext, [x, z]: Vec2): void =>
             const out = Math.sqrt(lump / 14);
             const size = 0.15 - out * 0.09;
             context.mesh.ellipsoid(
-                { material: 'ember', animation: { kind: 'fire' } },
+                { material: 'ember', animation: fireLight },
                 [x + Math.cos(angle) * out * 0.46, 0.01, z + Math.sin(angle) * out * 0.33],
                 [size * 1.3, size * 0.55, size],
                 [0, 1, 0],
@@ -128,9 +118,9 @@ const addEmbers = (context: ChunkContext, [x, z]: Vec2): void =>
 
 /** A charred roof beam fallen to the floor where there is room for it, so that it never bars the way between two doors. */
 const dropBeam = (context: ChunkContext): void => {
-    const { random, size } = context;
+    const { random } = context;
     for (let attempt = 0; attempt < 5; attempt++) {
-        const at: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+        const at = anywhere(context, 3);
         const yaw = random.range(0, Math.PI);
         const length = random.range(3.5, 5);
         const [dx, dz] = [(Math.cos(yaw) * length) / 2, (-Math.sin(yaw) * length) / 2];
@@ -191,7 +181,7 @@ const burntChapel: Archetype = {
         for (const along of [4.4, 8, 11.6]) {
             const [x, z] = frame.point(along, middle + random.range(-0.3, 0.3));
             addEmbers(context, [x, z]);
-            context.addLight([x, 0.6, z], { color: 0xff7a30, candela: 16, behavior: { kind: 'fire' } });
+            context.addLight([x, 0.6, z], { color: 0xff7a30, candela: 16, behavior: fireLight });
         }
     },
 };

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { wallFacePoint } from '../edgeFrame';
 import { alongToFaceX, type Bay, type FacadeBuilder, type FacadeSite, glazingBars } from './facadeSite';
@@ -154,7 +155,7 @@ export const lodgeFacade: FacadeBuilder = {
     drawBay: (site, bay) => {
         const front = drawWindowedBay(site, bay, lodge);
         if (bay.passage) raisePorch(site, bay.passage);
-        raiseDormer(site, (bay.span[0] + bay.span[1]) / 2);
+        raiseDormer(site, middleOfSpan(bay.span));
         return front;
     },
     drawOver: (site) => raiseRoof(site, lodgeRoof),

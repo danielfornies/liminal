@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Vector3 } from 'three';
 import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import { minus } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
@@ -20,7 +21,7 @@ const difference = (grid: Grid, row: number, column: number, alongRow: boolean):
     const [before, after] = [Math.max(0, index - 1), Math.min(last, index + 1)];
     const a = alongRow ? grid[row][before] : grid[before][column];
     const b = alongRow ? grid[row][after] : grid[after][column];
-    return [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    return minus(b, a);
 };
 
 /** The normal of a grid at a point: across its rows crossed with along them, flipped if `inward`. */

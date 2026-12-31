@@ -21,6 +21,7 @@ import { addSmallThing, addVase } from '../../construction/props/smallThings';
 import { addPlant } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { type PaintingSubject, paintingAspect } from '../../materials/textures/paintingTexture';
+import { middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
@@ -61,7 +62,7 @@ const openings = {
 /** The front door, in the west edge wall of the entrance hall: how far along it its middle lies. */
 const frontDoor = {
     side: bedroomConfig.frontDoor.side,
-    along: (bedroomConfig.frontDoor.span[0] + bedroomConfig.frontDoor.span[1]) / 2,
+    along: middleOfSpan(bedroomConfig.frontDoor.span),
 };
 /** The house's windows, each on an edge wall: along it, and sill to head. */
 const windows: { side: Side; span: Vec2; heights: Vec2 }[] = [
@@ -72,7 +73,7 @@ const windows: { side: Side; span: Vec2; heights: Vec2 }[] = [
 ];
 /** Where each window is, in chunk coordinates at the wall: the birds outside are heard from the nearest. */
 export const houseWindows: Vec2[] = windows.map(({ side, span }) => {
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     return side === 'n' ? [middle, 0] : side === 's' ? [middle, 16] : side === 'w' ? [0, middle] : [16, middle];
 });
 
@@ -371,8 +372,8 @@ const furnishEntrance = (context: ChunkContext): void => {
  * left: the hallway the dream begins in has it all in the same places (`homeHallway.ts`).
  */
 export const houseHall = {
-    bathroomDoor: 16 - (openings.bath[0] + openings.bath[1]) / 2,
-    kitchenDoor: 16 - (openings.kitchen[0] + openings.kitchen[1]) / 2,
+    bathroomDoor: 16 - middleOfSpan(openings.bath),
+    kitchenDoor: 16 - middleOfSpan(openings.kitchen),
     painting: { along: 2.3, subject: 'house' satisfies PaintingSubject, width: 0.7, bottom: 1.35 },
     light: 3.1,
     /** How bright its light is, left on at night. */

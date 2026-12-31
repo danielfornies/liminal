@@ -141,7 +141,7 @@ export class BeneathWave {
     /** Takes it `deltaSeconds` on, to `under` seconds since it struck, and hardly turns whoever asked for less motion. */
     update(deltaSeconds: number, under: number, isGentle: boolean): void {
         const { runs, rolls, light } = underLook;
-        const slow = (first: number, last: number, rate: number) => last + (first - last) * Math.exp(-under * rate);
+        const slow = (first: number, last: number, rate: number) => lerp(last, first, Math.exp(-under * rate));
         const since = under - (waveFallConfig.knocks.findLast((knock) => knock <= under) ?? -10);
         const knocked = Math.exp(-since * 3.2);
         // It runs one way and then another, and never settles.

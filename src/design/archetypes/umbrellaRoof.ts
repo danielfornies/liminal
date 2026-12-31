@@ -3,11 +3,12 @@ import { addPuddle } from '../../construction/elements/puddles';
 import { addCafeChair } from '../../construction/props/cityProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { backFacades } from './alley';
 import type { Archetype } from './archetype';
-import { randomTurns } from './recipes';
+import { anywhere, randomTurns } from './recipes';
 import { claimClear } from './schoolKit';
 
 /** An open umbrella in its own frame, its eight panels drawn from above and below, its stick hanging under it. */
@@ -17,7 +18,7 @@ const openUmbrella = (context: ChunkContext, cloth: MaterialKey, radius: number)
     const crown: Vec3 = [0, radius * 0.42, 0];
     const rim = (panel: number): Vec3 => {
         const angle = (panel / panels) * Math.PI * 2;
-        return [Math.cos(angle) * radius, 0, Math.sin(angle) * radius];
+        return onCircle(angle, radius, 0);
     };
     const shoulder = (panel: number): Vec3 => {
         const [x, , z] = rim(panel);
@@ -92,20 +93,16 @@ const umbrellaRoof: Archetype = {
                     });
             }
         }
-        const dropped = [random.range(3.5, size - 3.5), random.range(3.5, size - 3.5)] as const;
+        const dropped = anywhere(context, 3.5);
         if (claimClear(context, rectAround([...dropped], 0.9), 0.3))
             context.withFrame(
                 { position: [...dropped], turns: 0, elevation: 0.42, pose: { yaw: random.range(0, 6), roll: 2.05 } },
                 () => openUmbrella(context, 'awningRed', 0.8),
             );
         for (let puddle = random.integer(4, 7); puddle > 0; puddle--)
-            addPuddle(
-                context,
-                [random.range(2, size - 2), random.range(2, size - 2)],
-                [random.range(0.5, 1.4), random.range(0.4, 0.9)],
-            );
+            addPuddle(context, anywhere(context, 2), [random.range(0.5, 1.4), random.range(0.4, 0.9)]);
         for (let chair = 0; chair < 2; chair++) {
-            const position = [random.range(2, size - 2), random.range(2, size - 2)] as const;
+            const position = anywhere(context, 2);
             if (placement.claim(rectAround([...position], 0.5), { borderMargin: 0.6 }))
                 addCafeChair(context, { position: [...position], turns: randomTurns(random) });
         }

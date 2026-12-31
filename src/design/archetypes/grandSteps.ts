@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeSpan } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { wallFrame } from '../../construction/elements/levels';
 import { addPendant } from '../../construction/elements/lighting';
-import { polar } from '../../construction/elements/organic';
 import { addPodium, type PodiumOptions, type PodiumTop, podiumGround } from '../../construction/elements/podium';
 import { addArchRib, addClusteredPier, addRoseWindow } from '../../construction/elements/sacred';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
@@ -17,7 +17,8 @@ import {
 } from '../../construction/props/sacredProps';
 import { addAbstractForm, addGiantEgg, addMonolith, addStatue } from '../../construction/props/sculptureProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { lerp2, polar } from '../../shared/geometry';
+import { expandRect, rectAround, rectBetween, rectCenter } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides, type ZoneId } from '../../types/world';
 import { solidForms, stairLookFor } from '../stairLooks';
@@ -229,12 +230,7 @@ const raiseColumns = (
     if (!lintel) return;
 
     for (const [from, to] of rows) {
-        const beam: Rect = {
-            x0: Math.min(from[0], to[0]),
-            z0: Math.min(from[1], to[1]),
-            x1: Math.max(from[0], to[0]),
-            z1: Math.max(from[1], to[1]),
-        };
+        const beam: Rect = rectBetween(from, to);
         // An architrave, a frieze set back over it and a cornice standing out over both.
         for (const [half, low, high] of [
             [0.46, 0, 0.3],
@@ -293,7 +289,7 @@ const siteOf = (context: ChunkContext, stone: MaterialKey): Site => {
 /** The columns of a terrace: a row along the head of its steps, the middle bay the widest. */
 const terraceColumns = (side: Side, rect: Rect, depth: number): { spots: Vec2[]; rows: [Vec2, Vec2][] } => {
     const { point } = wallFrame(side);
-    const across = side === 'n' || side === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const across = edgeSpan(rect, side);
     const middle = (across[0] + across[1]) / 2;
     const half = (across[1] - across[0]) / 2 - 0.8;
     const bays = Math.max(1, Math.round((half - 1.7) / 2.6));
@@ -326,11 +322,7 @@ const islandColumns = (top: PodiumTop, column: StepStyle['column']): { spots: Ve
     if (stout) return { spots: corners, rows };
 
     // The middle bay of each side stays wider than those by the corners.
-    const spots = rows.flatMap(([from, to]) =>
-        [0, 0.29, 0.71].map(
-            (share): Vec2 => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share],
-        ),
-    );
+    const spots = rows.flatMap(([from, to]) => [0, 0.29, 0.71].map((share): Vec2 => lerp2(from, to, share)));
     return { spots, rows };
 };
 

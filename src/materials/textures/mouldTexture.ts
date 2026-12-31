@@ -1,3 +1,5 @@
+import { polar } from '../../shared/geometry';
+import { clamp, lerp } from '../../shared/math';
 import { latticeUnit, type SeededRandom, valueNoise } from '../../shared/random';
 import { hex } from '../catalog/helpers';
 import { algaeOverWater, type Mould, moulds, type Scum, scums } from '../wallSheets';
@@ -82,7 +84,7 @@ const threads = (
     if (left <= 0 || width < 0.5) return;
 
     const length = random.range(10, 26);
-    const next: Point = [x + Math.cos(angle) * length, y + Math.sin(angle) * length];
+    const next: Point = polar([x, y], angle, length);
     context.lineWidth = width;
     context.beginPath();
     context.moveTo(x, y);
@@ -274,10 +276,10 @@ export const algaeTexture = (seed: number, state: AlgaeState): TextureSet => {
             const grain = latticeUnit(seed + 1, column, row);
             const isSpeck = texel.alpha > 0.5;
             if (!isSpeck) {
-                const depth = Math.min(1.999, Math.max(0, (thick * 0.9 + rested * 0.7) * patchy * 2));
+                const depth = clamp((thick * 0.9 + rested * 0.7) * patchy * 2, 0, 1.999);
                 const [from, to] = [film[Math.floor(depth)], film[Math.floor(depth) + 1]].map(hex);
                 for (let channel = 0; channel < 3; channel++)
-                    texel.color[channel] = from[channel] + (to[channel] - from[channel]) * (depth % 1);
+                    texel.color[channel] = lerp(from[channel], to[channel], depth % 1);
             }
             for (let channel = 0; channel < 3; channel++) texel.color[channel] *= 0.86 + grain * 0.28;
             texel.alpha = isSpeck ? 1 : grained(seed, Math.max(0, cover), column, row);
@@ -298,13 +300,7 @@ const scumPainters: Record<Scum, Painter> = {
             for (let leaf = random.integer(2, 3); leaf > 0; leaf--) {
                 const angle = random.range(0, Math.PI * 2);
                 const radius = random.range(2.6, 5);
-                fillEllipse(
-                    context,
-                    [at[0] + Math.cos(angle) * radius, at[1] + Math.sin(angle) * radius],
-                    [radius, radius * 0.78],
-                    color,
-                    angle,
-                );
+                fillEllipse(context, polar([at[0], at[1]], angle, radius), [radius, radius * 0.78], color, angle);
             }
         }
     },
@@ -346,7 +342,7 @@ const scumPainters: Record<Scum, Painter> = {
             context.strokeStyle = random.pick(['#3a3216', '#2b2611', '#4c421d', '#574a22']);
             const width = random.range(4, 11);
             for (let step = 0; step < 6; step++) {
-                const next: Point = [x + Math.cos(angle) * 17, y + Math.sin(angle) * 17];
+                const next: Point = polar([x, y], angle, 17);
                 context.lineWidth = width * (1 - step * 0.12);
                 context.beginPath();
                 context.moveTo(x, y);

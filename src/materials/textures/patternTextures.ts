@@ -1,20 +1,10 @@
 import { hashUnit } from '../../shared/random';
-import { mixRgb, type Rgb, writeRgb } from './colors';
+import { mixRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas, type TextureSet } from './TexelCanvas';
+import { type InkedOptions, TexelCanvas, type TextureSet, type TwiceInkedOptions } from './TexelCanvas';
 
 /** Hotel corridor carpet: interlocking diamonds and medallions in two inks on a ground colour, worn in lanes. */
-export const patternCarpetTexture = ({
-    seed,
-    ground,
-    inks,
-    size = 512,
-}: {
-    seed: number;
-    ground: Rgb;
-    inks: [Rgb, Rgb];
-    size?: number;
-}): TextureSet => {
+export const patternCarpetTexture = ({ seed, ground, inks, size = 512 }: TwiceInkedOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
@@ -35,17 +25,7 @@ export const patternCarpetTexture = ({
 };
 
 /** Damask wallpaper: a mirrored, flowing motif in a slightly glossier ink than its ground. */
-export const damaskTexture = ({
-    seed,
-    ground,
-    ink,
-    size = 512,
-}: {
-    seed: number;
-    ground: Rgb;
-    ink: Rgb;
-    size?: number;
-}): TextureSet => {
+export const damaskTexture = ({ seed, ground, ink, size = 512 }: InkedOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {

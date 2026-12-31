@@ -7,6 +7,7 @@ import { addUmbrellaPine } from '../../construction/props/estateProps';
 import { addBoulder, addFern } from '../../construction/props/forestProps';
 import { addFallenDrum, addLedgerStone, addRubbleHeap } from '../../construction/props/sacredProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
 import { lerp, smoothstep } from '../../shared/math';
 import { hash, hashUnit, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
@@ -17,7 +18,7 @@ import type { Archetype } from './archetype';
 import { type Ground, layOver, on, seaFrame, worldOf } from './arrivalGround';
 import { layTerraceWays, letSunThrough } from './cliffKit';
 import { layTown } from './cliffTown';
-import { nearMiddle } from './recipes';
+import { anywhere, nearMiddle } from './recipes';
 
 /**
  * What anyone comes through on the way out to the convent's cliff (`design/arrivals.ts`): each a room of the walk, and the same laid
@@ -83,7 +84,7 @@ const layWood = (ground: Ground): void => {
     );
     let beams = 0;
     for (let tries = 0; tries < 60 && beams < 5; tries++) {
-        const at: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+        const at = anywhere(context, 1);
         if (openingAt(seed, worldOf(context, at)) < 0.06 || !isFree(at, 0.5)) continue;
 
         beams++;
@@ -93,7 +94,7 @@ const layWood = (ground: Ground): void => {
     // Mastic and laurel as high as a head, so that nobody sees far between the trunks.
     const thicket = (tries: number, [least, most]: Vec2) => {
         for (let bush = 0; bush < tries; bush++) {
-            const at: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
+            const at = anywhere(context, 0.6);
             const wide = random.range(least, most);
             if (!isFree(at, wide) || !context.placement.claim(rectAround(at, wide * 0.8), { borderMargin: 0 }))
                 continue;
@@ -110,12 +111,12 @@ const layWood = (ground: Ground): void => {
     thicket(34, [0.8, 1.35]);
     thicket(46, [0.3, 0.7]);
     for (let fern = 0; fern < 26; fern++) {
-        const at: Vec2 = [random.range(0.5, size - 0.5), random.range(0.5, size - 0.5)];
+        const at = anywhere(context, 0.5);
         if (isFree(at, 0.4) && context.placement.claim(rectAround(at, 0.35), { borderMargin: 0 }))
             addFern(context, { position: at, turns: 0 }, random.range(0.45, 0.8));
     }
     for (let stone = 0; stone < 3; stone++) {
-        const at: Vec2 = [random.range(1.4, size - 1.4), random.range(1.4, size - 1.4)];
+        const at = anywhere(context, 1.4);
         const wide = random.range(0.4, 0.9);
         if (isFree(at, 1) && context.placement.claim(rectAround(at, wide), { borderMargin: 0 }))
             addBoulder(context, at, wide);
@@ -153,7 +154,7 @@ const addPier = (context: ChunkContext, at: Vec2, height: number, isWhole: boole
         mesh.cylinder(stone, [0, 0], radius, [0.55, top], { segments: 14 });
         for (let shaft = 0; shaft < 4; shaft++) {
             const angle = (shaft / 4) * Math.PI * 2;
-            const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+            const [x, z] = polarOffset(angle, radius);
             mesh.cylinder(stone, [x, z], 0.13, [0.3, isWhole ? top : top * random.range(0.6, 1)], { segments: 8 });
         }
         if (isWhole)
@@ -400,7 +401,7 @@ const layNave = (ground: Ground): void => {
             addUmbrellaPine(context, { position: at, turns: 0 }, random.range(6.5, 9.5));
     }
     for (let bush = 0; bush < 40; bush++) {
-        const at: Vec2 = [random.range(0.5, size - 0.5), random.range(0.5, size - 0.5)];
+        const at = anywhere(context, 0.5);
         const wide = random.range(0.3, 0.95);
         if (!isFree(at, wide) || !context.placement.claim(rectAround(at, wide * 0.8), { borderMargin: 0 })) continue;
 

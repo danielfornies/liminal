@@ -19,8 +19,9 @@ import {
 } from '../../construction/props/machineProps';
 import { addDeadRobot, addRobot, type RobotTool, robotReach } from '../../construction/props/robotProps';
 import { addLadle, addTallRacking } from '../../construction/props/worksProps';
-import { expandRect, rectCorners } from '../../shared/rect';
+import { expandRect, rectCorners, rectSpan } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
@@ -452,7 +453,7 @@ const smelter: Archetype = {
 const hangSlabs = (context: ChunkContext, frame: AxisFrame, slot: Rect): void => {
     const { random, mesh } = context;
     const [low, high] = frame.axis === 'x' ? [slot.z0, slot.z1] : [slot.x0, slot.x1];
-    const [from, to] = frame.axis === 'x' ? [slot.x0, slot.x1] : [slot.z0, slot.z1];
+    const [from, to] = rectSpan(slot, frame.axis);
     for (const [edge, into] of [
         [low, 1],
         [high, -1],
@@ -503,12 +504,7 @@ const fillCollapse = (context: ChunkContext, slot: Rect): void => {
     );
     for (const candela of [70, 40]) {
         const at = spot(0.4 - collapseDepth);
-        addFire(
-            context,
-            at,
-            { mouth: 0.8, opens: 1.6, height: 4, lean: [0.3, 0.2] },
-            { behavior: { kind: 'fire' }, candela },
-        );
+        addFire(context, at, { mouth: 0.8, opens: 1.6, height: 4, lean: [0.3, 0.2] }, { behavior: fireLight, candela });
     }
     addSmoke(
         context,

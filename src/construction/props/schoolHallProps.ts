@@ -1,3 +1,4 @@
+import { polar } from '../../shared/geometry';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -61,10 +62,7 @@ export const addRingTable = (context: ChunkContext, center: Vec2, radii: Vec2, [
     const { mesh } = context;
     const steps = Math.max(3, Math.ceil((to - from) * 9));
     const angles = Array.from({ length: steps + 1 }, (_, step) => from + ((to - from) * step) / steps);
-    const at = (radius: number, angle: number): Vec2 => [
-        center[0] + Math.cos(angle) * radius,
-        center[1] + Math.sin(angle) * radius,
-    ];
+    const at = (radius: number, angle: number): Vec2 => polar(center, angle, radius);
     const outline = [
         ...angles.map((angle) => at(radii[1], angle)),
         ...[...angles].reverse().map((angle) => at(radii[0], angle)),

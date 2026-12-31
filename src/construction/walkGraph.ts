@@ -1,4 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
+import { compass } from '../shared/geometry';
 import { swellAt } from '../shared/swell';
 import type { Vec2 } from '../types/geometry';
 import { type Collider, sides } from '../types/world';
@@ -123,12 +124,7 @@ export const flood = (graph: WalkGraph, starts: [number, number][]): Set<Surface
     while (queue.length) {
         const [index, from] = queue.pop() as [number, Surface];
         const [i, j] = [index % count, Math.floor(index / count)];
-        for (const [di, dj] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-        ]) {
+        for (const [di, dj] of compass) {
             const [ni, nj] = [i + di, j + dj];
             if (ni < 0 || nj < 0 || ni >= count || nj >= count) continue;
             const next = nj * count + ni;

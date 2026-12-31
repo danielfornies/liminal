@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersRound, polarOffset } from '../../shared/geometry';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
@@ -265,8 +267,8 @@ const addScarecrowFittings = (
                 const angle = context.random.range(0, Math.PI * 2);
                 mesh.tube(
                     'hay',
-                    [Math.cos(angle) * 0.08, shoulders, Math.sin(angle) * 0.08],
-                    [Math.cos(angle) * 0.14, shoulders + context.random.range(0.04, 0.12), Math.sin(angle) * 0.14],
+                    onCircle(angle, 0.08, shoulders),
+                    onCircle(angle, 0.14, shoulders + context.random.range(0.04, 0.12)),
                     0.007,
                     3,
                 );
@@ -399,12 +401,7 @@ const addPylonFittings = (
             mesh.cylinder('metalDark', [x, 0], 0.045, [arm - 0.06, arm - 0.02], { segments: 6 });
         }
     }
-    for (const [sx, sz] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-    ])
+    for (const [sx, sz] of cornersRound)
         mesh.box('metalDark', [sx * base - 0.12, 0.25, sz * base - 0.12], [sx * base + 0.12, 0.28, sz * base + 0.12]);
     context.withDetail(
         'stepBolts',
@@ -429,12 +426,7 @@ const drawPylonLegs = (
     halfAt: (y: number) => number,
 ): void => {
     const { mesh } = context;
-    for (const [sx, sz] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-    ]) {
+    for (const [sx, sz] of cornersRound) {
         mesh.tube(steel, [sx * base, 0, sz * base], [sx * halfAt(waist), waist, sz * halfAt(waist)], 0.05, 5);
         mesh.tube(
             steel,
@@ -741,7 +733,7 @@ const drawFruitTreePruning = (context: ChunkContext): void => {
     context.withDetail('pruning', () => {
         for (let cut = 0; cut < 3; cut++) {
             const [angle, y] = [context.random.range(0, Math.PI * 2), context.random.range(0.5, 1.1)];
-            const [x, z] = [Math.cos(angle) * 0.16, Math.sin(angle) * 0.16];
+            const [x, z] = polarOffset(angle, 0.16);
             mesh.taperedTube('deadwood', [x * 0.7, y, z * 0.7], [x * 1.9, y + 0.07, z * 1.9], [0.03, 0.022], 5);
             mesh.taperedTube(
                 'fairCream',
@@ -752,21 +744,8 @@ const drawFruitTreePruning = (context: ChunkContext): void => {
             );
         }
         const stake = context.random.range(0, Math.PI * 2);
-        mesh.tube(
-            'deadwood',
-            [Math.cos(stake) * 0.3, 0, Math.sin(stake) * 0.3],
-            [Math.cos(stake) * 0.24, 1.5, Math.sin(stake) * 0.24],
-            0.02,
-            5,
-            true,
-        );
-        mesh.tube(
-            'rope',
-            [Math.cos(stake) * 0.15, 0.95, Math.sin(stake) * 0.15],
-            [Math.cos(stake) * 0.25, 0.95, Math.sin(stake) * 0.25],
-            0.008,
-            3,
-        );
+        mesh.tube('deadwood', onCircle(stake, 0.3, 0), onCircle(stake, 0.24, 1.5), 0.02, 5, true);
+        mesh.tube('rope', onCircle(stake, 0.15, 0.95), onCircle(stake, 0.25, 0.95), 0.008, 3);
         mesh.disc('peat', [0, 0], [0.18, 0.5], 0.01);
     });
 };

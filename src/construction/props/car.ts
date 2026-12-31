@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp, lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
+import { cross, minus, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -240,7 +242,7 @@ const stretchedBody = (body: Body, stretch: number): Body => {
 const warped = ([x, y, z]: Vec3, warp: Warp, length: number): Vec3 => {
     const along = stretchedZ(z, warp.stretch);
     if (!warp.melt) return [x, y, along];
-    const t = Math.min(1, Math.max(0, ((along * warp.end) / length + 0.35) / 1.2));
+    const t = clamp(((along * warp.end) / length + 0.35) / 1.2, 0, 1);
     const slump = warp.melt * t * t * (3 - 2 * t);
     const ripple = slump * 0.035 * Math.sin(along * 7 + x * 5);
     // It spreads as it sinks, but no further than the car stood: it shrinks back as much as it flows out.
@@ -277,18 +279,13 @@ const loftOf = (model: CarModel, drape: Drape, warp: Warp = straight): Loft => {
             const before = sections[Math.max(0, s - 1)][j];
             const after = sections[Math.min(sections.length - 1, s + 1)][j];
             const [prev, next] = [ring[(j - 1 + count) % count], ring[(j + 1) % count]];
-            const along: Vec3 = [after[0] - before[0], after[1] - before[1], after[2] - before[2]];
-            const around: Vec3 = [next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]];
-            let n: Vec3 = [
-                around[1] * along[2] - around[2] * along[1],
-                around[2] * along[0] - around[0] * along[2],
-                around[0] * along[1] - around[1] * along[0],
-            ];
+            const along = minus(after, before);
+            const around = minus(next, prev);
+            let n: Vec3 = cross(around, along);
             // Point away from the middle of the section.
             const outward = point[0] * n[0] + (point[1] - middle) * n[1] < 0;
             if (outward) n = [-n[0], -n[1], -n[2]];
-            const length = Math.hypot(...n) || 1;
-            return [n[0] / length, n[1] / length, n[2] / length] as Vec3;
+            return unit(n) as Vec3;
         });
     });
     const loft = { stations, sections, normals };
@@ -708,7 +705,7 @@ const drawDoorCard = (mesh: MeshBatcher, across: (a: number, b: number) => [numb
     mesh.box('chrome', [px0, 0.64, -width * 0.78], [px1, 0.66, -width * 0.62]);
     const [wx0, wx1] = across(-0.09, -0.076);
     mesh.tube('chrome', [wx0, 0.74, -width + 0.2], [wx1, 0.74, -width + 0.2], 0.012, 5);
-    mesh.box('metalDark', [wx0, 0.72, -width + 0.2 - 0.04], [wx0 + (wx1 - wx0) * 0.4, 0.74, -width + 0.2 + 0.04]);
+    mesh.box('metalDark', [wx0, 0.72, -width + 0.2 - 0.04], [lerp(wx0, wx1, 0.4), 0.74, -width + 0.2 + 0.04]);
     const [mx0, mx1] = across(-0.1, -0.076);
     mesh.box('fabric', [mx0, 0.4, -width * 0.8], [mx1, 0.5, -width * 0.15]);
     for (let slot = 0; slot < 4; slot++)

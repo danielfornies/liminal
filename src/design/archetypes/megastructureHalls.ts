@@ -10,8 +10,10 @@ import { addDesk } from '../../construction/props/officeProps';
 import { addCrateStack } from '../../construction/props/sculptureProps';
 import { addSmallThing } from '../../construction/props/smallThings';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { middleOfSpan } from '../../shared/math';
+import { expandRect, rectAround, rectBetween, rectCenter, rectEncloses, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
+import { inwardOf } from '../../types/world';
 import { pieceOf, placePiece } from '../artworks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalistKit';
@@ -30,6 +32,7 @@ import {
 import { addBridge, addChasm } from './megastructureSpaces';
 import {
     anyWay,
+    anywhere,
     axisFrame,
     claimFreeSpot,
     footprintOf,
@@ -238,7 +241,7 @@ const slabGallery: Archetype = {
             const slab = frame.rect([random.range(0, 2), size - random.range(0, 2)], across);
             mesh.box('megaConcrete', [slab.x0, y, slab.z0], [slab.x1, y + 0.9, slab.z1]);
             for (const along of [3, size - 3]) {
-                const [x, z] = frame.point(along, (across[0] + across[1]) / 2);
+                const [x, z] = frame.point(along, middleOfSpan(across));
                 mesh.tube('metalDark', [x, y + 0.9, z], [x, top, z], 0.04, 5);
             }
         }
@@ -400,8 +403,8 @@ const cableForest: Archetype = {
         const keep = [rectOf(0, size / 2 - 1.2, size, size / 2 + 1.2), rectOf(size / 2 - 1.2, 0, size / 2 + 1.2, size)];
         for (const rect of keep) context.placement.reserve(rect);
         for (let cable = random.integer(24, 40); cable > 0; cable--) {
-            const [x, z] = [random.range(0.8, size - 0.8), random.range(0.8, size - 0.8)];
-            if (keep.some((rect) => x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1)) continue;
+            const [x, z] = anywhere(context, 0.8);
+            if (keep.some((rect) => rectEncloses(rect, [x, z]))) continue;
 
             const radius = random.range(0.04, 0.16);
             mesh.tube(
@@ -509,7 +512,7 @@ const catwalkGrid: Archetype = {
 /** What the cell inside the wall holds, set against its back and facing `outward`: a bunk, a table laid for two, or a console left mid-work. */
 const furnishAlcove = (context: ChunkContext, rect: Rect, outward: Vec2, forced: boolean): void => {
     const { random } = context;
-    const middle: Vec2 = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+    const middle = rectCenter(rect);
     const deep = Math.abs(outward[0]) > 0 ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
     const decay = forced ? { decay: randomPropDecay(random) } : {};
     const at = (fromBack: number, facing: 1 | -1 = 1): PropPlacement => {
@@ -556,9 +559,9 @@ const roomInTheWall: Archetype = {
             ] as Vec2;
         const rect = ([a0, a1]: Vec2, [c0, c1]: Vec2): Rect => {
             const [p, q] = [point(a0, c0), point(a1, c1)];
-            return rectOf(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]));
+            return rectBetween(p, q);
         };
-        const outward = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[side] as Vec2;
+        const outward = inwardOf[side];
         const recess = 2.8;
         const at = random.range(5, size - 5);
         const room = 3.6;

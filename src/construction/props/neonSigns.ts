@@ -1,7 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import type { SlotInput } from '../MeshBatcher';
@@ -24,7 +27,7 @@ const mostSignLamps = 13;
 const arc = (radius: number, from: number, to: number, steps: number): Vec2[] =>
     Array.from({ length: steps + 1 }, (_, step) => {
         const angle = (from + ((to - from) * step) / steps) * Math.PI * 2;
-        return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        return polarOffset(angle, radius);
     });
 
 const loop = (points: readonly Vec2[]): Vec2[] => [...points, points[0]];
@@ -64,10 +67,7 @@ const motifs = {
         const count = random.integer(5, 7);
         return Array.from({ length: count }, (_, petal) => {
             const angle = (petal / count) * Math.PI * 2;
-            const at = (reach: number, aside: number): Vec2 => [
-                Math.cos(angle + aside) * reach,
-                Math.sin(angle + aside) * reach,
-            ];
+            const at = (reach: number, aside: number): Vec2 => polarOffset(angle + aside, reach);
             return loop([at(0.12, 0), at(0.34, -0.3), at(0.5, 0), at(0.34, 0.3)]);
         });
     },
@@ -84,7 +84,7 @@ const motifs = {
     spiral: () => [
         Array.from({ length: 22 }, (_, step): Vec2 => {
             const angle = step * 0.62;
-            return [Math.cos(angle) * (0.05 + step * 0.0205), Math.sin(angle) * (0.05 + step * 0.0205)];
+            return polarOffset(angle, 0.05 + step * 0.0205);
         }),
     ],
     halfSun: () => [
@@ -193,7 +193,6 @@ const outlineOf = (half: Vec2): Strokes => [
     ]),
 ];
 
-const steady = { kind: 'steady' } as const satisfies LightBehavior;
 const buzz = { kind: 'buzz' } as const satisfies LightBehavior;
 
 /** How a sign burns: most hold steady or shimmer, a third blink or breathe, and a few are failing. */
@@ -202,8 +201,8 @@ const burningOf = (random: SeededRandom): LightBehavior => {
     if (kind === 'slow') return { kind: 'blink', periodSeconds: 3.2, duty: 0.72 };
     if (kind === 'blink') return { kind: 'blink', periodSeconds: 1.4, duty: 0.55 };
     if (kind === 'pulse') return { kind: 'pulse', periodSeconds: 4, minimum: 0.2 };
-    if (kind === 'flicker') return { kind: 'flicker' };
-    return kind === 'buzz' ? buzz : steady;
+    if (kind === 'flicker') return flickeringLight;
+    return kind === 'buzz' ? buzz : steadyLight;
 };
 
 /** The two halves of a sign that swaps between two motifs. */
@@ -253,7 +252,7 @@ const glowScript = (
     const down = size[1] > size[0];
     const [length, breadth] = down ? [size[1], size[0]] : size;
     const count = Math.max(1, Math.floor(length / (breadth * 1.15)));
-    addGlow(context, color, { behavior: context.random.chance(0.75) ? steady : buzz }, (slot) => {
+    addGlow(context, color, { behavior: context.random.chance(0.75) ? steadyLight : buzz }, (slot) => {
         for (let index = 0; index < count; index++) {
             const offset = (index - (count - 1) / 2) * (length / count);
             const at: Vec2 = down ? [center[0], center[1] - offset] : [center[0] + offset, center[1]];
@@ -288,7 +287,7 @@ export const addShopBoard = (
     faceBox(context, 'darkPaint', face, [along - half, along + half], [height - up, height + up], [off, off + 0.1]);
     const surface = flatOn(face, along, off + 0.1);
     if (random.chance(0.7))
-        addGlow(context, colors[1], { behavior: random.chance(0.8) ? steady : burningOf(random) }, (slot) =>
+        addGlow(context, colors[1], { behavior: random.chance(0.8) ? steadyLight : burningOf(random) }, (slot) =>
             drawStrokes(context, slot, surface, outlineOf([half - 0.05, up - 0.05]), { center: [0, height], size: 1 }),
         );
     const motif = Math.min(tall - 0.24, width - 0.24);
@@ -358,7 +357,7 @@ export const addRoundel = (
     const strokes = motifs[name](random);
     // Lit from whichever of its faces looks further into the chunk, so the lamp never leaves it.
     const lampSide = along > context.size / 2 ? -0.5 : 0.5;
-    const [hoop, burning] = [random.chance(0.7) ? steady : burningOf(random), burningOf(random)];
+    const [hoop, burning] = [random.chance(0.7) ? steadyLight : burningOf(random), burningOf(random)];
     const bothFaces = (draw: (surface: Surface) => void) => {
         for (const sign of [-1, 1]) draw((x, y, out) => point(sign * (0.05 + out), middle + x, y));
     };
@@ -385,7 +384,7 @@ export const addRoundel = (
 export const addStreetBoard = (context: ChunkContext, face: Face, along: number, reach: Vec2, heights: Vec2): void => {
     const { random, mesh } = context;
     const [wide, tall] = [reach[1] - reach[0], heights[1] - heights[0]];
-    const [out, height] = [(reach[0] + reach[1]) / 2, (heights[0] + heights[1]) / 2];
+    const [out, height] = [middleOfSpan(reach), middleOfSpan(heights)];
     const colors = colorPair(random);
     faceBox(context, 'darkPaint', face, [along - 0.07, along + 0.07], heights, reach);
     for (const y of [heights[0] + 0.12, heights[1] - 0.12])
@@ -401,7 +400,7 @@ export const addStreetBoard = (context: ChunkContext, face: Face, along: number,
     const bothFaces = (draw: (surface: Surface) => void) => {
         for (const surface of faces) draw(surface);
     };
-    addGlow(context, colors[1], { behavior: random.chance(0.7) ? steady : burningOf(random) }, (slot) =>
+    addGlow(context, colors[1], { behavior: random.chance(0.7) ? steadyLight : burningOf(random) }, (slot) =>
         bothFaces((surface) =>
             drawStrokes(context, slot, surface, outlineOf([wide / 2 - 0.06, tall / 2 - 0.06]), {
                 center: [0, height],
@@ -527,7 +526,7 @@ const drawAdvertGround = (context: ChunkContext, face: Face, along: Vec2, height
 /** What an advert shows: a motif metres across in tubes as thick as an arm, or two that swap, and characters under it. */
 export const drawAdvertArt = (context: ChunkContext, face: Face, along: Vec2, heights: Vec2, off: number): void => {
     const [width, tall] = [along[1] - along[0], heights[1] - heights[0]];
-    const middle = (along[0] + along[1]) / 2;
+    const middle = middleOfSpan(along);
     drawAdvertGround(context, face, along, heights, off);
     const surface = flatOn(face, middle, off + 0.02);
     const size = Math.min(width * 0.8, tall * 0.62);

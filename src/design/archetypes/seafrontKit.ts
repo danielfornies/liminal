@@ -2,6 +2,8 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { hangRoomDoor } from '../../construction/elements/doors';
 import { frontCeilingOf, isSeafrontEdge } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { middleOfSpan } from '../../shared/math';
+import { onCircle } from '../../shared/vectors';
 import type { DoorStyle } from '../../types/doors';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
@@ -114,7 +116,7 @@ const glaze = (site: Site, [from, to]: Vec2, [low, high]: Vec2, [columns, rows]:
                 [x1, high - edge, z1],
                 [x0, high - edge, z0],
             ],
-            [Math.cos(heading) * facing, 0, Math.sin(heading) * facing],
+            onCircle(heading, facing, 0),
         );
 };
 
@@ -125,7 +127,7 @@ const openWayOut = (site: Site, head: number): void => {
     box(style.wall, [front - 0.02, size + proud], bay, [-0.35, 0.012]);
     if (!style.glazing) return;
 
-    const centre = (bay[0] + bay[1]) / 2;
+    const centre = middleOfSpan(bay);
     const half = Math.min(doorway.width, bay[1] - bay[0]) / 2;
     const opening: Vec2 = [centre - half, centre + half];
     const [columns, rows] = style.glazing.panes;
@@ -204,7 +206,7 @@ const blowSandIn = (context: ChunkContext, { side, frame, front, wayOut }: Seafr
         [0.9, 1.7, 0.03],
         [2, 1.3, 0.016],
     ]) {
-        const across = (wayOut[0] + wayOut[1]) / 2 + random.range(-0.35, 0.35);
+        const across = middleOfSpan(wayOut) + random.range(-0.35, 0.35);
         const [x, z] = frame.point(front - inwards, across);
         const breadth = length * random.range(0.5, 0.8);
         mesh.ellipsoid(sand, [x, 0, z], [length, height, breadth], [0, 1, 0], -alongHeading(frame), 14);

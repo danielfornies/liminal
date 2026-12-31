@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
+import { borderPoint, openSpanOf } from '../../construction/edgeFrame';
 import { drawZigzagRail } from '../../construction/elements/landBorders';
 import { addShadowedSunShaft } from '../../construction/elements/lightVolumes';
 import { addLump, type Foliage } from '../../construction/elements/nature';
@@ -10,13 +10,14 @@ import { addCypress, addGardenTree, addLemonTree, addUmbrellaPine } from '../../
 import { addAgave } from '../../construction/props/gardenProps';
 import { reliefSteps } from '../../construction/terrain';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { lerp, smoothstep } from '../../shared/math';
+import { distanceBetween } from '../../shared/geometry';
+import { lerp, middleOfSpan, smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { rectAround, rectContains } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { freeSpot } from './openLand';
-import { anyWay, crossingOf, layEarth, layTrails, type Trail } from './recipes';
+import { anyWay, anywhere, crossingOf, layEarth, layTrails, type Trail } from './recipes';
 
 /** What the terraces of the convent on the cliff share: their paths, the colonnades under leaves and what grows between them. */
 
@@ -65,7 +66,7 @@ export const edgePath = (
     let walked = 0;
     for (let index = 1; index < points.length; index++) {
         const [from, to] = [points[index - 1], points[index]];
-        const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const long = distanceBetween(from, to);
         const [dx, dz] = [(to[0] - from[0]) / (long || 1), (to[1] - from[1]) / (long || 1)];
         for (walked += long; walked > 0.36; walked -= 0.36)
             for (const side of [-1, 1]) {
@@ -121,7 +122,7 @@ export const layTerracePath = (
         const rise = Math.abs(context.groundHeight(to) - context.groundHeight(points[Math.max(0, index - 3)]));
         if (gone < (noses.at(-1)?.gone ?? -path.tread / 2) + path.tread || long < 1e-3 || rise < long * 3 * path.steep)
             continue;
-        if (Math.hypot(to[0] - end[0], to[1] - end[1]) < stepless) continue;
+        if (distanceBetween(end, to) < stepless) continue;
 
         noses.push({ at: to, toward: [dx / long, dz / long], gone });
     }
@@ -171,9 +172,9 @@ export const flowersAt = ({ origin, info }: ChunkContext, [x, z]: Vec2): Foliage
 
 /** Low scrub of the coast set about wherever there is room: rosemary, lentisk, a tuft of something in flower. */
 export const plantScrub = (context: ChunkContext, tries: number): void => {
-    const { random, size } = context;
+    const { random } = context;
     for (let bush = 0; bush < tries; bush++) {
-        const at: Vec2 = [random.range(0.9, size - 0.9), random.range(0.9, size - 0.9)];
+        const at = anywhere(context, 0.9);
         const wide = random.range(0.28, 0.62);
         if (!context.placement.claim(rectAround(at, wide), { borderMargin: 0.2 })) continue;
 
@@ -239,13 +240,13 @@ export const wayInAt = (context: ChunkContext, side: Side): Vec2 | undefined => 
     const span = openSpanOf(shape);
     if (!span) return undefined;
 
-    const along = shape.kind === 'open' ? crossingOf(context, side) : (span[0] + span[1]) / 2;
-    return { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2;
+    const along = shape.kind === 'open' ? crossingOf(context, side) : middleOfSpan(span);
+    return borderPoint(size, side, along);
 };
 
 /** The convent's railing between two points of the ground, stopping whoever leans on it. */
 export const railBetween = (context: ChunkContext, from: Vec2, to: Vec2): void => {
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const long = distanceBetween(from, to);
     if (long < 0.3) return;
 
     drawZigzagRail(

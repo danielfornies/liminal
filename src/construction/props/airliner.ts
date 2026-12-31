@@ -1,5 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp, middleOfSpan } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addFlight } from '../elements/stairs';
 
@@ -7,7 +9,7 @@ import { addFlight } from '../elements/stairs';
  * A small propeller airliner in its own frame, its nose to -z and its door on the +x side: how thick its body is and how
  * high its middle rides, its floor, where the cabin starts and ends, and the door.
  */
-export const airliner = {
+const airliner = {
     radius: 1.56,
     axis: 2.12,
     floor: 1.32,
@@ -129,9 +131,9 @@ const wings = ({ mesh, random }: ChunkContext): void => {
         const [root, tip] = [side * 0.2, side * 7.1];
         const outline = (x: number, lead: number, trail: number, y: number, thick: number): Vec3[] => [
             [x, y, lead],
-            [x, y + thick, lead + (trail - lead) * 0.3],
+            [x, y + thick, lerp(lead, trail, 0.3)],
             [x, y + thick * 0.2, trail],
-            [x, y - thick * 0.4, lead + (trail - lead) * 0.35],
+            [x, y - thick * 0.4, lerp(lead, trail, 0.35)],
         ];
         const [a, b] = [outline(root, -1.5, 0.75, top, 0.2), outline(tip, -0.75, 0.35, top + 0.3, 0.09)];
         for (let edge = 0; edge < 4; edge++) {
@@ -260,7 +262,7 @@ export const addAirliner = (context: ChunkContext, placement: PropPlacement): vo
             wheels(context);
             cabin(context);
         });
-        const middle = (door[0] + door[1]) / 2;
+        const middle = middleOfSpan(door);
         addFlight(context, {
             start: [radius + 1.72, middle],
             heading: Math.PI,
@@ -281,5 +283,5 @@ export const addAirliner = (context: ChunkContext, placement: PropPlacement): vo
         for (const end of along) wall([-radius, end], [radius, end]);
         context.addBoxCollider({ x0: -1, z0: nose, x1: 1, z1: along[0] }, { bottom: 0, top: 3.4 });
         context.addBoxCollider({ x0: -0.8, z0: along[1], x1: 0.8, z1: tail }, { bottom: 1.4, top: 4 });
-        context.addLight([0, floor + 1.7, -1.2], { color: 0xffdca8, candela: 7, behavior: { kind: 'steady' } });
+        context.addLight([0, floor + 1.7, -1.2], { color: 0xffdca8, candela: 7, behavior: steadyLight });
     });

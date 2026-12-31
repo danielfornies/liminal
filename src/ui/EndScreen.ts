@@ -6,7 +6,7 @@ import { dateStampElement, dreamOverlay } from './TitleScreen';
 export type EndScreenActions = { newWorld: () => void };
 
 /** `m:ss`, or `h:mm:ss` past an hour. */
-export const formatDuration = (seconds: number): string => {
+const formatDuration = (seconds: number): string => {
     const whole = Math.max(0, Math.round(seconds));
     const [hours, minutes, rest] = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60];
     const pad = (value: number) => String(value).padStart(2, '0');

@@ -1,7 +1,8 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
-import { boundsOf, closestOnSegment } from '../../shared/geometry';
-import { subtractRects } from '../../shared/rect';
+import { boundsOf, closestOnSegment, directionTo, distanceBetween, midpoint } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
+import { depthOutside, rectEncloses, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -78,22 +79,13 @@ const porchOf = (context: ChunkContext, side: Side): Rect | undefined => {
     }[side];
 };
 
-const within = (rect: Rect, [x, z]: Vec2, margin = 0): boolean =>
-    x > rect.x0 - margin && x < rect.x1 + margin && z > rect.z0 - margin && z < rect.z1 + margin;
-
-/** Distance outside `rect`, or less than 0 inside it. */
-const outside = (rect: Rect, [x, z]: Vec2): number => {
-    const [dx, dz] = [Math.max(rect.x0 - x, x - rect.x1), Math.max(rect.z0 - z, z - rect.z1)];
-    return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
-};
-
 /** A corner of the lining: where it stands on the floor plan and how far inside the way. */
 type Spot = { x: number; z: number; depth: number };
 
 const mix = (a: Spot, b: Spot, share: number): Spot => ({
-    x: a.x + (b.x - a.x) * share,
-    z: a.z + (b.z - a.z) * share,
-    depth: a.depth + (b.depth - a.depth) * share,
+    x: lerp(a.x, b.x, share),
+    z: lerp(a.z, b.z, share),
+    depth: lerp(a.depth, b.depth, share),
 });
 
 /** The part of a convex `outline` where `inside` is not negative, `inside` changing evenly across it. */
@@ -135,12 +127,12 @@ const bandsOf = (points: readonly Vec2[], half: number, { lower, upper, wainscot
         if (!next || lower === upper || point[1] >= wainscot - 1e-6 || next[1] <= wainscot + 1e-6) return [point];
 
         const share = (wainscot - point[1]) / (next[1] - point[1]);
-        return [point, [point[0] + (next[0] - point[0]) * share, wainscot]];
+        return [point, [lerp(point[0], next[0], share), wainscot]];
     });
     const pieces = cut
         .slice(1)
         .map((to, i) => ({ from: cut[i], to }))
-        .filter(({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) > 1e-5);
+        .filter(({ from, to }) => distanceBetween(from, to) > 1e-5);
     const facings = pieces.map(({ from, to }) => facingOf(from, to));
     const eased = (a: Vec2, b: Vec2 | undefined): Vec2 => {
         if (!b || a[0] * b[0] + a[1] * b[1] < Math.cos(smoothTurn)) return a;
@@ -151,7 +143,7 @@ const bandsOf = (points: readonly Vec2[], half: number, { lower, upper, wainscot
     let travelled = 0;
     return pieces.map(({ from, to }, i) => {
         const start = travelled;
-        travelled += Math.hypot(to[0] - from[0], to[1] - from[1]);
+        travelled += distanceBetween(from, to);
         return {
             from,
             to,
@@ -168,8 +160,7 @@ type Course = { wall: readonly Vec2[]; travelled: number[] };
 
 const courseOf = (wall: readonly Vec2[]): Course => {
     const travelled = [0];
-    for (let i = 1; i < wall.length; i++)
-        travelled.push(travelled[i - 1] + Math.hypot(wall[i][0] - wall[i - 1][0], wall[i][1] - wall[i - 1][1]));
+    for (let i = 1; i < wall.length; i++) travelled.push(travelled[i - 1] + distanceBetween(wall[i - 1], wall[i]));
     return { wall, travelled };
 };
 
@@ -240,7 +231,7 @@ const trianglesOf = ({ values }: Depths, porches: readonly Rect[]): Spot[][] => 
     for (let j = 0; j < wayCells; j++)
         for (let i = 0; i < wayCells; i++) {
             const middle: Vec2 = [(i + 0.5) * wayCell, (j + 0.5) * wayCell];
-            if (porches.some((porch) => within(porch, middle))) continue;
+            if (porches.some((porch) => rectEncloses(porch, middle))) continue;
 
             const [a, b, c, d] = [spot(i, j), spot(i + 1, j), spot(i + 1, j + 1), spot(i, j + 1)];
             if (Math.max(a.depth, b.depth, c.depth, d.depth) <= 0) continue;
@@ -277,9 +268,9 @@ const liningCorner = (
     const inward = band.normals[0][0] * (1 - share) + band.normals[1][0] * share;
     const up = band.normals[0][1] * (1 - share) + band.normals[1][1] * share;
     const length = Math.hypot(inward, up) || 1;
-    const round = band.round[0] + (band.round[1] - band.round[0]) * share;
+    const round = lerp(band.round[0], band.round[1], share);
     return {
-        point: [spot.x, band.from[1] + (band.to[1] - band.from[1]) * share, spot.z],
+        point: [spot.x, lerp(band.from[1], band.to[1], share), spot.z],
         normal: [(gx * inward) / length, up / length, (gz * inward) / length],
         uv: band.overHall
             ? [spot.x / repeatAlong, spot.z / repeatRound]
@@ -375,9 +366,9 @@ const drawMouthWall = (
     material: MaterialKey,
     beyond: (point: Vec2) => boolean,
 ): void => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const length = distanceBetween(from, to);
     const steps = Math.round(length / wayCell);
-    const heading: Vec2 = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const heading = directionTo(from, to);
     const pointAt = (step: number): Vec2 => [
         from[0] + heading[0] * step * wayCell,
         from[1] + heading[1] * step * wayCell,
@@ -417,12 +408,12 @@ const drawMouthWall = (
 
             const [a, b] = [step + u0, step + u1];
             const inner = (u0 + u1) / 2;
-            if (d0 + (d1 - d0) * inner <= 0) {
+            if (lerp(d0, d1, inner) <= 0) {
                 face(a, b, [0, 0], [top, top]);
                 continue;
             }
             // Read a hair inside the piece at either end, so a step in the section is read from its own side.
-            const depths = [u0 + (inner - u0) * 1e-4, u1 + (inner - u1) * 1e-4].map((u) => d0 + (d1 - d0) * u);
+            const depths = [lerp(u0, inner, 1e-4), lerp(u1, inner, 1e-4)].map((u) => lerp(d0, d1, u));
             const roofs = depths.map((depth) => roofAt(points, depth)) as Vec2;
             face(a, b, [Math.min(roofs[0], top), Math.min(roofs[1], top)], [top, top]);
             face(a, b, [0, 0], depths.map((depth) => footAt(points, depth)) as Vec2);
@@ -451,7 +442,7 @@ const drawPorches = (
             porches.some(
                 (other) =>
                     other.side !== side &&
-                    within(other.rect, [point[0] - normal[0] * 0.01, point[1] - normal[1] * 0.01]),
+                    rectEncloses(other.rect, [point[0] - normal[0] * 0.01, point[1] - normal[1] * 0.01]),
             );
         for (const { on, line } of lines)
             if (on !== side) drawMouthWall(context, line, points, depths, face, inOther(line.normal));
@@ -492,7 +483,7 @@ export const buildTunnel = (context: ChunkContext, { field, section, finish, fac
     drawLining(context, depths, bandsOf(points, section.points[section.points.length - 1][0], finish), courses, rects);
     drawPorches(context, porches, porchTop, points, depths, face);
     for (const side of sides)
-        if (context.info.edges[side].shape.kind === 'open')
+        if (context.edgeKind(side) === 'open')
             drawMouthWall(context, openFace(side, context.ceilingHeight), points, depths, face, () => false);
     if (context.isOutdoor)
         for (const rect of subtractRects({ x0: 0, z0: 0, x1: size, z1: size }, rects))
@@ -501,7 +492,7 @@ export const buildTunnel = (context: ChunkContext, { field, section, finish, fac
     context.liningCrown = section.crown;
     const standing = standInset(points);
     const floor: WayField = (point) =>
-        Math.min(field(point) + standing, ...rects.map((rect) => outside(rect, point))) || 1e-6;
+        Math.min(field(point) + standing, ...rects.map((rect) => depthOutside(rect, point))) || 1e-6;
     const walls = traceField(floor).filter((wall) => wall.length > 1);
     for (const wall of walls) stopAlong(context, wall, [0, context.ceilingHeight]);
     reserveMass(context, sampleWay(floor));
@@ -510,9 +501,9 @@ export const buildTunnel = (context: ChunkContext, { field, section, finish, fac
         isOpen: (point) => floor(point) < 0,
         points,
         depthAt: (point) => -field(point),
-        inPorch: (point) => rects.some((rect) => within(rect, point, 0.05)),
+        inPorch: (point) => rects.some((rect) => rectEncloses(rect, point, 0.05)),
         roofOver: (point) =>
-            rects.some((rect) => within(rect, point)) ? porchTop : roofAt(points, Math.max(0, -field(point))),
+            rects.some((rect) => rectEncloses(rect, point)) ? porchTop : roofAt(points, Math.max(0, -field(point))),
         layStrip: (material, inset, height) => {
             for (const triangle of trianglesOf(depths, rects)) {
                 const outline = clipOutline(triangle, ({ depth }) => depth - inset);
@@ -541,7 +532,7 @@ export const pathsAlong = (tunnel: Pick<Tunnel, 'depthAt' | 'inPorch'>, inset: n
             // Halves the piece that crosses into a porch down to where it does.
             let [clear, covered] = tunnel.inPorch(point) ? [next, point] : [point, next];
             for (let step = 0; step < 10; step++) {
-                const middle: Vec2 = [(clear[0] + covered[0]) / 2, (clear[1] + covered[1]) / 2];
+                const middle = midpoint(clear, covered);
                 if (tunnel.inPorch(middle)) covered = middle;
                 else clear = middle;
             }

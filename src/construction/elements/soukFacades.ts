@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { polarOffset } from '../../shared/geometry';
+import { lerp, middleOfSpan, sagAt } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { slung } from './cables';
 import {
@@ -283,7 +285,7 @@ const drawFoldingBoards = ({ mesh }: FacadeSite, face: number, span: Vec2, [low,
 /** Ribs across a rolled-down steel shutter, its pull and its padlock's ring, and rust where the paint went. */
 const drawShutterRibs = (site: FacadeSite, face: number, span: Vec2, [low, head]: Vec2): void => {
     const { mesh, random } = site;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     for (let y = low + 0.2; y < head - 0.1; y += 0.16)
         mesh.box('metalDark', [span[0] + 0.02, y, face + 0.015], [span[1] - 0.02, y + 0.02, face + 0.03]);
     mesh.box('metalDark', [middle - 0.15, low + 0.1, face + 0.03], [middle + 0.15, low + 0.14, face + 0.06], ['n']);
@@ -532,7 +534,7 @@ const spouts = (site: FacadeSite, finish: Finish, bay: Bay): void => {
 const drawDome = (site: FacadeSite, bay: Bay, from: number): void => {
     const { mesh, random } = site;
     const radius = Math.min((site.backRoom - 0.1) / 2, (bay.span[1] - bay.span[0]) * 0.4, random.range(1.1, 1.6));
-    const [x, z] = [(bay.span[0] + bay.span[1]) / 2, -radius - 0.05];
+    const [x, z] = [middleOfSpan(bay.span), -radius - 0.05];
     const material: MaterialKey = random.pick(['adobeWhite', 'adobeWhite', 'zellige', 'adobe'] as const);
     const drum = random.range(0.4, 0.8);
     mesh.cylinder(random.pick(renders), [x, z], radius, [from - 0.3, from + drum], { segments: 16 });
@@ -540,7 +542,7 @@ const drawDome = (site: FacadeSite, bay: Bay, from: number): void => {
     const steps = 8;
     const profile = Array.from({ length: steps + 1 }, (_, index): Vec2 => {
         const t = index / steps;
-        if (!onion) return [radius * Math.cos((t * Math.PI) / 2), radius * Math.sin((t * Math.PI) / 2)];
+        if (!onion) return polarOffset((t * Math.PI) / 2, radius);
         const swell = Math.sin(Math.PI * Math.min(1, t * 1.25)) * 0.12;
         return [radius * ((1 - t) ** 0.8 + swell), radius * 1.45 * t];
     });
@@ -616,7 +618,7 @@ const drawTowerCrown = (site: FacadeSite, finish: Finish, { span, depth, top: sh
  */
 const drawTower = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     const { mesh, random } = site;
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const half = Math.min((bay.span[1] - bay.span[0]) / 2 - 0.2, 1.1, (site.backRoom - 0.2) / 2);
     const [x0, x1] = [middle - half, middle + half];
     const front = finish.face + 0.18;
@@ -640,7 +642,7 @@ const drawTower = (site: FacadeSite, finish: Finish, bay: Bay): void => {
 /** A great pointed arch set into the front, lined with tiles, a door and a window in its depth. */
 const drawIwan = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     const { mesh, random } = site;
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const half = Math.min((bay.span[1] - bay.span[0]) / 2 - 0.35, 1.5);
     const span: Vec2 = [middle - half, middle + half];
     const springing = Math.min(bay.street + random.range(3.2, 4), site.top - half * 1.4 - 0.6);
@@ -673,7 +675,7 @@ const drawCable = (site: FacadeSite, span: Vec2, y: number): void => {
     const pieces = mesh.segments(6, 3);
     // Clear of the wall by as much as the wind swings it back.
     const depth = random.range(0.15, 0.3) + sag * 0.4;
-    const at = (t: number): Vec3 => [from + (to - from) * t, y - sag * 4 * t * (1 - t), depth];
+    const at = (t: number): Vec3 => [lerp(from, to, t), y - sagAt(sag, t), depth];
     slung(mesh, at(0), at(1), sag, () => {
         for (let piece = 0; piece < pieces; piece++)
             mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.008, 3);
@@ -723,7 +725,7 @@ const drawSoukGround = (site: FacadeSite, finish: Finish, bay: Bay, kind: SoukBa
     }
     const door = random.range(bay.span[0] + 1, bay.span[1] - 1);
     drawDoor(site, finish, door, random.pick(['pointed', 'round', 'horseshoe', 'pointed'] as const));
-    const window = door < (bay.span[0] + bay.span[1]) / 2 ? door + 1.4 : door - 1.4;
+    const window = door < middleOfSpan(bay.span) ? door + 1.4 : door - 1.4;
     if (window > bay.span[0] + 0.6 && window < bay.span[1] - 0.6 && random.chance(0.7))
         drawWindow(site, finish, window, bay.street + 1.5, 0.55, 'grille');
     return bay.street + soukStorey.ground;
@@ -733,7 +735,7 @@ const drawSoukGround = (site: FacadeSite, finish: Finish, bay: Bay, kind: SoukBa
 const drawSoukUpper = (site: FacadeSite, finish: Finish, bay: Bay, from: number, kind: SoukBayKind): void => {
     const { random } = site;
     const width = bay.span[1] - bay.span[0];
-    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const middle = middleOfSpan(bay.span);
     const windows = Math.max(1, Math.floor((width - 0.6) / 1.6));
     const windowKind = random.weighted<WindowKind>({ shutters: 4, grille: 2.5, twin: 1.5, hole: 1 });
     let mashrabiya = random.chance(0.45);

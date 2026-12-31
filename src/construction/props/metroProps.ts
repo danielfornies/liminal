@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { directionTo, distanceBetween } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
@@ -16,8 +17,8 @@ const barAlong = (
     { aside, foot, size: [wide, tall] }: { aside: number; foot: number; size: Vec2 },
 ): void => {
     const { mesh } = context;
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    const length = distanceBetween(a, b);
+    const [ux, uz] = directionTo(a, b);
     const [from, to] = [context.groundHeight(a), context.groundHeight(b)];
     mesh.orientedBox(
         material,
@@ -46,7 +47,7 @@ export const addTrack = (
     let next = track.sleepers / 2;
     for (let index = 0; index + 1 < points.length; index++) {
         const [a, b] = [points[index], points[index + 1]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const length = distanceBetween(a, b);
         if (length < 1e-4) continue;
 
         for (const side of [-1, 1]) {
@@ -64,7 +65,7 @@ export const addTrack = (
         for (const aside of powerRails)
             barAlong(context, 'railIron', [a, b], { aside, foot: 0.11, size: [0.09, 0.07] });
 
-        const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+        const [ux, uz] = directionTo(a, b);
         const yaw = -Math.atan2(uz, ux);
         for (; next < length; next += track.sleepers) {
             const [x, z] = [a[0] + ux * next, a[1] + uz * next];
@@ -308,7 +309,7 @@ export const addLineMap = (context: ChunkContext, placement: PropPlacement, widt
                 const last = line === 2 ? half : half - 0.12;
                 const to: Vec2 = [Math.min(last, at[0] + run), at[1]];
                 if (isIn) to[1] += rise * (to[0] - at[0]);
-                const length = Math.hypot(to[0] - at[0], to[1] - at[1]);
+                const length = distanceBetween(at, to);
                 const [nx, ny] = [(-(to[1] - at[1]) / length) * 0.018, ((to[0] - at[0]) / length) * 0.018];
                 mesh.quad(
                     paint,

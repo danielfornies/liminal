@@ -1,11 +1,13 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { headingTo, polar } from '../../shared/geometry';
+import { middleOfSpan } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBalcony, type LevelStyle, type RaisedOpening, wallFrame } from './levels';
-import { addPathWall, addSlab, arcPath, polar, wallRailOf } from './organic';
+import { addPathWall, addSlab, arcPath, wallRailOf } from './organic';
 import { addSpiralStair } from './stairs';
 
 /**
@@ -174,7 +176,7 @@ const layOut = (spot: SpiralSpot, opening: RaisedOpening, reach: number, depth: 
 /** The spots to try, nearest the opening first, in front of the balcony or against the wall beside it. */
 const spotsFor = (opening: RaisedOpening, reach: number, random: SeededRandom): SpiralSpot[] => {
     const { span } = opening;
-    const middle = (span[0] + span[1]) / 2;
+    const middle = middleOfSpan(span);
     const hands = random.shuffle([1, -1] as const);
     const ends = [0, 0.6, 1.2, 2.4].flatMap((extra) =>
         hands.map(
@@ -194,7 +196,7 @@ const spotsFor = (opening: RaisedOpening, reach: number, random: SeededRandom): 
 /** The angle on the floor plane of the way `[u, v]` in `frame`. */
 const angleOf = (frame: Frame, [u, v]: Uv): number => {
     const [a, b] = [frame.point(0, 0), frame.point(u, v)];
-    return Math.atan2(b[1] - a[1], b[0] - a[0]);
+    return headingTo(a, b);
 };
 
 /**

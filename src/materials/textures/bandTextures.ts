@@ -1,3 +1,4 @@
+import { polar } from '../../shared/geometry';
 import { hash, type SeededRandom } from '../../shared/random';
 import { type BandOf, type BandSheet, bandCount, bandSheets } from '../wallSheets';
 import { layAsSmalt } from './muralTexture';
@@ -315,10 +316,7 @@ const carvedBands = {
         repeated(context, 128, () => {
             for (let point = 0; point < 8; point++) {
                 const angle = (point / 8) * Math.PI * 2;
-                const at = (turn: number, reach: number): Point => [
-                    64 + Math.cos(angle + turn) * reach,
-                    tall / 2 + Math.sin(angle + turn) * reach,
-                ];
+                const at = (turn: number, reach: number): Point => polar([64, tall / 2], angle + turn, reach);
                 fillPolygon(context, [at(0, 0), at(-Math.PI / 8, 19), at(0, 42), at(0, 0)], crest);
                 fillPolygon(context, [at(0, 0), at(Math.PI / 8, 19), at(0, 42), at(0, 0)], proud);
             }

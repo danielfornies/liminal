@@ -1,5 +1,6 @@
 import type { SharedUniforms } from '../materials/sharedUniforms';
-import { clamp, dampFactor } from '../shared/math';
+import { polar } from '../shared/geometry';
+import { clamp, dampFactor, lerp } from '../shared/math';
 import { anyBetween } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { WaterBody, WaterImpulse } from './WaterSurface';
@@ -47,8 +48,8 @@ export class WaterRipples {
     add(position: Vec2, seconds: number, strength: number, depth = 0): void {
         const { foot, leg } = strikes;
         const deep = clamp(depth / 0.9, 0, 1);
-        const radius = foot.radius + (leg.radius - foot.radius) * deep;
-        this.strike(position, seconds, radius, -(foot.height + (leg.height - foot.height) * deep) * strength);
+        const radius = lerp(foot.radius, leg.radius, deep);
+        this.strike(position, seconds, radius, -lerp(foot.height, leg.height, deep) * strength);
     }
 
     /**
@@ -65,7 +66,7 @@ export class WaterRipples {
             const angle = (i / drops + anyBetween(-0.15, 0.15)) * Math.PI * 2;
             const distance = hole + anyBetween(0.15, 0.4 + 0.5 * strength);
             this.strike(
-                [x + Math.cos(angle) * distance, z + Math.sin(angle) * distance],
+                polar([x, z], angle, distance),
                 seconds + anyBetween(0.3, 0.5 + 0.3 * strength),
                 drop.radius,
                 -drop.height * anyBetween(0.6, 1.4) * strength,

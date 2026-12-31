@@ -1,3 +1,4 @@
+import { directionTo, distanceBetween } from '../../shared/geometry';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
@@ -8,8 +9,8 @@ const pegs = 5;
 /** A wet sheet pegged along a rail at `top` from `from` to `to`, almost to the floor, stirring a little by itself. */
 export const addHungSheet = (context: ChunkContext, from: Vec2, to: Vec2, top: number): void => {
     const { mesh, random } = context;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const length = distanceBetween(from, to);
+    const [ux, uz] = directionTo(from, to);
     const [folds, start] = [length * random.range(1.3, 1.9), random.range(0, Math.PI * 2)];
     // `down` runs from 0 at the rail to 1 at the hem, and the folds deepen with it.
     const cloth = (t: number, down: number): Vec3 => {

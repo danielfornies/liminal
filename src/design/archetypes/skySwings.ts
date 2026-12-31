@@ -1,7 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { polar } from '../../construction/elements/organic';
+import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { furnishWays, layWays } from './skyway';
 
@@ -41,11 +40,7 @@ const skySwings: Archetype = {
             context.addSeat([near[0], 0.53, near[1]], { posture: 'upright' });
             for (let great = 0; great < 3; great++) {
                 const heading = facing + (great / 3) * Math.PI + random.range(-0.2, 0.2);
-                const position: Vec2 = polar(
-                    hub.center,
-                    heading + Math.PI / 2,
-                    great === 0 ? 0 : 4.5 * (great - 1.5) * 2,
-                );
+                const position = polar(hub.center, heading + Math.PI / 2, great === 0 ? 0 : 4.5 * (great - 1.5) * 2);
                 const height = 4.4 + great * 2.6;
                 mesh.driven(
                     {

@@ -1,6 +1,6 @@
 import { Data3DTexture, LinearFilter, RepeatWrapping, RGFormat } from 'three';
 import { texture3D } from 'three/tsl';
-import { lerp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 
 /** Texels a side of the clouds' noise, which repeats every side. */
@@ -132,7 +132,7 @@ export class CloudNoise {
             });
             const heaped = (sum / 1.75) * 0.45 + lumpAt(this.broad, lumps.broad, broadCells, x, y, z) * 0.8 - 0.2;
             const index = (x + row * cloudNoiseSize) * 2;
-            this.data[index] = Math.round(Math.min(1, Math.max(0, heaped)) * 255);
+            this.data[index] = Math.round(clamp(heaped, 0, 1) * 255);
             this.data[index + 1] = Math.round(lumpAt(this.fluff, lumps.fluff, fluffCells, x, y, z) * 255);
         }
     }
