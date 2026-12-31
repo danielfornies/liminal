@@ -11,6 +11,15 @@ This applies to the old town and the back alleys, in all your dreams.
 - The bricks of the back alleys have gone round at the corners. Some of the mortar has left.
 - There are cobbles. They have been polished by feet, though we have never seen whose.
 
+## 31 December 2026, letting go
+
+This applies to every dream, including the one you are in. It matters most on a phone or a tablet.
+
+- The dream remembered every door you had ever walked past, and with each door the whole room around it. After some minutes a phone could hold no more. It now remembers how you left the door, and lets the room go.
+- The light was keeping old rooms too. We have spoken to it.
+- You used to wake up slowly because the dream was busy working out what the sea sounds like, wherever you were. It now waits until there is a sea.
+- If a phone still lets go, the card tells you where. Please tell us what it says.
+
 ## 31 December 2026, the wolf
 
 This applies to every wolf, in every dream, including the one you are in.
