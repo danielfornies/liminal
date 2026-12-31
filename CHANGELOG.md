@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, on all fours
+
+This applies to every dream, including the one you are in.
+
+- We looked at the wolves on the hills. Several of them were not touching the hill. They are now.
+- When one of them follows you, it puts each foot down once and leaves it there until it needs it. We found this worse to watch, so we kept it.
+- They go up on their toes on the steep parts. You will still not hear them.
+- When it is close enough it stops for a moment, and gets lower. This is not hesitation.
+- After that it is quicker than it was. It shuts its mouth at the end. You will have shut your eyes by then.
+- The one in the hole at the end of the swamp has been shown the same things. It is twice the size, and it was very interested.
+- The snow at the feet of the stone ones has been laid back on the ground.
+
 ## 31 December 2026, the long way to the window
 
 This applies to dreams you begin from now on.

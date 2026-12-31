@@ -71,6 +71,7 @@ import { cornerReservations } from './softening';
 import { liftedPieces } from './swellColliders';
 import {
     type BaredGround,
+    drawnHeight,
     type FlatArea,
     groundHeight,
     isFlat,
@@ -925,6 +926,19 @@ export class ChunkContext {
 
         const [cx, , cz] = this.mesh.toChunk([x, 0, z]);
         return this.mesh.fromChunk([cx, this.standingHeight([cx, cz]), cz])[1];
+    }
+
+    /** The same as the ground is drawn, for what must stand on it to the centimetre, such as a paw. */
+    drawnGroundInFrame([x, z]: Vec2): number {
+        const height = this.groundInFrame([x, z]);
+        if (!height) return 0;
+
+        const [cx, cy, cz] = this.mesh.toChunk([x, height, z]);
+        const ground = this.groundHeight([cx, cz]);
+        // A platform is drawn as it is.
+        if (cy > ground + 1e-3) return height;
+
+        return this.mesh.fromChunk([cx, drawnHeight((point) => this.groundHeight(point), [cx, cz]), cz])[1];
     }
 
     /** The lowest the ground lies within `radius` of a point of the current frame, and never above its floor. */

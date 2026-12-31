@@ -1,12 +1,14 @@
-import { restingLegs, type WolfPiece, wolfLegs } from '../construction/props/huntingWolf';
-import { clamp, lerp } from '../shared/math';
+import { huntingFrame, restingLegs, type WolfLeg, type WolfPiece, wolfLegs } from '../construction/props/huntingWolf';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
 import { type BeastPose, footAt, shareOf } from './beastPose';
+import type { Paw } from './wolfTread';
 
 /**
  * How the wolf that hunts walks: heavily, one paw at a time, its shoulders rolling and its head held low. The gait goes
  * by the metres it has walked and not by the clock, so as it slows its legs slow with it, and it stops as it was, a paw
- * still in the air.
+ * still in the air. Out in the world its paws are set down on the ground itself (`wolfTread.ts`), and its body hangs over
+ * them as they stand.
  */
 export const wolfGait = {
     /** Metres from one fall of a paw to its next, and the share of that it stays on the ground. */
@@ -24,10 +26,25 @@ export const wolfGait = {
     bob: 0.012,
     roll: 0.03,
     blades: 0.028,
+    /** The share of a slope under it from side to side that it leans over with. */
+    leans: 0.7,
+    /** How far a paw rolls onto its toes, or back onto its heel, for its leg to reach, in radians, and where that end of it is. */
+    rolls: { toes: { most: 0.8, end: 0.06 }, heel: { most: -0.6, end: -0.04 } },
+    /** Gathered to spring: how far its haunches sink, how far it draws back over them, how far its front dips, and where its head goes. */
+    gathers: { sinks: 0.13, back: 0.13, dips: 0.12, head: [-0.07, 0.02] },
+    /** Springing: how far its front is thrown up, how far it rises, and how much further up it is thrown on its way. */
+    springs: { rears: 0.42, rises: 0.22, bucks: 0.2 },
+    /** Where its fore paws reach as it springs, and its hind ones are left, from where they rest, and how those are folded. */
+    throws: { fore: { up: 0.7, ahead: 0.5, fold: -1.1 }, hind: { up: 0, ahead: -0.24, fold: 0.5 } },
+    /** Over which shares of its spring its fore paws leave the ground, and then its hind ones, which it pushes off with. */
+    lets: { fore: [0, 0.3], hind: [0.3, 0.8] },
 } as const;
 
-/** Where a piece's joint is, from where the wolf stands, and how it is turned about it. The jaw is told from the head. */
-export type PieceStance = { at: Vec3; pitch: number; yaw?: number; roll?: number };
+/**
+ * Where a piece's joint is, from where the wolf stands, and how it is turned about it. A leg swings out from its hip by
+ * `splay` after that. The jaw is told from the head.
+ */
+export type PieceStance = { at: Vec3; pitch: number; yaw?: number; roll?: number; splay?: number };
 
 type Point = readonly [y: number, z: number];
 const distance = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -47,22 +64,93 @@ const bones = restingLegs.map(({ root, upper, lower, lift }) => {
     };
 });
 
-/** The three bones of `leg` with its root at `root` and its paw where the stride has it. */
-const legStance = (
-    leg: (typeof wolfLegs)[number],
-    root: Point,
-    { walked, leap }: BeastPose,
-): [WolfPiece, PieceStance][] => {
-    const { lengths, shank, turns, bend, paw } = bones[leg];
+/** The lowest a leg may leave its body hanging, as a share of how far it stretches, so that it never locks straight. */
+const stretched = 0.985;
+
+/** Where the last bone of a leg is wanted: its paw's joint, how far that is to one side of where the leg hangs, and how it is folded. */
+type Footing = { paw: Point; aside: number; fold: number };
+
+/** Where `leg`, hanging from `root`, is wanted: as its gait has it over level ground, or over its `paw` on the ground, and thrown out as the wolf leaps. */
+const footingOf = (leg: WolfLeg, root: Vec3, { walked, leap }: BeastPose, paw?: Paw): Footing => {
+    const { paw: rest } = bones[leg];
     const isHind = leg > 1;
-    const step = footAt(shareOf(walked, wolfGait.stride, wolfGait.starts[leg]), wolfGait);
     // Leaping, its forelegs reach out ahead and its hind ones push off behind.
-    const up = lerp(step.up, isHind ? 0 : 0.5, leap);
-    const ahead = lerp(step.ahead, isHind ? -0.2 : 0.38, leap);
-    const fold = lerp(step.fold, isHind ? 0.3 : -0.9, leap);
+    const { up, ahead, fold: folded } = wolfGait.throws[isHind ? 'hind' : 'fore'];
+    if (!paw) {
+        const step = footAt(shareOf(walked, wolfGait.stride, wolfGait.starts[leg]), wolfGait);
+        return {
+            paw: [rest[0] + lerp(step.up, up, leap), rest[1] + lerp(step.ahead, ahead, leap)],
+            aside: 0,
+            fold: lerp(step.fold, folded, leap),
+        };
+    }
+    const gone = letGo(leg, leap);
+    return {
+        paw: [lerp(paw.at[1], up, gone) + rest[0], lerp(paw.at[2], rest[1] + ahead, gone)],
+        aside: (paw.at[0] - huntingFrame.feet[leg][0] - (root[0] - restingLegs[leg].root[0])) * (1 - gone),
+        fold: lerp(paw.fold + paw.slope, folded, gone),
+    };
+};
+
+/** How far a leg has left the ground, `leap` through its spring. */
+const letGo = (leg: WolfLeg, leap: number): number => {
+    const [from, to] = wolfGait.lets[leg > 1 ? 'hind' : 'fore'];
+    return smoothstep(from, to, leap);
+};
+
+/** Where the last bone of `leg` begins, for its paw to stand as `footing` has it. */
+const kneeOver = (leg: WolfLeg, { paw, fold }: Footing): Point => {
+    const { shank } = bones[leg];
     const [cosine, sine] = [Math.cos(fold), Math.sin(fold)];
-    const folded: Point = [shank[0] * cosine - shank[1] * sine, shank[0] * sine + shank[1] * cosine];
-    const knee: Point = [paw[0] + up - folded[0], paw[1] + ahead - folded[1]];
+    return [paw[0] - (shank[0] * cosine - shank[1] * sine), paw[1] - (shank[0] * sine + shank[1] * cosine)];
+};
+
+/**
+ * How far `leg` swings out from its hip at `root` to stand on its paw, and that paw as it lies in the plane the leg then bends
+ * in, where it is that much further down.
+ */
+const swungOut = (leg: WolfLeg, root: Point, { paw, aside, fold }: Footing): Footing & { splay: number } => {
+    const high = bones[leg].paw[0];
+    const down = Math.max(root[0] - (paw[0] - high), 0.05);
+    return { paw: [root[0] - Math.hypot(aside, down) + high, paw[1]], aside: 0, fold, splay: Math.atan2(aside, down) };
+};
+
+/** How much further from the root of `leg` its last bone begins than the leg stretches, with its paw where `footing` has it; below 0 where it reaches. */
+const wanting = (leg: WolfLeg, root: Point, footing: Footing): number => {
+    const [long, short] = bones[leg].lengths;
+    return distance(root, kneeOver(leg, swungOut(leg, root, footing))) - (long + short) * stretched;
+};
+
+/**
+ * `footing` with the paw rolled up onto its toes where the leg trails too far behind to reach it flat, or back onto its heel
+ * where it is that far ahead: as far as it takes, or as far as a paw rolls. The end it rolls onto stays on the ground.
+ */
+const rolled = (leg: WolfLeg, root: Point, footing: Footing): Footing => {
+    if (wanting(leg, root, footing) <= 0) return footing;
+
+    const { toes, heel } = wolfGait.rolls;
+    const { most, end } = footing.paw[1] < root[1] ? toes : heel;
+    const by = (roll: number): Footing => ({
+        ...footing,
+        paw: [footing.paw[0] + Math.abs(end * Math.sin(roll)), footing.paw[1] + end * (1 - Math.cos(roll))],
+        fold: footing.fold + roll,
+    });
+    let [low, high] = [0, 1];
+    for (let look = 0; look < 6; look++) {
+        const middle = (low + high) / 2;
+        if (wanting(leg, root, by(most * middle)) > 0) low = middle;
+        else high = middle;
+    }
+    return by(most * high);
+};
+
+/** The three bones of `leg` with its root at `root` and its paw where `footing` has it. */
+const legStance = (leg: WolfLeg, hip: Vec3, footing: Footing): [WolfPiece, PieceStance][] => {
+    const root = inPlane(hip);
+    const { lengths, turns, bend } = bones[leg];
+    const { fold } = footing;
+    const { splay, ...within } = swungOut(leg, root, footing);
+    const knee = kneeOver(leg, within);
 
     const [long, short] = lengths;
     const straight = distance(root, knee);
@@ -73,29 +161,98 @@ const legStance = (
     const first = towards - bend * opening;
     const elbow: Point = [root[0] + Math.cos(first) * long, root[1] + Math.sin(first) * long];
     const end: Point = [root[0] + Math.cos(towards) * reach, root[1] + Math.sin(towards) * reach];
-    const { root: hip, upper, lower } = restingLegs[leg];
+    const { root: cut, upper, lower } = restingLegs[leg];
+    /** `x` as cut, swung out about the hip. */
+    const swung = (x: number, [y, z]: Point): Vec3 => {
+        const [out, up] = [x - cut[0], y - root[0]];
+        const [cosine, sine] = [Math.cos(splay), Math.sin(splay)];
+        return [hip[0] + out * cosine - up * sine, root[0] + out * sine + up * cosine, z];
+    };
     return [
-        [`upper:${leg}`, { at: [hip[0], ...root], pitch: first - turns[0] }],
-        [`lower:${leg}`, { at: [upper[0], ...elbow], pitch: turnOf(elbow, end) - turns[1] }],
-        [`shank:${leg}`, { at: [lower[0], ...end], pitch: fold }],
+        [`upper:${leg}`, { at: swung(cut[0], root), pitch: first - turns[0], splay }],
+        [`lower:${leg}`, { at: swung(upper[0], elbow), pitch: turnOf(elbow, end) - turns[1], splay }],
+        [`shank:${leg}`, { at: swung(lower[0], end), pitch: fold, splay }],
     ];
 };
 
-/** How every piece of the wolf stands in `pose`, from the ground under it, facing +z. */
-export const wolfStance = (pose: BeastPose, head: Vec3, jaw: Vec3): Map<WolfPiece, PieceStance> => {
-    const { stride, crouch, bob, roll, blades, crawl } = wolfGait;
-    const { walked, leap, low } = pose;
+/** How far the ground under its `paws` lifts its hips, how far it tips it, nose down, and how far over to one side. */
+const borneBy = (paws: readonly Paw[]): { lifts: number; tips: number; leans: number } => {
+    const [fore, hind] = [0, 2].map((leg) => (paws[leg].ground + paws[leg + 1].ground) / 2);
+    const [foreAt, hindAt] = [huntingFrame.feet[0][2], huntingFrame.feet[2][2]];
+    const slope = clamp((fore - hind) / (foreAt - hindAt), -0.8, 0.8);
+    const across = (paws[0].ground + paws[2].ground - paws[1].ground - paws[3].ground) / 2;
+    const wide = huntingFrame.feet[0][0] - huntingFrame.feet[1][0];
+    const leans = wolfGait.leans * Math.atan(clamp(across / wide, -0.8, 0.8));
+    return { lifts: hind + slope * (pivot[1] - hindAt), tips: -Math.atan(slope), leans };
+};
+
+/** What its body turns about: its hips. */
+const pivot: Point = [0.7, -0.5];
+
+/** How much lower it must hang for every leg to reach its paw, with its roots where `rootOf` has them. */
+const letDown = (footings: readonly Footing[], rootOf: (leg: WolfLeg) => Point, leap: number): number =>
+    Math.max(
+        0,
+        ...wolfLegs.map((leg) => {
+            const root = rootOf(leg);
+            const knee = kneeOver(leg, swungOut(leg, root, footings[leg]));
+            const [long, short] = bones[leg].lengths;
+            const across = root[1] - knee[1];
+            const high = Math.sqrt(Math.max(0, ((long + short) * stretched) ** 2 - across ** 2));
+            return (root[0] - knee[0] - high) * (1 - Math.max(leap, letGo(leg, leap)));
+        }),
+    );
+
+/**
+ * How it carries its body in `pose`, over its `paws` where they are given: how far that is tipped, nose down, and rolled, and
+ * where a point of it as cut then is, with its hips let down by `lower`.
+ */
+const carriageOf = (pose: BeastPose, paws?: readonly Paw[]) => {
+    const { stride, crouch, bob, roll, crawl, gathers, springs } = wolfGait;
+    const { walked, leap, low, coil } = pose;
     const turn = (walked / stride) * Math.PI * 2;
-    const sinks = -crouch - crawl.sinks * low + bob * Math.sin(turn * 2) + 0.22 * leap;
-    // About its hips: a leap throws its front up.
-    const pitch = -0.42 * leap;
+    const { lifts, tips, leans } = paws ? borneBy(paws) : { lifts: 0, tips: 0, leans: 0 };
+    const rolls = (roll * Math.sin(turn) + leans) * (1 - leap);
+    const held = lifts * (1 - leap) - crouch - crawl.sinks * low + bob * Math.sin(turn * 2);
+    const rises = held - gathers.sinks * coil + springs.rises * leap;
+    // About its hips: a leap throws its front up, the further on its way.
+    const thrown = springs.rears * leap + springs.bucks * Math.sin(Math.PI * leap);
+    const pitch = tips * (1 - leap) + gathers.dips * coil - thrown;
     const [cosine, sine] = [Math.cos(pitch), Math.sin(pitch)];
-    const pivot: Point = [0.7, -0.5];
-    const onBody = ([x, y, z]: Vec3, from: Point = pivot): Vec3 => {
-        const [up, ahead] = [y - from[0], z - from[1]];
-        return [x, from[0] + up * cosine - ahead * sine + sinks, from[1] + up * sine + ahead * cosine];
+    const [cosineAcross, sineAcross] = [Math.cos(rolls), Math.sin(rolls)];
+    const place = ([x, y, z]: Vec3, lower = 0): Vec3 => {
+        const [over, ahead] = [y - pivot[0], z - pivot[1]];
+        const up = x * sineAcross + over * cosineAcross;
+        return [
+            x * cosineAcross - over * sineAcross,
+            pivot[0] + up * cosine - ahead * sine + rises - lower,
+            pivot[1] + up * sine + ahead * cosine - gathers.back * coil,
+        ];
     };
-    const body: PieceStance = { at: onBody([0, 0, 0]), pitch, roll: roll * Math.sin(turn) * (1 - leap) };
+    return { pitch, roll: rolls, place };
+};
+
+/**
+ * How every piece of the wolf stands in `pose`, from the ground under it, facing +z: over level ground, or over its `paws`
+ * where they are given, told from where it stands as everything here is.
+ */
+export const wolfStance = (
+    pose: BeastPose,
+    head: Vec3,
+    jaw: Vec3,
+    paws?: readonly Paw[],
+): Map<WolfPiece, PieceStance> => {
+    const { stride, bob, blades, crawl, gathers } = wolfGait;
+    const { walked, leap, low, coil } = pose;
+    const { pitch, roll, place } = carriageOf(pose, paws);
+    const rootOf = (leg: WolfLeg): Vec3 => place(restingLegs[leg].root);
+    const footings = wolfLegs.map((leg) => {
+        const footing = footingOf(leg, rootOf(leg), pose, paws?.[leg]);
+        return paws ? rolled(leg, inPlane(rootOf(leg)), footing) : footing;
+    });
+    const lower = paws ? letDown(footings, (leg) => inPlane(rootOf(leg)), leap) : 0;
+    const onBody = (point: Vec3): Vec3 => place(point, lower);
+    const body: PieceStance = { at: onBody([0, 0, 0]), pitch, roll };
     const blade = (side: 0 | 1): PieceStance => {
         // A shoulder blade stands highest as its leg bears the weight, and slides back down as the paw is lifted.
         const { ahead } = footAt(shareOf(walked, wolfGait.stride, wolfGait.starts[side]), wolfGait);
@@ -114,14 +271,17 @@ export const wolfStance = (pose: BeastPose, head: Vec3, jaw: Vec3): Map<WolfPiec
             {
                 at: [
                     steady[0],
-                    steady[1] + crawl.head[0] * low - bob * 0.7 * Math.sin(turn * 2),
-                    steady[2] + crawl.head[1] * low,
+                    steady[1] +
+                        crawl.head[0] * low +
+                        gathers.head[0] * coil -
+                        bob * 0.7 * Math.sin((walked / stride) * Math.PI * 4),
+                    steady[2] + crawl.head[1] * low + gathers.head[1] * coil,
                 ],
                 pitch: pose.headPitch,
                 yaw: pose.headYaw,
             },
         ],
         ['jaw', { at: jaw, pitch: pose.gape }],
-        ...wolfLegs.flatMap((leg) => legStance(leg, inPlane(onBody(restingLegs[leg].root)), pose)),
+        ...wolfLegs.flatMap((leg) => legStance(leg, onBody(restingLegs[leg].root), footings[leg])),
     ]);
 };

@@ -17,8 +17,11 @@ type BeastKind = {
     climbs: number;
     /** How high it carries its head. */
     head: number;
-    /** Where its leap ends: this far short of the player, its jaws before their eyes, `height` over its own feet. */
-    leap: { stops: number; height: number };
+    /**
+     * Where its leap ends: this far short of the player, its jaws before their eyes, `height` over its own feet. Of the
+     * seconds it takes (`caught.leaps`) it may crouch where it is for the first `gathers`, and cross the rest all at once.
+     */
+    leap: { stops: number; height: number; gathers?: number };
     /** How bright its eyes burn. */
     glow: number;
     /**
@@ -76,7 +79,7 @@ export const beasts: Record<Beast, BeastKind> = {
         body: { radius: 0.32, height: 0.95, long: 0.42 },
         climbs: 0.3,
         head: 0.6,
-        leap: { stops: 1.4, height: 1.3 },
+        leap: { stops: 1.18, height: 1.3, gathers: 0.13 },
         glow: 1,
         wakes: { seen: 9, passed: 9, from: 5, to: 20 },
     },

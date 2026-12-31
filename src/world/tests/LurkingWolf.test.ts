@@ -47,6 +47,7 @@ const setUp = (memory: { wolfSlain?: true } = {}, within = lair) => {
         {
             physics: {
                 floorAt: () => ({ height: 0, water: false }) as never,
+                drawnFloorAt: () => 0,
                 resolveCircle: (position) => position,
             },
             figure: {

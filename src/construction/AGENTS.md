@@ -69,7 +69,7 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Stand things in the ground, not over it.** Open land falls away as steeply as one in one. A frame rests at the
   height of the ground under its middle alone, so whatever is wide, long or rooted asks for the ground round it:
   - a trunk starts from `trunkFoot` (`elements/nature.ts`), under the lowest ground it stands on, and its roots
-    follow `context.groundInFrame`;
+    follow `context.groundInFrame`, or `context.drawnGroundInFrame` where a centimetre shows, as under a paw;
   - a thing lying down takes `context.lyingOnGround`, which tips it along the slope;
   - a thing with a flat base, such as a bench, levels its floor first (`context.flatten`). What already stands
     beside a levelled patch keeps the ground under it (`levelledAmong` in `terrain.ts`), but nothing inside it
@@ -1067,7 +1067,8 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
 `rendering/BeastFigure.ts` walks it.
 
 - **The wolf** (`props/huntingWolf.ts`) is the standing wolf of `cubistBeasts.ts` cut at its joints, so a change to that
-  wolf changes this one too. The `stake` it carries is drawn only once it lies dead of it (`design/lurkingWolf.ts`).
+  wolf changes this one too, but for how that is fitted to a slope (`standingOn`): this one stands on its own paws
+  (`rendering/wolfTread.ts`). The `stake` it carries is drawn only once it lies dead of it (`design/lurkingWolf.ts`).
 - **The goat** (`props/cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
   claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
   `rendering/goatGait.ts`. Its eyes are no part of its head's mesh: `rendering/BeastFigure.ts` hangs them there, as it does a

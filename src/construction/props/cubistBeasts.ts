@@ -431,8 +431,30 @@ export const cutApart = (stones: readonly Stone[], { hips, withers, head }: Fram
     ].reduce(slipped, [...stones]);
 };
 
-/** How a wolf is cut, and from what. */
-export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey };
+/** How high the ground lies under each paw of a wolf, in the order of its `feet`, in metres from what it stands on. */
+export type UnderPaws = readonly [number, number, number, number];
+
+/** How a wolf is cut, and from what, and the ground it stands on where that is not level. */
+export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey; ground?: UnderPaws };
+
+/** `frame` as the wolf stands on `ground`: each paw on what lies under it, and its body along the slope from its hind ones to its fore ones. */
+export const standingOn = (frame: Frame, ground: UnderPaws): Frame => {
+    const { hips, withers, head, feet, tail } = frame;
+    const [fore, hind] = [0, 2].map((leg) => ({
+        height: (ground[leg] + ground[leg + 1]) / 2,
+        ahead: (feet[leg][2] + feet[leg + 1][2]) / 2,
+    }));
+    const slope = (fore.height - hind.height) / (fore.ahead - hind.ahead);
+    const lifted = ([x, y, z]: Vec3): Vec3 => [x, y + hind.height + slope * (z - hind.ahead), z];
+    return {
+        ...frame,
+        hips: lifted(hips),
+        withers: lifted(withers),
+        head: { ...head, at: lifted(head.at) },
+        feet: feet.map((foot, leg) => plus(foot, [0, ground[leg], 0])) as [Vec3, Vec3, Vec3, Vec3],
+        tail: [lifted(tail[0]), lifted(tail[1])],
+    };
+};
 
 /** Where both eyes of a cut wolf in `frame` are once it is alive, come `slip` apart: the half of the face that has slid takes its eye with it. */
 export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [BeastEye, BeastEye] => {
@@ -442,17 +464,22 @@ export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [BeastEye
 };
 
 /** A cut wolf at life size, its feet at the origin, facing +z. Its eyes are dark: only one that is alive has them lit (`wolfEyes.ts`). */
-export const drawCutWolf = (mesh: MeshBatcher, { pose, slip = 0, material = 'honedSlate' }: CutWolf): void => {
-    const frame = wolfFrames[pose];
+export const drawCutWolf = (mesh: MeshBatcher, { pose, slip = 0, material = 'honedSlate', ground }: CutWolf): void => {
+    const level = wolfFrames[pose];
     const name = `cutWolf:${pose}:${slip}`;
-    mesh.faceted(material, name, () => {
-        const { stones } = wolfHead(frame.head, frame.gape);
-        return meshStones(cutApart([...stones, ...wolfTrunk(frame)], frame, slip));
-    });
-    if (frame.gape >= 0.05)
-        mesh.faceted('bone', `${name}:teeth`, () =>
-            meshStones(cutApart(wolfHead(frame.head, frame.gape).teeth, frame, slip)),
-        );
+    const stonesOf = (frame: Frame) =>
+        meshStones(cutApart([...wolfHead(frame.head, frame.gape).stones, ...wolfTrunk(frame)], frame, slip));
+    const teethOf = (frame: Frame) => meshStones(cutApart(wolfHead(frame.head, frame.gape).teeth, frame, slip));
+    const hasTeeth = level.gape >= 0.05;
+    if (!ground?.some((height) => height)) {
+        mesh.faceted(material, name, () => stonesOf(level));
+        if (hasTeeth) mesh.faceted('bone', `${name}:teeth`, () => teethOf(level));
+        return;
+    }
+    // Cut for this one place, it weighs what the wolf on level ground does.
+    const frame = standingOn(level, ground);
+    mesh.facetedOnce(material, stonesOf(frame), { name, make: () => stonesOf(level) });
+    if (hasTeeth) mesh.facetedOnce('bone', teethOf(frame), { name: `${name}:teeth`, make: () => teethOf(level) });
 };
 
 /** How a cut stag lies or stands: brought down on its side, or stopped with its head up, having heard something. */

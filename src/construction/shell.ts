@@ -28,10 +28,9 @@ import { sweepRound } from './perimeter';
 import type { Quad } from './quads';
 import { planCorners, softenRoom, wallHeadOf } from './softening';
 import { creepingSoils, soilLayers } from './soilLayers';
-import { groundHeight, isFlat, isMire, landWater, soilAt, type TerrainShape } from './terrain';
+import { groundCellMeters, groundHeight, isFlat, isMire, landWater, soilAt, type TerrainShape } from './terrain';
 import { buildEdgeWall, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from './walls';
 
-const terrainCellMeters = 0.5;
 const normalStepMeters = 0.25;
 
 /** Ground heights of one chunk as its ground is drawn, each point of its grid worked out once however often it is asked. */
@@ -463,7 +462,7 @@ export const buildGround = (
 const buildCreep = (context: ChunkContext): void => {
     const { info, terrain, mesh, floorHoles: holes } = context;
     const { floor } = info.zone.materials;
-    const count = Math.round(worldConfig.chunkSize / terrainCellMeters);
+    const count = Math.round(worldConfig.chunkSize / groundCellMeters);
     // Loose ground runs into its neighbours' whichever lies level; what is paved is only crept over.
     const layers = isLoose(floor)
         ? soilLayers(terrain, floor, count, true).filter(({ soil }) => soil !== floor)
@@ -494,7 +493,7 @@ const shapeShell = (context: ChunkContext): void => {
         for (const rect of subtractRects(area, context.floorHoles)) mesh.level(floor, rect, 0);
         if (context.info.soils && !context.info.zone.aloft) buildCreep(context);
     } else {
-        buildGround(mesh, context.terrain, floor, terrainCellMeters, {
+        buildGround(mesh, context.terrain, floor, groundCellMeters, {
             holes: context.floorHoles,
             beside: floorsBeside(context.info),
         });

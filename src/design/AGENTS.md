@@ -1219,7 +1219,8 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   what comes up is a creature, a body half buried or a head in the earth, seldom an abstract form.
 - **Cut beasts** (`props/cubistBeasts.ts`, `props/frozenBeasts.ts`). In the forest and the winter wolves are cut with a
   saw, all planes and teeth, and their eyes are dark: lit eyes mean a wolf that is alive. They stand watching a
-  way, in mid leap, or round a stag they brought down, with stone crows on it.
+  way, in mid leap, or round a stag they brought down, with stone crows on it. On a slope each is cut anew, its paws on the
+  ground under them and its body along it (`standingOn`), and weighs what it does on level ground.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
 - **Kept apart.** A scan marked `apart` stands in one room alone and never among the art, as the palace's lion does.
@@ -1707,8 +1708,12 @@ wrecks hunt together. What sets one apart from another is in `beasts`.
 - **Keep staring** for `holds` seconds once it has stopped, from within `holdsWithin` metres, and its eyes go out. It is
   stone for good. Left well behind, it is back in its place once nobody sees either. From further off a stare only
   stops it.
-- **Let it come within two metres**, and it leaps with a cry. The dark cuts the cry off, and it drags them away. It
-  is gone from where it once stood too. The save keeps which (`wolvesGone`), and how many have hunted (`unease`).
+- **Let it come within two metres**, and it leaps with a cry: it crouches for an instant where it is (`gathers` in `beasts`), and
+  crosses the rest in a burst, its jaws snapping shut as the eyes close (`springAt` in `world/BeastHunt.ts`). The dark cuts the
+  cry off, and it drags them away. It is gone from where it once stood too. The save keeps which (`wolvesGone`), and how many
+  have hunted (`unease`).
+- **Its paws stay where they come down**, each on the ground under it, however steep that is and however it turns
+  (`rendering/wolfTread.ts`), as do those of the one in the tunnel.
 
 It sets out straight for them or for the way they walked past it, and follows that, cutting corners. It never leaves
 the kinds of place it hunts in, enters water or comes within `fromRefuge` metres of a cabin. Held up by any of these, or by something it
