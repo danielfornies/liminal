@@ -53,7 +53,7 @@ const wetHash = Fn(
 );
 
 /** Smooth noise from 0 to 1, for where condensation gathers thicker and thinner. */
-const wetNoise = Fn(
+export const wetNoise = Fn(
     ([p]: [Node<'vec2'>]) => {
         const cell = floor(p).toVar();
         const f = fract(p).toVar();

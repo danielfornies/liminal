@@ -9,7 +9,6 @@ import {
     fract,
     If,
     length,
-    log2,
     max,
     min,
     mix,
@@ -23,6 +22,7 @@ import type { Node } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import { noSea, type SharedUniforms } from '../sharedUniforms';
 import { chunkSlot, lightFieldLevel, sampleLightField } from './air';
+import { wetNoise } from './wetness';
 
 /**
  * The dark water standing in rooms, as every surface and the water itself read it: how high it stands in each, and which
@@ -124,12 +124,19 @@ export type SeaOnSurface = {
     clings: Node<'float'>;
 };
 
-/** Mip level of the sea's pattern, repeating every so many `meters`, for a pixel `footprint` metres across. */
-const patternLevel = (footprint: Node<'float'>, meters: number): Node<'float'> =>
-    max(log2(max(footprint, 1e-5).mul(256 / meters)), 0);
-
-/** How the wet looks on a wall: how far the damp climbs over the water, in metres, and how large its tongues are. */
-const damp = { climbs: [0.05, 0.3], tongues: 0.85, runs: { across: 0.42, down: 2.3, pace: 0.045 } } as const;
+/**
+ * How the wet looks: how far the damp climbs over the water, in metres; how large its tongues on a wall are, and the puddles left on a
+ * floor, the coarse of each and the fine over it; and how wide, how long and how fast the runnels are.
+ *
+ * All of it is worked out rather than read from a texture: the surfaces read as many as WebGPU lets a shader (`HazeGrid.ts`).
+ */
+const damp = {
+    climbs: [0.05, 0.3],
+    tongues: 0.3,
+    puddles: 1.15,
+    fine: 3.1,
+    runs: { across: 0.03, down: 0.7, pace: 0.16 },
+} as const;
 
 /** The point a surface's room is looked for at: a little out from it, so that a wall belongs to the room it faces. */
 const facedRoom = (position: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec2'> => position.xz.add(normal.xz.mul(0.14));
@@ -158,25 +165,20 @@ export const seaOnSurface = (
             const along = select(abs(normal.x).greaterThan(abs(normal.z)), position.z, position.x).toVar();
             const isLevel = smoothstep(0.7, 0.92, normal.y).toVar();
             const plane = mix(vec2(along, position.y), position.xz, isLevel).toVar();
-            const read = shared.u_seaPattern
-                .sample(plane.div(damp.tongues))
-                .level(patternLevel(footprint, damp.tongues))
+            const spot = plane.div(mix(float(damp.tongues), float(damp.puddles), isLevel)).toVar();
+            const uneven = wetNoise(spot)
+                .mul(0.7)
+                .add(wetNoise(spot.mul(damp.fine)).mul(0.3))
                 .toVar();
             const [least, most] = damp.climbs;
-            const climbs = stood
-                .add(mix(float(least), float(most), read.y))
-                .add(read.z.sub(0.5).mul(0.05))
-                .toVar();
+            const climbs = stood.add(mix(float(least), float(most), uneven)).toVar();
             soaked.assign(smoothstep(climbs, climbs.mul(0.6).sub(0.01), over));
             const fresh = smoothstep(0.004, 0.05, stood)
                 .mul(smoothstep(stood.add(0.03), stood.mul(0.7), over))
                 .toVar();
             const { across, down, pace } = damp.runs;
-            const runs = shared.u_seaPattern
-                .sample(vec2(along.div(across), position.y.div(down).add(u_time.mul(pace))))
-                .level(patternLevel(footprint, across))
-                .toVar();
-            const runnels = smoothstep(0.35, 0.8, runs.x).toVar();
+            const runs = wetNoise(vec2(along.div(across), position.y.div(down).add(u_time.mul(pace)))).toVar();
+            const runnels = smoothstep(0.45, 0.8, runs);
             const upright = isLevel.oneMinus();
             running.assign(
                 fresh
@@ -184,11 +186,11 @@ export const seaOnSurface = (
                     .mul(upright)
                     .mul(isOver(over)),
             );
-            slope.assign(runs.z.sub(0.5).mul(fresh).mul(upright).mul(1.6));
+            slope.assign(runs.sub(0.5).mul(fresh).mul(upright).mul(0.8));
             puddled.assign(
                 isLevel
                     .mul(isOver(over))
-                    .mul(smoothstep(0.62, 0.42, read.y))
+                    .mul(smoothstep(0.5, 0.43, uneven))
                     .mul(soaked),
             );
             clings.assign(exp(abs(over.sub(0.004)).div(footprint.mul(0.8).add(0.004)).negate()).mul(upright));
@@ -202,44 +204,40 @@ const isOver = (over: Node<'float'>): Node<'float'> => smoothstep(-0.004, 0.004,
 
 /**
  * How the light off the water plays over a room: how large its net is, how fast it goes, how high it reaches, how bright it is, there
- * and `under` the water, the mip level it is no sharper than, and from how far it is seen.
+ * and `under` the water, and from how far it is seen.
  */
-const play = { meters: 3.1, pace: 0.02, reaches: 1.7, strength: 1.9, under: 0.45, soft: 2.4, seen: 26 } as const;
+const play = { meters: 1.5, pace: 0.55, reaches: 1.7, strength: 1.5, under: 0.45, seen: 26 } as const;
 
-/** The net of light water throws, how bright it is at a point of a wall, a ceiling or a floor. */
-const netOfLight = (
-    { u_seaPattern, u_time }: SharedUniforms,
-    position: Node<'vec3'>,
-    normal: Node<'vec3'>,
-    footprint: Node<'float'>,
-): Node<'float'> => {
-    // Up a wall, whichever way that faces, and along a ceiling.
-    const at = position.xz.add(abs(normal.xz).mul(position.y)).div(play.meters).toVar();
+/** The net of light water throws, how bright it is at a point of a wall, a ceiling or a floor: soft lines that bend, meet and part. */
+const netOfLight = ({ u_time }: SharedUniforms, position: Node<'vec3'>, normal: Node<'vec3'>): Node<'float'> => {
     const time = u_time.mul(play.pace).toVar();
-    // Thrown light is never sharp.
-    const mip = max(patternLevel(footprint, play.meters), play.soft).toVar();
-    const read = (from: Node<'vec2'>) => u_seaPattern.sample(from).level(mip);
-    const one = read(at.add(vec2(time, time.mul(0.6)))).toVar();
-    const bent = one.zw.sub(0.5).mul(0.22);
-    const drifts = vec2(time.mul(-0.8), time.mul(1.1)).add(0.37);
-    const net = min(one.x, read(at.mul(0.83).add(bent).add(drifts)).x).toVar();
+    // Up a wall, whichever way that faces, and along a ceiling.
+    const at = position.xz
+        .add(abs(normal.xz).mul(position.y))
+        .mul((Math.PI * 2) / play.meters)
+        .toVar();
+    const one = at.add(vec2(sin(at.y.mul(0.83).add(time)), sin(at.x.mul(0.71).sub(time.mul(1.2)))).mul(1.15)).toVar();
+    const other = one.yx
+        .mul(0.62)
+        .add(vec2(sin(one.x.mul(0.57).sub(time.mul(0.8))), sin(one.y.mul(0.93).add(time.mul(0.7)))).mul(1.4))
+        .toVar();
+    const lines = vec2(sin(one.x.add(one.y.mul(0.35))), sin(other.y.sub(other.x.mul(0.4))))
+        .abs()
+        .oneMinus()
+        .toVar();
+    const net = lines.mul(lines).toVar();
     // Now one part of the wall takes it and now another, as the water turns.
     const comes = sin(dot(position.xz, vec2(0.9, 0.7)).add(u_time.mul(0.33)))
         .mul(0.3)
         .add(0.7);
-    return net.mul(net).mul(2.6).add(net.mul(0.25)).mul(comes);
+    return net.x.mul(net.x).add(net.y.mul(net.y)).mul(0.3).add(net.x.mul(net.y)).mul(comes);
 };
 
 /**
  * The light the water throws back up on walls and ceilings, a net of it that wavers, as bright as the lamps over the water and
  * brighter once the water is stirred; and the same net let down to the floor through shallow water.
  */
-export const lightOffSea = (
-    shared: SharedUniforms,
-    position: Node<'vec3'>,
-    normal: Node<'vec3'>,
-    footprint: Node<'float'>,
-): Node<'vec3'> =>
+export const lightOffSea = (shared: SharedUniforms, position: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> =>
     Fn(() => {
         const { u_seaIndoors } = shared;
         const light = vec3(0).toVar();
@@ -257,7 +255,7 @@ export const lightOffSea = (
                 const stirred = u_seaIndoors.z.mul(0.9).add(1);
                 light.assign(
                     sampleLightField(shared, from)
-                        .rgb.mul(netOfLight(shared, position, normal, footprint))
+                        .rgb.mul(netOfLight(shared, position, normal))
                         .mul(near.mul(faces).mul(stirred).mul(play.strength)),
                 );
             });

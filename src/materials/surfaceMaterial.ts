@@ -109,8 +109,6 @@ type Finish = {
     rainGloss: Node<'float'>;
     /** How much of the bright line lies here where dark water standing in the room clings to it. */
     clings: Node<'float'>;
-    /** How many metres one pixel spans here. */
-    footprint: Node<'float'>;
     /** The small shadows of the lamps that light the view most (see `contactShadowsAt`). */
     contactShadows: Node<'vec3'>;
 };
@@ -671,7 +669,6 @@ class Surface {
             surfaceNormal,
             rainGloss: max(wet.rainGloss, stood.running.mul(0.7)),
             clings: stood.clings,
-            footprint,
             contactShadows: contactShadowsAt(shared, positionWorld).toVar(),
         };
     }
@@ -695,7 +692,7 @@ class Surface {
         const finish = this.finished();
         let color: Node<'vec3'> = outputNode.rgb;
         if (this.caustics) color = withCaustics(shared, this.caustics, color);
-        const thrown = lightOffSea(shared, positionWorld, finish.surfaceNormal, finish.footprint).toVar();
+        const thrown = lightOffSea(shared, positionWorld, finish.surfaceNormal).toVar();
         // Where the water clings to a wall it turns up to the light, and shows a hair of it.
         color = color
             .add(diffuseColor.rgb.add(finish.clings.mul(0.12)).mul(thrown))
