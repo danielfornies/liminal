@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, behind the walls
+
+This applies to every dream, and to nothing you should be able to see.
+
+- We have replaced what the dream is drawn with. Everything has been put back where it was.
+- Metal may shine very slightly differently. If anything else does, that was not us.
+
 ## 31 December 2026, the new wing
 
 This applies to the gallery, in all your dreams, wherever you have not been yet.
