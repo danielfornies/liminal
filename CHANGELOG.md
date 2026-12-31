@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, further down
+
+The shape of the bed applies to dreams you begin from now on. The water, the light and what lies about in it change in all of them, wherever you have not been yet.
+
+- Every shore has a sea of its own now, until you are a good way down. It is brown off the wood, very blue off the snow, and clear off the riviera. After that it is the same sea for everybody.
+- The bed is not flat any more. There are holes in it, and towers, and a valley that goes down. Everything can be climbed out of. We checked.
+- Somebody has been drawing circles in the sand, very neatly. There is one thing in the middle of each. Something else was dragged past, and we have no circle for that.
+- You will find what each place lost. The horses from the pier have got a long way. The telephone box still has its light on.
+- The weather comes down with you. If the sun is out, it stands in the water. If there is a storm, you will not see very far.
+- There are jellyfish, some of the time. There are also some fish that have stopped. They all face the same way. It is not towards you.
+- Very far down there is a lake. It has a shore, and a boat. The lantern is lit, so somebody must be coming back.
+
 ## 31 December 2026, it keeps going
 
 This applies to the last shore of the creepier dreams.
