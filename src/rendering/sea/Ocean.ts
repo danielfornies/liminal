@@ -148,6 +148,8 @@ export class Ocean {
     private submerged = 0;
     /** How much murk hangs in the water where the eye is (`murkIn`). */
     private murk = 1;
+    /** How many times as murky all of it is with what the great wave tore up. */
+    clouded = 1;
     private readonly light = new Vector3();
     private readonly lightBeneath = new Vector3();
     private readonly flash = new Vector3();
@@ -402,7 +404,7 @@ export class Ocean {
         const here = waterOff(this.world.shoresAt(point), out);
         this.water = this.water && !whole ? waterBetween(this.water, here, dampFactor(waterTurns, deltaSeconds)) : here;
         const { murk, shafts, swallows, motes } = this.water;
-        this.murk = murkIn(out, murk * stirredBy(u_sea.value.w, level - this.eye.y));
+        this.murk = murkIn(out, this.clouded * murk * stirredBy(u_sea.value.w, level - this.eye.y));
         u_seaSky.value.set(shafts * beamsUnder(beneath.sunlit), this.murk, u_weather.value.z);
         this.shared.u_seaSwallows.value.set(...swallows);
         u_seaMotes.value.set(...motes.color, motes.shine);

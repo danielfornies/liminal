@@ -19,12 +19,19 @@ export type PlaceToWake = { kind: 'bed'; seat: Seat; standing: Vec3 } | { kind: 
 /** How wide a body is from its middle, in metres. */
 const bodyRadius = 0.3;
 
+/** How far ahead along the walk someone may be carried, how far short of its end, and how many rooms are tried (`sleepingConfig.carries`). */
+type Carries = Pick<typeof sleepingConfig.carries, 'ahead' | 'short'> & { tries: number };
+
 /**
- * The rooms of the way itself that sleep may carry someone on to from `from`, each time in the same order for the same `salt`:
- * well ahead, and well short of the end.
+ * The rooms of the way itself that sleep, or whatever else `carries` them, may take someone on to from `from`, each time in the
+ * same order for the same `salt`: well ahead, and well short of the end.
  */
-export const roomsAhead = (plan: JourneyPlan, from: ChunkCoordinates, salt: number): ChunkCoordinates[] => {
-    const { ahead, short, tries } = sleepingConfig.carries;
+export const roomsAhead = (
+    plan: JourneyPlan,
+    from: ChunkCoordinates,
+    salt: number,
+    { ahead, short, tries }: Carries = sleepingConfig.carries,
+): ChunkCoordinates[] => {
     const along = placeOf(plan, from)?.along;
     if (along === undefined) return [];
 
@@ -38,18 +45,19 @@ export const roomsAhead = (plan: JourneyPlan, from: ChunkCoordinates, salt: numb
     return new SeededRandom(salt).shuffle(rooms).slice(0, tries);
 };
 
-/** Whether a body can stand at `feet`, dry and clear of everything. */
-const canStand = (ground: BodyGround, [x, y, z]: Vec3): boolean => {
+/** Whether a body can stand at `feet`, clear of everything, and dry unless it `mayBeWet`. */
+const canStand = (ground: BodyGround, [x, y, z]: Vec3, mayBeWet = false): boolean => {
     const [rx, rz] = ground.resolveCircle([x, z], bodyRadius, y);
     const floor = ground.floorAt([x, z], y);
-    return Math.hypot(rx - x, rz - z) < 0.02 && !floor.water && Math.abs(floor.height - y) < 0.1;
+    return Math.hypot(rx - x, rz - z) < 0.02 && (mayBeWet || !floor.water) && Math.abs(floor.height - y) < 0.1;
 };
 
-/** A bed among `seats` to wake in, that `leadsOut` onto the way on from beside it. */
+/** A bed among `seats` to wake in, that `leadsOut` onto the way on from beside it; under water only if it `mayBeWet`. */
 export const bedToWakeIn = (
     seats: readonly Seat[],
     ground: BodyGround,
     leadsOut: (feet: Vec3) => boolean,
+    mayBeWet = false,
 ): PlaceToWake | undefined => {
     for (const seat of seats) {
         if (seat.posture !== 'lying' || seat.strewn) continue;
@@ -58,18 +66,19 @@ export const bedToWakeIn = (
             const [ax, az] = headingOf(seat.yaw + (side * Math.PI) / 2);
             const beside: Vec2 = [seat.hips[0] + ax * 2, seat.hips[2] + az * 2];
             const { standing } = sittingOn({ seat, along: 0 }, beside);
-            if (canStand(ground, standing) && leadsOut(standing)) return { kind: 'bed', seat, standing };
+            if (canStand(ground, standing, mayBeWet) && leadsOut(standing)) return { kind: 'bed', seat, standing };
         }
     }
     return undefined;
 };
 
-/** Open floor in `room` to come round on, with room to get up all round, that `leadsOut` onto the way on. */
+/** Open floor in `room` to come round on, with room to get up all round, that `leadsOut` onto the way on; under water only if it `mayBeWet`. */
 export const floorToWakeOn = (
     { x, z }: ChunkCoordinates,
     elevation: number,
     ground: BodyGround,
     leadsOut: (feet: Vec3) => boolean,
+    mayBeWet = false,
 ): PlaceToWake | undefined => {
     const { chunkSize, bodyHeight } = worldConfig;
     for (const u of [0.5, 0.35, 0.65, 0.2, 0.8])
@@ -77,8 +86,40 @@ export const floorToWakeOn = (
             const at: Vec2 = [(x + u) * chunkSize, (z + v) * chunkSize];
             const { height, water } = ground.floorAt(at, elevation + 1);
             const feet: Vec3 = [at[0], height, at[1]];
-            if (!water && hasRoomRound(ground, feet, bodyHeight) && leadsOut(feet)) return { kind: 'floor', feet };
+            const isOpen = (mayBeWet || !water) && hasRoomRound(ground, feet, bodyHeight, undefined, mayBeWet);
+            if (isOpen && leadsOut(feet)) return { kind: 'floor', feet };
         }
+    return undefined;
+};
+
+/** How far from where they were put down someone may come round on the bed of the sea, how far apart the spots tried are, and how wide open and how even each is, in metres. */
+const openBed = { within: 7, apart: 0.7, clear: 0.45, uneven: 0.35 } as const;
+
+/** The spot nearest `middle` on the bed of the sea to come round on, clear of whatever stands there, that `leadsOut` up the slope. */
+export const bedToComeRoundOn = (
+    middle: Vec2,
+    landAt: (point: Vec2) => number,
+    ground: BodyGround,
+    leadsOut: (feet: Vec3) => boolean,
+): PlaceToWake | undefined => {
+    const { within, apart, clear, uneven } = openBed;
+    const reach = Math.floor(within / apart);
+    const steps = Array.from({ length: reach * 2 + 1 }, (_, index) => (index - reach) * apart);
+    const spots = steps
+        .flatMap((dx) => steps.map((dz): Vec2 => [middle[0] + dx, middle[1] + dz]))
+        .sort((a, b) => distanceBetween(a, middle) - distanceBetween(b, middle));
+    for (const spot of spots) {
+        const { height } = ground.floorAt(spot, landAt(spot) + uneven);
+        const stands = distanceBetween(ground.resolveCircle(spot, clear, height), spot) < 0.02;
+        const isEven = [-clear, clear].every((aside) =>
+            [
+                [spot[0] + aside, spot[1]],
+                [spot[0], spot[1] + aside],
+            ].every(([x, z]) => Math.abs(ground.floorAt([x, z], height).height - height) < uneven),
+        );
+        const feet: Vec3 = [spot[0], height, spot[1]];
+        if (stands && isEven && leadsOut(feet)) return { kind: 'floor', feet };
+    }
     return undefined;
 };
 

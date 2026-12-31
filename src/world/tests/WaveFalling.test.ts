@@ -1,3 +1,4 @@
+import type { MetTheWave } from '../../design/washedUp';
 import { waveFallConfig } from '../../design/waveFall';
 import { WaveFalling } from '../WaveFalling';
 
@@ -19,7 +20,7 @@ const taken = () => {
     const seen: Pick<WaveFalling, 'closes' | 'light' | 'isQuiet' | 'underFor' | 'pours' | 'floods'>[] = [];
     const { grace, comes, breaks, under } = waveFallConfig;
     for (let t = 0; t < grace + comes + breaks + under + 1; t += step) {
-        wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true });
+        wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true, inland: 0 });
         const { closes, light, isQuiet, underFor, pours, floods } = wave;
         seen.push({ closes, light, isQuiet, underFor, pours, floods });
     }
@@ -46,6 +47,33 @@ test('its crest comes down and never goes back up, quiet once, before it strikes
     expect(before.at(-1)?.isQuiet).toBe(true);
 });
 
+test('it remembers how whoever it takes met it: how much of its way in they watched, and how far they got', () => {
+    const { grace, comes, breaks, under } = waveFallConfig;
+    const taking = (isFaced: boolean, pace: number) => {
+        const takes: MetTheWave[] = [];
+        const wave = new WaveFalling(false, {
+            breaks: () => undefined,
+            strikes: () => undefined,
+            take: (met) => takes.push(met),
+            pass: () => undefined,
+            gone: () => undefined,
+        });
+        let inland = 3;
+        for (let t = 0; t < grace + comes + breaks + under + 1; t += step) {
+            if (wave.isComing && wave.underFor === undefined) inland += pace * step;
+            const looks = wave.isComing ? isFaced : true;
+            wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: looks, inland });
+        }
+        return takes;
+    };
+    const [stared, ran] = [taking(true, 0), taking(false, 1)];
+    expect(stared).toHaveLength(1);
+    expect(stared[0].watched).toBeCloseTo(1, 1);
+    expect(stared[0].to).toBe(stared[0].from);
+    expect(ran[0].watched).toBe(0);
+    expect(ran[0].to - ran[0].from).toBeCloseTo(comes + breaks, 0);
+});
+
 test('it comes in one run, never drawing back and never by jerks', () => {
     const wave = new WaveFalling(false, {
         breaks: () => undefined,
@@ -58,7 +86,7 @@ test('it comes in one run, never drawing back and never by jerks', () => {
     const off: number[] = [];
     const come = (seconds: number, note: () => void) => {
         for (let t = 0; t < seconds; t += step) {
-            wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true });
+            wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true, inland: 0 });
             note();
         }
     };
@@ -96,7 +124,7 @@ test('it comes down short of whoever gets away as it comes, and they see it to t
     const { grace, comes, passes, floods } = waveFallConfig;
     const stand = (seconds: number, isExposed: boolean, note: () => void = () => undefined) => {
         for (let t = 0; t < seconds; t += step) {
-            wave.update({ deltaSeconds: step, isDue: true, isExposed, isFaced: true });
+            wave.update({ deltaSeconds: step, isDue: true, isExposed, isFaced: true, inland: 0 });
             note();
         }
     };

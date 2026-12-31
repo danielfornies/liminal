@@ -1204,6 +1204,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       its chandelier lit over two dancers of stone, and a length of its corridor, lamps on, its doors locked and rattling
       (`addHotelCorridor`); off the fair, the big wheel, half out of the water;
     - off black rock, a cave bored through a stack, fire in a crack down its floor;
+    - off the wood, the marsh and the riviera, a corner of the sleeper's own bedroom, the lamp by the bed still on (`seaBedroom`);
+    - whoever the great wave takes comes round in one of these (`ownRooms` in `design/washedUp.ts`), so each has open floor;
     - from most beaches, a jetty to walk out on; above the snow, the wood and the strand, a cabin with its door on the latch.
   - By the streets and the snow the beach has the coast road over it (`coastRoad.ts`): its worn lines, a car left on it now
     and then, a rusted railing and mostly dead lamps by the city, leaning poles by the snow. It draws from a stream of its

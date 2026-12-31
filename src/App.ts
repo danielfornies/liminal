@@ -54,13 +54,14 @@ import { roofChimneyConfig } from './design/roofChimneys';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { seaLockConfig } from './design/seaLock';
 import { type Call, type SignKind, sensingConfig } from './design/sensing';
+import { isShoreStyle, previewedShoreAt, type ShoreStyle } from './design/shores';
 import { isSkyway } from './design/skyLines';
 import { calls, dreadedMood, type SleepTrial, sleepingConfig } from './design/sleeping';
 import { strangenessAt } from './design/strangeness';
-import { sunkenSteps } from './design/sunkenDream';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
+import { looksOut, undertowAt, type WashedUp, washedUpAt, washedUpConfig } from './design/washedUp';
 import { waveFallConfig } from './design/waveFall';
 import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -164,6 +165,7 @@ import {
     type Collider,
     type FootstepSurface,
     type LightFixture,
+    outwardOf,
     type Seat,
     type SeatPosture,
     type Side,
@@ -188,7 +190,16 @@ import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
-import { chunkAt, chunkKey, chunksBetween, edgeKey, metersToChunk, neighborOf, offsetsWithin } from './world/chunkKeys';
+import {
+    chunkAt,
+    chunkKey,
+    chunksBetween,
+    edgeKey,
+    metersToChunk,
+    neighborOf,
+    offsetsWithin,
+    sideFacing,
+} from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorMotion, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
@@ -208,7 +219,14 @@ import { LurkingWolf } from './world/LurkingWolf';
 import { leafShadowReach, shadeNearby, showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
 import { Playthrough, playthroughPace, type WalkPlace } from './world/Playthrough';
-import { bedToWakeIn, chairsRound, floorToWakeOn, type PlaceToWake, roomsAhead } from './world/placesToWake';
+import {
+    bedToComeRoundOn,
+    bedToWakeIn,
+    chairsRound,
+    floorToWakeOn,
+    type PlaceToWake,
+    roomsAhead,
+} from './world/placesToWake';
 import {
     type AimedSeat,
     aimedSeat,
@@ -314,6 +332,8 @@ export type AppOptions = {
     drained?: number;
     /** Starts by the lip of the sea's abyss, under `?zone=sea`, to look into it. */
     abyss?: boolean;
+    /** Has the great wave leave the player there as the walk begins, or in what that shore has on its bed, to look at it (`design/washedUp.ts`). */
+    washed?: WashedUp | ShoreStyle;
     /** Has the great wave do this impossible thing off every shore, to look at it. */
     wonder?: WaveWonder;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
@@ -342,6 +362,9 @@ export type AppHost = {
     /** Hears how sharp a picture this machine keeps up with: only just, or with time to spare. */
     keepsUp: (sharpness: number, hasTimeToSpare: boolean) => void;
 };
+
+/** Where the sea has left the player, and which way they look there if it is in no bed. */
+type LeftBySea = { place: PlaceToWake; yaw: number };
 
 /** Milliseconds of a frame laid out for each kind of work that can wait, on a machine that has them to spare. */
 const waitingWork = { rooms: 6, standIns: 1.5, farWays: 1, skyline: 1, light: 2.5, air: 3 } as const;
@@ -673,11 +696,13 @@ export class App {
             options.seed,
             options.home
                 ? homeSave(options.home)
-                : this.previewing
-                  ? emptySave()
-                  : options.playthrough
-                    ? (parseExport(globalThis.walkedSoFar ?? '') ?? newSave(options.dream))
-                    : loadSave(options.seed, options.dream),
+                : options.washed && !options.overrides?.zone
+                  ? newSave(options.dream)
+                  : this.previewing
+                    ? emptySave()
+                    : options.playthrough
+                      ? (parseExport(globalThis.walkedSoFar ?? '') ?? newSave(options.dream))
+                      : loadSave(options.seed, options.dream),
             options.overrides,
         );
         this.layout.save.doors ??= {};
@@ -1273,6 +1298,9 @@ export class App {
         const { abyss, ocean, physics, player, streamer } = this;
         const isAbout = this.input.locked && !this.architecting && !this.bedScene && !this.homecoming;
         if (ocean.out !== undefined) this.audio.fromTheAbyss?.prepare();
+        const { save } = this.layout;
+        // Out of the water they have got away from where the wave left them.
+        if (isAbout && save.washedUp && ocean.out === undefined) save.washedUp = undefined;
         const isNear = ocean.out !== undefined && ocean.out > ocean.lip - abyssConfig.lip.until;
         if (isNear) {
             const here = chunkAt(player.position.x, player.position.z, worldConfig.chunkSize);
@@ -1287,6 +1315,7 @@ export class App {
             lip: ocean.lip,
             under: player.waterDepth - physics.brink,
             pushes: player.pushesAtLip,
+            follows: this.isDragged,
         });
         player.drawnOut = abyss.hasLetGo ? ocean.outward : undefined;
         ocean.abyss = abyss.now;
@@ -1297,7 +1326,7 @@ export class App {
     /** The great wave as this dream has it: gone over already, in one that began after it. */
     private createWaveFalling(): WaveFalling {
         const { save } = this.layout;
-        return new WaveFalling(!!(save.waveOver || save.sunken), {
+        return new WaveFalling(!!(save.waveOver || save.sunken || this.options.washed), {
             // The dream is kept with the last that was seen of it.
             breaks: () => {
                 this.leaveOff();
@@ -1307,7 +1336,11 @@ export class App {
                 this.audio.waveStrikes();
                 this.audio.fromTheAbyss?.carry(waveFallConfig.under);
             },
-            take: () => this.takenByTheWave(),
+            take: (met) => {
+                save.waveOver = true;
+                save.waveTook = true;
+                this.washUp(washedUpAt(met, save.waveAnswer === 'fled'));
+            },
             pass: (seconds) => {
                 this.audio.waveLands();
                 this.audio.fromTheAbyss?.carry(seconds);
@@ -1332,6 +1365,7 @@ export class App {
             isDue,
             isExposed: ocean.isExposed && !this.locks.isWorking,
             isFaced: tsunami.facing > Math.cos(gaze),
+            inland: isDue || waveFalling.isComing ? this.inlandOfWater : 0,
         });
         // It comes from wherever it hung.
         if (waveFalling.come === 0) waveFalling.hungAway = waveStance(tsunami.near)?.away ?? waveFalling.hungAway;
@@ -1361,42 +1395,128 @@ export class App {
         };
     }
 
-    /** The wave has the player: they are carried in the dark, and begin again in a dream it has been through. */
-    private takenByTheWave(): void {
-        const { carries } = waveFallConfig;
-        this.playScene(allDark(this.eyePose, carries), () => {
-            const seed = randomSeed();
-            const steps = sunkenSteps(Object.values(this.layout.save.chunks), new SeededRandom(seed));
-            if (!this.options.debugView && !this.previewing) storeSave(seed, { ...emptySave(), steps, sunken: true });
-            this.host.openWorld(seed, { kind: 'custom', steps });
+    /** Whether the player climbs out of the sea off a menacing shore, after the great wave left them on its bed. */
+    private get isDragged(): boolean {
+        if (!this.layout.save.washedUp || this.ocean.out === undefined) return false;
+
+        const { x, z } = this.player.position;
+        return this.layout.climbBy(chunkAt(x, z, worldConfig.chunkSize)) === 'undertow';
+    }
+
+    /** Has the undertow draw at whoever climbs out of the sea there, in water dark with what the wave tore up. */
+    private dragBack(): void {
+        const { ocean, physics, player } = this;
+        const { isDragged } = this;
+        ocean.clouded = isDragged ? washedUpConfig.undertow.murk : 1;
+        if (!isDragged) {
+            physics.undertow = undefined;
+            return;
+        }
+        const pace = undertowAt(this.seconds, player.waterDepth);
+        physics.undertow = [ocean.outward[0] * pace, ocean.outward[1] * pace];
+    }
+
+    /** How far inland of the waterline the player stands, in metres. */
+    private get inlandOfWater(): number {
+        const { x, z } = this.player.position;
+        const level = this.layout.seaLevelNear(chunkAt(x, z, worldConfig.chunkSize));
+        return level === undefined ? 0 : -this.layout.seaAt([x, z], level).out;
+    }
+
+    /**
+     * The wave has the player: they are carried in the dark, and come round where it leaves them (`design/washedUp.ts`), or
+     * on the beach where it can leave them nowhere.
+     */
+    private washUp(place: WashedUp): void {
+        this.repose = undefined;
+        this.playScene(allDark(this.eyePose, waveFallConfig.carries), () => {
+            const { x, z } = this.player.position;
+            const here = chunkAt(x, z, worldConfig.chunkSize);
+            const inland = place === 'inland' ? this.throwInland(here) : undefined;
+            const onBed = inland ? undefined : this.leaveOnBed(here, place === 'inland' ? 'shore' : place);
+            const left = inland ?? onBed ?? this.leaveOnBeach(here);
+
+            const position = left.place.kind === 'bed' ? left.place.standing : left.place.feet;
+            this.layout.save.washedUp = onBed && { position, yaw: left.yaw };
+            this.comeRoundFromSea(left, washedUpConfig);
         });
     }
 
-    /** The jaws shut on the player: they are carried off through the water, and come round on the beach, facing the sea. */
-    private takenByTheGreatThing(): void {
-        const beach = this.beachAbove?.beach;
-        if (!beach) return;
+    /** Open floor in a room past the shore for someone it threw so far, looking the way on. */
+    private throwInland(here: ChunkCoordinates): LeftBySea | undefined {
+        for (const room of this.layout.roomsThrownInto(here)) {
+            if (this.layout.isNearExit(room, 3)) continue;
 
-        const { carried, ashore, hurts } = abyssConfig;
+            const { elevation } = this.streamer.ensure(room);
+            const side = this.layout.wayOn(room);
+            if (!side) continue;
+
+            this.streamer.ensure(neighborOf(room, side));
+            const leadsOut = (feet: Vec3) => this.leadsOutAt(room, side, feet);
+            const place = floorToWakeOn(room, elevation, this.physics, leadsOut, true);
+            if (place) return { place, yaw: yawAlong(outwardOf[side]) };
+        }
+        return undefined;
+    }
+
+    /** Where on the bed of the sea it leaves them, and which way they look: in a bed, where one stands there. */
+    private leaveOnBed(here: ChunkCoordinates, where: Exclude<WashedUp, 'inland'>): LeftBySea | undefined {
+        const left = this.layout.leftOnBed(here, where);
+        if (!left) return undefined;
+
+        const { position, outward, room } = left;
+        const inward: Vec2 = [-outward[0], -outward[1]];
+        const chunk = chunkAt(...position, worldConfig.chunkSize);
+        const { ground, seats } = this.streamer.ensure(chunk);
+        const upwards = sideFacing(inward);
+        this.streamer.ensure(neighborOf(chunk, upwards));
+        const leadsOut = (feet: Vec3) => this.leadsOutAt(chunk, upwards, feet);
+        const place =
+            bedToWakeIn(seats, this.physics, leadsOut, true) ??
+            bedToComeRoundOn(position, ground, this.physics, leadsOut);
+        return place && { place, yaw: yawAlong(looksOut(room) ? outward : inward) };
+    }
+
+    /** The beach nearest `here`, facing the sea, or where they are, where there is none in reach. */
+    private leaveOnBeach(here: ChunkCoordinates): LeftBySea {
+        const beach = this.layout.beachNear(here);
+        if (!beach) return { place: { kind: 'floor', feet: this.feet }, yaw: this.player.yaw };
+
+        const [x, z] = beach.position;
+        this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize));
+        const feet: Vec3 = [x, this.physics.floorAt(beach.position).height, z];
+        return { place: { kind: 'floor', feet }, yaw: yawAlong(beach.outward) };
+    }
+
+    /** Has the player come round where the sea, or what lives in it, has left them: after so many seconds in the dark, and hurt. */
+    private comeRoundFromSea(
+        { place, yaw }: LeftBySea,
+        {
+            ashore,
+            hurts,
+        }: Pick<typeof abyssConfig, 'ashore' | 'hurts'> | Pick<typeof washedUpConfig, 'ashore' | 'hurts'>,
+    ): void {
+        this.beachAbove = undefined;
+        this.abyss.letGo();
+        this.player.stamina.hurt(hurts);
+        this.wakeFarOff(place, { yaw, ashore });
+        this.rollSea(0, this.shared.u_weather.value.w, true);
+    }
+
+    /**
+     * The jaws shut on the player: they are carried off through the water, and come round on the beach, facing the sea, or,
+     * until they have climbed ashore, where the great wave left them.
+     */
+    private takenByTheGreatThing(): void {
+        const { x, z } = this.player.position;
+        const { carried } = abyssConfig;
         this.audio.fromTheAbyss?.carry(carried);
         this.playScene(allDark(this.eyePose, carried), () => {
-            const [x, z] = beach.position;
-            this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize));
-            const feet: Vec3 = [x, this.physics.floorAt(beach.position).height, z];
-            const yaw = yawAlong(beach.outward);
-            this.lastFooting = undefined;
-            this.beachAbove = undefined;
-            this.abyss.letGo();
-            this.player.teleport(feet, yaw);
-            this.player.stamina.hurt(hurts);
-            this.atmosphere.invalidate();
-            this.ocean.invalidate();
-            this.playScene(comingRound(feet, yaw, ashore), ({ yaw: looks, pitch }) => {
-                this.player.teleport(feet, looks, pitch);
-                this.eyes.opennessAfterBlow = 1;
-                this.save();
-            });
-            this.rollSea(0, this.shared.u_weather.value.w, true);
+            const { washedUp } = this.layout.save;
+            const left: LeftBySea = washedUp
+                ? { place: { kind: 'floor', feet: washedUp.position }, yaw: washedUp.yaw }
+                : this.leaveOnBeach(chunkAt(x, z, worldConfig.chunkSize));
+            this.comeRoundFromSea(left, abyssConfig);
         });
     }
 
@@ -1747,11 +1867,12 @@ export class App {
         this.stirAtDoor(deltaSeconds);
     }
 
-    /** Whether this world previews one zone, archetype, mood or overgrowth everywhere, or has every door knock: such a world is never saved. */
+    /** Whether this world previews one zone, archetype, mood or overgrowth everywhere, where the great wave leaves someone, or has every door knock: such a world is never saved. */
     private get previewing(): boolean {
-        const { overrides, home, statue, drained } = this.options;
+        const { overrides, home, statue, drained, washed } = this.options;
         return !!(
             home ||
+            washed ||
             drained !== undefined ||
             statue?.where === 'door' ||
             overrides?.zone ||
@@ -1834,6 +1955,7 @@ export class App {
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
         this.physics.tide = this.ocean.low;
         this.physics.brink = this.ocean.brink - this.ocean.tide.low;
+        this.dragBack();
         if (this.ocean.isOverhead) {
             // Nothing past the built chunks can be made out through the water.
             this.camera.layers.disable(weatherLayer);
@@ -1993,6 +2115,10 @@ export class App {
             this.player.teleport(saved.position, saved.yaw);
             return;
         }
+        if (this.options.washed) {
+            this.startWashedUp(this.options.washed);
+            return;
+        }
         if (isBack) {
             this.comeIn();
             return;
@@ -2009,6 +2135,19 @@ export class App {
             // Nobody who has met the wave needs telling.
             if (!this.homecoming && !this.layout.save.sunken) this.sayHowToWalk();
         });
+    }
+
+    /**
+     * Puts the player on a beach, for the wave to leave them at `place` from there: the last of a whole dream, or off a shore
+     * of a preview of the sea, for that shore's own.
+     */
+    private startWashedUp(place: WashedUp | ShoreStyle): void {
+        const { layout } = this;
+        const isShore = isShoreStyle(place);
+        const beach = layout.beachNear(layout.comeToLastShore() ?? { x: isShore ? previewedShoreAt(place) : 0, z: 0 });
+        if (beach) this.player.teleport([beach.position[0], 0, beach.position[1]], 0);
+        Object.assign(layout.save, { waveOver: true, waveTook: true });
+        this.washUp(isShore ? 'shore' : place);
     }
 
     /** Puts the player on the bed of the sea a little short of its abyss, straight out from where the world begins. */
@@ -4051,11 +4190,14 @@ export class App {
         return undefined;
     }
 
-    /** Opens their eyes at `place`, once what lies round it is built: in the bed there, or coming round on the floor. */
-    private wakeFarOff(place: PlaceToWake): void {
+    /**
+     * Opens their eyes at `place`, once what lies round it is built: in the bed there, or coming round on the floor. Whoever
+     * comes `fromSea` rather than out of a sleep faces the way it left them, after so many seconds more in the dark.
+     */
+    private wakeFarOff(place: PlaceToWake, fromSea?: { yaw: number; ashore: number }): void {
         const feet = place.kind === 'bed' ? place.standing : place.feet;
         const rest = place.kind === 'bed' ? sittingOn({ seat: place.seat, along: 0 }, [feet[0], feet[2]]) : undefined;
-        const yaw = rest?.yaw ?? this.player.yaw;
+        const yaw = rest?.yaw ?? fromSea?.yaw ?? this.player.yaw;
         const eye: EyePose = rest
             ? { position: rest.eye, yaw, pitch: rest.pitch }
             : { position: [feet[0], feet[1] + 0.2, feet[2]], yaw, pitch: 0 };
@@ -4066,28 +4208,40 @@ export class App {
         this.player.teleport(feet, yaw);
         this.atmosphere.invalidate();
         this.ocean.invalidate();
-        const room = chunkAt(feet[0], feet[2], worldConfig.chunkSize);
-        const waitUntilBuilt = (spells: number): void => {
-            if (spells > 0 && !this.streamer.isBuiltRound(room)) {
-                this.playScene(allDark(eye, 0.7), () => waitUntilBuilt(spells - 1));
-                return;
-            }
+        this.onceBuiltRound(feet, () => {
             this.soundLeft = 0;
-            this.sleeping.wake('carried');
+            // Sleep opens their eyes again itself, but not under water.
+            if (!fromSea) this.sleeping.wake('carried');
             if (rest && place.kind === 'bed') {
-                this.bedSeat = place.seat;
-                this.repose = new Repose(eye, { ...rest, standing: feet });
-                this.repose.advance(60);
-                this.movementReleased = false;
-                this.save();
+                const lie = () => {
+                    this.bedSeat = place.seat;
+                    this.repose = new Repose(eye, { ...rest, standing: feet });
+                    this.repose.advance(60);
+                    this.movementReleased = false;
+                    this.save();
+                };
+                if (fromSea)
+                    this.playScene(allDark(eye, fromSea.ashore), () => this.playScene(lidsMoving(eye, true), lie));
+                else lie();
                 return;
             }
-            this.playScene(comingRound(feet, yaw, 0.4), ({ yaw: looks, pitch }) => {
+            this.playScene(comingRound(feet, yaw, fromSea?.ashore ?? 0.4), ({ yaw: looks, pitch }) => {
                 this.player.teleport(feet, looks, pitch);
+                this.eyes.opennessAfterBlow = 1;
                 this.save();
             });
-        };
-        waitUntilBuilt(20);
+        });
+    }
+
+    /** Keeps the dark over the player's eyes until what lies round `feet` is built, then goes on with `then`. */
+    private onceBuiltRound(feet: Vec3, then: () => void, spells = 20): void {
+        const [x, y, z] = feet;
+        if (spells === 0 || this.streamer.isBuiltRound(chunkAt(x, z, worldConfig.chunkSize))) {
+            then();
+            return;
+        }
+        const eye: EyePose = { position: [x, y + 0.2, z], yaw: this.player.yaw, pitch: 0 };
+        this.playScene(allDark(eye, 0.7), () => this.onceBuiltRound(feet, then, spells - 1));
     }
 
     /** Has chairs stand round the bed, turned to it, or, with none, has them gone once nobody looks. */

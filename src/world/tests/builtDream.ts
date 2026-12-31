@@ -4,7 +4,7 @@ import { worldConfig } from '../../design/worldConfig';
 import type { ChunkContents } from '../../types/chunk';
 import type { Door } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
-import type { ChunkCoordinates } from '../../types/world';
+import type { ChunkCoordinates, Side } from '../../types/world';
 import { chunkAt, chunkKey, chunkOfKey, neighborOf } from '../chunkKeys';
 import { DoorSystem } from '../DoorSystem';
 import { Obstacles } from '../Obstacles';
@@ -65,10 +65,10 @@ export const builtDream = (seed: number, words: string) => {
         return chunk(room);
     };
 
-    /** The way on foot from `from` out of `room`, on towards the exit. */
-    const wayFrom = (from: Vec3) => {
+    /** The way on foot from `from` out of its room, on towards the exit or out `by` one side of it. */
+    const wayFrom = (from: Vec3, by?: Side) => {
         const through = new WayThrough((room) => {
-            const side = layout.wayOn(room);
+            const side = by ?? layout.wayOn(room);
             if (!side) return undefined;
 
             const next = chunkKey(neighborOf(room, side));

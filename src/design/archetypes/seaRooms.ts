@@ -3,13 +3,13 @@ import { addFallenMasonry, addRuinArch, addRuinPier } from '../../construction/e
 import { addStainedWindow } from '../../construction/elements/stainedWindow';
 import { addFerrisWheel } from '../../construction/props/fairProps';
 import { addFigure } from '../../construction/props/figures';
-import { addArmchair } from '../../construction/props/grandProps';
+import { addArmchair, addBed, addLampTable } from '../../construction/props/grandProps';
 import { addGraveLantern } from '../../construction/props/graveProps';
 import { addColumnStump, addLotChair } from '../../construction/props/outdoorProps';
 import { addRowBoat } from '../../construction/props/rockProps';
 import { addNavePew } from '../../construction/props/sacredProps';
 import { addGrandPiano } from '../../construction/props/salonProps';
-import { addColossalHead } from '../../construction/props/sculptureProps';
+import { addColossalHead, drawPainting } from '../../construction/props/sculptureProps';
 import {
     addDrownedBandstand,
     addHotelCorridor,
@@ -431,6 +431,44 @@ const seaCorridor: Archetype = {
     },
 };
 
+/** The sleeper's own bedroom, the corner of it with the bed, stood on the floor of the sea. The lamp beside it is on. */
+const seaBedroom: Archetype = {
+    zone: 'sea',
+    label: 'The bedroom under the sea',
+    weight: 0.05,
+    relief: 0.3,
+    holdsOddities: false,
+    shores: ['wood', 'mudflat', 'riviera'],
+    offshore: under,
+    build: (context) => {
+        const middle = levelMiddle(context, [2.6, 2.5]);
+        // Whoever lies there looks up the slope, to the light.
+        const turns = ((quarterDown(context) + 2) % 4) as QuarterTurns;
+        context.withFrame({ ...middle, turns }, () => {
+            const { mesh } = context;
+            const wall = { x0: -2.3, x1: 2.3, z: -1.5, thick: 0.12, height: 2.5 };
+            const wainscot = 0.9;
+            for (const { x0, z0, x1, z1 } of [
+                { x0: wall.x0, z0: wall.z - wall.thick, x1: wall.x1, z1: wall.z },
+                { x0: wall.x1 - wall.thick, z0: wall.z, x1: wall.x1, z1: 0.9 },
+            ]) {
+                mesh.box('doorFrame', [x0, -0.3, z0], [x1, wainscot, z1]);
+                mesh.box('bedroomWallpaper', [x0, wainscot, z0], [x1, wall.height, z1]);
+                context.addBoxCollider({ x0, z0, x1, z1 });
+            }
+            mesh.box('bedroomRug', [-1.35, 0, -1.3], [1.35, 0.03, 1.75], ['bottom']);
+            addBed(context, { position: [0, -0.35], turns: 0 }, 'quilt');
+            addLampTable(context, { position: [-1.3, wall.z + 0.42], turns: 0 }, true, true);
+            addLampTable(context, { position: [1.3, wall.z + 0.42], turns: 0 }, false);
+            for (const x of [-1.16, -1]) mesh.roundedBox('fabricDark', [x, 0.03, 0.5], [x + 0.1, 0.08, 0.77], 0.02, 1);
+            context.withFrame({ position: [0, wall.z], turns: 0 }, () =>
+                drawPainting(mesh, 'house', 0.9, 1.45, 'woodPanel'),
+            );
+        });
+        layWildBed(context);
+    },
+};
+
 /** The least line over `heights` that never turns upwards again as it goes: what a stair laid over that ground follows. */
 const lineOver = (heights: readonly Vec2[]): ((along: number) => number) => {
     const line: Vec2[] = [];
@@ -499,6 +537,7 @@ export const seaRoomArchetypes = {
     seaTenement,
     seaTemple,
     seaCorridor,
+    seaBedroom,
     seaStairs,
     seaJetty,
     shoreCabin,

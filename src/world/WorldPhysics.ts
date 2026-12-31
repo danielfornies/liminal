@@ -227,6 +227,8 @@ export class WorldPhysics {
     /** How far the sea standing in rooms has sunk, in metres, and the door it is drawn to or from while it moves (`design/draining.ts`). */
     drained = 0;
     seaDraws?: SeaDraw;
+    /** How the undertow of the great wave draws whoever climbs out of the sea after it, in metres a second (`design/washedUp.ts`). */
+    undertow?: Vec2;
     /** How many metres under the sea the brink of its abyss lies. */
     brink = Number.POSITIVE_INFINITY;
 
@@ -393,7 +395,8 @@ export class WorldPhysics {
     currentAt(position: Vec2): Vec2 {
         const chunk = this.chunks.chunkAt(position);
         // While somebody is letting it out, or it comes back in, it is drawn that way over whatever way it goes already.
-        const drawn: Vec2 = chunk?.holdsSea && this.seaDraws ? drawnBy(this.seaDraws, position) : [0, 0];
+        const drawn: Vec2 =
+            chunk?.holdsSea && this.seaDraws ? drawnBy(this.seaDraws, position) : (this.undertow ?? [0, 0]);
         if (!chunk?.current) return drawn;
 
         // The less of it is left there, the less it pulls.

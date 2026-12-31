@@ -35,7 +35,7 @@ export const roomRound = 1.15;
 export const roughGround = [0.17, 0.4] as const;
 
 /**
- * Whether there is `roomRound` metres of open, dry and even floor all round `feet`, and height for `height`
+ * Whether there is `roomRound` metres of open and even floor all round `feet`, dry unless it `mayBeWet`, and height for `height`
  * metres, so whatever stands there never narrows the way past it. `uneven` is how far the floor may rise or fall
  * close by and at the edge: as little as under a roof, or as much as `roughGround`.
  */
@@ -44,6 +44,7 @@ export const hasRoomRound = (
     [x, y, z]: Vec3,
     height: number,
     uneven: readonly [close: number, edge: number] = [0.05, 0.2],
+    mayBeWet = false,
 ): boolean => {
     if (ground.isAnyBlocked([[x, z]], y, height, roomRound)) return false;
 
@@ -54,7 +55,7 @@ export const hasRoomRound = (
         for (let index = 0; index < 8; index++) {
             const angle = (index / 8) * Math.PI * 2;
             const under = ground.floorAt(polar([x, z], angle, radius), y);
-            if (under.water || under.downhill || Math.abs(under.height - y) > most) return false;
+            if ((under.water && !mayBeWet) || under.downhill || Math.abs(under.height - y) > most) return false;
         }
     return true;
 };

@@ -21,6 +21,8 @@ export type AbyssPlace = {
     under: number;
     /** Whether they push on against the water that holds them there. */
     pushes: boolean;
+    /** Whether it follows them up the slope, and is heard close behind all the way. */
+    follows: boolean;
 };
 
 export type AbyssHooks = {
@@ -90,7 +92,7 @@ export class Abyss {
         return abyssHush(this.watch, this.patience);
     }
 
-    update(deltaSeconds: number, { out, lip, under, pushes }: AbyssPlace): void {
+    update(deltaSeconds: number, { out, lip, under, pushes, follows }: AbyssPlace): void {
         const before = this.watch;
         const wasHushed = this.hush > 0;
         const short = out === undefined ? undefined : lip - out;
@@ -99,7 +101,7 @@ export class Abyss {
         if (state === 'striking' && before.state !== 'striking') this.hooks.strike(abyssConfig.strikes);
         if (state === 'taken' && before.state !== 'taken') this.hooks.take();
         if (this.hush > 0 && !wasHushed && state === 'watched') this.hooks.click();
-        this.speak(deltaSeconds, out, lip);
+        this.speak(deltaSeconds, out, lip, follows);
     }
 
     /** Forgets the player, once it has left them on the shore. */
@@ -109,7 +111,7 @@ export class Abyss {
     }
 
     /** Calls now and then, the more often the nearer they are, and never once it is about to come. */
-    private speak(deltaSeconds: number, out: number | undefined, lip: number): void {
+    private speak(deltaSeconds: number, out: number | undefined, lip: number, follows: boolean): void {
         const { from, every } = abyssConfig.heard;
         const { state } = this.watch;
         if (out === undefined || out < from || this.hush > 0 || (state !== 'away' && state !== 'watched')) return;
@@ -117,7 +119,7 @@ export class Abyss {
         this.untilCall -= deltaSeconds;
         if (this.untilCall > 0) return;
 
-        const far = abyssDistance(out, lip);
+        const far = Math.min(abyssDistance(out, lip), follows ? abyssConfig.follows : 1);
         this.untilCall = lerp(every[1], every[0], far) * anyWithin([0.75, 1.3]);
         this.hooks.call(far);
     }
