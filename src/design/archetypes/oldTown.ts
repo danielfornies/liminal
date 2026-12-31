@@ -31,7 +31,7 @@ import { bendOf, type LanePiece, laneLevel, planHouses, planLanes, type TownPlan
  */
 
 /** How lived in the town is by its mood, from 0, where every window is dark, to 1. */
-const warmthOf: Record<Mood, number> = {
+export const warmthOf: Record<Mood, number> = {
     serene: 1,
     hopeful: 1,
     dreamy: 0.8,
@@ -72,6 +72,7 @@ const mannerOf = ({ info }: ChunkContext): TownManner => {
         timber: random.pick(['walnut', 'plankOld'] as const),
         paints: warmth > 0.3 ? ['doorTeal', 'houseRose', 'walnut'] : ['walnut', 'plankOld'],
         warmth,
+        fittings: { kind: 'timber' },
     };
 };
 
@@ -225,13 +226,20 @@ const houseAt = (
 /** The most lamps a room of the town has over its doors, and how far apart they hang at the least, in metres. */
 const lampConfig = { most: 7, apart: 4.2 } as const;
 
-/** Deals out the lamps over the doors, none near another: all of them warm where the town is lived in, and hardly one whole where it is not. */
-const lampsFor = (context: ChunkContext, warmth: number): ((at: Vec2) => FixtureState | undefined) => {
+/**
+ * Deals out the lamps over the doors, none near another: all of them warm where the town is lived in, and hardly one whole
+ * where it is not. The first few are `kept` going whoever lives there.
+ */
+const lampsFor = (context: ChunkContext, warmth: number, kept: number): ((at: Vec2) => FixtureState | undefined) => {
     const hung: Vec2[] = [];
     return (at) => {
         const [x, , z] = context.mesh.toChunk([at[0], 0, at[1]]);
         if (hung.length >= lampConfig.most) return undefined;
         if (hung.some((lamp) => Math.hypot(lamp[0] - x, lamp[1] - z) < lampConfig.apart)) return undefined;
+        if (hung.length < kept) {
+            hung.push([x, z]);
+            return context.random.chance(warmth) || hung.length > 1 ? 'lit' : 'flickering';
+        }
         if (!context.random.chance(0.6 + warmth * 0.4)) return undefined;
 
         hung.push([x, z]);
@@ -343,12 +351,14 @@ const hangWashing = (
     }
 };
 
-type TownRecipe = TownStyle & {
+export type TownRecipe = TownStyle & {
     /** How many houses stand right over its lanes. */
     over: number;
     storeys: Vec2;
     /** How many arches are thrown over them. */
     arches: number;
+    /** How many of its lamps burn whatever its mood, where no light comes down from the sky. */
+    lampsKept?: number;
     /** Whether the bell tower stands by its yard, in place of a house. */
     hasTower?: true;
     /** Whatever stands in the yard, on the level of it. */
@@ -365,7 +375,8 @@ const towerGround = (houses: readonly Rect[], yard: Rect): Rect | undefined => {
     );
 };
 
-const buildTown = (context: ChunkContext, recipe: TownRecipe): void => {
+/** Lays the lanes of a room and heaps its houses on all the rest, built and fitted out in a `manner`. */
+export const buildTown = (context: ChunkContext, recipe: TownRecipe, manner = mannerOf(context)): void => {
     const { random, size } = context;
     // Laid again where a doorway was left cut off, the town comes out another.
     for (let failed = 0; failed < context.climbsFailed; failed++) random.next();
@@ -377,10 +388,10 @@ const buildTown = (context: ChunkContext, recipe: TownRecipe): void => {
     context.standAlone();
     context.isWarren = true;
     const { lanes } = plan;
-    const [bend, manner] = [bendOf(context), mannerOf(context)];
+    const bend = bendOf(context);
     layLanes(context, lanes, { bend, stone: manner.stones[1] });
     const coverings = planOver(context, lanes, recipe.over);
-    const lampOf = lampsFor(context, manner.warmth);
+    const lampOf = lampsFor(context, manner.warmth, recipe.lampsKept ?? 0);
     for (const side of sides) context.builtOver.add(side);
     const houses = planHouses(context, lanes);
     const tower = recipe.hasTower ? towerGround(houses, plan.yard) : undefined;
