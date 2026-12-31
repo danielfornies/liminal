@@ -1,6 +1,7 @@
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { drainConfig, drainedMost } from '../../design/draining';
 import { drownedConfig, takesTheSea } from '../../design/drowned';
+import { drawConfig, roomsOfDoor } from '../../design/seaCurrents';
 import { worldConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
 import type { ChunkInfo } from '../../types/chunk';
@@ -71,7 +72,8 @@ test('let out, it stands lower and draws whoever wades there to the door it goes
     const { height, surface } = physics.floorAt(middle);
     expect(surface - height).toBeCloseTo(waist - 0.5);
 
-    physics.seaDraws = { to: [middle[0] + 6, middle[1]], pace: drainConfig.pace };
+    const to: Vec2 = [middle[0] + 3, middle[1]];
+    physics.seaDraws = { to, pace: drainConfig.pace, felt: drawConfig.reach, within: roomsOfDoor(to) };
     const [east, south] = physics.currentAt(middle);
     expect(east).toBeGreaterThan(0.2);
     expect(south).toBeCloseTo(0);

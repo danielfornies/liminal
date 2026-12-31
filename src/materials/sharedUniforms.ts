@@ -149,6 +149,10 @@ const seaUniforms = () => ({
     u_seaIndoors: sharedVector4(new Vector4(0, 0, 0, 0)),
     /** The door it goes out by, or below 0 comes in by, while it does: its world `x` and `z`, how fast, and how far off that is felt. */
     u_seaDraw: sharedVector4(new Vector4(0, 0, 0, 1)),
+    /** The rooms that is felt in: the world `x` and `z` of their least corner, and of their greatest. */
+    u_seaDrawRooms: sharedVector4(new Vector4(0, 0, 0, 0)),
+    /** How many metres it has drawn along what lies on the water since each round of that was laid: see `SeaRooms`. */
+    u_seaDrawn: sharedVector4(new Vector4(0, 0, 0, 0)),
     /** Where that chart lies: its least world x and z, and one over its size. */
     u_seaWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 0)),
     /** The lace of foam, a smooth unevenness, and the slope of fine ripples, repeating: see `seaPattern.ts`. */

@@ -40,6 +40,7 @@ import {
 import type { DriveKind } from '../../types/machinery';
 import type { SharedUniforms } from '../sharedUniforms';
 import { airChannel } from './air';
+import { seaDrawAt } from './seaRooms';
 import { waterHeightAt } from './waterDisturbance';
 
 /** The vertex attributes that hold what `encodedDrive` packs: the pivot, kind and phase, and the axis and rate. */
@@ -240,14 +241,7 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                 const [down, aside] = [sin(round).mul(afloat), cos(round).mul(wide).mul(afloat)];
                 const { u_seaDraw } = shared;
                 const at = modelWorldMatrix.mul(vec4(first.x, first.y.sub(shared.u_drained), first.z, 1)).xyz.toVar();
-                const towards = u_seaDraw.xy.sub(at.xz).toVar();
-                const away = max(length(towards), 0.5).toVar();
-                const leans = towards
-                    .div(away)
-                    .mul(u_seaDraw.z.mul(2).clamp(-1, 1))
-                    .mul(smoothstep(u_seaDraw.w, 2, away))
-                    .mul(afloat)
-                    .mul(drawn);
+                const leans = seaDrawAt(shared, at.xz).mul(u_seaDraw.z.mul(3).clamp(-1, 1)).mul(afloat).mul(drawn);
                 const sunk = min(shared.u_drained, over);
                 // On the wake of whoever wades by, too.
                 const heaves = sin(angle.mul(bobs)).mul(lift).add(waterHeightAt(shared, at).mul(1.4));

@@ -19,6 +19,7 @@ import {
     vec3,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { drawConfig } from '../../design/seaCurrents';
 import { worldConfig } from '../../design/worldConfig';
 import { noSea, type SharedUniforms } from '../sharedUniforms';
 import { chunkSlot, lightFieldLevel, sampleLightField } from './air';
@@ -54,12 +55,11 @@ export const seaDepthIn = (shared: SharedUniforms, position: Node<'vec2'>): Node
 const seam = 0.09;
 
 /**
- * How the water runs at a point, in metres a second along `x` and `z`: out by its room's own way, turning into the next
- * room's across their border, and to or from the door it is let out or comes in by, while it is.
+ * How the water of a room always runs at a point, in metres a second along `x` and `z`: out by its room's own way, turning into the
+ * next room's across their border.
  */
 export const seaFlowAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'vec2'> =>
     Fn(() => {
-        const { u_seaDraw } = shared;
         const runs = (from: Node<'vec2'>): Node<'vec2'> => {
             const room = roomAt(shared, from).toVar();
             const way = room.xy.sub(position).toVar();
@@ -80,34 +80,45 @@ export const seaFlowAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<
             const at = (x: number, z: number) => runs(corner.add(vec2(x, z)).mul(size));
             flow.assign(mix(mix(at(0, 0), at(1, 0), share.x), mix(at(0, 1), at(1, 1), share.x), share.y));
         });
-        const drawn = u_seaDraw.xy.sub(position).toVar();
-        const far = max(length(drawn), 0.3).toVar();
-        flow.addAssign(
-            drawn
-                .div(far)
-                .mul(u_seaDraw.z)
-                .mul(smoothstep(u_seaDraw.w, u_seaDraw.w.mul(0.35), far)),
-        );
         return flow;
     })();
 
+/** The way to the door the sea is let out or comes in by, as long as the draw of it is felt at a point: `drawFelt` in `seaCurrents.ts`. */
+export const seaDrawAt = ({ u_seaDraw, u_seaDrawRooms }: SharedUniforms, position: Node<'vec2'>): Node<'vec2'> => {
+    const { whole, edge } = drawConfig;
+    const way = u_seaDraw.xy.sub(position).toVar();
+    const away = max(length(way), 0.3).toVar();
+    const inside = min(position.sub(u_seaDrawRooms.xy), u_seaDrawRooms.zw.sub(position)).toVar();
+    const felt = smoothstep(u_seaDraw.w.mul(whole), u_seaDraw.w.add(1e-3), away).oneMinus();
+    return way
+        .div(away)
+        .mul(felt)
+        .mul(smoothstep(0, edge, min(inside.x, inside.y)));
+};
+
+/** How many seconds what lies on dark water is carried before it is laid afresh: its broad drifts, and the fine of it. */
+export const seaCarries = { broad: 6, fine: 2.6 } as const;
+
 /**
  * What the sea's pattern (`seaPattern.ts`) holds at a point, repeating every so many `meters` and carried along by a `flow` for
- * `carried` seconds before it is laid afresh, two rounds of it taking turns.
+ * `carried` seconds before it is laid afresh, two rounds of it taking turns. Each round may lie `moved` besides, by whatever has
+ * drawn it since it was laid: a `flow` that changes would have all of it jump.
  */
 export const carriedPattern = (
     shared: SharedUniforms,
     at: Node<'vec2'>,
     flow: Node<'vec2'>,
     { meters, carried }: { meters: number; carried: number },
+    moved?: readonly [Node<'vec2'>, Node<'vec2'>],
 ): Node<'vec4'> => {
     const time = shared.u_time.div(carried).toVar();
-    const round = (shift: number) => {
+    const round = (shift: number, by?: Node<'vec2'>) => {
         const gone = fract(time.add(shift)).toVar();
-        const from = at.sub(flow.mul(gone.sub(0.5).mul(carried)));
+        const steady = at.sub(flow.mul(gone.sub(0.5).mul(carried)));
+        const from = by ? steady.sub(by) : steady;
         return { read: shared.u_seaPattern.sample(from.div(meters).add(shift * 0.37)), gone };
     };
-    const [one, other] = [round(0), round(0.5)];
+    const [one, other] = [round(0, moved?.[0]), round(0.5, moved?.[1])];
     return mix(one.read, other.read, abs(one.gone.mul(2).sub(1)));
 };
 
@@ -253,7 +264,7 @@ export const lightOffSea = (shared: SharedUniforms, position: Node<'vec3'>, norm
                 const high = exp(over.div(-play.reaches)).sub(Math.exp(-2.6));
                 const near = select(over.greaterThan(0), high, exp(over.mul(3.2)).mul(play.under));
                 const from = vec3(position.x, level.add(0.35), position.z).add(normal.mul(0.45));
-                const stirred = u_seaIndoors.z.mul(0.9).add(1);
+                const stirred = length(seaDrawAt(shared, position.xz)).mul(u_seaIndoors.z).mul(0.9).add(1);
                 light.assign(
                     sampleLightField(shared, from)
                         .rgb.mul(netOfLight(shared, position, normal))

@@ -15,9 +15,13 @@ export const drainConfig = {
     sounds: 0.9,
     /** How many times sooner a door on the way knocks, for someone who stands in it. */
     sooner: 2.2,
-    /** How fast it runs to the door at the most, in metres a second, and how many seconds it takes to get going. */
-    pace: 0.36,
-    gathers: 1.4,
+    /** How many seconds it takes to start sinking as fast as it does. */
+    starts: 3,
+    /** How fast it runs to the door at the most, in metres a second, and from how much of it still to go it slackens. */
+    pace: 0.28,
+    slackens: 0.3,
+    /** How fast any current that sets in gathers or slackens, in metres a second each second: never so that anyone sees it start. */
+    gathers: 0.045,
 } as const;
 
 /**
@@ -34,18 +38,15 @@ export const floodingConfig = {
     by: 0.32,
     over: 0.93,
     least: 0.1,
-    comes: 9,
+    comes: 12,
     stands: 10,
     goes: 24,
-    paces: [0.5, 0.2],
+    paces: [0.32, 0.12],
     waves: 1.7,
 } as const;
 
 /** How long the walls take to dry, in metres of them a second, from the top down, and the most of them that is ever still wet. */
 export const drying = { pace: 0.0022, most: 0.4 } as const;
-
-/** The water rocking from wall to wall once it is set going: how high, in metres, how long each way there and back, and how soon it settles, in seconds. */
-const rocking = { height: 0.011, period: 2.3, settles: 5 } as const;
 
 /** How far it sinks in all: until none is left where it stood highest, and a little under the floor there. */
 export const drainedMost = drownedConfig.depths[0] + 0.02;
@@ -53,9 +54,16 @@ export const drainedMost = drownedConfig.depths[0] + 0.02;
 /** How far it has sunk once one more knock is answered, in metres. */
 export const drainedFurther = (drained: number): number => Math.min(drainedMost, drained + drainConfig.byKnock);
 
-/** Where it is on its way down to `drained`, `deltaSeconds` after it was at `sunk`. */
-export const sinking = (sunk: number, drained: number, deltaSeconds: number): number =>
-    clamp(sunk + (drainConfig.byKnock / drainConfig.seconds) * deltaSeconds, 0, drained);
+/**
+ * Where it is on its way down to `drained`, `deltaSeconds` after it was at `sunk`, once it has been going down for `goingFor`
+ * seconds: it starts and stops gently.
+ */
+export const sinking = (sunk: number, drained: number, goingFor: number, deltaSeconds: number): number => {
+    const { byKnock, seconds, starts } = drainConfig;
+    const left = clamp(((drained - sunk) / byKnock) * 6, 0.1, 1);
+    const eased = Math.min(left, Math.max(0.05, smoothstep(0, starts, goingFor)));
+    return clamp(sunk + (byKnock / seconds) * eased * deltaSeconds, 0, drained);
+};
 
 /** How much of its rise the sea has come back by, from 0 to 1, `seconds` after it set out. */
 export const cameBack = (seconds: number): number => {
@@ -68,15 +76,7 @@ export const runsBack = (seconds: number): number => {
     const { comes, stands, goes, paces } = floodingConfig;
     const swells = (from: number, over: number): number => {
         const share = clamp((seconds - from) / over, 0, 1);
-        return Math.sqrt(4 * share * (1 - share));
+        return Math.sin(share * Math.PI) ** 2;
     };
     return paces[1] * swells(comes + stands, goes) - paces[0] * swells(0, comes * 1.15);
-};
-
-/** How far the water stands off its level `seconds` after something set it rocking, in metres. */
-export const rockedBy = (seconds: number): number => {
-    const { height, period, settles } = rocking;
-    return (
-        height * Math.sin((seconds / period) * Math.PI * 2) * Math.exp(-seconds / settles) * smoothstep(0, 0.6, seconds)
-    );
 };

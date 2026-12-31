@@ -211,6 +211,12 @@ export type StandingWater = { cells: number; surface: Float32Array; deep: Float3
 export type Current = { to: Vec2; pace: number };
 
 /**
+ * The sea drawn to a door it is let out by, or from one it comes in by: how many metres from that door it is `felt` by now, and the
+ * least and the greatest corner of the rooms the door belongs to, which it never leaves.
+ */
+export type SeaDraw = Current & { felt: number; within: readonly [Vec2, Vec2] };
+
+/**
  * An opening the sea standing in a room falls out by, into one where it stands lower or not at all: the two ends of it on the
  * floor plane, the way out of the room, and three heights: the sea's in the room, what it falls to beyond, and the floor there.
  * It falls `ontoSea`, which sinks as it does itself, or onto a dry floor.
