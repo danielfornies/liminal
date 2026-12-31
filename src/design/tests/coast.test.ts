@@ -240,11 +240,11 @@ describe('the coast', () => {
 
     test('great shapes lie on the bed only of worlds planned since there were any', () => {
         const at: Vec2 = [40, 0];
-        const bedOf = (journey: 44 | 45) => {
+        const bedOf = (journey: 46 | 47) => {
             const layout = new WorldLayout(7, { ...emptySave(), journey }, { zone: 'sea' });
             return Array.from({ length: 240 }, (_, step) => layout.seaAt([at[0], step], 0).depth);
         };
-        expect(bedOf(45)).not.toEqual(bedOf(44));
+        expect(bedOf(47)).not.toEqual(bedOf(46));
         useJourneyEdition(7, latestJourney);
     });
 

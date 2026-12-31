@@ -54,7 +54,7 @@ const shoreWaters: Record<ShoreStyle, SeaWater> = {
     wood: {
         murk: 1.05,
         own: 0.75,
-        tint: [3.6, 1.25, 0.62],
+        tint: [4.6, 1.65, 0.8],
         swallows: [0.12, 0.155, 0.28],
         shafts: 1.25,
         motes: { color: [1.25, 0.95, 0.5], shine: 0, sinks: 0.13, size: 2.2, share: 0.55 },

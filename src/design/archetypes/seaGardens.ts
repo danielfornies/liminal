@@ -30,7 +30,7 @@ import { raggedEdge, raiseCaneRoof } from './cliffTerraces';
 import { cutSteps, isWithin, lineAcross, offTo, pointOnFace, yawAt } from './faceLines';
 import { layEarth } from './recipes';
 import { postsAlong, railAlong, raiseColonnade, stopAt } from './seaCliff';
-import type { Run } from './shoreLines';
+import { chainRuns, type Run } from './shoreLines';
 
 /**
  * The gardens of the convent, down its cliff: ledge under ledge, each held up by a wall of rough stone with flowers falling
@@ -490,18 +490,7 @@ const standOf = ({ context, face }: Ledges, middle: number, across: number): Vec
 /** Paves the walk along the edge of a ledge. */
 const pavePromenade = ({ context, face, gardens }: Ledges, wall: number): void => {
     const line = lineAcross(context, face, edgeOf(gardens, wall) - promenade.inset);
-    let walked: Vec2[] = [];
-    const lay = () => {
-        if (walked.length > 1) layEarth(context, 'conventPaving', walked, promenade.half);
-        walked = [];
-    };
-    for (const { at } of postsAlong(context, line, 0.8)) {
-        const last = walked.at(-1);
-        // Where the shore leaves the room and comes back into it, so does the walk.
-        if (last && Math.hypot(last[0] - at[0], last[1] - at[1]) > 1.8) lay();
-        walked.push(at);
-    }
-    lay();
+    for (const walk of chainRuns(line)) layEarth(context, 'conventPaving', walk, promenade.half);
 };
 
 /** What has been planted along the foot of every wall, and here and there along the inner side of the walk. */

@@ -19,8 +19,13 @@ import { emptySave } from '../worldSave';
 import { districtOf, nearestCell, proceduralZone } from '../zoneMap';
 
 describe('proceduralZone', () => {
-    test('the origin is always spa, in a dream that starts in the baths', () => {
-        for (const seed of [1, 2, 3, 99]) expect(proceduralZone(seed, { x: 0, z: 0 })).toBe('spa');
+    test('the origin is always spa, in a dream that starts in the baths, but for one that sets off down the streets of home', () => {
+        for (const seed of [1, 2, 3, 99]) {
+            useDream(seed, presetDream('stillWater'));
+            expect(proceduralZone(seed, { x: 0, z: 0 })).toBe('spa');
+            useDream(seed, defaultDream);
+            expect(proceduralZone(seed, { x: 0, z: 0 })).toBe('backyards');
+        }
     });
 
     test('in any other dream, its own first places reach the bedroom door', () => {

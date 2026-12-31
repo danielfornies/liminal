@@ -16,7 +16,8 @@ const { ceilingHeight } = zones.amberHalls;
 
 /** The sides of open ground with a hall's front on them in one dream, by the hall. */
 const besideHalls = (): Map<string, { owner: EdgeOwner; side: Side }[]> => {
-    const layout = new WorldLayout(7, emptySave());
+    // The halls stand where the walk of this edition has them.
+    const layout = new WorldLayout(7, { ...emptySave(), journey: 44 });
     const halls = new Map<string, { owner: EdgeOwner; side: Side }[]>();
     for (let x = -22; x <= -12; x++)
         for (let z = -32; z <= -22; z++) {

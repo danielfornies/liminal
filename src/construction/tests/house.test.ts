@@ -104,8 +104,9 @@ describe('the house at night', () => {
     checkRooms('house', nights);
 
     test('is the house by day, its furniture where it was, with a lamp and a light left on', () => {
-        const [{ context: night }] = nights();
-        const [{ context: day }] = houses();
+        // Not in the first of them, where something of teak was left on a table since.
+        const [, { context: night }] = nights();
+        const [, { context: day }] = houses();
         const standing = ({ mesh }: ChunkContext) =>
             mesh.entries().find(({ slot }) => slot.material === 'teak')?.positions;
         expect(standing(night)).toEqual(standing(day));

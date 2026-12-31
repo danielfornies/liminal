@@ -1,6 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { keyBorderTexture, lemonTableTexture, sisalTexture, thrownPlasterTexture } from '../textures/conventTextures';
 import { crazyPavingTexture } from '../textures/estateTextures';
+import { hoardingTexture } from '../textures/fairTextures';
 import { bractSprayTexture, vineSprayTexture } from '../textures/gardenTextures';
 import { courseStoneTexture } from '../textures/grandTextures';
 import { cragRockTexture } from '../textures/rockTextures';
@@ -57,6 +58,8 @@ const textures = {
     pineRoof: recipe(() =>
         leafClusterTexture({ seed: 13017, color: hex('#26331a'), tip: hex('#7a8a3a'), size: 512, leaf: 'needles' }),
     ),
+    /** Doors and shutters of the houses on the cliff: boards, and the blue-green they have been painted every spring. */
+    doorTeal: recipe(() => hoardingTexture({ seed: 13019, color: hex('#23757a'), size: 256, boards: 5, holds: 0.8 })),
     bracts: recipe(() => bractSprayTexture({ seed: 13015, color: hex('#8c1c70'), tip: hex('#e56ac0') })),
     conventLime: recipe(() => thrownPlasterTexture({ seed: 13009, color: hex('#e2d3b8') })),
     conventSisal: recipe(() => sisalTexture({ seed: 13010, color: hex('#94754c') })),
@@ -178,6 +181,7 @@ export const conventMaterials = {
     },
     /** The needles of the wood behind the cliff, one roof of them that keeps the noon out. */
     pineRoof: { ...houseLeaf, textures: textures.pineRoof, translucency: { color: '#8a9a30', wrap: 0.5 } },
+    doorTeal: { kind: 'standard', textures: textures.doorTeal, repeatMeters: [0.9, 0.9], footstep: 'wood' },
     bracts: { ...houseLeaf, textures: textures.bracts, translucency: { color: '#ff58c0', wrap: 0.85 } },
     /** The vaults of the friars' corridors, thrown on by hand. */
     conventLime: { kind: 'standard', textures: textures.conventLime, repeatMeters: [1.5, 1.5], normalScale: 1.6 },

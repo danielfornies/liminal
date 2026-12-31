@@ -186,7 +186,8 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         place: {
             form: { edgeRadius: 0.05 },
             footsteps: 'gravel',
-            atmosphere: overWater(cliffZones.cliffTerraces.atmosphere, '#12616a', 0.0034),
+            // Bluer and clearer than any other, since it is looked down on from high up and far back.
+            atmosphere: overWater(cliffZones.cliffTerraces.atmosphere, '#0c5478', 0.0019),
             soundscape: ashore({ wind: 0.4, water: 0.2 }),
         },
     },

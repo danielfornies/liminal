@@ -14,7 +14,8 @@ const underfoot = { deep: 0.2, high: 3.2 };
 
 /** The graveyards of a dream of cathedrals that stand against one, each as the owner of its walls. */
 const besideCathedrals = (): { owner: EdgeOwner; side: (typeof sides)[number] }[] => {
-    const layout = new WorldLayout(3, emptySave());
+    // The cathedral stands there in the walk of this edition.
+    const layout = new WorldLayout(3, { ...emptySave(), journey: 45 });
     const found: { owner: EdgeOwner; side: (typeof sides)[number] }[] = [];
     for (let x = 22; x <= 34; x++)
         for (let z = -40; z <= -28; z++) {
