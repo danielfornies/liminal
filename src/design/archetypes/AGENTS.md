@@ -347,7 +347,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - The cloister (`conventCloister`) is a court for a hotel, the baths or a cathedral, under pointed arches that cross each other
     (`addInterlacedArcade`), and a room of the convent by itself.
 - **The old town** (`oldTown.ts`, its plan in `oldTownPlan.ts`, its houses in `props/oldTownHouse.ts`, families `city` and `sacred`):
-  a medieval hill with houses heaped on it, at the hour when the lamps are lit and the sky is not dark yet. **It is very narrow, very
+  a medieval hill with houses heaped on it, by night. **It is very narrow, very
   steep and very tall**: a lane is 1.25 to 1.6 m wide and goes up in steps between houses of three to seven storeys.
   - **The lanes come first** (`planLanes`). One goes from each way in to a yard in the middle, turns two to four times on the way,
     and climbs or falls to the level of the yard, which stands up to 6 m over the lowest door (`hill` of a `TownRecipe`). A room
@@ -361,6 +361,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a house by the yard and leans, further where nobody lives. Its clock has stopped, or has no hands at all.
   - **A blind lane ends in `oldTownCourt`**, the one room of the town on the level, and the only one with floor to spare for
     something strange. The others have none (`holdsOddities: false`).
+  - **No light in it comes from nowhere.** The sky gives a trace of moon, and all the rest has a flame in it: an oil lamp over a door
+    (`props/oilLamp.ts`), or a candle behind a window, which lights the lane as much as it shows (`addPane`). Three or four lamps burn in a room and
+    the rest hang dry (`burning` in `oldTown.ts`), so most of a lane lies in the dark. Never brighten it with the zone's fill: move a lamp.
   - **Nothing in it is new.** Its walls, steps, doors and cobbles are the surfaces of `agedMaterials.ts`. Give whatever you add the same.
   - A room is walked before it is let stand (`context.isWarren`), and laid again where two houses pinch a lane shut.
   - **Its mood decides who lives there** (`warmthOf`). In a serene or hopeful wing the windows are lit, the shutters open, and flowers
@@ -500,8 +503,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
   - **Three rooms are the lanes of the old town with the city built on top** (`steepAlleys.ts`): `steepAlley`, `underTheBacks` and
     `washingWell`. They are laid by the town's own `buildTown`, in a manner of brick and iron (`fittings` of a `TownManner`,
-    `props/backFittings.ts`), four to eight storeys high, and come up most beside the town (`meetings.ts`). No light comes
-    down from the sky there, so a few lamps burn whatever the mood (`lampsKept`).
+    `props/backFittings.ts`), four to eight storeys high, and come up most beside the town (`meetings.ts`). Its lamps are
+    the town's, and burn oil.
 - **The flats** (`flats.ts`, `flatShops.ts`, `flatKit.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
   the night streets, so a walk goes off a street into a building and out on the next one. Tile to the shoulder, damp
   distemper, few lamps, the rain and the city heard through the wall. It stands only in blocks within

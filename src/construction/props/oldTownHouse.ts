@@ -3,13 +3,22 @@ import { clamp, lerp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addBulb, type FixtureState } from '../elements/lighting';
+import { type FixtureState } from '../elements/lighting';
 import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addLeafMass, hangCurtain } from '../elements/vines';
 import { signedArea } from '../MeshBatcher';
 import type { Quad } from '../quads';
-import { addBackDoor, addBackSign, addBackWindow, addDownpipes, addIronLanding, addRoofGear } from './backFittings';
+import {
+    addBackDoor,
+    addBackSign,
+    addBackWindow,
+    addDownpipes,
+    addIronLanding,
+    addPane,
+    addRoofGear,
+} from './backFittings';
 import { addDoorIrons, addOpening, fillOutline, type Opening } from './cliffHouse';
+import { addOilLamp } from './oilLamp';
 
 /**
  * The houses of the old town: tall, narrow and out of true, a foot of rough stone and on it storey after storey of plaster
@@ -38,6 +47,8 @@ export type TownManner = {
     /** What its lanes are paved with where they lie over the ground, if not as the rest of the zone is. */
     paving?: MaterialKey;
     warmth: number;
+    /** Asked at every window that may be lit, at its place in the room, whether a candle does burn behind it: few do. */
+    burnsBehind: (at: Vec3) => boolean;
     /** What it is fitted with: timber, shutters and flowers, or the iron, concrete and machines of the backs of a city. */
     fittings:
         | { kind: 'timber' }
@@ -201,16 +212,16 @@ const raiseFlatRoof = (context: ChunkContext, { outline, top }: Tier): void => {
 const addWindow = (
     context: ChunkContext,
     { middle, wide, bottom, high, out }: { middle: number; wide: number; bottom: number; high: number; out: number },
-    { timber, paints, warmth, fittings }: TownManner,
+    { timber, paints, warmth, fittings, burnsBehind }: TownManner,
 ): void => {
     if (fittings.kind === 'iron') {
-        addBackWindow(context, { middle, wide, bottom, high, out }, warmth);
+        addBackWindow(context, { middle, wide, bottom, high, out }, { warmth, burnsBehind });
         return;
     }
     const { mesh, random } = context;
     const [left, right, top] = [middle - wide / 2, middle + wide / 2, bottom + high];
     const isLit = random.chance(0.06 + warmth * 0.54);
-    mesh.box(isLit ? 'litWindow' : 'darkWindow', [left, bottom, out], [right, top, out + 0.015], ['n']);
+    addPane(context, { middle, wide, bottom, high, out }, isLit && burnsBehind(mesh.toChunk([middle, bottom, out])));
     for (const [x0, y0, x1, y1] of [
         [left - 0.07, bottom - 0.06, left, top + 0.07],
         [right, bottom - 0.06, right + 0.07, top + 0.07],
@@ -512,10 +523,7 @@ const dressFoot = (
     const state = lampX === undefined ? undefined : lampOf([lampX, 0.32]);
     if (state && lampX !== undefined) {
         const lampY = door.high + 2.2;
-        mesh.tube('metalDark', [lampX, lampY + 0.24, 0], [lampX, lampY + 0.24, 0.34], 0.014, 5);
-        mesh.tube('metalDark', [lampX, lampY, 0], [lampX, lampY + 0.24, 0.24], 0.011, 4);
-        const candela = manner.fittings.kind === 'iron' ? 2.2 : 0.8 + manner.warmth * 0.4;
-        addBulb(context, [lampX, lampY, 0.32], { state, candela, cableTop: lampY + 0.24 });
+        addOilLamp(context, [lampX, lampY, 0], state);
     }
     const spare = places.filter(({ at }) => Math.abs(at - door.at) > 1.3);
     if (!spare.length || !random.chance(0.6)) return;

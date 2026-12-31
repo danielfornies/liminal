@@ -1,8 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addNeonTube } from '../elements/fittings';
+import { addGlow } from '../elements/lighting';
 import { neonColors } from './cityProps';
 
 /**
@@ -13,16 +15,38 @@ import { neonColors } from './cityProps';
 /** A place on the face of a house: the middle of it, how wide it is, its foot, and how far the wall there stands out. */
 type Place = { middle: number; wide: number; bottom: number; out: number };
 
+/** The panes of a window, dark, or with a candle burning somewhere behind them, which throws as much light into the lane as it shows. */
+export const addPane = (
+    context: ChunkContext,
+    { middle, wide, bottom, high, out }: Place & { high: number },
+    burns: boolean,
+): void => {
+    const [from, to]: [Vec3, Vec3] = [
+        [middle - wide / 2, bottom, out],
+        [middle + wide / 2, bottom + high, out + 0.015],
+    ];
+    if (!burns) {
+        context.mesh.box('darkWindow', from, to, ['n']);
+        return;
+    }
+    addGlow(
+        context,
+        'candleWindow',
+        { behavior: fireLight, lightPosition: [middle, bottom + high / 2, out + 0.25], candela: 0.7 },
+        (slot) => context.mesh.box(slot, from, to, ['n']),
+    );
+};
+
 /** A small sash window under a concrete lintel, and under some the box of a machine that cools whoever is behind it. */
 export const addBackWindow = (
     context: ChunkContext,
     { middle, wide, bottom, high, out }: Place & { high: number },
-    warmth: number,
+    { warmth, burnsBehind }: { warmth: number; burnsBehind: (at: Vec3) => boolean },
 ): void => {
     const { mesh, random } = context;
     const [left, right, top] = [middle - wide / 2, middle + wide / 2, bottom + high];
     const isLit = random.chance(0.05 + warmth * 0.4);
-    mesh.box(isLit ? 'litWindow' : 'darkWindow', [left, bottom, out], [right, top, out + 0.015], ['n']);
+    addPane(context, { middle, wide, bottom, high, out }, isLit && burnsBehind(mesh.toChunk([middle, bottom, out])));
     mesh.box('flakedConcrete', [left - 0.1, top, out], [right + 0.1, top + 0.13, out + 0.05], ['n']);
     mesh.box('flakedConcrete', [left - 0.08, bottom - 0.08, out], [right + 0.08, bottom, out + 0.1], ['n']);
     context.withDetail('backSashes', () => {
