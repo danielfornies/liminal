@@ -7,16 +7,6 @@ import { wayAlong } from '../elements/wayOn';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Quad } from '../quads';
 
-/** The bands of a rainbow, outermost first. */
-const rainbowBands = [
-    'rainbowRed',
-    'rainbowOrange',
-    'rainbowYellow',
-    'rainbowGreen',
-    'rainbowBlue',
-    'rainbowViolet',
-] as const satisfies readonly MaterialKey[];
-
 /**
  * A slab of glossy white wall standing on its own in the grass from `from` to `to`, `height` tall and
  * `thickness` thick, its upright edges eased round. It stands on the lowest ground along its foot.
@@ -179,35 +169,6 @@ export const addSunflower = (context: ChunkContext, placement: PropPlacement, he
             8,
         );
     });
-
-/**
- * A rainbow standing on the ground, its foot `radius` out either side of `center` along `heading` (radians on
- * the floor plane), its six bands of glowing air soft-edged and fading into the ground at both ends.
- */
-export const addRainbow = (context: ChunkContext, center: Vec3, radius: number, heading: number): void => {
-    const band = Math.max(0.35, radius * 0.045);
-    const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
-    const normal: Vec3 = [-sin, 0, cos];
-    const segments = 40;
-    rainbowBands.forEach((material, index) => {
-        const [inner, outer] = [radius - (index + 1) * band, radius - index * band + band * 0.4];
-        const at = (angle: number, reach: number): Vec3 => [
-            center[0] + cos * Math.cos(angle) * reach,
-            center[1] + Math.sin(angle) * reach,
-            center[2] + sin * Math.cos(angle) * reach,
-        ];
-        for (let step = 0; step < segments; step++) {
-            const [a, b] = [(step / segments) * Math.PI, ((step + 1) / segments) * Math.PI];
-            const [va, vb] = [Math.sin(a), Math.sin(b)];
-            context.mesh.quad(material, [at(a, inner), at(b, inner), at(b, outer), at(a, outer)], normal, [
-                [0, va],
-                [0, vb],
-                [1, vb],
-                [1, va],
-            ]);
-        }
-    });
-};
 
 /** A bench of glossy white, one smooth slab on two plinths, `length` long, facing its frame's +z. */
 export const addWhiteBench = (context: ChunkContext, placement: PropPlacement, length = 1.8): void =>

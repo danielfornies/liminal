@@ -263,7 +263,6 @@ export const greatSights = [
     'cornPicture',
     'doorRing',
     'poppyWalls',
-    'rainbowFoot',
     'gardenTemple',
     'spiralHill',
     'veiledProcession',

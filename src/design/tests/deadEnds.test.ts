@@ -45,7 +45,7 @@ describe('dead ends', () => {
         }
     }, 300_000);
 
-    test('are one theme, walked to their last room, which is marked and always strange, and sometimes a glimpse ahead', () => {
+    test('are one theme, walked to their last room, which is marked and strange but over the clouds, and sometimes a glimpse ahead', () => {
         let glimpses = 0;
         for (const seed of seeds) {
             const plan = journeyPlan(seed);
@@ -79,7 +79,9 @@ describe('dead ends', () => {
                 const info = layout.commitInfo(terminus);
                 const context = new ChunkContext(info);
                 archetypes[info.record.archetype].build(context);
-                expect(addOddities(context).length, `seed ${seed}, ${info.record.archetype}`).toBeGreaterThan(0);
+                const strange = addOddities(context).length > 0;
+                // Over the clouds nothing stands on the ways and nothing floats beside them.
+                expect(strange, `seed ${seed}, ${info.record.archetype}`).toBe(!info.zone.aloft);
             }
         }
         expect(glimpses).toBeGreaterThan(0);

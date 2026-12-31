@@ -47,6 +47,7 @@ before others changes the stairs of all of them, in places already visited too.
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `landsEnd` | How the land meets the sea by a room of the sea that belongs only there: down a `beach`, off a `cliff`, or off one behind a `bank`. |
 | `seafront` | Its front stands on the sea. The layout lays it only where its zone meets a beach, and a custom dream cannot ask for it. Its `weight` is 0. |
+| `isRetired` | It is kept only for the worlds that hold one already. No new walk lays it, and the gallery of places leaves it out. Its `weight` is 0. |
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing`, `square` or `lot` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
@@ -779,7 +780,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a great sight, is cut into one path that winds up to a bench. Both stand alone, so no wild flowers grow among theirs.
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
     sunflowers in rows taller than a head.
-  - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
+  - The bench in the flowers (`rainbowFoot`) is retired.
 - **Above the Clouds** (`skyway.ts`, zone `skyway`, family `heaven`): the floor gives way, and railed ways of
   glass and white stone cross the air very high over the land. **There are no right angles and no mazes**: a
   way runs long and straight, or sweeps in a long curve, from opening to opening, along one of two lanes about 45 m
@@ -825,22 +826,22 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     climbs to them, as a long white gallery (`construction/elements/skyGallery.ts`). Out of reach of what is drawn,
     the hills and mountains below are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
     ways at times (`rendering/CloudSea.ts`).
-  - **Nothing hangs on the rails, and no lamp stands on the ways.** Once in a long while a whale, a shoal or jellyfish
-    swims by in the open air (`swimsBy`, `props/adriftDreams.ts`).
-  - **Things that float stay rare over the clouds and in the flower hills**: too many and heaven looks cheap. The rooms
-    built round one (the moon, the swings, the ship, the halo, the balloons, the kites) weigh 0.05 or 0.07, and the
-    `floatingThing` oddity never comes there. Give these places wonders that stand on something.
+  - **Nothing hangs on the rails, and no lamp stands on the ways.**
+  - **The sky over the clouds and the flower hills is empty.** A ship, a balloon or a whale up there distracts from the
+    solitude of the walk. Nothing flies, floats or hangs from nothing there, and neither the `floatingThing` oddity nor the
+    stones a mood hangs up (`moodMarks.ts`) come under any open sky. The rooms built round such a thing (the moon, the swings, the ship, the halo, the balloons, the kites)
+    are retired (`isRetired`). Give these places wonders that stand on something.
   - The cloud walk is the plain way, now and then with a bench on its terrace. The
     stair into the sky climbs to its raised openings, and is built only where there is one.
   - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
-    gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
+    gate in the clouds is a white arch across the round terrace, facing the first way in.
 - **Hell on Earth** (zone `fallenSky`, in `skyway.ts`, family `underworld`, a pocket of `heaven`): the ways
   above the clouds gone dark. A wing of the skyway whose mood is menacing is laid as hell on earth instead
   (`fallen` in `world/zoneMap.ts`), and its mood stays menacing. Because the underworld holds it too, heaven
   and the underworld are kin, so a dreamer who leans dark is led on from heaven down into hell.
   - Its rooms are the skyway's own, built again in its zone: the path above the storm (`fallenWalk`), the
     stair into the red sky (`fallenStair`), its foot on the land (`fallenFoot`) and the gate over the storm
-    (`fallenGate`), with no rainbow. Its ways are the same ones broken (`brokenWay` in `elements/skyPaths.ts`): straight slabs
+    (`fallenGate`). Its ways are the same ones broken (`brokenWay` in `elements/skyPaths.ts`): straight slabs
     slewed to one side and the other, where heaven's sweep. Where a way meets a place it cannot open onto, the wall is a black cliff.
   - **The aurora is its only light.** No lamp burns there, and the light on the ways is the aurora's red
     (`Atmosphere.aurora`, the hemisphere of the zone). A storm is nearly always rolling in the cloud below, flashing through
@@ -1509,10 +1510,10 @@ school, church, gallery and concrete recipes all place their loose furniture wit
   - **The church under the snow** (`buriedChurch.ts`): a spire and a belfry level with the drift, open on one side.
   - **The orrery** (`orrery.ts`): worlds on arms, each a drive of its own, their arms leaving the column at different heights.
   - **The lighthouse above the clouds** (`cloudLighthouse.ts`): a tower on the round terrace of the sky's ways.
-  - **Where the balloons go up** (`balloonField.ts`): one balloon tied down and the rest over it. They carry no lights:
+  - **Where the balloons go up** (`balloonField.ts`): retired. One balloon tied down and the rest over it. They carry no lights:
     by day a lamp shows nothing and costs a frame as much.
   - **Smaller than the flowers** (`giantFlowers.ts`): the paths of the flower hills under poppies and daisies as tall as trees.
-  - **Swings from nowhere** (`skySwings.ts`): swings hung from a height you cannot see, over a terrace in the sky.
+  - **Swings from nowhere** (`skySwings.ts`): retired. Swings hung from a height you cannot see, over a terrace in the sky.
   - **The weighing** (`greatScales.ts`): scales as tall as the hall, a lit house in one pan and a feather in the other.
   - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under the dome of a glasshouse.
   - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. It weighs 0, for
@@ -1525,10 +1526,10 @@ school, church, gallery and concrete recipes all place their loose furniture wit
     kept behind one, and one is full of light.
   - **The balanced stones** (`poisedStones.ts`): five boulders on a waist of rock as thick as a man, in a court broad enough to
     see to the top of them.
-  - **The ladder to the moon** (`nearMoon.ts`): a moon as big as a house over a corner of a sky terrace, the same craters every
+  - **The ladder to the moon** (`nearMoon.ts`): retired. A moon as big as a house over a corner of a sky terrace, the same craters every
     night, and a lit window where the ladder ends.
   - **The broken halo** (`brokenHalo.ts`): a ring of gold with rays, in four pieces, turning over a terrace of the fallen sky. It
-    weighs 0 too.
+    is retired.
   - **The model village** (`modelVillage.ts`): lit houses to your knee (`props/modelHouse.ts`) round a church your own height. Its
     fence is left open wherever a way comes in.
   - **Birches in the steam** (`birchBath.ts`): a wood coming up through the boards of a sauna and out through its ceiling.
@@ -1540,10 +1541,10 @@ school, church, gallery and concrete recipes all place their loose furniture wit
     of Goethe's life mask), two knees and four fingers.
   - **The great harp** (`greatHarp.ts`): strung in the colours a harpist finds its strings by. The way on goes under its body.
   - **The picture in the corn** (`cornfield.ts`): a drive-in, still showing somebody in a cornfield with their back to you.
-  - **The ship at anchor** (`skyAnchor.ts`): an anchor fast in a sky terrace and its chain going up to a ship riding overhead.
+  - **The ship at anchor** (`skyAnchor.ts`): retired. An anchor fast in a sky terrace, its chain going up to a ship.
   - **A glasshouse in a glasshouse** (`nestedHouses.ts`): four, one in another, their doors never on the same side, and a model of
     them all on a table in the last. The model is the same drawing, scaled.
-  - **Kites with nobody** (`kiteMeadow.ts`): kites on one wind, their strings ending in loops at the height of a hand.
+  - **Kites with nobody** (`kiteMeadow.ts`): retired. Kites on one wind, their strings ending in loops at the height of a hand.
   - **The whirl of chairs** (`chairWhirl.ts`): every chair of a school hall going round in the air, a waterspout up to the skylight,
     each storey `driven` slower than the one below. The desks stand round it without their chairs.
   - **The house with no back** (`openHouse.ts`): a back garden's house with its whole wall gone, both floors furnished and lit and

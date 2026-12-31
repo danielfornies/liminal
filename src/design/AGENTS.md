@@ -294,7 +294,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is
   one wing of the theme behind its door, on one floor or on the open ground, with no wall inside it. Its last
   room is built from its zone's rarer rooms (the rarer, the likelier) that leave floor for something strange
-  (`holdsOddities`), and always holds an oddity, two where they fit. Half the
+  (`holdsOddities`), and holds an oddity, two where they fit. Over the clouds it ends in the open sky and nothing else. Half the
   time it is a glimpse of a theme from further on, or, past the last family, the white-tiled dream.
 - **No dead ends by accident.** Planning looks for pockets, a few rooms of the band behind a single way in
   (`world/pockets.ts`). It opens a second way out of each, on the level and as far along the band as it can, or
@@ -938,7 +938,7 @@ shuts. You cannot walk through a shut one. Every door you move is kept in the sa
 
 Now and then the world forgets what a place is for. After a room is built and before its shell goes up,
 `oddities.ts` may slip something strange into it, and always something, two where they fit, into the last
-room of a dead end:
+room of a dead end, but over the clouds, where there is no floor to spare for it:
 
 - a stray object from another zone, or a familiar object at the wrong scale;
 - a set of furniture hanging from the ceiling;
@@ -947,7 +947,7 @@ room of a dead end:
   - a door too small to use;
   - a door in a solid wall that opens onto bricks, a painted sky or nothing;
 - a stair that climbs to nothing, or a cable that hangs out of the dark;
-- floating rocks and spheres;
+- a mirror ball floating in a room, but never under the sky, which is kept empty;
 - a painted sky in place of a ceiling or wall;
 - rows of empty chairs facing a wall, or a curtain hung across the room;
 - water out of place: a lamp afloat in a pool, or a pool where no pool should be;
@@ -1553,7 +1553,7 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
   - **What is strange in it.** Oddities and the small things left about lean to the tones that suit the mood (`tones`): wonder in a
     dreamy place, dread in a creepy one. The places kept empty (`keptEmpty`) let one in once the hold is firm (`fillsFrom`).
   - **A mark** (`moodMarks.ts`), in the places with little of their own to bend, such as caves, canyons, tunnels and open land: stones going up in a
-    winding line with nothing under them, rain that stopped before the floor, black thorns all leaning one way, bare
+    winding line with nothing under them, though never under the sky, rain that stopped before the floor, black thorns all leaning one way, bare
     footprints that go on up the wall, or one chair. A whole wing has the same one. A new zone of that kind goes in `sparse`.
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each

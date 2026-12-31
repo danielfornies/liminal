@@ -26,7 +26,8 @@ const swing = ({ mesh }: ChunkContext, wide: number, height: number): void => {
 const skySwings: Archetype = {
     zone: 'skyway',
     label: 'Swings from nowhere',
-    weight: 0.05,
+    weight: 0,
+    isRetired: true,
     holdsOddities: false,
     build: (context) => {
         const { mesh, random } = context;

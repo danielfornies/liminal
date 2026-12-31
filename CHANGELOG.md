@@ -15,6 +15,18 @@ This applies to the gallery, in all your dreams, wherever you have not been yet.
 - A wall has come undone. It is a nice day in there. We could not do it up again.
 - In one of the rooms you may say whatever you like. It is all ears.
 
+## 31 December 2026, nothing up there
+
+The colours, the rainbows and what drifted about in the air change in every dream, including the one you are in. The ship, the balloons, the kites, the moon and the swings are gone from the places you have not been yet.
+
+- We have emptied the sky. There was a ship in it, and balloons, and a moon with a ladder. You were never meant to have company.
+- The kites have come down. So have the swings, and we never did find out what they were tied to.
+- Nothing swims between the ways over the clouds any more. The stones that hung over the hills have been let go. We did not hear them land.
+- The rainbows have been taken down. The colours were left over, so we put them back in the light.
+- By day the sky is very slightly the wrong colour, all over, and not the same one for long. It is as if something very large and very clear were hanging up there. We have looked. There is nothing.
+- It goes away at night, and under heavy cloud. We think it goes away.
+- Some of the ways over the clouds stop, and there is nothing at the end. That is what is at the end.
+
 ## 31 December 2026, housekeeping
 
 This applies to nothing you can see.

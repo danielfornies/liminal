@@ -1,9 +1,7 @@
-import { IcosahedronGeometry, Matrix4 } from 'three';
 import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { directionTo, distanceBetween } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
-import { hashUnit } from '../../shared/random';
 import { rectArea } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -280,49 +278,6 @@ export const addPaintedSky = (context: ChunkContext, rect: Rect, height = contex
             });
         }
     }
-};
-
-/**
- * A boulder hanging in the air over `center`, flat on top and dragged to a blunt point beneath, as if
- * torn out of a cliff. Nothing holds it up.
- */
-export const addFloatingRock = (
-    context: ChunkContext,
-    center: Vec3,
-    radius: number,
-    material: MaterialKey = 'sandstone',
-): void => {
-    const geometry = new IcosahedronGeometry(1, 2);
-    const seed = context.random.integer(0, 2 ** 30);
-    const position = geometry.attributes.position;
-    for (let i = 0; i < position.count; i++) {
-        const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-        // Hashed on the vertex itself, so the copies of a shared corner move together and faces stay closed.
-        const key = [x, y, z].map((value) => Math.round(value * 1e4));
-        const bump = 0.84 + 0.3 * hashUnit(seed, ...key);
-        const stretch = y > 0 ? 0.5 : 1 - y * 0.7;
-        position.setXYZ(i, x * bump * radius, y * bump * stretch * radius, z * bump * radius);
-    }
-    geometry.computeVertexNormals();
-    context.mesh.geometry(material, geometry, new Matrix4().makeTranslation(...center), 'planar');
-    // Now and then a few small stones hang near it, drawn along with it.
-    if (context.random.chance(0.4))
-        for (let stone = context.random.integer(1, 3); stone > 0; stone--) {
-            const away = context.random.range(0, Math.PI * 2);
-            const reach = radius * context.random.range(1.2, 1.9);
-            context.mesh.ellipsoid(
-                material,
-                [
-                    center[0] + Math.cos(away) * reach,
-                    center[1] + context.random.range(-0.6, 0.4) * radius,
-                    center[2] + Math.sin(away) * reach,
-                ],
-                [radius * 0.14, radius * 0.1, radius * 0.12],
-                [0, 1, 0],
-                away,
-                7,
-            );
-        }
 };
 
 /**
