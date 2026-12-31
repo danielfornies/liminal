@@ -1,4 +1,4 @@
-import { heartbeatsUnder, waveFallConfig } from '../design/waveFall';
+import { currentUnder, heartbeatsUnder, waveFallConfig } from '../design/waveFall';
 import { lerp, smoothstep } from '../shared/math';
 import { anyBetween } from '../shared/random';
 import { filter, gain, loop, type NoiseBank, stereoLoop, sway } from './soundBeds';
@@ -170,15 +170,30 @@ export class WaveUpon {
         this.ears.gain.setTargetAtTime(isQuiet ? sounds.ears : 0, now, isQuiet ? 0.05 : 0.4);
     }
 
-    /** Its crest comes down in peal after peal, each nearer and sooner than the last. */
+    /** Its crest comes down in peal after peal, each nearer and sooner than the last, and half way through that it lands. */
     fall(): void {
-        const { breaks, quiet } = waveFallConfig;
+        const { breaks, quiet, throws } = waveFallConfig;
+        this.land(throws.at * breaks, 1);
         const last = breaks - quiet - 0.2;
         for (let at = 0; at < last; ) {
             const through = at / last;
             this.peal(at, lerp(0.35, 0.75, through), anyBetween(0.5, 0.72), this.all, through > 0.35 ? 'near' : 'far');
             at += lerp(sounds.peals[0], sounds.peals[1], through) * anyBetween(0.8, 1.2);
         }
+    }
+
+    /** So much water meets the ground after `delay` seconds: a blow that is felt, and all the thunder there is over it. */
+    land(delay: number, loud: number): void {
+        const { context } = this;
+        const into: Output = (node) => node.connect(this.all);
+        thump(context, into, { frequency: 31, seconds: 2.8, level: 1.5 * loud, delay });
+        thump(context, into, { frequency: 52, seconds: 1.3, level: 1.1 * loud, delay: delay + 0.04 });
+        for (const [after, rate, distance] of [
+            [0, 0.5, 'near'],
+            [0.12, 0.38, 'near'],
+            [0.5, 0.45, 'far'],
+        ] as const)
+            this.peal(delay + after, 1.3 * loud, rate, this.all, distance);
     }
 
     /** One recording of thunder, slowed until it belongs to something larger than a storm. */
@@ -289,6 +304,17 @@ export class WaveUpon {
         dull.frequency.setValueAtTime(420, now);
         dull.frequency.exponentialRampToValueAtTime(70, now + seconds);
         const turns = gain(context, 0.65);
+        // It dies away as the water stops, and comes on again as it draws back.
+        const runs = gain(context, 1);
+        const steps = Math.round(seconds * 5);
+        runs.gain.setValueCurveAtTime(
+            Float32Array.from({ length: steps }, (_, index) => {
+                const pace = Math.abs(currentUnder((index / steps) * seconds));
+                return lerp(0.22, 1, Math.min(1, pace * 1.7));
+            }),
+            now,
+            seconds,
+        );
         sway(context, turns.gain, 0.55, 0.3);
         sway(context, turns.gain, 1.7, 0.2);
         const level = gain(context, 0);
@@ -296,6 +322,6 @@ export class WaveUpon {
         level.gain.linearRampToValueAtTime(sounds.under * 0.5, now + seconds - 2);
         level.gain.linearRampToValueAtTime(0, now + seconds - 0.3);
         const source = stereoLoop(context, noise.brown);
-        source.connect(dull).connect(turns).connect(level).connect(this.heard);
+        source.connect(dull).connect(turns).connect(runs).connect(level).connect(this.heard);
     }
 }

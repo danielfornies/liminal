@@ -626,6 +626,12 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     the way in its water climbs the faster (`hastens`).
   - **There is time to get away for someone who goes at once** (`comes`). Whoever is off the shore as it lands, or shut in a lock
     on the bed of the sea, hears it go over. The lamps fail, the ground shakes, and from then on there is only the sea (`save.waveOver`).
+  - **They see what becomes of it if they look back** (`spentWaterAt`). It lands `short` of them, and the splash of that stands up
+    before all of it (`splash`). Its white water runs up the beach after them, slower and slower, stops some metres off, stands,
+    and draws back.
+  - **It never halts as it breaks.** Its face runs on at the pace it came in at, while its crest is thrown ahead, falls ever faster
+    and lands inland of them (`throws`, `crestThrown`). From there the sea comes back at them as the white water at its foot
+    comes up behind, and the two meet where they are as it strikes (`whiteWaterAt`).
   - **Its crest comes down over them** (`begins`, `shut`), over the beach and the houses, until the last of the sky is shut out
     ahead of whoever runs from it. The lamps fail. What falls off it lands on them, more and more, until it is all there is
     (`pours`). All of it goes `quiet` for a breath, just before it strikes.
@@ -634,7 +640,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     anybody could learn, which throw the head aside and take some of their pace. None of it for someone who asked for less motion.
   - **Then they are `under` it** with their eyes open, rolled over in black water full of what was in people's houses,
     some of which runs into them (`knocks`), the light less each time and their heart slowing until it stops
-    (`heartbeatsUnder`). Nothing they do helps.
+    (`heartbeatsUnder`). The water runs until its way is spent, hangs still, and draws back (`currentUnder`). Nothing they do helps.
   - **Whoever does not is taken**, and wakes in bed in another dream (`sunkenDream.ts`, `save.sunken`): four places of twelve rooms
     each, the ones they saw most of that hold water, the sea in all of them from the hallway on. It ends in a swamp, a sewer
     or the catacombs. The dream it broke over is kept as it was, at the shore, with the wave in its picture.

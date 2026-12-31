@@ -44,7 +44,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { InstancedMesh, MeshBasicNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
-import { waveFallConfig } from '../design/waveFall';
+import { currentUnder, waveFallConfig } from '../design/waveFall';
 import { clamp as clamped, smoothstep as eased, lerp } from '../shared/math';
 import { anyBetween } from '../shared/random';
 import { wreckage } from './wreckage';
@@ -55,8 +55,8 @@ import { wreckage } from './wreckage';
 const underLook = {
     /** How far off everything there is goes round again, to come by once more: past where the water hides it. */
     around: 6,
-    /** The water runs so fast at first and in the end, and surges by so much of that again. */
-    runs: { first: 11, last: 1.3, slows: 0.3, surges: 0.75 },
+    /** The water runs so fast at first (`currentUnder`), turns everything over so fast even where it has stopped, and surges by so much of its way again. */
+    runs: { first: 13, eddies: 0.7, surges: 0.75 },
     /** How fast it rolls the eye over at first, in radians a second, and how far a knock throws it. */
     rolls: { first: 2.7, last: 0.22, slows: 0.34, knocked: 0.34 },
     /** How much of the light of the day comes down to it at first, and how fast it goes. */
@@ -144,14 +144,16 @@ export class BeneathWave {
         const slow = (first: number, last: number, rate: number) => last + (first - last) * Math.exp(-under * rate);
         const since = under - (waveFallConfig.knocks.findLast((knock) => knock <= under) ?? -10);
         const knocked = Math.exp(-since * 3.2);
-        // It runs one way and then another, and never settles.
+        // It runs in surges, until all its way is spent.
         const surge = 1 + runs.surges * Math.sin(under * 2.3) * Math.sin(under * 0.83 + 1) + knocked * 0.8;
-        const speed = slow(runs.first, runs.last, runs.slows) * surge;
-        const heading = under * 0.63 + Math.sin(under * 1.1) * 1.3;
+        const current = currentUnder(under);
+        const speed = Math.abs(current) * runs.first * surge + runs.eddies;
+        // Up the beach, swinging from side to side; and, once it has stopped, the other way.
+        const heading = Math.sin(under * 1.1) * 0.9 + Math.sin(under * 0.47) * 0.5 + (current < 0 ? Math.PI : 0);
         const flow = this.runs.value.set(
             Math.cos(heading) * 0.8,
             Math.sin(under * 0.9) * 0.5 - 0.15,
-            Math.sin(heading) + 0.55,
+            Math.sin(heading),
         );
         flow.normalize().multiplyScalar(speed);
         this.drift.value.addScaledVector(flow, deltaSeconds);

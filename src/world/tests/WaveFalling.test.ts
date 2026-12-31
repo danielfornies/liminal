@@ -54,12 +54,15 @@ test('it comes in one run, never drawing back and never by jerks', () => {
         pass: () => undefined,
         gone: () => undefined,
     });
-    const { grace, comes, over } = waveFallConfig;
+    const { grace, comes, over, breaks, shut } = waveFallConfig;
     const off: number[] = [];
-    for (let t = 0; t < grace + comes - step; t += step) {
-        wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true });
-        if (wave.come > 0) off.push(wave.away);
-    }
+    const come = (seconds: number, note: () => void) => {
+        for (let t = 0; t < seconds; t += step) {
+            wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true });
+            note();
+        }
+    };
+    come(grace + comes - step, () => wave.come > 0 && off.push(wave.away));
     expect(off[0]).toBeGreaterThan(wave.hungAway * 0.99);
     expect(off.at(-1)).toBeLessThan(over.away * 1.1);
     expect(wave.overShore).toBeGreaterThan(0.95);
@@ -68,6 +71,53 @@ test('it comes in one run, never drawing back and never by jerks', () => {
         expect(pace).toBeGreaterThan(0);
         if (index > 0) expect(Math.abs(pace - paces[index - 1])).toBeLessThan(1.5);
     }
+    // It breaks at the pace it came in at: nothing of it halts over the beach.
+    const breaking = (over.away - shut.away) / breaks;
+    expect(Math.abs(breaking - (paces.at(-1) ?? 0))).toBeLessThan(3);
+    let lands = Number.NEGATIVE_INFINITY;
+    come(breaks - step, () => {
+        expect(wave.lands).toBeGreaterThan(lands);
+        lands = wave.lands;
+    });
+});
+
+test('it comes down short of whoever gets away as it comes, and they see it to the end', () => {
+    const told: string[] = [];
+    const say = (what: string) => () => {
+        told.push(what);
+    };
+    const wave = new WaveFalling(false, {
+        breaks: say('breaks'),
+        strikes: say('strikes'),
+        take: say('takes'),
+        pass: say('passes'),
+        gone: say('gone'),
+    });
+    const { grace, comes, passes, floods } = waveFallConfig;
+    const stand = (seconds: number, isExposed: boolean, note: () => void = () => undefined) => {
+        for (let t = 0; t < seconds; t += step) {
+            wave.update({ deltaSeconds: step, isDue: true, isExposed, isFaced: true });
+            note();
+        }
+    };
+    stand(grace + comes * 0.8, true);
+    let before = wave.floods;
+    stand(comes * 0.2 + 0.2, false, () => {
+        expect(Math.abs(wave.floods - before)).toBeLessThan(0.08);
+        before = wave.floods;
+    });
+    expect(wave.isPassing).toBe(true);
+    expect(wave.isOver).toBe(false);
+    expect(wave.lands).toBeLessThan(0);
+    expect(wave.deep).toBe(floods.spent);
+    stand(passes - 0.5, false, () => {
+        expect(Math.abs(wave.floods - before)).toBeLessThan(0.08);
+        before = wave.floods;
+    });
+    expect(wave.floods).toBeLessThan(0.05);
+    stand(1, false);
+    expect(wave.isOver).toBe(true);
+    expect(told).toEqual(['passes', 'gone']);
 });
 
 test('the sea it drew out is back round them before it strikes, and is not there before it is near', () => {

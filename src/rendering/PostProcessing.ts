@@ -66,6 +66,8 @@ export type GradeSettings = {
     /** Counts all that came or went at a stroke since the walk began, and how many metres off the nearest of the last was. */
     changes: number;
     nearestChange: number;
+    /** Whether it shows at once all the same, for something vast is on the move out there. */
+    isAtOnce: boolean;
 };
 
 /**
@@ -192,7 +194,7 @@ export class PostProcessing {
     render(settings: GradeSettings): void {
         const deltaTime = this.lastSeconds === null ? 0 : settings.seconds - this.lastSeconds;
         this.lastSeconds = settings.seconds;
-        this.arrivals.update(settings.changes, settings.nearestChange, deltaTime);
+        this.arrivals.update(settings.changes, settings.nearestChange, deltaTime, settings.isAtOnce);
         this.eye.update(this.renderer, this.scenePass.getTexture('output'), this.depth, this.camera, deltaTime);
         this.clouds.update();
         this.shafts.update();

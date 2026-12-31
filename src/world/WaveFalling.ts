@@ -2,14 +2,18 @@ import { greatWaveConfig } from '../design/greatWave';
 import { type Quake, quakeAt } from '../design/quake';
 import {
     advanceWaveFall,
+    crestThrown,
     heartbeatsUnder,
+    spentWaterAt,
     type UnderTheWave,
     type WaveFall,
+    type WhiteWater,
     waveFallConfig,
     waveHanging,
     waveRun,
+    whiteWaterAt,
 } from '../design/waveFall';
-import { clamp, lerp, smoothstep } from '../shared/math';
+import { clamp, dampFactor, lerp, smoothstep } from '../shared/math';
 
 export type WaveFallingHooks = {
     /** It goes over whoever is out of its reach, for so many seconds. */
@@ -27,6 +31,8 @@ export class WaveFalling {
     private fall: WaveFall;
     /** How far off it hung before it set out, in metres. */
     hungAway: number = greatWaveConfig.stances[2].away;
+    /** Whether its crest will come down on them, from 0 where they are out of its reach to 1: it lands short of whoever gets away. */
+    private within = 1;
 
     constructor(
         isOver: boolean,
@@ -54,7 +60,12 @@ export class WaveFalling {
     }
 
     get isOver(): boolean {
-        return this.fall.state === 'over' || this.fall.state === 'passes';
+        return this.fall.state === 'over';
+    }
+
+    /** Whether it lands before someone who is out of its reach. */
+    get isPassing(): boolean {
+        return this.fall.state === 'passes';
     }
 
     /** Whether it is on its way in, or over them already. */
@@ -69,12 +80,51 @@ export class WaveFalling {
         if (state === 'under') return 1;
         if (state === 'comes') return closed * smoothstep(from, 1, this.overShore);
 
+        // Before someone out of its reach it comes apart where it stands, behind the splash of its landing.
+        if (state === 'passes') return closed;
+
         return state === 'breaks' ? lerp(closed, 1, this.broken) : 0;
     }
 
     /** How far through its breaking it is, from 0 to 1. */
-    private get broken(): number {
-        return Math.min(1, this.fall.seconds / waveFallConfig.breaks);
+    get broken(): number {
+        const { breaks, throws } = waveFallConfig;
+        const { state, seconds } = this.fall;
+        if (state === 'under') return 1;
+
+        return state === 'breaks' || state === 'passes'
+            ? Math.min(1, seconds / (state === 'breaks' ? breaks : throws.spent))
+            : 0;
+    }
+
+    /** How far its crest has been thrown over, from 0 to 1 where it lands. */
+    get thrown(): number {
+        const { closed } = waveFallConfig.begins;
+        return this.broken > 0 ? lerp(closed, 1, crestThrown(this.broken)) : this.closes;
+    }
+
+    /** Where its crest comes down, in metres inland of them, or out to sea of them below 0. */
+    get lands(): number {
+        const { over, shut, throws } = waveFallConfig;
+        const face = this.isPassing ? this.away : lerp(this.away, shut.away, this.broken);
+        return lerp(-over.away * throws.short, throws.ahead - face, smoothstep(0, 1, this.within));
+    }
+
+    /** The fronts of white water there are, and how far off, those from where they stood as it landed if they are out of its reach. */
+    get whiteWater(): { [front in 'foot' | 'burst' | 'splash']?: WhiteWater } {
+        const { state, seconds, come } = this.fall;
+        if (state === 'breaks') return whiteWaterAt(this.broken);
+        if (state === 'passes') return spentWaterAt(seconds);
+        if (state !== 'comes') return {};
+
+        const { foot } = waveFallConfig.white;
+        return { foot: { away: this.away * foot.off, high: foot.from * smoothstep(0.86, 1, come) } };
+    }
+
+    /** How deep the sea it drew out stands round them once it is back, in metres. */
+    get deep(): number {
+        const { deep, spent } = waveFallConfig.floods;
+        return this.isPassing ? spent : deep;
     }
 
     /** Whether it is about to strike: all of it is quiet then. */
@@ -99,6 +149,7 @@ export class WaveFalling {
     get light(): number {
         const [over, shut] = waveFallConfig.gloom;
         const { state } = this.fall;
+        if (state === 'passes') return lerp(over, 1, smoothstep(0.25, 0.85, this.fall.seconds / waveFallConfig.passes));
         if (state !== 'comes' && state !== 'breaks') return 1;
 
         return state === 'comes'
@@ -150,7 +201,14 @@ export class WaveFalling {
         if (state === 'comes' || state === 'breaks')
             return clamp(since / (before + floods.until * breaks), 0, 1) ** 0.8;
 
-        return state === 'under' ? 1 : state === 'passes' ? this.weight : 0;
+        const { within, stands } = waveFallConfig.white.reaches;
+        if (state === 'passes')
+            return (
+                lerp(before / (before + floods.until * breaks), 1, smoothstep(0, within, seconds)) ** 0.8 *
+                (1 - smoothstep(within + stands, waveFallConfig.passes, seconds))
+            );
+
+        return state === 'under' ? 1 : 0;
     }
 
     /** How much of the water off its crest falls on them, from 0 to 1. */
@@ -160,9 +218,14 @@ export class WaveFalling {
 
     /** What it does to the ground, `seconds` into the dream. */
     shakes(seconds: number): Quake {
-        const { from, over, lands } = waveFallConfig.quakes;
+        const { throws, breaks, quakes } = waveFallConfig;
+        const { from, over, lands } = quakes;
         const { state, come } = this.fall;
-        if (state === 'breaks') return quakeAt(seconds, lerp(over, lands, this.broken));
+        if (state === 'breaks') {
+            const since = (this.broken - throws.at) * breaks;
+            const landing = since < 0 ? 0 : Math.exp(-since * 1.1);
+            return quakeAt(seconds, lerp(lerp(over, lands, this.broken ** 2), lands, landing));
+        }
 
         const passing = state === 'passes' ? this.weight * lands : 0;
         return quakeAt(seconds, state === 'comes' ? over * smoothstep(from, 1, come) ** 1.5 : passing);
@@ -171,6 +234,8 @@ export class WaveFalling {
     update(under: UnderTheWave): void {
         const { state } = this.fall;
         this.fall = advanceWaveFall(this.fall, under);
+        if (state === 'comes')
+            this.within += ((under.isExposed ? 1 : 0) - this.within) * dampFactor(1.6, under.deltaSeconds);
         const now = this.fall.state;
         if (now === state) return;
 

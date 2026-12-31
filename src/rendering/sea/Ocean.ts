@@ -9,6 +9,7 @@ import { dampFactor, smoothstep } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { HeldWater } from '../../world/LockPassage';
 import { AbyssGlow } from './AbyssGlow';
+import { Breaker } from './Breaker';
 import { DeepShapes } from './DeepShapes';
 import { Deluge } from './Deluge';
 import { Lures } from './Lures';
@@ -102,6 +103,8 @@ export class Ocean {
     readonly tsunami: Tsunami;
     /** What falls off its crest on whoever it comes down on. */
     readonly deluge: Deluge;
+    /** The white water that runs in before it. */
+    readonly breaker: Breaker;
     /** How much of the sea it drew out has come back, from 0 to 1, how high the feet of whoever is there are, and how deep it gets round them. */
     surge = { come: 0, feet: 0, deep: 0 };
     /** Drawn out the further the nearer the great wave has come. */
@@ -142,6 +145,7 @@ export class Ocean {
         this.chart = new SeaChart(shared, world);
         this.tsunami = new Tsunami(scene, shared, layer, world.outToSea, world.waveNear);
         this.deluge = new Deluge(scene, shared, layer);
+        this.breaker = new Breaker(scene, shared, layer, world.outToSea);
         this.tide = new Tide(shared);
         shared.u_seaTide.value.z = this.lip;
         this.snow = new MarineSnow(shared, layer);
@@ -169,6 +173,7 @@ export class Ocean {
             this.glow.mesh,
             ...this.tsunami.meshes,
             ...this.deluge.meshes,
+            ...this.breaker.meshes,
             ...this.shapes.meshes,
         ];
     }
