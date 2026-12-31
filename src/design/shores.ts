@@ -98,3 +98,17 @@ export const shoreOf = {
 export const shoreOfFinish = (finish = 0): ShoreStyle => shoreStyles[finish] ?? 'strand';
 
 export const finishOfShore = (style: ShoreStyle): number => shoreStyles.indexOf(style);
+
+/** How many chunks of the coast each shore has in a preview of the sea, one after another eastwards from the middle of the first. */
+const chunksPreviewed = 5;
+
+/** The shore a preview of the sea has at a chunk's `x`, by its finish. */
+export const previewedShore = (x: number): number => {
+    const { length } = shoreStyles;
+    return ((Math.floor((x + (chunksPreviewed - 1) / 2) / chunksPreviewed) % length) + length) % length;
+};
+
+/** The `x` of the chunk in the middle of a shore of that preview. */
+export const previewedShoreAt = (style: ShoreStyle): number => finishOfShore(style) * chunksPreviewed;
+
+export const isShoreStyle = (name: string): name is ShoreStyle => shoreStyles.some((style) => style === name);

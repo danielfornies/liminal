@@ -1,0 +1,99 @@
+import { archetypes } from '../../design/archetypes';
+import { seaProfiles } from '../../design/coastLand';
+import { placeOf } from '../../design/journey';
+import { ownRooms, washedUpConfig } from '../../design/washedUp';
+import { worldConfig } from '../../design/worldConfig';
+import { distanceBetween } from '../../shared/geometry';
+import type { Vec3 } from '../../types/geometry';
+import { chunkAt, neighborOf, sideFacing } from '../chunkKeys';
+import { bedToComeRoundOn, bedToWakeIn, roomsAhead } from '../placesToWake';
+import { emptySave, parseSave } from '../worldSave';
+import { builtDream } from './builtDream';
+
+/** Dreams that end by the sea off places of different kinds, walked as far as the beach of their last bay. */
+const ashore = [
+    [3, 'hotel,metro,street,hotel,cathedral'],
+    [8, 'forest,swamp,forest,forest,forest'],
+    [5, 'works,fair,street,street,megastructure'],
+    [12, 'cathedral,catacombs,cemetery,cathedral,cemetery'],
+].map(([seed, words]) => {
+    const dream = builtDream(Number(seed), String(words));
+    const { layout, rooms, enter } = dream;
+    const { journey } = layout;
+    const last = journey?.bays?.bays.at(-1);
+    if (!journey || !last) throw new Error(`The dream ${words} has no sea`);
+
+    const from = rooms.find((room) => (placeOf(journey, room)?.along ?? 0) >= (last.from + last.to) / 2);
+    if (!from) throw new Error(`The dream ${words} never comes to its last bay`);
+
+    enter(from);
+    return { ...dream, from, journey };
+});
+
+test('it leaves someone at the edge of the abyss, and not over it', () => {
+    for (const { layout, from } of ashore) {
+        const left = layout.leftOnBed(from, 'lip');
+        expect(left).toBeDefined();
+        if (!left) continue;
+
+        const chunk = chunkAt(...left.position, worldConfig.chunkSize);
+        const { out } = layout.seaAt(left.position, layout.seaLevelNear(chunk) ?? 0);
+        const short = seaProfiles[layout.seaProfile].lip - out;
+        expect(short).toBeGreaterThan(0);
+        expect(short).toBeLessThanOrEqual(washedUpConfig.shortOfLip);
+        expect(left.room).toBeUndefined();
+    }
+});
+
+test('it leaves someone among the people of stone, or in what the shore has, and they can walk up out of it', () => {
+    for (const { layout, physics, from, enter, chunkOf, wayFrom } of ashore)
+        for (const place of ['descent', 'shore'] as const) {
+            const left = layout.leftOnBed(from, place);
+            expect(left).toBeDefined();
+            if (!left?.room) continue;
+
+            const { position, outward, room } = left;
+            const chunk = chunkAt(...position, worldConfig.chunkSize);
+            if (place === 'shore') expect(Object.values(ownRooms)).toContain(room);
+            else expect(room).toBe('seaProcession');
+            expect(layout.commitInfo(chunk).record).toMatchObject({ zone: 'sea', archetype: room });
+            const [least, most] = archetypes[room].offshore?.[layout.seaProfile] ?? [0, 0];
+            const { out } = layout.seaAt(position, layout.seaLevelNear(chunk) ?? 0);
+            expect(out).toBeGreaterThan(least - 9);
+            expect(out).toBeLessThan(most + 9);
+
+            enter(chunk);
+            const upwards = sideFacing([-outward[0], -outward[1]]);
+            const leadsOut = (feet: Vec3) => wayFrom(feet, upwards) !== undefined;
+            const { ground, seats } = chunkOf(position);
+            const woken =
+                bedToWakeIn(seats, physics, leadsOut, true) ?? bedToComeRoundOn(position, ground, physics, leadsOut);
+            expect(woken, `${room} at ${position}`).toBeDefined();
+            if (woken?.kind === 'floor')
+                expect(distanceBetween([woken.feet[0], woken.feet[2]], position)).toBeLessThan(10);
+            // The same again from the same place, now that it is built.
+            expect(layout.leftOnBed(from, place)?.position).toEqual(position);
+            expect(neighborOf(chunk, upwards)).toBeDefined();
+        }
+});
+
+test('whoever it throws inland lands past where they stood, and well short of the end', () => {
+    for (const { layout, from, journey } of ashore) {
+        const [least, most] = washedUpConfig.inland.ahead;
+        const here = placeOf(journey, from)?.along ?? 0;
+        for (const room of roomsAhead(journey, from, layout.seed, washedUpConfig.inland)) {
+            const along = placeOf(journey, room)?.along ?? 0;
+            expect(along - here).toBeGreaterThanOrEqual(least);
+            expect(along - here).toBeLessThanOrEqual(most);
+        }
+    }
+});
+
+test('where it left them is kept until they are ashore', () => {
+    const washedUp = { position: [4, -60, 9] as Vec3, yaw: 1 };
+    const kept = parseSave(JSON.parse(JSON.stringify({ ...emptySave(), waveOver: true, washedUp })));
+    expect(kept).toMatchObject({ waveOver: true, washedUp });
+    expect(
+        parseSave(JSON.parse(JSON.stringify({ ...emptySave(), washedUp: { position: 'x' } }))).washedUp,
+    ).toBeUndefined();
+});

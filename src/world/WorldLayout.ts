@@ -34,6 +34,7 @@ import {
     onSpur,
     type SeaProfile,
     type Spur,
+    seaProfiles,
     waterlineOf,
 } from '../design/coastLand';
 import { courtOdds } from '../design/courts';
@@ -153,7 +154,7 @@ import { quarterEdgeOdds, quarterOdds, variedOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
 import { type ShoreShares, sharesOf } from '../design/seaFloors';
 import { deepPlaces } from '../design/seaLock';
-import { finishOfShore, type ShoreStyle, shoreOf, shoreOfFinish, shoreStyles } from '../design/shores';
+import { finishOfShore, previewedShore, type ShoreStyle, shoreOf, shoreOfFinish, shoreStyles } from '../design/shores';
 import { alongTheWay, climbedBy, laneChutes, laneLevel, laneStepAt, openSkies, skyCrossing } from '../design/skyLanes';
 import {
     bridgesLines,
@@ -181,6 +182,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
+import { ownRooms, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { waveFallConfig } from '../design/waveFall';
 import { windingOdds } from '../design/winding';
@@ -409,6 +411,12 @@ const beachOffsets = offsetsWithin(0, 30);
 
 /** How far off another shore lies at the least, in chunks: too far to be seen from the door that leads there. */
 const otherShoreFrom = 11;
+
+/** A place on the shore or the bed of the sea, and the way out to sea there. */
+type Beach = { position: Vec2; outward: Vec2 };
+
+/** Where on the bed the great wave leaves someone, and the room they come round in; none by the lip. */
+export type LeftOnBed = Beach & { room?: ArchetypeId };
 
 /** The chunks another shore is looked for in, nearest first. */
 const otherShoreOffsets = offsetsWithin(otherShoreFrom, 44);
@@ -2871,13 +2879,13 @@ export class WorldLayout {
      * Where a doorway in the deep at `from` comes out: on the bed off the nearest shore of another kind of place, or failing
      * that off any shore well along the coast, as far out and about as deep as it stands itself. The way out to sea goes with it.
      */
-    otherShore(from: ChunkCoordinates): { position: Vec2; outward: Vec2 } | undefined {
+    otherShore(from: ChunkCoordinates): Beach | undefined {
         if (!this.coast) return undefined;
 
         const deep = this.seaAt(middleOf(from), this.seaLevelBy(from));
 
         const here = this.shoreBy(from);
-        let another: { position: Vec2; outward: Vec2 } | undefined;
+        let another: Beach | undefined;
         for (const [dx, dz] of otherShoreOffsets) {
             const chunk = { x: from.x + dx, z: from.z + dz };
             if (!this.isSea(chunk) || (another && this.shoreBy(chunk) === here)) continue;
@@ -2894,11 +2902,69 @@ export class WorldLayout {
         return another;
     }
 
+    /**
+     * Where the great wave leaves someone it took off the shore nearest `from` (`design/washedUp.ts`): a room of the bed that
+     * holds what they come round in, laid in a chunk nobody has built, the nearest there is to straight out from the beach, or
+     * a point just short of the abyss. The way out to sea goes with it. None where there is no beach, or no bed left for it.
+     */
+    leftOnBed(from: ChunkCoordinates, place: Exclude<WashedUp, 'inland'>): LeftOnBed | undefined {
+        const beach = this.beachNear(from);
+        if (!beach) return undefined;
+
+        const { outward } = beach;
+        if (place === 'lip') {
+            const position = this.bedStraightOut(beach, seaProfiles[this.seaProfile].lip - washedUpConfig.shortOfLip);
+            return position && { position, outward };
+        }
+        const room =
+            place === 'descent'
+                ? 'seaProcession'
+                : ownRooms[this.shoreBy(chunkAt(...beach.position, worldConfig.chunkSize))];
+        const chunk = this.bedToLay(beach, room);
+        if (!chunk) return undefined;
+
+        const key = chunkKey(chunk);
+        this.settleSea(chunk);
+        this.settleBayMood(chunk);
+        this.save.chunks[key] = { ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)), archetype: room };
+        this.dirty = true;
+        return { position: middleOf(chunk), outward, room };
+    }
+
+    /** The point of the bed `out` metres from the waterline, straight out from a beach; none where the sea does not reach so far. */
+    private bedStraightOut({ position, outward }: Beach, out: number): Vec2 | undefined {
+        for (let along = 0; along < out * 2; along++) {
+            const point: Vec2 = [position[0] + outward[0] * along, position[1] + outward[1] * along];
+            const chunk = chunkAt(...point, worldConfig.chunkSize);
+            if (this.isSea(chunk) && this.seaAt(point, this.seaLevelBy(chunk)).out >= out) return point;
+        }
+        return undefined;
+    }
+
+    /** The chunk of the bed nearest to straight out from a beach that lies as far out as `room` does and may still be laid as one, or is one already. */
+    private bedToLay(beach: Beach, room: ArchetypeId): ChunkCoordinates | undefined {
+        const { coast } = this;
+        const within = archetypes[room].offshore?.[this.seaProfile];
+        const shore = chunkAt(...beach.position, worldConfig.chunkSize);
+        const heart = within && this.bedStraightOut(beach, (within[0] + within[1]) / 2);
+        if (!coast || !heart) return undefined;
+
+        const { x, z } = chunkAt(...heart, worldConfig.chunkSize);
+        return offsetsWithin(0, washedUpConfig.aside)
+            .map(([dx, dz]) => ({ x: x + dx, z: z + dz }))
+            .find((chunk) => {
+                const isLaid = this.save.chunks[chunkKey(chunk)]?.archetype === room;
+                if (!this.isSea(chunk) || coast.bayOf(chunk) !== coast.bayOf(shore)) return false;
+                if (this.landsEndBy(chunk) !== 'beach' || (this.isBuilt(chunk) && !isLaid)) return false;
+                if (this.lockRoomOf(chunk) || this.holdsSpur(chunk)) return false;
+
+                const out = this.offshoreIn(chunk);
+                return out >= within[0] && out < within[1];
+            });
+    }
+
     /** The point of the bed straight out from a beach that lies as far `out` as another does, where it is about as deep there. */
-    private bedOff(
-        { position, outward }: { position: Vec2; outward: Vec2 },
-        { depth, out }: { depth: number; out: number },
-    ): { position: Vec2; outward: Vec2 } | undefined {
+    private bedOff({ position, outward }: Beach, { depth, out }: { depth: number; out: number }): Beach | undefined {
         const further = out + coastConfig.beach / 2;
         const bed: Vec2 = [position[0] + outward[0] * further, position[1] + outward[1] * further];
         const chunk = chunkAt(bed[0], bed[1], worldConfig.chunkSize);
@@ -2910,7 +2976,7 @@ export class WorldLayout {
     }
 
     /** The beach nearest a chunk of the sea, and the way out to sea there; none where it lies off no beach. */
-    beachNear({ x, z }: ChunkCoordinates): { position: Vec2; outward: Vec2 } | undefined {
+    beachNear({ x, z }: ChunkCoordinates): Beach | undefined {
         for (const [dx, dz] of beachOffsets) {
             const beach = this.beachIn({ x: x + dx, z: z + dz });
             if (beach) return beach;
@@ -2919,7 +2985,7 @@ export class WorldLayout {
     }
 
     /** The dry middle of the beach nearest the middle of a chunk, and the way out to sea there; none without a beach. */
-    private beachIn(chunk: ChunkCoordinates): { position: Vec2; outward: Vec2 } | undefined {
+    private beachIn(chunk: ChunkCoordinates): Beach | undefined {
         const { coast } = this;
         const [x, z] = middleOf(chunk);
         const wanted = -coastConfig.beach / 2;
@@ -3379,8 +3445,7 @@ export class WorldLayout {
         const asked = previewed && (previewed.seafront ? shoreOf[previewed.zone] : previewed.shores?.[0]);
         if (asked) return finishOfShore(asked);
         if (!this.overrides.zone && isWound(this.previewedEnd)) return finishOfShore('riviera');
-        const { length } = shoreStyles;
-        return this.overrides.zone ? ((Math.floor((coordinates.x + 2) / 5) % length) + length) % length : 0;
+        return this.overrides.zone ? previewedShore(coordinates.x) : 0;
     }
 
     /**

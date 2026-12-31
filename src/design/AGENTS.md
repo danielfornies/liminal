@@ -627,9 +627,18 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Then they are `under` it** with their eyes open, rolled over in black water full of what was in people's houses,
     some of which runs into them (`knocks`), the light less each time and their heart slowing until it stops
     (`heartbeatsUnder`). The water runs until its way is spent, hangs still, and draws back (`currentUnder`). Nothing they do helps.
-  - **Whoever does not is taken**, and wakes in bed in another dream (`sunkenDream.ts`, `save.sunken`): four places of twelve rooms
-    each, the ones they saw most of that hold water, the sea in all of them from the hallway on. It ends in a swamp, a sewer
-    or the catacombs. The dream it broke over is kept as it was, at the shore, with the wave in its picture.
+  - **Whoever does not is taken, and comes round in the same dream** where the wave has left them (`washedUp.ts`, `App.washUp`). It
+    never comes again there (`save.waveOver`). How they met it says where, and then how they have walked (`washedUpAt`):
+    - someone who ran and all but got away is thrown `inland`, into a flooded room a few chunks past the shore;
+    - someone who stared at it until it struck is left at the `lip` of the abyss, looking over it;
+    - someone the shore answered as having fled comes round in the `descent`, among the people of stone who go down into the dark;
+    - anyone else in what this `shore` has on its bed (`ownRooms`): the nave off the graves, the hotel's corridor off the resort,
+      and off a shore with nothing of the kind the sleeper's own bedroom, in whose bed they wake.
+  - **From the bed they climb**: up the slope, onto the beach and into the rooms the wave has been through (`drowned.ts`). Whatever takes
+    them by the lip before they are ashore brings them back to where the wave left them (`save.washedUp`), never to the beach.
+  - `WorldLayout.leftOnBed` lays the room in the nearest chunk of the bed nobody has built, so it changes no place already met.
+  - `?zone=sea&mood=creepy&washed=` with `lip`, `descent` or a shore such as `graves` begins there. `washed=inland` wants a whole dream.
+  - Older saves may hold a dream that began again after the wave (`save.sunken`, `sunkenDream.ts`): the sea in all of it. No new one begins.
   - `?zone=sea&mood=menacing&wave=1&falls=0..1` holds it so far along its way in.
 - **It has been through the rooms past that shore** (`drowned.ts`). Where the last bay is creepy or menacing, its wave a black one
   (`comesIn`), the sea stands in the rooms of the walk past that shore, all the way to the front door.

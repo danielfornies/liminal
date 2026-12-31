@@ -13,8 +13,10 @@ import { hotelStars } from './design/hotelStars';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { signKinds } from './design/sensing';
+import { shoreStyles } from './design/shores';
 import { sleepTrials } from './design/sleeping';
 import { uneaseKinds } from './design/unease';
+import { washedUpPlaces } from './design/washedUp';
 import { Game } from './Game';
 import { isHandheld, watchTouch } from './player/touch';
 import { paceConfig } from './rendering/FramePace';
@@ -162,6 +164,7 @@ export const openGame = (installOffer?: Event): void => {
             falls: fallsParameter,
             drained: drainedParameter,
             abyss: parameters.has('abyss'),
+            washed: [...washedUpPlaces, ...shoreStyles].find((place) => place === parameters.get('washed')),
             wonder: waveWonders.find((wonder) => wonder === parameters.get('wonder')),
             hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),
             playthrough: playthroughParameter,

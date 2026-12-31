@@ -5,12 +5,12 @@ import { clamp, lerp, smoothstep } from '../shared/math';
  * the walk it has come nearer only while nobody looked, and here it hangs further off than it might, and stands still under a
  * stare. So they stare at it. Then it sets out all the same, before their eyes, from far off and in one run, and nothing stops
  * it. Whoever is gone from the shore by the time it lands, or shut in a lock on the bed of the sea, hears it go over. Whoever
- * is not begins again in a dream it has been through (`sunkenDream.ts`). Times are in seconds.
+ * is not comes round where it leaves them (`washedUp.ts`). Times are in seconds.
  *
  * Its end is meant to leave nobody any hope. It never halts: its face runs on up the beach as its crest is thrown over the houses
  * and whoever runs between them, falls ever faster, and lands ahead of them. Where it lands the sea stands up white and comes
  * back at them, as the white water at its foot comes up behind (`whiteWaterAt`). All of it goes quiet, for a breath, before it
- * strikes. After that they are under it, and get no nearer to the light.
+ * strikes. After that they are under it, and get no nearer to the light, until it has done with them (`washedUp.ts`).
  *
  * Whoever got away sees what becomes of so much water: it runs up the beach after them, slower and slower, stops, and draws back.
  */
@@ -32,6 +32,8 @@ export type UnderTheWave = {
     isExposed: boolean;
     /** Whether they look out to sea. */
     isFaced: boolean;
+    /** How far inland of the waterline they stand, in metres; below 0 out in the sea. */
+    inland: number;
 };
 
 export const waveFallConfig = {
@@ -122,7 +124,7 @@ export const waveRun = (come: number): number => {
 /** The wave as it goes on over a shore. Once it has set out it neither waits nor draws back. */
 export const advanceWaveFall = (
     before: WaveFall,
-    { deltaSeconds, isDue, isExposed, isFaced }: UnderTheWave,
+    { deltaSeconds, isDue, isExposed, isFaced }: Omit<UnderTheWave, 'inland'>,
 ): WaveFall => {
     const { grace, patience, comes, passes, breaks, under } = waveFallConfig;
     const { state, come, seconds } = before;

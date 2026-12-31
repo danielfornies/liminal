@@ -116,7 +116,9 @@ export type WorldSave = {
     wave?: number;
     /** Set once it has come in and gone over (`design/waveFall.ts`): there is only the sea after that. */
     waveOver?: true;
-    /** Set in a dream begun again after the wave broke over the last: the sea stands in all of it (`design/sunkenDream.ts`). */
+    /** Where on the bed of the sea it left them, facing `yaw`, until they have climbed ashore: whatever takes them down there brings them back to it. */
+    washedUp?: { position: Vec3; yaw: number };
+    /** Set in a dream begun after the wave broke over the last, in saves that were: the sea stands in all of it (`design/sunkenDream.ts`). */
     sunken?: true;
     /** How far the sea standing in its rooms has been let out by the doors answered, in metres (`design/draining.ts`). */
     drained?: number;
@@ -647,6 +649,7 @@ const readSave = (value: unknown): WorldSave => {
         curated: Number.isInteger(value.curated) ? Number(value.curated) : undefined,
         wave: finiteOrUndefined(value.wave),
         ...(value.waveOver === true ? { waveOver: true as const } : {}),
+        ...(parsePlayer(value.washedUp) ? { washedUp: parsePlayer(value.washedUp) } : {}),
         ...(value.sunken === true ? { sunken: true as const } : {}),
         ...(isLevel(value.drained) && value.drained > 0 ? { drained: value.drained } : {}),
         playSeconds: finiteOrUndefined(value.playSeconds),
