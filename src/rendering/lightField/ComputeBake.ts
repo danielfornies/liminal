@@ -433,7 +433,7 @@ export class ComputeBake {
         const { squareSight, gather, columnSight, cells } = this.kernels;
         const passes: ComputeNode[] = [];
         const pass = (kernel: ComputeNode, count: number) => {
-            // three.js declares `setCount`, but r187 has only the field.
+            // three.js declares `setCount`, but r188 has only the field.
             kernel.count = count;
             if (count > 0) passes.push(kernel);
         };

@@ -32,7 +32,7 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
-import { contactShadowLights, type SharedUniforms } from '../materials/sharedUniforms';
+import { contactShadowLights, type SharedUniforms, valuesOf, vectorsOf } from '../materials/sharedUniforms';
 import { HeldSlots } from '../shared/heldSlots';
 import { type Lamp, lampHandover } from './FixtureLights';
 
@@ -192,7 +192,7 @@ export class ContactShadows {
                 .map((light) => [light, light.intensity / Math.max(1, light.position.distanceToSquared(this.ahead))]),
         );
         const slots = this.slots.update(lightAhead, seconds);
-        const channels = this.shared.u_contactChannels.array;
+        const channels = valuesOf(this.shared.u_contactChannels);
         channels.fill(-1);
         const shares = slots.map((slot) => (slot ? (lightAhead.get(slot.key) ?? 0) * slot.presence : 0));
         const total = shares.reduce((sum, share) => sum + share, 0);
@@ -200,10 +200,8 @@ export class ContactShadows {
             total > 0 ? (contactConfig.fill * share) / total : 0,
         );
         this.shared.u_contactFill.value.set(first, second, third);
-        this.lamps.array.forEach((lamp, channel) => {
+        vectorsOf(this.lamps).forEach((lamp, channel) => {
             const slot = slots[channel];
-            if (!(lamp instanceof Vector4)) return;
-
             if (slot) {
                 const { x, y, z } = slot.key.position;
                 lamp.set(x, y, z, slot.presence);

@@ -24,7 +24,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import type { SharedUniforms } from '../materials/sharedUniforms';
+import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
 import { SeededRandom } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { particleLight } from './weather/particleLight';
@@ -101,7 +101,7 @@ export class WaterSpray {
      * `strength` from about 0.1 (a foot kicked through) to 1.5 (a fall from high up).
      */
     burst([x, z]: Vec2, level: number, seconds: number, strength: number): void {
-        const slots = this.bursts.array.filter((value): value is Vector4 => value instanceof Vector4);
+        const slots = vectorsOf(this.bursts);
         slots[this.next * 2].set(x, level, z, seconds);
         slots[this.next * 2 + 1].set(strength, 0.18 + 0.2 * Math.min(strength, 1.5), 0, 0);
         this.next = (this.next + 1) % sprayConfig.bursts;

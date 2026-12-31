@@ -13,6 +13,13 @@ This applies to dreams you begin from now on.
 - All the doors are painted. We have tried them, and so may you.
 - There is a bell tower. It leans, but it has been leaning for a very long time. The clock is right twice a day, except where it has no hands.
 
+## 31 December 2026, behind the walls
+
+This applies to every dream, and to nothing you should be able to see.
+
+- We have replaced what the dream is drawn with. Everything has been put back where it was.
+- Metal may shine very slightly differently. If anything else does, that was not us.
+
 ## 31 December 2026, the new wing
 
 This applies to the gallery, in all your dreams, wherever you have not been yet.
