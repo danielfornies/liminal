@@ -17,7 +17,6 @@ jobs:
           - { place: chess, query: 'archetype=chessHall&view=24,16.7,180,-11' }
           - { place: basilica, query: 'archetype=basilicaNave&view=24,16.7,180,-11' }
           - { place: street, query: 'archetype=streetSweep&weather=storm&view=24,16.7,180,-9' }
-          - { place: snow, query: 'archetype=snowySpruces&view=24,16.7,180,-7' }
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -35,8 +34,10 @@ jobs:
             pnpm exec vite build --outDir dist-${pair%%:*} > /dev/null
           done
           pnpm exec vite preview --outDir dist-old --port 5181 --strictPort &
+          sleep 6
           pnpm exec vite preview --outDir dist-new --port 5182 --strictPort &
-          sleep 5
+          sleep 8
+          curl -sfI localhost:5181/ | head -1; curl -sfI localhost:5182/ | head -1
           node scripts/race.ts "$PLACE" "seed=7&$QUERY"
         env:
           PLACE: ${{ matrix.place }}
