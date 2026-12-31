@@ -196,7 +196,8 @@ const anchor = (context: ChunkContext, foot: Vec2, yaw: number): Vec3 => {
 const skyAnchor: Archetype = {
     zone: 'skyway',
     label: 'The ship at anchor',
-    weight: 0.05,
+    weight: 0,
+    isRetired: true,
     holdsOddities: false,
     build: (context) => {
         const { random, mesh, size } = context;

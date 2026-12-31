@@ -55,6 +55,7 @@ const brokenHalo: Archetype = {
     zone: 'fallenSky',
     label: 'Broken halo',
     weight: 0,
+    isRetired: true,
     holdsOddities: false,
     build: (context) => {
         const { random, mesh } = context;

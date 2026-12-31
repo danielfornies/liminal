@@ -46,16 +46,8 @@ import { addFlight, addSpiralStair, type FlightOptions, flightLength } from '../
 import { traceField, type WayField, wallNormal } from '../../construction/elements/sweep';
 import { sideAngle } from '../../construction/elements/windingShaft';
 import { signedArea } from '../../construction/MeshBatcher';
-import { addAdrift, pickAdrift } from '../../construction/props/adriftDreams';
 import { addGrassTuft } from '../../construction/props/groundCover';
-import {
-    addArchway,
-    addOrbLamp,
-    addRainbow,
-    addWhiteBench,
-    type SkyGlow,
-    skyGlows,
-} from '../../construction/props/heavenProps';
+import { addArchway, addOrbLamp, addWhiteBench, type SkyGlow, skyGlows } from '../../construction/props/heavenProps';
 import { addBlossomTree } from '../../construction/props/sacredProps';
 import { buildLandBelow, landBelowAt } from '../../construction/shell';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -1553,8 +1545,8 @@ const skyIsland: Archetype = {
 };
 
 /**
- * A gate in the clouds: a white arch standing across the round terrace where the ways meet, and a rainbow
- * arching over all of it, its feet lost in the cloud below.
+ * A gate in the clouds: a white arch standing across the round terrace where the ways meet, with nothing before it or
+ * behind it but the sky.
  */
 const cloudGate: Archetype = {
     zone: 'skyway',
@@ -1562,7 +1554,7 @@ const cloudGate: Archetype = {
     weight: 0.9,
     holdsOddities: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const ways = layWays(context, { hub: 3.2 });
         const { hub } = ways;
         if (hub) {
@@ -1572,8 +1564,8 @@ const cloudGate: Archetype = {
             ways.spots.push(spot);
             addArchway(context, { position: hub.center, turns, elevation: 0 }, gateArch);
         }
-        if (!isFallen(context))
-            addRainbow(context, [size / 2, -8, size / 2], random.range(14, 17), random.range(0, Math.PI));
+        // Two draws left unused, or every gate already walked would be furnished another way.
+        if (!isFallen(context)) for (let unused = 0; unused < 2; unused++) random.next();
         furnishWays(context, ways);
     },
 };
@@ -1670,38 +1662,16 @@ const skyChute: Archetype = {
 };
 const stormChute: Archetype = { ...skyChute, zone: 'fallenSky', label: 'Slides out of the red sky' };
 
-/** The odds that something alive swims by in the open air over the clouds. */
-const swimsBy = 0.05;
-
-/**
- * The open air between the ways over the clouds, with nothing in it but the land far below; and once in a long while a
- * whale, a shoal or jellyfish swimming past.
- */
+/** The open air between the ways over the clouds, with nothing in it but the land far below. */
 const openSky: Archetype = {
     zone: 'skyway',
     label: 'Open sky',
     weight: 0,
     holdsOddities: false,
-    build: (context) => {
-        const { random } = context;
-        growLand(context, layWays(context));
-        if (isFallen(context) || !random.chance(swimsBy) || context.info.skySlides?.length) return;
-
-        const thing = pickAdrift(context);
-        const position = anywhere(context, 5);
-        addAdrift(
-            context,
-            thing,
-            { position, elevation: random.range(-7, 5), yaw: random.range(0, Math.PI * 2) },
-            {
-                glass: glassOf(context),
-                glow: glowOf(context),
-            },
-        );
-    },
+    build: (context) => growLand(context, layWays(context)),
 };
 
-/** Hell on earth: the same ways over the clouds, gone dark. Its gates stand with no rainbow over them. */
+/** Hell on earth: the same ways over the clouds, gone dark. */
 const fallenWalk: Archetype = { ...cloudWalk, zone: 'fallenSky', label: 'Path above the storm' };
 const fallenStair: Archetype = { ...skyStair, zone: 'fallenSky', label: 'Stair into the red sky' };
 const fallenFoot: Archetype = { ...skyFoot, zone: 'fallenSky', label: 'Foot of the red sky' };
