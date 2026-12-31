@@ -114,7 +114,7 @@ export const addStainedWindow = (
         () => {
             for (const outline of openings) drawPane(context, glassOf[options.palette], outline, design);
             const plate = new Shape(pointsOf(frame));
-            plate.holes = openings.map((outline) => new Path(pointsOf(outline)));
+            plate.holes.push(...openings.map((outline) => new Path(pointsOf(outline))));
             mesh.geometry(
                 stone,
                 new ExtrudeGeometry(plate, { depth: plateDepth, bevelEnabled: false }),

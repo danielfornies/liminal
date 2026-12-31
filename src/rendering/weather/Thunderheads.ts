@@ -27,7 +27,7 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { namedLoop } from '../../materials/nodes/namedLoop';
-import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { type SharedUniforms, vectorsOf } from '../../materials/sharedUniforms';
 import { clamp as clampNumber, lerp, smoothstep as smoothstepNumber } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { CloudNoise } from '../CloudNoise';
@@ -189,9 +189,9 @@ export class Thunderheads {
     strikable(): StrikableCloud[] {
         if (this.shared.u_thunder.value.x <= 0) return [];
 
+        const places = vectorsOf(this.places);
         return stormClouds.map((_, index) => {
-            const place = this.places.array[index];
-            const [x, z, radius, height] = place instanceof Vector4 ? place.toArray() : [0, 0, 0, 0];
+            const [x, z, radius, height] = places[index].toArray();
             const away = Math.hypot(x, z);
             return {
                 toward: [x / away, z / away],
@@ -216,18 +216,15 @@ export class Thunderheads {
     private placeClouds(amount: number): void {
         const { farOff, sprouts } = thunderheadConfig;
         const away = lerp(farOff, 1, amount) * this.nearer;
+        const [places, shapes] = [vectorsOf(this.places), vectorsOf(this.shapes)];
         stormClouds.forEach((cloud, index) => {
             const heading = this.heading + cloud.aside;
             const distance = cloud.away * away;
             // The lesser ones come up after the greatest.
             const grown = clampNumber(this.grown * 1.35 - index * 0.1, 0, 1);
             const height = cloud.height * lerp(sprouts, 1, grown);
-            const place = this.places.array[index];
-            const shape = this.shapes.array[index];
-            if (!(place instanceof Vector4) || !(shape instanceof Vector4)) return;
-
-            place.set(-Math.sin(heading) * distance, -Math.cos(heading) * distance, cloud.radius, height);
-            shape.x = lerp(cloud.radius, cloud.anvil, smoothstepNumber(0.45, 1, grown));
+            places[index].set(-Math.sin(heading) * distance, -Math.cos(heading) * distance, cloud.radius, height);
+            shapes[index].x = lerp(cloud.radius, cloud.anvil, smoothstepNumber(0.45, 1, grown));
         });
     }
 

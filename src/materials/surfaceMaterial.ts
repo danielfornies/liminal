@@ -279,29 +279,31 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     }
 
     indirect(builder: NodeBuilder): void {
-        const { irradiance, iblIrradiance, radiance, reflectedLight } = lightingContextOf(builder);
+        const { irradiance, radiance, reflectedLight } = lightingContextOf(builder);
         const { shared, surfaceFinish: finish } = this;
         // The sky and ground fill of the place this surface stands in, not of wherever the player is.
         const { point, open, water, spots } = this.ownPlace;
         const airSky = atmosphereLayer(shared, point, 0, open).toVar();
         const airGround = atmosphereLayer(shared, point, 1, open).toVar();
         const fill = mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5));
-        irradiance.addAssign(water ? fill.mul(water.daylight).add(litByWater(shared, water)) : fill);
-        iblIrradiance.mulAssign(water ? water.daylight.mul(airSky.a) : airSky.a);
-        radiance.mulAssign(water ? water.daylight.mul(airSky.a) : airSky.a);
+        const daylight = water ? water.daylight.mul(airSky.a) : airSky.a;
+        // Only the environment has lit the surface so far. It is kept apart: a room's sheen leaves it out below.
+        const environment = irradiance.mul(daylight).toVar();
+        irradiance.assign(water ? fill.mul(water.daylight).add(litByWater(shared, water)) : fill);
+        radiance.mulAssign(daylight);
         // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
         const field = this.lampsHere().toVar();
         irradiance.assign(
             irradiance.mul(field.a).add(field.rgb.mul(contactFillThrough(shared, finish.contactShadows))),
         );
-        iblIrradiance.mulAssign(field.a);
+        environment.mulAssign(field.a);
         radiance.mulAssign(mix(1, field.a, 0.9));
 
         // Fans' light is kept apart: their blades shade everything else that lights the surface, not it.
         irradiance.addAssign(spots.irradiance);
         reflectedLight.directSpecular.addAssign(spots.glint);
         irradiance.assign(irradiance.mul(spots.fanShade).add(spots.fanLight));
-        iblIrradiance.mulAssign(spots.fanShade);
+        environment.mulAssign(spots.fanShade);
         radiance.mulAssign(spots.fanShade);
         reflectedLight.directDiffuse.mulAssign(spots.fanShade);
         reflectedLight.directSpecular.mulAssign(spots.fanShade);
@@ -315,6 +317,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
             radiance.assign(mix(radiance, sheen.rgb.mul(light), sheen.a));
         }
 
+        irradiance.addAssign(environment);
         super.indirect(builder);
     }
 }

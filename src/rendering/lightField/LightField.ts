@@ -14,7 +14,7 @@ import {
 import type { Storage3DTexture, WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { type SharedUniforms, valuesOf } from '../../materials/sharedUniforms';
 import { joined } from '../../shared/arrays';
 import { clamp, smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
@@ -177,7 +177,7 @@ export class LightField {
         // The bake writes its texture on the GPU, and so starts it empty: every slot starts neutral.
         if (this.compute) for (let slot = 0; slot < slots * slots; slot++) this.uploadTo(slot, this.neutral);
         shared.u_lightField.value = this.texture;
-        this.levels = shared.u_lightFieldLevels.array;
+        this.levels = valuesOf(shared.u_lightFieldLevels);
         shared.u_lightFieldSpan.value.set(width, bottom, layers, lightRange);
 
         const occlusionSide = worldConfig.chunkSize * occlusionConfig.cellsPerMetre;
