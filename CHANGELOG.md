@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, housekeeping
+
+This applies to nothing you can see.
+
+- We went through every room and put away what we had two of. The rooms are the same. We counted.
+
 ## 31 December 2026, further down
 
 The shape of the bed applies to dreams you begin from now on. The water, the light and what lies about in it change in all of them, wherever you have not been yet.
