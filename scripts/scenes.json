@@ -1,0 +1,27 @@
+[
+ {
+  "name": "beachcreepy",
+  "query": "seed=7&mood=creepy&washed=beach&zone=sea&wave=0.6&quality=medium",
+  "actions": "run:2;turn:-60:3;turn:120:5;turn:-60:2;walk:7;turn:180:4;run:2"
+ },
+ {
+  "name": "beachchairs",
+  "query": "seed=3&mood=creepy&washed=beach&zone=sea&wave=0.6&quality=medium",
+  "actions": "run:2;turn:-60:3;turn:120:5;turn:-60:2;walk:7;turn:180:4;run:2"
+ },
+ {
+  "name": "street",
+  "query": "seed=6&dream=backyards,street,hotel,forest,metro&washed=shore&mood=creepy&quality=medium",
+  "actions": "dark;run:9;turn:-60:3;turn:120:5;turn:-60:2;walk:5"
+ },
+ {
+  "name": "bell",
+  "query": "seed=7&mood=creepy&washed=bell&zone=sea&wave=0.6&quality=medium",
+  "actions": "dark;run:9;turn:-50:3;turn:100:4;turn:-50:2;walk:5"
+ },
+ {
+  "name": "door",
+  "query": "seed=7&mood=creepy&washed=door&zone=sea&wave=0.6&quality=medium",
+  "actions": "dark;run:9;turn:-50:3;turn:100:4;turn:-50:2;walk:5"
+ }
+]

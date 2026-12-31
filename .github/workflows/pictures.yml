@@ -1,0 +1,58 @@
+name: Pictures
+on:
+  push:
+    branches: [washed-up-pictures]
+permissions:
+  contents: write
+concurrency:
+  group: pictures
+  cancel-in-progress: true
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.scenes.outputs.list) }}
+    needs: scenes
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vite build
+      - run: |
+          pnpm preview --port 5173 --strictPort &
+          sleep 5
+          node scripts/film.ts "$NAME" "$QUERY" "$ACTIONS"
+        env:
+          NAME: ${{ matrix.name }}
+          QUERY: ${{ matrix.query }}
+          ACTIONS: ${{ matrix.actions }}
+          CHROME_PATH: /usr/bin/google-chrome
+          CHROME_FLAGS: --no-sandbox --ignore-gpu-blocklist --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader
+      - if: always()
+        run: |
+          npm i --no-save --prefix /tmp/ff ffmpeg-static >/dev/null 2>&1
+          FF=$(node -p "require('/tmp/ff/node_modules/ffmpeg-static')")
+          mkdir /tmp/out && cd film/$NAME
+          "$FF" -y -loglevel error -framerate 10 -i %04d.jpg -c:v libx264 -crf 23 -preset slow -pix_fmt yuv420p -movflags +faststart /tmp/out/$NAME.mp4
+          cd /tmp/out && git init -q && git add . && git -c user.name=film -c user.email=film@localhost commit -qm "$NAME"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/washed-up-film-$NAME
+        env:
+          NAME: ${{ matrix.name }}
+          TOKEN: ${{ github.token }}
+  scenes:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.read.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: echo "list=$(jq -c . scripts/scenes.json)" >> "$GITHUB_OUTPUT"
