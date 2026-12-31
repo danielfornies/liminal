@@ -1,0 +1,140 @@
+[
+ {
+  "place": "lobby",
+  "quality": "high",
+  "build": "old",
+  "turn": 0,
+  "opened": true,
+  "seconds": 111,
+  "frames": 278,
+  "ms": 5.5,
+  "mean": 18.93,
+  "cpu": 0.2,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "lobby",
+  "quality": "high",
+  "build": "new",
+  "turn": 1,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "lobby",
+  "quality": "high",
+  "build": "new",
+  "turn": 2,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "lobby",
+  "quality": "high",
+  "build": "old",
+  "turn": 3,
+  "opened": true,
+  "seconds": 49,
+  "frames": 272,
+  "ms": 11.7,
+  "mean": 18.33,
+  "cpu": 0.6,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "lobby",
+  "quality": "high",
+  "build": "old",
+  "turn": 4,
+  "opened": true,
+  "seconds": 45,
+  "frames": 257,
+  "ms": 0.2,
+  "mean": 17.73,
+  "cpu": 3.8,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "lobby",
+  "quality": "high",
+  "build": "new",
+  "turn": 5,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "lobby",
+  "quality": "medium",
+  "build": "old",
+  "turn": 0,
+  "opened": true,
+  "seconds": 72,
+  "frames": 284,
+  "ms": 25.7,
+  "mean": 16.51,
+  "cpu": 4.7,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "lobby",
+  "quality": "medium",
+  "build": "new",
+  "turn": 1,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "lobby",
+  "quality": "medium",
+  "build": "new",
+  "turn": 2,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ },
+ {
+  "place": "lobby",
+  "quality": "medium",
+  "build": "old",
+  "turn": 3,
+  "opened": true,
+  "seconds": 26,
+  "frames": 246,
+  "ms": 0.2,
+  "mean": 13.19,
+  "cpu": 4.5,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "lobby",
+  "quality": "medium",
+  "build": "old",
+  "turn": 4,
+  "opened": true,
+  "seconds": 26,
+  "frames": 247,
+  "ms": 22.2,
+  "mean": 12.55,
+  "cpu": 4,
+  "card": "apple   48",
+  "canvas": "1920x1080",
+  "complaints": [],
+  "refusals": []
+ },
+ {
+  "place": "lobby",
+  "quality": "medium",
+  "build": "new",
+  "turn": 5,
+  "error": "TypeError: Cannot destructure property 'stamps' of '(intermediate value)' as it is undefined."
+ }
+]
