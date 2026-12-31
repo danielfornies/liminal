@@ -11,6 +11,16 @@ This applies to the old town and the back alleys, in all your dreams.
 - The bricks of the back alleys have gone round at the corners. Some of the mortar has left.
 - There are cobbles. They have been polished by feet, though we have never seen whose.
 
+## 31 December 2026, the wolf
+
+This applies to every wolf, in every dream, including the one you are in.
+
+- The wolf in the tunnel used to jump over your head. It was embarrassed, and so were we. We have shown it where your face is.
+- It crouches first now, and says something. You will find that you have turned round to listen.
+- Then it is on you, and you are on the floor, and you have a moment to look at each other. After that it is dark, and it is the inside of the wolf that is dark.
+- The ones in the woods and the snow have been watching, and do it too.
+- If you have asked your machine for less motion, it leaves your head where it is. It is otherwise the same wolf.
+
 ## 31 December 2026, the way up
 
 This applies to the back alleys, in all your dreams, wherever you have not been yet.

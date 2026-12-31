@@ -37,7 +37,18 @@ import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig 
 import { lampBefore } from './design/followingDark';
 import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
-import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
+import {
+    type BeastCry,
+    beasts,
+    caughtTimes,
+    dragConfig,
+    type Hunt,
+    huntConfig,
+    isFromAfar,
+    packSize,
+    springOf,
+    struckAfter,
+} from './design/huntingBeasts';
 import { homeStreetsAt, placeOf } from './design/journey';
 import { knockConfig } from './design/knocking';
 import { leadingLightConfig } from './design/leadingLight';
@@ -48,6 +59,7 @@ import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
 import type { OddityId } from './design/oddities';
 import { type Dream, defaultDream } from './design/presets';
+import type { Quake } from './design/quake';
 import type { LearntReactions, Variation } from './design/reactions';
 import { stare } from './design/returning';
 import { roofChimneyConfig } from './design/roofChimneys';
@@ -141,12 +153,12 @@ import { WeatherRig } from './rendering/weather/WeatherRig';
 import { WindTurner, windTurning } from './rendering/weather/WindTurner';
 import { windNowAt } from './rendering/weather/wind';
 import { distanceBetween, headingOf, lerp2, yawAlong } from './shared/geometry';
-import { clamp, dampFactor, lerp, middleOfSpan, smoothstep } from './shared/math';
+import { clamp, dampFactor, lerp, middleOfSpan, smoothstep, turnTo } from './shared/math';
 import { recordOf, typedKeys } from './shared/objects';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
-import { plus, toPlan } from './shared/vectors';
+import { minus, plus, toPlan } from './shared/vectors';
 import { WorldClock } from './shared/WorldClock';
 import type { Beast, ChunkContents, Lair } from './types/chunk';
 import type { Door } from './types/doors';
@@ -484,6 +496,8 @@ export class App {
     private readonly ocean: Ocean;
     /** The great wave, where it comes in over the last shore. */
     private readonly waveFalling: WaveFalling;
+    /** How a beast that has sprung at the player throws them down, while it does. */
+    private struck?: Quake;
     private readonly seaDraining: SeaDraining;
     private readonly seaRooms: SeaRooms;
     /** Seconds since it last broke into a wave at the door it goes out or comes in by. */
@@ -1030,7 +1044,7 @@ export class App {
                 glimpse: (variation) => this.placeGlimpse(variation),
                 glimpseLookedAt: () => this.glimpse.wasLookedAt,
                 hunt: (variation, key) => this.beastHunt.begin(variation, key, this.feet),
-                hunting: () => this.lurkingWolf.now ?? this.beastHunt.now,
+                hunting: () => this.beastOut(),
                 callOff: () => this.beastHunt.abandon(),
                 flood: () => this.floodRooms(),
             },
@@ -2350,6 +2364,7 @@ export class App {
             else if (this.repose) this.rest(deltaSeconds);
             else if (this.waveFalling.underFor === undefined) {
                 this.steerItself(deltaSeconds);
+                this.struck = this.sprungAt(deltaSeconds);
                 this.player.tremor.set(...this.groundShake());
                 this.player.update(deltaSeconds);
                 this.comeLoose(deltaSeconds);
@@ -3458,6 +3473,29 @@ export class App {
         if (this.knocking.opened(door) || answers) this.doors.unlockAll();
     }
 
+    /** Turns the player to face a beast that springs at them, and says how it throws them down, unless they have asked for less motion. */
+    private sprungAt(deltaSeconds: number): Quake | undefined {
+        const beast = this.beastOut();
+        const spring = beast && springOf(beast.kind);
+        if (!beast?.head || !spring || beast.hunt.state !== 'caught' || this.wantsStillness.matches) return undefined;
+
+        const { seconds } = beast.hunt;
+        if (seconds >= caughtTimes(beast.kind).gone) return undefined;
+
+        const { player, camera } = this;
+        const [x, y, z] = minus(beast.head, [camera.position.x, camera.position.y, camera.position.z]);
+        const ease = dampFactor(huntConfig.struck.turns, deltaSeconds);
+        player.yaw += turnTo(player.yaw, yawAlong([x, z])) * ease;
+        player.pitch = lerp(player.pitch, Math.atan2(y, Math.max(Math.hypot(x, z), 0.5)), ease);
+        return struckAfter(spring, seconds, player.eyeHeight);
+    }
+
+    /** The beast that is after the player, or has them. */
+    private beastOut(): { kind: Beast; hunt: Hunt; distance: number; head?: Vec3 } | undefined {
+        const lurking = this.lurkingWolf.now;
+        return lurking ? { ...lurking, kind: 'wolf' } : this.beastHunt.now;
+    }
+
     /** How the machines landing round the player shake the ground, unless they have asked their system for less motion. */
     private groundShake(): Vec3 {
         if (this.wantsStillness.matches) return [0, 0, 0];
@@ -3465,7 +3503,7 @@ export class App {
         const { x, y, z } = this.player.position;
         const jolts = this.streamer.around([x, z]).flatMap((chunk) => chunk.jolts);
         const [across, up, along] = tremorAt(jolts, [x, y, z], this.seconds);
-        const quake = this.waveFalling.shakes(this.seconds);
+        const quake = this.struck ?? this.waveFalling.shakes(this.seconds);
         this.player.quake = quake;
         const shaken = plus(this.abyss.shakes(this.seconds), quake.moves);
         const lift = this.locks.lock.shudder * (Math.sin(this.seconds * 61) + Math.sin(this.seconds * 23.7)) * 0.0016;
@@ -3710,9 +3748,8 @@ export class App {
 
     /** The beast that has come of itself and is near enough to be all that is going on, or has them. */
     private stalkedNow(): { by: Beast; how: 'near' | 'caught' } | undefined {
-        const lurking = this.lurkingWolf.now;
-        const now = lurking ? { ...lurking, kind: 'wolf' as const } : this.beastHunt.now;
-        if (!now || (!lurking && !isFromAfar(now.kind))) return undefined;
+        const now = this.beastOut();
+        if (!now || (!this.lurkingWolf.now && !isFromAfar(now.kind))) return undefined;
         if (now.hunt.state === 'caught') return { by: now.kind, how: 'caught' };
         return now.distance <= huntConfig.heard ? { by: now.kind, how: 'near' } : undefined;
     }
