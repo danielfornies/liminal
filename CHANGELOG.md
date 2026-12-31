@@ -11,6 +11,16 @@ This applies to every dream, including the one you are in. It matters most on a 
 - You used to wake up slowly because the dream was busy working out what the sea sounds like, wherever you were. It now waits until there is a sea.
 - If a phone still lets go, the card tells you where. Please tell us what it says.
 
+## 31 December 2026, the wolf
+
+This applies to every wolf, in every dream, including the one you are in.
+
+- The wolf in the tunnel used to jump over your head. It was embarrassed, and so were we. We have shown it where your face is.
+- It crouches first now, and says something. You will find that you have turned round to listen.
+- Then it is on you, and you are on the floor, and you have a moment to look at each other. After that it is dark, and it is the inside of the wolf that is dark.
+- The ones in the woods and the snow have been watching, and do it too.
+- If you have asked your machine for less motion, it leaves your head where it is. It is otherwise the same wolf.
+
 ## 31 December 2026, the way up
 
 This applies to the back alleys, in all your dreams, wherever you have not been yet.

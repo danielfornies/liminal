@@ -28,7 +28,7 @@ export const lurkingConfig = {
     eyes: { ahead: 2, up: 0.36, colors: { heart: 0xa8ff3c, embers: 0x2be019, rim: 0x1c9a10 } },
     /**
      * Seconds its eyes take to open, how long it then only `stares`, and how long it `stalks` after that, creeping on by
-     * `creeps` metres a second. They catch fire as they open, `flares` times as bright as once it hunts, and die down to `burns` times by the share `settles` a second. Its growl
+     * `creeps` metres a second. They catch fire as they open, `flares` times as bright as once it hunts, and die down to `burns` times by the share `settles` a second. As it springs they burn `springs` times as bright. Its growl
      * swells all the while between the two efforts of `growls`. A few startled steps back do not
      * hurry it, but whoever makes off `flees` metres from the mouth has it come at once.
      */
@@ -39,6 +39,7 @@ export const lurkingConfig = {
         creeps: 0.38,
         flares: 5.5,
         burns: 2.4,
+        springs: 2.8,
         settles: 1.2,
         growls: [0.5, 1],
         flees: 6,

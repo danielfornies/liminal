@@ -11,7 +11,7 @@ import {
     isGone,
     noticedIn,
 } from '../design/followingDark';
-import { beasts, eyelidsAfter, type Hunt, huntConfig, overAfter } from '../design/huntingBeasts';
+import { beasts, caughtTimes, eyelidsAfter, type Hunt, huntConfig } from '../design/huntingBeasts';
 import {
     fadeReactions,
     holdsBack,
@@ -837,13 +837,13 @@ const hunted = (stage: Stage, beast: Beast): Episode => {
             }
             const { hunt, distance } = now;
             if (hunt.state === 'caught') {
-                const { leaps, shuts, dark } = huntConfig.caught;
-                const eyesOpen = eyelidsAfter(hunt.seconds);
+                const { opens, over } = caughtTimes(beast);
+                const eyesOpen = eyelidsAfter(beast, hunt.seconds);
                 effects.eyesOpen = eyesOpen;
                 effects.dread = 1 - eyesOpen;
-                if (hunt.seconds < leaps + shuts + dark) drainTo(0, 0.2);
+                if (hunt.seconds < opens) drainTo(0, 0.2);
                 else drainTo(1, 3);
-                if (hunt.seconds >= overAfter) episode.done = true;
+                if (hunt.seconds >= over) episode.done = true;
                 return;
             }
             if (distance <= huntConfig.heard) stage.notice();

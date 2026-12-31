@@ -3,13 +3,13 @@ import {
     type BeastCry,
     beastOf,
     beasts,
+    caughtTimes,
     eyesOf,
-    goneAfter,
     type Hunt,
     huntBegun,
     huntConfig,
     isFromAfar,
-    overAfter,
+    springOf,
     stalkConfig,
 } from '../design/huntingBeasts';
 import type { Variation } from '../design/reactions';
@@ -29,6 +29,7 @@ import { hasRoomRound } from './footholds';
 import type { StandingBeasts } from './StandingBeasts';
 import type { WayFinder } from './WayFinder';
 import type { WorldPhysics } from './WorldPhysics';
+import { headOf, springAtFace } from './wolfSpring';
 
 /** What the player is doing this frame, and how the beast looks to them. */
 export type Hunted = {
@@ -192,59 +193,38 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     roof: 'high',
 });
 
-/**
- * How far one that gathers itself for `gathers` seconds is into its leap, `seconds` after it caught the player: how far it
- * is crouched for it, how far it has sprung, fastest as it lets go, and how far its jaws are open. They are widest on the
- * way and have snapped shut as the player's eyes do.
- */
-export const springAt = (seconds: number, gathers: number): Pick<BeastPose, 'coil' | 'leap' | 'gape'> => {
-    const { leaps, shuts } = huntConfig.caught;
-    const sprung = clamp((seconds - gathers) / (leaps - gathers), 0, 1);
-    const { open, shut, snaps } = springConfig;
-    return {
-        coil: sprung ? Math.max(0, 1 - sprung * springConfig.uncoils) : 1 - (1 - clamp(seconds / gathers, 0, 1)) ** 2,
-        leap: 1 - (1 - sprung) ** springConfig.bursts,
-        gape: lerp(
-            open * smoothstep(0, lerp(gathers, leaps, 0.6), seconds),
-            shut,
-            smoothstep(leaps - snaps, leaps + shuts * 0.3, seconds),
-        ),
-    };
-};
-
-/** How a wolf springs: how much faster than evenly it lets go, how soon it is stretched out, and its jaws, in radians, and the seconds before the end at which they begin to shut. */
-const springConfig = { bursts: 2.2, uncoils: 3.5, open: 1, shut: 0.06, snaps: 0.045 } as const;
-
 /** Throws a beast that has caught the player, `hunt.seconds` ago, at their face, wherever they are now. */
 export const leapAt = (
     beast: Pick<Hunter, 'kind' | 'hunt' | 'feet' | 'turn' | 'pose' | 'size'>,
-    { feet, eyeHeight, deltaSeconds }: Omit<Hunted, 'speed'>,
+    player: Omit<Hunted, 'speed'>,
 ): void => {
-    const { seconds } = beast.hunt;
+    const { leap: leaps } = beasts[beast.kind];
+    if ('springs' in leaps) {
+        springAtFace(beast, player, leaps);
+        return;
+    }
+    const { feet, eyeHeight, deltaSeconds } = player;
     const { size = 1, pose: before } = beast;
-    const { stops, height, gathers } = beasts[beast.kind].leap;
-    const even = clamp(seconds / huntConfig.caught.leaps, 0, 1);
-    const sprung = gathers ? springAt(seconds, gathers) : { coil: 0, leap: even, gape: 0.75 * even };
-    const { leap } = sprung;
+    const { stops, height } = leaps;
+    const leap = clamp(beast.hunt.seconds / huntConfig.caught.leaps, 0, 1);
     const [dx, dz] = [feet[0] - beast.feet[0], feet[2] - beast.feet[2]];
     const length = Math.max(Math.hypot(dx, dz), 1e-6);
-    const left = length - stops * size;
-    // One that gathers itself stays where it is until it lets go, and is there as its leap ends.
-    const isSpringing = gathers && before.leap < 1;
-    const step = isSpringing
-        ? (left * (leap - before.leap)) / (1 - before.leap)
-        : clamp(left, -5 * deltaSeconds, 5 * deltaSeconds);
-    // Under a low roof it lunges along the ground.
-    const wanted = feet[1] + eyeHeight - height * size;
-    const rises = isSpringing ? (leap - before.leap) / (1 - before.leap) : 1;
-    const up = isSpringing ? beast.feet[1] + Math.max(0, wanted - beast.feet[1]) * rises * (1 - before.low) : undefined;
+    const step = clamp(length - stops * size, -5 * deltaSeconds, 5 * deltaSeconds);
     beast.feet = [
         beast.feet[0] + (dx / length) * step,
-        up ?? Math.max(beast.feet[1], feet[1] + (eyeHeight - height * size) * leap * (1 - before.low)),
+        // Under a low roof it lunges along the ground.
+        Math.max(beast.feet[1], feet[1] + (eyeHeight - height * size) * leap * (1 - before.low)),
         beast.feet[2] + (dz / length) * step,
     ];
-    beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(gathers ? 24 : 14, deltaSeconds);
-    beast.pose = { ...before, ...sprung, headYaw: 0, headPitch: lerp(before.headPitch, 0.1, leap) };
+    beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(14, deltaSeconds);
+    beast.pose = {
+        ...before,
+        coil: 0,
+        leap,
+        gape: 0.75 * leap,
+        headYaw: 0,
+        headPitch: lerp(before.headPitch, 0.1, leap),
+    };
 };
 
 /** Where a beast is, for its paws. */
@@ -298,13 +278,13 @@ export class BeastHunt {
 
     constructor(private readonly hooks: BeastHooks) {}
 
-    /** The hunt as it goes, and how far off the beast is, while one is on. */
-    get now(): { kind: Beast; hunt: Hunt; distance: number; at: Vec2 } | undefined {
+    /** The hunt as it goes, how far off the beast is, and where its head is if it springs, while one is on. */
+    get now(): { kind: Beast; hunt: Hunt; distance: number; at: Vec2; head?: Vec3 } | undefined {
         const { beast } = this;
         if (!beast) return undefined;
 
         const { kind, hunt, distance, feet } = beast;
-        return { kind, hunt, distance, at: [feet[0], feet[2]] };
+        return { kind, hunt, distance, at: [feet[0], feet[2]], ...(springOf(kind) && { head: headOf(beast) }) };
     }
 
     /** Has the beast nearby ready to wake. */
@@ -471,18 +451,19 @@ export class BeastHunt {
     private enact(beast: Hunter, before: Hunt, player: Hunted, isSeen: boolean): void {
         const { hunt } = beast;
         const { figure, maul } = this.hooks;
-        if (hunt.state === 'lost' || (hunt.state === 'caught' && hunt.seconds >= overAfter)) {
+        const { silenced, gone, over } = caughtTimes(beast.kind);
+        if (hunt.state === 'lost' || (hunt.state === 'caught' && hunt.seconds >= over)) {
             this.leave();
             return;
         }
         if (hunt.state === 'caught') {
             if (before.state === 'hunting') {
-                maul(beast.kind, beast.feet, huntConfig.caught.silenced);
+                maul(beast.kind, beast.feet, silenced);
                 this.hooks.growl(undefined);
             }
-            if (hunt.seconds >= goneAfter) {
+            if (hunt.seconds >= gone) {
                 figure.hide();
-                if (before.seconds < goneAfter && this.hooks.dragOff(beast.kind)) {
+                if (before.seconds < gone && this.hooks.dragOff(beast.kind)) {
                     this.leave();
                     return;
                 }

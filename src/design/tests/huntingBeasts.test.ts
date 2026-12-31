@@ -103,10 +103,12 @@ describe('the wolf that hunts', () => {
     });
 
     test('has their eyes shut for about a second and a half', () => {
-        const shut = Array.from({ length: 600 }, (_, index) => eyelidsAfter(index / 100)).filter((open) => open === 0);
+        const shut = Array.from({ length: 600 }, (_, index) => eyelidsAfter('wolf', index / 100)).filter(
+            (open) => open === 0,
+        );
         expect(shut.length / 100).toBeCloseTo(huntConfig.caught.dark, 1);
-        expect(eyelidsAfter(0)).toBe(1);
-        expect(eyelidsAfter(10)).toBe(1);
+        expect(eyelidsAfter('wolf', 0)).toBe(1);
+        expect(eyelidsAfter('wolf', 10)).toBe(1);
     });
 });
 
