@@ -65,7 +65,7 @@ describe('the sea come back into the rooms', () => {
         const rising = passing(sea, comes);
         expect(Math.min(...rising)).toBeCloseTo(-by, 1);
         expect(sea.draws?.pace).toBeLessThan(0);
-        passing(sea, stands + goes + 1);
+        passing(sea, stands + goes + 8);
         expect(sea.isBack).toBe(false);
         expect(sea.draws).toBeUndefined();
         expect(sea.sunk).toBeCloseTo(0);
@@ -79,7 +79,7 @@ describe('the sea come back into the rooms', () => {
 
             const highest = deepest - Math.min(...passing(sea, comes + stands));
             expect(highest).toBeLessThan(worldConfig.crouch.eyeHeight);
-            expect(highest).toBeLessThan(over + 0.015);
+            expect(highest).toBeLessThanOrEqual(over + 1e-9);
         }
         expect(new SeaDraining(emptySave()).comeBack(door, drownedConfig.depths[0])).toBe(false);
     });
@@ -106,4 +106,30 @@ describe('the sea come back into the rooms', () => {
         passing(sea, drainConfig.byKnock / drying.pace);
         expect(sea.wet).toBeCloseTo(0);
     });
+});
+
+test('no current ever starts, stops or turns at once, whatever sets it going', () => {
+    const sea = new SeaDraining(emptySave());
+    const other: [number, number] = [20, 3];
+    const paces: number[] = [0];
+    const goesOn = (seconds: number) => {
+        for (let frame = 0; frame < seconds * 30; frame++) {
+            const before = sea.draws;
+            sea.update(1 / 30);
+            // It dies away at one door before it runs to another.
+            if (before && sea.draws && before.to !== sea.draws.to) expect(before.pace).toBeCloseTo(0, 2);
+            paces.push(sea.draws?.pace ?? 0);
+        }
+    };
+    sea.comeBack(door, 0.5);
+    goesOn(8);
+    sea.letOut(other);
+    goesOn(9);
+    sea.letOut(door);
+    goesOn(80);
+    for (const [index, pace] of paces.slice(1).entries())
+        expect(Math.abs(pace - paces[index])).toBeLessThanOrEqual(drainConfig.gathers / 30 + 1e-9);
+    expect(Math.min(...paces)).toBeLessThan(-0.1);
+    expect(Math.max(...paces)).toBeGreaterThan(0.2);
+    expect(sea.draws).toBeUndefined();
 });

@@ -11,6 +11,24 @@ This applies to the last shore of the creepier dreams.
 - Under it, the water runs for about six seconds and stops. Everything hangs there. Then it goes the other way.
 - If you got away, you may now turn round. It comes up the beach after you, slower and slower, and stops. We measured. It was thirteen metres.
 
+## 31 December 2026, downhill to the sea
+
+The slope applies to dreams you begin from now on, and the rest to all of them.
+
+- Behind the cliff the ground used to fall away inland, so you came to the sea uphill and saw a railing. It falls the other way now. We are told that is how it is done.
+- Somebody has cleared the wood here and there, in straight lines. You can see the water from well inside. The trees on either side say nothing about it.
+- There is less mist on that sea, and it is bluer. It was always there. We had been asked to keep it vague.
+- The doors in the town have been painted. They are boards now, with hinges, and a ring to pull. We have pulled it.
+- The walk along the edge used to stop where the cliff turned a corner, and go on further along. It goes round.
+
+## 31 December 2026, nobody saw it start
+
+This applies to the same water as below.
+
+- It no longer makes up its mind all at once. It begins at the door, and gets to you later.
+- The room next door is quiet. It was not its door.
+- Paper stays on top now.
+
 ## 31 December 2026, it is still going out
 
 This applies to dreams the sea has come into, including the one you may have woken in after it, and to flooded tunnels, sewers and caves.

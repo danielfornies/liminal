@@ -2,9 +2,10 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from '../construction/edgeF
 import { distanceBetween } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
-import type { ChunkInfo, Current, SeaSill } from '../types/chunk';
+import type { ChunkInfo, Current, SeaDraw, SeaSill } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import { sides } from '../types/world';
+import { worldConfig } from './worldConfig';
 
 /**
  * How the sea drains out of some of the rooms it has come into (`drowned.ts`), by the way on. It pulls at whoever wades there
@@ -61,12 +62,40 @@ export const sillsOf = ({ edges, record }: Pick<ChunkInfo, 'edges' | 'record'>):
     });
 };
 
-/** How far from the door it goes out or comes in by the sea is still felt to run, in metres (`draining.ts`). */
-export const drawReach = 18;
+/**
+ * How a current sets in where the sea is let out or comes back (`draining.ts`), so that no quiet water is ever seen to start:
+ *
+ * - it is felt by the door first, and `spreads` out from there, in metres a second, no further than `reach` metres.
+ * - all of it is felt within the `whole` of that reach, and less and less of it beyond.
+ * - it keeps to the rooms the door belongs to, and dies away over `edge` metres along their other sides.
+ */
+export const drawConfig = { reach: 12, spreads: 1.1, whole: 0.25, edge: 2 } as const;
 
-/** How the sea carries a body at a point while it is drawn to or from a door, or undefined out of that door's reach. */
-export const drawnBy = (draws: Current, position: Vec2): Vec2 | undefined =>
-    distanceBetween(draws.to, position) < drawReach ? carriedBy(draws, position) : undefined;
+/** The corners of the rooms a door belongs to: the two it stands between, or the one it stands in. */
+export const roomsOfDoor = (door: Vec2): readonly [Vec2, Vec2] => {
+    const { chunkSize } = worldConfig;
+    const spans = door.map((at): Vec2 => {
+        const border = Math.round(at / chunkSize) * chunkSize;
+        const from = Math.floor(at / chunkSize) * chunkSize;
+        return Math.abs(at - border) < 0.5 ? [border - chunkSize, border + chunkSize] : [from, from + chunkSize];
+    });
+    const [x, z] = spans;
+    return [
+        [x[0], z[0]],
+        [x[1], z[1]],
+    ];
+};
+
+/** How much of the draw is felt at a point, from 0 to 1. */
+export const drawFelt = ({ to, felt, within: [least, most] }: SeaDraw, [x, z]: Vec2): number => {
+    const { whole, edge } = drawConfig;
+    const inside = Math.min(x - least[0], most[0] - x, z - least[1], most[1] - z);
+    return (1 - smoothstep(felt * whole, felt + 1e-3, distanceBetween(to, [x, z]))) * smoothstep(0, edge, inside);
+};
+
+/** How the sea carries a body at a point while it is drawn to or from a door, in metres a second along `x` and `z`. */
+export const drawnBy = (draws: SeaDraw, position: Vec2): Vec2 =>
+    carriedBy({ ...draws, pace: draws.pace * drawFelt(draws, position) }, position);
 
 /** How the current of a room carries a body at a point, in metres a second along `x` and `z`. */
 export const carriedBy = ({ to, pace }: Current, [x, z]: Vec2): Vec2 => {

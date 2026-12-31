@@ -37,7 +37,7 @@ import { coverAt } from '../rendering/weather/CoverMap';
 import type { WaterSpec } from './materialSpec';
 import { luminance, rainAt, sampleLightField } from './nodes/air';
 import { drainedPosition } from './nodes/drained';
-import { carriedPattern, seaDepthIn, seaFlowAt } from './nodes/seaRooms';
+import { carriedPattern, seaCarries, seaDepthIn, seaDrawAt, seaFlowAt } from './nodes/seaRooms';
 import { viewUnderWater } from './nodes/viewUnderWater';
 import { simulatedWaterAt, waderChurn } from './nodes/waterDisturbance';
 import { rainRings } from './nodes/wetness';
@@ -163,8 +163,8 @@ type Film = {
  * the light it shines with is taken from, where no mirror reaches; and how often the ceiling drips.
  */
 const filmLook = {
-    broad: { meters: 5.4, carried: 6 },
-    fine: { meters: 0.95, carried: 2.6 },
+    broad: { meters: 5.4, carried: seaCarries.broad },
+    fine: { meters: 0.95, carried: seaCarries.fine },
     steep: { broad: [0.012, 0.07], fine: [0.012, 0.1] },
     wanders: 0.02,
     byWalls: 0.3,
@@ -190,7 +190,7 @@ const waveAt = (
     const { apart, gets, steep } = comingWaves;
     const behind = u_seaIndoors.w.sub(away).toVar();
     const within = fract(behind.div(apart)).mul(apart).toVar();
-    const hard = clamp(u_seaDraw.z.mul(-2.4), 0, 1)
+    const hard = clamp(u_seaDraw.z.mul(-3.4), 0, 1)
         .mul(exp(away.div(-gets)))
         .mul(step(0, behind));
     const face = exp(within.div(-0.3)).negate();
@@ -211,17 +211,18 @@ const dripRings = (shared: SharedUniforms, at: Node<'vec2'>): Node<'vec2'> =>
 
 const filmOn = (shared: SharedUniforms, at: Node<'vec2'>, amount: number): Film => {
     const { broad, fine, steep, wanders, byWalls, lastOfIt } = filmLook;
-    const { u_time, u_seaDraw, u_seaIndoors } = shared;
+    const { u_time, u_seaDraw, u_seaDrawn } = shared;
     const runs = seaFlowAt(shared, at).toVar();
-    const speed = length(runs).toVar();
+    const drawn = seaDrawAt(shared, at).toVar();
+    const speed = length(runs.add(drawn.mul(u_seaDraw.z)));
     // Water that goes nowhere still turns about, too slowly to be caught at it.
     const wander = vec2(sin(at.y.mul(0.43).add(u_time.mul(0.05))), cos(at.x.mul(0.37).sub(u_time.mul(0.041)))).mul(
         wanders,
     );
     const flow = runs.add(wander).toVar();
-    const stirred = clamp(speed.mul(1.7).add(u_seaIndoors.z.mul(0.4)), 0, 1).toVar();
-    const drifts = carriedPattern(shared, at, flow, broad).toVar();
-    const ripples = carriedPattern(shared, at, flow, fine).toVar();
+    const stirred = clamp(speed.mul(2.2), 0, 1).toVar();
+    const drifts = carriedPattern(shared, at, flow, broad, [drawn.mul(u_seaDrawn.x), drawn.mul(u_seaDrawn.y)]).toVar();
+    const ripples = carriedPattern(shared, at, flow, fine, [drawn.mul(u_seaDrawn.z), drawn.mul(u_seaDrawn.w)]).toVar();
     const lace = ripples.x;
     const slope = drifts.zw
         .sub(0.5)
@@ -241,7 +242,9 @@ const filmOn = (shared: SharedUniforms, at: Node<'vec2'>, amount: number): Film 
     const away = max(length(towards), 0.2).toVar();
     // Ragged, and thrown up more in some places than in others.
     const ragged = drifts.y.sub(0.5).mul(2.1).add(drifts.z.sub(0.5).mul(1.1)).add(ripples.z.sub(0.5).mul(0.35));
-    const wave = waveAt(shared, max(away.add(ragged), 0.2), drifts.w).toVar();
+    const wave = waveAt(shared, max(away.add(ragged), 0.2), drifts.w)
+        .mul(smoothstep(0, 0.4, length(drawn)))
+        .toVar();
     const depth = seaDepthIn(shared, at).toVar();
     const brim = drifts.y.mul(0.7).add(ripples.y.mul(0.3)).mul(lastOfIt);
     return {
@@ -252,7 +255,7 @@ const filmOn = (shared: SharedUniforms, at: Node<'vec2'>, amount: number): Film 
         grain: ripples.y,
         depth,
         churned: exp(away.div(-0.7))
-            .mul(clamp(abs(u_seaDraw.z).mul(1.5), 0, 0.55))
+            .mul(clamp(abs(u_seaDraw.z).mul(1.9), 0, 0.55))
             .add(wave.y),
         left: smoothstep(brim, brim.add(0.006), depth).toVar(),
     };

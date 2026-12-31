@@ -90,6 +90,8 @@ const movement = {
 } as const;
 
 const { crouch } = worldConfig;
+/** How soon a current takes hold of whoever wades into it, or lets go: a share of the way a second. */
+const currentTakesHold = 0.8;
 
 /** How long a stride on dry ground is, in metres, at `speed`. */
 const strideAt = (speed: number): number => {
@@ -135,6 +137,8 @@ export class PlayerController {
     /** The strength to run: tired, the body runs slower, and spent, it stands until it has caught its breath. */
     readonly stamina = new Stamina();
     private readonly velocity = new Vector2();
+    /** How the current draws at the body by now, in metres a second. */
+    private readonly pull = new Vector2();
     private fallSpeed = 0;
     /** Whether they are over a crack in the ground, or down in it, whose sides nobody climbs. */
     private inCrack = false;
@@ -359,18 +363,22 @@ export class PlayerController {
         if (this.slope) this.slideDown(this.slope, deltaSeconds);
         else if (this.plunge !== 'airborne')
             this.velocity.lerp(
-                wish.multiplyScalar(speed).add(this.pullOfWater(depth)),
+                wish.multiplyScalar(speed).add(this.pullOfWater(depth, deltaSeconds)),
                 dampFactor(wadingAcceleration(drag, onSteps), deltaSeconds),
             );
         this.advance(deltaSeconds);
     }
 
-    /** What the current of the water does to a body wading in it; one that crouches has dug its feet in. */
-    private pullOfWater(depth: number): Vector2 {
-        if (depth <= 0) return new Vector2();
+    /**
+     * What the current of the water does to a body wading in it; one that crouches has dug its feet in. It takes hold little by
+     * little, so that nobody is snatched at who wades out of a quiet room into one that runs.
+     */
+    private pullOfWater(depth: number, deltaSeconds: number): Vector2 {
+        if (depth <= 0) return this.pull.set(0, 0).clone();
 
         const { x, z } = this.position;
-        return new Vector2(...this.physics.currentAt([x, z])).multiplyScalar(1 - this.duck);
+        this.pull.lerp(new Vector2(...this.physics.currentAt([x, z])), dampFactor(currentTakesHold, deltaSeconds));
+        return this.pull.clone().multiplyScalar(1 - this.duck);
     }
 
     /** Drawn out over the abyss, the body goes where the water takes it, and hardly where it is asked to. */

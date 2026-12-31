@@ -6,9 +6,15 @@ import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /**
  * Hoarding boards painted a bright colour long ago: wide vertical boards, the paint chalked and flaking
- * off in patches to grey wood, a streak of rust under every nail.
+ * off in patches to grey wood, a streak of rust under every nail. The higher `holds`, the more of the paint is left.
  */
-export const hoardingTexture = ({ seed, color, size = 512, boards = 4 }: TextureOptions & { boards?: number }) => {
+export const hoardingTexture = ({
+    seed,
+    color,
+    size = 512,
+    boards = 4,
+    holds = 0.68,
+}: TextureOptions & { boards?: number; holds?: number }) => {
     const noise = new PeriodicNoise(seed);
     const wood: Rgb = [0.34, 0.3, 0.25];
     return new TexelCanvas(size)
@@ -18,8 +24,8 @@ export const hoardingTexture = ({ seed, color, size = 512, boards = 4 }: Texture
             const seam = smoothstep(0.045, 0.01, Math.min(local, 1 - local));
             const tone = 0.88 + hashUnit(seed, board) * 0.24;
             const flake = smoothstep(
-                0.68,
-                0.73,
+                holds,
+                holds + 0.05,
                 noise.fractal(u, v, 22, 4, 9) + (hashUnit(seed, board, 7) - 0.5) * 0.08,
             );
             const grain = noise.sample(u, v, 90, 5);

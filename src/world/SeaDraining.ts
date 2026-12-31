@@ -5,20 +5,17 @@ import {
     drainedMost,
     drying,
     floodingConfig,
-    rockedBy,
     runsBack,
     sinking,
 } from '../design/draining';
+import { drawConfig, roomsOfDoor } from '../design/seaCurrents';
 import { clamp } from '../shared/math';
-import type { Current } from '../types/chunk';
+import type { Current, SeaDraw } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { WorldSave } from './worldSave';
 
 /** The sea come back into the rooms for a while: by which opening, how far it rises, and how long ago it set out. */
 type Flooding = { from: Vec2; by: number; seconds: number };
-
-/** Seconds after which nobody could tell that the water still rocks. */
-const rockedLong = 24;
 
 /**
  * The sea standing in a dream's rooms, going out by the doors that are answered, and now and then coming back
@@ -31,8 +28,8 @@ export class SeaDraining {
     /** How far it has sunk for good, by now. */
     private letGo: number;
     private flooding?: Flooding;
-    /** Seconds since something last set it rocking. */
-    private rockedFor = Number.POSITIVE_INFINITY;
+    /** Where it runs to or from, and how fast by now, while it does: it follows what {@link wanted} asks, never at once. */
+    private draw?: SeaDraw;
     /** As {@link sunk}, for the highest it has stood that has not dried yet. */
     private wetTo: number;
 
@@ -46,7 +43,7 @@ export class SeaDraining {
     get sunk(): number {
         const { flooding } = this;
         const risen = flooding ? flooding.by * cameBack(flooding.seconds) : 0;
-        return this.letGo - risen + (Number.isFinite(this.rockedFor) ? rockedBy(this.rockedFor) : 0);
+        return this.letGo - risen;
     }
 
     /** Whether there is any left to let out. */
@@ -77,13 +74,31 @@ export class SeaDraining {
     }
 
     /** The opening it runs to, and how fast, in metres a second, below 0 where it comes in by it; none while it only stands. */
-    get draws(): Current | undefined {
+    get draws(): SeaDraw | undefined {
+        return this.draw;
+    }
+
+    /** Where it would run by now, and how fast, if water could start and stop at once. */
+    private get wanted(): Current | undefined {
         const { by, flooding } = this;
-        if (by) {
-            const gathers = clamp(this.goingFor / drainConfig.gathers, 0, 1) * clamp(this.toGo * 6, 0, 1);
-            return { to: by, pace: drainConfig.pace * gathers };
-        }
+        if (by) return { to: by, pace: this.toGo > drainConfig.slackens ? drainConfig.pace : 0 };
+
         return flooding && { to: flooding.from, pace: runsBack(flooding.seconds) };
+    }
+
+    /** Has the current gather, spread from its door and slacken; it dies away at one door before it sets in at another. */
+    private run(deltaSeconds: number): void {
+        const { wanted } = this;
+        if (wanted && !this.draw) this.draw = { to: wanted.to, pace: 0, felt: 0, within: roomsOfDoor(wanted.to) };
+        const { draw } = this;
+        if (!draw) return;
+
+        const isWanted = wanted?.to === draw.to;
+        const aim = isWanted ? wanted.pace : 0;
+        const step = drainConfig.gathers * deltaSeconds;
+        const pace = draw.pace + clamp(aim - draw.pace, -step, step);
+        const felt = Math.min(drawConfig.reach, draw.felt + drawConfig.spreads * deltaSeconds);
+        this.draw = isWanted || pace !== 0 ? { ...draw, pace, felt } : undefined;
     }
 
     /** Somebody has opened a door that knocked, `at` where it stands. Returns whether that let any of it out. */
@@ -93,7 +108,6 @@ export class SeaDraining {
         this.save.drained = drainedFurther(this.save.drained ?? 0);
         this.by = at;
         this.goingFor = 0;
-        this.rockedFor = 0;
         return true;
     }
 
@@ -107,24 +121,21 @@ export class SeaDraining {
         if (this.by || this.isBack || rise < least) return false;
 
         this.flooding = { from, by: rise, seconds: 0 };
-        this.rockedFor = 0;
         return true;
     }
 
     update(deltaSeconds: number): void {
         const { drained = 0 } = this.save;
-        this.letGo = sinking(this.letGo, drained, deltaSeconds);
+        this.letGo = sinking(this.letGo, drained, this.goingFor + deltaSeconds, deltaSeconds);
         this.goingFor += deltaSeconds;
-        this.rockedFor += deltaSeconds;
         if (this.letGo >= drained) this.by = undefined;
-        // Settled, so that nothing has to follow it any longer.
-        if (this.rockedFor > rockedLong) this.rockedFor = Number.POSITIVE_INFINITY;
         const { flooding } = this;
         if (flooding) {
             flooding.seconds += deltaSeconds;
             const { comes, stands, goes } = floodingConfig;
             if (flooding.seconds >= comes + stands + goes) this.flooding = undefined;
         }
+        this.run(deltaSeconds);
         this.wetTo = Math.min(this.wetTo + drying.pace * deltaSeconds, this.sunk);
     }
 }

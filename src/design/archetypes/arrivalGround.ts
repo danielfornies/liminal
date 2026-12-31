@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { reliefSteps } from '../../construction/terrain';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -14,22 +15,27 @@ export const worldOf = ({ origin }: ChunkContext, [x, z]: Vec2): Vec2 => [x + or
 
 export const on = (context: ChunkContext, at: Vec2, up = 0): Vec3 => [at[0], context.groundHeight(at) + up, at[1]];
 
-/** Ground of another kind laid over the room's own, as thick at each point as `coverAt` has it at that point of the world. */
+/**
+ * Ground of another kind laid over the room's own, as thick at each point as `coverAt` has it at that point of the world. It is laid
+ * in the same cells as the ground under it is drawn in, or that would come up through it wherever it bends, and in none of
+ * which every corner `isHidden`.
+ */
 export const layOver = (
     { context, isFree }: Ground,
     material: MaterialKey,
     coverAt: (at: Vec2, world: Vec2) => number,
-    lift = 0.02,
+    { lift = 0.02, isHidden }: { lift?: number; isHidden?: (at: Vec2) => boolean } = {},
 ): void => {
-    const cells = 20;
+    const cells = reliefSteps;
     const step = context.size / cells;
     const at = (column: number, row: number): Vec2 => [column * step, row * step];
-    const cover = (point: Vec2) => (isFree(point, -0.6) ? clamp(coverAt(point, worldOf(context, point)), 0, 1) : 0);
+    // It runs on under the walk along the brink, so that its own edge never shows.
+    const cover = (point: Vec2) => (isFree(point, -1.3) ? clamp(coverAt(point, worldOf(context, point)), 0, 1) : 0);
     for (let row = 0; row < cells; row++)
         for (let column = 0; column < cells; column++) {
             const corners = [at(column, row), at(column + 1, row), at(column + 1, row + 1), at(column, row + 1)];
             const covers = corners.map(cover);
-            if (covers.every((each) => each < 0.02)) continue;
+            if (covers.every((each) => each < 0.02) || (isHidden && corners.every(isHidden))) continue;
 
             const [a, b, c, d] = corners.map((corner) => on(context, corner, lift));
             const normal = (point: Vec3): Vec3 => {

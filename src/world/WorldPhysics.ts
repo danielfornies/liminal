@@ -5,7 +5,7 @@ import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPol
 import { clamp } from '../shared/math';
 import { expandRect, rectContains, rectsOverlap } from '../shared/rect';
 import { swellAt } from '../shared/swell';
-import type { ChunkContents, Current } from '../types/chunk';
+import type { ChunkContents, SeaDraw } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Collider, FloorRegion } from '../types/world';
 
@@ -214,6 +214,9 @@ export const chooseFloorRegion = (
     return last;
 };
 
+/** Two currents running through each other. */
+const together = ([ax, az]: Vec2, [bx, bz]: Vec2): Vec2 => [ax + bx, az + bz];
+
 /**
  * Collision and floor queries over the loaded chunks: 2D on the floor plane, with heights for floors and
  * colliders, so levels can pass over one another.
@@ -223,7 +226,7 @@ export class WorldPhysics {
     tide = 0;
     /** How far the sea standing in rooms has sunk, in metres, and the door it is drawn to or from while it moves (`design/draining.ts`). */
     drained = 0;
-    seaDraws?: Current;
+    seaDraws?: SeaDraw;
     /** How many metres under the sea the brink of its abyss lies. */
     brink = Number.POSITIVE_INFINITY;
 
@@ -389,18 +392,16 @@ export class WorldPhysics {
     /** How the water of a room carries whoever wades at a point, in metres a second; not at all where none drains out of it. */
     currentAt(position: Vec2): Vec2 {
         const chunk = this.chunks.chunkAt(position);
-        // While somebody is letting it out, or it comes back in, all of it goes that way.
-        const drawn = chunk?.holdsSea && this.seaDraws && drawnBy(this.seaDraws, position);
-        if (drawn) return drawn;
-
-        if (!chunk?.current) return [0, 0];
+        // While somebody is letting it out, or it comes back in, it is drawn that way over whatever way it goes already.
+        const drawn: Vec2 = chunk?.holdsSea && this.seaDraws ? drawnBy(this.seaDraws, position) : [0, 0];
+        if (!chunk?.current) return drawn;
 
         // The less of it is left there, the less it pulls.
         const [stood, stands] = [chunk.landWater?.(position), this.lyingOn(chunk, position)];
-        if (stood === undefined || stands === undefined) return carriedBy(chunk.current, position);
+        if (stood === undefined || stands === undefined) return together(carriedBy(chunk.current, position), drawn);
 
         const left = clamp((stands - chunk.elevation) / (stood - chunk.elevation), 0, 1);
-        return carriedBy({ ...chunk.current, pace: chunk.current.pace * left }, position);
+        return together(carriedBy({ ...chunk.current, pace: chunk.current.pace * left }, position), drawn);
     }
 
     /** How high the floor under a point is drawn, for a paw to be set down on it, for a body with feet at `feet`. */

@@ -3,7 +3,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { drainConfig, floodingConfig } from '../draining';
 import { drownedConfig } from '../drowned';
-import { carriedBy, currentIn, drawnBy, drawReach, sillsOf } from '../seaCurrents';
+import { carriedBy, currentIn, drawConfig, drawFelt, drawnBy, roomsOfDoor, sillsOf } from '../seaCurrents';
 
 /** Metres a second a body walks on a dry floor (`player/PlayerController.ts`). */
 const walkSpeed = 1.4;
@@ -32,18 +32,35 @@ test('it pulls towards the way on, slower than anyone wades against it, and lets
     expect(Math.hypot(...carriedBy(current, [current.to[0] + 0.5, current.to[1]]))).toBe(0);
 });
 
+/** The sea drawn to a door in the wall between two rooms, once that is felt as far as it gets. */
+const door: [number, number] = [16, 6];
+const draws = { to: door, pace: drainConfig.pace, felt: drawConfig.reach, within: roomsOfDoor(door) };
+
 test('it runs to the door that lets it out and from the one it comes in by, no faster than anyone wades', () => {
     const wades = walkSpeed * wadingPace(drownedConfig.depths[0], false);
-    const [at, to]: [number, number][] = [
-        [2, 3],
-        [8, 3],
-    ];
-    const out = drawnBy({ to, pace: drainConfig.pace }, at) ?? [0, 0];
-    const back = drawnBy({ to, pace: -floodingConfig.paces[0] }, at) ?? [0, 0];
-    expect(out[0]).toBeGreaterThan(0);
-    expect(back[0]).toBeLessThan(0);
-    for (const drawn of [out, back]) expect(Math.hypot(...drawn)).toBeLessThan(wades);
-    expect(drawnBy({ to: [at[0] + drawReach, at[1]], pace: 1 }, at)).toBeUndefined();
+    const [out] = drawnBy(draws, [12, 6]);
+    const [back] = drawnBy({ ...draws, pace: -floodingConfig.paces[0] }, [12, 6]);
+    expect(out).toBeGreaterThan(0.1);
+    expect(back).toBeLessThan(-0.1);
+    for (const drawn of [out, back]) expect(Math.abs(drawn)).toBeLessThan(wades);
+});
+
+test('that is felt in the rooms the door belongs to, less the further off, and in no room beside them', () => {
+    expect(roomsOfDoor(door)).toEqual([
+        [0, 0],
+        [32, 16],
+    ]);
+    expect(roomsOfDoor([5, 7])).toEqual([
+        [0, 0],
+        [16, 16],
+    ]);
+    const felt = [13, 11, 9, 7, 5, 3].map((x) => drawFelt(draws, [x, 6]));
+    expect(felt).toEqual([...felt].sort((a, b) => b - a));
+    expect(felt[0]).toBeGreaterThan(0.9);
+    expect(drawFelt(draws, [16, -1])).toBe(0);
+    expect(drawFelt(draws, [16, 0.1])).toBeLessThan(0.05);
+    // It has only just been let out, and is still quiet across the room.
+    expect(drawFelt({ ...draws, felt: 2 }, [12, 6])).toBe(0);
 });
 
 test('it falls out of a room into any that is lower, and is held back by one as wet', () => {

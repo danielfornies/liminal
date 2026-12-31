@@ -506,7 +506,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     legs no wider than one body needs and close under each other. Its turns stray along the shore and its face sways in and
     out (`turnAlong`, `swayAt`), so no two runs are alike. **Never change either way's numbers**: they are the ground of worlds
     already walked. Add another. Beside a grand hotel its shore is the `riviera` (`shores.ts`): grass on top, warm grey rock,
-    green water.
+    blue water, and thinner haze over it than over any other, since it is seen from high up and far back.
   - **From edition 43 on it is the convent's** (`hanging` in `cliffWays`, `Gardens`): from the brink the cliff goes down in three
     ledges of garden, 4.2 m one under another, with a flight of steps along every wall (`flightsBy`), and the carved stair goes on
     from the last of them. **The convent stands there and nowhere else**: in the drift the ground behind such a cliff is its own,
@@ -516,6 +516,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     is one shut-in place after another along the cliff, each about 5 chunks long (`arrivalIn`), in the order of the edition's
     `arrivals`. The rooms of the walk there are that place's own (`arrivalRooms`), all open to one another, and a room of the
     sea keeps which it is as its `variant`. A new one goes at the end of `arrivals`, since saves hold its number.
+  - **From edition 45 on the land climbs away behind it** (`climbs`, `landFormConfig.climb`): 3.2 m over the first 38 m inland, held up
+    over whatever the hills do there and let go again by 112 m, so whoever comes out to the cliff comes down to it, and has the
+    water in sight before the edge. Laid by itself the land drops off behind the brink, and its edge hides the whole sea.
   - From the third on, the shore can be walked, and from edition 30 on (`encloses`) some of it shuts the walk in. The third
     is a **cove**: a short beach between two headlands with one way down, which is the way back up. The plan picks it where
     the walk meets the beach (`WorldLayout.wayDownTo`) and the save keeps it (`waysDown`).
@@ -666,6 +669,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     left knocking lets nothing out, and doors on the way knock `sooner` there while any is left.
     - **The rooms stay as they were built.** Only the level moves (`save.drained`, `u_drained`), so the algae still shows
       where it stood. Its materials say so with `drains`, a room of it with `holdsSea`, and what floats comes to rest on the floor.
+    - **No quiet water is ever seen to start.** A current gathers and slackens by `gathers` and no faster, spreads out from its door
+      (`drawConfig` in `seaCurrents.ts`), and keeps to the rooms that door belongs to. It dies away at one door before it sets in at
+      another, and takes hold of whoever wades into it little by little.
     - **What it leaves is wet** (`drying`): as high as it stood, the walls run with it, and a floor it has left keeps its puddles.
     - `?drowned=0.88&drained=0.36` has that much of it gone already.
   - **Now and then it comes back** (`floodingConfig` in `draining.ts`), one of the uneasy moments (`flood` in `unease.ts`). It runs in by the
