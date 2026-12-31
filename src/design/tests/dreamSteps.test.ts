@@ -1,3 +1,4 @@
+import { archetypes } from '../archetypes';
 import { parseStep, parseSteps, roomsOf, roomsOfPlace, stepLabel, stepPlaces, stepZones } from '../dreamSteps';
 import { homeFamily } from '../journey';
 
@@ -33,6 +34,17 @@ describe('the steps of a custom dream', () => {
         expect(stepPlaces).not.toContain('gasworks');
         expect(new Set(roomsOfPlace('works'))).toEqual(new Set([...roomsOf('works'), ...roomsOf('gasworks')]));
         expect(stepLabel({ zone: 'gasworks' })).toEqual(stepLabel({ zone: 'works' }));
-        expect(new Set(stepPlaces.flatMap(roomsOfPlace))).toEqual(new Set(stepZones.flatMap(roomsOf)));
+    });
+
+    test('offer every room but the retired ones, which still have a name', () => {
+        const offered = new Set(stepPlaces.flatMap(roomsOfPlace));
+        const retired = stepZones.flatMap(roomsOf).filter((room) => !offered.has(room));
+        expect(retired).toEqual(expect.arrayContaining(['skyAnchor', 'balloonField', 'kiteMeadow']));
+        for (const room of stepZones.flatMap(roomsOf))
+            expect(archetypes[room].isRetired === true, room).toBe(!offered.has(room));
+        for (const room of retired) {
+            expect(archetypes[room].weight, room).toBe(0);
+            expect(parseStep(room)).toEqual({ zone: archetypes[room].zone, archetype: room });
+        }
     });
 });

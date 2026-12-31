@@ -94,7 +94,8 @@ const drawWindow = ({ mesh }: ChunkContext, [x, y, z]: Vec3, yaw: number, pitch:
 const nearMoon: Archetype = {
     zone: 'skyway',
     label: 'Ladder to the moon',
-    weight: 0.05,
+    weight: 0,
+    isRetired: true,
     holdsOddities: false,
     build: (context) => {
         const { random } = context;

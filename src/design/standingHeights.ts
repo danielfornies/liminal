@@ -220,6 +220,10 @@ const raisedRooms: RoomOdds = {
     longGallery: 11.1,
     sculptureHall: 11.4,
     sculptureCourt: 13,
+    peaMonument: 9.2,
+    endlessPiano: 10,
+    roomToScale: 13,
+    politeColumns: 6.5,
     // works
     machineShaft: 28,
     smelter: 16,

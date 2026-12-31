@@ -2,6 +2,31 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, the new wing
+
+This applies to the gallery, in all your dreams, wherever you have not been yet.
+
+- The gallery has a new wing. There are twelve rooms in it. We asked who had approved them, and were shown to one of the rooms.
+- There is a queue. Everybody in it has gone on ahead without their shoes. The door is at the front, and it is quite small.
+- One of the rooms has gone over on its side. The guard's chair is still where it was. Please do not walk on the pictures, except there.
+- The sea is leaking. We have put a bucket under it.
+- Some of the pictures have left. They went in single file. You can see on the wall where each of them used to be.
+- One room is a model of itself. There is a pencil on it. We mention the pencil because you may want to look up.
+- A wall has come undone. It is a nice day in there. We could not do it up again.
+- In one of the rooms you may say whatever you like. It is all ears.
+
+## 31 December 2026, nothing up there
+
+The colours, the rainbows and what drifted about in the air change in every dream, including the one you are in. The ship, the balloons, the kites, the moon and the swings are gone from the places you have not been yet.
+
+- We have emptied the sky. There was a ship in it, and balloons, and a moon with a ladder. You were never meant to have company.
+- The kites have come down. So have the swings, and we never did find out what they were tied to.
+- Nothing swims between the ways over the clouds any more. The stones that hung over the hills have been let go. We did not hear them land.
+- The rainbows have been taken down. The colours were left over, so we put them back in the light.
+- By day the sky is very slightly the wrong colour, all over, and not the same one for long. It is as if something very large and very clear were hanging up there. We have looked. There is nothing.
+- It goes away at night, and under heavy cloud. We think it goes away.
+- Some of the ways over the clouds stop, and there is nothing at the end. That is what is at the end.
+
 ## 31 December 2026, housekeeping
 
 This applies to nothing you can see.

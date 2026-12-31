@@ -5,7 +5,6 @@ import { addGrassTuft } from '../../construction/props/groundCover';
 import {
     addArchway,
     addArrowSign,
-    addRainbow,
     addSunflower,
     addWhiteBench,
     addWhiteSlab,
@@ -14,7 +13,6 @@ import { addBlossomTree } from '../../construction/props/sacredProps';
 import { polar } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
 import { flowerAt } from '../flowerFields';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
@@ -331,30 +329,23 @@ const sunflowers: Archetype = {
 };
 
 /**
- * The foot of the rainbow: it comes down into the flowers here, both its ends sunk in the hill, and the
- * path runs under its arch past a white bench and a tree in blossom.
+ * A white bench by the path among the flowers, and a tree in blossom.
  */
 const rainbowFoot: Archetype = {
     zone: 'meadow',
-    label: 'Where the rainbow ends',
-    weight: 0.7,
+    label: 'Bench in the flowers',
+    weight: 0,
+    isRetired: true,
     build: (context) => {
         const { random } = context;
         const hub = hubNear(context, 1);
         const trails = layPaths(context, hub);
-        const ground = context.groundHeight(hub);
-        addRainbow(context, [hub[0], ground - 0.6, hub[1]], random.range(6.2, 7.4), random.range(0, Math.PI));
+        // Two draws left unused, or the ones already walked would be planted another way.
+        for (let unused = 0; unused < 2; unused++) random.next();
         benchBy(context, hub);
         blossomTrees(context, random.integer(1, 2));
         flowerBeds(context, random.integer(6, 10));
         drawPaths(context, trails, hub);
-        // The air under the arch glimmers.
-        context.addLight([hub[0], ground + 4, hub[1]], {
-            color: 0xfff2e0,
-            candela: 4,
-            fill: true,
-            behavior: steadyLight,
-        });
     },
 };
 

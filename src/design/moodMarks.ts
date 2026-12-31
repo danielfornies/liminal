@@ -59,13 +59,9 @@ const sparse: ReadonlySet<ZoneId> = new Set([
     'brutalist',
 ]);
 
-/** The rock that hangs in the air of a place, where it has rock of its own; plain stone elsewhere. */
+/** The rock that hangs in the air of a place, where it has rock of its own; what its walls are of elsewhere. */
 const hangingRock: Partial<Record<ZoneId, MaterialKey>> = {
-    canyon: 'canyonRock',
-    desert: 'sandstone',
     works: 'grimeConcrete',
-    gasworks: 'grimeConcrete',
-    megablock: 'concrete',
     megastructure: 'concrete',
     brutalist: 'concrete',
 };
@@ -73,13 +69,15 @@ const hangingRock: Partial<Record<ZoneId, MaterialKey>> = {
 /** The least height at which something may hang over heads, in metres. */
 const overhead = 2.5;
 
-/** Stones going up in a slow winding line, each bigger than the last, with nothing holding them. */
+/** Stones going up in a slow winding line under a roof, each bigger than the last, with nothing holding them. */
 const hangingStones = (context: ChunkContext, random: SeededRandom): boolean => {
+    if (context.isOutdoor) return false;
+
     const top = Math.min(context.reachAbove(0) - 0.7, 11);
     if (top < overhead + 0.8) return false;
 
     const { size, info } = context;
-    const material = hangingRock[info.record.zone] ?? (context.isOutdoor ? 'sandstone' : info.zone.materials.wallUpper);
+    const material = hangingRock[info.record.zone] ?? info.zone.materials.wallUpper;
     const middle: Vec2 = [random.range(5, size - 5), random.range(5, size - 5)];
     const ground = context.groundHeight(middle);
     const count = random.integer(7, 11);

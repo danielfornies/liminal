@@ -84,7 +84,8 @@ const string = ({ mesh }: ChunkContext, hand: Vec3, at: Vec3): void => {
 const kiteMeadow: Archetype = {
     zone: 'meadow',
     label: 'Kites with nobody',
-    weight: 0.07,
+    weight: 0,
+    isRetired: true,
     build: (context) => {
         const { random, placement, mesh } = context;
         const hub = nearMiddle(context, 1.5);

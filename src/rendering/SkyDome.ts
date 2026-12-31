@@ -36,6 +36,7 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { cityBeyond } from './cityBeyond';
 import { afterglow, glowInHaze, litFromBeneath, lowSun, raysOver, wispsOver } from './eveningSky';
+import { partedLight } from './prism';
 import { clearnessOf, skyAir } from './skyAir';
 import { skyNoise } from './skyNoise';
 import { structureBeyond } from './structureBeyond';
@@ -516,6 +517,8 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
         );
         const hazed = hazeBefore(shared, view, smoggy).toVar();
         hazed.assign(raysOver(shared, view.direction, view.cover, hazed));
+        const sun = view.sunStrength.mul(view.moon.oneMinus());
+        hazed.assign(partedLight(shared, { direction: view.direction, sun, cover: view.cover }, hazed));
         // Low down it burns through haze that would hide it at noon.
         const low = lowSun(shared).toVar();
         If(low.greaterThan(0), () => {

@@ -85,6 +85,11 @@ export type Archetype = {
      * where its zone's rooms meet a beach (`WorldLayout.seafrontRoom`), so its `weight` is 0.
      */
     seafront?: true;
+    /**
+     * True for a room kept only for the worlds that hold one already, and the dreams that already asked for it by name.
+     * Its `weight` is 0, and the gallery of places leaves it out.
+     */
+    isRetired?: true;
     /** True for a room that works its walls itself, so its zone's order raises no bays along them. */
     worksWalls?: true;
     /** True for a room with a door of its own in a wall no edge knows of, so its hall is not cut to its zone's shape. */

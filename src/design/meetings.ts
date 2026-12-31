@@ -176,6 +176,12 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     castCourt: ['cathedral', 'palace', 'school'],
     darkRoom: ['club', 'arcade'],
     blackBox: ['club', 'nightPools'],
+    peaMonument: ['palace', 'cathedral'],
+    endlessPiano: ['palace', 'hotel'],
+    upholsteredRoom: ['hotel', 'palace', 'club'],
+    politeColumns: ['palace', 'amberHalls'],
+    leakingSea: ['sea', 'spa', 'poolrooms'],
+    longQueue: ['office', 'service', 'school'],
     exhibitRoom: ['palace', 'amberHalls', 'brutalist', 'school', 'hotel', 'office', 'service', 'poolrooms'],
     // Concrete and what outgrew it
     exhibitionHall: ['gallery', 'office'],

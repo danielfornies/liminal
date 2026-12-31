@@ -8,7 +8,6 @@ import { addFlight, addSpiralStair } from '../construction/elements/stairs';
 import {
     addCurtain,
     addDoorToNowhere,
-    addFloatingRock,
     addPaintedSky,
     addPlainChair,
     addSkyWindow,
@@ -133,7 +132,7 @@ const oddityConfig = {
     another: 0.3,
     /** Rooms of the tiled dream are strange more often still. */
     dreamBonus: 0.25,
-    /** The last room of a dead end holds this many where they fit, and always one: whoever walks that far finds something. */
+    /** The last room of a dead end holds this many where they fit, so whoever walks that far finds something, but over the clouds. */
     deadEnd: 2,
     /** How many times the last room of a dead end goes through every oddity there is before it gives up. */
     deadEndRounds: 6,
@@ -712,21 +711,14 @@ const stairToNowhere = (context: ChunkContext, random: SeededRandom): boolean =>
     return true;
 };
 
-/** Something hanging in the air that nothing holds up: a mirror ball, or outdoors a boulder over the roofs. */
+/**
+ * A mirror ball hanging in the air of a room, held up by nothing. The sky is kept empty: it is refused there here rather
+ * than by its odds, so that a place already walked keeps whatever else it holds.
+ */
 const floatingThing = (context: ChunkContext, random: SeededRandom): boolean => {
-    const { size } = context;
-    if (context.isOutdoor && random.chance(0.6)) {
-        const radius = random.range(1.6, 3.2);
-        const center: Vec2 = [random.range(radius + 1, size - radius - 1), random.range(radius + 1, size - radius - 1)];
-        addFloatingRock(
-            context,
-            [center[0], random.range(7, 13), center[1]],
-            radius,
-            random.pick(['sandstone', 'concrete', 'grimeConcrete'] as const),
-        );
-        return true;
-    }
-    const radius = context.isOutdoor ? random.range(0.8, 1.6) : random.range(0.28, 0.6);
+    if (context.isOutdoor) return false;
+
+    const radius = random.range(0.28, 0.6);
     const high = headroom(context) - radius - 0.3;
     const low = random.chance(0.5) || high < 2 + radius;
     const position = claimFreeSpot(context, random, [radius, radius], { clearance: low ? 0.9 : 0.2 });
@@ -1729,7 +1721,6 @@ const oddities = {
     doorToNowhere: { weight: (context) => (context.waterFloors.length ? 4 : 2.6), place: doorToNowhere },
     stairToNowhere: { weight: (context) => (headroom(context) > 4.5 ? 1.6 : 0), place: stairToNowhere },
     floatingThing: {
-        // Heaven and the hell over it are airy enough: what floats there is their own, but at the end of a dead end.
         weight: ({ info: { record } }) =>
             !record.deadEnd && ['meadow', 'skyway', 'fallenSky'].includes(record.zone) ? 0 : 1.8,
         place: floatingThing,

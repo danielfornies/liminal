@@ -11,6 +11,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { hangPainting, markPainting } from '../artworks';
 import { facingAlong } from '../seating';
+import type { Archetype } from './archetype';
 import { type AxisFrame, footprintOf, gridCenters, turnsToward } from './recipes';
 
 /** The canvases big enough to fill a wall. */
@@ -96,6 +97,24 @@ const addGrille = (context: ChunkContext, side: Side, along: number): void => {
             [side],
         );
 };
+
+/**
+ * A recipe for a room of one thing and nothing beside it: nothing is dressed or left lying in it, and once it is built every
+ * bare metre of its walls is taken, so that no band, poster or window goes up there either.
+ */
+export const undisturbed =
+    (build: Archetype['build']): Archetype['build'] =>
+    (context) => {
+        context.standAlone();
+        build(context);
+        const { size, ceilingHeight } = context;
+        for (const side of sides)
+            for (let along = 0; along < size; along++) {
+                if (context.mountOnWall(side, [along, along + 1], [0, ceilingHeight])) continue;
+
+                for (let up = 0; up < ceilingHeight; up++) context.mountOnWall(side, [along, along + 1], [up, up + 1]);
+            }
+    };
 
 /** Lays `material` over the floor of `rect` (the whole chunk by default), a hair above the boards. */
 export const dressFloor = (

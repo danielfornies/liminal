@@ -80,7 +80,7 @@ const heavenWhite = {
 
 /**
  * Heaven: hills of flowering grass and pale paths, glossy white walls standing in them, ways of white stone
- * and of glass high over the hills, and a rainbow over it all.
+ * and of glass high over the hills.
  */
 export const heavenMaterials = {
     heavenLawn: lawn,
@@ -130,10 +130,4 @@ export const heavenMaterials = {
     /** Candles burning along a rail, in heaven and where it has fallen. */
     heavenFlame: { kind: 'flame', color: '#fff4d6', luminance: 6 },
     bloodFlame: { kind: 'flame', color: '#ff2a18', luminance: 6 },
-    rainbowRed: { kind: 'volume', color: '#ff3b3b', intensity: 0.5, daylight: true },
-    rainbowOrange: { kind: 'volume', color: '#ff9a2e', intensity: 0.5, daylight: true },
-    rainbowYellow: { kind: 'volume', color: '#ffe93b', intensity: 0.5, daylight: true },
-    rainbowGreen: { kind: 'volume', color: '#4ee06a', intensity: 0.45, daylight: true },
-    rainbowBlue: { kind: 'volume', color: '#3b8bff', intensity: 0.5, daylight: true },
-    rainbowViolet: { kind: 'volume', color: '#9a5bff', intensity: 0.5, daylight: true },
 } as const satisfies Record<string, MaterialSpec>;

@@ -67,7 +67,12 @@ import type { Decay } from '../construction/sculpt/degenerate';
 import { scanBounds } from '../construction/sculpt/scans';
 import { drawScan, isDreamt, type ScanVision, scanVisionOf, visionReach } from '../construction/sculpt/scanVisions';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
+import {
+    abstractPaintingSubjects,
+    absurdPaintingSubjects,
+    type PaintingSubject,
+    paintingAspect,
+} from '../materials/textures/paintingTexture';
 import { polarOffset } from '../shared/geometry';
 import { typedKeys } from '../shared/objects';
 import { hashUnit, type SeededRandom } from '../shared/random';
@@ -1637,6 +1642,10 @@ export const paintingTones = {
     dots: 'tender',
     chevrons: 'wondrous',
     biomorphs: 'wondrous',
+    eggSunset: 'wondrous',
+    chairHerd: 'tender',
+    teacupGale: 'wondrous',
+    longNeck: 'wondrous',
 } as const satisfies Record<PaintingSubject, Tone>;
 
 /** A picture whose foot hangs higher than this, in metres, is looked up at. */
@@ -1652,9 +1661,12 @@ export const markPainting = (
     raised?: boolean,
 ): void => context.addSight(position, radius, paintingTones[subject], { kind: 'painting', subject }, raised);
 
-/** The subjects of paintings that stir `tone`. */
+/** The jokes painted with a straight face, for the rooms that mean them. */
+export const absurdSubjects: readonly PaintingSubject[] = absurdPaintingSubjects;
+
+/** The subjects of paintings that stir `tone`, the jokes left out: the house hangs its walls from these. */
 export const subjectsOfTone = (tone: Tone): PaintingSubject[] =>
-    typedKeys(paintingTones).filter((subject) => paintingTones[subject] === tone);
+    typedKeys(paintingTones).filter((subject) => paintingTones[subject] === tone && !absurdSubjects.includes(subject));
 
 /** What a gallery hangs of dreams painted plainly: stairs, a moon too near, a giant fruit, a door alone in a plain. */
 export const surrealSubjects: readonly PaintingSubject[] = [

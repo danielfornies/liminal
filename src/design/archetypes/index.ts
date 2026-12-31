@@ -90,6 +90,7 @@ import { forestArchetypes } from './forest';
 import { forestWildArchetypes } from './forestWilds';
 import { furnitureStoreArchetypes } from './furnitureStore';
 import { galleryArchetypes } from './gallery';
+import { galleryAbsurdArchetypes } from './galleryAbsurd';
 import { galleryCourtArchetypes } from './galleryCourts';
 import { galleryExtraArchetypes } from './galleryExtra';
 import { galleryFrameArchetypes } from './galleryFrames';
@@ -97,6 +98,7 @@ import { galleryHallArchetypes } from './galleryHalls';
 import { galleryIndustrialArchetypes } from './galleryIndustrial';
 import { galleryModernArchetypes } from './galleryModern';
 import { galleryTurbineArchetypes } from './galleryTurbine';
+import { galleryUpendedArchetypes } from './galleryUpended';
 import { galleryVaultArchetypes } from './galleryVaults';
 import { gasworksArchetypes } from './gasworks';
 import { ghostParkArchetypes } from './ghostPark';
@@ -498,6 +500,8 @@ export const archetypes = dressed({
     ...conventRoomArchetypes,
     ...cliffColonnadeArchetypes,
     ...seaWindingArchetypes,
+    ...galleryAbsurdArchetypes,
+    ...galleryUpendedArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
@@ -529,8 +533,16 @@ export const stairSeatOf = (id: ArchetypeId): number => ownArchetypes(archetypes
 export const archetypeWeights = (zone: ZoneId): RoomOdds =>
     Object.fromEntries(ownArchetypes(grownAs[zone] ?? zone).map((id) => [id, archetypes[id].weight]));
 
+/** The gallery's rooms that could not be art, since no gallery could have made them. */
+const impossibleGalleries = [
+    'picturesLeave',
+    'roomOnItsSide',
+    'politeColumns',
+    'undoneWall',
+] as const satisfies readonly ArchetypeId[];
+
 /** Rooms built to be strange, which come up only as the world frays. */
-const surrealRooms: ReadonlySet<string> = new Set(Object.keys(surrealArchetypes));
+const surrealRooms: ReadonlySet<string> = new Set([...Object.keys(surrealArchetypes), ...impossibleGalleries]);
 
 /**
  * The odds of each room for a chunk whose strangeness is `strangeness`, those built to be strange held
