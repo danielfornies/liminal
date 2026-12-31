@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, it is still going out
+
+This applies to dreams the sea has come into, including the one you may have woken in after it, and to flooded tunnels, sewers and caves.
+
+- The water used to stop at a doorway, and stand there. We never knew what to say about it. Now it goes over the step and into the next room, like water. It makes a noise.
+- If you shut the door, it waits.
+- There is something on the surface. It is dust, and whatever else was in the building. Where the water is going somewhere, it goes too.
+- What is floating goes round with it. You may meet the same shoe twice.
+- The walls are wet a little higher than the water is. When some of it is let out they stay wet for longer than you would think.
+- When all of it is let out there is a floor. We told you nobody had said what was on it. It is mostly carpet.
+- There is light on the walls that moves. It is only the lamps, off the water. There is nobody under it with a torch.
+- It has been going out for some time. Now and then it changes its mind. You will hear it behind you, and the lamps will not like it. It has never come higher than your chin, and that is if you crouch.
+
 ## 31 December 2026, on all fours
 
 This applies to every dream, including the one you are in.

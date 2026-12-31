@@ -187,9 +187,10 @@ export const seaOnSurface = (
                     .mul(isOver(over)),
             );
             slope.assign(runs.sub(0.5).mul(fresh).mul(upright).mul(0.8));
+            // It lies there already under the last film of water, which uncovers it.
             puddled.assign(
                 isLevel
-                    .mul(isOver(over))
+                    .mul(smoothstep(-0.03, -0.006, over))
                     .mul(smoothstep(0.5, 0.43, uneven))
                     .mul(soaked),
             );
