@@ -771,6 +771,8 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     stepRiser: '796d52',
     vineLeaf: '527025',
     vineShade: '2d4719',
+    naveStone: 'beaf8f',
+    pineRoof: '52602a',
     bracts: '9f3a83',
     conventLime: 'dbccb2',
     conventWaxed: '3a241c',

@@ -55,6 +55,7 @@ import { cemeteryArchetypes } from './cemetery';
 import { chairWhirlArchetypes } from './chairWhirl';
 import { chessHallArchetypes } from './chessHall';
 import { clawPitArchetypes } from './clawPit';
+import { cliffArrivalArchetypes } from './cliffArrivals';
 import { cliffTerraceArchetypes } from './cliffTerraces';
 import { cloudLighthouseArchetypes } from './cloudLighthouse';
 import { clubArchetypes } from './club';
@@ -490,6 +491,7 @@ export const archetypes = dressed({
     ...metroRoomArchetypes,
     ...liftArchetypes,
     ...cliffTerraceArchetypes,
+    ...cliffArrivalArchetypes,
     ...conventCourtArchetypes,
     ...conventRoomArchetypes,
     ...cliffColonnadeArchetypes,

@@ -6,6 +6,7 @@ import { type Bays, bayNear, seawardWidthAt, spurBy, standoffAt } from './coastB
 import { alongShore, backshoreOf, coastConfig, type LandsEnd, outWhereDeep, type Spur, waterlineOf } from './coastLand';
 import { waveEbb, waveSpan } from './greatWave';
 import { bandHalfWidthAt, bandHeading, bandRoomToward, type JourneyPlan, laysTideSpurs, placeOf } from './journey';
+import type { LandForm } from './landForm';
 import { worldConfig } from './worldConfig';
 
 /** Where the sea lies in a world: how far out any point is, and which chunks are its own. */
@@ -171,3 +172,11 @@ export const previewSeafront = (): Coast => ({
     isSea: ({ z }) => z > 0,
     inlandOf: () => undefined,
 });
+
+/** The way out to the open sea from anywhere on the land of a world, a unit vector; to the south where no walk has one. */
+export const wayToSea = (seed: number, landForm: LandForm | undefined): Vec2 => {
+    if (!landForm) return [0, 1];
+
+    const [x, z] = bandHeading(seed);
+    return [-z * landForm.bays.side, x * landForm.bays.side];
+};

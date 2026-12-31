@@ -5,6 +5,7 @@ import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
+import { type Arrival, arrivalIn } from './arrivals';
 import { type Bays, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
@@ -156,6 +157,8 @@ type JourneyShape = {
      * higher ones, or from `gardens` over those.
      */
     unveils?: 'views' | 'shores' | 'paths' | 'stairs' | 'gardens';
+    /** What the ground behind the convent's cliff is, one stretch of it after another (`arrivals.ts`); its open terraces without. */
+    arrivals?: readonly Arrival[];
     /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
     oneSea?: true;
     /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
@@ -1285,6 +1288,49 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-third, those cliffs come out to through a wood, a town or the nave of a cathedral, and never over open ground. */
+    44: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1494,7 +1540,7 @@ const hangsGardens = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 43;
+export const latestJourney: JourneyEdition = 44;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -2099,6 +2145,17 @@ export const isConventGround = (seed: number, point: { x: number; z: number }): 
 
     const shore = seawardWidthAt(bays, along, bandHalfWidthAt(seed, along));
     return across * bays.side > shore - conventGround.inland;
+};
+
+/** What lies between the walk and the convent's cliff by a chunk; undefined away from such a cliff, and in walks that lay open terraces there. */
+export const arrivalAt = (seed: number, { x, z }: ChunkCoordinates): Arrival | undefined => {
+    const { bays } = journeyPlan(seed);
+    const { arrivals }: JourneyShape = journeyEditions[journeyEditionOf(seed)];
+    if (!bays || !arrivals) return undefined;
+
+    const along = alongAt(seed, { x: x + 0.5, z: z + 0.5 });
+    const bay = bays.bays.findIndex(({ from, to }) => along > from - seaside.within && along < to + seaside.within);
+    return bays.kinds[bay] === 'hanging' ? arrivalIn(seed, arrivals, bays.bays[bay], along) : undefined;
 };
 
 /** The first room of the band on the way from a chunk straight to a point of the band's line, in chunks, if there is one. */

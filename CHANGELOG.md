@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, the long way to the window
+
+This applies to dreams you begin from now on.
+
+- You can no longer see the sea before you get to it. Several of you had.
+- There may be a wood in front of it now. It is noon outside the wood. Inside, it comes down in a few places, and you may go and stand in one.
+- Or there is a town. The lanes are as wide as two people who know each other. All the doors are shut, and somebody's washing is still wet.
+- Some of the houses have been built over the lane. You may go under. You will hear nobody move about up there.
+- Or there is a cathedral. It has no roof, and nobody has been told. The pillars go on for as long as you do.
+- At the end of it is a window. The glass is out. What is in it was there before the cathedral, and is what it was for.
+- The trees in the side aisles were not planted. They have been very quiet about it.
+
 ## 31 December 2026, travelling light
 
 This applies to every dream, including the one you are in. It matters most on a phone or a tablet.

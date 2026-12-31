@@ -13,7 +13,7 @@ import { addClayPot, addDishLamp } from './conventProps';
 const walls: MaterialKey = 'conventWhite';
 
 /** An outline in the plane of a front, `[across, up]`, filled from `back` to `front` before the front. */
-const fillOutline = (
+export const fillOutline = (
     { mesh }: ChunkContext,
     material: MaterialKey,
     outline: readonly Vec2[],
@@ -30,10 +30,14 @@ const fillOutline = (
     );
 
 /** An arched door or window of a front, `middle` and `wide` along it, from `bottom` to where its arch springs. */
-type Opening = { middle: number; wide: number; bottom: number; springing: number; filling: MaterialKey };
+export type Opening = { middle: number; wide: number; bottom: number; springing: number; filling: MaterialKey };
 
 /** An opening in a wall whose face is at `z`: a deep surround of plaster, whatever fills it at the back of that, and a sill. */
-const addOpening = (context: ChunkContext, z: number, { middle, wide, bottom, springing, filling }: Opening): void => {
+export const addOpening = (
+    context: ChunkContext,
+    z: number,
+    { middle, wide, bottom, springing, filling }: Opening,
+): void => {
     const { mesh } = context;
     const span = (by: number): Vec2 => [middle - wide / 2 - by, middle + wide / 2 + by];
     fillOutline(context, filling, archOpening('round', span(0.02), [bottom, springing], 14), [z, z + 0.012]);
@@ -60,7 +64,7 @@ const addOpening = (context: ChunkContext, z: number, { middle, wide, bottom, sp
 };
 
 /** A pair of louvred shutters folded back against the wall either side of a window. */
-const addShutters = ({ mesh }: ChunkContext, z: number, { middle, wide, bottom, springing }: Opening): void => {
+export const addShutters = ({ mesh }: ChunkContext, z: number, { middle, wide, bottom, springing }: Opening): void => {
     const top = springing + wide * 0.32;
     for (const side of [-1, 1]) {
         const at = middle + side * (wide / 2 + 0.34);
@@ -71,7 +75,7 @@ const addShutters = ({ mesh }: ChunkContext, z: number, { middle, wide, bottom, 
 };
 
 /** A long balcony over the drop, `half` its length either way, its floor `floor` up, on two brackets. */
-const addBalcony = ({ mesh }: ChunkContext, half: number, floor: number): void => {
+export const addBalcony = ({ mesh }: ChunkContext, half: number, floor: number): void => {
     mesh.roundedBox('conventStone', [-half, floor - 0.15, 0], [half, floor, 1], 0.03);
     for (const x of [-half + 0.4, half - 0.4])
         mesh.extrudeSide(

@@ -32,6 +32,7 @@ the save, physics, doors and unease.
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `clifftops.ts` | What stands at the top of a cliff over the sea on each shore: its rock, its railing, and the wall or bank before it |
 | `windingWay.ts` | The ways down a high cliff over the sea, a path or a stair cut in the rock, as the shape of the ground itself |
+| `arrivals.ts` | What lies between the walk and the convent's cliff: a wood, a town, the nave of a cathedral |
 | `cliffs.ts`, `convent.ts` | The convent on the cliff: which edges of its terraces are a railing and which living rock, and what is kept in its house |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
@@ -511,6 +512,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     from the last of them. **The convent stands there and nowhere else**: in the drift the ground behind such a cliff is its own,
     whatever the walk holds there (`isConventGround`), and away from one its terraces are never dealt (`seasideThemes`). A preview
     of any of its rooms lies at the top of the cliff too, so nobody ever sees it without the sea.
+  - **From edition 44 on nobody comes to it over open ground** (`arrivals.ts`): the ground behind it, up to the walk along the brink,
+    is one shut-in place after another along the cliff, each about 5 chunks long (`arrivalIn`), in the order of the edition's
+    `arrivals`. The rooms of the walk there are that place's own (`arrivalRooms`), all open to one another, and a room of the
+    sea keeps which it is as its `variant`. A new one goes at the end of `arrivals`, since saves hold its number.
   - From the third on, the shore can be walked, and from edition 30 on (`encloses`) some of it shuts the walk in. The third
     is a **cove**: a short beach between two headlands with one way down, which is the way back up. The plan picks it where
     the walk meets the beach (`WorldLayout.wayDownTo`) and the save keeps it (`waysDown`).

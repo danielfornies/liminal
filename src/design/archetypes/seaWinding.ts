@@ -412,7 +412,7 @@ const growOnRock = (laying: Laying): void => {
 
         const wide = random.range(0.28, 0.6) * lerp(1, 2.3, thicket * random.next());
         const [x, y, z] = [found[0] + ox * wide * 0.3, found[1] + 0.1, found[2] + oz * wide * 0.3];
-        if (random.chance(0.12) && isKept && thicket < 0.4)
+        if (random.chance(0.12) && isKept && thicket < 0.4 && isWithin(context, [x, z], 0.1))
             addAgave(context, { position: [x, z], turns: 0, elevation: y - 0.12 }, wide);
         else
             addLeafMass(context, isKept ? random.weighted(scrubOnRock) : 'olive', [x, y, z], {
@@ -477,7 +477,8 @@ const layCliff = (context: ChunkContext): void => {
     guardWay(laying);
     if (style !== 'ice') cutLegs(laying);
     if (isKept) for (const stretch of laying.stretches) if (stretch.over === 'green') roofStretch(laying, stretch);
-    furnishTurns(laying);
+    // A house may reach over the border, but stops nobody past it.
+    context.acrossRooms({ isOwn: true, random: context.random }, () => furnishTurns(laying));
     drapeRock(laying);
     growOnRock(laying);
     strewBoulders(laying);

@@ -13,6 +13,7 @@ import {
 } from '../design/archetypes';
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { crossingAlong } from '../design/archetypes/recipes';
+import { type Arrival, arrivalRooms, arrivals, variantOfArrival } from '../design/arrivals';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { churchFinishFor, churchRooms } from '../design/churchWings';
 import { fittingMiddle, wayBetween, widthFor } from '../design/circulation';
@@ -89,6 +90,7 @@ import {
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
 import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
 import {
+    arrivalAt,
     bandHeading,
     comesToGround,
     endsInWonder,
@@ -3398,7 +3400,27 @@ export class WorldLayout {
         const ruled = random.weighted(odds) as ArchetypeId;
         const archetype = this.lockRoomOf(coordinates) ? 'seaHatch' : this.holdsSpur(coordinates) ? 'seaSpur' : ruled;
         const mood = this.overrides.mood ?? roomMood(archetype, this.bayMoodBy(coordinates));
-        return { zone: 'sea', archetype, variant: 0, elevation, finish, mood };
+        const variant = end === 'hanging' ? variantOfArrival(this.arrivalBy(coordinates)) : 0;
+        return { zone: 'sea', archetype, variant, elevation, finish, mood };
+    }
+
+    /** What lies between the walk and the convent's cliff by a chunk: in a preview, the room it shows, or each in turn. */
+    private arrivalBy(chunk: ChunkCoordinates): Arrival | undefined {
+        const { archetype, zone } = this.overrides;
+        if (!archetype && !zone) return this.journey && !this.plan ? arrivalAt(this.seed, chunk) : undefined;
+
+        const shown = arrivals.find((arrival) => arrivalRooms[arrival] === archetype);
+        const { length } = arrivals;
+        const turn = Math.floor(chunk.x / 4);
+        return shown ?? (archetype === 'hangingGardens' ? arrivals[((turn % length) + length) % length] : undefined);
+    }
+
+    /** The way out to the convent's cliff that a room of the walk is part of, by the plan alone. No dead end is, which has things of its own. */
+    private wayOutIn(chunk: ChunkCoordinates): Arrival | undefined {
+        if (this.overrides.zone || this.zoneOf(chunk) !== cliffZone) return undefined;
+
+        const place = this.journey && placeOf(this.journey, chunk);
+        return place?.deadEnd !== undefined || place?.terminus ? undefined : this.arrivalBy(chunk);
     }
 
     /** Whether any of a spur of rock stands in a chunk of the sea. */
@@ -4021,8 +4043,10 @@ export class WorldLayout {
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
         const suitedOdds = dreamt && !deadEnd ? this.bordersOdds(coordinates, zone, roomOdds) : roomOdds;
         const met = suitedOdds === roomOdds ? ruled : this.metRoom(coordinates, zone, suitedOdds, ruled, ruledWing);
+        const arrival = planned ? undefined : this.wayOutIn(coordinates);
         const archetype =
             front ||
+            (arrival && arrivalRooms[arrival]) ||
             (dreamt && this.firstRoom(coordinates, zone, elevation)) ||
             (dreamt
                 ? this.variedRoom(
@@ -4047,7 +4071,8 @@ export class WorldLayout {
         };
         if (front) return record;
 
-        const room = this.turnedRoom(coordinates, dreamt, this.fearReturned(coordinates, dreamt, record, roomOdds));
+        const feared = arrival ? record : this.fearReturned(coordinates, dreamt, record, roomOdds);
+        const room = this.turnedRoom(coordinates, dreamt, feared);
         return dreamt ? this.floodedRoom(coordinates, room) : room;
     }
 
@@ -5484,6 +5509,9 @@ export class WorldLayout {
      */
     private runEdge(chunks: [ChunkCoordinates, ChunkCoordinates], random: SeededRandom): EdgeShape | undefined {
         if (chunks.some((chunk) => this.isExit(chunk))) return undefined;
+        const [one, other] = chunks.map((chunk) => this.wayOutIn(chunk));
+        // A wood, a town or a nave that leads out to the cliff is one place, however many rooms of it there are.
+        if (one && one === other) return { kind: 'open' };
         if (this.overrides.archetype === 'lionHall') {
             const [from, to] = chunks;
             const isWithin = blockOnGrid(from, greatHallRooms).within.includes(edgeKey(from, sideToward(from, to)));

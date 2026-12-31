@@ -205,6 +205,7 @@ export const courseStoneTexture = ({
     color,
     meters,
     courses = 6,
+    mortar,
     size = 512,
 }: {
     seed: number;
@@ -212,6 +213,8 @@ export const courseStoneTexture = ({
     /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
     meters: Vec2;
     courses?: number;
+    /** The mortar of fine joints, where they are not wide and black with age. */
+    mortar?: Rgb;
     size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
@@ -225,11 +228,14 @@ export const courseStoneTexture = ({
             const shifted = (u + hashUnit(seed, course)) % 1;
             const block = Math.floor(shifted * blocks);
             const across = (shifted * blocks) % 1;
-            const joint = Math.min(local, 1 - local) < 0.04 || Math.min(across, 1 - across) < (0.03 / blocks) * 3;
+            const wide = mortar ? 0.4 : 1;
+            const joint =
+                Math.min(local, 1 - local) < 0.04 * wide || Math.min(across, 1 - across) < (0.03 / blocks) * 3 * wide;
             const tone = 0.82 + hashUnit(seed, course, block) * 0.2;
             const grit = noise.sample(u, v, 160);
-            writeRgb(texel.color, color, joint ? 0.45 : tone + grit * 0.08);
-            texel.relief = joint ? 0 : 0.6 + grit * 0.3;
+            if (joint && mortar) writeRgb(texel.color, mortar, 0.92 + grit * 0.1);
+            else writeRgb(texel.color, color, joint ? 0.45 : tone + grit * 0.08);
+            texel.relief = joint ? (mortar ? 0.3 : 0) : 0.6 + grit * 0.3;
             texel.roughness = joint ? 0.95 : 0.7;
             if (!joint) overlayPhoto(texel, stone, u, v, 0.6);
         })

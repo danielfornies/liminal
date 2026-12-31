@@ -2,8 +2,10 @@ import { type MaterialSpec, recipe } from '../materialSpec';
 import { keyBorderTexture, lemonTableTexture, sisalTexture, thrownPlasterTexture } from '../textures/conventTextures';
 import { crazyPavingTexture } from '../textures/estateTextures';
 import { bractSprayTexture, vineSprayTexture } from '../textures/gardenTextures';
+import { courseStoneTexture } from '../textures/grandTextures';
 import { cragRockTexture } from '../textures/rockTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
+import { leafClusterTexture } from '../textures/wildTextures';
 import { houseLeaf } from './gardenMaterials';
 import { hex, laidAt, plain, swatches, tiles } from './helpers';
 
@@ -49,6 +51,12 @@ const textures = {
     ),
     vineLeaf: recipe(() => vineSprayTexture({ seed: 13013, color: hex('#2a4a16'), tip: hex('#8db03e') })),
     vineShade: recipe(() => vineSprayTexture({ seed: 13014, color: hex('#1e3512'), tip: hex('#4a6e28') })),
+    naveStone: laidAt([4.2, 3.2], (meters) =>
+        courseStoneTexture({ seed: 13018, color: hex('#cdbd9a'), mortar: hex('#b5a684'), courses: 7, meters }),
+    ),
+    pineRoof: recipe(() =>
+        leafClusterTexture({ seed: 13017, color: hex('#26331a'), tip: hex('#7a8a3a'), size: 512, leaf: 'needles' }),
+    ),
     bracts: recipe(() => bractSprayTexture({ seed: 13015, color: hex('#8c1c70'), tip: hex('#e56ac0') })),
     conventLime: recipe(() => thrownPlasterTexture({ seed: 13009, color: hex('#e2d3b8') })),
     conventSisal: recipe(() => sisalTexture({ seed: 13010, color: hex('#94754c') })),
@@ -160,6 +168,16 @@ export const conventMaterials = {
         textures: textures.vineShade,
         translucency: { color: '#5a8228', wrap: 0.7 },
     },
+    /** The cathedral over the sea: pale stone gone golden, dark where the rain has run and green where nobody has been up. */
+    naveStone: {
+        kind: 'standard',
+        ...textures.naveStone,
+        patches: { cover: 0.32, meters: 2.6, amount: 0.42, color: '#6c6a4c' },
+        normalScale: 1,
+        footstep: 'concrete',
+    },
+    /** The needles of the wood behind the cliff, one roof of them that keeps the noon out. */
+    pineRoof: { ...houseLeaf, textures: textures.pineRoof, translucency: { color: '#8a9a30', wrap: 0.5 } },
     bracts: { ...houseLeaf, textures: textures.bracts, translucency: { color: '#ff58c0', wrap: 0.85 } },
     /** The vaults of the friars' corridors, thrown on by hand. */
     conventLime: { kind: 'standard', textures: textures.conventLime, repeatMeters: [1.5, 1.5], normalScale: 1.6 },
