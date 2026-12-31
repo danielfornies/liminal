@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { archetypes } from '../../design/archetypes';
+import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { parseSteps } from '../../design/dreamSteps';
 import type { Vec2 } from '../../types/geometry';
 import type { FloorRegion } from '../../types/world';
@@ -13,7 +13,10 @@ import { raisedOpenings, wallFrame } from '../elements/levels';
 const sharedArea = (a: FloorRegion, b: FloorRegion): number =>
     Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0));
 
-/** Every terrace room near the start of a dream of `zone` alone, built, in a few worlds. */
+/** The rooms built as terraces: their own, and the steep alleys wherever no lane is long enough for the climb. */
+const terraced: ReadonlySet<ArchetypeId> = new Set(['terraces', 'steepAlley', 'underTheBacks', 'washingWell']);
+
+/** Every room near the start of a dream of `zone` alone that climbs and may be terraces, built as them, in a few worlds. */
 const terraceRooms = (zone: string): ChunkContext[] =>
     // The first is the world where two flights were seen running into each other.
     [250119714, 3, 977].flatMap((seed) => {
@@ -21,12 +24,13 @@ const terraceRooms = (zone: string): ChunkContext[] =>
         return Array.from({ length: 13 * 13 }, (_, index) =>
             layout.commitInfo({ x: (index % 13) - 6, z: Math.floor(index / 13) - 6 }),
         )
-            .filter((info) => info.record.archetype === 'terraces')
+            .filter((info) => terraced.has(info.record.archetype))
             .map((info) => {
                 const context = new ChunkContext(info);
                 archetypes.terraces.build(context);
                 return context;
-            });
+            })
+            .filter((context) => raisedOpenings(context).length);
     });
 
 describe.each(['alley', 'street'])('terraces in a dream of the %s', (zone) => {
