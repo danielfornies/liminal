@@ -30,6 +30,8 @@ export const abyssConfig = {
     hurts: 75,
     /** How far out from the waterline its voice is first heard, and the seconds between two calls there and by the lip. */
     heard: { from: 38, every: [46, 21] },
+    /** How far off its voice is at the most, from 0 at the lip to 1, to someone it follows up the slope after the great wave (`washedUp.ts`). */
+    follows: 0.3,
     /**
      * A cold light far down, that comes and goes and shows what is in front of it: seconds from one to the next, how long
      * each lasts, and how soon the first follows on their coming to the lip.

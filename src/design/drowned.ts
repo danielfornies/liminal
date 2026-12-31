@@ -91,10 +91,13 @@ export const takesTheSea = ({ zone, archetype, finish }: Drownable): boolean => 
     return zone !== 'hotel' || starsOfFinish(finish) <= drownedConfig.bestStars;
 };
 
-/** How high the sea stands over the floors of a walk `past` chunks after its last shore, `left` of it lying between that and the end. */
-export const seaStandsAt = (past: number, left: number): number => {
+/**
+ * How high the sea stands over the floors of a walk `past` chunks after its last shore, `left` of it lying between that and the end,
+ * where it drains so many times as `slowly` as it does.
+ */
+export const seaStandsAt = (past: number, left: number, slowly = 1): number => {
     const { depths, reach } = drownedConfig;
-    const length = Math.min(reach[1], Math.max(reach[0], left / depths.length));
+    const length = Math.min(reach[1], Math.max(reach[0], left / depths.length)) * slowly;
     return depths[Math.min(depths.length - 1, Math.max(0, Math.floor(past / length)))];
 };
 

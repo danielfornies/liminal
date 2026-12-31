@@ -126,7 +126,7 @@ export type Seep = { side: Side; from: ZoneId; finish?: number; steps: number };
  * `mingles` marks a room its neighbours leak into through its doorways (`design/minglings.ts`); a room built
  * before they did, or pinned by a plan, has none and stays as it was. `highWater` is the line the sea has left on its walls
  * (`design/highWater.ts`), `flood` how deep dark water stands in it, in metres (`design/floods.ts`), and `drowned` how high the sea has come to stand
- * over its floor, in metres (`design/drowned.ts`). `hold` is how
+ * over its floor, in metres (`design/drowned.ts`); in one `steeped` nature has turned as well, for someone the great wave took. `hold` is how
  * firmly its mood has hold of it, from 0 to 1 (`design/moodHold.ts`); a room built before moods took hold has none, and
  * stays as it was. `ripens` marks a room nature turns by stages, each adding to the last (`design/overgrowth.ts`); one
  * built before it did, or laid by hand, has none and keeps what grew there. `shaped` marks a hall cut to the shape of its
@@ -154,6 +154,7 @@ export type ChunkRecord = {
     highWater?: HighWater;
     flood?: number;
     drowned?: number;
+    steeped?: true;
     hold?: number;
     ripens?: true;
     shaped?: true;

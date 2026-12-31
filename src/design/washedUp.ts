@@ -1,3 +1,5 @@
+import { clamp, smoothstep } from '../shared/math';
+import type { Mood } from '../types/moods';
 import type { ArchetypeId } from './archetypes';
 import type { ShoreStyle } from './shores';
 
@@ -31,7 +33,32 @@ export const washedUpConfig = {
     /** Seconds in the dark before their eyes open there, and how long they are hurt. */
     ashore: 2.2,
     hurts: 60,
+    /**
+     * The undertow of the wave as it drains off a menacing shore: how fast it draws down the slope at its hardest, in metres a
+     * second, less than anyone walks under water; the seconds from one pull to the next; and over what depth of water it comes
+     * into its own. The water is so many times as murky with what it tore up.
+     */
+    undertow: { pace: 0.42, every: 8.5, depth: [1.5, 5], murk: 1.4 },
+    /** The most of the way up a creepy shore the lamps stand along, in metres from where they lead from. */
+    lampsReach: 250,
+    /** How many times as slowly the sea drains from the rooms past the shore for someone it took. */
+    drains: 2,
+    /** How far nature has turned in those rooms for them, from 0 to 1 (`overgrowth.ts`). */
+    overgrowth: 0.3,
 } as const;
+
+/**
+ * What waits on the climb from where the wave left someone, by the mood of the shore: `lamps` lit one after another up the slope, as
+ * if somebody had gone before them, or the `undertow` of the wave dragging at them, in water dark with silt.
+ */
+export const climbOf = (mood: Mood): 'lamps' | 'undertow' => (mood === 'menacing' ? 'undertow' : 'lamps');
+
+/** How hard the undertow draws, `seconds` into the dream, under `depth` metres of water, in metres a second: it pulls, and lets go. */
+export const undertowAt = (seconds: number, depth: number): number => {
+    const { pace, every, depth: over } = washedUpConfig.undertow;
+    const swells = clamp(Math.sin((seconds / every) * Math.PI * 2) * 1.2, 0, 1) ** 1.5;
+    return pace * swells * smoothstep(over[0], over[1], depth);
+};
 
 /** What stands on the bed off each shore for someone to come round in. */
 export const ownRooms = {

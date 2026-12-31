@@ -115,7 +115,7 @@ const seaDeep: Archetype = {
     relief: 1,
     offshore: { deep: [192, 262] },
     build: (context) => {
-        if (!layLampsDown(context)) layGreatThing(context, 0.35);
+        if (!layLampsOut(context) && !layLampsDown(context)) layGreatThing(context, 0.35);
         layDeepBed(context);
     },
 };

@@ -182,7 +182,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
-import { ownRooms, type WashedUp, washedUpConfig } from '../design/washedUp';
+import { climbOf, ownRooms, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { waveFallConfig } from '../design/waveFall';
 import { windingOdds } from '../design/winding';
@@ -460,7 +460,16 @@ const wayOutConfig = {
 } as const;
 
 /** The rooms of the sea with nothing of their own standing in the way of a row of lamps. */
-const plainSea: readonly ArchetypeId[] = ['seaBeach', 'seaShallows', 'seaBed', 'seaDim', 'seaSlope'];
+const plainSea: readonly ArchetypeId[] = [
+    'seaBeach',
+    'seaShallows',
+    'seaBed',
+    'seaDim',
+    'seaSlope',
+    'seaDeep',
+    'seaLip',
+    'seaAbyss',
+];
 
 /** The chunks round the room a lock lets out into that are to be mostly under a roof. */
 const lockRoofOffsets = offsetsWithin(0, lockConfig.roofedWithin);
@@ -1155,7 +1164,7 @@ export class WorldLayout {
     /** The row of lamps to the way out of a cove, where it goes through a chunk of its sea or close beside it. */
     private lampsIn(chunk: ChunkCoordinates): LampRow | undefined {
         const bay = this.coveBy(chunk);
-        const way = bay === undefined ? undefined : this.save.waysOut?.[bay];
+        const way = bay === undefined ? this.save.lampsHome : this.save.waysOut?.[bay];
         if (!way || !this.isSea(chunk)) return undefined;
 
         const { chunkSize } = worldConfig;
@@ -2214,7 +2223,9 @@ export class WorldLayout {
         const archetype: Archetype = archetypes[record.archetype];
         // What the sea has been through everywhere has had longest to turn.
         const overgrowth =
-            this.overrides.overgrowth ?? (this.save.sunken && record.drowned ? sunkenConfig.overgrowth : undefined);
+            this.overrides.overgrowth ??
+            (this.save.sunken && record.drowned ? sunkenConfig.overgrowth : undefined) ??
+            (record.steeped ? washedUpConfig.overgrowth : undefined);
         return {
             coordinates,
             record,
@@ -2914,6 +2925,7 @@ export class WorldLayout {
         const { outward } = beach;
         if (place === 'lip') {
             const position = this.bedStraightOut(beach, seaProfiles[this.seaProfile].lip - washedUpConfig.shortOfLip);
+            if (position) this.lightTheWay(position, outward);
             return position && { position, outward };
         }
         const room =
@@ -2928,7 +2940,55 @@ export class WorldLayout {
         this.settleBayMood(chunk);
         this.save.chunks[key] = { ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)), archetype: room };
         this.dirty = true;
+        this.lightTheWay(middleOf(chunk), outward);
         return { position: middleOf(chunk), outward, room };
+    }
+
+    /**
+     * The room of the walk in the middle of its last bay, as someone comes to it whom a creepy wave has followed there, to look at what comes
+     * of it; none where the world has no bays.
+     */
+    comeToLastShore(): ChunkCoordinates | undefined {
+        const { journey, save } = this;
+        const bays = journey?.bays?.bays ?? [];
+        const last = bays.at(-1);
+        if (!journey || !last) return undefined;
+
+        const middle = (last.from + last.to) / 2;
+        const rooms = [...journey.places].filter(([, { deadEnd }]) => deadEnd === undefined);
+        const [key] = rooms.reduce((a, b) => (Math.abs(b[1].along - middle) < Math.abs(a[1].along - middle) ? b : a));
+        save.wave = 1;
+        save.bayMoods = { ...save.bayMoods, [bays.length - 1]: this.overrides.mood ?? 'creepy' };
+        return chunkOfKey(key);
+    }
+
+    /** What waits on the climb up the bay a chunk lies in, for someone the great wave left there. */
+    climbBy(chunk: ChunkCoordinates): ReturnType<typeof climbOf> {
+        return climbOf(this.bayMoodBy(chunk));
+    }
+
+    /** Has lamps stand up the slope from where the wave left someone, as far as nothing is built yet, where the shore has them lead home. */
+    private lightTheWay(from: Vec2, outward: Vec2): void {
+        const { chunkSize } = worldConfig;
+        const bed = chunkAt(...from, chunkSize);
+        if (this.save.lampsHome || this.climbBy(bed) !== 'lamps') return;
+
+        const { clear } = lampsOutConfig;
+        let shore = bed;
+        for (let along = 0; along < washedUpConfig.lampsReach; along += clear) {
+            const [x, z]: Vec2 = [from[0] - outward[0] * along, from[1] - outward[1] * along];
+            const round = [-chunkSize / 2, 0, chunkSize / 2].flatMap((dx) =>
+                [-chunkSize / 2, 0, chunkSize / 2].map((dz) => chunkAt(x + dx, z + dz, chunkSize)),
+            );
+            const passes = round.filter((chunk) => chunkKey(chunk) !== chunkKey(bed));
+            if (passes.some((chunk) => this.isBuilt(chunk) || !this.isSea(chunk))) break;
+
+            shore = chunkAt(x, z, chunkSize);
+        }
+        if (chunkKey(shore) === chunkKey(bed)) return;
+
+        this.save.lampsHome = { shore, bed };
+        this.dirty = true;
     }
 
     /** The point of the bed `out` metres from the waterline, straight out from a beach; none where the sea does not reach so far. */
@@ -3329,7 +3389,7 @@ export class WorldLayout {
         if (record.archetype === dipConfig.room && metroDips(this.seed, chunk)) return record;
 
         const { flood, highWater, ...dry } = record;
-        return { ...dry, drowned };
+        return { ...dry, drowned, ...(this.save.waveTook ? { steeped: true as const } : {}) };
     }
 
     /** Whether the walk is past the last shore from `along` on, as good as, and the great wave comes in there. */
@@ -3353,7 +3413,8 @@ export class WorldLayout {
         const mood = save.bayMoods?.[last];
         if (!mood || along <= bays[last].to || !sawTheWave(save.wave) || !comesIn(mood)) return undefined;
 
-        return seaStandsAt(along - bays[last].to, journey.length - bays[last].to);
+        const slowly = save.waveTook ? washedUpConfig.drains : 1;
+        return seaStandsAt(along - bays[last].to, journey.length - bays[last].to, slowly);
     }
 
     /** Where a spur of rock cuts off the shore a chunk lies by. */

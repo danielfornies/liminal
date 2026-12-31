@@ -5,7 +5,8 @@ import { ownRooms, washedUpConfig } from '../../design/washedUp';
 import { worldConfig } from '../../design/worldConfig';
 import { distanceBetween } from '../../shared/geometry';
 import type { Vec3 } from '../../types/geometry';
-import { chunkAt, neighborOf, sideFacing } from '../chunkKeys';
+import { sides } from '../../types/world';
+import { chunkAt, edgeKey, neighborOf, sideFacing } from '../chunkKeys';
 import { bedToComeRoundOn, bedToWakeIn, roomsAhead } from '../placesToWake';
 import { emptySave, parseSave } from '../worldSave';
 import { builtDream } from './builtDream';
@@ -75,6 +76,35 @@ test('it leaves someone among the people of stone, or in what the shore has, and
             expect(layout.leftOnBed(from, place)?.position).toEqual(position);
             expect(neighborOf(chunk, upwards)).toBeDefined();
         }
+});
+
+test('off a creepy shore lamps lead up from there, through nothing already built, and off a menacing one none do', () => {
+    for (const { layout, from } of ashore) {
+        const { save } = layout;
+        const bays = layout.journey?.bays?.bays ?? [];
+        const kept = JSON.parse(JSON.stringify(save));
+        for (const mood of ['creepy', 'menacing'] as const) {
+            Object.assign(save, JSON.parse(JSON.stringify(kept)), { lampsHome: undefined });
+            save.bayMoods = { ...save.bayMoods, [bays.length - 1]: mood };
+            const before = new Set(Object.keys(save.edges));
+            const left = layout.leftOnBed(from, 'lip');
+            if (!left) continue;
+
+            const { lampsHome } = save;
+            if (mood === 'menacing') {
+                expect(lampsHome).toBeUndefined();
+                continue;
+            }
+            expect(lampsHome).toBeDefined();
+            if (!lampsHome) continue;
+
+            const middle = ({ x, z }: { x: number; z: number }) => [(x + 0.5) * 16, (z + 0.5) * 16] as const;
+            expect(distanceBetween([...middle(lampsHome.shore)], [...middle(lampsHome.bed)])).toBeGreaterThan(40);
+            const lit = { ...layout.plannedInfo(lampsHome.shore) };
+            expect(lit.lampsOut).toBeDefined();
+            expect(sides.every((side) => before.has(edgeKey(lampsHome.shore, side)))).toBe(false);
+        }
+    }
 });
 
 test('whoever it throws inland lands past where they stood, and well short of the end', () => {

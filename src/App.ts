@@ -61,7 +61,7 @@ import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
-import { looksOut, type WashedUp, washedUpAt, washedUpConfig } from './design/washedUp';
+import { looksOut, undertowAt, type WashedUp, washedUpAt, washedUpConfig } from './design/washedUp';
 import { waveFallConfig } from './design/waveFall';
 import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -696,11 +696,13 @@ export class App {
             options.seed,
             options.home
                 ? homeSave(options.home)
-                : this.previewing
-                  ? emptySave()
-                  : options.playthrough
-                    ? (parseExport(globalThis.walkedSoFar ?? '') ?? newSave(options.dream))
-                    : loadSave(options.seed, options.dream),
+                : options.washed && !options.overrides?.zone
+                  ? newSave(options.dream)
+                  : this.previewing
+                    ? emptySave()
+                    : options.playthrough
+                      ? (parseExport(globalThis.walkedSoFar ?? '') ?? newSave(options.dream))
+                      : loadSave(options.seed, options.dream),
             options.overrides,
         );
         this.layout.save.doors ??= {};
@@ -1313,6 +1315,7 @@ export class App {
             lip: ocean.lip,
             under: player.waterDepth - physics.brink,
             pushes: player.pushesAtLip,
+            follows: this.isDragged,
         });
         player.drawnOut = abyss.hasLetGo ? ocean.outward : undefined;
         ocean.abyss = abyss.now;
@@ -1335,6 +1338,7 @@ export class App {
             },
             take: (met) => {
                 save.waveOver = true;
+                save.waveTook = true;
                 this.washUp(washedUpAt(met, save.waveAnswer === 'fled'));
             },
             pass: (seconds) => {
@@ -1389,6 +1393,27 @@ export class App {
             pulse,
             isGentle: this.wantsStillness.matches,
         };
+    }
+
+    /** Whether the player climbs out of the sea off a menacing shore, after the great wave left them on its bed. */
+    private get isDragged(): boolean {
+        if (!this.layout.save.washedUp || this.ocean.out === undefined) return false;
+
+        const { x, z } = this.player.position;
+        return this.layout.climbBy(chunkAt(x, z, worldConfig.chunkSize)) === 'undertow';
+    }
+
+    /** Has the undertow draw at whoever climbs out of the sea there, in water dark with what the wave tore up. */
+    private dragBack(): void {
+        const { ocean, physics, player } = this;
+        const { isDragged } = this;
+        ocean.clouded = isDragged ? washedUpConfig.undertow.murk : 1;
+        if (!isDragged) {
+            physics.undertow = undefined;
+            return;
+        }
+        const pace = undertowAt(this.seconds, player.waterDepth);
+        physics.undertow = [ocean.outward[0] * pace, ocean.outward[1] * pace];
     }
 
     /** How far inland of the waterline the player stands, in metres. */
@@ -1843,11 +1868,12 @@ export class App {
         this.stirAtDoor(deltaSeconds);
     }
 
-    /** Whether this world previews one zone, archetype, mood or overgrowth everywhere, or has every door knock: such a world is never saved. */
+    /** Whether this world previews one zone, archetype, mood or overgrowth everywhere, where the great wave leaves someone, or has every door knock: such a world is never saved. */
     private get previewing(): boolean {
-        const { overrides, home, statue, drained } = this.options;
+        const { overrides, home, statue, drained, washed } = this.options;
         return !!(
             home ||
+            washed ||
             drained !== undefined ||
             statue?.where === 'door' ||
             overrides?.zone ||
@@ -1930,6 +1956,7 @@ export class App {
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
         this.physics.tide = this.ocean.low;
         this.physics.brink = this.ocean.brink - this.ocean.tide.low;
+        this.dragBack();
         if (this.ocean.isOverhead) {
             // Nothing past the built chunks can be made out through the water.
             this.camera.layers.disable(weatherLayer);
@@ -2111,12 +2138,16 @@ export class App {
         });
     }
 
-    /** Puts the player on a beach, for the wave to leave them at `place` from there: off a shore of a preview of the sea, that shore's own. */
+    /**
+     * Puts the player on a beach, for the wave to leave them at `place` from there: the last of a whole dream, or off a shore
+     * of a preview of the sea, for that shore's own.
+     */
     private startWashedUp(place: WashedUp | ShoreStyle): void {
+        const { layout } = this;
         const isShore = isShoreStyle(place);
-        const beach = this.layout.beachNear({ x: isShore ? previewedShoreAt(place) : 0, z: 0 });
+        const beach = layout.beachNear(layout.comeToLastShore() ?? { x: isShore ? previewedShoreAt(place) : 0, z: 0 });
         if (beach) this.player.teleport([beach.position[0], 0, beach.position[1]], 0);
-        this.layout.save.waveOver = true;
+        Object.assign(layout.save, { waveOver: true, waveTook: true });
         this.washUp(isShore ? 'shore' : place);
     }
 

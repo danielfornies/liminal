@@ -1,7 +1,10 @@
+import { wadingPace } from '../../player/wading';
+import { moods } from '../../types/moods';
 import { archetypes } from '../archetypes';
 import type { Archetype } from '../archetypes/archetype';
+import { comesIn } from '../drowned';
 import { shoreStyles } from '../shores';
-import { type MetTheWave, ownRooms, washedUpAt } from '../washedUp';
+import { climbOf, type MetTheWave, ownRooms, undertowAt, washedUpAt, washedUpConfig } from '../washedUp';
 
 const met = (how: Partial<MetTheWave> = {}): MetTheWave => ({ watched: 0.3, from: 2, to: 2, ...how });
 
@@ -28,4 +31,18 @@ test('every shore has a room of its own on its bed, one that may lie off it', ()
         expect(offshore?.deep?.[0]).toBeGreaterThan(10);
         expect(shores).toContain(shore);
     }
+});
+
+test('the two moods the wave comes in with have each their own climb', () => {
+    expect(moods.filter(comesIn).map(climbOf)).toEqual(['lamps', 'undertow']);
+});
+
+test('the undertow pulls and lets go, never so hard that nobody could climb against it, and not at the shore', () => {
+    const { every } = washedUpConfig.undertow;
+    const pulls = Array.from({ length: 200 }, (_, index) => undertowAt((index / 200) * every, 30));
+    expect(Math.min(...pulls)).toBe(0);
+    // Someone walks at 1.45 m/s, times what the water leaves of it.
+    expect(Math.max(...pulls)).toBeLessThan(1.45 * wadingPace(30, false) * 0.6);
+    expect(pulls.filter((pull) => pull === 0).length).toBeGreaterThan(80);
+    for (let at = 0; at < every; at += 0.5) expect(undertowAt(at, 1)).toBe(0);
 });

@@ -118,6 +118,10 @@ export type WorldSave = {
     waveOver?: true;
     /** Where on the bed of the sea it left them, facing `yaw`, until they have climbed ashore: whatever takes them down there brings them back to it. */
     washedUp?: { position: Vec3; yaw: number };
+    /** Set where it took them, rather than going over them out of its reach: it stands deeper in the rooms past the shore (`design/washedUp.ts`). */
+    waveTook?: true;
+    /** The lamps that lead up the slope from where it left them, from the chunk nearest the `shore` to that of the `bed`. */
+    lampsHome?: WayOut;
     /** Set in a dream begun after the wave broke over the last, in saves that were: the sea stands in all of it (`design/sunkenDream.ts`). */
     sunken?: true;
     /** How far the sea standing in its rooms has been let out by the doors answered, in metres (`design/draining.ts`). */
@@ -291,6 +295,7 @@ const knownRecord = ({
     highWater,
     flood,
     drowned,
+    steeped,
     hold,
     ripens,
     shaped,
@@ -311,6 +316,7 @@ const knownRecord = ({
     ...(highWaters.some((known) => known === highWater) ? { highWater } : {}),
     ...(typeof flood === 'number' && flood > 0 && flood <= floodConfig.depth[1] ? { flood } : {}),
     ...(typeof drowned === 'number' && drowned > 0 && drowned <= drownedMost ? { drowned } : {}),
+    ...(steeped === true ? { steeped } : {}),
     ...(typeof hold === 'number' && hold > 0 && hold <= 1 ? { hold } : {}),
     ...(ripens === true ? { ripens } : {}),
     ...(shaped === true ? { shaped } : {}),
@@ -533,9 +539,10 @@ const parseOnce = (value: Record<string, unknown>): WorldSave['once'] =>
 const isLockRoom = (value: unknown): value is LockRoom =>
     isRecord(value) && parseCoordinates(value.room) !== undefined && sides.some((side) => side === value.opens);
 
-const isWayOutOrNone = (value: unknown): value is WayOut | null =>
-    value === null ||
-    (isRecord(value) && parseCoordinates(value.shore) !== undefined && parseCoordinates(value.bed) !== undefined);
+const isWayOut = (value: unknown): value is WayOut =>
+    isRecord(value) && parseCoordinates(value.shore) !== undefined && parseCoordinates(value.bed) !== undefined;
+
+const isWayOutOrNone = (value: unknown): value is WayOut | null => value === null || isWayOut(value);
 
 const isPlace = (value: unknown, axes: number): boolean =>
     Array.isArray(value) && value.length === axes && value.every((at) => Number.isFinite(at));
@@ -650,6 +657,8 @@ const readSave = (value: unknown): WorldSave => {
         wave: finiteOrUndefined(value.wave),
         ...(value.waveOver === true ? { waveOver: true as const } : {}),
         ...(parsePlayer(value.washedUp) ? { washedUp: parsePlayer(value.washedUp) } : {}),
+        ...(value.waveTook === true ? { waveTook: true as const } : {}),
+        ...(isWayOut(value.lampsHome) ? { lampsHome: value.lampsHome } : {}),
         ...(value.sunken === true ? { sunken: true as const } : {}),
         ...(isLevel(value.drained) && value.drained > 0 ? { drained: value.drained } : {}),
         playSeconds: finiteOrUndefined(value.playSeconds),
