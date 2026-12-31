@@ -42,7 +42,7 @@ Each leaks into the next, and none has anybody in it.
 | **Baths** | Thermal halls and saunas, pools at night, a white-tiled dream of pools |
 | **Work** | Offices, service corridors, a car park, a school after the last bell from the infants' classrooms to the lecture theatres and a quad under the sky |
 | **Grand houses** | A grand hotel, a mirror palace, amber halls of stone and still water, courtyards with all the windows of a great building looking down on them |
-| **Art** | A gallery of white rooms, old masters hung to the ceiling, halls of statues, and contemporary work too big for any door |
+| **Art** | A gallery of white rooms, old masters hung to the ceiling, halls of statues, contemporary work too big for any door, and a wing where nobody stopped anybody: a room on its side, a queue of empty shoes, a wall with a zip |
 | **The city at night** | Streets and the old flats between them, back alleys, rain-soaked megablocks under neon, an arcade, a nightclub that never closes |
 | **Under the city** | Sewers, and a metro of iron tunnels and stations nobody waits in |
 | **Concrete and machines** | Concrete halls, an endless megastructure, mazes of racks, tape and screens still computing for nobody, works where presses, engines and robots were never told to stop, and the yards of chimneys, flares and ruined reactors that burn outside them |

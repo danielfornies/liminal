@@ -1020,7 +1020,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a campus quad.
 
 - **Art gallery** (`gallery.ts`, `galleryModern.ts`, `galleryHalls.ts`, `galleryVaults.ts`, `galleryExtra.ts`,
-  `galleryTurbine.ts`, `galleryIndustrial.ts`, `galleryCourts.ts`, family `art`, with the palace, the amber halls
+  `galleryTurbine.ts`, `galleryIndustrial.ts`, `galleryCourts.ts`, `galleryAbsurd.ts`, `galleryUpended.ts`, family
+  `art`, with the palace, the amber halls
   and the concrete halls): white rooms, vaulted picture halls and halls built too big for any door, in the manner
   of the great old museums and of a modern one in an old power station. Paintings come from the old, surreal and
   abstract subjects in `design/artworks.ts`. Its props are in `props/galleryProps.ts`, its helpers in
@@ -1067,6 +1068,26 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       passage, or one huge form;
     - a quiet room; a black box with a film; an enfilade of cabinets (`cabinetEnfilade`); a print room of one
       subject.
+  - **Where nobody stopped anybody**, a wing of its own (`design/quarters.ts`). Each room is one absurd idea carried out with
+    all the care a museum has: ropes, benches, labels, good light. **It never winks**: nothing in it is there to say that it is
+    a joke, and nothing beside the idea is odd. None is after a work that exists, and a new one must not be either.
+    - The ideas (`galleryAbsurd.ts`): the monument to a pea, steps, winding columns and a gilt canopy over one pea on a
+      cushion; the queue, ropes laid back and forth with empty shoes standing in line for a door that comes up to the knee; the
+      sea, leaking, a storm that comes in over the foot of its frame on to the boards, buckets under it; the room of
+      useless things, twelve plinths with household things that cannot be used (`props/uselessThings.ts`, a new one is an
+      entry in `drawings`); the piano that went on, its keyboard climbing out of its end in a spiral and through the roof; the
+      room that listens, plaster ears on every wall round one chair; and the pictures leave, a file of framed pictures walking
+      out on bare legs past the patches where they hung.
+    - The building as the work (`galleryUpended.ts`): the room on its side, drawn as it stood and tipped over whole by
+      `asItStood`; the room, to scale, a model of itself with the same ways in, and in it the model, a pencil lying across a
+      corner of the walls of all of them (`drawModel`); columns that stand aside from a way winding between them; the
+      upholstered room, padded and buttoned to the ceiling, its only cushions of marble; and the wall that came undone, with a
+      zip, a day inside it and the night round the back.
+    - Four of them no gallery could have made (`impossibleGalleries` in `index.ts`): the leaving pictures, the room on its side,
+      the columns and the undone wall. They come up only where the world has grown strange, as the surreal rooms do, and at the
+      end of a dead end. The rest may be met anywhere.
+    - They do their walls out with `context.wallIn`, not `dressWalls`, so that no seam shows beside a tall opening, and are built
+      `undisturbed` (`galleryKit.ts`): nothing is dressed, left lying or painted on the walls beside the one idea.
   - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
     and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own
@@ -1078,6 +1099,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     `hangAltarpiece` hangs a gold-ground cluster.
     Every classic subject and the figurative surreal ones are repainted stroke by stroke after they are composed
     (`paintingFinish.ts`: oil or light); the abstracts stay crisp. Figures, faces and horses are in `paintingFigures.ts`.
+    The jokes (`absurdPaintings.ts`, `absurdSubjects`): an egg going down into the sea, chairs out at grass, a storm in a
+    teacup, a sitter with a long neck. Only the absurd rooms hang them. They are in no other list, since a longer list would
+    change the pictures in rooms already visited.
   - **Pieces** (`props/artPieceProps.ts`, picked in `archetypes/galleryPieces.ts`): `addHugePiece` raises mirrored
     blobs, curved steel to walk between, stacks of boxes, standing stones, a totem, a hanging spiral, a thin
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
