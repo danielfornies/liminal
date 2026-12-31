@@ -29,14 +29,21 @@ export const fillOutline = (
         ),
     );
 
-/** An arched door or window of a front, `middle` and `wide` along it, from `bottom` to where its arch springs. */
-export type Opening = { middle: number; wide: number; bottom: number; springing: number; filling: MaterialKey };
+/** An arched door or window of a front, `middle` and `wide` along it, from `bottom` to where its arch springs, in the convent's stone or its own `trim`. */
+export type Opening = {
+    middle: number;
+    wide: number;
+    bottom: number;
+    springing: number;
+    filling: MaterialKey;
+    trim?: MaterialKey;
+};
 
 /** An opening in a wall whose face is at `z`: a deep surround of plaster, whatever fills it at the back of that, and a sill. */
 export const addOpening = (
     context: ChunkContext,
     z: number,
-    { middle, wide, bottom, springing, filling }: Opening,
+    { middle, wide, bottom, springing, filling, trim = 'conventStone' }: Opening,
 ): void => {
     const { mesh } = context;
     const span = (by: number): Vec2 => [middle - wide / 2 - by, middle + wide / 2 + by];
@@ -44,7 +51,7 @@ export const addOpening = (
     const [inner, outer] = [archHead('round', span(0), springing, 14), archHead('round', span(0.13), springing, 14)];
     fillOutline(
         context,
-        'conventStone',
+        trim,
         [
             [inner[0][0], bottom],
             ...inner,
@@ -56,11 +63,7 @@ export const addOpening = (
         [z, z + 0.1],
     );
     if (bottom > 0.3)
-        mesh.box(
-            'conventStone',
-            [middle - wide / 2 - 0.18, bottom - 0.09, z],
-            [middle + wide / 2 + 0.18, bottom, z + 0.16],
-        );
+        mesh.box(trim, [middle - wide / 2 - 0.18, bottom - 0.09, z], [middle + wide / 2 + 0.18, bottom, z + 0.16]);
 };
 
 /** What stands on a door of boards that fills an opening: two rails across it, the straps of its hinges, and a ring to pull it by. */

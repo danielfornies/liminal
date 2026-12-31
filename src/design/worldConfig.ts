@@ -68,7 +68,7 @@ export const regionConfig = {
         grand: {
             weight: 2.5,
             zones: { hotel: 3, palace: 2, arcade: 1.2, amberHalls: 1.8, cliffTerraces: 1.5 },
-            pockets: { palace: 1, spa: 1, amberHalls: 0.8, gallery: 0.6, poolrooms: 0.5 },
+            pockets: { oldTown: 0.5, palace: 1, spa: 1, amberHalls: 0.8, gallery: 0.6, poolrooms: 0.5 },
         },
         raw: {
             weight: 1.6,
@@ -78,7 +78,7 @@ export const regionConfig = {
         // The flats here and the houses in the land stand only within their hosts (`precincts.ts`), never as pockets.
         city: {
             weight: 2.2,
-            zones: { street: 3, alley: 2.5, metro: 2 },
+            zones: { street: 3, alley: 2.5, metro: 2, oldTown: 1.8 },
             pockets: { arcade: 1, club: 0.8, sewer: 0.8, megablock: 0.6, poolrooms: 0.4, flats: 0 },
         },
         /** The city grown past all reason: blocks without end in the rain, and the sewers and the metro under them. */
@@ -187,7 +187,7 @@ export const regionConfig = {
         /** A gothic cathedral, the catacombs under it and the graves round it, kin to the palace. */
         sacred: {
             weight: 1.6,
-            zones: { cathedral: 3, cemetery: 1.6, catacombs: 1.4, palace: 0.4, cliffTerraces: 1 },
+            zones: { cathedral: 3, cemetery: 1.6, catacombs: 1.4, palace: 0.4, cliffTerraces: 1, oldTown: 2.4 },
             pockets: { catacombs: 1.2, celestial: 0.6, cemetery: 0.8, poolrooms: 0.3, swamp: 0.5 },
         },
         /**
@@ -327,6 +327,16 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'cliffTerraces|palace': { door: 0.5, wide: 0.3, wall: 0.2 },
     'cemetery|cliffTerraces': { open: 0.6, wide: 0.3, wall: 0.1 },
     'backyards|cliffTerraces': { open: 0.4, wide: 0.45, wall: 0.15 },
+    // The town shuts out whatever it stands beside: it is gone into by an arch, or by a door in the back of something.
+    'alley|oldTown': { wide: 0.5, door: 0.35, wall: 0.15 },
+    'oldTown|street': { wide: 0.5, door: 0.3, wall: 0.2 },
+    'cemetery|oldTown': { wide: 0.6, door: 0.25, wall: 0.15 },
+    'cathedral|oldTown': { door: 0.75, wall: 0.25 },
+    'catacombs|oldTown': { door: 0.75, wall: 0.25 },
+    'metro|oldTown': { door: 0.75, wall: 0.25 },
+    'oldTown|palace': { door: 0.75, wall: 0.25 },
+    'hotel|oldTown': { door: 0.75, wall: 0.25 },
+    'cliffTerraces|oldTown': { wide: 0.7, door: 0.15, wall: 0.15 },
     'cathedral|cemetery': { door: 0.7, wide: 0.1, wall: 0.2 },
     'catacombs|cathedral': { door: 0.75, wall: 0.25 },
     'catacombs|cemetery': { door: 0.6, wall: 0.4 },

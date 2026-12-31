@@ -152,6 +152,7 @@ import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { officeRingArchetypes } from './officeRings';
 import { officeStepArchetypes } from './officeSteps';
+import { oldTownArchetypes } from './oldTown';
 import { openCabinArchetypes } from './openCabins';
 import { openHouseArchetypes } from './openHouse';
 import { openYardArchetypes } from './openYards';
@@ -369,6 +370,7 @@ export const archetypes = dressed({
     ...streetArchetypes,
     ...streetFrayingArchetypes,
     ...alleyArchetypes,
+    ...oldTownArchetypes,
     ...megablockArchetypes,
     ...megablockLanes,
     ...megablockPlaza,

@@ -120,6 +120,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     gallery: { brightness: 0.7, depth: 0.6, motion: 0.2, intensity: 0.4, texture: 0.25 },
     street: { brightness: 0.35, depth: 0.65, motion: 0.5, intensity: 0.6, texture: 0.7 },
     alley: { brightness: 0.2, depth: 0.8, motion: 0.45, intensity: 0.5, texture: 0.7 },
+    oldTown: { brightness: 0.45, depth: 0.6, motion: 0.2, intensity: 0.4, texture: 0.6 },
     flats: { brightness: 0.25, depth: 0.6, motion: 0.25, intensity: 0.35, texture: 0.6 },
     houses: { brightness: 0.4, depth: 0.45, motion: 0.15, intensity: 0.25, texture: 0.6 },
     megablock: { brightness: 0.3, depth: 0.75, motion: 0.55, intensity: 0.7, texture: 0.8 },

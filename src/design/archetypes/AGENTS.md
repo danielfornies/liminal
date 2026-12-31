@@ -345,6 +345,20 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     and then in any hotel, baths or cathedral, and nearly always in the convent's own wings (`design/convent.ts`).
   - The cloister (`conventCloister`) is a court for a hotel, the baths or a cathedral, under pointed arches that cross each other
     (`addInterlacedArcade`), and a room of the convent by itself.
+- **The old town** (`oldTown.ts`, its plan in `oldTownPlan.ts`, its houses in `props/oldTownHouse.ts`, families `city` and `sacred`):
+  a medieval hill with houses heaped on it, at the hour when the lamps are lit and the sky is not dark yet. **It is very narrow, very
+  steep and very tall**: a lane is 1.25 to 1.6 m wide and goes up in steps between houses of three to seven storeys.
+  - **The lanes come first** (`planLanes`). One goes from each way in to a yard in the middle, turns two to four times on the way,
+    and climbs or falls to the level of the yard, which stands up to 6 m over the lowest door (`hill` of a `TownRecipe`). A room
+    that lies under its neighbour climbs to it by the same lanes. Only where no lane is long enough does it fall back on the terraces.
+  - **Everything else is houses** (`planHouses`), wall to wall, with no ground left over. Each storey stands out further over the lane
+    than the one below, until the roofs all but touch (`tiersOf`).
+  - **Nothing in it is square.** It is planned on a grid and then bent (`bendOf`). Lay whatever you add through `bend`, or it stands
+    in a wall.
+  - Some houses stand right over a lane (`planOver`), which goes under them at just over head height. In `oldTownArchways` nearly all do.
+  - **Its mood decides who lives there** (`warmthOf`). In a serene or hopeful wing the windows are lit, the shutters open, and flowers
+    hang from every sill. In a creepy or menacing one the shutters are to, or hang by one hinge, and few of the lamps still burn. The houses are the same.
+  - The doors rattle and never open. Nobody is ever seen, and nothing stands about in the lanes, for there is no room to pass it.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the

@@ -165,6 +165,7 @@ const homes: Record<ZoneId, Home> = {
     gallery: 'grand',
     street: 'street',
     alley: 'street',
+    oldTown: 'street',
     flats: 'house',
     houses: 'house',
     megablock: 'street',

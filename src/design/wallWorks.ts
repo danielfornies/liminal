@@ -594,6 +594,7 @@ const arrows: Partial<Record<ZoneId, ArrowLook>> = {
     arcade: { paint: 'pink', size: 0.8 },
     street: { paint: 'white', plate: 'paintBlue', size: 0.45 },
     alley: { paint: 'red', size: 0.6 },
+    oldTown: { paint: 'white', plate: 'teak', size: 0.3 },
     megablock: { paint: 'red', size: 0.8 },
     sewer: { paint: 'ochre', size: 0.6 },
     metro: { paint: 'white', plate: 'paintBlue', size: 0.45 },

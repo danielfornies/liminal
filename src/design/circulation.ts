@@ -282,6 +282,18 @@ const doglegs: Plan = ({ a, b }) => {
 };
 
 /**
+ * Snickets: from every room of the town two ways that never lie across from one another, one of them open to the sky between
+ * its houses and the next a low passage under one, and now and then a third.
+ */
+const snicket: Plan = ({ a, b }) => {
+    const { x, z } = { x: Math.min(a.x, b.x), z: Math.min(a.z, b.z) };
+    const isEven = floorMod(x + z, 2) === 0;
+    if (isEven === (a.z === b.z)) return { odds: isEven ? { open: 1 } : { open: 0.35, door: 0.65 }, width: 1.5 };
+
+    return { odds: { wall: 0.55, door: 0.45 }, width: 1.4 };
+};
+
+/**
  * Loops: corridors round one block of rooms after another, every one meeting the next at a crossing, so that whoever keeps
  * turning the same way is back at the same door. The rooms within a block open on the corridor, and into one another.
  */
@@ -365,6 +377,7 @@ export const circulations = {
     nightFair: { plan: rounds },
     ghostPark: { plan: meander(5, { odds: { open: 0.75, wide: 0.25 } }, 0.35), runsOn: true },
     alley: { plan: doglegs, runsOn: true },
+    oldTown: { plan: snicket, runsOn: true, isThrown: true },
     hotel: { plan: loops, runsOn: true, isThrown: true },
     mainframe: { plan: comb(5), runsOn: true },
     fairHall: { plan: wheel, isThrown: true },
