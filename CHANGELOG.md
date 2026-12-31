@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, light and looking-glass
+
+This applies to the gallery, in all your dreams, wherever you have not been yet.
+
+- The wing where nobody stopped anybody has been extended. There are ten more rooms. The electrician has asked not to be named.
+- There is a mirror with no glass in it. Everything in the room is in the mirror as well, except for one mistake. We are not going to say which side you are on.
+- A chandelier has gone out. Its reflection has not been told.
+- A mirror broke, and then thought better of it. Please do not touch the pieces. They are busy.
+- There is a door made of light. It is only there if you stand in the right shoes. They have been left out for you.
+- One of the lamps shines dark. It is not faulty. You may step in, and you may step out again. Those are separate decisions.
+- The empty chair is empty. Its shadow is taken.
+- Some of the columns are only light. The roof has not noticed, and we would like to keep it that way.
+- You may walk on the well. Somebody else already is, from the other side.
+
 ## 31 December 2026, letting go
 
 This applies to every dream, including the one you are in. It matters most on a phone or a tablet.
