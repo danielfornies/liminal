@@ -1,4 +1,4 @@
-import type { BeastCry } from '../design/huntingBeasts';
+import { type BeastCry, caughtTimes } from '../design/huntingBeasts';
 import type { SampleId } from '../design/sampleLibrary';
 import { clamp, lerp } from '../shared/math';
 import { anyWithin } from '../shared/random';
@@ -244,7 +244,7 @@ export class BeastVoice {
     private screaming?: GainNode;
 
     constructor(
-        kind: Beast,
+        private readonly kind: Beast,
         private readonly context: AudioContext,
         private readonly noise: NoiseBank,
         private readonly output: Output,
@@ -386,7 +386,13 @@ export class BeastVoice {
             source.start(now);
             source.stop(now + seconds);
         }
-        thump(context, out, { frequency: 46, seconds: 0.5, level: 1, reverb: 0.1, delay: 0.24 });
+        thump(context, out, {
+            frequency: 46,
+            seconds: 0.5,
+            level: 1,
+            reverb: 0.1,
+            delay: caughtTimes(this.kind).lands,
+        });
     }
 
     /** Heard from `bearing`, however the player turns meanwhile, as each is soon over, and `far` off through the halls. */

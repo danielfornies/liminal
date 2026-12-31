@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { machineRound } from '../soundBeds';
+import { machineRound } from '../rounds';
 
 describe('the machines of the works', () => {
     const rate = 8000;

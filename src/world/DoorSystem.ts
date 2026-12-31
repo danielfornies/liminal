@@ -142,8 +142,6 @@ type DoorState = {
     knocked?: { by: 'tried' | KnockManner | 'shut' | 'opened'; seconds: number };
     moving?: 'opening' | 'closing';
     waited?: number;
-    /** The leaves last posed at rest as this door stands: nothing to do for them until it moves. */
-    settled?: readonly LeafParts[];
 };
 
 /** How far a hand wants the handle worked now. */
@@ -279,6 +277,11 @@ export class DoorSystem {
     private readonly tried = new Set<string>();
     /** The doors that something else is working, which answer no hand. */
     private readonly held = new Set<string>();
+    /**
+     * The leaves last posed at rest, and the state they stand in: nothing to do for them until it moves. Held weakly, since
+     * a door's state outlasts its chunk, and through its leaves it would keep the whole of it.
+     */
+    private readonly settled = new WeakMap<readonly LeafParts[], DoorState>();
 
     /**
      * @param saved The save's record of doors moved by hand, by key: how open each was left.
@@ -418,9 +421,10 @@ export class DoorSystem {
         for (const { door, leaves } of doors) {
             const state = this.stateOf(door);
             const still = !state.knocked && state.grip === 0 && state.openness === state.target;
-            if (still && state.settled === leaves) continue;
+            if (still && this.settled.get(leaves) === state) continue;
 
-            state.settled = still ? leaves : undefined;
+            if (still) this.settled.set(leaves, state);
+            else this.settled.delete(leaves);
             const moving = movingBy(door);
             this.handle(state, moving, deltaSeconds);
             if (state.openness !== state.target) this.move(door, state, moving, deltaSeconds, body);

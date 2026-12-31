@@ -497,6 +497,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Each back alley room is about one thing, repeated and never strewn (`rankAlong`): a stretch of lanes has bins, skips,
     bicycles or doors all down one wall (`alleyIdeaOf`, one draw to a wing by `wingRandom`), the courtyard nine
     tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
+  - **Three rooms are the lanes of the old town with the city built on top** (`steepAlleys.ts`): `steepAlley`, `underTheBacks` and
+    `washingWell`. They are laid by the town's own `buildTown`, in a manner of brick and iron (`fittings` of a `TownManner`,
+    `props/backFittings.ts`), four to eight storeys high, and come up most beside the town (`meetings.ts`). No light comes
+    down from the sky there, so a few lamps burn whatever the mood (`lampsKept`).
 - **The flats** (`flats.ts`, `flatShops.ts`, `flatKit.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
   the night streets, so a walk goes off a street into a building and out on the next one. Tile to the shoulder, damp
   distemper, few lamps, the rain and the city heard through the wall. It stands only in blocks within
