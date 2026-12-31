@@ -8,6 +8,8 @@ import {
     exp,
     Fn,
     float,
+    floor,
+    fract,
     If,
     length,
     max,
@@ -19,6 +21,7 @@ import {
     positionWorld,
     pow,
     reflect,
+    sin,
     smoothstep,
     varying,
     vec2,
@@ -217,8 +220,43 @@ const foamAt = (
     };
 };
 
-/** The surface from under the sea: the day through a window overhead, the deep mirrored past it. */
-const fromUnder = (shared: SharedUniforms, look: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec4'> => {
+/** The rings rain makes on the surface, as seen from under it: how many a metre, how often each comes, and how far off they show. */
+const rainRings = { perMeter: 2.6, perSecond: 1.4, within: [7, 17], light: 1.5 } as const;
+
+/** How brightly the rings of the rain falling on the surface shine at a point of it, from 0. */
+const ringsUnder = (shared: SharedUniforms, at: Node<'vec2'>, distance: Node<'float'>): Node<'float'> =>
+    Fn(() => {
+        const rings = float(0).toVar();
+        const { perMeter, perSecond, within, light } = rainRings;
+        If(shared.u_seaSky.z.greaterThan(0.01).and(distance.lessThan(within[1])), () => {
+            const scaled = at.mul(perMeter).toVar();
+            const own = fract(sin(dot(floor(scaled), vec2(12.9898, 78.233))).mul(43758.5453)).toVar();
+            const age = fract(shared.u_time.mul(perSecond).add(own)).toVar();
+            const middle = vec2(own, fract(own.mul(17.3)))
+                .mul(0.4)
+                .add(0.3);
+            const ring = abs(length(fract(scaled).sub(middle)).sub(age.mul(0.34)));
+            rings.assign(
+                smoothstep(0, 0.07, ring)
+                    .oneMinus()
+                    .mul(age.oneMinus())
+                    // The harder it rains, the more of them fall.
+                    .mul(smoothstep(0, 0.1, shared.u_seaSky.z.sub(fract(own.mul(7.7)))))
+                    .mul(smoothstep(...within, distance).oneMinus())
+                    .mul(light),
+            );
+        });
+        return rings;
+    })();
+
+/** The surface from under the sea at `at`: the day through a window overhead, the deep mirrored past it, and rain on both. */
+const fromUnder = (
+    shared: SharedUniforms,
+    look: Node<'vec3'>,
+    normal: Node<'vec3'>,
+    at: Node<'vec2'>,
+    distance: Node<'float'>,
+): Node<'vec4'> => {
     const facing = abs(dot(normal, look));
     const window = smoothstep(0.6, 0.74, facing).toVar();
     // Light bends flat at the surface, so the whole sky is gathered in the window.
@@ -227,7 +265,8 @@ const fromUnder = (shared: SharedUniforms, look: Node<'vec3'>, normal: Node<'vec
     const day = skyIn(shared, bent, float(0.4), haze).mul(1.15);
     const lampsAt = lampsInSea(shared);
     const deep = seaWithoutEnd(shared, vec3(look.x, look.y.negate(), look.z), lampsAt).add(shared.u_seaLight.mul(0.12));
-    return vec4(throughSea(shared, mix(deep, day, window), positionWorld, lampsAt), mix(0.97, 0.82, window));
+    const seen = mix(deep, day, window).mul(ringsUnder(shared, at, distance).add(1));
+    return vec4(throughSea(shared, seen, positionWorld, lampsAt), mix(0.97, 0.82, window));
 };
 
 /** A point of the surface as the eye over it finds it: `at` is where it lies at rest. */
@@ -374,7 +413,7 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
         const slope = wave.slope.add(ripples.slope.mul(u_sea.w)).toVar();
         const seen = vec4(0).toVar();
         If(isEyeUnderSea(shared), () => {
-            seen.assign(fromUnder(shared, look, normalOf(slope, 0.7)));
+            seen.assign(fromUnder(shared, look, normalOf(slope, 0.7), rest, distance));
         })
             .ElseIf(isLand, () => {
                 seen.assign(landFarOff(shared, rest, distance, horizon));

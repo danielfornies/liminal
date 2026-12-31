@@ -152,9 +152,12 @@ describe('the coast', () => {
         for (let out = 0; out <= 74; out += 2) expect(bedDepth(out, 'deep')).toBe(bedDepth(out, 'shelf'));
     });
 
-    test.each(profiles.flatMap((profile) => shoreStyles.map((style) => [profile, style] as const)))(
-        'the bed of the %s off the %s shore can be walked down, stays under water, and is of several grounds',
-        (profile, style) => {
+    const beds = profiles.flatMap((profile) =>
+        shoreStyles.flatMap((style) => [false, true].map((formed) => ({ profile, style, formed }))),
+    );
+    test.each(beds)(
+        'the bed of the $profile off the $style shore, formed: $formed, can be walked down, stays under water, and is of several grounds',
+        ({ profile, style, formed }) => {
             const waterline = waterlineOf(coastConfig.backshore, 0);
             const heightAt = (x: number, out: number) =>
                 coastLand(
@@ -167,6 +170,7 @@ describe('the coast', () => {
                         profile,
                         end: 'beach',
                         outward: [0, 1],
+                        ...(formed ? { formed } : {}),
                     },
                     [x, out],
                 );
@@ -189,10 +193,60 @@ describe('the coast', () => {
 
             const soils = new Set<string | undefined>();
             for (let x = 0; x < 120; x += 3)
-                for (let out = 15; out < 85; out += 3) soils.add(bedSoil(style, { x, z: out, out, deep: 6 }));
+                for (let out = 15; out < 85; out += 3)
+                    soils.add(bedSoil(style, { x, z: out, out, along: -x, deep: 6 }, formed));
             expect(soils.size).toBeGreaterThan(1);
         },
     );
+
+    test.each([...shoreStyles])('nobody is held by any hole or canyon in the bed off the %s shore', (style) => {
+        const waterline = waterlineOf(coastConfig.backshore, 0);
+        // Half a metre from one place to the next, and as steep between them as somebody walks.
+        const [apart, across, down] = [0.5, 480, 440];
+        const climbs = (worldConfig.maximumStep / 0.2) * apart;
+        const heights = Float64Array.from({ length: across * down }, (_, index) => {
+            const [x, out] = [(index % across) * apart, 2 + Math.floor(index / across) * apart];
+            const coast = { offshore: waterline + out, wild: 0, level: 0, shores: [[style, 1]] as const };
+            return coastLand(3, { ...coast, profile: 'deep', end: 'beach', outward: [0, 1], formed: true }, [x, out]);
+        });
+        /** Every place that is come to from the beach, by whoever may get from one height to the next as `can` says. */
+        const reachedBy = (can: (from: number, to: number) => boolean): Uint8Array => {
+            const reached = new Uint8Array(across * down);
+            const ahead = Array.from({ length: across }, (_, index) => index);
+            for (const at of ahead) reached[at] = 1;
+            for (let at = ahead.pop(); at !== undefined; at = ahead.pop())
+                for (const [dx, dz] of [
+                    [1, 0],
+                    [-1, 0],
+                    [0, 1],
+                    [0, -1],
+                ]) {
+                    const [x, z] = [(at % across) + dx, Math.floor(at / across) + dz];
+                    const next = z * across + x;
+                    if (x < 0 || z < 0 || x >= across || z >= down || reached[next]) continue;
+                    if (!can(heights[at], heights[next])) continue;
+
+                    reached[next] = 1;
+                    ahead.push(next);
+                }
+            return reached;
+        };
+        const fallenTo = reachedBy((from, to) => to - from <= climbs);
+        const climbedFrom = reachedBy((from, to) => from - to <= climbs);
+        const held = fallenTo.filter((there, at) => there && !climbedFrom[at]);
+        expect(held.length).toBe(0);
+        expect(fallenTo.filter(Boolean).length / fallenTo.length).toBeGreaterThan(0.93);
+    });
+
+    test('great shapes lie on the bed only of worlds planned since there were any', () => {
+        const at: Vec2 = [40, 0];
+        const bedOf = (journey: 46 | 47) => {
+            const layout = new WorldLayout(7, { ...emptySave(), journey }, { zone: 'sea' });
+            return Array.from({ length: 240 }, (_, step) => layout.seaAt([at[0], step], 0).depth);
+        };
+        expect(bedOf(47)).not.toEqual(bedOf(46));
+        useJourneyEdition(7, latestJourney);
+    });
 
     test('a road runs along the top of the beach by the streets and the snow, level enough to drive, and nowhere else', () => {
         const { out, over, dips, half } = coastRoadConfig;

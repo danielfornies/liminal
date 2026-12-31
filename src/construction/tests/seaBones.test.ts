@@ -9,7 +9,7 @@ import { ChunkContext } from '../ChunkContext';
 const jaws: readonly Vec2[] = [
     [1, 14],
     [6, 13],
-    [7, 16],
+    [10, 14],
     [-2, 14],
 ];
 

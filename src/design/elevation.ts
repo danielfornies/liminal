@@ -4,7 +4,15 @@ import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
 import { estateHeart, hillEstateConfig } from './hillEstate';
-import { type JourneyEdition, journeyEditionOf, keepsLevels, laysFactories, laysLongAisles, worldKey } from './journey';
+import {
+    homeStreetsAt,
+    type JourneyEdition,
+    journeyEditionOf,
+    keepsLevels,
+    laysFactories,
+    laysLongAisles,
+    worldKey,
+} from './journey';
 import { formedLand, type LandForm, landFormOf, landKey, layLandForm } from './landForm';
 import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
 import type { FamilyId } from './worldConfig';
@@ -413,6 +421,9 @@ const openFloorLevel = (seed: number, coordinates: ChunkCoordinates, zone: ZoneI
         const block = standsInBlock(seed, coordinates, zone, precincts);
         if (block) return storeyOfLand(seed, block);
     }
+    // Home stands at 0, and its street with it.
+    if (homeStreetsAt(seed, coordinates) === 'leaving') return 0;
+
     const heart = zone === hillEstateConfig.zone ? estateHeart(seed, coordinates) : undefined;
     if (heart) return storeyOfLand(seed, heart);
 

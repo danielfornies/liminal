@@ -1,9 +1,12 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
 import { rectAround } from '../../shared/rect';
 import { bedDepth, seaProfiles } from '../coastLand';
 import type { Archetype } from './archetype';
 import { layCoastRoad } from './coastRoad';
 import { anywhere } from './recipes';
 import { depthAt, headingDown } from './seaGround';
+import { growSeaLife, hangStoppedShoal } from './seaLife';
+import { isLostStretch, layRelic, layWheelHearts } from './seaRelics';
 import { layLampsOut, layTale } from './seaTales';
 import { addLastThing, layGreatThing, layWildBed, strewSeaThings } from './seaThings';
 
@@ -37,9 +40,28 @@ const seaShallows: Archetype = {
     offshore: { shelf: [2, 28], deep: [2, 28] },
     build: (context) => {
         const tale = layLampsOut(context) || layTale(context);
+        if (!tale) {
+            layWheelHearts(context);
+            layRelic(context, 0.3);
+        }
         layWildBed(context);
         strewSeaThings(context, tale ? 0 : context.random.integer(0, 2));
+        growSeaLife(context, 16);
     },
+};
+
+/**
+ * Lays what a room of the bed is remembered by: the lamps that lead out of a cove, or else its stretch's tale, or else, by
+ * what lies on the stretch, at `great` odds one of the great things or at `lost` odds something its shore lost. Much of the
+ * bed is empty: what lies there is come upon.
+ */
+const layBedStory = (context: ChunkContext, great: number, lost: number): void => {
+    if (layLampsOut(context) || layTale(context)) return;
+
+    layWheelHearts(context);
+    hangStoppedShoal(context);
+    if (isLostStretch(context)) layRelic(context, lost);
+    else layGreatThing(context, great);
 };
 
 /** The drowned part of the shore, under water that still has the day in it. */
@@ -50,9 +72,9 @@ const seaBed: Archetype = {
     relief: 0.8,
     offshore: { shelf: [28, 62], deep: [28, 62] },
     build: (context) => {
-        // Most of the bed is empty: what lies there is come upon.
-        if (!layLampsOut(context) && !layTale(context)) layGreatThing(context, 0.4);
+        layBedStory(context, 0.5, 0.6);
         layWildBed(context);
+        growSeaLife(context, 22);
     },
 };
 
@@ -64,8 +86,9 @@ const seaDim: Archetype = {
     relief: 0.9,
     offshore: { shelf: [62, 86], deep: [62, 100] },
     build: (context) => {
-        if (!layLampsOut(context) && !layTale(context)) layGreatThing(context, 0.45);
+        layBedStory(context, 0.5, 0.5);
         layWildBed(context);
+        growSeaLife(context, 18);
     },
 };
 

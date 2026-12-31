@@ -498,6 +498,34 @@ export const addSaltCone = (context: ChunkContext, placement: PropPlacement, rad
         context.addCircleCollider([0, 0], radius);
     });
 
+/** An old petrol pump with a glass dial and its hose hanging to the ground, the sand banked against its foot. */
+export const addPetrolPump = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const paint: MaterialKey = random.pick(['fairRed', 'plasticYellow', 'carTeal', 'carCream'] as const);
+        mesh.roundedBox(paint, [-0.25, 0, -0.2], [0.25, 1.5, 0.2], 0.03, 1);
+        mesh.roundedBox('chrome', [-0.28, 1.5, -0.23], [0.28, 1.6, 0.23], 0.02, 1);
+        mesh.ellipsoid(random.chance(0.5) ? 'glass' : 'plasticWhite', [0, 1.9, 0], [0.25, 0.25, 0.2], [0, 1, 0], 0, 10);
+        mesh.box('metalDark', [-0.2, 1.1, 0.2], [0.2, 1.4, 0.22]);
+        mesh.tube('rubber', [0.25, 1, 0.1], [0.5, 0.6, 0.15], 0.02, 5);
+        const hoseEnd = random.range(0.2, 0.5);
+        mesh.tube('rubber', [0.5, 0.6, 0.15], [0.55, 0.03, hoseEnd], 0.02, 5);
+        mesh.tube('chrome', [0.55, 0.03, hoseEnd], [0.55, 0.04, hoseEnd + 0.18], 0.018, 6, true);
+        mesh.tube('metalDark', [0.55, 0.06, hoseEnd + 0.04], [0.55, 0.01, hoseEnd + 0.06], 0.008, 4);
+        mesh.box('metalDark', [0.25, 0.95, 0.05], [0.3, 1.15, 0.18]);
+        mesh.cylinder('chrome', [0, 0], 0.18, [1.6, 1.64], { segments: 10 });
+        mesh.cylinder('chrome', [0, 0], 0.07, [2.1, 2.22], { segments: 8, topRadius: 0.0 });
+        mesh.box('concrete', [-0.3, 0, -0.25], [0.3, 0.06, 0.25]);
+        mesh.box('plasticWhite', [-0.12, 1.5, 0.2], [0.12, 1.58, 0.212]);
+        for (let digit = 0; digit < 5; digit++)
+            mesh.box('darkPaint', [-0.1 + digit * 0.042, 1.52, 0.212], [-0.07 + digit * 0.042, 1.56, 0.216]);
+        mesh.box('chrome', [-0.2, 1.1, 0.219], [0.2, 1.115, 0.226]);
+        mesh.box('chrome', [-0.2, 1.385, 0.219], [0.2, 1.4, 0.226]);
+        for (const x of [-0.2, 0.2]) mesh.tube('chrome', [x, 1.1, 0.222], [x, 1.4, 0.222], 0.006, 4);
+        for (const rib of [0.3, 0.5, 0.7]) mesh.box('darkPaint', [-0.2, rib, 0.2], [0.2, rib + 0.01, 0.204]);
+        context.addBoxCollider({ x0: -0.3, z0: -0.25, x1: 0.3, z1: 0.25 });
+    });
+
 /** A stone obelisk, leaning, its sides carved with columns of marks that spell nothing, the tip broken off. */
 export const addObelisk = (context: ChunkContext, placement: PropPlacement, height = 4): void =>
     context.withFrame(placement, () => {

@@ -185,14 +185,20 @@ const kindsOf = (seed: number, count: number, { unveils }: BayLie): BayKind[] =>
     ];
 };
 
-/** The bays of a walk `length` long. */
-export const layBays = (seed: number, length: number, lie: BayLieId, aloft: readonly Bay[] = []): Bays => {
+/** The bays of a walk `length` long, none within the chunks it is `inland` for as it sets off and as it comes home. */
+export const layBays = (
+    seed: number,
+    length: number,
+    lie: BayLieId,
+    aloft: readonly Bay[] = [],
+    inland: { leaving: number; returning: number } = { leaving: 0, returning: 0 },
+): Bays => {
     const random = new SeededRandom(hash(seed, 'coast', 'bays'));
     const laid: BayLie = bayConfig.lies[lie];
     const { from: first, before } = laid;
     const bays: Bay[] = [];
-    const end = length - before;
-    for (let from = random.range(...first); from < end - laid.length[0] / 2; ) {
+    const end = length - Math.max(before, inland.returning);
+    for (let from = Math.max(random.range(...first), inland.leaving); from < end - laid.length[0] / 2; ) {
         const { length: span, gap } = laid.unveils?.firsts[bays.length] ?? laid;
         const to = Math.min(end, from + random.range(...span));
         bays.push({ from, to });

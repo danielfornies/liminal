@@ -74,6 +74,7 @@ import {
     hallwayOut,
     landingZone,
     mouthsOf,
+    ontoStreets,
     plannedHallways,
 } from '../design/hallways';
 import { highWaterConfig, highWaterOf, keepsakeOf, sawTheWave, takesHighWater } from '../design/highWater';
@@ -88,20 +89,24 @@ import {
     liesOnEstate,
     oddsOffStreet,
     streetAxisAt,
+    streetTwin,
 } from '../design/hillEstate';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
 import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
 import {
     arrivalAt,
     bandHeading,
+    climbsFromCliffs,
     comesToGround,
     endsInWonder,
     familyOddsAt,
     forwardness,
     glimpseZone,
     hallwaysFrom,
+    hasHomeStreets,
     hasOneSea,
     headingAt,
+    homeStreetsAt,
     type JourneyEdition,
     type JourneyPlan,
     journeyConfig,
@@ -112,6 +117,7 @@ import {
     latestJourney,
     laysCirculation,
     laysMetro,
+    laysSeaForms,
     laysSkySwells,
     nextStretch,
     placeOf,
@@ -119,6 +125,7 @@ import {
     shutsGardens,
     skyLinesOf,
     useDreamtStretches,
+    useHomeStreets,
     useJourneyEdition,
 } from '../design/journey';
 import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
@@ -623,13 +630,16 @@ export class WorldLayout {
         const { dream } = this;
         // Beyond the curated world's walls, the rules lay the world as they lay any other.
         useDream(seed, dream.kind === 'curated' ? defaultDream : dream);
+        useHomeStreets(seed, dream.kind !== 'curated' && !overrides.zone && !overrides.archetype);
         if (dream.kind === 'curated' && !overrides.zone && !overrides.archetype) {
             const [chunks, edges] = [roomsOf(plan), plannedEdgesOf(plan)];
             this.plan = { exit: plan.exit, chunks, edges, hallways: plannedHallways(plan.exit, chunks, edges) };
             this.adoptPlan(planVersion(plan));
         }
         const bays = hasOneSea(this.journeyEdition) ? this.journey?.bays : undefined;
-        this.landForm = bays?.bays.length ? { bays } : undefined;
+        this.landForm = bays?.bays.length
+            ? { bays, ...(climbsFromCliffs(this.journeyEdition) ? { climbs: true } : {}) }
+            : undefined;
         useLandForm(seed, this.landForm);
         this.discovered = new Set(save.discovered);
     }
@@ -2775,6 +2785,11 @@ export class WorldLayout {
         return seaProfileOf(this.journeyEdition);
     }
 
+    /** The great shapes on the bed of the sea (`seaForms.ts`), in worlds planned since there were any. */
+    private get formedBed(): { formed?: true } {
+        return laysSeaForms(this.journeyEdition) ? { formed: true } : {};
+    }
+
     /**
      * Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. No sea lies beside the
      * ways over the clouds, but where it was built already: nothing leads down to it, and it would hang there cut off.
@@ -2948,6 +2963,7 @@ export class WorldLayout {
                 profile: this.seaProfile,
                 end: this.landsEndBy(chunk),
                 outward: this.outToSea,
+                ...this.formedBed,
                 ...this.spurAcross(chunk),
             },
             point,
@@ -2979,7 +2995,7 @@ export class WorldLayout {
     }
 
     /** The shores that have a share in the bed of the sea at a world point. */
-    private shoresAt([x, z]: Vec2): ShoreShares {
+    shoresAt([x, z]: Vec2): ShoreShares {
         const [u, v] = [x / worldConfig.chunkSize, z / worldConfig.chunkSize];
         const chunk = { x: Math.floor(u), z: Math.floor(v) };
         const corners = [0, 1].flatMap((dz) => [0, 1].map((dx) => this.shoreBy({ x: chunk.x + dx, z: chunk.z + dz })));
@@ -3049,6 +3065,7 @@ export class WorldLayout {
                 profile: this.seaProfile,
                 end: this.landsEndBy(coordinates),
                 outward: this.outToSea,
+                ...this.formedBed,
                 ...this.spurAcross(coordinates),
                 level: this.seaLevelBy({ x, z }),
                 offshore: grid(coastSpan).map(([i, j]) =>
@@ -3595,7 +3612,7 @@ export class WorldLayout {
             !this.hallwayAt(chunk) &&
             isSkyway(this.zoneOf(chunk)) &&
             !this.laneSidesOf(chunk).length;
-        const straight = [...reached.values()]
+        const everyWay = [...reached.values()]
             .filter((chunk) => onBand(chunk) && !this.isCommitted(chunk) && !this.hallwayAt(chunk))
             .flatMap((chunk) =>
                 sides
@@ -3603,15 +3620,19 @@ export class WorldLayout {
                     .map((side) => hallwayHome(chunk, side)),
             )
             .filter(({ beyond }) => along(beyond) >= elsewhereFrom * plan.length);
+        const straight = ontoStreets(this.seed, everyWay);
         const outside = straight.filter(({ rooms }) => rooms.every(free));
         const hallways = outside.length
             ? outside
             : straight.filter(({ rooms }) => rooms.every((room) => free(room) || isAir(room)));
-        const tip = Math.max(...[...reached.values()].map(along));
+        // The streets of home are come to only at the end, and the way in is off the furthest of them that has one.
+        const comesHome = hasHomeStreets(this.seed);
+        const tip = Math.max(...(comesHome ? hallways.map(({ beyond }) => beyond) : [...reached.values()]).map(along));
         const isTip = ({ beyond }: Hallway) => along(beyond) >= tip - tipDepth;
         const farEnd = hallways.filter(isTip);
         const elsewhere = hallways.filter((hallway) => !isTip(hallway));
-        const pool = (random.chance(farEndOdds) && farEnd.length) || !elsewhere.length ? farEnd : elsewhere;
+        const pool =
+            (random.chance(comesHome ? 1 : farEndOdds) && farEnd.length) || !elsewhere.length ? farEnd : elsewhere;
         const grounded = pool.filter(({ beyond }) => !isSkyway(this.zoneOf(beyond)));
         return pool.length ? random.pick(grounded.length ? grounded : pool) : undefined;
     }
@@ -3668,6 +3689,7 @@ export class WorldLayout {
                     const place = onBand(to);
                     if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
                     const key = edgeKey(chunk, side);
+                    if (this.bedroomEdge(key)) continue;
                     if (this.sealed(key) || key in this.save.edges || !this.crossing(chunk, to)) continue;
                     best = { key, to, along: place.along };
                 }
@@ -3798,6 +3820,7 @@ export class WorldLayout {
                 const place = onBand(to);
                 if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
                 const key = edgeKey(chunk, side);
+                if (this.bedroomEdge(key)) continue;
                 if (this.sealed(key) || this.isCommitted(to) || isLand(this.zoneOf(to))) continue;
                 if (this.isOpenAir(chunk, to)) continue;
                 if (!allows(chunk, to, place.along)) continue;
@@ -4022,6 +4045,9 @@ export class WorldLayout {
         if (this.isExit(coordinates))
             return { zone, archetype: 'exitDoor', variant: 0, elevation, ...(planned && finish ? { finish } : {}) };
 
+        const street = overrides.zone || planned ? undefined : this.homeStreet(coordinates, zone, elevation);
+        if (street) return street;
+
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
         const plan = this.journey;
         const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
@@ -4068,6 +4094,29 @@ export class WorldLayout {
         const feared = arrival ? record : this.fearReturned(coordinates, dreamt, record, roomOdds);
         const room = this.turnedRoom(coordinates, dreamt, feared);
         return dreamt ? this.floodedRoom(coordinates, room) : room;
+    }
+
+    /**
+     * A room of the streets of home: the same on the way back as on the way out, whatever the dream has come to by then.
+     * Undefined for any other.
+     */
+    private homeStreet(coordinates: ChunkCoordinates, zone: ZoneId, elevation: number): ChunkRecord | undefined {
+        const streets = homeStreetsAt(this.seed, coordinates);
+        if (!streets || zone !== hillEstateConfig.zone || this.isInDeadEnd(coordinates)) return undefined;
+
+        const twin = streetTwin(this.seed, coordinates);
+        const random = new SeededRandom(hash(this.seed, twin.x, twin.z, 'archetype'));
+        const mood = this.overrides.mood ?? wingMood(this.seed, coordinates, zone, false);
+        const isReturning = streets === 'returning';
+        return {
+            zone,
+            archetype: random.weighted(this.archetypeOdds(coordinates, zone, elevation, { mood })),
+            variant: 0,
+            elevation,
+            mood,
+            ...(isReturning ? { mingles: true as const } : {}),
+            ...this.dreamtTurns(coordinates, isReturning),
+        };
     }
 
     /** `record`, under dark water where that has come up (`design/floods.ts`) and no stair in it climbs to a neighbour. */

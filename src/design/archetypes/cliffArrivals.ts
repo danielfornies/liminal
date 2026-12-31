@@ -14,6 +14,8 @@ import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { Arrival } from '../arrivals';
+import { wayToSea } from '../coast';
+import { alongShore } from '../coastLand';
 import type { Archetype } from './archetype';
 import { type Ground, layOver, on, seaFrame, worldOf } from './arrivalGround';
 import { layTerraceWays, letSunThrough } from './cliffKit';
@@ -28,11 +30,27 @@ import { anywhere, nearMiddle } from './recipes';
 
 // ── the wood ─────────────────────────────────────────────────────────────────
 
-/** The wood, in metres: how far apart its pines stand at about, and how high its roof of needles lies over the ground. */
-const wood = { apart: 3.7, roof: [8.2, 9.8] } as const;
+/**
+ * The wood, in metres: how far apart its pines stand at about, how high its roof of needles lies over the ground, and how far
+ * apart the clear ways through it to the sea are, each this `half` its width.
+ */
+const wood = { apart: 3.7, roof: [8.2, 9.8], views: { apart: 8.5, half: 1.5 } } as const;
 
 /** How open the roof of the wood is at a point of the world, below 0 where it is whole. */
 const openingAt = (seed: number, [x, z]: Vec2): number => valueNoise(x / 4.6, z / 4.6, hash(seed, 'canopy')) - 0.42;
+
+/**
+ * Whether a point of the world lies in one of the clear ways through the wood, straight out to sea and one every so often along
+ * the cliff: nothing in them stands higher than a knee, so the water is in sight between the trunks from well inside.
+ */
+const isInView = (context: ChunkContext, at: Vec2): boolean => {
+    const { info } = context;
+    const { apart, half } = wood.views;
+    const point = worldOf(context, at);
+    const along = alongShore(point, wayToSea(info.worldSeed, info.landForm)) / apart;
+    const strays = (hashUnit(hash(info.worldSeed, 'view'), Math.round(along)) - 0.5) * 0.3;
+    return Math.abs(along - Math.round(along) - strays) * apart < half;
+};
 
 /** Pines close together, one roof of needles over all of them with holes that the sun comes down through, and thickets between. */
 const layWood = (ground: Ground): void => {
@@ -51,7 +69,8 @@ const layWood = (ground: Ground): void => {
                 (cell[0] + 0.12 + roll('x') * 0.76) * wood.apart - origin[0],
                 (cell[1] + 0.12 + roll('z') * 0.76) * wood.apart - origin[1],
             ];
-            if (at.some((each) => each < 0.4 || each > size - 0.4) || !isFree(at, 0.4)) continue;
+            if (at.some((each) => each < 0.4 || each > size - 0.4) || !isFree(at, 0.4) || isInView(context, at))
+                continue;
             if (!context.placement.claim(rectAround(at, 0.45), { borderMargin: 0 })) continue;
 
             addUmbrellaPine(context, { position: at, turns: 0 }, lerp(8.6, 11.8, roll('height')));
@@ -91,13 +110,13 @@ const layWood = (ground: Ground): void => {
         letSunThrough(context, at, wood.roof[1]);
     }
 
-    // Mastic and laurel as high as a head, so that nobody sees far between the trunks.
+    // Mastic and laurel as high as a head, so that nobody sees far between the trunks but along the clear ways.
     const thicket = (tries: number, [least, most]: Vec2) => {
         for (let bush = 0; bush < tries; bush++) {
             const at = anywhere(context, 0.6);
             const wide = random.range(least, most);
-            if (!isFree(at, wide) || !context.placement.claim(rectAround(at, wide * 0.8), { borderMargin: 0 }))
-                continue;
+            if (!isFree(at, wide) || (wide > 0.45 && isInView(context, at))) continue;
+            if (!context.placement.claim(rectAround(at, wide * 0.8), { borderMargin: 0 })) continue;
 
             addLeafMass(context, random.weighted({ olive: 3, cypress: 2.4, vine: 1.6 }), on(context, at, wide * 0.72), {
                 radii: [wide, wide * 0.95, wide],
@@ -301,7 +320,7 @@ const layNave = (ground: Ground): void => {
             const isIn = smoothstep(high + 0.4, high - 0.8, across) * smoothstep(low - 0.4, low + 0.8, across);
             return isIn * (0.75 + 1.1 * valueNoise(x / 3.1, z / 3.1, hash(seed, 'paving')));
         },
-        0.03,
+        { lift: 0.03 },
     );
 
     for (const across of nave.rows)

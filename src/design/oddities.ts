@@ -111,6 +111,7 @@ import { indoorStyle } from './doors';
 import { dreamerConfig } from './dreamer';
 import { fullnessTraitsOf } from './fullness';
 import { isEstateRoom } from './hillEstate';
+import { homeStreetsAt } from './journey';
 import { toneLean } from './moodBends';
 import { moodConfig } from './moods';
 import { stairLookFor } from './stairLooks';
@@ -1934,6 +1935,8 @@ const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea', 'downs', 'swamp', 'desert
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
     if (keptPlain.has(record.archetype) || context.isHome || (coordinates.x === 0 && coordinates.z === 0)) return [];
+    // The streets of home are as they are on any day, or nobody would notice what is missing.
+    if (homeStreetsAt(worldSeed, coordinates) === 'leaving') return [];
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;

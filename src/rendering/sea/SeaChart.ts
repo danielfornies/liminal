@@ -1,6 +1,7 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 'three';
 import type { SeaProfile } from '../../design/coastLand';
 import type { WaveAshore } from '../../design/greatWave';
+import type { ShoreShares } from '../../design/seaFloors';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
@@ -13,6 +14,8 @@ export type SeaWorld = {
     levelAt: (point: Vec2) => number | undefined;
     /** How deep a sea at `level` is at a point, below 0 where it is dry, and how far out from the waterline that lies. */
     seaAt: (point: Vec2, level: number) => { depth: number; out: number };
+    /** The shores whose water it is at a point, and how much of it is each one's. */
+    shoresAt: (point: Vec2) => ShoreShares;
     /** The way out to the open sea from every bay, a unit vector. */
     outToSea: Vec2;
     /** The great wave off the bay by a point. */

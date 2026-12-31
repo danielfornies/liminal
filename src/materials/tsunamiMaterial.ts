@@ -35,7 +35,6 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { WaveManner } from '../design/greatWave';
-import { waveFallConfig } from '../design/waveFall';
 import { clearThrough, horizonAir, horizonReach, skyAir } from '../rendering/skyAir';
 import { clearOfSmog } from './nodes/smog';
 import { skyIn } from './oceanMaterial';
@@ -61,7 +60,7 @@ export const waveShape = { aside: 1.5, widest: 900, crestAt: 0.76, lipAt: 0.84, 
  * - Between the two distances of `fluted`, in metres, once it has set out, it is seen to be drawn up into flutes from foot to crest, black between
  *   and torn white along their edges. That pours up it `pours` times as fast again, for this near its speed is seen.
  */
-const waveLook = { rush: 24, swell: 19, fineFrom: 2600, fluted: [1050, 130], pours: 2.6 } as const;
+const waveLook = { rush: 24, swell: 19, fineFrom: 2600, fluted: [1050, 230], pours: 2.6 } as const;
 
 /**
  * How the weather takes it, by the depth of the haze and the smog as far as `horizonReach`, over 1 of which a roof on land is
@@ -98,6 +97,12 @@ export const createTsunamiState = () => ({
     boils: uniform(0),
     /** How far its crest has come down over the eye, from 0 to 1. */
     closes: uniform(0),
+    /** How far its crest is thrown over, from 0 to 1 where it has landed, how far inland of the eye that is, and how high it then hangs. */
+    thrown: uniform(0),
+    lands: uniform(0),
+    least: uniform(0),
+    /** How far it has come apart, spent, from 0 to 1. */
+    spills: uniform(0),
     /** What it is like: see `WaveManner` in `design/greatWave.ts`. */
     look: {
         pace: uniform(1),
@@ -230,7 +235,7 @@ type Shaded = {
  */
 const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Shaded) => {
     const { u_seaPattern, u_seaLight, u_sunDirection, u_hourSun } = shared;
-    const { time, way, height, away, swimmer, closes, boils, look: manner } = state;
+    const { time, way, height, away, swimmer, closes, boils, spills, look: manner } = state;
     const { crestAt, lipAt } = waveShape;
     const { rush, fineFrom, fluted } = waveLook;
     const face = clamp(up.div(crestAt), 0, 1).toVar();
@@ -268,12 +273,14 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
                 .add(drawn(31, 370, 1.15).mul(0.2))
                 .add(drawn(9, 83, 1.2).mul(0.14)),
         );
-        holed.assign(
-            grain.y
-                .mul(0.3)
-                .add(fine.y.mul(0.4))
-                .add(drawn(5, 31, 1.2).mul(0.3)),
-        );
+        // Read askew, each its own way, or their repeat shows as a weave.
+        const askew = (meters: number, turn: number) => {
+            const [across, high] = [Math.cos(turn) / meters, Math.sin(turn) / meters];
+            const [x, y] = [flow.add(bend), poured];
+            return u_seaPattern.sample(vec2(x.mul(across).sub(y.mul(high * 0.6)), x.mul(high).add(y.mul(across * 0.6))))
+                .y;
+        };
+        holed.assign(askew(43, 0.5).mul(0.34).add(askew(19, -0.77).mul(0.36)).add(askew(7.3, 1.13).mul(0.3)));
         streams.assign(smoothstep(0.34, 0.62, drawn(347, 2900, 0.9)));
         ropes.assign(
             drawn(149, 230, -0.8)
@@ -448,12 +455,16 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(smoothstep(0.5, 0.97, face))
         .mul(spray.oneMinus())
         .mul(manner.ragged.min(1));
-    return { color, shows: mix(1, mix(smoke, curtain, smoothstep(0.02, 0.25, closes)), spray), face, heads, falls };
+    const left = smoothstep(0, 0.2, holed.mul(0.5).add(0.45).sub(spills.mul(1.2))).toVar();
+    const shows = mix(1, mix(smoke, curtain, smoothstep(0.02, 0.25, closes)), spray).mul(
+        mix(1, left, step(0.001, spills)),
+    );
+    return { color, shows, face, heads, falls };
 };
 
 /** The wave's material: laid by its `profile` (how far forward, how high, how long up, each to its height) and `turned`. */
 export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiState): MeshBasicNodeMaterial => {
-    const { height, away, apron, leans, veiled, way, walked, time, closes, look: manner } = state;
+    const { height, away, apron, leans, veiled, way, walked, time, closes, thrown, lands, least, look: manner } = state;
     const climbs = manner.pace.mul(waveLook.rush);
     const hangs = leans.mul(manner.leans);
     const { aside, crestAt, lipAt } = waveShape;
@@ -482,7 +493,7 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         .mul(0.11)
         .add(sin(line.mul(0.083).add(2)).mul(0.07))
         .add(sin(line.mul(0.0123).add(1)).mul(0.13));
-    const lipRound = mix(1.5, Math.PI - footRound, closes).add(raggedLip.mul(closes.oneMinus()));
+    const lipRound = mix(1.5, Math.PI - footRound, thrown).add(raggedLip.mul(thrown.oneMinus()));
     const round = mix(
         mix(footRound, crestRound, clamp(positionGeometry.y.div(crestAt), 0, 1).pow(0.9)),
         lipRound,
@@ -521,7 +532,6 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
                     lift.mul(0.1).add(fallen.mul(0.09)).add(hangs.mul(0.5)).add(manner.ragged.mul(0.1)).add(0.04),
                 ),
             );
-        const { hangs: least, lands } = waveFallConfig.shut;
         const { sunk } = waveShape;
         const out = away.sub(forward.mul(tall)).toVar();
         const roof = mix(tall, least, closes.pow(0.5));

@@ -63,14 +63,35 @@ export const addOpening = (
         );
 };
 
+/** What stands on a door of boards that fills an opening: two rails across it, the straps of its hinges, and a ring to pull it by. */
+export const addDoorIrons = (
+    { mesh }: ChunkContext,
+    paint: MaterialKey,
+    { middle, wide, springing }: Opening,
+): void => {
+    const half = wide / 2 - 0.05;
+    for (const up of [0.22, springing - 0.12]) {
+        mesh.box(paint, [middle - half, up, 0.012], [middle + half, up + 0.15, 0.034]);
+        mesh.box('terraceIron', [middle - half, up + 0.055, 0.034], [middle + half * 0.4, up + 0.095, 0.046]);
+    }
+    const [x, y] = [middle + half - 0.09, 1.02];
+    mesh.box('terraceIron', [x - 0.03, y - 0.05, 0.012], [x + 0.03, y + 0.07, 0.022]);
+    const ring = Array.from({ length: 8 }, (_, step): Vec2 => {
+        const angle = (step / 7) * Math.PI * 2;
+        return [x + Math.sin(angle) * 0.05, y - 0.02 + Math.cos(angle) * 0.05];
+    });
+    for (let step = 1; step < ring.length; step++)
+        mesh.tube('terraceIron', [...ring[step - 1], 0.034], [...ring[step], 0.034], 0.008, 3);
+};
+
 /** A pair of louvred shutters folded back against the wall either side of a window. */
 export const addShutters = ({ mesh }: ChunkContext, z: number, { middle, wide, bottom, springing }: Opening): void => {
     const top = springing + wide * 0.32;
     for (const side of [-1, 1]) {
         const at = middle + side * (wide / 2 + 0.34);
-        mesh.box('houseTeal', [at - 0.19, bottom, z + 0.02], [at + 0.19, top, z + 0.05]);
+        mesh.box('doorTeal', [at - 0.19, bottom, z + 0.02], [at + 0.19, top, z + 0.05]);
         for (let up = bottom + 0.09; up < top - 0.05; up += 0.095)
-            mesh.box('houseTeal', [at - 0.15, up, z + 0.05], [at + 0.15, up + 0.05, z + 0.066]);
+            mesh.box('doorTeal', [at - 0.15, up, z + 0.05], [at + 0.15, up + 0.05, z + 0.066]);
     }
 };
 
@@ -164,8 +185,9 @@ export const addCliffHouse = (
         // A moulding of plaster all along under the roof.
         mesh.roundedBox('conventStone', [-half - 0.07, top - 0.16, -2.8], [half + 0.07, top - 0.03, 0.08], 0.03);
         const doorAt = random.chance(0.5) ? -half * 0.42 : half * 0.42;
-        addOpening(context, 0, { middle: doorAt, wide: 1.05, bottom: 0, springing: 1.7, filling: 'houseTeal' });
-        for (const up of [0.55, 1.15]) mesh.box('houseTeal', [doorAt - 0.38, up, 0], [doorAt + 0.38, up + 0.42, 0.03]);
+        const door: Opening = { middle: doorAt, wide: 1.05, bottom: 0, springing: 1.7, filling: 'doorTeal' };
+        addOpening(context, 0, door);
+        addDoorIrons(context, 'doorTeal', door);
         mesh.box('conventStone', [doorAt - 0.75, -0.3, 0], [doorAt + 0.75, 0.06, 0.34]);
         addOpening(context, 0, { middle: -doorAt, wide: 0.72, bottom: 1, springing: 1.75, filling: 'inkBlack' });
         if (storeys > 1) {

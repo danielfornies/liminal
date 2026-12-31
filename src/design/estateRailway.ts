@@ -1,7 +1,7 @@
 import { floorMod, sagAt } from '../shared/math';
 import { hash, hashUnit } from '../shared/random';
 import type { ChunkCoordinates } from '../types/world';
-import { estateAxis, estateBlocksOf } from './hillEstate';
+import { estateAxis, estateBlocksOf, streetTwin } from './hillEstate';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -18,7 +18,8 @@ export const estateRailwayConfig = {
 } as const;
 
 /** Where a chunk lies along the railway: how many rooms past a crossing, what the stretch from there to the next is known by, and which. */
-const placeAlong = (seed: number, { x, z }: ChunkCoordinates) => {
+const placeAlong = (seed: number, chunk: ChunkCoordinates) => {
+    const { x, z } = streetTwin(seed, chunk);
     const { along } = estateBlocksOf(seed);
     const [at, row] = estateAxis(seed) === 'x' ? [x, z] : [z, x];
     const past = floorMod(at, along);

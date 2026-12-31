@@ -1,9 +1,11 @@
 import type { ArchetypeId } from '../design/archetypes';
 import { cliffZone } from '../design/cliffs';
-import { keepsItsGround } from '../design/hillEstate';
+import { hillEstateConfig, keepsItsGround } from '../design/hillEstate';
 import {
     bandRoomBeside,
     drawTheme,
+    hasHomeStreets,
+    homeStreetsAt,
     isConventGround,
     journeyEditionOf,
     keepsLevels,
@@ -172,7 +174,10 @@ export type District = { family: FamilyId; zone: ZoneId; depth: number; archetyp
  * Whether the bedroom opens into the spa, inside its ring of service corridors: only in a dream that starts
  * in the baths. Any other dream's own places reach right up to the bedroom door.
  */
-const opensIntoSpa = (seed: number): boolean => presetOf(seed)?.start === 'baths';
+const opensIntoSpa = (seed: number): boolean => presetOf(seed)?.start === 'baths' && !hasHomeStreets(seed);
+
+/** What the streets of home are a district of. */
+const homeDistrict = (): District => ({ family: 'land', zone: hillEstateConfig.zone, depth: 1 });
 
 /** How far from the bedroom a pocket may first stand: past the spa and its ring, or as far out where there are none. */
 const pocketsFrom = regionConfig.spaRadius + regionConfig.serviceBandWidth + 2;
@@ -193,6 +198,7 @@ export const districtOf = (seed: number, coordinates: ChunkCoordinates): Distric
             ...(stretch.archetype ? { archetype: stretch.archetype } : {}),
         };
     };
+    if (homeStreetsAt(seed, coordinates)) return homeDistrict();
     if (!opensIntoSpa(seed)) return district();
 
     const { spaRadius, serviceBandWidth } = regionConfig;
@@ -233,6 +239,8 @@ const rawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
 };
 
 const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
+    if (homeStreetsAt(seed, coordinates)) return hillEstateConfig.zone;
+
     const { spaRadius, serviceBandWidth } = regionConfig;
     const point = warped(seed, coordinates);
     const distance = Math.hypot(point.x - 0.5, point.z - 0.5);

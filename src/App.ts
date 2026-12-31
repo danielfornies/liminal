@@ -38,7 +38,7 @@ import { lampBefore } from './design/followingDark';
 import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
-import { placeOf } from './design/journey';
+import { homeStreetsAt, placeOf } from './design/journey';
 import { knockConfig } from './design/knocking';
 import { leadingLightConfig } from './design/leadingLight';
 import { rememberStared } from './design/lookedAt';
@@ -617,6 +617,8 @@ export class App {
     private lastChunk?: ChunkCoordinates;
     /** Whether the exit is a few rooms off on foot, worked out only for someone due a last meeting with the statue. */
     private nearExit = false;
+    /** Whether the walk is still on the streets of home, on the way out, where nobody and nothing is met. */
+    private isSettingOff = false;
     private zone: ZoneId = 'spa';
     /** How often what stands in a cabin has come into sight or gone out of it. */
     private indoorsShown = 0;
@@ -1307,6 +1309,7 @@ export class App {
             },
             take: () => this.takenByTheWave(),
             pass: (seconds) => {
+                this.audio.waveLands();
                 this.audio.fromTheAbyss?.carry(seconds);
                 save.waveOver = true;
             },
@@ -1337,11 +1340,13 @@ export class App {
         tsunami.fall = this.options.falls ?? waveFalling.overShore;
         tsunami.isOver = waveFalling.isOver;
         tsunami.closes = waveFalling.closes;
-        const { deep } = waveFallConfig.floods;
-        ocean.surge = { come: waveFalling.floods, feet: this.player.position.y, deep };
+        const { broken, thrown, lands, isPassing, floods, deep } = waveFalling;
+        tsunami.breaking = { broken, thrown, lands, isPassing };
+        ocean.surge = { come: floods, feet: this.player.position.y, deep };
+        ocean.breaker.update(waveFalling.whiteWater, [x, this.player.position.y, z], isPassing);
         ocean.deluge.update(waveFalling.pours, [x, this.player.position.y, z]);
         if (waveFalling.underFor === undefined)
-            this.audio.waveUpon(waveFalling.isOver ? 0 : waveFalling.come, waveFalling);
+            this.audio.waveUpon(waveFalling.roar, isPassing ? { closes: 0, pours: 0, isQuiet: false } : waveFalling);
     }
 
     /** What someone it has struck sees, and less thrown about for someone who asked for less motion. It is made ready as it comes. */
@@ -1807,6 +1812,7 @@ export class App {
             {
                 levelAt: ([x, z]) => this.layout.seaLevelNear(chunkAt(x, z, worldConfig.chunkSize)),
                 seaAt: (point, level) => this.layout.seaAt(point, level),
+                shoresAt: (point) => this.layout.shoresAt(point),
                 profile: this.layout.seaProfile,
                 outToSea: this.layout.outToSea,
                 waveAt: ([x, z]) => {
@@ -2390,6 +2396,8 @@ export class App {
         this.lastChunk = here;
         this.layout.dreamAhead(here);
         this.foreseeWeather(here);
+        this.isSettingOff = homeStreetsAt(this.layout.seed, here) === 'leaving';
+        this.atmosphere.hourStands = this.isSettingOff;
         // Finding the way there on foot takes a few milliseconds, so only for those it matters to.
         this.nearExit =
             isPartingDue(this.statueMemory, true) && this.layout.isNearExit(here, statueConfig.parting.rooms);
@@ -2409,7 +2417,12 @@ export class App {
         const record = this.layout.chunk(chunk);
         const { chunkSize } = worldConfig;
         const middle: Vec2 = [(chunk.x + 0.5) * chunkSize, (chunk.z + 0.5) * chunkSize];
-        return { ...record, mood: moodOf(record), strangeness: strangenessAt(this.layout.seed, middle) };
+        return {
+            ...record,
+            mood: moodOf(record),
+            strangeness: strangenessAt(this.layout.seed, middle),
+            isStill: homeStreetsAt(this.layout.seed, chunk) === 'leaving',
+        };
     }
 
     /** Settles the first weather of the walk over the nearest open place, while only a doorway or a window shows it. */
@@ -2869,6 +2882,7 @@ export class App {
                 under: this.underTheWave,
                 changes: this.strokes.count + this.standIns.version + this.farWays.version,
                 nearestChange,
+                isAtOnce: closes > 0,
             });
         // The sun's shadows are drawn along with the view when they are due.
         const seen = this.streamer.inSight(this.camera.position.toArray());
@@ -3731,7 +3745,12 @@ export class App {
         this.statue.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: this.unease.playing !== undefined || inGlass || this.shelter.within || this.taken.plays,
+            busy:
+                this.isSettingOff ||
+                this.unease.playing !== undefined ||
+                inGlass ||
+                this.shelter.within ||
+                this.taken.plays,
             // The dark that has it already is none it could warn of.
             dark: this.taken.plays ? undefined : this.uneaseEffects.dark,
             darkMayCome: this.unease.darkMayCome,
@@ -3751,7 +3770,12 @@ export class App {
         this.lostPiece.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: standing !== undefined || this.unease.playing !== undefined || inGlass || this.taken.plays,
+            busy:
+                this.isSettingOff ||
+                standing !== undefined ||
+                this.unease.playing !== undefined ||
+                inGlass ||
+                this.taken.plays,
             feet: this.feet,
             moving: this.player.speed > 0.4,
         });

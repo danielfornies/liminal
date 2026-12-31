@@ -2,6 +2,47 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, further down
+
+The shape of the bed applies to dreams you begin from now on. The water, the light and what lies about in it change in all of them, wherever you have not been yet.
+
+- Every shore has a sea of its own now, until you are a good way down. It is olive off the wood, very blue off the snow, and clear off the riviera. After that it is the same sea for everybody.
+- The bed is not flat any more. There are holes in it, and towers, and a valley that goes down. Everything can be climbed out of. We checked.
+- Somebody has been drawing circles in the sand, very neatly. There is one thing in the middle of each. Something else was dragged past, and we have no circle for that.
+- You will find what each place lost. The horses from the pier have got a long way. The telephone box still has its light on.
+- The weather comes down with you. If the sun is out, it stands in the water. If there is a storm, you will not see very far.
+- There are jellyfish, some of the time. There are also some fish that have stopped. They all face the same way. It is not towards you.
+- Very far down there is a lake. It has a shore, and a boat. The lantern is lit, so somebody must be coming back.
+
+## 31 December 2026, it keeps going
+
+This applies to the last shore of the creepier dreams.
+
+- The wave used to stop once it was over you, and fall. Water does not do that. It now carries on, and falls as well.
+- What comes over your head lands in front of you. A good deal of it then comes back. You will have noticed the other lot, behind.
+- Under it, the water runs for about six seconds and stops. Everything hangs there. Then it goes the other way.
+- If you got away, you may now turn round. It comes up the beach after you, slower and slower, and stops. We measured. It was thirteen metres.
+
+## 31 December 2026, the street you know
+
+This applies to every Drift you begin from now on. The dreams you are in keep the beginning they had.
+
+- Your front door opens on a street. It is the middle of the day, and the weather is nice.
+- Every blind is down. Everybody is out. We could not find out where they all went.
+- Nothing will happen to you there. It does not get late there either, however long you stay.
+- The baths are where they were, only further on. The walk is a little longer for it.
+- You come home by the same street. The houses are in the same order. It is the only thing about them we can promise.
+
+## 31 December 2026, downhill to the sea
+
+The slope applies to dreams you begin from now on, and the rest to all of them.
+
+- Behind the cliff the ground used to fall away inland, so you came to the sea uphill and saw a railing. It falls the other way now. We are told that is how it is done.
+- Somebody has cleared the wood here and there, in straight lines. You can see the water from well inside. The trees on either side say nothing about it.
+- There is less mist on that sea, and it is bluer. It was always there. We had been asked to keep it vague.
+- The doors in the town have been painted. They are boards now, with hinges, and a ring to pull. We have pulled it.
+- The walk along the edge used to stop where the cliff turned a corner, and go on further along. It goes round.
+
 ## 31 December 2026, nobody saw it start
 
 This applies to the same water as below.

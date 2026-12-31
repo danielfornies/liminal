@@ -12,6 +12,7 @@ import {
     positionLocal,
     sin,
     smoothstep,
+    step,
     uv,
     varying,
     vec3,
@@ -22,10 +23,11 @@ import { daylightLeft, surgeUnder } from '../../materials/nodes/sea';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 
 /**
- * What sifts down through the sea for ever, from everything that ever died in it: pale specks in a box `reach` metres
- * either way about the eye, that comes round again on itself, sinking at `sinks` metres a second.
+ * What sifts through the sea for ever, from everything that ever died in it: specks in a box `reach` metres either way about
+ * the eye, that comes round again on itself. What they are, and whether they sink or rise, is the water's own
+ * (`motes` in `design/seaWaters.ts`).
  */
-const snowLook = { count: 1100, reach: 7, sinks: 0.05, size: [0.004, 0.016], drift: 0.35, light: 1.3 } as const;
+const snowLook = { count: 1100, reach: 7, size: [0.004, 0.016], drift: 0.35 } as const;
 
 /** A number of a speck's own, from 0 to 1. */
 const own = (step: number): Node<'float'> => fract(float(instanceIndex).add(1).mul(step));
@@ -34,7 +36,8 @@ export class MarineSnow {
     readonly mesh: InstancedMesh;
 
     constructor(shared: SharedUniforms, layer: number) {
-        const { count, reach, sinks, size, drift, light } = snowLook;
+        const { count, reach, size, drift } = snowLook;
+        const { u_seaMotes, u_seaMotesFall } = shared;
         const material = new MeshBasicNodeMaterial({
             name: 'marineSnow',
             transparent: true,
@@ -56,7 +59,7 @@ export class MarineSnow {
             const rest = vec3(a, b, c)
                 .mul(box)
                 .add(wander)
-                .sub(vec3(0, time.mul(d.mul(0.8).add(0.6).mul(sinks)), 0));
+                .sub(vec3(0, u_seaMotesFall.x.mul(d.mul(0.8).add(0.6)), 0));
             // The box follows the eye, and each speck comes round in it without ever seeming to move with it.
             const about = fract(rest.sub(cameraPosition).div(box)).sub(0.5).mul(box).toVar();
             const still = cameraPosition.add(about).toVar();
@@ -67,21 +70,37 @@ export class MarineSnow {
                 smoothstep(reach * 0.55, reach, distance)
                     .oneMinus()
                     .mul(smoothstep(0.35, 0.9, distance))
-                    .mul(smoothstep(0, 0.25, shared.u_sea.x.sub(at.y))),
+                    .mul(smoothstep(0, 0.25, shared.u_sea.x.sub(at.y)))
+                    // The last of them come and go as the water turns.
+                    .mul(smoothstep(0, 0.06, u_seaMotesFall.z.add(0.06).sub(a))),
             );
-            lit.assign(shared.u_seaLight.mul(daylightLeft(shared.u_sea.x.sub(at.y))).add(0.004));
+            // What shines by itself comes and goes like an ember.
+            const glows = sin(time.mul(b.add(0.7)).add(c.mul(50)))
+                .mul(0.5)
+                .add(0.5)
+                .mul(u_seaMotes.w);
+            lit.assign(
+                shared.u_seaLight
+                    .mul(daylightLeft(shared, shared.u_sea.x.sub(at.y)))
+                    .add(0.004)
+                    .add(glows)
+                    .mul(u_seaMotes.xyz),
+            );
             const seen = cameraViewMatrix.mul(vec4(at, 1)).toVar();
             const wide = d
                 .mul(d)
                 .mul(size[1] - size[0])
-                .add(size[0]);
+                .add(size[0])
+                .mul(u_seaMotesFall.y)
+                // One that does not show covers nothing.
+                .mul(step(0.001, fade));
             return cameraProjectionMatrix.mul(vec4(seen.xy.add(positionLocal.xy.mul(wide)), seen.zw));
         })();
         material.colorNode = Fn(() => {
             const soft = exp(length(uv().sub(0.5)).mul(-7))
                 .sub(0.03)
                 .max(0);
-            return vec4(lit.mul(fade).mul(soft).mul(light), 1);
+            return vec4(lit.mul(fade).mul(soft), 1);
         })();
         this.mesh = new InstancedMesh(new PlaneGeometry(2, 2), material, count);
         this.mesh.frustumCulled = false;

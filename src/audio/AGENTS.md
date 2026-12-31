@@ -70,9 +70,11 @@ shriek, a pig's squeal, a roar, clicks, cracking bones and a rush of water, slow
 
 The great wave, coming down on somebody, is the loudest thing in the game (`waveUpon.ts`): the ground going, a weight below
 hearing, the air tearing before it, and everything that can rattle. As its crest falls it is thunder on thunder, recordings of
-storms slowed until they belong to something larger (`fall`), under the roar of the water landing all round. **It is all but
+storms slowed until they belong to something larger (`fall`), under the roar of the water landing all round. Half way
+through it lands, a blow that is felt (`land`), and further off for whoever got away. **It is all but
 silent for a breath before it strikes.** Then all of it lands at once and goes on landing for seconds, closing down to the
-lowest as the water shuts over their ears, and there is only the water rolling them, what runs into them, their heart
+lowest as the water shuts over their ears, and there is only the water rolling them, which dies away as it stops
+and comes on again as it draws back (`currentUnder`), what runs into them, their heart
 (`heartbeatsUnder`) and a ringing. The world above is not heard again. All of it goes through one press, so that nothing breaks up.
 
 In a lock at the bottom of the sea a buzzer sounds and the bolts go home, a pump labours, and the water pours in or runs out,

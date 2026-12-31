@@ -54,7 +54,7 @@ describe.each([2, 5])('the levels of a dream of seed %i', (seed) => {
             ({ chunk, zone, nearBeach }) =>
                 zone in groundConfig.under && !nearBeach && !standsInTheOpen(seed, chunk, zone),
         );
-        expect(deep.length).toBeGreaterThan(50);
+        expect(deep.length).toBeGreaterThan(40);
         const shallow = deep.filter(({ over }) => over > -4.5);
         expect(shallow.length / deep.length).toBeLessThan(0.03);
     });

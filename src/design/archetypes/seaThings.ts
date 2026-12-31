@@ -27,7 +27,7 @@ import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ShoreStyle } from '../shores';
 import { freeSpot } from './openLand';
 import { anyWay, anywhere, askew, randomTurns } from './recipes';
-import { addSeaRock, depthAt, layShoreBed, shoreOfRoom } from './seaGround';
+import { addSeaRock, depthAt, layRockFalls, layShoreBed, shoreOfRoom } from './seaGround';
 
 /**
  * What lies on the shores of the sea and on its bed. Each thing keeps to the depths it belongs to, and most to the
@@ -39,7 +39,7 @@ import { addSeaRock, depthAt, layShoreBed, shoreOfRoom } from './seaGround';
  * A thing the sea holds: the room round it, in metres, the depths of water it is found in (below 0 for dry), its odds
  * among the rest there, and how it is laid at a spot under `depth` metres of water.
  */
-type Thing = {
+export type Thing = {
     radius: number;
     depth: Vec2;
     odds: number;
@@ -50,7 +50,7 @@ type Thing = {
  * Set down any way round, tipped by up to `tilt` radians and sunk by up to `sink` metres, as the sea left it. A thing
  * `long` metres from end to end lies along the slope of the bed.
  */
-const settled = (context: ChunkContext, position: Vec2, tilt: number, sink: number, long = 0): PropPlacement => {
+export const settled = (context: ChunkContext, position: Vec2, tilt: number, sink: number, long = 0): PropPlacement => {
     const turns = randomTurns(context.random);
     const depth = context.random.range(0.2, 1) * sink;
     const pose = askew(context.random, Math.PI, tilt);
@@ -70,7 +70,7 @@ const settled = (context: ChunkContext, position: Vec2, tilt: number, sink: numb
 };
 
 /** A number from 0 to 1 that every room of a stretch of the bed, some 130 m across, has in common. */
-const hashByStretch = ({ info: { coordinates, worldSeed } }: ChunkContext, what: string): number =>
+export const hashByStretch = ({ info: { coordinates, worldSeed } }: ChunkContext, what: string): number =>
     hashUnit(worldSeed, Math.floor(coordinates.x / 8), Math.floor(coordinates.z / 8), 'sea stretch', what);
 
 /** What the sea's statues are of, the same all over a stretch: stone, or bronze, green and bleeding rust. */
@@ -340,12 +340,17 @@ const greatThings: readonly (readonly Thing[])[] = [
     [stoneSwimmer],
 ];
 
-/** Lays, at `chance`, one of the great things that lie on this stretch of the bed, if any do. */
-export const layGreatThing = (context: ChunkContext, chance: number): void => {
-    const kinds = greatThings[Math.floor(hashByStretch(context, 'great') * greatThings.length)];
-    if (!context.random.chance(chance)) return;
+/** Lays one of `things` in the room, by their odds, if there is space for it in the water it belongs in. */
+export const layOneOf = (context: ChunkContext, things: readonly Thing[]): void =>
+    layThing(context, pickOf(context, things));
 
-    layThing(context, pickOf(context, kinds));
+/** Lays, at `chance`, one of the great things that lie on this stretch of the bed; true if it was to. */
+export const layGreatThing = (context: ChunkContext, chance: number): boolean => {
+    const kinds = greatThings[Math.floor(hashByStretch(context, 'great') * greatThings.length)];
+    if (!context.random.chance(chance)) return false;
+
+    layOneOf(context, kinds);
+    return true;
 };
 
 /**
@@ -367,7 +372,7 @@ const intoStretch = (context: ChunkContext, kind: keyof typeof stretches, [x, z]
 };
 
 /** The weed of a room: brown in some, nearly black in most, and one colour to each, so it is drawn in one go. */
-const weedOf = ({ info: { coordinates, worldSeed } }: ChunkContext): 'kelp' | 'kelpDark' =>
+export const weedOf = ({ info: { coordinates, worldSeed } }: ChunkContext): 'kelp' | 'kelpDark' =>
     hashUnit(worldSeed, coordinates.x, coordinates.z, 'weed') < 0.35 ? 'kelp' : 'kelpDark';
 
 /** Heaps the rocks of a reef, great ones with small ones fallen against them, and grows the weed over them. */
@@ -418,6 +423,7 @@ const growKelp = (context: ChunkContext): void => {
 /** Lays the wild bed under a room of the sea: call it before anything else is set down there. */
 export const layWildBed = (context: ChunkContext): void => {
     layShoreBed(context);
+    layRockFalls(context);
     layReef(context);
     growKelp(context);
 };

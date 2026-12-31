@@ -30,9 +30,20 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   glow of a lamp near it as closely as one that looks at the bed.
 - **Lights down in the abyss** (`Lures.ts`) come up out of the dark by whoever stands at the lip, drift and go out.
 - **It is no aquarium.** Silt hangs in the water, thick by the shore and clearer further out (`murk` in `seaLight`), and
-  rolls by in drifts. The water's light is greyed by it (`siltGrey`). Keep the bed mostly empty and the far shapes few.
+  rolls by in drifts. The water's light is greyed by it (`own` in
+  `design/seaWaters.ts`). Keep the bed mostly empty and the far shapes few.
 - **What the water hides is not drawn.** Chunks past `seenWithin` are left out while the eye is well under, and no room is
-  captured for its sheen. That pays for the bed, so keep `murk` and `leastSeen` in step with it.
+  captured for its sheen. That pays for the bed. `murkIn` says how much murk there is where the eye is, for the shader
+  (`u_seaSky.y`) and for `seenWithin` alike, and is never less than out by the lip, so clear water costs no more than that.
+  Past 16 m half the blades of the kelp are left out as well, which is most of what the bed weighs.
+- **The water changes with its shore and its weather on the CPU alone** (`settleWater` and `shedLight` in `Ocean.ts`, from
+  `design/seaWaters.ts`): all of it is uniforms, so no shader does more for it. `u_seaLight` is the light of the day to an eye over the
+  sea, as the great wave and the ship are tuned to, and what the weather lets down to an eye under it. Lightning is added to
+  that without easing.
+- **It is darker out to sea than back towards the shore** (`seaward` in `seaLight`), so the way down can be told by looking round.
+- **Rain rings the surface from under it** (`ringsUnder` in `materials/oceanMaterial.ts`), worked out for the few metres where they show.
+- **Jellyfish** (`Jellies.ts`) are one draw of light alone, in a box about the eye that comes round on itself as the specks do. Those that
+  do not show are folded away to nothing, and so are the specks.
 - **The surge** under the swell carries the weed, the specks in the water and the eye to and fro together (`surge` in
   `materials/nodes/sea.ts`, `rocking` in `Ocean.ts`).
 - **Surfaces are at the limit of 16 textures.** Never have one read the chart or the foam.
@@ -69,9 +80,15 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   - **Its crest comes down in a barrel** (`closes`), one curve from its foot up its face, over the eye and down to the ground
     inland (`round` in `materials/tsunamiMaterial.ts`), a curtain of water falling before it. It shuts the sky out, so what is
     left of that is a slit ahead, and `light` in `world/WaveFalling.ts` dims the rest.
+  - **White water runs in before it** (`Breaker.ts`): fronts of foam with rags of spray torn off the top. The wave lies behind
+    everything, but these stand in the place, and go over the rocks and houses one after another.
+    - They write no depth, or the lens takes them to be out of focus. So their rows are drawn with the nearest last.
+    - Their foam is cut from noise in three dimensions that moves with the front. Laid along their faces it smears at every fold.
   - **What falls off it round the player** is `Deluge.ts`: sheets of white water, the nearest in front of the eyes. Each is
     two falls, one through the other, in heads hardly longer than they are wide: drawn out any longer, it hangs like a curtain.
   - **The tide turns** (`Tide.surge`): the level of the sea itself comes up the beach, so it is waded in and sounds like any water.
+  - **Nothing far off comes in slowly while its crest comes down** (`isAtOnce` in `rendering/Arrivals.ts`). The view kept as a room is
+    built would lie over the moving water, as it was a second ago, with a bright line round it.
   - Whoever it strikes sees nothing of the place after that, only `rendering/BeneathWave.ts`: a place of its own, drawn to a texture
     the film grade shows instead. It holds black water in clouds, grit and bubbles, and all of `rendering/wreckage.ts` carried round
     the eye. It is made ready as the crest begins to come down, so that nothing is compiled as it strikes.

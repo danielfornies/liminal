@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { outFrom } from '../../construction/terrain';
-import { lerp2, midpoint } from '../../shared/geometry';
+import { distanceBetween, lerp2, midpoint } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 
 /**
@@ -44,6 +44,40 @@ export const shoreLine = (
             if (crossed.length === 2) runs.push({ from: crossed[0], to: crossed[1] });
         }
     return runs;
+};
+
+const meets = (first: Vec2, second: Vec2): boolean => distanceBetween(first, second) < 1e-6;
+
+/**
+ * The runs of a line joined end to end, a chain of points for every stretch of it in the room, whichever way it turns. No two
+ * points of one are closer than `apart`, but for its ends.
+ */
+export const chainRuns = (runs: readonly Run[], apart = 0.3): Vec2[][] => {
+    const left = [...runs];
+    const chains: Vec2[][] = [];
+    for (let first = left.pop(); first; first = left.pop()) {
+        let chain = [first.from, first.to];
+        for (let turned = 0; turned < 2; ) {
+            const end = chain[chain.length - 1];
+            const next = left.findIndex(({ from, to }) => meets(from, end) || meets(to, end));
+            if (next < 0) {
+                // Its other end next.
+                chain = chain.toReversed();
+                turned++;
+                continue;
+            }
+            const [{ from, to }] = left.splice(next, 1);
+            chain.push(meets(from, end) ? to : from);
+        }
+        const last = chain[chain.length - 1];
+        const kept: Vec2[] = [chain[0]];
+        for (const point of chain.slice(1, -1)) {
+            const isApart = [kept[kept.length - 1], last].every((other) => distanceBetween(point, other) >= apart);
+            if (isApart) kept.push(point);
+        }
+        chains.push([...kept, last]);
+    }
+    return chains;
 };
 
 export const middleOfRun = ({ from, to }: Run): Vec2 => midpoint(from, to);

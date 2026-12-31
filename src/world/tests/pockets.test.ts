@@ -1,6 +1,6 @@
-import { journeyPlan, placeOf } from '../../design/journey';
+import { homeStreetsAt, journeyPlan, placeOf } from '../../design/journey';
 import { type ChunkCoordinates, sides } from '../../types/world';
-import { chunkKey, edgeKey, neighborOf } from '../chunkKeys';
+import { chunkKey, chunkOfKey, edgeKey, neighborOf } from '../chunkKeys';
 import { pocketsOf } from '../pockets';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave } from '../worldSave';
@@ -56,8 +56,10 @@ describe('pockets', () => {
                 return known;
             };
             expect(exit && reached.has(chunkKey(exit))).toBe(true);
+            // A street of the estate may end, as streets do.
+            const isStreets = (key: string) => homeStreetsAt(seed, chunkOfKey(key)) !== undefined;
             const pockets = pocketsOf(reached, isOpen).filter(
-                ({ inside }) => inside.size < 12 && !inside.has(chunkKey(start)),
+                ({ inside }) => inside.size < 12 && !inside.has(chunkKey(start)) && ![...inside].every(isStreets),
             );
             expect(pockets.length, `seed ${seed}`).toBeLessThanOrEqual(6);
         }

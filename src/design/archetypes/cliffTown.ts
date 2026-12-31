@@ -3,12 +3,19 @@ import { openSpanOf } from '../../construction/edgeFrame';
 import { archHead } from '../../construction/elements/facadeSite';
 import { archBandOutline } from '../../construction/elements/ruins';
 import { hangCurtain, layVineRoof, type RoofRib } from '../../construction/elements/vines';
-import { addBalcony, addOpening, addShutters, fillOutline, type Opening } from '../../construction/props/cliffHouse';
+import {
+    addBalcony,
+    addDoorIrons,
+    addOpening,
+    addShutters,
+    fillOutline,
+    type Opening,
+} from '../../construction/props/cliffHouse';
 import { addClayPot, addDishLamp, addPottedOlive } from '../../construction/props/conventProps';
 import { addWashingLine } from '../../construction/props/streetProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp, lerp, middleOfSpan } from '../../shared/math';
-import { rectAround, rectBetween, rectCenter, rectCorners, subtractRects } from '../../shared/rect';
+import { rectAround, rectBetween, rectCenter, rectContains, rectCorners, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { type Ground, layOver, type SeaFrame, seaFrame } from './arrivalGround';
@@ -64,10 +71,10 @@ const dressFront = (context: ChunkContext, { rect, storeys }: House, side: Side,
         for (let column = 0; column < columns; column++) {
             const middle = middleOf(column) + random.range(-0.12, 0.12);
             if (column === door) {
-                const paint = random.pick(['houseTeal', 'houseTeal', 'walnut', 'plankOld'] as const);
-                addOpening(context, 0, { middle, wide: 1, bottom: 0, springing: 1.75, filling: paint });
-                for (const up of [0.5, 1.1])
-                    mesh.box(paint, [middle - 0.36, up, 0.01], [middle + 0.36, up + 0.44, 0.035]);
+                const paint = random.pick(['doorTeal', 'doorTeal', 'walnut'] as const);
+                const opening: Opening = { middle, wide: 1, bottom: 0, springing: 1.75, filling: paint };
+                addOpening(context, 0, opening);
+                addDoorIrons(context, paint, opening);
                 mesh.box('conventStone', [middle - 0.68, -0.4, 0], [middle + 0.68, 0.07, 0.3]);
                 if (random.chance(0.6)) addDishLamp(context, { position: [middle + 0.85, 0], turns: 0 }, 2.35);
                 addClayPot(
@@ -262,7 +269,6 @@ export const layTown = (ground: Ground): void => {
     const frame = seaFrame(context);
     const { point, yaw } = frame;
     const open = waysIn(context);
-    layOver(ground, 'conventPaving', () => 1, 0.035);
     // No grass comes up through the lanes.
     if (isFree([size / 2, size / 2], 0) && context.info.record.zone !== 'sea')
         context.keptClear.push({ x0: 0, z0: 0, x1: size, z1: size });
@@ -301,6 +307,10 @@ export const layTown = (ground: Ground): void => {
                 }
             }
         }
+    layOver(ground, 'conventPaving', () => 1, {
+        lift: 0.035,
+        isHidden: (at) => houses.some(({ rect }) => rectContains(rect, at)),
+    });
     for (const house of houses) {
         raiseHouse(context, house);
         for (const side of sides) {

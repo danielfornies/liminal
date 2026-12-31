@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { typedEntries, typedKeys } from '../../shared/objects';
 import { type ChunkCoordinates, sides, type ZoneId } from '../../types/world';
-import { neighborOf } from '../../world/chunkKeys';
+import { chunkOfKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { type ArchetypeId, archetypes } from '../archetypes';
@@ -9,7 +9,7 @@ import { plazaAt } from '../blockPlan';
 import { lotAt } from '../cityGrid';
 import { parseSteps } from '../dreamSteps';
 import { frontOn } from '../fronts';
-import { latestJourney } from '../journey';
+import { journeyPlan, latestJourney } from '../journey';
 import { liesOpen } from '../openYards';
 import {
     blockAt,
@@ -110,16 +110,13 @@ describe('places that stand within another', () => {
 
     test('are walked into and out of again on the way through industry', () => {
         expect(latestJourney).toBeGreaterThanOrEqual(12);
-        const layout = new WorldLayout(9, emptySave());
-        const industry = Array.from({ length: 12 * 20 }, (_, index) => ({
-            x: -8 + (index % 12),
-            z: -72 + Math.floor(index / 12),
-        }));
-        const crossings = industry.flatMap((chunk) => {
-            const zone = layout.zoneOf(chunk);
-            const east = { x: chunk.x + 1, z: chunk.z };
-            const pair = [zone, layout.zoneOf(east)].sort().join();
-            return pair === 'gasworks,works' ? [layout.edgesOf(chunk).e.shape.kind] : [];
+        const crossings = [7, 9, 11].flatMap((seed) => {
+            const layout = new WorldLayout(seed, emptySave());
+            return [...journeyPlan(seed).places.keys()].map(chunkOfKey).flatMap((chunk) => {
+                const east = { x: chunk.x + 1, z: chunk.z };
+                const pair = [layout.zoneOf(chunk), layout.zoneOf(east)].sort().join();
+                return pair === 'gasworks,works' ? [layout.edgesOf(chunk).e.shape.kind] : [];
+            });
         });
         expect(crossings.length).toBeGreaterThan(10);
         const open = crossings.filter((kind) => kind !== 'wall').length;

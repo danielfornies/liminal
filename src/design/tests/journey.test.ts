@@ -25,10 +25,11 @@ describe('the journey', () => {
     test('sets off out of the bedroom door and runs a long way through every family to its far end', () => {
         for (const seed of seeds) {
             const plan = journeyPlan(seed);
-            const { length } = journeyEditions[latestJourney];
+            const { length, homeStreets } = journeyEditions[46];
+            const streets = homeStreets.leaving + homeStreets.returning;
             expect(plan.edition).toBe(latestJourney);
-            expect(plan.length).toBeGreaterThanOrEqual(length[0]);
-            expect(plan.length).toBeLessThanOrEqual(length[1]);
+            expect(plan.length).toBeGreaterThanOrEqual(length[0] + streets);
+            expect(plan.length).toBeLessThanOrEqual(length[1] + streets);
             expect(new Set(familiesOf(plan)).size).toBe(Object.keys(regionConfig.families).length);
             // The bedroom door faces north, towards -z.
             const end = plan.spine[plan.spine.length - 1];

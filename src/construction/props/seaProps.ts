@@ -21,6 +21,9 @@ const bladeShape = [
     [1, 0.08],
 ] as const;
 
+/** From how near a plant of kelp has all its blades, in metres to its room: past there half of them are as many as show. */
+const fullBladedWithin = 16;
+
 /**
  * One plant of giant kelp rooted at `position`, as tall as `height`: a few bare stipes no thicker than a finger, held
  * straight up by their floats, a ragged blade trailing from each. A plant as tall as the water is deep lies over along
@@ -66,7 +69,9 @@ export const addKelp = (
                     ];
                 });
             const [left, right] = [edge(-1), edge(1)];
-            mesh.strip(material, left, right, [0, 1, 0]);
+            const draw = () => mesh.strip(material, left, right, [0, 1, 0]);
+            if (blade % 2) draw();
+            else mesh.within(fullBladedWithin, draw);
         }
     }
 };

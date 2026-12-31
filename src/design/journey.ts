@@ -159,12 +159,22 @@ type JourneyShape = {
     unveils?: 'views' | 'shores' | 'paths' | 'stairs' | 'gardens';
     /** What the ground behind the convent's cliff is, one stretch of it after another (`arrivals.ts`); its open terraces without. */
     arrivals?: readonly Arrival[];
+    /** Whether the land climbs away behind the convent's cliff (`landForm.ts`). */
+    climbs?: boolean;
     /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
     oneSea?: true;
     /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
     tideSpurs?: true;
+    /** Whether the bed of the sea has great shapes on it: canyons, holes, stacks and tables of rock (`seaForms.ts`). */
+    seaForms?: true;
     /** Whether country whose weather never meets has a room of something between it (`countryBetween` in `transitions.ts`). */
     climates?: true;
+    /**
+     * How long the streets of home are, in chunks along the band, in a dream that has them (`WorldPreset.homeStreets`): on the
+     * way out, from the bedroom, and on the way back to the exit. The walk is that much longer than its `length`, and opens
+     * round the bedroom `radius` wide, so that the first side street can be reached whichever way the walk heads off.
+     */
+    homeStreets?: { leaving: number; returning: number; radius: number };
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -1331,6 +1341,141 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-fourth, the land climbs away behind those cliffs, so the sea is in sight from well within what stands there. */
+    45: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the forty-fifth, a drift setting off down the streets the player knows, and coming home by them. */
+    46: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 8 },
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the forty-sixth, the bed of the sea has canyons, holes and stacks of rock on it, no two stretches alike. */
+    47: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 8 },
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1408,6 +1553,12 @@ export const laysWideYards = (edition: JourneyEdition): boolean => {
 export const laysTideSpurs = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.tideSpurs === true;
+};
+
+/** Whether great shapes are laid on the bed of the sea in worlds planned by `edition` (`seaForms.ts`). */
+export const laysSeaForms = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.seaForms === true;
 };
 
 /** Whether a room of other country lies between two whose weather never meets in worlds planned by `edition`. */
@@ -1539,8 +1690,14 @@ const hangsGardens = (edition: JourneyEdition): boolean => {
     return unveils === 'gardens';
 };
 
+/** Whether the land climbs away behind the convent's cliff in worlds planned by `edition`. */
+export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
+    const { climbs }: JourneyShape = journeyEditions[edition];
+    return climbs === true;
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 44;
+export const latestJourney: JourneyEdition = 47;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1557,6 +1714,24 @@ export const useJourneyEdition = (seed: number, edition: JourneyEdition): void =
 };
 
 export const journeyEditionOf = (seed: number): JourneyEdition => editions.get(seed) ?? latestJourney;
+
+/** The worlds that are no walk of their own: previews, and the ground beyond the walls of the curated world. */
+const streetless = new Set<number>();
+
+/** Says whether the world of `seed` is a walk of its own, which may set off down the streets of home. */
+export const useHomeStreets = (seed: number, isWalk: boolean): void => {
+    if (isWalk) streetless.delete(seed);
+    else streetless.add(seed);
+};
+
+/** Whether the walk of a world sets off down the streets of home and comes back by them. */
+export const hasHomeStreets = (seed: number): boolean => {
+    const { homeStreets }: JourneyShape = journeyEditions[journeyEditionOf(seed)];
+    const dream = dreamOf(seed);
+    if (!homeStreets || streetless.has(seed) || dream.kind !== 'preset') return false;
+
+    return worldPreset(dream.preset).homeStreets === true;
+};
 
 /**
  * A stretch the dreamer chose as they neared it: its family, and how much likelier each of its themes is
@@ -1581,7 +1756,7 @@ const dreamtOf = (seed: number): DreamtStretch[] => dreamtStretches.get(seed)?.s
  * rules, or walked differently, never share what they work out.
  */
 export const worldKey = (seed: number): string =>
-    `${seed}/${journeyEditionOf(seed)}/${dreamKey(dreamOf(seed))}/${dreamtStretches.get(seed)?.key ?? ''}`;
+    `${seed}/${journeyEditionOf(seed)}/${dreamKey(dreamOf(seed))}/${dreamtStretches.get(seed)?.key ?? ''}${streetless.has(seed) ? '/away' : ''}`;
 
 /** A point along the band's middle line, `along` chunks from the bedroom, and the way it runs there. */
 type SpineSample = { x: number; z: number; along: number; tangent: Vec2 };
@@ -1608,6 +1783,12 @@ export type DeadEnd = {
  */
 export type Stretch = { family: FamilyId; zones: ZoneOdds; pockets: ZoneOdds; archetype?: ArchetypeId };
 
+/**
+ * The streets of the estate on the hill a walk sets off down and comes home by (`hillEstate.ts`), as where along the band the
+ * first end and the last begin, in chunks. The stretches of its families share what lies between.
+ */
+type HomeStreets = { leavesAt: number; returnsFrom: number };
+
 export type JourneyPlan = {
     edition: JourneyEdition;
     length: number;
@@ -1620,6 +1801,7 @@ export type JourneyPlan = {
     entrances: Set<string>;
     /** Where the sea runs along the band, if it does. */
     bays?: Bays;
+    homeStreets?: HomeStreets;
 };
 
 const spineStep = 0.25;
@@ -1865,10 +2047,15 @@ const nearestSample = (spine: SpineSample[], x: number, z: number): SpineSample 
     return best;
 };
 
-/** Half the band's width at `along`, in chunks. */
+/**
+ * Half the band's width at `along`, in chunks. It never narrows on the streets of home, whose side streets lie far apart: a
+ * street that ran off its side before the first of them would lead nowhere.
+ */
 export const bandHalfWidthAt = (seed: number, along: number): number => {
     const { base, swing, wavelength, least } = journeyConfig.halfWidth;
-    return Math.max(least, base + swing * valueNoise(along / wavelength, 0.5, hash(seed, 'journey', 'width')));
+    const width = Math.max(least, base + swing * valueNoise(along / wavelength, 0.5, hash(seed, 'journey', 'width')));
+    const streets = homeStreetsAlong(seed, walkLength(seed));
+    return streets && (along < streets.leavesAt || along >= streets.returnsFrom) ? Math.max(width, base) : width;
 };
 
 /** No blind way hangs off the coast's side this close to a bay, in chunks: the sea lies there. */
@@ -1961,29 +2148,57 @@ const growDeadEnds = (
 };
 
 /** The lie of a journey, which the families along it never change: its length, its band and its dead ends. */
-type JourneyShapeLaid = Pick<JourneyPlan, 'length' | 'spine' | 'places' | 'deadEnds' | 'entrances' | 'bays'>;
+type JourneyShapeLaid = Pick<
+    JourneyPlan,
+    'length' | 'spine' | 'places' | 'deadEnds' | 'entrances' | 'bays' | 'homeStreets'
+>;
+
+/** How long the walk of a world is, in chunks along its band. */
+const walkLength = (seed: number): number => {
+    const { length, stepLength, homeStreets }: JourneyShape = journeyEditions[journeyEditionOf(seed)];
+    const dream = dreamOf(seed);
+    if (dream.kind === 'custom') return dream.steps.length * stepLength;
+
+    const [shortest, longest] = length;
+    const drifts = shortest + hashUnit(seed, 'journey', 'length') * (longest - shortest);
+    return hasHomeStreets(seed) && homeStreets ? drifts + homeStreets.leaving + homeStreets.returning : drifts;
+};
+
+/** Where the streets of home lie along a walk `length` long, in a world that has them. */
+const homeStreetsAlong = (seed: number, length: number): HomeStreets | undefined => {
+    const { homeStreets }: JourneyShape = journeyEditions[journeyEditionOf(seed)];
+    if (!homeStreets || !hasHomeStreets(seed)) return undefined;
+
+    return { leavesAt: homeStreets.leaving, returnsFrom: length - homeStreets.returning };
+};
 
 const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
     const {
-        length: span,
+        start: opening,
         stepLength,
-        start,
         blindWays,
         coast,
         inlets,
         unveils,
+        homeStreets,
     }: JourneyShape = journeyEditions[edition];
-    const [shortest, longest] = span;
     const dream = dreamOf(seed);
-    const roll = hashUnit(seed, 'journey', 'length');
-    const length = dream.kind === 'custom' ? dream.steps.length * stepLength : lerp(shortest, longest, roll);
+    const streets = hasHomeStreets(seed) ? homeStreets : undefined;
+    const start = streets ? { ...opening, radius: streets.radius } : opening;
+    const length = walkLength(seed);
     const spine = laySpine(seed, length);
     const walk = dream.kind === 'custom' ? 'custom' : 'drift';
     const aloft = (dream.kind === 'custom' ? dream.steps : []).flatMap(({ zone }, step) =>
         zones[zone].aloft ? [{ from: step * stepLength, to: (step + 1) * stepLength }] : [],
     );
     const bays = coast
-        ? layBays(seed, length, unveils ? `${walk}${unveiledLies[unveils]}` : inlets ? `${walk}Inlets` : walk, aloft)
+        ? layBays(
+              seed,
+              length,
+              unveils ? `${walk}${unveiledLies[unveils]}` : inlets ? `${walk}Inlets` : walk,
+              aloft,
+              streets,
+          )
         : undefined;
     const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + blindWays.reach[1] + 4;
     const xs = spine.map(({ x }) => x);
@@ -2007,9 +2222,25 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
             if (inside) places.set(chunkKey({ x, z }), { along });
         }
     }
-    const deadEnds = growDeadEnds(seed, blindWays, length, spine, places, bays);
+    // No blind way opens off the streets of home: a wonder there would give the walk away.
+    const ways = streets
+        ? {
+              ...blindWays,
+              from: Math.max(blindWays.from, streets.leaving + 1),
+              before: Math.max(blindWays.before, streets.returning + 1),
+          }
+        : blindWays;
+    const deadEnds = growDeadEnds(seed, ways, length, spine, places, bays);
     const entrances = new Set(deadEnds.map(({ entrance }) => entrance));
-    return { length, spine, places, deadEnds, entrances, ...(bays ? { bays } : {}) };
+    return {
+        length,
+        spine,
+        places,
+        deadEnds,
+        entrances,
+        ...(bays ? { bays } : {}),
+        ...(streets ? { homeStreets: homeStreetsAlong(seed, length) } : {}),
+    };
 };
 
 /** How many families a world's journey runs through, as `edition` lays it: a number, or every one. */
@@ -2052,7 +2283,7 @@ export const journeyPlan = (seed: number): JourneyPlan => {
         if (plans.size > 16) plans.clear();
         if (shapes.size > 16) shapes.clear();
         const edition = journeyEditionOf(seed);
-        const shapeKey = `${seed}/${edition}/${dreamKey(dreamOf(seed))}`;
+        const shapeKey = `${seed}/${edition}/${dreamKey(dreamOf(seed))}/${hasHomeStreets(seed)}`;
         const shape = shapes.get(shapeKey) ?? layShape(seed, edition);
         shapes.set(shapeKey, shape);
         plan = layJourney(seed, edition, shape);
@@ -2073,7 +2304,8 @@ export const nextStretch = (seed: number): { index: number; border: number } | u
     const index = dreamtOf(seed).length + 1;
     if (index >= plan.stretches.length) return undefined;
 
-    return { index, border: (index * plan.length) / plan.stretches.length };
+    const { from, segment } = segmentsOf(plan);
+    return { index, border: from + index * segment };
 };
 
 /** The odds the rules give each family of coming at stretch `index` of a world's band, after those before it. */
@@ -2095,8 +2327,26 @@ export const placeOf = (plan: JourneyPlan, coordinates: ChunkCoordinates): Place
 export const isDeadEndEntrance = (seed: number, key: string): boolean => journeyPlan(seed).entrances.has(key);
 
 /** How far along the band a point lies, in chunks from the bedroom, by the nearest point of its middle line. */
-const alongAt = (seed: number, point: { x: number; z: number }): number =>
+export const alongAt = (seed: number, point: { x: number; z: number }): number =>
     nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
+
+/** Where along the band its stretches begin, past any streets of home, and how long each is, in chunks. */
+const segmentsOf = ({ length, stretches, homeStreets }: JourneyPlan): { from: number; segment: number } => {
+    const { leavesAt: from, returnsFrom: to } = homeStreets ?? { leavesAt: 0, returnsFrom: length };
+    return { from, segment: (to - from) / stretches.length };
+};
+
+/** Whether a chunk lies on the streets of home, and whether the walk is `leaving` by them there or `returning`. */
+export const homeStreetsAt = (seed: number, { x, z }: ChunkCoordinates): 'leaving' | 'returning' | undefined => {
+    if (!hasHomeStreets(seed)) return undefined;
+
+    const plan = journeyPlan(seed);
+    if (!plan.homeStreets) return undefined;
+
+    const along = placeOf(plan, { x, z })?.along ?? alongAt(seed, { x: x + 0.5, z: z + 0.5 });
+    if (along < plan.homeStreets.leavesAt) return 'leaving';
+    return along >= plan.homeStreets.returnsFrom ? 'returning' : undefined;
+};
 
 /**
  * How far from the end of a bay, in chunks along the band, and how many times as likely the convent on the cliff is beside one:
@@ -2223,9 +2473,9 @@ const stretchPlaceAt = (seed: number, point: { x: number; z: number }) => {
             hash(seed, 'journey', 'border'),
         ) * borderWander.amount;
     const along = alongAt(seed, point) + wander;
-    const segment = plan.length / plan.stretches.length;
-    const index = clamp(Math.floor(along / segment), 0, plan.stretches.length - 1);
-    return { plan, along, index, local: along - index * segment, segment };
+    const { from, segment } = segmentsOf(plan);
+    const index = clamp(Math.floor((along - from) / segment), 0, plan.stretches.length - 1);
+    return { plan, along, index, local: along - from - index * segment, segment };
 };
 
 /**

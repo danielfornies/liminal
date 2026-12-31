@@ -190,6 +190,22 @@ export const seaMaterials = {
     /** Ribbons of weed, leaning with the swell. */
     kelp: { ...frond, color: '#3d3a1c' },
     kelpDark: { ...frond, color: '#241f12' },
+    /** Grass that grows under the sea, where the light still reaches the bed. */
+    seaGrass: { ...frond, color: '#2c3b1e', sway: 0.5 },
+    /** The stems of coral that grows in fans, dull red, yellow or bone, and dark where the light has gone out of them. */
+    seaFanRed: plain('#5e2622', 0.85),
+    seaFanPale: plain('#8d7f5c', 0.85),
+    /** Pipes of sponge, and the dark in them. */
+    spongeOchre: plain('#7d6436', 0.95),
+    spongeViolet: plain('#4a3f55', 0.95),
+    spongeMouth: plain('#0b0c0b', 1),
+    anemoneFoot: plain('#54302c', 0.6),
+    /** Whatever is black and hard down there: urchins, and mussels shut tight. */
+    urchin: plain('#101114', 0.42),
+    /** A fish that has stopped. */
+    fishSkin: { ...plain('#5b666b', 0.35, 0.3), sway: 0.3, thin: true },
+    /** Water so full of salt that it lies in a lake of its own at the bottom of the sea, and nothing in it rots. */
+    brine: plain('#04090a', 0.15),
     /** What stands in the tide, wood or concrete, stained by it and furred with weed and shell. */
     tideFur: {
         ...plain('#857d66', 0.8),
