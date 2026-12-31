@@ -30,6 +30,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `abyss.ts` | What waits past the lip of the abyss: when it calls, goes by and comes, and how long whoever is let go falls |
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
+| `washedUp.ts` | Where the great wave leaves whoever it takes, and what the climb from there is like |
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `clifftops.ts` | What stands at the top of a cliff over the sea on each shore: its rock, its railing, and the wall or bank before it |
 | `windingWay.ts` | The ways down a high cliff over the sea, a path or a stair cut in the rock, as the shape of the ground itself |
@@ -636,8 +637,15 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
       and off a shore with nothing of the kind the sleeper's own bedroom, in whose bed they wake.
   - **From the bed they climb**: up the slope, onto the beach and into the rooms the wave has been through (`drowned.ts`). Whatever takes
     them by the lip before they are ashore brings them back to where the wave left them (`save.washedUp`), never to the beach.
+  - **The mood of the shore is in the climb** (`climbOf`). Off a creepy one lamps are lit up the slope, one after another, as if somebody
+    had gone before them (`save.lampsHome`, laid as the lamps out of a cove are). Off a menacing one the wave is still draining away:
+    it draws at them down the slope and lets go again (`undertowAt`), the water is dark with silt, and what lives past the lip is heard
+    close behind all the way. **The undertow is always slower than they walk**, and has no hold on someone who crouches.
+  - **The sea stands longer in the rooms past the shore for someone it took** (`drains`, `save.waveTook`), and nature has turned in
+    them (`steeped` in a room's record), so having got away from it is worth something.
   - `WorldLayout.leftOnBed` lays the room in the nearest chunk of the bed nobody has built, so it changes no place already met.
-  - `?zone=sea&mood=creepy&washed=` with `lip`, `descent` or a shore such as `graves` begins there. `washed=inland` wants a whole dream.
+  - `?zone=sea&mood=creepy&washed=` with `lip`, `descent` or a shore such as `graves` begins there. In a whole
+    dream it begins from its last shore: `?dream=hotel,street,hotel,hotel,metro&washed=inland`.
   - Older saves may hold a dream that began again after the wave (`save.sunken`, `sunkenDream.ts`): the sea in all of it. No new one begins.
   - `?zone=sea&mood=menacing&wave=1&falls=0..1` holds it so far along its way in.
 - **It has been through the rooms past that shore** (`drowned.ts`). Where the last bay is creepy or menacing, its wave a black one
