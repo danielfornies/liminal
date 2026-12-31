@@ -8,7 +8,7 @@ import { ChunkContext } from '../ChunkContext';
 import { MeshBatcher } from '../MeshBatcher';
 import { addBoardwalk } from '../props/woodlandProps';
 import { buildGround, floorsBeside } from '../shell';
-import { groundHeight } from '../terrain';
+import { drawnHeight, groundCellMeters, groundHeight } from '../terrain';
 
 /** Rooms that cut holes in ground that does not always lie level with their floor plane. */
 const cutting: ArchetypeId[] = ['stepwell', 'streamCrossing', 'ropeGorge', 'drainedPool', 'bog'];
@@ -91,6 +91,29 @@ describe('open ground', () => {
         } finally {
             spy.mockRestore();
         }
+    });
+
+    test('is as high at every point as the triangle drawn there, for a paw to stand on', () => {
+        const layout = new WorldLayout(7, emptySave(), { zone: 'winter', archetype: 'wolfRidge' });
+        const context = new ChunkContext(layout.commitInfo({ x: 1, z: 1 }));
+        archetypes.wolfRidge.build(context);
+        const { terrain } = context;
+        const mesh = new MeshBatcher([0, 0]);
+        buildGround(mesh, terrain, 'winterSnow', groundCellMeters);
+        const heightAt = (point: Vec2) => groundHeight(terrain, point);
+        let checked = 0;
+        for (const { positions, normals } of mesh.entries())
+            for (let start = 0; start < positions.length; start += 9) {
+                if (normals[start + 1] < 0.3) continue;
+
+                const at = (axis: number) =>
+                    0.6 * positions[start + axis] +
+                    0.3 * positions[start + 3 + axis] +
+                    0.1 * positions[start + 6 + axis];
+                expect(drawnHeight(heightAt, [at(0), at(2)])).toBeCloseTo(at(1), 3);
+                checked++;
+            }
+        expect(checked).toBeGreaterThan(2000);
     });
 
     test('the side of a hill goes all the way down to a floor far below it', () => {

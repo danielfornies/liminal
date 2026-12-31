@@ -5,9 +5,10 @@ import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import type { Call } from '../design/sensing';
 import { zones } from '../design/zones';
 import { lerp, smoothstep } from '../shared/math';
-import { typedEntries } from '../shared/objects';
+import { typedEntries, typedKeys } from '../shared/objects';
 import type { Beast } from '../types/chunk';
 import type { Door, DoorDeed } from '../types/doors';
+import type { Vec2 } from '../types/geometry';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds, type ZoneBed } from '../types/zones';
@@ -50,6 +51,7 @@ import {
 import { surfConfig, surfHeard } from './surfHeard';
 import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder, thunderBelow } from './thunder';
+import { thunderRecordings } from './thunderRecordings';
 import { drip, FarWave, farWaveSound, lap, runoff, splash, WadingSound, type WadingState } from './water';
 import { WaveUpon } from './waveUpon';
 
@@ -323,7 +325,10 @@ export class AudioEngine {
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
         this.deep = new DeepVoices(context, noise, throughWater);
         this.wave = new FarWave(context, noise, this.output);
-        this.playerSounds = new RecordedTakes(context, 'player', playerRecordings);
+        const playerSounds = new RecordedTakes(context, 'player', playerRecordings);
+        this.playerSounds = playerSounds;
+        // Any floor may be a step away.
+        for (const id of typedKeys(playerRecordings)) playerSounds.ready(id);
         this.doors = new DoorSounds(context, noise, (bearing) => this.around(false, 0, bearing));
         this.breathing = new Breathing(context, this.output, this.playerSounds);
         const musicHush = gain(context, 1);
@@ -528,6 +533,7 @@ export class AudioEngine {
         const { context, noise } = this;
         if (!context || !noise || (come <= 0 && !this.upon)) return;
 
+        if (!this.upon) for (const distance of typedKeys(thunderRecordings)) void this.thunder?.ready(distance);
         this.upon ??= new WaveUpon(context, noise, (distance) => this.thunder?.any(distance));
         this.upon.follow(come, heard);
     }
@@ -549,6 +555,11 @@ export class AudioEngine {
     /** What lives in the abyss, as `audio/abyssVoice.ts` has it; none before there is any sound. */
     get fromTheAbyss(): AbyssVoice | undefined {
         return this.abyss;
+    }
+
+    /** Has the sounds of the doors near `position` ready before a hand is on one. Called every frame. */
+    readyDoors(doors: readonly Door[], position: Vec2): void {
+        this.doors?.ready(doors, position);
     }
 
     /** What a door does, heard `at` where it stands. */

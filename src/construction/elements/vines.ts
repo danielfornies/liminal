@@ -56,13 +56,18 @@ const sprayCount = ({ mesh }: ChunkContext, wanted: number): number =>
 
 /**
  * A crown or a bush of leaves, `radii` across: sprays over the whole of its outline, lit as one body from its `heart`, and
- * darker ones in it, so that what shows between them is shade.
+ * darker ones in it, so that what shows between them is shade. No spray of a bush seen from close by is drawn larger than `leaf`.
  */
 export const addLeafMass = (
     context: ChunkContext,
     id: CreeperId,
     at: Vec3,
-    { radii, sprays = 46, heart = at }: { radii: Vec3; sprays?: number; heart?: Vec3 },
+    {
+        radii,
+        sprays = 46,
+        heart = at,
+        leaf = Number.POSITIVE_INFINITY,
+    }: { radii: Vec3; sprays?: number; heart?: Vec3; leaf?: number },
 ): void =>
     context.mesh.withoutRefinement(() => {
         const { random } = context;
@@ -93,7 +98,7 @@ export const addLeafMass = (
             addSpray(context, materialOf(context, creeper, isInShade), centre, {
                 facing,
                 lit,
-                half: wide * random.range(0.26, 0.42),
+                half: Math.min(wide * random.range(0.26, 0.42), leaf * random.range(0.8, 1.2)),
                 turn: random.range(-0.8, 0.8),
             });
         }

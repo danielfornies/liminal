@@ -1,3 +1,4 @@
+import { drawnHeight } from '../construction/terrain';
 import { carriedBy, drawnBy } from '../design/seaCurrents';
 import { worldConfig } from '../design/worldConfig';
 import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPolygon } from '../shared/geometry';
@@ -400,6 +401,16 @@ export class WorldPhysics {
 
         const left = clamp((stands - chunk.elevation) / (stood - chunk.elevation), 0, 1);
         return carriedBy({ ...chunk.current, pace: chunk.current.pace * left }, position);
+    }
+
+    /** How high the floor under a point is drawn, for a paw to be set down on it, for a body with feet at `feet`. */
+    drawnFloorAt(position: Vec2, feet?: number): number {
+        const chunk = this.chunks.chunkAt(position);
+        if (!chunk) return this.floorAt(position, feet).height;
+
+        const region = chooseFloorRegion(chunk.floorRegions, position, feet, chunk.ground(position));
+        // The corners of its cell are asked of its own chunk, which knows its ground a little past its border.
+        return region ? regionHeight(region, position) : drawnHeight(chunk.ground, position);
     }
 
     /** The floor under a point for a body with feet at `feet` (see {@link chooseFloorRegion}), or the open ground. */

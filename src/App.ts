@@ -2490,6 +2490,7 @@ export class App {
         this.takeShelter(deltaSeconds, focus);
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
+        this.audio.readyDoors(nearbyDoors, focus);
         const haste = this.isInDrownedRoom && this.seaDraining.isLeft ? drainConfig.sooner : 1;
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease, haste);
         this.drainSea(deltaSeconds);
@@ -4472,7 +4473,8 @@ export class App {
             const reach = furthest ? Math.hypot(furthest[0] - x, furthest[2] - z) : 0;
             if (!furthest || reach < 7) continue;
             const distance = Math.min(reach - 0.6, 7 * (1 + far + spread * (2 * Math.random() - 1)));
-            const feet: Vec3 = [x + direction[0] * distance, furthest[1], z + direction[1] * distance];
+            const at: Vec2 = [x + direction[0] * distance, z + direction[1] * distance];
+            const feet: Vec3 = [at[0], this.physics.drawnFloorAt(at, y), at[1]];
             const shape = this.atmosphere.snow > 0.5 && Math.random() < 0.7 ? 'wolf' : 'person';
             this.glimpse.show(feet, [x, y, z], shape);
             return true;

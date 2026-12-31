@@ -2,6 +2,39 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, on all fours
+
+This applies to every dream, including the one you are in.
+
+- We looked at the wolves on the hills. Several of them were not touching the hill. They are now.
+- When one of them follows you, it puts each foot down once and leaves it there until it needs it. We found this worse to watch, so we kept it.
+- They go up on their toes on the steep parts. You will still not hear them.
+- When it is close enough it stops for a moment, and gets lower. This is not hesitation.
+- After that it is quicker than it was. It shuts its mouth at the end. You will have shut your eyes by then.
+- The one in the hole at the end of the swamp has been shown the same things. It is twice the size, and it was very interested.
+- The snow at the feet of the stone ones has been laid back on the ground.
+
+## 31 December 2026, the long way to the window
+
+This applies to dreams you begin from now on.
+
+- You can no longer see the sea before you get to it. Several of you had.
+- There may be a wood in front of it now. It is noon outside the wood. Inside, it comes down in a few places, and you may go and stand in one.
+- Or there is a town. The lanes are as wide as two people who know each other. All the doors are shut, and somebody's washing is still wet.
+- Some of the houses have been built over the lane. You may go under. You will hear nobody move about up there.
+- Or there is a cathedral. It has no roof, and nobody has been told. The pillars go on for as long as you do.
+- At the end of it is a window. The glass is out. What is in it was there before the cathedral, and is what it was for.
+- The trees in the side aisles were not planted. They have been very quiet about it.
+
+## 31 December 2026, travelling light
+
+This applies to every dream, including the one you are in. It matters most on a phone or a tablet.
+
+- Some phones let go of the dream just as you pressed Enter. The dream was reaching for every sound it has at once: all the thunder, and every door there is. It now takes only what is near you, one thing at a time. We think that was it.
+- A door gets its voice ready when you are a few steps away. It knows you are coming.
+- The photographs in the gallery of places are put away when you close it. They used to stay up all night.
+- If a phone still lets go, the card tells you where. Please tell us what it says.
+
 ## 31 December 2026, the water comes back
 
 This applies to the last shore of the creepier dreams.

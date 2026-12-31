@@ -250,6 +250,11 @@ const easedBoxGeometry = (size: Vec3, radius: number): BufferGeometry => {
 const sculptureCache = new Map<string, BufferGeometry>();
 const sculptureCacheLimit = 160;
 
+const geometryOf = ({ positions, normals }: SculptedMesh): BufferGeometry =>
+    new BufferGeometry()
+        .setAttribute('position', new BufferAttribute(positions, 3))
+        .setAttribute('normal', new BufferAttribute(normals, 3));
+
 /** The geometry remembered under `key`, made from `mesh` the first time it is asked for. */
 const sculptedGeometry = (key: string, mesh: () => SculptedMesh): BufferGeometry => {
     let geometry = sculptureCache.get(key);
@@ -258,10 +263,7 @@ const sculptedGeometry = (key: string, mesh: () => SculptedMesh): BufferGeometry
             for (const old of sculptureCache.values()) old.dispose();
             sculptureCache.clear();
         }
-        const { positions, normals } = mesh();
-        geometry = new BufferGeometry();
-        geometry.setAttribute('position', new BufferAttribute(positions, 3));
-        geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+        geometry = geometryOf(mesh());
         sculptureCache.set(key, geometry);
     }
     return geometry;
@@ -1104,6 +1106,15 @@ export class MeshBatcher {
      */
     faceted(input: SlotInput, name: string, make: () => SculptedMesh): void {
         this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
+    }
+
+    /**
+     * Triangles cut for one place alone, as a thing on uneven ground is, and so not remembered. They count in
+     * {@link layoutTriangles} as the same thing on level ground does, which `level` has as {@link faceted} is given it.
+     */
+    facetedOnce(input: SlotInput, mesh: SculptedMesh, level: { name: string; make: () => SculptedMesh }): void {
+        const { count } = sculptedGeometry(level.name, level.make).attributes.position;
+        this.weighing(count / 3, () => this.appendShape(input, geometryOf(mesh), identity, 'planar'));
     }
 
     /**

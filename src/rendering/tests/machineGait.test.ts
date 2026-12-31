@@ -11,6 +11,7 @@ const pose = (changes: Partial<BeastPose> = {}): BeastPose => ({
     headPitch: 0,
     gape: 0.05,
     leap: 0,
+    coil: 0,
     rear: 0,
     low: 0,
     bend: 0,

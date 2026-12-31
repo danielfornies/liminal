@@ -26,7 +26,6 @@ const sectionOf = ({ title, note, page, names, licence }: CreditSection): HTMLEl
 /** Whose work the dream is made of, laid over the card. Nothing of it is fetched until it is asked for. */
 export class Credits {
     private readonly frame: GalleryFrame;
-    private isFilled = false;
 
     /** @param closed Hears when the player shuts it. */
     constructor(closed: () => void) {
@@ -42,14 +41,13 @@ export class Credits {
     open(): void {
         this.frame.open();
         this.frame.focusFirst();
-        if (!this.isFilled) void this.fill();
+        void this.fill();
     }
 
     private async fill(): Promise<void> {
         try {
             const { creditSections } = await import('./creditsList');
             this.frame.show((await creditSections()).map(sectionOf));
-            this.isFilled = true;
             this.frame.hint.textContent = 'Most of what you walk past was given away by the people who made it.';
         } catch (error) {
             console.warn('The credits would not load', error);

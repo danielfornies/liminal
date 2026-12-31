@@ -3,7 +3,7 @@ import { type BeastCry, beasts, goneAfter, huntConfig, overAfter, stalkConfig } 
 import type { BeastStone, ChunkContents } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
-import { BeastHunt, type HeldDoor } from '../BeastHunt';
+import { BeastHunt, type HeldDoor, leapAt, springAt } from '../BeastHunt';
 import { Obstacles } from '../Obstacles';
 import { WayFinder } from '../WayFinder';
 import { WorldPhysics } from '../WorldPhysics';
@@ -303,6 +303,44 @@ describe('the wolf in the world', () => {
         expect(state()).toBe('stone');
         expect(log.growling).toBe(false);
     });
+});
+
+describe('the spring of the wolf', () => {
+    const { gathers = 0 } = beasts.wolf.leap;
+    const { leaps, shuts } = huntConfig.caught;
+
+    test('begins crouched, bursts, and ends with its jaws shut as the eyes of the player do', () => {
+        expect(gathers).toBeGreaterThan(0);
+        expect(springAt(gathers, gathers)).toMatchObject({ coil: 1, leap: 0 });
+        // Most of the way is behind it halfway through.
+        expect(springAt((gathers + leaps) / 2, gathers).leap).toBeGreaterThan(0.75);
+        expect(springAt(leaps, gathers)).toMatchObject({ coil: 0, leap: 1 });
+        const gapes = [gathers, (gathers + leaps) / 2, leaps + shuts].map((at) => springAt(at, gathers).gape);
+        expect(gapes[1]).toBeGreaterThan(0.75);
+        expect(gapes[2]).toBeLessThan(0.1);
+    });
+
+    test.each([30, 60, 144])(
+        'stays put until it lets go, and is there as its leap ends, at %i pictures a second',
+        (rate) => {
+            const wolf: Parameters<typeof leapAt>[0] = {
+                kind: 'wolf',
+                hunt: { state: 'caught', speed: 1, watchedFor: 0, unwatchedFor: 0, waitedFor: 0, seconds: 0 },
+                feet: [0, 0, 2],
+                turn: Math.PI,
+                pose: { walked: 0, headYaw: 0, headPitch: 0, gape: 0, leap: 0, coil: 0, rear: 0, low: 0, bend: 0 },
+            };
+            const player = { feet: [0, 0, 0] as Vec3, eyeHeight: 1.62, deltaSeconds: 1 / rate };
+            while (wolf.hunt.seconds < leaps) {
+                wolf.hunt = { ...wolf.hunt, seconds: wolf.hunt.seconds + 1 / rate };
+                leapAt(wolf, player);
+                if (wolf.hunt.seconds <= gathers) expect(wolf.feet).toEqual([0, 0, 2]);
+            }
+            expect(wolf.feet[2]).toBeCloseTo(beasts.wolf.leap.stops, 5);
+            expect(wolf.feet[1]).toBeCloseTo(1.62 - beasts.wolf.leap.height, 5);
+            expect(wolf.pose.leap).toBe(1);
+        },
+    );
 });
 
 /** Steps going up from z = 9 to a floor 1.8 m up, which runs on from z = 6. */

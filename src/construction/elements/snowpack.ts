@@ -78,6 +78,9 @@ export const addSnowBlanket = (context: ChunkContext, { a, b, c, d }: Slope, dep
     addSheet(context, 'winterSnow', points, columns);
 };
 
+/** How a drift lies, and, in a frame on ground that is not level there, how high that `lies` at a point of the frame. */
+type SnowdriftShape = { width: number; reach: number; height: number; yaw: number; lies?: (point: Vec2) => number };
+
 /**
  * A drift against whatever stands behind it: steep on the side it leans on (−z of its heading), running out long and
  * thin ahead. `yaw` is the way it runs out.
@@ -85,14 +88,14 @@ export const addSnowBlanket = (context: ChunkContext, { a, b, c, d }: Slope, dep
 export const addSnowdrift = (
     context: ChunkContext,
     [x, z]: Vec2,
-    { width, reach, height, yaw }: { width: number; reach: number; height: number; yaw: number },
+    { width, reach, height, yaw, lies }: SnowdriftShape,
 ): void => {
     const { random } = context;
     const [columns, rows] = [12, 9];
     const lean = random.range(-0.25, 0.25);
     const wave = random.range(0, 6);
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
-    const base = context.mesh.isInFrame ? undefined : context;
+    const groundAt = (point: Vec2) => (context.mesh.isInFrame ? (lies?.(point) ?? 0) : context.groundHeight(point));
     const points: Vec3[] = [];
     for (let row = 0; row <= rows; row++)
         for (let column = 0; column <= columns; column++) {
@@ -104,8 +107,7 @@ export const addSnowdrift = (
             const up = height * across * run * (1 + 0.12 * Math.sin(u * 5 + v * 4 + wave));
             const [sx, sz] = [u * width, v * reach * (0.75 + 0.25 * across) - reach * 0.2];
             const [px, pz] = [x + sx * cos + sz * sin, z - sx * sin + sz * cos];
-            const ground = base ? base.groundHeight([px, pz]) : 0;
-            points.push([px, ground + up - 0.03 - (up < 0.02 ? 0.05 : 0), pz]);
+            points.push([px, groundAt([px, pz]) + up - 0.03 - (up < 0.02 ? 0.05 : 0), pz]);
         }
     addSheet(context, 'winterSnow', points, columns);
 };

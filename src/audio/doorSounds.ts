@@ -1,6 +1,7 @@
 import { mannerOf } from '../shared/doorMath';
 import { hashUnit } from '../shared/random';
 import type { Door, DoorDeed, DoorManner } from '../types/doors';
+import type { Vec2 } from '../types/geometry';
 import { type DoorRecording, doorRecordings } from './doorRecordings';
 import { RecordedTakes, type TakePlayback } from './recordedTakes';
 import type { NoiseBank } from './soundBeds';
@@ -214,6 +215,9 @@ const fallsSilent = 0.06;
 
 const brightest = 20000;
 
+/** How near a door has what it sounds like loaded, in metres: a few strides before a hand is on it. */
+const readyWithin = 10;
+
 /** Air moving with a leaf that swings for `seconds`. */
 const airMoved = (context: AudioContext, output: Output, noise: NoiseBank, level: number, seconds: number) => {
     const now = context.currentTime;
@@ -247,6 +251,18 @@ export class DoorSounds {
         private readonly from: (bearing: number) => Output,
     ) {
         this.takes = new RecordedTakes(context, 'doors', doorRecordings);
+    }
+
+    /** Has whatever the doors near `position` may sound like loaded. */
+    ready(doors: readonly Door[], [x, z]: Vec2): void {
+        for (const door of doors) {
+            if (Math.hypot(door.center[0] - x, door.center[1] - z) > readyWithin) continue;
+
+            const voice: DoorVoice = voices[mannerOf(door)];
+            const meets = door.motion === 'swing' ? voice.shut : trackEnd;
+            for (const part of [voice.latch, this.runningOf(door, voice), meets, voice.rattle])
+                if (part) this.takes.ready(part.id);
+        }
     }
 
     /** What `door` does, heard `at` where it stands. */

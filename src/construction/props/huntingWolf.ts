@@ -26,7 +26,7 @@ import { eyeFrom } from './wolfEyes';
 
 /** The legs, in the order of a wolf's `feet`: left and right in front, left and right behind. */
 export const wolfLegs = [0, 1, 2, 3] as const;
-type WolfLeg = (typeof wolfLegs)[number];
+export type WolfLeg = (typeof wolfLegs)[number];
 /** The bones of a leg from the body down, the last with its paw. */
 type LegBone = 'upper' | 'lower' | 'shank';
 

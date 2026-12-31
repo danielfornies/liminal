@@ -85,6 +85,23 @@ export type Relief = readonly number[];
 /** Cells of a {@link Relief} along each side of a chunk: as many as the ground is drawn in. */
 export const reliefSteps = 32;
 
+/** How wide the cells are that open ground is drawn in, in metres. */
+export const groundCellMeters = worldConfig.chunkSize / reliefSteps;
+
+/**
+ * The height at `point` of ground drawn in flat triangles between the corners of its cells, given its true `height`: up to
+ * several centimetres off that on a sharp rise, which shows under a paw. The cells lie alike in chunk and in world metres.
+ */
+export const drawnHeight = (height: (point: Vec2) => number, [x, z]: Vec2): number => {
+    const [i, j] = [Math.floor(x / groundCellMeters), Math.floor(z / groundCellMeters)];
+    const [s, t] = [x / groundCellMeters - i, z / groundCellMeters - j];
+    const corner = (across: 0 | 1, along: 0 | 1): number =>
+        height([(i + across) * groundCellMeters, (j + along) * groundCellMeters]);
+    const [first, last] = [corner(0, 0), corner(1, 1)];
+    const [beside, share, rest] = s >= t ? [corner(1, 0), s - t, t] : [corner(0, 1), t - s, s];
+    return first * (1 - share - rest) + beside * share + last * rest;
+};
+
 /**
  * How far one ground wanders across the border into the next, in metres: broad tongues and islands
  * `wavelength` across, ragged at their edges.

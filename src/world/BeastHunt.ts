@@ -17,6 +17,7 @@ import type { BeastStanding } from '../rendering/BeastFigure';
 import { type BeastPose, rearedUp } from '../rendering/beastPose';
 import { hoovesFallen } from '../rendering/goatGait';
 import { feetFallen } from '../rendering/machineGait';
+import { gaitMetres, treadBegun, treadOn, type WolfPlace, type WolfTread } from '../rendering/wolfTread';
 import { distanceBetween, groundDistance } from '../shared/geometry';
 import { clamp, dampFactor, lerp, smoothFraction, smoothstep, turnTo } from '../shared/math';
 import type { Beast, BeastStone } from '../types/chunk';
@@ -38,7 +39,7 @@ export type Hunted = {
 };
 
 export type BeastHooks = {
-    physics: Pick<WorldPhysics, 'floorAt' | 'isAnyBlocked' | 'resolveCircle'>;
+    physics: Pick<WorldPhysics, 'floorAt' | 'drawnFloorAt' | 'isAnyBlocked' | 'resolveCircle'>;
     /** Whether such a beast goes there: where its kind hunts, and not up to a cabin. */
     mayGo: (at: Vec3, kind: Beast) => boolean;
     /** Whether one that rears up has the roof for it there. */
@@ -120,7 +121,7 @@ const turning = { walking: 1.6, crawling: 2.6 };
 export const nearnessOf = (distance: number): number => clamp(1 - (distance - 1.5) / 6, 0, 1);
 
 /** One beast, from where it sets out to where it stands as stone. */
-type Hunter = BeastStanding & {
+type Hunter = Omit<BeastStanding, 'paws'> & {
     kind: Beast;
     hunt: Hunt;
     pose: BeastPose;
@@ -150,6 +151,8 @@ type Hunter = BeastStanding & {
     roof: Roof;
     /** Where its hindquarters end over the ground, trailing after the rest of it. */
     trailing?: Vec2;
+    /** Of a wolf: its paws, and how it sets them down. */
+    tread?: WolfTread;
     /** The door it strikes at, for how long, and how many times it has. */
     door?: { key: string; seconds: number; blows: number };
 };
@@ -173,7 +176,7 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     turn: 0,
     tilt: 0,
     hunt: huntBegun(),
-    pose: { walked: Math.random(), headYaw: 0, headPitch: 0, gape: 0, leap: 0, rear: 0, low: 0, bend: 0 },
+    pose: { walked: Math.random(), headYaw: 0, headPitch: 0, gape: 0, leap: 0, coil: 0, rear: 0, low: 0, bend: 0 },
     towards: 0,
     direct: false,
     lookedFor: 0,
@@ -188,32 +191,83 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     roof: 'high',
 });
 
+/**
+ * How far one that gathers itself for `gathers` seconds is into its leap, `seconds` after it caught the player: how far it
+ * is crouched for it, how far it has sprung, fastest as it lets go, and how far its jaws are open. They are widest on the
+ * way and have snapped shut as the player's eyes do.
+ */
+export const springAt = (seconds: number, gathers: number): Pick<BeastPose, 'coil' | 'leap' | 'gape'> => {
+    const { leaps, shuts } = huntConfig.caught;
+    const sprung = clamp((seconds - gathers) / (leaps - gathers), 0, 1);
+    const { open, shut, snaps } = springConfig;
+    return {
+        coil: sprung ? Math.max(0, 1 - sprung * springConfig.uncoils) : 1 - (1 - clamp(seconds / gathers, 0, 1)) ** 2,
+        leap: 1 - (1 - sprung) ** springConfig.bursts,
+        gape: lerp(
+            open * smoothstep(0, gathers + (leaps - gathers) * 0.6, seconds),
+            shut,
+            smoothstep(leaps - snaps, leaps + shuts * 0.3, seconds),
+        ),
+    };
+};
+
+/** How a wolf springs: how much faster than evenly it lets go, how soon it is stretched out, and its jaws, in radians, and the seconds before the end at which they begin to shut. */
+const springConfig = { bursts: 2.2, uncoils: 3.5, open: 1, shut: 0.06, snaps: 0.045 } as const;
+
 /** Throws a beast that has caught the player, `hunt.seconds` ago, at their face, wherever they are now. */
 export const leapAt = (
     beast: Pick<Hunter, 'kind' | 'hunt' | 'feet' | 'turn' | 'pose' | 'size'>,
     { feet, eyeHeight, deltaSeconds }: Omit<Hunted, 'speed'>,
 ): void => {
-    const leap = clamp(beast.hunt.seconds / huntConfig.caught.leaps, 0, 1);
+    const { seconds } = beast.hunt;
+    const { size = 1, pose: before } = beast;
+    const { stops, height, gathers } = beasts[beast.kind].leap;
+    const even = clamp(seconds / huntConfig.caught.leaps, 0, 1);
+    const sprung = gathers ? springAt(seconds, gathers) : { coil: 0, leap: even, gape: 0.75 * even };
+    const { leap } = sprung;
     const [dx, dz] = [feet[0] - beast.feet[0], feet[2] - beast.feet[2]];
     const length = Math.max(Math.hypot(dx, dz), 1e-6);
-    const { size = 1 } = beast;
-    const { stops, height } = beasts[beast.kind].leap;
-    const step = clamp(length - stops * size, -5 * deltaSeconds, 5 * deltaSeconds);
+    const left = length - stops * size;
+    // One that gathers itself stays where it is until it lets go, and is there as its leap ends.
+    const isSpringing = gathers && before.leap < 1;
+    const step = isSpringing
+        ? (left * (leap - before.leap)) / (1 - before.leap)
+        : clamp(left, -5 * deltaSeconds, 5 * deltaSeconds);
+    // Under a low roof it lunges along the ground.
+    const wanted = feet[1] + eyeHeight - height * size;
+    const rises = isSpringing ? (leap - before.leap) / (1 - before.leap) : 1;
+    const up = isSpringing ? beast.feet[1] + Math.max(0, wanted - beast.feet[1]) * rises * (1 - before.low) : undefined;
     beast.feet = [
         beast.feet[0] + (dx / length) * step,
-        // Under a low roof it lunges along the ground.
-        Math.max(beast.feet[1], feet[1] + (eyeHeight - height * size) * leap * (1 - beast.pose.low)),
+        up ?? Math.max(beast.feet[1], feet[1] + (eyeHeight - height * size) * leap * (1 - before.low)),
         beast.feet[2] + (dz / length) * step,
     ];
-    beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(14, deltaSeconds);
-    beast.pose = {
-        ...beast.pose,
-        headYaw: 0,
-        headPitch: lerp(beast.pose.headPitch, 0.1, leap),
-        gape: 0.75 * leap,
-        leap,
-    };
+    beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(gathers ? 24 : 14, deltaSeconds);
+    beast.pose = { ...before, ...sprung, headYaw: 0, headPitch: lerp(before.headPitch, 0.1, leap) };
 };
+
+/** Where a beast is, for its paws. */
+const placeOf = ({
+    feet,
+    turn,
+    size,
+    pose: { walked },
+}: Pick<Hunter, 'feet' | 'turn' | 'size' | 'pose'>): WolfPlace => ({
+    feet,
+    turn,
+    size,
+    walked,
+});
+
+/** How it is drawn standing: a wolf on its own paws. */
+const standingOf = ({ feet, turn, tilt, roll, size, tread }: Hunter): BeastStanding => ({
+    feet,
+    turn,
+    tilt,
+    roll,
+    size,
+    paws: tread?.paws,
+});
 
 const isOnStairs = ({ onStairs }: Hunter): boolean => onStairs > 0.5;
 
@@ -278,9 +332,13 @@ export class BeastHunt {
         if (this.beast) this.leave();
         this.beast = { ...setOut(kind, at, feet), ...way, key, turn: statue.turn, eagerness: 1 / slow };
         if (beasts[kind].wrecked) this.beast.pose.low = 1;
+        if (kind === 'wolf') this.beast.tread = treadBegun(placeOf(this.beast), this.groundUnder);
         figure.show(statue.stone);
         return true;
     }
+
+    /** The ground a paw is set down on. */
+    private readonly groundUnder = (at: Vec2, feet: number): number => this.hooks.physics.drawnFloorAt(at, feet);
 
     /** Gets one of `stone` ready to stand, a little more each time it is asked, and says whether it is. */
     isReady(stone: BeastStone): boolean {
@@ -444,7 +502,7 @@ export class BeastHunt {
                 });
             }
         }
-        figure.pose(beast, beast.pose, eyesOf(hunt), isSeen);
+        figure.pose(standingOf(beast), beast.pose, eyesOf(hunt), isSeen);
     }
 
     /** How it is thrown forward while its motor catches, if it does now. */
@@ -520,7 +578,7 @@ export class BeastHunt {
             slowing: 0,
             nearness: nearnessOf(beast.distance),
         });
-        figure.pose(beast, beast.pose, 1 - low, isSeen);
+        figure.pose(standingOf(beast), beast.pose, 1 - low, isSeen);
     }
 
     /** Has a wreck go down again where it stands. */
@@ -537,7 +595,7 @@ export class BeastHunt {
     /** Stone again: it stands until it is left behind out of sight, or at once out of sight where it is in the way. */
     private stand(beast: Hunter, isSeen: boolean, deltaSeconds: number): void {
         this.breakDown(beast, deltaSeconds);
-        this.hooks.figure.pose(beast, beast.pose, 0, isSeen);
+        this.hooks.figure.pose(standingOf(beast), beast.pose, 0, isSeen);
         const isLeft = beast.distance > huntConfig.leaves || !beast.blocks;
         if (isLeft && !isSeen && !this.hooks.couldBeSeen(beast)) this.leave();
     }
@@ -720,12 +778,13 @@ export class BeastHunt {
         beast.feet = [moved[0], share ? lerp(y, under, dampFactor(9, deltaSeconds)) : y, moved[1]];
 
         const { pose, hunt } = beast;
-        // Held up, it treads shorter as it slows to a stop.
-        const walked = hunt.speed * deltaSeconds * (beast.barred ? 0.4 : 1);
         const alive = hunt.speed / lerp(huntConfig.slowest, crawls?.pace ?? huntConfig.slowest, low);
         const turns = lerp(wrecked?.turns ?? turning.walking, turning.crawling, low) * deltaSeconds;
-        const turned = clamp(turnTo(beast.turn, heading), -turns, turns);
-        beast.turn += turned * clamp(alive, 0, 1);
+        const turned = clamp(turnTo(beast.turn, heading), -turns, turns) * clamp(alive, 0, 1);
+        beast.turn += turned;
+        // Held up, it treads shorter as it slows to a stop.
+        const treads = hunt.speed * deltaSeconds * (beast.barred ? 0.4 : 1);
+        const walked = beast.tread ? gaitMetres(treads, { turned, speed: hunt.speed, tilt: beast.tilt }) : treads;
         // Its head slows with the rest of it, so that stopped it is stone, and only its eyes are left.
         const ease = dampFactor(3 * clamp(alive, 0, 1), deltaSeconds);
         const rear = rearedUp(pose);
@@ -741,10 +800,16 @@ export class BeastHunt {
             headPitch: lerp(pose.headPitch, clamp(-up * 0.8, -0.6, 0.3), ease),
             gape: lerp(pose.gape, 0.05 + 0.4 * nearnessOf(beast.distance), ease),
             leap: 0,
+            coil: 0,
             rear: this.rearedBy(beast, deltaSeconds * clamp(alive, 0, 1)),
             low: loweredBy(beast, deltaSeconds * clamp(alive, 0, 1)),
             bend: this.drawAlong(beast) * smoothFraction(low),
         };
+        if (beast.tread) {
+            const place = placeOf(beast);
+            const from: WolfPlace = { ...place, feet: [x, y, z], turn: beast.turn - turned, walked: pose.walked };
+            beast.tread = treadOn(beast.tread, from, place, hunt.speed, this.groundUnder);
+        }
         this.hearFeet(beast, pose);
     }
 

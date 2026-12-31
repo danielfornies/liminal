@@ -135,15 +135,22 @@ export const layTerracePath = (
             layNose(context, nose.at, nose.toward);
 };
 
-/** Paths from every way in to `hub`, meeting the next terrace's at the border, and running into whatever is `paved` already. */
-export const layTerraceWays = (context: ChunkContext, hub: Vec2, paved?: Rect): Trail[] => {
+/**
+ * Paths from every way in to `hub`, meeting the next terrace's at the border, and running into whatever is `paved` already.
+ * They are stepped where they climb, unless they go through a wood.
+ */
+export const layTerraceWays = (
+    context: ChunkContext,
+    hub: Vec2,
+    { paved, isStepped = true }: { paved?: Rect; isStepped?: boolean } = {},
+): Trail[] => {
     const trails = layTrails(context, hub, path.half + 0.1, 0.4, true);
     // The paths meet on a round of paving, short of which the steps leave off.
     for (const { points } of trails)
         layTerracePath(
             context,
             points,
-            2.6,
+            isStepped ? 2.6 : Number.POSITIVE_INFINITY,
             (at) =>
                 (paved && rectContains(paved, at)) ||
                 trails.some(

@@ -21,8 +21,10 @@ import { addLounger } from '../../construction/props/spaProps';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { arrivalOfVariant } from '../arrivals';
 import { gardenWall } from '../clifftops';
 import { type Flight, flightsBy, footOfWall, type Gardens, gardenPitch } from '../windingWay';
+import { layArrival } from './cliffArrivals';
 import { layTerracePath, plantScrub, plantTerrace } from './cliffKit';
 import { raggedEdge, raiseCaneRoof } from './cliffTerraces';
 import { cutSteps, isWithin, lineAcross, offTo, pointOnFace, yawAt } from './faceLines';
@@ -576,9 +578,17 @@ export const layGardens = (context: ChunkContext, face: CliffFace, gardens: Gard
         cutFlights(ledges, wall);
     }
     for (let wall = 0; wall <= gardens.count; wall++) pavePromenade(ledges, wall);
-    // The land along the brink is laid out as the ledges are, with no wall over it.
     leadToBrink(ledges);
-    for (let wall = -1; wall < gardens.count; wall++) furnishLedge(ledges, wall);
+    const arrival = arrivalOfVariant(context.info.record.variant);
+    // The land along the brink is laid out as the ledges are, with no wall over it, or is the end of whatever leads to it.
+    if (arrival) {
+        const until = -promenade.inset - promenade.half - 0.3;
+        layArrival(context, arrival, (at, reach) => face.onFace(at).across + reach < until);
+        for (let x = 0.5; x < context.size; x++)
+            for (let z = 0.5; z < context.size; z++)
+                if (face.onFace([x, z]).across < until) context.placement.reserve(rectAround([x, z], 0.5));
+    }
+    for (let wall = arrival ? 0 : -1; wall < gardens.count; wall++) furnishLedge(ledges, wall);
     for (let wall = 0; wall < gardens.count; wall++) plantBorders(ledges, wall);
     plantTerrace(context, 5, { lemon: 3, olive: 2, cypress: 1.4, agave: 2 });
     plantScrub(context, 60);

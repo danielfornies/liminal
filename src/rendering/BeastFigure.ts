@@ -17,7 +17,7 @@ import { huntingGoatEyes } from '../construction/props/cubistGoat';
 import { goatEyeLong, goatEyeParts, goatEyeTriangles } from '../construction/props/goatEyes';
 import { beastMaterials } from '../construction/props/huntingBeast';
 import { huntingWolfEyes, pieceJoints } from '../construction/props/huntingWolf';
-import { fromPiece, type PieceStance } from '../construction/props/jointed';
+import { fromPiece, leaning, type PieceStance } from '../construction/props/jointed';
 import { wolfEyeLong, wolfEyeParts, wolfEyeTriangles } from '../construction/props/wolfEyes';
 import { beastOf, beasts, huntConfig } from '../design/huntingBeasts';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -30,30 +30,59 @@ import type { BeastPose } from './beastPose';
 import { goatStanceIn } from './goatGait';
 import { machineStanceIn } from './machineGait';
 import { wolfStance } from './wolfGait';
+import type { Paw } from './wolfTread';
 
 /**
  * Where the beast stands: its feet, how far it is turned from +z, how far it tips with the ground, nose down, how far
- * it has gone over on its side, from 0 to 1, and how many times life size it is.
+ * it has gone over on its side, from 0 to 1, and how many times life size it is. A wolf on its feet stands on its `paws`,
+ * wherever in the world each of them is.
  */
-export type BeastStanding = { feet: Vec3; turn: number; tilt: number; roll?: number; size?: number };
+export type BeastStanding = {
+    feet: Vec3;
+    turn: number;
+    tilt: number;
+    roll?: number;
+    size?: number;
+    paws?: readonly Paw[];
+};
 
 /** How a beast on its side lies: how high its middle is, and how far its feet are from it, in metres. */
 const fallen = { up: 0.17, aside: 0.42 } as const;
 
 /** How far it walks, in metres, before the sun's shadows are drawn again. */
 const shadowEvery = 0.14;
+/** The share of a leap after which they are, whatever it has walked. */
+const shadowEveryLeap = 0.2;
 
 /** How the wolf's pieces stand, its jaw told from the ground as the rest of it is. */
-const wolfStanceIn = (pose: BeastPose): Map<BeastPiece, PieceStance> => {
+const wolfStanceIn = (pose: BeastPose, paws?: readonly Paw[]): Map<BeastPiece, PieceStance> => {
     const stance = new Map<BeastPiece, PieceStance>();
-    for (const [piece, { at, pitch, yaw = 0, roll = 0 }] of wolfStance(pose, pieceJoints.head, pieceJoints.jaw))
-        stance.set(piece, { at, turn: new Quaternion().setFromEuler(new Euler(pitch, yaw, roll, 'YXZ')) });
+    for (const [piece, { at, pitch, yaw = 0, roll = 0, splay = 0 }] of wolfStance(
+        pose,
+        pieceJoints.head,
+        pieceJoints.jaw,
+        paws,
+    )) {
+        const turn = new Quaternion().setFromEuler(new Euler(pitch, yaw, roll, 'YXZ'));
+        stance.set(piece, { at, turn: splay ? turn.premultiply(leaning(0, splay)) : turn });
+    }
     const [head, jaw] = [stance.get('head'), stance.get('jaw')];
     if (head && jaw) stance.set('jaw', { at: fromPiece(head, jaw.at), turn: head.turn.clone().multiply(jaw.turn) });
     return stance;
 };
 
-const stances: Record<Beast, (pose: BeastPose) => Map<BeastPiece, PieceStance>> = {
+/** `paws` as told from a wolf that stands as `beast` does, its nose down by `tilt`. */
+export const pawsFrom = (beast: Group, tilt: number, paws: readonly Paw[]): Paw[] => {
+    const inverse = beast.matrixWorld.clone().invert();
+    const point = new Vector3();
+    return paws.map(({ at: [x, y, z], ground, slope, fold }) => {
+        const level = point.set(x, ground, z).applyMatrix4(inverse).y;
+        const sole = point.set(x, y, z).applyMatrix4(inverse);
+        return { at: [sole.x, sole.y, sole.z], ground: level, slope: slope - tilt, fold };
+    });
+};
+
+const stances: Record<Beast, (pose: BeastPose, paws?: readonly Paw[]) => Map<BeastPiece, PieceStance>> = {
     wolf: wolfStanceIn,
     goat: goatStanceIn,
     wreck: machineStanceIn,
@@ -125,6 +154,7 @@ export class BeastFigure {
     /** What burns in one whose eyes are cut with its head. */
     private readonly glow: HazedMaterial;
     private walkedShown = 0;
+    private leapShown = 0;
 
     constructor(
         private readonly scene: Scene,
@@ -171,7 +201,7 @@ export class BeastFigure {
      * `lids` open from 0 to 1, and `looming` as far, each part of them in its own of `colors` where one is given.
      */
     pose(
-        { feet, turn, tilt, roll = 0, size = 1 }: BeastStanding,
+        { feet, turn, tilt, roll = 0, size = 1, paws }: BeastStanding,
         pose: BeastPose,
         {
             burning,
@@ -200,7 +230,8 @@ export class BeastFigure {
         );
         beast.scale.setScalar(size);
         beast.rotation.set(tilt, turn, (roll * Math.PI) / 2);
-        for (const [piece, { at, turn: turned }] of stances[kind](pose)) {
+        if (paws) beast.updateMatrixWorld(true);
+        for (const [piece, { at, turn: turned }] of stances[kind](pose, paws && pawsFrom(beast, tilt, paws))) {
             const group = pieces.get(piece);
             group?.position.set(...at);
             group?.quaternion.copy(turned);
@@ -211,9 +242,13 @@ export class BeastFigure {
         const glow = beasts[kind].glow * burning;
         this.glow.color.setHex(huntConfig.eyes.color).multiplyScalar(glow);
         this.openEyes(this.shown, { glow, eye, lids, looming, colors, size });
-        if (!isSeen || Math.abs(pose.walked - this.walkedShown) < shadowEvery) return;
+        const isStill =
+            Math.abs(pose.walked - this.walkedShown) < shadowEvery &&
+            Math.abs(pose.leap - this.leapShown) < shadowEveryLeap;
+        if (!isSeen || isStill) return;
 
         this.walkedShown = pose.walked;
+        this.leapShown = pose.leap;
         this.version++;
     }
 

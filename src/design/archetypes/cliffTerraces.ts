@@ -543,7 +543,7 @@ const caneDeck: Archetype = {
         const hub: Vec2 = [size / 2 - facing[0] * 2.4, size / 2 - facing[1] * 2.4];
         const deck = rectAround(at, 2);
         context.flatten(expandRect(deck, 0.8));
-        layTerraceWays(context, hub, deck);
+        layTerraceWays(context, hub, { paved: deck });
         if (!claimAcrossWays(context, deck, { round: 0.9 })) return;
 
         const floor = land(at) + 0.16;
@@ -612,7 +612,7 @@ const ruinedCloister: Archetype = {
         const court = frame.rect([2, size - 2], [size / 2 - 3.6 + toward * 1.2, size / 2 + 3.6 + toward * 1.2]);
         context.flatten(expandRect(court, 0.6));
         const middle = frame.point(size / 2, size / 2 + toward * 0.8);
-        layTerraceWays(context, middle, court);
+        layTerraceWays(context, middle, { paved: court });
         mesh.level('conventPaving', court, context.groundHeight(middle) + 0.02);
         context.keptClear.push(court);
 
@@ -690,7 +690,7 @@ const steamingTerrace: Archetype = {
         context.flatten(expandRect(deck, 0.4));
         const hub = frame.point(middle, middle - toward * 1.4);
         const paving = frame.rect([2.2, size - 2.2], [middle - 5, middle + 5]);
-        layTerraceWays(context, hub, paving);
+        layTerraceWays(context, hub, { paved: paving });
         const level = context.groundHeight([middle, middle]);
         const near = middle + toward * 0.6;
         const far = middle + toward * 3.6;

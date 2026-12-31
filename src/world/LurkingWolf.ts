@@ -11,6 +11,7 @@ import {
 } from '../design/lurkingWolf';
 import type { BeastStanding } from '../rendering/BeastFigure';
 import type { BeastPose } from '../rendering/beastPose';
+import { gaitMetres, treadBegun, treadOn, type WolfTread } from '../rendering/wolfTread';
 import { groundDistance } from '../shared/geometry';
 import { clamp, dampFactor, lerp, turnTo } from '../shared/math';
 import type { Lair } from '../types/chunk';
@@ -23,7 +24,7 @@ import type { WorldPhysics } from './WorldPhysics';
 export type LurkingLook = { standing: BeastStanding; pose: BeastPose; burning: number; lids: number; looming: number };
 
 export type LurkingHooks = {
-    physics: Pick<WorldPhysics, 'floorAt' | 'resolveCircle'>;
+    physics: Pick<WorldPhysics, 'floorAt' | 'drawnFloorAt' | 'resolveCircle'>;
     figure: {
         /** Gets it ready to stand, a little more each time it is asked, and says whether it is. */
         prepare: () => boolean;
@@ -59,7 +60,16 @@ type Phase =
     | { kind: 'caught' }
     | { kind: 'dead' };
 
-type Wolf = BeastStanding & { kind: 'wolf'; key: string; lair: Lair; hunt: Hunt; pose: BeastPose; phase: Phase };
+type Wolf = Omit<BeastStanding, 'paws'> & {
+    kind: 'wolf';
+    key: string;
+    lair: Lair;
+    hunt: Hunt;
+    pose: BeastPose;
+    phase: Phase;
+    /** Its paws, while it lives. */
+    tread?: WolfTread;
+};
 
 /** How it lies dead: on its side, its legs drawn up and its jaws open. */
 const deadPose: BeastPose = {
@@ -68,6 +78,7 @@ const deadPose: BeastPose = {
     headPitch: -0.3,
     gape: 0.5,
     leap: 0,
+    coil: 0,
     rear: 0,
     low: 0.55,
     bend: 0,
@@ -149,10 +160,15 @@ export class LurkingWolf {
     private laidIn(key: string, lair: Lair): Wolf {
         const { wolfSlain } = this.memory;
         const own = { kind: 'wolf', key, lair, hunt: huntBegun(), tilt: 0, size: lurkingConfig.size } as const;
-        return wolfSlain
-            ? { ...own, ...lair.dead, roll: 1, pose: deadPose, phase: { kind: 'dead' } }
-            : { ...own, feet: lyingAt(lair), turn: facingOut(lair), pose: lyingPose, phase: { kind: 'waits' } };
+        if (wolfSlain) return { ...own, ...lair.dead, roll: 1, pose: deadPose, phase: { kind: 'dead' } };
+
+        const [feet, turn] = [lyingAt(lair), facingOut(lair)];
+        const tread = treadBegun({ feet, turn, size: own.size, walked: lyingPose.walked }, this.groundUnder);
+        return { ...own, feet, turn, tread, pose: lyingPose, phase: { kind: 'waits' } };
     }
+
+    /** The ground a paw is set down on. */
+    private readonly groundUnder = (at: Vec2, feet: number): number => this.hooks.physics.drawnFloorAt(at, feet);
 
     private advance(wolf: Wolf, player: LurkedFor): void {
         const { phase, lair } = wolf;
@@ -199,7 +215,6 @@ export class LurkingWolf {
     private creep(wolf: Wolf, { deltaSeconds, feet }: LurkedFor): void {
         const metres = lurkingConfig.wakes.creeps * deltaSeconds;
         this.step(wolf, this.heading(wolf, feet, fromMouth(wolf.lair, wolf.feet)), metres, deltaSeconds);
-        wolf.pose = { ...wolf.pose, walked: wolf.pose.walked + metres };
         this.distance = groundDistance(wolf.feet, feet);
     }
 
@@ -216,7 +231,7 @@ export class LurkingWolf {
         wolf.hunt = { ...wolf.hunt, speed, seconds: wolf.hunt.seconds + deltaSeconds };
         const low = clamp(wolf.pose.low + ((isOut ? -1 : 1) * deltaSeconds) / comes.rises.seconds, 0, 1);
         this.step(wolf, this.heading(wolf, feet, { out, aside }), speed * deltaSeconds, deltaSeconds);
-        wolf.pose = { ...wolf.pose, low, walked: wolf.pose.walked + speed * deltaSeconds };
+        wolf.pose = { ...wolf.pose, low };
         this.watch(wolf, player);
         this.growl(wolf, clamp(0.55 + speed / comes.running, wakes.growls[1], 1));
 
@@ -255,7 +270,9 @@ export class LurkingWolf {
     private step(wolf: Wolf, [toX, toZ]: Vec2, metres: number, deltaSeconds: number): void {
         const { physics } = this.hooks;
         const { radius, height } = lurkingConfig.body;
-        const [x, y, z] = wolf.feet;
+        const { size = 1, turn: facing, feet: from } = wolf;
+        const { walked } = wolf.pose;
+        const [x, y, z] = from;
         const [dx, dz] = [toX - x, toZ - z];
         const length = Math.max(Math.hypot(dx, dz), 1e-6);
         const share = Math.min(metres, length) / length;
@@ -269,6 +286,21 @@ export class LurkingWolf {
         const hind = physics.floorAt([nextX - ahead, nextZ - across], under).height;
         const slope = Math.atan2(clamp(hind - fore, -0.6 * lurkingConfig.size, 0.6 * lurkingConfig.size), half * 2);
         wolf.tilt = lerp(wolf.tilt, slope, dampFactor(8, deltaSeconds));
+
+        // Held up, it treads shorter.
+        const treads = Math.max(groundDistance(from, wolf.feet), metres * 0.4);
+        const speed = treads / Math.max(deltaSeconds, 1e-6);
+        const turned = wolf.turn - facing;
+        wolf.pose = { ...wolf.pose, walked: walked + gaitMetres(treads, { turned, speed, tilt: wolf.tilt, size }) };
+        const place = { feet: wolf.feet, turn: wolf.turn, size, walked: wolf.pose.walked };
+        if (wolf.tread)
+            wolf.tread = treadOn(
+                wolf.tread,
+                { ...place, feet: from, turn: facing, walked },
+                place,
+                speed,
+                this.groundUnder,
+            );
     }
 
     /** Leaps, and in the dark that follows it is dead. */
@@ -286,12 +318,18 @@ export class LurkingWolf {
         this.hooks.growl({ feet, effort, nearness: nearnessOf(this.distance) });
     }
 
-    private show({ lair, phase, pose, feet, turn, tilt, roll, size }: Wolf): void {
+    private show({ lair, phase, pose, feet, turn, tilt, roll, size, tread }: Wolf): void {
         const { wakes } = lurkingConfig;
         const isLit = phase.kind === 'comes' || phase.kind === 'caught';
         const lids = isLit ? 1 : phase.kind === 'wakes' ? lidsOpen(phase.seconds) : 0;
         const looming = isLit || phase.kind === 'wakes' ? loomingAt(fromMouth(lair, feet).out) : 0;
         const burning = phase.kind === 'wakes' ? eyesKindled(phase.seconds) : lids * lerp(1, wakes.burns, looming);
-        this.hooks.figure.pose({ standing: { feet, turn, tilt, roll, size }, pose, burning, lids, looming });
+        this.hooks.figure.pose({
+            standing: { feet, turn, tilt, roll, size, paws: tread?.paws },
+            pose,
+            burning,
+            lids,
+            looming,
+        });
     }
 }

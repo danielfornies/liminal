@@ -1,6 +1,7 @@
 import { hashUnit } from '../shared/random';
 import { servedUrl } from '../shared/served';
 import type { Output } from './soundEvents';
+import { unpacked } from './unpacking';
 
 /** A take sounds from where it first comes within this many dB of its loudest, to where it last does. */
 const onsetBelowPeak = 30;
@@ -69,24 +70,32 @@ export type TakePlayback = {
 const weightBelow = 170;
 
 /**
- * Sets of recorded takes, each a file of them laid `slotSeconds` apart in a folder of `public/sounds/`, loaded once
- * audio starts. Until a set arrives, its sounds are silent.
+ * Sets of recorded takes, each a file of them laid `slotSeconds` apart in a folder of `public/sounds/`. A set loads the
+ * first time it is wanted, or once it is asked to be {@link ready}. Until it arrives, its sounds are silent.
  */
 export class RecordedTakes<Id extends string> {
     private readonly takes = new Map<Id, AudioBuffer[]>();
     /** The takes given lately, the last one last. */
     private readonly heard = new Map<Id, number[]>();
+    private readonly asked = new Set<Id>();
 
     constructor(
         private readonly context: BaseAudioContext,
         private readonly folder: string,
         private readonly sets: Readonly<Record<Id, { slotSeconds: number }>>,
-    ) {
-        for (const id of Object.keys(sets) as Id[]) void this.load(id);
+    ) {}
+
+    /** Has the set `id` loaded, ahead of its first take. */
+    ready(id: Id): void {
+        if (this.asked.has(id)) return;
+
+        this.asked.add(id);
+        void this.load(id);
     }
 
     /** A take of `id` at random, none of the half heard most lately; nothing while the set is still loading. */
     pick(id: Id): AudioBuffer | undefined {
+        this.ready(id);
         const takes = this.takes.get(id);
         if (!takes?.length) return undefined;
 
@@ -99,6 +108,7 @@ export class RecordedTakes<Id extends string> {
 
     /** The take of `id` that the thing named `key` always sounds with; nothing while the set is still loading. */
     takeOf(id: Id, key: string): AudioBuffer | undefined {
+        this.ready(id);
         const takes = this.takes.get(id);
         return takes?.[Math.floor(hashUnit(key, id) * takes.length)];
     }
@@ -132,7 +142,7 @@ export class RecordedTakes<Id extends string> {
     private async load(id: Id): Promise<void> {
         try {
             const response = await fetch(servedUrl(`sounds/${this.folder}/${id}.m4a`));
-            const sprite = await this.context.decodeAudioData(await response.arrayBuffer());
+            const sprite = await unpacked(this.context, await response.arrayBuffer());
             this.takes.set(id, split(this.context, sprite, this.sets[id].slotSeconds));
         } catch (error) {
             console.error(`The recorded ${id} sounds did not load.`, error);

@@ -34,6 +34,7 @@ import {
     thump,
     turnAround,
 } from './soundEvents';
+import { unpacked } from './unpacking';
 
 /**
  * Something sounding within earshot: what it plays, where it is as the player hears it, and how far off in
@@ -414,7 +415,7 @@ export class RecordedSounds {
             this.asked.add(id);
             this.fileOf(id)
                 // Unpacking takes the bytes it is given, so it is given a copy.
-                .then((file) => this.context.decodeAudioData(file.slice(0)))
+                .then((file) => unpacked(this.context, file.slice(0)))
                 .then((decoded) => this.buffers.set(id, decoded))
                 .catch(() => console.info(`Cannot play ${sourceOf(id)}`));
         }
