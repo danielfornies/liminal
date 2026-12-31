@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, letting go
+
+This applies to every dream, including the one you are in. It matters most on a phone or a tablet.
+
+- The dream remembered every door you had ever walked past, and with each door the whole room around it. After some minutes a phone could hold no more. It now remembers how you left the door, and lets the room go.
+- The light was keeping old rooms too. We have spoken to it.
+- You used to wake up slowly because the dream was busy working out what the sea sounds like, wherever you were. It now waits until there is a sea.
+- If a phone still lets go, the card tells you where. Please tell us what it says.
+
 ## 31 December 2026, the old town
 
 This applies to dreams you begin from now on.
