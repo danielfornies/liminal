@@ -1103,11 +1103,22 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       corner of the walls of all of them (`drawModel`); columns that stand aside from a way winding between them; the
       upholstered room, padded and buttoned to the ceiling, its only cushions of marble; and the wall that came undone, with a
       zip, a day inside it and the night round the back.
-    - Four of them no gallery could have made (`impossibleGalleries` in `index.ts`): the leaving pictures, the room on its side,
+    - Four of this wing no gallery could have made (`impossibleGalleries` in `index.ts`): the leaving pictures, the room on its side,
       the columns and the undone wall. They come up only where the world has grown strange, as the surreal rooms do, and at the
       end of a dead end. The rest may be met anywhere.
     - They do their walls out with `context.wallIn`, not `dressWalls`, so that no seam shows beside a tall opening, and are built
       `undisturbed` (`galleryKit.ts`): nothing is dressed, left lying or painted on the walls beside the one idea.
+  - **Light and looking-glass**, the wing beside it, by the same rules: one idea a room, no wink, no work that exists.
+    - In `galleryMirrors.ts` the mirror is wrong about one thing: a great frame with no glass, everything before it set up again
+      behind it the wrong way round, and one mistake among it; a dead chandelier that burns in the black pool under it; a
+      looking-glass stopped as it burst into the room; the well with no end, walked over on a pane; and cabinets that go on for
+      ever in forty centimetres (`addEndlessCabinet`, a new shape is an entry in `endlessFigures`).
+    - In `galleryLights.ts` the light does what light does not: it stands for the shafts of columns; it hangs in lengths of neon
+      that are a door from one pair of shoes and nowhere else (`addScatteredDoor`); it comes out of one lamp dark; it throws
+      the shadows of other things (a new one is an entry in `mismatches`); and it turns overhead as a kaleidoscope.
+    - **A real mirror is soft and never shows another mirror**, so a reflection that has to be sharp, endless or mistaken is
+      built (`elements/mirrorImages.ts`). A room of neon lies on `galleryBlackGlass`, which hangs all of it under the floor again.
+    - The pool, the burst, the columns, the dark lamp and the shadows are among the `impossibleGalleries`.
   - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
     and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own

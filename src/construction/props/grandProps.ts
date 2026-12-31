@@ -168,7 +168,7 @@ const drawChandelierDetails = (
 /**
  * A gilded chandelier hanging from the ceiling at `center`: a turned stem, S-curved arms ending in candle
  * cups and bulbs, crystal drops and swags, its lowest point at `bottom`. A `radius` over 0.7 adds an upper ring, and
- * one out of doors hangs from whatever is at `top`.
+ * one out of doors hangs from whatever is at `top`. Unless it `isLit`, its bulbs are dead.
  */
 export const addChandelier = (
     context: ChunkContext,
@@ -176,6 +176,7 @@ export const addChandelier = (
     bottom: number,
     radius = 0.8,
     top = context.headroom,
+    isLit = true,
 ): void => {
     const { mesh } = context;
     const hub = bottom + 0.35;
@@ -193,8 +194,7 @@ export const addChandelier = (
                   [radius * 0.55, hub + 0.42],
               ]
             : [[radius, hub]];
-    const light = { behavior: steadyLight, lightPosition: [x, hub - 0.1, z] as Vec3, candela: 10 + radius * 14 };
-    addGlow(context, 'bulbWarm', light, (slot) => {
+    const drawArms = (slot: SlotInput): void => {
         for (const ring of rings) {
             const arms = Math.max(6, Math.round(ring[0] * 10));
             const tips = Array.from({ length: arms }, (_, arm) =>
@@ -202,7 +202,10 @@ export const addChandelier = (
             );
             for (let arm = 0; arm < tips.length; arm++) addSwag(mesh, tips[arm], tips[(arm + 1) % tips.length], 0.12);
         }
-    });
+    };
+    const light = { behavior: steadyLight, lightPosition: [x, hub - 0.1, z] as Vec3, candela: 10 + radius * 14 };
+    if (isLit) addGlow(context, 'bulbWarm', light, drawArms);
+    else drawArms('deadBulb');
     context.withDetail('chandelierTrim', () => drawChandelierDetails(context, x, z, bottom, hub, rings), true);
 };
 

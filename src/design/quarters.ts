@@ -131,6 +131,19 @@ export const quarterConfig = {
                 'upholsteredRoom',
                 'undoneWall',
             ],
+            // The wing of light and looking-glass.
+            [
+                'emptyMirror',
+                'litReflection',
+                'heldBreak',
+                'endlessWell',
+                'shallowForever',
+                'columnsOfLight',
+                'doorFromOnePlace',
+                'lampThatShinesDark',
+                'otherShadows',
+                'kaleidoscopeRoom',
+            ],
         ],
         school: [
             ['lockerCorridor', 'scienceLab', 'infantsClassroom', 'artRoom'],

@@ -108,6 +108,10 @@ export const galleryMaterials = {
     padRoseButton: plain('#b56f78', 0.5),
     /** The matt black of a room built to show a film. */
     galleryBlack: plain('#141414', 0.95),
+    /** Black glass laid as a floor, for a room of lights: every one of them hangs under it too. */
+    galleryBlackGlass: { ...plain('#08090b', 0.12), footstep: 'tile', reflection: { intensity: 1 } },
+    /** A shadow painted on a white wall. */
+    paintedShadow: plain('#3d3a38', 0.95),
     /** The white of a gallery's ceiling. */
     galleryCeiling: plain('#ecebe6', 0.95),
 } as const satisfies Record<string, MaterialSpec>;

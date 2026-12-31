@@ -1,12 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addGalleryBench, addWallLabel } from '../../construction/props/galleryProps';
 import { drawPainting, type PaintingFrame } from '../../construction/props/sculptureProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
 import { polar } from '../../shared/geometry';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { hangPainting, markPainting } from '../artworks';
@@ -115,6 +116,31 @@ export const undisturbed =
                 for (let up = 0; up < ceilingHeight; up++) context.mountOnWall(side, [along, along + 1], [up, up + 1]);
             }
     };
+
+/** The even light of a museum's laylight over the whole room. */
+export const evenLight = (
+    context: ChunkContext,
+    strength: number,
+    frame: MaterialKey = 'galleryWhite',
+    inset = 1.2,
+): void =>
+    addBacklitCeiling(
+        context,
+        rectOf(inset, inset, context.size - inset, context.size - inset),
+        context.ceilingHeight,
+        {
+            glass: 'backlitLaylight',
+            frame,
+            strength,
+        },
+    );
+
+/** The longest bare stretch of any edge wall, at least `length` metres of it. */
+export const longestWall = (context: ChunkContext, length: number): { side: Side; span: Vec2 } | undefined =>
+    sides
+        .flatMap((side) => solidSpans(context, side, 0.5).map((span) => ({ side, span })))
+        .filter(({ span }) => span[1] - span[0] >= length)
+        .sort((a, b) => b.span[1] - b.span[0] - (a.span[1] - a.span[0]))[0];
 
 /** Lays `material` over the floor of `rect` (the whole chunk by default), a hair above the boards. */
 export const dressFloor = (
