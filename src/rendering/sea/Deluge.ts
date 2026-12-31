@@ -1,5 +1,19 @@
 import { CylinderGeometry, DoubleSide, Mesh, type Scene } from 'three';
-import { atan, Fn, mix, normalize, positionGeometry, sin, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import {
+    atan,
+    clamp,
+    Fn,
+    max,
+    mix,
+    normalize,
+    positionGeometry,
+    smoothstep,
+    step,
+    uniform,
+    vec2,
+    vec3,
+    vec4,
+} from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { horizonAir } from '../skyAir';
@@ -68,40 +82,52 @@ export class Deluge {
         material.outputNode = Fn(() => {
             const round = atan(positionGeometry.z, positionGeometry.x).mul(radius).toVar();
             const above = positionGeometry.y.add(delugeLook.high / 2 - 1.5).toVar();
-            const fell = above.add(u_time.mul(falls)).toVar();
-            // The wind of it throws it about, all of it one way and then another.
-            const swung = round.add(sin(fell.mul(0.11).add(u_time.mul(1.3)).add(index)).mul(radius * 0.05 + 0.08));
-            const read = (across: number, down: number): Node<'vec4'> =>
-                u_seaPattern.sample(vec2(swung.div(across).add(index * 0.37), fell.div(down)));
-            const masses = read(5 + radius * 0.6, 58).y;
-            const ropes = read(0.8 + radius * 0.17, 15).y;
-            const drops = read(0.26 + radius * 0.045, 3.7);
-            // White water is all holes, however near.
-            const froth = read(0.09 + radius * 0.02, 0.62)
-                .y.mul(0.6)
-                .add(read(0.21 + radius * 0.03, 1.5).y.mul(0.4))
-                .toVar();
-            const thick = masses.mul(0.32).add(ropes.mul(0.3)).add(drops.y.mul(0.2)).add(froth.mul(0.18)).toVar();
+            // Two falls of it, one through the other and faster, or it would come down as one cloth.
+            const fallOf = (offset: number, faster: number) => {
+                const down = above.add(u_time.mul(falls * faster));
+                const read = (across: number, long: number): Node<'vec4'> =>
+                    u_seaPattern.sample(vec2(round.div(across).add(offset), down.div(long))).toVar();
+                // Heads of it, hardly longer than they are wide, all of them full of holes.
+                const masses = read(3.4 + radius * 0.7, 6.1 + radius * 1.3);
+                const heads = read(1.9 + radius * 0.24, 2.7 + radius * 0.42);
+                const lumps = read(0.83 + radius * 0.09, 1.07 + radius * 0.15);
+                const froth = read(0.37 + radius * 0.034, 0.44 + radius * 0.047);
+                return {
+                    thick: masses.y
+                        .mul(0.32)
+                        .add(heads.y.mul(0.32))
+                        .add(lumps.y.mul(0.22))
+                        .add(froth.y.mul(0.14))
+                        .toVar(),
+                    leans: masses.w.sub(0.5).mul(0.6).add(heads.w.sub(0.5).mul(0.9)).add(lumps.w.sub(0.5).mul(0.7)),
+                    froth: froth.y,
+                };
+            };
+            const [slow, fast] = [fallOf(index * 0.37, 1), fallOf(index * 0.61 + 0.43, 1.55)];
+            const isFast = step(slow.thick, fast.thick).toVar();
+            const thick = max(slow.thick, fast.thick).toVar();
             const share = smoothstep(from, 1, this.pouring).toVar();
-            const bar = mix(0.78, 0.36, share).sub(share.pow(9).mul(0.4)).toVar();
-            const falling = smoothstep(bar, bar.add(0.17), thick)
-                .mul(share.mul(0.5).add(0.5))
-                .mul(smoothstep(0.1, 1.5, above.add(ropes.sub(0.5).mul(1.6))));
+            const bar = mix(0.78, 0.47, share).sub(share.pow(7).mul(0.45)).toVar();
+            const falling = smoothstep(bar, bar.add(0.13), thick)
+                .mul(share.mul(0.35).add(0.65))
+                .mul(smoothstep(0.1, 1.5, above.add(thick.sub(0.5).mul(2.4))));
             // It lands harder than it falls, and stands up again as froth.
-            const boiling = smoothstep(delugeLook.boils, 0.2, above.add(ropes.sub(0.5).mul(3.4)))
+            const boiling = smoothstep(delugeLook.boils, 0.2, above.add(thick.sub(0.5).mul(5)))
                 .mul(share)
-                .mul(drops.y.mul(0.8).add(0.35));
+                .mul(thick.mul(0.8).add(0.35));
             const covers = falling
                 .max(boiling)
                 .mul(smoothstep(0, 0.05, share))
                 .min(1);
-            // Its thick ropes are white, and the water between them nearly black.
-            const white = smoothstep(
-                0.4,
-                0.72,
-                ropes.mul(0.34).add(drops.y.mul(0.24)).add(masses.mul(0.12)).add(froth.mul(0.3)),
-            );
-            const lit = air.mul(vec3(0.7, 0.88, 0.9)).mul(white.mul(1.25).add(0.1));
+            // Each head is lit from over it and dark beneath.
+            const white = clamp(
+                mix(slow.leans, fast.leans, isFast).mul(1.7).add(thick.sub(bar).mul(0.9)).add(0.42),
+                0.04,
+                1.3,
+            )
+                .mul(mix(slow.froth, fast.froth, isFast).mul(0.7).add(0.62))
+                .mul(share.pow(4).mul(0.7).add(1));
+            const lit = air.mul(vec3(0.7, 0.88, 0.9)).mul(white.mul(1.05).add(0.06));
             return vec4(lit, covers.mul(0.93));
         })();
         return material;

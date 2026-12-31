@@ -276,10 +276,10 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         );
         streams.assign(smoothstep(0.34, 0.62, drawn(347, 2900, 0.9)));
         ropes.assign(
-            drawn(67, 430, -0.8)
+            drawn(149, 230, -0.8)
                 .mul(0.36)
-                .add(drawn(19, 170, -0.9).mul(0.34))
-                .add(drawn(5, 53, -1).mul(0.3)),
+                .add(drawn(47, 92, -0.9).mul(0.34))
+                .add(drawn(13, 29, -1).mul(0.3)),
         );
     });
     const swell = swellAt(along.add(broad.y.sub(0.5).mul(160)), travelled, time).toVar();

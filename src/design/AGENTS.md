@@ -619,6 +619,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Its crest comes down over them** (`begins`, `shut`), over the beach and the houses, until the last of the sky is shut out
     ahead of whoever runs from it. The lamps fail. What falls off it lands on them, more and more, until it is all there is
     (`pours`). All of it goes `quiet` for a breath, just before it strikes.
+  - **The sea it drew out comes back before it** (`floods`), up the beach and round whoever runs, `deep` enough to have to wade.
   - **The ground goes under them** (`quake.ts`) from when it sets out (`quakes`): a tremble, long heaves, and blows at no beat
     anybody could learn, which throw the head aside and take some of their pace. None of it for someone who asked for less motion.
   - **Then they are `under` it** with their eyes open, rolled over in black water full of what was in people's houses,

@@ -141,6 +141,18 @@ export class WaveFalling {
         return smoothstep(0, 0.12, through) * (1 - smoothstep(0.45, 1, through));
     }
 
+    /** How much of the sea it drew out has come back up the beach, from 0 to 1. */
+    get floods(): number {
+        const { floods, comes, breaks } = waveFallConfig;
+        const { state, come, seconds } = this.fall;
+        const before = (1 - floods.from) * comes;
+        const since = state === 'comes' ? (come - floods.from) * comes : before + seconds;
+        if (state === 'comes' || state === 'breaks')
+            return clamp(since / (before + floods.until * breaks), 0, 1) ** 0.8;
+
+        return state === 'under' ? 1 : state === 'passes' ? this.weight : 0;
+    }
+
     /** How much of the water off its crest falls on them, from 0 to 1. */
     get pours(): number {
         return this.fall.state === 'breaks' ? smoothstep(...waveFallConfig.pours, this.broken) : 0;

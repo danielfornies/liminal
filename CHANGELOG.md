@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, the water comes back
+
+This applies to the last shore of the creepier dreams.
+
+- You will have noticed the sea going out. It was only taking a run at it. It arrives before the wave does, and it comes up to your waist.
+- What falls off the top no longer hangs like a curtain. It comes down in lumps. They are quite large lumps.
+- We had somebody try to get away. If you go the moment it moves you can. If you stop for five seconds to be sure, you will be sure.
+- When you are under it we no longer draw the beach. There is nobody there to see it.
+
 ## 30 December 2026, it arrives, again
 
 This applies to the last shore of the creepier dreams. We went back, and stood under it for longer.

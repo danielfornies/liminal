@@ -16,12 +16,12 @@ const taken = () => {
         pass: say('passes'),
         gone: say('gone'),
     });
-    const seen: Pick<WaveFalling, 'closes' | 'light' | 'isQuiet' | 'underFor' | 'pours'>[] = [];
+    const seen: Pick<WaveFalling, 'closes' | 'light' | 'isQuiet' | 'underFor' | 'pours' | 'floods'>[] = [];
     const { grace, comes, breaks, under } = waveFallConfig;
     for (let t = 0; t < grace + comes + breaks + under + 1; t += step) {
         wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true });
-        const { closes, light, isQuiet, underFor, pours } = wave;
-        seen.push({ closes, light, isQuiet, underFor, pours });
+        const { closes, light, isQuiet, underFor, pours, floods } = wave;
+        seen.push({ closes, light, isQuiet, underFor, pours, floods });
     }
     return { told, seen };
 };
@@ -68,4 +68,17 @@ test('it comes in one run, never drawing back and never by jerks', () => {
         expect(pace).toBeGreaterThan(0);
         if (index > 0) expect(Math.abs(pace - paces[index - 1])).toBeLessThan(1.5);
     }
+});
+
+test('the sea it drew out is back round them before it strikes, and is not there before it is near', () => {
+    const { seen } = taken();
+    const before = seen.filter(({ underFor }) => underFor === undefined);
+    for (const [index, { floods }] of before.slice(1).entries()) {
+        const rises = floods - before[index].floods;
+        if (floods > 0 && before[index].closes <= 1) expect(rises).toBeLessThan(0.08);
+        expect(rises).toBeGreaterThanOrEqual(-1e-9);
+        if (floods === 1) break;
+    }
+    expect(before.find(({ closes }) => closes > 0.01)?.floods).toBeLessThan(0.35);
+    expect(before.find(({ pours }) => pours > 0.9)?.floods).toBe(1);
 });

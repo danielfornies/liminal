@@ -102,6 +102,8 @@ export class Ocean {
     readonly tsunami: Tsunami;
     /** What falls off its crest on whoever it comes down on. */
     readonly deluge: Deluge;
+    /** How much of the sea it drew out has come back, from 0 to 1, how high the feet of whoever is there are, and how deep it gets round them. */
+    surge = { come: 0, feet: 0, deep: 0 };
     /** Drawn out the further the nearer the great wave has come. */
     readonly tide: Tide;
     /** How much of the great wave is felt where the eye is, from 0 inland and under the sea to 1 on the shore. */
@@ -262,7 +264,11 @@ export class Ocean {
         this.felt = 0;
         this.under = undefined;
         this.surfOff = undefined;
-        this.tide.update(deltaSeconds, this.chart.level === undefined ? undefined : waveEbb(this.tsunami.near));
+        this.tide.update(
+            deltaSeconds,
+            this.chart.level === undefined ? undefined : waveEbb(this.tsunami.near),
+            this.surgeTo(this.chart.level),
+        );
         const sea = this.shared.u_sea.value;
         if (this.chart.level === undefined) {
             sea.y = Math.max(0, sea.y - deltaSeconds / comesInSeconds);
@@ -312,6 +318,12 @@ export class Ocean {
         this.lookDown(deltaSeconds, camera, here?.outward);
         this.tsunami.update(deltaSeconds, camera, level, this.world.waveAt([x, z]));
         if (here && sea.z === 0) this.felt = smoothstep(-waveFelt.from, -waveFelt.all, here.out + this.tide.out);
+    }
+
+    /** How far the sea comes back up the beach before the great wave, which lies `level` high at rest: over the feet of whoever is on it. */
+    private surgeTo(level: number | undefined): { come: number; height: number } | undefined {
+        const { come, feet, deep } = this.surge;
+        return level === undefined || come <= 0 ? undefined : { come, height: Math.max(0, feet - level) + deep };
     }
 
     /** Keeps the sea, which lies at `rest`, out of a lock whose own water stands at `level`: nothing of it is seen there. */

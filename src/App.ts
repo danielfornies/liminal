@@ -1325,6 +1325,8 @@ export class App {
         tsunami.fall = this.options.falls ?? waveFalling.overShore;
         tsunami.isOver = waveFalling.isOver;
         tsunami.closes = waveFalling.closes;
+        const { deep } = waveFallConfig.floods;
+        ocean.surge = { come: waveFalling.floods, feet: this.player.position.y, deep };
         ocean.deluge.update(waveFalling.pours, [x, this.player.position.y, z]);
         if (waveFalling.underFor === undefined)
             this.audio.waveUpon(waveFalling.isOver ? 0 : waveFalling.come, waveFalling);
@@ -2758,6 +2760,8 @@ export class App {
     private draw(): void {
         // A shader warming between its steps leaves its own target bound (see `ShaderWarmer`).
         this.renderer.setRenderTarget(null);
+        // Whoever the great wave has sees nothing of the place, so none of it is drawn (`rendering/BeneathWave.ts`).
+        this.scene.visible = this.waveFalling.underFor === undefined;
         // Under the sea no floor shines, so no room is captured for its sheen.
         if (!this.ocean.isOverhead) this.sheens?.update(this.scene, this.player.position, this.seconds);
         this.pointReach.update(this.lightField.wallChanges);

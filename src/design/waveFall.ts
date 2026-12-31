@@ -77,6 +77,11 @@ export const waveFallConfig = {
     rains: [0.45, 0.85],
     /** From how far through its breaking the water off its crest falls on them, and by when it is all there is. */
     pours: [0.18, 0.9],
+    /**
+     * The sea it drew out comes back up the beach before it: from how far in, by how far through its breaking all of it is
+     * there, and how deep it then stands round them, in metres.
+     */
+    floods: { from: 0.8, until: 0.62, deep: 1.05 },
     /** How hard the ground shakes (`quake.ts`) from when it sets out, as it stands over the beach, and as its crest lands. */
     quakes: { from: 0.04, over: 0.5, lands: 1 },
 } as const;
