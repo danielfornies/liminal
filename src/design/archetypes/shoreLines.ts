@@ -47,6 +47,42 @@ export const shoreLine = (
     return runs;
 };
 
+const meets = ([ax, az]: Vec2, [bx, bz]: Vec2): boolean => Math.hypot(ax - bx, az - bz) < 1e-6;
+
+/**
+ * The runs of a line joined end to end, a chain of points for every stretch of it in the room, whichever way it turns. No two
+ * points of one are closer than `apart`, but for its ends.
+ */
+export const chainRuns = (runs: readonly Run[], apart = 0.3): Vec2[][] => {
+    const left = [...runs];
+    const chains: Vec2[][] = [];
+    for (let first = left.pop(); first; first = left.pop()) {
+        let chain = [first.from, first.to];
+        for (let turned = 0; turned < 2; ) {
+            const end = chain[chain.length - 1];
+            const next = left.findIndex(({ from, to }) => meets(from, end) || meets(to, end));
+            if (next < 0) {
+                // Its other end next.
+                chain = chain.toReversed();
+                turned++;
+                continue;
+            }
+            const [{ from, to }] = left.splice(next, 1);
+            chain.push(meets(from, end) ? to : from);
+        }
+        const last = chain[chain.length - 1];
+        const kept: Vec2[] = [chain[0]];
+        for (const point of chain.slice(1, -1)) {
+            const isApart = [kept[kept.length - 1], last].every(
+                (other) => Math.hypot(point[0] - other[0], point[1] - other[1]) >= apart,
+            );
+            if (isApart) kept.push(point);
+        }
+        chains.push([...kept, last]);
+    }
+    return chains;
+};
+
 export const middleOfRun = ({ from, to }: Run): Vec2 => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 
 /** The run of a line nearest the middle of the room, if one lies clear of its edges. */

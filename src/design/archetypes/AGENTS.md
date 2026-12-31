@@ -335,11 +335,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     sun let through it here and there (`letSunThrough`), as over the colonnades and `addPergola`. Where two terraces meet
     and no way goes through, there is a crag, or a zigzag railing with the drop behind it (`endsInRail` in `design/cliffs.ts`).
   - On the way out to its cliff (`cliffArrivals.ts`) are a wood of umbrella pines, dark under one roof of needles with the light
-    standing in it in shafts (`stonePineWood`), and the nave of a cathedral without a roof (`fallenNave`): golden piers and
+    standing in it in shafts and clear ways through it straight out to sea (`stonePineWood`, `isInView`), and the nave of a cathedral without a roof (`fallenNave`): golden piers and
     arcades that run out to the sea room after room, great arches over them, and at the end one window as high as the nave. The third is a town (`whiteTown`, `cliffTown.ts`): white and
     ochre houses wall to wall over lanes 2.7 m wide, some of them built over the lane, with washing, vines and arches between.
     **Each is laid by `layArrival` over the rooms of the walk and on over the land behind the brink**, from the world's own
-    coordinates, so it is one place, and must never open on to the sea before its end.
+    coordinates, so it is one place. The sea is only ever seen through it, between trunks or down a lane, until its end.
   - Indoors are the hall of white vaults with lanterns at four heights (`conventHall`), the friars' corridor
     (`friarsCorridor`), the baths in the undercroft (`undercroftBaths`) and the friars' church (`friarsChapel`). They come up now
     and then in any hotel, baths or cathedral, and nearly always in the convent's own wings (`design/convent.ts`).

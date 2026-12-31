@@ -159,6 +159,8 @@ type JourneyShape = {
     unveils?: 'views' | 'shores' | 'paths' | 'stairs' | 'gardens';
     /** What the ground behind the convent's cliff is, one stretch of it after another (`arrivals.ts`); its open terraces without. */
     arrivals?: readonly Arrival[];
+    /** Whether the land climbs away behind the convent's cliff (`landForm.ts`). */
+    climbs?: boolean;
     /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
     oneSea?: true;
     /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
@@ -1331,6 +1333,50 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-fourth, the land climbs away behind those cliffs, so the sea is in sight from well within what stands there. */
+    45: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1539,8 +1585,14 @@ const hangsGardens = (edition: JourneyEdition): boolean => {
     return unveils === 'gardens';
 };
 
+/** Whether the land climbs away behind the convent's cliff in worlds planned by `edition`. */
+export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
+    const { climbs }: JourneyShape = journeyEditions[edition];
+    return climbs === true;
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 44;
+export const latestJourney: JourneyEdition = 45;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

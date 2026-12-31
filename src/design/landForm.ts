@@ -25,10 +25,19 @@ export const landFormConfig = {
     /** Chunks between the points of the walk the line of the shore is kept at, and how far past its last bay. */
     step: 0.5,
     past: 80,
+    /**
+     * Behind the convent's cliff, where the land climbs away from the brink, so that the sea is in sight between whatever stands
+     * there: how `high` it has climbed, how far inland that is `reached` and where the hills have it back, how far past either
+     * end of the bay it `fades`, in chunks, and how softly it meets land that is higher.
+     */
+    climb: { high: 3.2, reached: [-4, 38], released: 112, fades: [0.5, 2.5], softness: 0.8 },
 } as const;
 
-/** What the land of a dream with one sea is worked out from: small enough to go to the workers with every chunk. */
-export type LandForm = { bays: Bays };
+/**
+ * What the land of a dream with one sea is worked out from: small enough to go to the workers with every chunk. Whether it
+ * `climbs` behind the convent's cliff is the edition's to say.
+ */
+export type LandForm = { bays: Bays; climbs?: true };
 
 /** The line of the shore along the walk, as how far out it runs and how high the land stands over the sea there. */
 export type LaidForm = {
@@ -40,6 +49,8 @@ export type LaidForm = {
     /** In chunks across the walk's heading, and metres over the sea, every `step` from `past` before its start. */
     shore: Float64Array;
     top: Float64Array;
+    /** How much of its climb behind a cliff the land has, from 0 to 1, by the same steps; none in walks laid without. */
+    climbs?: Float64Array;
     /** What brings the hills to the height of home round it. */
     lift: number;
 };
@@ -59,10 +70,18 @@ const topAt = ({ bays, kinds }: Bays, along: number): number => {
     return lerp(tops[next - 1], tops[next], smoothstep(bays[next - 1].to, bays[next].from, along));
 };
 
-const softened = (height: number): number => {
-    const { softness } = landFormConfig.hills;
-    return softness * Math.log1p(Math.exp(height / softness));
+/** How far the land `along` the walk climbs behind the shore, from 0 to 1: wherever the convent's cliff is. */
+const climbAlong = ({ bays, kinds }: Bays, along: number): number => {
+    const [whole, gone] = landFormConfig.climb.fades;
+    return bays.reduce((most, { from, to }, bay) => {
+        const past = Math.max(from - along, along - to);
+        return kinds[bay] === 'hanging' ? Math.max(most, 1 - smoothstep(whole, gone, past)) : most;
+    }, 0);
 };
+
+/** `height`, and never under 0, with no corner where it comes up from there. */
+const softened = (height: number, softness: number = landFormConfig.hills.softness): number =>
+    softness * Math.log1p(Math.exp(height / softness));
 
 /** The height {@link softened} makes `height`. */
 const hardened = (height: number): number => {
@@ -87,14 +106,23 @@ const alongWalk = (values: Float64Array, along: number): number => {
 
 const homeMiddle: Vec2 = [worldConfig.chunkSize / 2, worldConfig.chunkSize / 2];
 
-/** How much of the hills a world point has, from 0 at the shore to 1 well inland, and how high the shore stands there. */
-const inlandAt = (laid: LaidForm, point: Vec2): { inland: number; top: number } => {
+/**
+ * How much of the hills a world point has, from 0 at the shore to 1 well inland, how high the shore stands there, and how high
+ * the land has climbed behind a cliff, with how much of a `hold` that has over the hills.
+ */
+const inlandAt = (laid: LaidForm, point: Vec2): { inland: number; top: number; climb: number; hold: number } => {
     const [along, out] = placed(laid, point);
     const off = (alongWalk(laid.shore, along) - out) * worldConfig.chunkSize;
-    return { inland: smoothstep(...landFormConfig.inland, off), top: alongWalk(laid.top, along) };
+    const { high, reached, released } = landFormConfig.climb;
+    return {
+        inland: smoothstep(...landFormConfig.inland, off),
+        top: alongWalk(laid.top, along),
+        climb: high * smoothstep(...reached, off),
+        hold: laid.climbs ? alongWalk(laid.climbs, along) * (1 - smoothstep(reached[1], released, off)) : 0,
+    };
 };
 
-const layForm = (seed: number, { bays }: LandForm, key: string, reliefAtHome: number): LaidForm => {
+const layForm = (seed: number, { bays, climbs }: LandForm, key: string, reliefAtHome: number): LaidForm => {
     const { step, past, hills } = landFormConfig;
     const count = Math.ceil(((bays.bays[bays.bays.length - 1]?.to ?? 0) + 2 * past) / step) + 1;
     const everyStep = (at: (along: number) => number) =>
@@ -112,6 +140,7 @@ const layForm = (seed: number, { bays }: LandForm, key: string, reliefAtHome: nu
                 standoffAt(seed, bays, along),
         ),
         top: everyStep((along) => topAt(bays, along)),
+        ...(climbs ? { climbs: everyStep((along) => climbAlong(bays, along)) } : {}),
         lift: 0,
     };
     const { inland, top } = inlandAt(laid, homeMiddle);
@@ -130,7 +159,7 @@ export const layLandForm = (seed: number, form: LandForm | undefined, relief: (p
         forms.delete(seed);
         return;
     }
-    const key = `${seed}/${hash(JSON.stringify(form.bays))}`;
+    const key = `${seed}/${hash(JSON.stringify(form.bays))}${form.climbs ? '/climbs' : ''}`;
     if (forms.get(seed)?.key !== key) forms.set(seed, layForm(seed, form, key, relief(homeMiddle)));
 };
 
@@ -142,9 +171,12 @@ export const landKey = (seed: number): string => forms.get(seed)?.key ?? String(
 
 /** The height at a world point of land laid down to one sea, where its hills stand `relief` high and its small swells `ripples`. */
 export const formedLand = (laid: LaidForm, point: Vec2, relief: number, ripples: number): number => {
-    const { hills, home } = landFormConfig;
-    const { inland, top } = inlandAt(laid, point);
+    const { hills, home, climb: climbing } = landFormConfig;
+    const { inland, top, climb, hold } = inlandAt(laid, point);
     const near = 1 - smoothstep(0, home, Math.hypot(point[0] - homeMiddle[0], point[1] - homeMiddle[1]));
     const over = coastConfig.backshore + softened(hills.middle + relief + laid.lift * near);
-    return laid.sea + lerp(top + ripples, over, inland);
+    const lies = lerp(top + ripples, over, inland);
+    // The floor of home is where it is, whatever stands by it.
+    const held = hold * (1 - near);
+    return laid.sea + (held ? lies + held * softened(top + climb - lies, climbing.softness) : lies);
 };

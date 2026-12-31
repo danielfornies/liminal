@@ -92,6 +92,7 @@ import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
 import {
     arrivalAt,
     bandHeading,
+    climbsFromCliffs,
     comesToGround,
     endsInWonder,
     familyOddsAt,
@@ -631,7 +632,9 @@ export class WorldLayout {
             this.adoptPlan(planVersion(plan));
         }
         const bays = hasOneSea(this.journeyEdition) ? this.journey?.bays : undefined;
-        this.landForm = bays?.bays.length ? { bays } : undefined;
+        this.landForm = bays?.bays.length
+            ? { bays, ...(climbsFromCliffs(this.journeyEdition) ? { climbs: true } : {}) }
+            : undefined;
         useLandForm(seed, this.landForm);
         this.discovered = new Set(save.discovered);
     }
