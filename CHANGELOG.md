@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, lamp oil
+
+This applies to the old town and the back alleys, in all your dreams.
+
+- It is night in the old town. It had been about to be for some time.
+- The only light in the lanes is from oil lamps, and each of them lights its own door and a few of the steps. The rest of the steps are there too.
+- Most of the lamps have run dry. Nobody has been round to fill them. The ones that are burning have been filled by somebody.
+- If a window is lit, there is a candle behind it, and it shines on you as well.
+
 ## 31 December 2026, its age
 
 This applies to the old town and the back alleys, in all your dreams.

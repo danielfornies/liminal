@@ -1,8 +1,8 @@
 import type { ZoneDefinition } from '../../types/zones';
 
 /**
- * The old town: a hill heaped with houses, every lane between them a stair and hardly wider than a door. It is the hour when
- * the lamps are lit and the sky is not dark yet, which is the only light that comes down so far.
+ * The old town: a hill heaped with houses, every lane between them a stair and hardly wider than a door. It is night, and the
+ * only light down there is what the oil lamps over the doors give, a few steps of it at a time.
  */
 export const oldTownZones = {
     oldTown: {
@@ -27,13 +27,14 @@ export const oldTownZones = {
         footsteps: 'concrete',
         soundscape: { beds: { rain: 0.7, wind: 0.24, drone: 0.1, water: 0.08 }, reverb: 0.5, eventsPerMinute: 1 },
         atmosphere: {
-            fog: { color: '#4a4660', densityPerMeter: 0.014 },
-            sky: { zenithColor: '#26305c', stars: 0.35, clouds: 0.4 },
-            hemisphere: { skyColor: '#8088b8', groundColor: '#3a2c26', intensity: 0.66 },
-            sun: { intensity: 0.5, color: '#ffb48a' },
-            environment: { intensity: 0.12 },
-            exposure: 1.1,
-            darkness: 0.75,
+            fog: { color: '#0d0d15', densityPerMeter: 0.016 },
+            sky: { zenithColor: '#0a0e20', stars: 0.8, clouds: 0.35 },
+            // Starlight, and a moon that seldom gets down between the roofs: whatever else is seen by has a flame in it.
+            hemisphere: { skyColor: '#5a668e', groundColor: '#23201d', intensity: 0.62 },
+            sun: { intensity: 0.2, color: '#a9bce8' },
+            environment: { intensity: 0.02 },
+            exposure: 1.2,
+            darkness: 0.76,
             reflection: { intensity: 0.12 },
             grade: {
                 tint: [1.05, 1, 0.94],

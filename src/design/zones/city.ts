@@ -87,13 +87,13 @@ export const cityZones = {
             eventsPerMinute: 1.5,
         },
         atmosphere: {
-            fog: { color: '#1b1420', densityPerMeter: 0.042 },
+            fog: { color: '#0e0b12', densityPerMeter: 0.036 },
             sky: { zenithColor: '#06040a', stars: 0.1, clouds: 0.8 },
-            hemisphere: { skyColor: '#3a2440', groundColor: '#0a0608', intensity: 0.3 },
-            sun: { intensity: 0.15, color: '#9fb4ff' },
-            environment: { intensity: 0.04 },
+            hemisphere: { skyColor: '#34304c', groundColor: '#18130f', intensity: 0.5 },
+            sun: { intensity: 0.1, color: '#9fb4ff' },
+            environment: { intensity: 0.02 },
             exposure: 1.15,
-            darkness: 0.9,
+            darkness: 0.8,
             reflection: { intensity: 1 },
             grade: {
                 tint: [1.04, 0.94, 1.05],
