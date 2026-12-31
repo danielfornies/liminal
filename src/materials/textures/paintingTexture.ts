@@ -10,6 +10,7 @@ import {
     paintPours,
     paintTargets,
 } from './abstractPaintings';
+import { paintChairHerd, paintEggSunset, paintLongNeck, paintTeacupGale } from './absurdPaintings';
 import {
     paintBlackFigures,
     paintNightCity,
@@ -116,6 +117,12 @@ export const abstractPaintingSubjects = [
 ] as const;
 
 /**
+ * Jokes painted with a straight face, which only the rooms of `galleryAbsurd.ts` and `galleryUpended.ts` hang. They stay out of
+ * every other room's subjects, whose pictures would change with them.
+ */
+export const absurdPaintingSubjects = ['eggSunset', 'chairHerd', 'teacupGale', 'longNeck'] as const;
+
+/**
  * The subjects the places before the galleries hang (palace, hotel, office, homes): where nothing asks for a
  * canvas they keep the first, so that no place already built changes. Galleries ask, or hang the others.
  */
@@ -137,7 +144,8 @@ export const firstCanvasSubjects: readonly PaintingSubject[] = [
 export type PaintingSubject =
     | (typeof classicPaintingSubjects)[number]
     | (typeof surrealPaintingSubjects)[number]
-    | (typeof abstractPaintingSubjects)[number];
+    | (typeof abstractPaintingSubjects)[number]
+    | (typeof absurdPaintingSubjects)[number];
 
 /** The ceiling, walls and floor of a corridor in one-point perspective, closing in on the rect `far`. */
 const paintCorridorBox = (
@@ -453,6 +461,10 @@ const painters = {
     dots: paintDots,
     chevrons: paintChevrons,
     biomorphs: paintBiomorphs,
+    eggSunset: paintEggSunset,
+    chairHerd: paintChairHerd,
+    teacupGale: paintTeacupGale,
+    longNeck: paintLongNeck,
 } as const satisfies Record<PaintingSubject, Painter>;
 
 /** Proportions of each subject's canvas, width over height. */
@@ -506,6 +518,10 @@ export const paintingAspect: Record<PaintingSubject, number> = {
     dots: 1.2,
     chevrons: 1.3,
     biomorphs: 1.1,
+    eggSunset: 1.4,
+    chairHerd: 1.45,
+    teacupGale: 1.05,
+    longNeck: 0.78,
 };
 
 const defaultRows = 384;
@@ -532,16 +548,18 @@ const paintingRows: Partial<Record<PaintingSubject, number>> = {
     pours: 512,
     dots: 512,
     facets: 512,
+    chairHerd: 512,
+    teacupGale: 512,
 };
 
 /**
  * How each subject is finished: the old masters in oil, with strokes, glaze and falloff of light; the dream
- * scenes lightly; the abstracts not at all, so their edges stay hard.
+ * scenes and the jokes lightly; the abstracts not at all, so their edges stay hard.
  */
 const finishOf = (subject: PaintingSubject): PaintingFinish =>
     (abstractPaintingSubjects as readonly string[]).includes(subject)
         ? 'crisp'
-        : (surrealPaintingSubjects as readonly string[]).includes(subject)
+        : ([...surrealPaintingSubjects, ...absurdPaintingSubjects] as readonly string[]).includes(subject)
           ? 'light'
           : 'oil';
 
@@ -594,4 +612,6 @@ export const paintingSubjectIds: readonly PaintingSubject[] = [
     ...classicPaintingSubjects,
     ...surrealPaintingSubjects,
     ...abstractPaintingSubjects,
+    // Last, since a canvas is painted from a seed that follows its subject's place here.
+    ...absurdPaintingSubjects,
 ];

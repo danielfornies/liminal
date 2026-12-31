@@ -95,6 +95,17 @@ export const galleryMaterials = {
         normalScale: 1.2,
         roughness: 0.8,
     },
+    /** What is left of a wall's own colour where a picture hung over it for years. */
+    galleryOxbloodKept: plain('#8a2f2a', 0.92),
+    galleryGreenKept: plain('#3a6b4a', 0.92),
+    galleryBlueKept: plain('#5f7fae', 0.92),
+    galleryCharcoalKept: plain('#50545d', 0.92),
+    /** Hide and satin stretched over padding, for walls done up as an old sofa is. */
+    padOxblood: { ...plain('#54161a', 0.42), clearcoat: { amount: 0.3, roughness: 0.45 } },
+    padGreen: { ...plain('#1d4032', 0.42), clearcoat: { amount: 0.3, roughness: 0.45 } },
+    padInk: { ...plain('#1a2338', 0.42), clearcoat: { amount: 0.3, roughness: 0.45 } },
+    padRose: { ...plain('#d79aa0', 0.5), clearcoat: { amount: 0.25, roughness: 0.4 } },
+    padRoseButton: plain('#b56f78', 0.5),
     /** The matt black of a room built to show a film. */
     galleryBlack: plain('#141414', 0.95),
     /** The white of a gallery's ceiling. */

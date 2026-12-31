@@ -276,6 +276,10 @@ levels:
 - `organic.ts`: walls along any path (curved, sinuous, slanted), slabs of any outline at any height (bridges,
   galleries, landings), shafts dropping out of sight, and guards (railing, parapet, glass, a lip of rock)
   along any edge, sloping with stairs. A slab and a lip of rock may be hewn (see Caves).
+- `bentShafts.ts`: a bar bent through any points with no joint in it (`windThrough`), and columns with manners
+  (`addMannerlyColumn`): plain, leaning aside, tied in a knot or lifting a foot.
+- `tailoredWalls.ts`: an edge wall padded and buttoned like an old sofa (`padWall`), and a free-standing wall that does up
+  with a zip and has come undone on a sky (`addZippedWall`).
 - `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water),
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
