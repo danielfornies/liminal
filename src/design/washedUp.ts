@@ -79,6 +79,16 @@ export const ownRooms = {
     riviera: 'seaBedroom',
 } as const satisfies Record<ShoreStyle, ArchetypeId>;
 
+/**
+ * What stands on the bed off a shore for someone to come round in, by whether their walk `knowsTheStreets` of the estate on the
+ * hill: it set off down them, or comes to the sea from them. Then it is one of those streets, under the water, whatever the shore.
+ */
+export const roomOff = (shore: ShoreStyle, knowsTheStreets: boolean): ArchetypeId =>
+    knowsTheStreets ? 'drownedStreet' : ownRooms[shore];
+
+/** How many metres further out than its middle someone comes round in a room that has to be seen from there. */
+export const standsBack: Partial<Record<ArchetypeId, number>> = { drownedStreet: 4 };
+
 /** The rooms of the bed with something to see down the slope: someone comes round in any other looking up it, the way they have to go. */
 const seenDownhill: readonly ArchetypeId[] = ['seaNave', 'seaCorridor'];
 

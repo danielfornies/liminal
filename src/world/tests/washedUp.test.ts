@@ -157,3 +157,26 @@ test('only the beach it came in over is strewn with what it had with it, and onl
         expect(parseSave(JSON.parse(JSON.stringify(layout.save))).struck).toBe(true);
     }
 });
+
+test('a walk that set off down the streets of the estate comes round in one of them, under the sea', () => {
+    const { layout, rooms, enter, physics, chunkOf, wayFrom } = builtDream(6, 'backyards,street,hotel,forest,metro');
+    const last = layout.journey?.bays?.bays.at(-1);
+    const from = rooms.find((room) => {
+        const along = layout.journey && placeOf(layout.journey, room)?.along;
+        return last && along !== undefined && along >= (last.from + last.to) / 2;
+    });
+    expect(from).toBeDefined();
+    if (!from) return;
+
+    enter(from);
+    const left = layout.leftOnBed(from, 'shore');
+    expect(left?.room).toBe('drownedStreet');
+    if (!left) return;
+
+    const chunk = chunkAt(...left.position, worldConfig.chunkSize);
+    enter(chunk);
+    const upwards = sideFacing([-left.outward[0], -left.outward[1]]);
+    const leadsOut = (feet: Vec3) => wayFrom(feet, upwards) !== undefined;
+    const woken = bedToComeRoundOn(left.position, chunkOf(left.position).ground, physics, leadsOut);
+    expect(woken?.kind).toBe('floor');
+});

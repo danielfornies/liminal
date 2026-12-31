@@ -182,7 +182,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
-import { climbOf, ownRooms, type WashedUp, washedUpConfig } from '../design/washedUp';
+import { climbOf, roomOff, standsBack, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { waveFallConfig } from '../design/waveFall';
 import { windingOdds } from '../design/winding';
@@ -2943,9 +2943,7 @@ export class WorldLayout {
             return position && { position, outward };
         }
         const room =
-            place === 'descent'
-                ? 'seaProcession'
-                : ownRooms[this.shoreBy(chunkAt(...beach.position, worldConfig.chunkSize))];
+            place === 'descent' ? 'seaProcession' : this.roomOff(chunkAt(...beach.position, worldConfig.chunkSize));
         const chunk = this.bedToLay(beach, room);
         if (!chunk) return undefined;
 
@@ -2956,7 +2954,20 @@ export class WorldLayout {
         this.save.chunks[key] = { ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)), archetype: room, variant };
         this.dirty = true;
         this.lightTheWay(middleOf(chunk), outward);
-        return { position: middleOf(chunk), outward, room };
+        const [x, z] = middleOf(chunk);
+        const further = standsBack[room] ?? 0;
+        return { position: [x + outward[0] * further, z + outward[1] * further], outward, room };
+    }
+
+    /** What stands off the beach in a chunk for someone to come round in (`roomOff` in `design/washedUp.ts`). */
+    private roomOff(shore: ChunkCoordinates): ArchetypeId {
+        const { journey, save } = this;
+        const inland = this.coast?.inlandOf(shore);
+        const knowsTheStreets =
+            !!journey?.homeStreets ||
+            save.steps?.[0].zone === hillEstateConfig.zone ||
+            (!!inland && this.zoneOf(inland) === hillEstateConfig.zone);
+        return roomOff(this.shoreBy(shore), knowsTheStreets);
     }
 
     /**
