@@ -13,6 +13,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
 | `unpacking.ts` | Unpacks sound files one at a time, for a phone short of memory |
+| `rounds.ts`, `roundWorker.ts`, `roundBed.ts` | The beds worked out sample by sample, the surf and the machines, and the worker that does it once one is first heard |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
 | `surfHeard.ts` | How the surf carries inland |
 | `soundBeds.ts`, `water.ts`, `waveUpon.ts`, `lockSound.ts`, `deepVoices.ts`, `abyssVoice.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
@@ -158,7 +159,8 @@ filtered noise stands in.
 
 **Entering a dream asks for as little sound as it can, one file at a time** (`unpacking.ts`). A phone holds the most just
 then, and closes the page if every recording is unpacked at once. Unpack a new recording through `unpacked`, and only
-once something near could make it heard.
+once something near could make it heard. A sound worked out here is a `Round`, begun at the first place that sounds so and
+worked out by a worker (`roundBed.ts`): the surf's took a phone seconds, and stopped the picture as the dreamer woke.
 
 ## The player's body
 

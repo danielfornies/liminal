@@ -341,6 +341,9 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     // The church and its dead
     crypt: ['catacombs', 'cemetery'],
     oldTownBelfry: ['cathedral', 'cemetery', 'cliffTerraces'],
+    steepAlley: ['oldTown', 'street'],
+    underTheBacks: ['oldTown', 'metro', 'sewer'],
+    washingWell: ['oldTown', 'flats'],
     oldTownArchways: ['alley', 'catacombs', 'metro'],
     oldTownWell: ['street', 'palace', 'hotel'],
     sacristy: ['catacombs', 'cemetery', 'service', 'palace'],

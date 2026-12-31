@@ -58,13 +58,14 @@ const abyssSounds = {
 export class AbyssVoice {
     /** Holds the loudest of it short of breaking up. */
     private readonly held: AudioNode;
+    private madeEcho?: AudioNode;
 
     constructor(
         private readonly context: AudioContext,
         /** Straight to the ears, for what is heard through the water itself. */
         private readonly output: Output,
-        /** The deep's own echo, long and dark. */
-        private readonly echo: AudioNode,
+        /** Makes the deep's own echo, long and dark, which takes a while: not before it is wanted. */
+        private readonly makeEcho: () => AudioNode,
         private readonly passing: PassingSounds,
         private readonly recording: (id: SampleId) => AudioBuffer | undefined,
     ) {
@@ -81,6 +82,7 @@ export class AbyssVoice {
 
     /** Asks for all it is heard by, so that none of it is late. */
     prepare(): void {
+        this.madeEcho ??= this.makeEcho();
         const { cry, roar, throat, comes, carries } = abyssSounds;
         for (const { id } of [...cry, ...roar, ...throat, ...comes, ...carries]) this.recording(id);
     }
@@ -140,7 +142,7 @@ export class AbyssVoice {
         dull.connect(dry)
             .connect(this.passing.place(bearing, -0.25, longest))
             .connect(this.held);
-        dull.connect(gain(context, lerp(...echo, far))).connect(this.echo);
+        dull.connect(gain(context, lerp(...echo, far))).connect((this.madeEcho ??= this.makeEcho()));
         return dull;
     }
 

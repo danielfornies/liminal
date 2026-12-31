@@ -6,6 +6,7 @@ import { doorManners } from '../../design/doorManners';
 import { doorConfig, planDoor } from '../../design/doors';
 import { leafPose, leafSegment } from '../../shared/doorMath';
 import { distanceToSegment } from '../../shared/geometry';
+import { holds } from '../../shared/tests/holds';
 import type { Door, DoorMotion } from '../../types/doors';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -64,6 +65,18 @@ const hung = (system: DoorSystem, each: Door) => {
     };
     return { parts, step };
 };
+
+describe('doors left behind', () => {
+    test('are remembered as they stood, without the room they hung in', () => {
+        const system = new DoorSystem({});
+        const each = door();
+        const { parts, step } = hung(system, each);
+        system.toggle(each);
+        step(10);
+        expect(system.openness(each)).toBe(1);
+        expect(holds(system, parts)).toBe(false);
+    });
+});
 
 describe('door leaves', () => {
     test('swing into the room their normal points into', () => {

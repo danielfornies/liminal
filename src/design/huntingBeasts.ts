@@ -1,9 +1,16 @@
-import { clamp, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { type Quake, stillGround } from './quake';
 import { worldConfig } from './worldConfig';
+
+/**
+ * How a beast springs at someone, in seconds: it `gathers` itself where it is, `flies` at their face, and bears them down
+ * and stands `over` them, before its jaws shut on them and their eyes with it.
+ */
+export type Spring = { gathers: number; flies: number; over: number };
 
 /** What sets one beast that hunts apart from another. */
 type BeastKind = {
@@ -18,10 +25,10 @@ type BeastKind = {
     /** How high it carries its head. */
     head: number;
     /**
-     * Where its leap ends: this far short of the player, its jaws before their eyes, `height` over its own feet. Of the
-     * seconds it takes (`caught.leaps`) it may crouch where it is for the first `gathers`, and cross the rest all at once.
+     * Where its leap ends: this far short of the player, its jaws before their eyes. One that `springs` has its head
+     * there however tall they are, and any other carries it `height` over its own feet.
      */
-    leap: { stops: number; height: number; gathers?: number };
+    leap: { stops: number } & ({ height: number } | { springs: Spring });
     /** How bright its eyes burn. */
     glow: number;
     /**
@@ -79,7 +86,7 @@ export const beasts: Record<Beast, BeastKind> = {
         body: { radius: 0.32, height: 0.95, long: 0.42 },
         climbs: 0.3,
         head: 0.6,
-        leap: { stops: 1.18, height: 1.3, gathers: 0.13 },
+        leap: { stops: 1.18, springs: { gathers: 0.36, flies: 0.3, over: 0.5 } },
         glow: 1,
         wakes: { seen: 9, passed: 9, from: 5, to: 20 },
     },
@@ -188,10 +195,17 @@ export const huntConfig = {
     /** Turned to stone, it stands until it is out of view and `leaves` metres off. */
     leaves: 24,
     /**
-     * It has caught them: seconds for its leap, for their eyes to shut, for the dark, and for their eyes to open
-     * again. Its snarl breaks off `silenced` seconds after it leapt.
+     * It has caught them: seconds for its leap, unless it springs (`BeastKind.leap`), for their eyes to shut, for the
+     * dark, and for their eyes to open again. The thud of it on them comes `lands` seconds after it leapt, unless it springs, and its snarl
+     * breaks off `silenced` seconds after their eyes have shut.
      */
-    caught: { leaps: 0.38, shuts: 0.12, dark: 1.5, opens: 1.8, silenced: 0.95 },
+    caught: { leaps: 0.38, lands: 0.24, shuts: 0.12, dark: 1.5, opens: 1.8, silenced: 0.45 },
+    /**
+     * What a spring does to whoever it lands on. As it `gathers` itself they are turned to face it, by the share `turns` a
+     * second. As it lands their eyes go down by the share `down` of their height within `falls` seconds, and their head is
+     * thrown over by `rolls` radians and shaken by `shakes` metres, `settles` a second.
+     */
+    struck: { turns: 9, down: 0.4, falls: 0.24, rolls: 0.2, shakes: 0.05, settles: 5 },
     /**
      * What burns in a wreck burns in `color`. The eyes of a wolf (`props/wolfEyes.ts`) and of the goat (`props/goatEyes.ts`)
      * have a colour for each part, `glow` as bright. From afar half an eye looks no less long than `least` as a share of the
@@ -364,14 +378,65 @@ export type BeastCry = 'rouses' | 'stands' | 'catches' | 'stumbles' | 'falls';
 export const eyesOf = ({ state, watchedFor }: Hunt): number =>
     state === 'stone' ? 0 : 1 - 0.85 * (watchedFor / huntConfig.holds) ** 1.5;
 
-const { leaps, shuts, dark, opens } = huntConfig.caught;
+const { leaps, lands, shuts, dark, opens, silenced } = huntConfig.caught;
 
-/** How far open the player's eyes are, `since` seconds after it caught them. */
-export const eyelidsAfter = (since: number): number =>
-    since < leaps + shuts
-        ? 1 - smoothstep(leaps, leaps + shuts, since)
-        : smoothstep(leaps + shuts + dark, leaps + shuts + dark + opens, since);
+/** How a beast of `kind` springs at someone, if it does. */
+export const springOf = (kind: Beast): Spring | undefined => {
+    const { leap } = beasts[kind];
+    return 'springs' in leap ? leap.springs : undefined;
+};
 
-/** Seconds after it caught them when nothing can be seen of it any more, and when it is all over. */
-export const goneAfter = leaps + shuts + dark / 2;
-export const overAfter = leaps + shuts + dark + opens;
+/** When all that being caught by a beast of `kind` brings is over, in seconds after it. */
+export type CaughtTimes = {
+    /** It lands on them. */
+    lands: number;
+    /** The player's eyes begin to shut, are shut, and begin to open again. */
+    shuts: number;
+    shut: number;
+    opens: number;
+    /** Its snarl breaks off. */
+    silenced: number;
+    /** Nothing can be seen of it any more. */
+    gone: number;
+    /** It is all over. */
+    over: number;
+};
+
+export const caughtTimes = (kind: Beast): CaughtTimes => {
+    const spring = springOf(kind);
+    const shutting = spring ? spring.gathers + spring.flies + spring.over : leaps;
+    const shut = shutting + shuts;
+    return {
+        lands: spring ? spring.gathers + spring.flies : lands,
+        shuts: shutting,
+        shut,
+        opens: shut + dark,
+        silenced: shut + silenced,
+        gone: shut + dark / 2,
+        over: shut + dark + opens,
+    };
+};
+
+/** How far open the player's eyes are, `since` seconds after one of `kind` caught them. */
+export const eyelidsAfter = (kind: Beast, since: number): number => {
+    const times = caughtTimes(kind);
+    return since < times.shut
+        ? 1 - smoothstep(times.shuts, times.shut, since)
+        : smoothstep(times.opens, times.over, since);
+};
+
+/** How far one that springs, `since` seconds after it caught someone, has thrown their head about, `eyeHeight` metres up. */
+export const struckAfter = ({ gathers, flies }: Spring, since: number, eyeHeight: number): Quake => {
+    const landed = since - gathers - flies;
+    if (landed <= 0) return { ...stillGround, pace: 0 };
+
+    const { down, falls, rolls, shakes, settles } = huntConfig.struck;
+    const left = Math.exp(-settles * landed);
+    const wave = (hertz: number, phase = 0) => Math.sin(landed * hertz * Math.PI * 2 + phase) * left * shakes;
+    return {
+        moves: [wave(9.3), wave(11.7) * 0.7 - down * eyeHeight * smoothstep(0, falls, landed), wave(8.1, 1)],
+        nods: wave(7.7) * 1.2,
+        rolls: rolls * smoothstep(0, falls, landed) * lerp(0.5, 1, left),
+        pace: 0,
+    };
+};
