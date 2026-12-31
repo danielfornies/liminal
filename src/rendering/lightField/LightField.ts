@@ -68,7 +68,8 @@ const easeSeconds = 3;
 
 const offsets = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const));
 
-const slotOf = (coordinates: ChunkCoordinates): number => {
+/** The slot that holds a chunk. */
+export const slotOf = (coordinates: ChunkCoordinates): number => {
     const { slots } = lightFieldConfig;
     const wrap = (value: number) => ((value % slots) + slots) % slots;
     return wrap(coordinates.x) + slots * wrap(coordinates.z);

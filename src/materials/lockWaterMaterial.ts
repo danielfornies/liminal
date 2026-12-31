@@ -8,7 +8,6 @@ import {
     exp,
     Fn,
     float,
-    fract,
     If,
     length,
     max,
@@ -33,6 +32,7 @@ import { seaLockConfig, seaLockWarning } from '../design/seaLock';
 import type { LockSignSettings } from './lockSignsMaterial';
 import { lampsInSea, sampleLightField } from './nodes/air';
 import { isEyeUnderSea, seaWithoutEnd, throughSea } from './nodes/sea';
+import { carriedPattern } from './nodes/seaRooms';
 import type { SharedUniforms } from './sharedUniforms';
 
 /**
@@ -79,19 +79,6 @@ const warnedAt = ({ alarm, beam }: Pick<LockSignSettings, 'alarm' | 'beam'>, at:
 
 /** The size of the chamber's floor, and of a texel of the water on it. */
 const [across, along] = [seaLockConfig.half[0] * 2, seaLockConfig.half[1] * 2];
-
-/** What the pattern of the sea holds at a point of the chamber, carried along by a `flow` for one round of the two. */
-const carriedPattern = (shared: SharedUniforms, at: Node<'vec2'>, flow: Node<'vec2'>, meters: number): Node<'vec4'> => {
-    const { carried } = lockWaterLook;
-    const time = shared.u_time.div(carried).toVar();
-    const round = (shift: number) => {
-        const gone = fract(time.add(shift)).toVar();
-        const from = at.sub(flow.mul(gone.sub(0.5).mul(carried)));
-        return { read: shared.u_seaPattern.sample(from.div(meters).add(shift * 0.37)), gone };
-    };
-    const [one, other] = [round(0), round(0.5)];
-    return mix(one.read, other.read, abs(one.gone.mul(2).sub(1)));
-};
 
 /** The chamber a look one way (`direction`) from `at` meets, both in its frame: dim plates, and the lamps. */
 export const chamberIn = (
@@ -174,15 +161,17 @@ export const createLockWaterMaterial = (
         const flow = read.yz.toVar();
         const { ripples, lace } = lockWaterLook;
         const rough = clamp(length(flow).mul(0.55).add(read.w.mul(0.5)).add(0.12), 0, 1);
-        const rippled = carriedPattern(shared, at, flow, ripples.meters).zw.sub(0.5).mul(2);
+        const carriedBy = (meters: number) =>
+            carriedPattern(shared, at, flow, { meters, carried: lockWaterLook.carried });
+        const rippled = carriedBy(ripples.meters).zw.sub(0.5).mul(2);
         slope.addAssign(rippled.mul(ripples.steepness).mul(rough));
         const own = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar();
         const normal = transformDirection(own, modelWorldMatrix).toVar();
         const ray = positionWorld.sub(cameraPosition).toVar();
         const look = ray.div(max(length(ray), 1e-3)).toVar();
         const field = sampleLightField(shared, positionWorld.add(vec3(0, 0.25, 0))).rgb.toVar();
-        const drawn = carriedPattern(shared, at, flow, lace.meters).toVar();
-        const fine = carriedPattern(shared, at, flow, lace.froth).toVar();
+        const drawn = carriedBy(lace.meters).toVar();
+        const fine = carriedBy(lace.froth).toVar();
         const thick = clamp(read.w, 0, 1).mul(lace.most).toVar();
         const foam = smoothstep(
             thick.oneMinus(),

@@ -9,6 +9,7 @@ import {
     floor,
     fract,
     If,
+    length,
     max,
     min,
     mix,
@@ -39,6 +40,7 @@ import {
 import type { DriveKind } from '../../types/machinery';
 import type { SharedUniforms } from '../sharedUniforms';
 import { airChannel } from './air';
+import { waterHeightAt } from './waterDisturbance';
 
 /** The vertex attributes that hold what `encodedDrive` packs: the pivot, kind and phase, and the axis and rate. */
 export const driveAttributes = { pivot: 'drivePivot', along: 'driveAlong' } as const;
@@ -222,19 +224,39 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                 facing.assign(turnedRound(facing, axis, angle));
             })
             .ElseIf(is('float'), () => {
-                const { bobs, lift, tips, tilt, sway, grounds } = floatConfig;
+                const { bobs, lift, tips, tilt, sway, grounds, wide, hurries, spins, drawn } = floatConfig;
                 // It goes down with the water until it lies on the floor, and there it stays.
                 const over = max(first.y.sub(along.y), 0).toVar();
                 const afloat = smoothstep(0, grounds, over.sub(shared.u_drained)).toVar();
                 const lean = phase.mul(Math.PI * 6).toVar();
                 const across = vec3(cos(lean), 0, sin(lean)).toVar();
                 const tipped = sin(angle.mul(tips).add(lean)).mul(tilt).mul(afloat).toVar();
-                const turned = cos(angle).mul(sway).mul(afloat).toVar();
+                const round = angle.add(sin(angle).mul(hurries)).toVar();
+                const reach = length(along.xz);
+                const turned = mix(cos(angle).mul(sway), round, smoothstep(spins[0], spins[1], reach))
+                    .mul(afloat)
+                    .toVar();
                 const up = vec3(0, 1, 0);
-                const strays = sin(angle).mul(afloat);
+                const [down, aside] = [sin(round).mul(afloat), cos(round).mul(wide).mul(afloat)];
+                const { u_seaDraw } = shared;
+                const at = modelWorldMatrix.mul(vec4(first.x, first.y.sub(shared.u_drained), first.z, 1)).xyz.toVar();
+                const towards = u_seaDraw.xy.sub(at.xz).toVar();
+                const away = max(length(towards), 0.5).toVar();
+                const leans = towards
+                    .div(away)
+                    .mul(u_seaDraw.z.mul(2).clamp(-1, 1))
+                    .mul(smoothstep(u_seaDraw.w, 2, away))
+                    .mul(afloat)
+                    .mul(drawn);
                 const sunk = min(shared.u_drained, over);
-                const rides = sin(angle.mul(bobs)).mul(lift).mul(afloat).sub(sunk);
-                const ride = vec3(along.x.mul(strays), rides, along.z.mul(strays));
+                // On the wake of whoever wades by, too.
+                const heaves = sin(angle.mul(bobs)).mul(lift).add(waterHeightAt(shared, at).mul(1.4));
+                const rides = heaves.mul(afloat).sub(sunk);
+                const ride = vec3(
+                    along.x.mul(down).sub(along.z.mul(aside)).add(leans.x),
+                    rides,
+                    along.z.mul(down).add(along.x.mul(aside)).add(leans.y),
+                );
                 moved.assign(first.xyz.add(turnedRound(turnedRound(offset, up, turned), across, tipped)).add(ride));
                 facing.assign(turnedRound(turnedRound(facing, up, turned), across, tipped));
             })

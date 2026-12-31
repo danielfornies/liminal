@@ -12,7 +12,14 @@ import { Unease, type UneaseCounts, type UneaseHooks, type UneaseState } from '.
 
 /** Hooks that write down what the director asks for. */
 const recorder = (
-    options: { doors?: boolean; glimpses?: boolean; muffled?: boolean; wolves?: boolean; doorDistance?: number } = {},
+    options: {
+        doors?: boolean;
+        glimpses?: boolean;
+        muffled?: boolean;
+        wolves?: boolean;
+        drowned?: boolean;
+        doorDistance?: number;
+    } = {},
 ) => {
     const log = {
         sounds: [] as UneasySound[],
@@ -25,6 +32,7 @@ const recorder = (
         lookedAt: false,
         hunts: 0,
         calledOff: 0,
+        floods: 0,
         wolf: undefined as ReturnType<UneaseHooks['hunting']>,
     };
     const hooks: UneaseHooks = {
@@ -50,6 +58,10 @@ const recorder = (
             return !!options.wolves;
         },
         hunting: () => log.wolf,
+        flood: () => {
+            if (options.drowned) log.floods++;
+            return !!options.drowned;
+        },
         callOff: () => log.calledOff++,
     };
     return { hooks, log };
@@ -307,6 +319,14 @@ describe('Unease', () => {
         // Out under the sky it draws off.
         run(elsewhere, 8, { roofed: false });
         expect(elsewhere.playing).toBeUndefined();
+    });
+
+    test('the sea comes back only where some stands and has room to rise, and is over once it has risen', () => {
+        const dry = recorder();
+        expect(run(new Unease(dry.hooks, { only: 'flood' }), 60)).toEqual([]);
+        const wet = recorder({ drowned: true });
+        expect(run(new Unease(wet.hooks, { only: 'flood' }), 26)).toEqual(['flood']);
+        expect(wet.log.floods).toBe(1);
     });
 
     test('keeps pace with the player, and stops when they turn round to look', () => {

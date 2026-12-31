@@ -37,14 +37,18 @@ import { throughSmog } from './smog';
 
 export const luminance = vec3(0.2126, 0.7152, 0.0722);
 
-/** The floor plane of the chunk whose cells hold `position`: each chunk is baked for the heights about its own floor. */
-export const lightFieldLevel = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {
+/** The slot of the light field that holds the chunk `position` lies in. */
+export const chunkSlot = (shared: SharedUniforms, position: Node<'vec2'>): Node<'int'> => {
     const { slots } = lightFieldConfig;
     const chunk = shared.u_lightFieldSpan.x.div(slots);
-    // mod() can round up to the slot count itself; never read past the levels.
+    // mod() can round up to the slot count itself; never read past the last.
     const slot = ivec2(clamp(mod(floor(position.div(chunk)), slots), 0, slots - 1)).toVar();
-    return shared.u_lightFieldLevels.element(slot.x.add(slot.y.mul(slots)));
+    return slot.x.add(slot.y.mul(slots));
 };
+
+/** The floor plane of the chunk whose cells hold `position`: each chunk is baked for the heights about its own floor. */
+export const lightFieldLevel = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
+    shared.u_lightFieldLevels.element(chunkSlot(shared, position));
 
 /** The light field at a world position: fixture light in rgb, the factor on the ambient fill in a. */
 export const sampleLightField = (shared: SharedUniforms, position: Node<'vec3'>): Node<'vec4'> => {

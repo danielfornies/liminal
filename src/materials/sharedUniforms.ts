@@ -20,6 +20,9 @@ import { windowPaletteIds, windowPalettes } from '../shared/windowDesign';
 /** The light field's slots, one a chunk: `lightFieldConfig.slots` squared. */
 export const lightFieldSlotCount = 100;
 
+/** The level `u_seaRooms` holds for a chunk with no water standing in it: under everything there is. */
+export const noSea = -1e4;
+
 /** Spots lit at once around the player, four vectors each. */
 export const spotCount = 16;
 
@@ -133,6 +136,19 @@ const seaUniforms = () => ({
     u_seaTide: sharedVector3(new Vector3(0, 0, 95)),
     /** How far the sea standing in rooms has sunk since it came into them, in metres (`design/draining.ts`). */
     u_drained: sharedNumber(0),
+    /**
+     * The dark water standing in the chunk in each slot of the light field: the world point it drains to in `xy`, how fast in `z`,
+     * in metres a second, or below 0 where it never sinks, and the world height it stands at as built in `w`. See `SeaRooms`.
+     */
+    u_seaRooms: sharedArray(Array.from({ length: lightFieldSlotCount }, () => new Vector4(0, 0, -1, noSea))),
+    /**
+     * Whether any stands near, 0 or 1; how far over its level now it has stood of late, in metres, where all is still wet; and how
+     * stirred it is by going out or coming in, from 0 to 1. `w` is how many metres from the door the first wave of it has got
+     * where it comes in, and 0 otherwise.
+     */
+    u_seaIndoors: sharedVector4(new Vector4(0, 0, 0, 0)),
+    /** The door it goes out by, or below 0 comes in by, while it does: its world `x` and `z`, how fast, and how far off that is felt. */
+    u_seaDraw: sharedVector4(new Vector4(0, 0, 0, 1)),
     /** Where that chart lies: its least world x and z, and one over its size. */
     u_seaWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 0)),
     /** The lace of foam, a smooth unevenness, and the slope of fine ripples, repeating: see `seaPattern.ts`. */

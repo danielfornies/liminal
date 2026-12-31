@@ -195,6 +195,11 @@ export type WaterSpec = {
     mirrorsRoom?: true;
     /** Set for the sea standing in a room: it sinks as that is let out (`design/draining.ts`). */
     drains?: true;
+    /**
+     * Set for dark water standing in rooms (`nodes/seaRooms.ts`): the `scum` that lies on it, how much of that there is, from 0 to
+     * 1, and the `silt` hanging in it, all carried along as it runs.
+     */
+    film?: { scum: string; silt: string; amount: number };
 };
 
 /**

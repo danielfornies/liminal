@@ -207,8 +207,22 @@ export type ChunkInfo = {
  */
 export type StandingWater = { cells: number; surface: Float32Array; deep: Float32Array };
 
-/** Water going out of a room by an opening, whose middle lies at `to`, at `pace` metres a second. */
+/** Water going out of a room by an opening, whose middle lies at `to`, at `pace` metres a second: below 0, it comes in by it. */
 export type Current = { to: Vec2; pace: number };
+
+/**
+ * An opening the sea standing in a room falls out by, into one where it stands lower or not at all: the two ends of it on the
+ * floor plane, the way out of the room, and three heights: the sea's in the room, what it falls to beyond, and the floor there.
+ * It falls `ontoSea`, which sinks as it does itself, or onto a dry floor.
+ */
+export type SeaSill = {
+    ends: readonly [Vec2, Vec2];
+    way: Vec2;
+    level: number;
+    beyond: number;
+    floor: number;
+    ontoSea: boolean;
+};
 
 /** What a built chunk tells the simulation, in world coordinates. */
 export type ChunkContents = {
@@ -231,6 +245,8 @@ export type ChunkContents = {
     mirrorLevel?: number;
     /** How the sea that has come into the room drains out of it, for it to pull at whoever wades there (`design/seaCurrents.ts`). */
     current?: Current;
+    /** Where that sea falls out of the room into lower ones (`rendering/sea/SeaSpills.ts`). */
+    seaSills?: readonly SeaSill[];
     /** The standing water of a swamp or of a room the sea has come into, for it to be stirred by whoever wades it; none elsewhere. */
     standingWater?: StandingWater;
     /** The world height of the sea that lies over the chunk's ground, where it is lower. */

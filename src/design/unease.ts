@@ -10,7 +10,8 @@ import { tintedTraits } from './moods';
  * hum drains out of the air and leaves a ringing; breath, close, at one shoulder; a door you passed swings
  * shut; something dark stands at the edge of sight and is gone when you look; the lamps go out one by one behind
  * you, and the dark comes on; and a beast comes after you, a wolf of stone in the forest and the snow, a goat in
- * hell (`huntingBeasts.ts`), and drags you off where it reaches you. These
+ * hell (`huntingBeasts.ts`), and drags you off where it reaches you; and the sea comes back into rooms it had all but
+ * left (`floodingConfig` in `draining.ts`). These
  * moments come only where the mood is uneasy (see `design/moods.ts`), some of them only once.
  *
  * `pressure` scales how often they come: a place's zone sets it, its room may raise it, dead ends and the
@@ -30,6 +31,7 @@ export const uneaseKinds = [
     'swell',
     'glimpse',
     'dark',
+    'flood',
     'wolf',
     'goat',
     'wreck',
@@ -140,6 +142,8 @@ export const uneaseConfig = {
         swell: { weight: 1.8, moods: ['menacing', 'creepy'], times: 1 },
         glimpse: { weight: 1.1, moods: ['creepy', 'eerie'], times: 3 },
         dark: { weight: 1.4, moods: ['menacing', 'creepy', 'eerie'], times: 2 },
+        // Only where the sea stands in the rooms, and has room to rise.
+        flood: { weight: 2.6, moods: ['eerie', 'creepy', 'menacing'], times: 3 },
         // Never drawn among the others: a wolf or a wreck wakes as the player walks past it, and the goat comes of itself.
         wolf: { weight: 0, moods: [], times: 6 },
         goat: { weight: 0, moods: [] },

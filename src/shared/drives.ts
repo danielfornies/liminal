@@ -66,8 +66,23 @@ export const strungConfig = {
 /**
  * How a thing afloat goes in one turn: it `bobs` and `tips` so many times, up and down by `lift` metres and over by `tilt`
  * radians, and turns by `sway` radians each way. With less than `grounds` metres left under it, it does less and less of that.
+ *
+ * It goes round rather than to and fro, down one side with the current and back up the other in the slack, `wide` as far across
+ * as along, and `hurries` on the way down. One whose way is longer than `spins` metres turns right round with it. While the sea goes
+ * out by a door, or comes in by one, it leans up to `drawn` metres that way.
  */
-export const floatConfig = { bobs: 9, lift: 0.014, tips: 7, tilt: 0.045, sway: 0.4, grounds: 0.06 } as const;
+export const floatConfig = {
+    bobs: 9,
+    lift: 0.014,
+    tips: 7,
+    tilt: 0.045,
+    sway: 0.4,
+    grounds: 0.06,
+    wide: 0.36,
+    hurries: 0.45,
+    spins: [0.3, 0.7],
+    drawn: 0.28,
+} as const;
 
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
 const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
@@ -118,7 +133,8 @@ export const drivenRadius = (positions: Float32Array, drives: Float32Array, cent
         if (swingsRound.has(kind)) {
             const arm = Math.hypot(x - drive[0], y - drive[1], z - drive[2]);
             const out = Math.hypot(drive[0] - center[0], drive[1] - center[1], drive[2] - center[2]);
-            const goes = kind === 'rod' ? travel * 2 : kind === 'float' ? travel + floatConfig.lift + drive[1] : 0;
+            const { lift, drawn } = floatConfig;
+            const goes = kind === 'rod' ? travel * 2 : kind === 'float' ? travel + lift + drawn + drive[1] : 0;
             radius = Math.max(radius, out + arm + goes);
         } else {
             const reach = kind === 'piston' ? travel * 2 : travel;

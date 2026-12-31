@@ -105,6 +105,9 @@ export type WaterImpulse = { position: Vec2; radius: number; height: number };
 /** A body wading: where it is, how it moves in metres a second, and how much of it is in the water, 0 to 1.2. */
 export type WaterBody = { position: Vec2; velocity: Vec2; amount: number };
 
+/** The sea in rooms is laid out again once it has sunk or risen this far, in metres: less makes no odds to a wave. */
+const levelStep = 0.004;
+
 /** What the mask needs of a loaded chunk. */
 type WaterChunk = {
     coordinates: ChunkCoordinates;
@@ -132,6 +135,16 @@ const rasterizeStanding = (
     const [[i0, i1], [j0, j1]] = [span(x * size, originX), span(z * size, originZ)];
     const row = cells + 1;
     let any = false;
+    if (deep.every((each) => each === deep[0]) && surface.every((each) => each === surface[0])) {
+        const depth = deep[0] - drained;
+        if (depth <= 0 || i1 < i0 || j1 < j0) return false;
+
+        // Level from wall to wall, as the sea in a room is: a row laid once, and copied down the rest.
+        for (let i = i0; i <= i1; i++) into.set([depth, surface[0] - drained, 1, 0], (j0 * texels + i) * 4);
+        const [from, to] = [(j0 * texels + i0) * 4, (j0 * texels + i1 + 1) * 4];
+        for (let j = j0 + 1; j <= j1; j++) into.copyWithin((j * texels + i0) * 4, from, to);
+        return true;
+    }
     for (let j = j0; j <= j1; j++) {
         const v = ((originZ + (j + 0.5) * texelMeters - z * size) * cells) / size;
         const down = Math.min(cells - 1, Math.max(0, Math.floor(v)));
@@ -357,7 +370,7 @@ export class WaterSurface {
         const { recenter, texelMeters } = waterSurfaceConfig;
         const moved = !this.center || Math.hypot(eye[0] - this.center[0], eye[1] - this.center[1]) > recenter;
         const drained = this.shared.u_drained.value;
-        const isOther = version !== this.maskVersion || drained !== this.maskDrained;
+        const isOther = version !== this.maskVersion || Math.abs(drained - this.maskDrained) > levelStep;
         const changed = isOther && seconds - this.maskSeconds > 0.5;
         if (!moved && !changed) return [0, 0];
 
@@ -423,11 +436,20 @@ export class WaterSurface {
         const { deepest } = waterSurfaceConfig;
         const one = DataUtils.toHalfFloat(1);
         data.fill(0);
+        let last = { depth: Number.NaN, level: Number.NaN, halves: [0, 0] };
         for (let index = 0; index < this.maskData.length; index += 4) {
             if (this.maskData[index + 2] === 0) continue;
 
-            data[index] = DataUtils.toHalfFloat(Math.min(this.maskData[index], deepest));
-            data[index + 1] = DataUtils.toHalfFloat(this.maskData[index + 1]);
+            // Most of the water lies as the texel before it does, and is not worked out again.
+            const [depth, level] = [this.maskData[index], this.maskData[index + 1]];
+            if (depth !== last.depth || level !== last.level)
+                last = {
+                    depth,
+                    level,
+                    halves: [DataUtils.toHalfFloat(Math.min(depth, deepest)), DataUtils.toHalfFloat(level)],
+                };
+            data[index] = last.halves[0];
+            data[index + 1] = last.halves[1];
             data[index + 2] = one;
         }
         this.maskTexture.needsUpdate = true;

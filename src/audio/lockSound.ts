@@ -73,6 +73,8 @@ export type LockHeard = {
     phase: LockPhase;
     /** Whether it is a lift of the metro rather than a lock. */
     isLift?: boolean;
+    /** How far off it is heard, from 0 beside it to 1 out of hearing. */
+    far?: number;
     /** Set where nothing works at it: the sea running out of the rooms by a door (`design/draining.ts`). */
     isUnpumped?: true;
 };
@@ -99,17 +101,18 @@ export class LockSound {
             return;
         }
         for (const id of Object.values(once)) this.recording(id);
-        const { flow, depth, phase, isLift = false, isUnpumped } = lock;
+        const { flow, depth, phase, isLift = false, isUnpumped, far = 0 } = lock;
+        const near = 1 - far;
         if (phase !== this.phase) this.enter(phase, isLift);
 
         const { levels } = lockSounds;
         const runsOut = clamp(depth / 0.5, 0.12, 1);
         this.run('pump', flow === 'still' || isUnpumped ? 0 : levels.pump, 1400);
-        this.run('draining', flow === 'draining' ? levels.draining * runsOut : 0, 900 + depth * 500);
+        this.run('draining', flow === 'draining' ? levels.draining * runsOut * near : 0, 900 + depth * 500);
         const isGoing = isLift && (phase === 'dimming' || phase === 'lighting' || phase === 'riding');
         this.run('motor', isGoing ? levels.motor : 0, 700);
         // A chamber sounds lower the more water it holds under what falls in.
-        this.run('filling', flow === 'filling' ? levels.filling : 0, 5200 - depth * 1700);
+        this.run('filling', flow === 'filling' ? levels.filling * near : 0, 5200 - depth * 1700);
         if (flow !== 'draining') this.hasGurgled = false;
         else if (!this.hasGurgled && depth < lockSounds.gurglesUnder) {
             this.hasGurgled = true;

@@ -4,7 +4,7 @@ import { moodAirs } from '../design/moodAir';
 import { posturesOf } from '../design/moodBends';
 import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
-import { currentIn } from '../design/seaCurrents';
+import { currentIn, sillsOf } from '../design/seaCurrents';
 import { standingHeight } from '../design/standingHeights';
 import { chunkStrangeness, frayingOf } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
@@ -33,6 +33,7 @@ import type {
     Lair,
     LockPlace,
     Refuge,
+    SeaSill,
     StandingBeast,
 } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -86,6 +87,14 @@ import {
 type LiftedBeast = { parts: readonly DrawnPart[]; aboutFeet: Matrix4 };
 
 const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
+
+const sillInWorld = ({ ends: [from, to], ...sill }: SeaSill, origin: Vec2, elevation: number): SeaSill => ({
+    ...sill,
+    ends: [offsetPoint(from, origin), offsetPoint(to, origin)],
+    level: sill.level + elevation,
+    beyond: sill.beyond + elevation,
+    floor: sill.floor + elevation,
+});
 
 /** What lamps drift towards: the amber of an old bulb, and the green-white of a tube near its end. */
 const warmDrift = new Color(0xffc98f);
@@ -1893,6 +1902,7 @@ export class ChunkContext {
         const terrain = this.terrain;
         const standingWater = standingWaterOf(terrain);
         const current = currentIn(this.info);
+        const sills = sillsOf(this.info);
         const swell = this.info.swell && offsetSwell(this.info.swell, origin);
         return {
             walls: chunkWallsOf(this),
@@ -1921,6 +1931,7 @@ export class ChunkContext {
             ...(this.info.record.drowned ? { holdsSea: true as const } : {}),
             ...(terrain.flood ? { mirrorLevel: elevation + terrain.flood.surface } : {}),
             ...(current ? { current: { ...current, to: offsetPoint(current.to, origin) } } : {}),
+            ...(sills.length ? { seaSills: sills.map((sill) => sillInWorld(sill, origin, elevation)) } : {}),
             ...(standingWater ? { standingWater } : {}),
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],

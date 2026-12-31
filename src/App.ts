@@ -11,6 +11,7 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
+import type { LockHeard } from './audio/lockSound';
 import type { HeardEmitter } from './audio/RecordedSounds';
 import type { Heard } from './audio/soundEvents';
 import type { TitleMusic } from './audio/TitleMusic';
@@ -125,6 +126,8 @@ import { Strokes } from './rendering/Strokes';
 import { LockSigns } from './rendering/sea/LockSigns';
 import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
+import { SeaRooms } from './rendering/sea/SeaRooms';
+import { SeaSpills } from './rendering/sea/SeaSpills';
 import { Unveiler } from './rendering/skylinePlant';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { VigilChairs } from './rendering/VigilChairs';
@@ -155,18 +158,19 @@ import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { GlassPlace, Standing, StatueMemory } from './types/statue';
 import { type StoodPlace } from './types/statue';
 import type { WeatherState } from './types/weather';
-import type {
-    Bed,
-    ChunkCoordinates,
-    ChunkRecord,
-    Collider,
-    FootstepSurface,
-    LightFixture,
-    Seat,
-    SeatPosture,
-    Side,
-    Spawn,
-    ZoneId,
+import {
+    type Bed,
+    type ChunkCoordinates,
+    type ChunkRecord,
+    type Collider,
+    type FootstepSurface,
+    type LightFixture,
+    type Seat,
+    type SeatPosture,
+    type Side,
+    type Spawn,
+    sides,
+    type ZoneId,
 } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
@@ -389,6 +393,8 @@ const saveIntervalSeconds = 5;
 const shelteredReach = 5;
 /** How long the floor's mirror takes to fade out of one floor's height, and again into the next's. */
 const mirrorFadeSeconds = 0.6;
+/** How far the plane it mirrors in may move from one step to the next and take the mirror along, in metres. */
+const mirrorFollows = 0.01;
 
 /** What pressing E would do: lie down in the bed, work a door, sit down, lean on a rail, take a hand, or get up. */
 type Action =
@@ -457,6 +463,10 @@ export class App {
     /** The great wave, where it comes in over the last shore. */
     private readonly waveFalling: WaveFalling;
     private readonly seaDraining: SeaDraining;
+    private readonly seaRooms: SeaRooms;
+    /** Seconds since it last broke into a wave at the door it goes out or comes in by. */
+    private sinceStirred = 0;
+    private readonly seaSpills: SeaSpills;
     /** What waits past the lip of the sea's abyss. */
     private readonly abyss = new Abyss({
         call: (far) => this.audio.fromTheAbyss?.call(this.abyssBearing, far),
@@ -747,6 +757,7 @@ export class App {
         this.waveFalling = this.createWaveFalling();
         if (options.drained !== undefined) this.layout.save.drained = options.drained;
         this.seaDraining = new SeaDraining(this.layout.save);
+        this.seaRooms = new SeaRooms(this.shared);
         this.weatherSpells = new WeatherSpells(new SeededRandom(hash(options.seed, 'weather')), options.weather);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
@@ -790,6 +801,7 @@ export class App {
             : undefined;
         this.waterSurface = new WaterSurface(this.renderer, this.shared, preset.waterTexels);
         this.spray = new WaterSpray(this.scene, this.shared, weatherLayer, preset.particles);
+        this.seaSpills = this.createSeaSpills();
         this.post = new PostProcessing(
             this.renderer,
             this.scene,
@@ -994,6 +1006,7 @@ export class App {
                 hunt: (variation, key) => this.beastHunt.begin(variation, key, this.feet),
                 hunting: () => this.lurkingWolf.now ?? this.beastHunt.now,
                 callOff: () => this.beastHunt.abandon(),
+                flood: () => this.floodRooms(),
             },
             { counts, reactions: this.reactions, only },
         );
@@ -1660,13 +1673,74 @@ export class App {
         return this.streamer.chunkAt([x, z])?.holdsSea === true;
     }
 
+    /** The sea falling out of rooms by their doorways, as far as their doors stand open. */
+    private createSeaSpills(): SeaSpills {
+        const opennessAt = (at: Vec2): number => {
+            const door = this.streamer
+                .around(at)
+                .flatMap(({ doors }) => doors)
+                .find(({ center, halfWidth }) => distanceBetween(center, at) < halfWidth);
+            return door ? this.doors.openness(door) : 1;
+        };
+        return new SeaSpills(this.scene, this.shared, airLayer, opennessAt, ({ at, level, strength, hasDrops }) => {
+            this.ripples.pour(at, this.seconds, 0.13, 0.03 * strength);
+            if (hasDrops) this.spray.burst(at, level, this.seconds, 0.22 * strength);
+        });
+    }
+
+    /** Has the sea come back into the rooms by whatever opening lies most behind the player, from as wet a room if there is one. */
+    private floodRooms(): boolean {
+        if (!this.isInDrownedRoom) return false;
+
+        const { x, z } = this.player.position;
+        const here = chunkAt(x, z, worldConfig.chunkSize);
+        const { yaw } = this.player;
+        const drowned = (chunk: ChunkCoordinates) => this.layout.chunk(chunk).drowned ?? 0;
+        const [behind] = sides
+            .filter((side) => openSpanOf(this.layout.edge(edgeKey(here, side))))
+            .map((side) => {
+                const at = this.openingOf(here, side);
+                const ahead = (x - at[0]) * Math.sin(yaw) + (z - at[1]) * Math.cos(yaw);
+                return { at, ahead: ahead + (drowned(neighborOf(here, side)) ? 0 : 100) };
+            })
+            .sort((a, b) => a.ahead - b.ahead);
+        const deepest = Math.max(...this.streamer.around([x, z]).map(({ coordinates }) => drowned(coordinates)));
+        return !!behind && this.seaDraining.comeBack(behind.at, deepest);
+    }
+
+    /** The sea running in by an opening breaks into waves there, and is pulled down where it goes out. */
+    private stirAtDoor(deltaSeconds: number): void {
+        const { draws } = this.seaDraining;
+        this.sinceStirred += deltaSeconds;
+        if (!draws || Math.abs(draws.pace) < 0.03 || this.sinceStirred < 0.11) return;
+
+        this.sinceStirred = 0;
+        const { x, z } = this.player.position;
+        const [dx, dz] = [x - draws.to[0], z - draws.to[1]];
+        const away = Math.max(0.1, Math.hypot(dx, dz));
+        if (away > 9) return;
+
+        const isComing = draws.pace < 0;
+        const out = isComing ? 0.5 + Math.random() * 0.5 : 0.35;
+        const aside = (Math.random() - 0.5) * 1.1;
+        const at: Vec2 = [draws.to[0] + (dx * out - dz * aside) / away, draws.to[1] + (dz * out + dx * aside) / away];
+        const hard = Math.min(1, Math.abs(draws.pace) / 0.4);
+        this.ripples.pour(at, this.seconds, isComing ? 0.32 : 0.2, (isComing ? -0.035 : 0.028) * hard);
+    }
+
     /** The sea in the rooms goes on sinking to where the doors answered have let it out to. */
     private drainSea(deltaSeconds: number): void {
         const { seaDraining, physics, shared } = this;
         seaDraining.update(deltaSeconds);
-        physics.drained = seaDraining.sunk;
-        physics.drainsBy = seaDraining.by;
-        shared.u_drained.value = seaDraining.sunk;
+        const { sunk, draws } = seaDraining;
+        physics.drained = sunk;
+        physics.seaDraws = draws;
+        shared.u_drained.value = sunk;
+        this.seaRooms.update(this.streamer.chunks, this.streamer.version, seaDraining);
+        this.ocean.isPatternWanted = this.seaRooms.isNear;
+        const { x, z } = this.player.position;
+        this.seaSpills.update(deltaSeconds, [x, z], this.seaRooms.sills, sunk);
+        this.stirAtDoor(deltaSeconds);
     }
 
     /** Whether this world previews one zone, archetype, mood or overgrowth everywhere, or has every door knock: such a world is never saved. */
@@ -2718,6 +2792,9 @@ export class App {
     private followLevel(deltaSeconds: number): void {
         const feet = this.player.position.y;
         const plane = this.floorPlane(feet);
+        // Dark water that sinks or rises takes its mirror with it.
+        if (plane !== undefined && Math.abs(plane - this.reflection.height) < mirrorFollows)
+            this.reflection.height = plane;
         const settled = plane === undefined || plane === this.reflection.height;
         this.mirrorPresence = this.hazeSettled
             ? clamp(this.mirrorPresence + ((settled ? 1 : -1) * deltaSeconds) / mirrorFadeSeconds, 0, 1)
@@ -3358,11 +3435,22 @@ export class App {
         else this.lockWater.hide();
         const isLift = place?.end === 'lift';
         this.lockSigns.update(deltaSeconds, lock, isLift ? undefined : place);
-        const { by, toGo } = this.seaDraining;
+        const running = this.seaRunning();
         if (place) this.audio.lock({ flow: lock.flow, depth: depth ?? 0, phase: lock.phase, isLift });
-        else if (by)
-            this.audio.lock({ flow: 'draining', depth: toGo * drainConfig.sounds, phase: 'open', isUnpumped: true });
+        else if (running) this.audio.lock({ ...running, phase: 'open', isUnpumped: true });
         else this.audio.lock();
+    }
+
+    /** How the sea sounds going out of the rooms or coming back into them, or falling through a doorway near by, if any of it can be heard. */
+    private seaRunning(): Omit<LockHeard, 'phase'> | undefined {
+        const { by, toGo, draws } = this.seaDraining;
+        if (by) return { flow: 'draining', depth: toGo * drainConfig.sounds };
+        if (draws && draws.pace < -0.05)
+            return { flow: 'filling', depth: 0.6, far: 1 - Math.min(1, -draws.pace * 2.4) };
+        if (draws && draws.pace > 0.05) return { flow: 'draining', depth: 0.9, far: 0.5 };
+
+        const { level } = this.seaSpills.heard;
+        return level > 0.02 ? { flow: 'filling', depth: 1.4, far: 1 - level * 0.8 } : undefined;
     }
 
     /** From one end of a lock to the other, in the dark, still on the same step. */

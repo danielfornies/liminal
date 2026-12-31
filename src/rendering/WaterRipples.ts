@@ -94,6 +94,11 @@ export class WaterRipples {
         }
     }
 
+    /** Water falling or running into the water at `position`: a dip `depth` metres deep and `radius` across. */
+    pour(position: Vec2, seconds: number, radius: number, depth: number): void {
+        this.strike(position, seconds, radius, -depth);
+    }
+
     /** Follows the wader through the water, and gives the body the simulation pushes the water with. */
     update(wader: Wader, seconds: number, deltaSeconds: number): WaterBody {
         const [x, z] = wader.position;

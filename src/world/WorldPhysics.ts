@@ -1,10 +1,10 @@
-import { carriedBy, drawnTo } from '../design/seaCurrents';
+import { carriedBy, drawnBy } from '../design/seaCurrents';
 import { worldConfig } from '../design/worldConfig';
 import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPolygon } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import { expandRect, rectContains, rectsOverlap } from '../shared/rect';
 import { swellAt } from '../shared/swell';
-import type { ChunkContents } from '../types/chunk';
+import type { ChunkContents, Current } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Collider, FloorRegion } from '../types/world';
 
@@ -220,9 +220,9 @@ export const chooseFloorRegion = (
 export class WorldPhysics {
     /** Metres the tide has sunk the sea under its level at rest (`rendering/sea/Tide.ts`). */
     tide = 0;
-    /** How far the sea standing in rooms has sunk, in metres, and the way it goes out by while it does (`design/draining.ts`). */
+    /** How far the sea standing in rooms has sunk, in metres, and the door it is drawn to or from while it moves (`design/draining.ts`). */
     drained = 0;
-    drainsBy?: Vec2;
+    seaDraws?: Current;
     /** How many metres under the sea the brink of its abyss lies. */
     brink = Number.POSITIVE_INFINITY;
 
@@ -388,8 +388,8 @@ export class WorldPhysics {
     /** How the water of a room carries whoever wades at a point, in metres a second; not at all where none drains out of it. */
     currentAt(position: Vec2): Vec2 {
         const chunk = this.chunks.chunkAt(position);
-        // While somebody is letting it out, all of it goes that way.
-        const drawn = chunk?.holdsSea && this.drainsBy && drawnTo(this.drainsBy, position);
+        // While somebody is letting it out, or it comes back in, all of it goes that way.
+        const drawn = chunk?.holdsSea && this.seaDraws && drawnBy(this.seaDraws, position);
         if (drawn) return drawn;
 
         if (!chunk?.current) return [0, 0];

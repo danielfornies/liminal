@@ -66,4 +66,43 @@ describe('water surface', () => {
             rasterizeWater([{ coordinates: { x: 0, z: 0 }, floorRegions: [deck], elevation: 0 }], [0, 0], texels, into),
         ).toBe(false);
     });
+
+    test('the sea in a room is level from wall to wall, sinks as it is let out, and rooms out of the window are left out', () => {
+        const [texels, { texelMeters }] = [64, waterSurfaceConfig];
+        const span = texels * texelMeters;
+        const sea = (x: number, z: number, deep = 0.7) => ({
+            coordinates: { x, z },
+            floorRegions: [],
+            elevation: 0,
+            holdsSea: true as const,
+            standingWater: {
+                cells: 1,
+                surface: new Float32Array(4).fill(deep),
+                deep: new Float32Array(4).fill(deep),
+            },
+        });
+        // The window lies over the corner four rooms meet in, and two more lie well out of it, either way.
+        const { chunkSize } = worldConfig;
+        const origin: [number, number] = [chunkSize - span / 2, chunkSize - span / 2];
+        const into = new Float32Array(texels * texels * 4);
+        const rooms = [sea(0, 0), sea(1, 1, 0.34), sea(-2, -2), sea(3, 3), sea(0, -3)];
+        expect(rasterizeWater(rooms, origin, texels, into, 0.1)).toBe(true);
+        const at = (column: number, row: number) => {
+            const index = (row * texels + column) * 4;
+            return Array.from(into.subarray(index, index + 3));
+        };
+        for (const [column, row, depth] of [
+            [2, 2, 0.6],
+            [30, 30, 0.6],
+            [34, 34, 0.24],
+            [62, 62, 0.24],
+        ]) {
+            const [deep, level, wet] = at(column, row);
+            expect(deep).toBeCloseTo(depth, 5);
+            expect(level).toBeCloseTo(depth, 5);
+            expect(wet).toBe(1);
+        }
+        expect(at(40, 10)).toEqual([0, 0, 0]);
+        expect(rasterizeWater([sea(0, 0, 0.16)], origin, texels, into, 0.18)).toBe(false);
+    });
 });

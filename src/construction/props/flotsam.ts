@@ -2,6 +2,7 @@ import { claimFreeSpot } from '../../design/archetypes/recipes';
 import { carriedBy } from '../../design/seaCurrents';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { type Scum, scumCells, scums } from '../../materials/wallSheets';
+import { floatConfig } from '../../shared/drives';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Current } from '../../types/chunk';
@@ -34,10 +35,11 @@ const flotsamConfig = {
     scene: 0.36,
     lanterns: [6, 10],
     spills: [6, 9],
-    /** How far each way they go, in metres, in still water and where it drains. */
-    strays: { still: [0.05, 0.22], drained: [0.35, 0.7] },
-    /** Turns of their drift a second. */
+    /** How far each way they go round, in metres, in still water, and at the most and the least where it runs. */
+    strays: { still: [0.05, 0.22], carried: [2.6, 0.3] },
+    /** Turns of their drift a second in still water, and the share of the current's pace they go round at where it runs. */
     rate: [0.012, 0.024],
+    carriedAt: 0.75,
     /** How near a wall or a thing standing in the water the middle of a small one comes, in metres. */
     clearance: 0.32,
 } as const;
@@ -65,6 +67,29 @@ const ofPlace: Partial<Record<ZoneId, readonly SmallThing[]>> = {
 /** Things that lie on their side in the water rather than stand up in it. */
 const rolls: ReadonlySet<SmallThing> = new Set<SmallThing>(['bottle', 'can', 'takeawayCup', 'tumbler', 'paintTin']);
 
+/** How long the way round is for something afloat, in reaches each way (`floatConfig.wide`). */
+const roundPerReach = 2 * Math.PI * Math.sqrt((1 + floatConfig.wide ** 2) / 2);
+
+/** How much of a thing lies under the water, and half how wide it is, in metres. */
+type Afloat = { draught?: number; half?: number };
+
+/** How far each way along `angle` a thing `half` as wide as it is goes round `position` and meets nothing, in metres. */
+const clearRound = (context: ChunkContext, [x, z]: Vec2, angle: number, half: number): number => {
+    const [most, least] = flotsamConfig.strays.carried;
+    const [cosine, sine] = [Math.cos(angle), Math.sin(angle)];
+    const edge = half + 0.3;
+    for (let reach = most; reach > least; reach *= 0.78) {
+        const meets = Array.from({ length: 14 }, (_, step) => (step / 14) * Math.PI * 2).some((round) => {
+            const [down, aside] = [Math.sin(round) * reach, Math.cos(round) * reach * floatConfig.wide];
+            const at: Vec2 = [x + cosine * down - sine * aside, z + sine * down + cosine * aside];
+            const isOut = at.some((each) => each < edge || each > context.size - edge);
+            return isOut || !context.isUnoccupied(rectAround(at, half));
+        });
+        if (!meets) return reach;
+    }
+    return least;
+};
+
 /** Draws `draw` afloat at `position`, its waterline at the floor of its own frame and `draught` metres of it under that. */
 const afloat = (
     context: ChunkContext,
@@ -72,14 +97,15 @@ const afloat = (
     water: Water,
     random: SeededRandom,
     draw: () => void,
-    draught = 0,
+    { draught = 0, half = flotsamConfig.clearance }: Afloat = {},
 ): void => {
-    const { strays, rate } = flotsamConfig;
+    const { strays, rate, carriedAt } = flotsamConfig;
     const pull: Vec2 = water.current ? carriedBy(water.current, position) : [0, 0];
     const speed = Math.hypot(...pull);
     const angle = speed > 0 ? Math.atan2(pull[1], pull[0]) : random.range(0, Math.PI * 2);
-    const [least, most] = speed > 0 ? strays.drained : strays.still;
-    const reach = random.range(least, most);
+    const still = random.range(...strays.still);
+    const turnsStill = random.range(...rate);
+    const reach = speed > 0 ? clearRound(context, position, angle, half) : still;
     const travel: Vec3 = [Math.cos(angle) * reach, 0, Math.sin(angle) * reach];
     context.mesh.driven(
         {
@@ -87,7 +113,7 @@ const afloat = (
             pivot: [position[0], water.surface, position[1]],
             travel,
             draught,
-            rate: random.range(...rate),
+            rate: speed > 0 ? Math.min(0.06, (speed * carriedAt) / (reach * roundPerReach)) : turnsStill,
             phase: random.next(),
         },
         () =>
@@ -238,7 +264,7 @@ const scenes = {
     /** A bed in the middle of it all. */
     bed: (context, random, water) => {
         const position = claimFreeSpot(context, random, [1, 1], { clearance: 0.5, underOpenings: true });
-        if (position) afloat(context, position, water, random, () => drawBed(context), 0.16);
+        if (position) afloat(context, position, water, random, () => drawBed(context), { draught: 0.16, half: 1 });
     },
 } as const satisfies Record<string, (context: ChunkContext, random: SeededRandom, water: Water, float: Float) => void>;
 
@@ -268,11 +294,11 @@ export const setAdrift = (context: ChunkContext, water: Water, random: SeededRan
         const { half, draught, draw } = random.pick([...(larges.anywhere ?? []), ...(larges[zone] ?? [])]);
         const reach = Math.max(...half);
         const position = claimFreeSpot(context, random, [reach, reach], { clearance: 0.5, underOpenings: true });
-        if (position) afloat(context, position, water, random, () => draw(context, random), draught);
+        if (position) afloat(context, position, water, random, () => draw(context, random), { draught, half: reach });
     }
     const float: Float = (draw, draught) => {
         const position = openWater(context, water, random);
-        if (position) afloat(context, position, water, random, draw, draught);
+        if (position) afloat(context, position, water, random, draw, { draught });
         return position;
     };
     if (random.chance(scene)) scenes[random.weighted(scenesOf[zone] ?? usual)](context, random, water, float);

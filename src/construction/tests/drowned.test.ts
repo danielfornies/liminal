@@ -1,5 +1,5 @@
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
-import { drainedMost } from '../../design/draining';
+import { drainConfig, drainedMost } from '../../design/draining';
 import { drownedConfig, takesTheSea } from '../../design/drowned';
 import { worldConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
@@ -71,7 +71,7 @@ test('let out, it stands lower and draws whoever wades there to the door it goes
     const { height, surface } = physics.floorAt(middle);
     expect(surface - height).toBeCloseTo(waist - 0.5);
 
-    physics.drainsBy = [middle[0] + 6, middle[1]];
+    physics.seaDraws = { to: [middle[0] + 6, middle[1]], pace: drainConfig.pace };
     const [east, south] = physics.currentAt(middle);
     expect(east).toBeGreaterThan(0.2);
     expect(south).toBeCloseTo(0);

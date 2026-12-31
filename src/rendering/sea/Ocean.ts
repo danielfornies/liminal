@@ -119,6 +119,8 @@ export class Ocean {
     /** How far out from the waterline the eye is, while it is under the sea. */
     private under?: number;
     private readonly pattern = new SeaPattern();
+    /** Set where dark water stands in the rooms about, which is drawn with the sea's pattern too. */
+    isPatternWanted = false;
     private patterned = false;
     /** The lock the player is in, if any, whose water parts from the sea once its door is shut. */
     lock?: HeldWater;
@@ -259,7 +261,7 @@ export class Ocean {
         this.eye.setFromMatrixPosition(camera.matrixWorld);
         const { x, y, z } = this.eye;
         this.chart.update([x, z], whole);
-        if (this.world.levelAt([x, z]) !== undefined) this.finishPattern(whole);
+        if (this.isPatternWanted || this.world.levelAt([x, z]) !== undefined) this.finishPattern(whole);
         this.shared.u_seaOutward.value.w = this.lock?.shut ?? 0;
         this.felt = 0;
         this.under = undefined;

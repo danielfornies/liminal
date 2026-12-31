@@ -39,6 +39,7 @@ const places = {
     pool: 'seed=7&archetype=grandPool&view=24,16.7,180,-7&quality=low',
     sharpPool: 'seed=7&archetype=grandPool&view=24,16.7,180,-7&quality=low&blur=off',
     street: 'seed=7&archetype=streetSweep&weather=storm&view=24,16.7,180,-7&quality=low',
+    drowned: 'seed=7&zone=hotel&stars=2&drowned=0.7&view=13,40,150,-12&quality=low',
     snow: 'seed=7&archetype=snowySpruces&view=24,16.7,180,-7&quality=low',
     lava: 'seed=7&archetype=lavaLake&view=24,16.7,180,-7&quality=low',
     sea: 'seed=7&archetype=seaJetty&weather=storm&wave=0.6&view=24,16.7,180,-7&quality=low',

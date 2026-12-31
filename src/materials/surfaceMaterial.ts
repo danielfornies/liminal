@@ -16,6 +16,7 @@ import {
     Fn,
     faceDirection,
     float,
+    fwidth,
     getDistanceAttenuation,
     getRoughness,
     If,
@@ -84,12 +85,13 @@ import { namedLoop } from './nodes/namedLoop';
 import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
 import { daylightLeft, dryOver, seaSoaked, surgeUnder } from './nodes/sea';
+import { lightOffSea, seaOnSurface } from './nodes/seaRooms';
 import { snowOn } from './nodes/snowCover';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, type SpotLight, storeyOf } from './nodes/spots';
 import { leftByTiredLamp } from './nodes/tiredLamp';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
-import { brimOf, wetnessOn } from './nodes/wetness';
+import { brimOf, wetnessOn, worldToView } from './nodes/wetness';
 import type { PaintTable } from './PaintTable';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -105,6 +107,10 @@ type Finish = {
     /** The surface's own normal with its bumps, in view space. */
     normal: Node<'vec3'>;
     rainGloss: Node<'float'>;
+    /** How much of the bright line lies here where dark water standing in the room clings to it. */
+    clings: Node<'float'>;
+    /** How many metres one pixel spans here. */
+    footprint: Node<'float'>;
     /** The small shadows of the lamps that light the view most (see `contactShadowsAt`). */
     contactShadows: Node<'vec3'>;
 };
@@ -637,24 +643,35 @@ class Surface {
                       bySea: this.bySea,
                   });
         const soaked = this.bySea ? soakedBySea(shared).toVar() : null;
-        const dryRoughness = snow ? mix(wet.roughness, snow.roughness, snow.amount) : wet.roughness;
+        // Only a room holds dark water, and no snow lies in one.
+        const footprint = length(fwidth(positionWorld)).toVar();
+        const stood = seaOnSurface(shared, positionWorld, surfaceNormal, footprint);
+        const dampRoughness = mix(wet.roughness, min(wet.roughness, 0.36), stood.soaked);
+        const runningRoughness = mix(dampRoughness, 0.09, max(stood.running, stood.puddled)).toVar();
+        const dryRoughness = snow ? mix(runningRoughness, snow.roughness, snow.amount) : runningRoughness;
         const finishedRoughness = (soaked ? mix(dryRoughness, min(dryRoughness, 0.46), soaked) : dryRoughness).toVar();
         const bare = grime?.color ?? diffuseColor.rgb;
         const stained =
             grain.patch && this.patches ? mix(bare, this.patches.color, grain.patch.mul(this.patches.amount)) : bare;
-        const dry = stained.mul(grain.tint).mul(wet.tint);
+        const porous = grainedRoughness.mul(0.4).add(0.22).mul(metalness.oneMinus()).mul(stood.soaked);
+        const dry = stained.mul(grain.tint).mul(wet.tint).mul(porous.oneMinus());
         const soakedColor = soaked ? dry.mul(mix(1, 0.5, soaked)) : dry;
         diffuseColor.assign(vec4(snow ? mix(soakedColor, snow.color, snow.amount) : soakedColor, diffuseColor.a));
         if (snow) metalness.mulAssign(snow.amount.oneMinus());
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
         const normal = (snow ? snow.normal : wet.normal).toVar();
+        const along = vec3(surfaceNormal.z.negate(), 0, surfaceNormal.x);
+        const flat = mix(normal, worldToView(surfaceNormal), stood.puddled.mul(0.9));
+        normal.assign(normalize(flat.sub(cameraViewMatrix.mul(vec4(along.mul(stood.slope), 0)).xyz)));
         if (spec.litFromAbove) normal.mulAssign(faceDirection);
         replaceNormal(builder, normal);
         this.finish = {
             normal,
             roughness: finishedRoughness,
             surfaceNormal,
-            rainGloss: wet.rainGloss,
+            rainGloss: max(wet.rainGloss, stood.running.mul(0.7)),
+            clings: stood.clings,
+            footprint,
             contactShadows: contactShadowsAt(shared, positionWorld).toVar(),
         };
     }
@@ -678,6 +695,11 @@ class Surface {
         const finish = this.finished();
         let color: Node<'vec3'> = outputNode.rgb;
         if (this.caustics) color = withCaustics(shared, this.caustics, color);
+        const thrown = lightOffSea(shared, positionWorld, finish.surfaceNormal, finish.footprint).toVar();
+        // Where the water clings to a wall it turns up to the light, and shows a hair of it.
+        color = color
+            .add(diffuseColor.rgb.add(finish.clings.mul(0.12)).mul(thrown))
+            .add(color.mul(finish.clings).mul(0.7));
         if (this.solid?.smoulders && this.solidMix) color = color.add(this.smoulder(this.solidMix));
         if (this.reflection) color = withReflection(shared, this.reflection, finish.roughness, color);
         if (this.mirror) color = withMirror(shared, this.mirror, finish.surfaceNormal, color);

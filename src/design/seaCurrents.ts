@@ -1,9 +1,10 @@
-import { openSpanOf, wallFacePoint } from '../construction/edgeFrame';
+import { openSpanOf, wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { distanceBetween } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
-import type { ChunkInfo, Current } from '../types/chunk';
+import type { ChunkInfo, Current, SeaSill } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import { sides } from '../types/world';
 
 /**
  * How the sea drains out of some of the rooms it has come into (`drowned.ts`), by the way on. It pulls at whoever wades there
@@ -27,12 +28,45 @@ export const currentIn = ({ worldSeed, coordinates, record, edges, onward }: Chu
     return { to: [x, z], pace: pace * Math.min(1, drowned / waist) };
 };
 
-/** How hard the sea draws at whoever wades within `reach` metres of a door it is let out by, in metres a second (`draining.ts`). */
-const drawConfig = { pace: 0.36, reach: 18 } as const;
+/** Two waters less than this far apart in height, in metres, are one. */
+const oneLevel = 0.01;
 
-/** How the sea carries a body at a point while it goes out by the door at `to`, or undefined out of that door's reach. */
-export const drawnTo = (to: Vec2, position: Vec2): Vec2 | undefined =>
-    distanceBetween(to, position) < drawConfig.reach ? carriedBy({ to, pace: drawConfig.pace }, position) : undefined;
+/** Where the sea falls out of a room into lower ones, in the room's own coordinates: a room beyond that is as wet holds it back. */
+export const sillsOf = ({ edges, record }: Pick<ChunkInfo, 'edges' | 'record'>): SeaSill[] => {
+    const { drowned: level } = record;
+    if (!level) return [];
+
+    return sides.flatMap((side) => {
+        const { shape, neighbor, rise, level: floor } = edges[side];
+        const span = openSpanOf(shape);
+        const sea = rise + (neighbor.drowned ?? Number.NEGATIVE_INFINITY);
+        const beyond = Math.max(floor, sea);
+        if (!span || level - beyond < oneLevel) return [];
+
+        const [from, to] = span.map((along) => wallFacePoint(side, along, 0));
+        const [x, , z] = wallFaceNormal(side);
+        return [
+            {
+                ends: [
+                    [from[0], from[2]],
+                    [to[0], to[2]],
+                ],
+                way: [-x, -z],
+                level,
+                beyond,
+                floor,
+                ontoSea: sea > floor,
+            },
+        ];
+    });
+};
+
+/** How far from the door it goes out or comes in by the sea is still felt to run, in metres (`draining.ts`). */
+export const drawReach = 18;
+
+/** How the sea carries a body at a point while it is drawn to or from a door, or undefined out of that door's reach. */
+export const drawnBy = (draws: Current, position: Vec2): Vec2 | undefined =>
+    distanceBetween(draws.to, position) < drawReach ? carriedBy(draws, position) : undefined;
 
 /** How the current of a room carries a body at a point, in metres a second along `x` and `z`. */
 export const carriedBy = ({ to, pace }: Current, [x, z]: Vec2): Vec2 => {

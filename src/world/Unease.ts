@@ -1,4 +1,5 @@
 import type { StepEcho, UneasySound } from '../audio/AudioEngine';
+import { floodingConfig } from '../design/draining';
 import { dreamerConfig } from '../design/dreamer';
 import {
     advanceDark,
@@ -111,6 +112,8 @@ export type UneaseHooks = {
     hunt: (variation: Variation, key: string) => boolean;
     /** The hunt as it goes, and how far off the beast is; none once it is over. */
     hunting: () => { hunt: Hunt; distance: number } | undefined;
+    /** Has the sea come back into the rooms by the way behind the player; false where none stands, or it has no room to rise. */
+    flood: () => boolean;
     /** Calls the hunt off: a wolf is stone again where it stands, and a wreck lies down. */
     callOff: () => void;
 };
@@ -481,6 +484,8 @@ export class Unease {
                 return glimpsed(stage, variation);
             case 'runner':
                 return running(stage);
+            case 'flood':
+                return flooded(stage);
             case 'dark':
                 return Object.assign(creepingDark(stage, darkBehind(wayOf(state)), 1 / variation.slow), {
                     unnoticed: true,
@@ -537,6 +542,30 @@ const doorShutting = (stage: Stage, lock: boolean, variation: Variation): Episod
     stage.notice(0, heard);
     stage.notice(door.seconds, heard);
     return lingering('doorShut', 6, 0.3);
+};
+
+/** The sea come back: the lamps falter as it reaches them, and it is over once it has stopped rising. */
+const flooded = (stage: Stage): Episode | undefined => {
+    if (!stage.flood()) return undefined;
+
+    const { comes, stands } = floodingConfig;
+    const falters = { from: comes * 0.25, until: comes * 0.42 };
+    stage.notice(1.2);
+    const episode: Episode = {
+        kind: 'flood',
+        lasting: true,
+        seconds: 0,
+        advance: (_, effects) => {
+            const t = episode.seconds;
+            if (t > falters.from && t < falters.until)
+                effects.power = Math.sin(t * 23) * Math.sin(t * 7.1) > 0.1 ? 0.35 : 0.9;
+            effects.dread = 0.3 * smoothstep(0, comes * 0.6, t) * smoothstep(comes + stands, comes, t);
+            if (t > comes + stands) episode.done = true;
+        },
+        finish: () => {},
+        done: false,
+    };
+    return episode;
 };
 
 /** A figure at the edge of sight, which the player may never see: only looking at it says they did. */
