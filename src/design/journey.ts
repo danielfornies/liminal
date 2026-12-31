@@ -40,7 +40,7 @@ export const journeyConfig = {
      * Zones that came to families which had their order already: they say nothing about it either, so that worlds
      * being walked keep the course they set out on.
      */
-    latecomers: ['mainframe', 'metro', 'cliffTerraces'] as readonly ZoneId[],
+    latecomers: ['mainframe', 'metro', 'cliffTerraces', 'oldTown'] as readonly ZoneId[],
     /** Walls across the band's run, between rooms one after the other on the way, are this much rarer. */
     forwardWalls: 0.5,
     /**
@@ -135,6 +135,8 @@ type JourneyShape = {
     railways?: true;
     /** Whether a convent stands on the cliffs between the hotels, the baths and the church (`cliffs.ts`). */
     cliffs?: true;
+    /** Whether an old town stands between the city and the church (`archetypes/oldTown.ts`). */
+    oldTown?: true;
     /** Whether each built place has a plan of its own for the ways from room to room (`circulation.ts`). */
     circulation?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
@@ -1476,6 +1478,53 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-seventh, an old town of narrow lanes stands between the city and the church. */
+    48: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 8 },
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1669,6 +1718,12 @@ export const laysCliffs = (edition: JourneyEdition): boolean => {
     return shape.cliffs === true;
 };
 
+/** Whether there is an old town in worlds planned by `edition`. */
+export const laysOldTown = (edition: JourneyEdition): boolean => {
+    const { oldTown }: JourneyShape = journeyEditions[edition];
+    return oldTown === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1697,7 +1752,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 47;
+export const latestJourney: JourneyEdition = 48;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1944,13 +1999,16 @@ const chooseFamilies = (
     return order;
 };
 
-/** The odds of the places worlds planned by `edition` have: the metro and the convent on the cliffs came later than the rest. */
+/** The places that came later than the rest, and whether worlds planned by an edition have each. */
+const cameLater: Partial<Record<ZoneId, (edition: JourneyEdition) => boolean>> = {
+    metro: laysMetro,
+    cliffTerraces: laysCliffs,
+    oldTown: laysOldTown,
+};
+
+/** The odds of the places worlds planned by `edition` have. */
 const laidIn = (odds: ZoneOdds, edition: JourneyEdition): ZoneOdds =>
-    Object.fromEntries(
-        typedEntries(odds).filter(
-            ([zone]) => (zone !== 'metro' || laysMetro(edition)) && (zone !== 'cliffTerraces' || laysCliffs(edition)),
-        ),
-    );
+    Object.fromEntries(typedEntries(odds).filter(([zone]) => cameLater[zone]?.(edition) ?? true));
 
 /** The districts and pockets of a family in worlds planned by `edition`. */
 export const familyThemes = (id: FamilyId, edition: JourneyEdition): { zones: ZoneOdds; pockets: ZoneOdds } => {

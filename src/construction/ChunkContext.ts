@@ -1084,6 +1084,9 @@ export class ChunkContext {
         this.comingApart = false;
     }
 
+    /** Set by a room that fills all but its lanes with building, so that it is walked before it is let stand (`joinedUp.ts`). */
+    isWarren = false;
+
     /** Whether what is drawn now belongs to a prop the dream has got at, none of whose doors work any more. */
     comingApart = false;
 

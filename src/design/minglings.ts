@@ -304,6 +304,14 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     cornfield: [dusty('peat'), { by: 'tufts', tuft: 'dryTuft', odds: 1.6 }],
     // Nothing gets into a court: each is one thing between four walls.
     courtyard: [{ by: 'moss' }],
+    // Leaves out of the window boxes, moss off the steps, and candle ends.
+    oldTown: [
+        { by: 'moss', odds: 1.2 },
+        { by: 'bits', bits: ['petalPale', 'autumnLeaf'], odds: 1 },
+        dusty('peat'),
+        left('crates', 'woodenTub'),
+        dropped('candle', 'letter'),
+    ],
     // Petals, lemons' leaves and lime off the walls, and a chair somebody carried in out of the sun.
     cliffTerraces: [
         { by: 'bits', bits: ['petalPale', 'bougainvillea', 'leafOlive'], odds: 2 },

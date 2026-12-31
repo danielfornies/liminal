@@ -44,6 +44,7 @@ Each leaks into the next, and none has anybody in it.
 | **Grand houses** | A grand hotel, a mirror palace, amber halls of stone and still water, courtyards with all the windows of a great building looking down on them |
 | **Art** | A gallery of white rooms, old masters hung to the ceiling, halls of statues, contemporary work too big for any door, and a wing where nobody stopped anybody: a room on its side, a queue of empty shoes, a wall with a zip |
 | **The city at night** | Streets and the old flats between them, back alleys, rain-soaked megablocks under neon, an arcade, a nightclub that never closes |
+| **The old town** | A medieval hill heaped with houses, its lanes hardly wider than you are, all of them stairs, and every window lit or none |
 | **Under the city** | Sewers, and a metro of iron tunnels and stations nobody waits in |
 | **Concrete and machines** | Concrete halls, an endless megastructure, mazes of racks, tape and screens still computing for nobody, works where presses, engines and robots were never told to stop, and the yards of chimneys, flares and ruined reactors that burn outside them |
 | **Shops and fairs** | A furniture store after closing, an abandoned fairground at dusk, one grown over with birches, a night fair of neon and carnival bulbs, big tops and halls under striped canvas |

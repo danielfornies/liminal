@@ -185,6 +185,11 @@ const comesIn: Record<ZoneId, ComingIn> = {
         into: { hotel: 'sill', palace: 'sill', office: 'sill', gallery: 'sill', forest: 'heralds', flats: 'drifts' },
     },
     alley: { as: 'seeps', into: { street: 'mingles', hotel: 'sill', megablock: 'mingles' } },
+    // Whoever comes in from it has only been out in the lane.
+    oldTown: {
+        as: 'heralds',
+        into: { cemetery: 'mingles', cathedral: 'heralds', alley: 'mingles', street: 'mingles' },
+    },
     megablock: {
         as: 'seeps',
         into: { street: 'mingles', alley: 'mingles', mainframe: 'sill', megastructure: 'mingles' },

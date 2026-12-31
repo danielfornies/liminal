@@ -28,7 +28,7 @@ directory holds the pieces it is made from.
 | `flooding.ts` | The bed under a flooded room (`design/floods.ts`): level at every dry doorway, down from there under the water, and on as deep into the next room where that is flooded too. **Stand whatever goes on such a floor at `context.groundHeight`** |
 | `soilLayers.ts` | How much of the ground under it each ground of a chunk hides at every point of its grid, where two run into one another or one creeps in over a floor. The shell lays them with `mesh.laidQuad`, and `materials/nodes/laidCover.ts` breaks the border up |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
-| `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others. A door is hung only where nobody is shut in by its open leaves (`letsPast` in `elements/doors.ts`); otherwise it slides, or the doorway stays empty |
+| `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others, or its lanes do in a room that says it `isWarren`. A door is hung only where nobody is shut in by its open leaves (`letsPast` in `elements/doors.ts`); otherwise it slides, or the doorway stays empty |
 | `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `landCrest.ts` | How high the top of a wall runs that is the land itself, near and far |

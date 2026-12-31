@@ -337,6 +337,16 @@ export const statueLooks = {
             { hat: 'tall', garment: 'coat' },
         ],
     },
+    // Saints from over the doors, worn down by the rain.
+    oldTown: {
+        stone: ['fieldStone', 'limestone'],
+        metal: ['verdigris', 'bronze'],
+        plinth: ['fieldStone', 'abbeyStone'],
+        cast: 'limestone',
+        manners: { robed: 2, worn: 2 },
+        poses: ['standing', 'bowing', 'kneeling', 'coveringEyes'],
+        plinths: { plain: 1 },
+    },
     // Saints of the convent, out in the weather.
     cliffTerraces: {
         stone: ['conventStone', 'limestone', 'marbleStatuary'],

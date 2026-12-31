@@ -272,6 +272,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
     stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
     so no room of it ever meets the next at another height.
+  - **an old town**, from the forty-eighth edition (`laysOldTown`): a district of the night city and of the church, and a pocket of the
+    great houses, so that a walk may climb from the alleys through its lanes to a cathedral or its graves. `cameLater` in
+    `journey.ts` keeps it out of older worlds. It stands on small shelves of the land (`wing` in `elevation.ts`), so there is a
+    stair wherever the ground rises.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
@@ -885,7 +889,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - panelled front doors in the flats and the empty houses;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
-- ledged plank doors on strap hinges in the caves, the barren winter and the swamps;
+- ledged plank doors on strap hinges in the caves, the barren winter, the swamps and, seldom, the old town;
 - iron gates in the streets, the sewers, the canyons, the desert, the fairs, the cemetery, the
   catacombs and hell, and paling gates in the fields, the downs, the corn, the back gardens and the forest.
 
@@ -1443,6 +1447,7 @@ plan of its own, and the plan decides the edges between two of its rooms that li
 | `midway` | fair | One broad way straight through, rides open to it, hoardings behind them |
 | `rounds` | night fair | Rounds of booths about a middle, with one sure gap in each |
 | `doglegs` | alleys | Always on round a corner, never straight ahead |
+| `snicket` | old town | One way open to the sky and the next a low passage under a house, never across from one another |
 | `meander` | furniture store, arcade, night pools, sauna, abandoned park | One path that winds past everything, with a few doors that cut through |
 | `trunkAndBranches` | sewers | A trunk every four lines, and branches that run down to it and seldom join |
 | `greatHalls` | concrete halls, clubs | Halls of four rooms or two, laid like bricks |

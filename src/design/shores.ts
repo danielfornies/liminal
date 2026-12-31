@@ -53,6 +53,7 @@ export const shoreOf = {
     swamp: 'mudflat',
     street: 'city',
     alley: 'city',
+    oldTown: 'city',
     flats: 'city',
     houses: 'city',
     backyards: 'city',

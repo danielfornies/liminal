@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, the old town
+
+This applies to dreams you begin from now on.
+
+- There is a town on the hill now, between the night streets and the church. It says it was always there. The houses agree with one another, and are leaning in to do so.
+- The lanes are as wide as you are. We measured you. Nearly all of them are stairs, and none of them goes straight on.
+- Some of the houses did not wait for a place to stand, and stand over the lane. You go under. There is room for your head.
+- In some parts every window is lit and somebody has watered the flowers. In others the shutters are to. It is the same town. It depends on how you were feeling.
+- All the doors are painted. We have tried them, and so may you.
+- Some lanes stop at a court with no other way out. There is something in the middle of it. The town says it was not them.
+- There is a bell tower. It leans, but it has been leaning for a very long time. The clock is right twice a day, except where it has no hands.
+
 ## 31 December 2026, where it puts you down
 
 This applies to every dream that still has its last shore before it. If you have already woken up in the other dream, the wet one, you may stay there.
