@@ -8,25 +8,46 @@ import type { ShoreStyle } from './shores';
  * sea it dragged them back into, with the climb to the shore before them, or in the rooms past the shore it threw them into.
  * How they met it says which, and then how they have walked. Played out by `App.washUp`.
  *
+ * - `bell`: before a diving bell with its lamp lit, far down, unhurt: set down gently. For someone who walked out to meet it.
+ * - `slope`: on the open bed, half of the climb behind them already, unhurt. For someone who sat and let it come.
  * - `lip`: at the edge of the abyss, looking over it. For someone who stared at the wave until it struck.
  * - `descent`: among the people of stone going down into the dark, who come towards them. For someone who fled the dream.
- * - `shore`: in what this shore has on its bed (`ownRooms`). For anyone else.
+ * - `bed`: in their own bedroom, woken by a knock. For someone who has slept in one bed of the dream after another.
+ * - `door`: before a door with the light on behind it, that comes out off another shore. For someone who has gone down its dead ends.
+ * - `shore`: in what this shore has on its bed (`roomOff`). For anyone else.
  * - `inland`: in a flooded room further along the walk, or on the ground of a place no sea stands in. For someone who ran, and
  *   all but got away.
  */
-export const washedUpPlaces = ['lip', 'descent', 'shore', 'inland'] as const;
+export const washedUpPlaces = ['bell', 'slope', 'lip', 'descent', 'bed', 'door', 'shore', 'inland'] as const;
 export type WashedUp = (typeof washedUpPlaces)[number];
 
-/** How someone met the wave: which share of its way in they watched it, and how far inland of the waterline they stood as it set out and as it struck, in metres. */
-export type MetTheWave = { watched: number; from: number; to: number };
+/**
+ * How someone met the wave: which share of its way in they watched it and which they spent seated, and how far inland of the
+ * waterline they stood as it set out and as it struck, in metres.
+ */
+export type MetTheWave = { watched: number; seated: number; from: number; to: number };
+
+/** How someone had walked until then: whether the shore answered them as having `fled`, in how many beds they slept, and how many dead ends they went down and passed. */
+export type WalkedSoFar = { fled: boolean; beds: number; strayed: number; kept: number };
 
 export const washedUpConfig = {
     /** Someone who ran got so many metres inland of where they stood, and so far from the waterline. */
     ran: { gained: 14, inland: 15 },
+    /** Someone who went to meet it came so many metres towards the sea as it came. */
+    wentOut: 8,
+    /** Someone who let it come sat for so much of its way in. */
+    sat: 0.6,
+    /** Someone who sleeps has done so in so many beds, and someone who strays has gone down so many dead ends, and more than they passed. */
+    beds: 3,
+    strayed: 3,
     /** Someone who stared had their eyes on it for so much of its way in. */
     stared: 0.75,
     /** How far short of the lip they come round there, in metres: in sight of what lies past it, and in its reach. */
     shortOfLip: 6,
+    /** What had held their eye longest in the dream, for so many seconds at least, lies by them on the bed. */
+    remembered: 12,
+    /** How far out from the waterline the open bed is where they come round halfway up it, in metres. */
+    halfway: 44,
     /** The rooms inland are so many chunks further along the walk; so many are asked whether the sea stands in them, and so many `looked` at for a place to lie. */
     inland: { ahead: [4, 14] as [number, number], short: [6, 0.1] as [number, number], tries: 40, looked: 7 },
     /** How many chunks along the shore from straight out before them a place on the bed may lie. */
@@ -86,20 +107,39 @@ export const ownRooms = {
 export const roomOff = (shore: ShoreStyle, knowsTheStreets: boolean): ArchetypeId =>
     knowsTheStreets ? 'drownedStreet' : ownRooms[shore];
 
-/** How many metres further out than its middle someone comes round in a room that has to be seen from there. */
-export const standsBack: Partial<Record<ArchetypeId, number>> = { drownedStreet: 4 };
+/** The room of the bed each place is in, but for the open bed of the `lip` and the `slope`, and the `shore`, which has its own. */
+export const roomsLeftIn = {
+    bell: 'seaBell',
+    descent: 'seaProcession',
+    bed: 'seaBedroom',
+    door: 'seaDoor',
+} as const satisfies Partial<Record<WashedUp, ArchetypeId>>;
+
+/** How many metres further out than its middle, or further in below 0, someone comes round in a room that has to be seen from there. */
+export const standsBack: Partial<Record<ArchetypeId, number>> = { drownedStreet: 4, seaBell: 4.5, seaDoor: -4 };
+
+/** Where the sea has set them down so gently that nothing hurts. */
+export const isGentle = (place: WashedUp): boolean => place === 'bell' || place === 'slope';
 
 /** The rooms of the bed with something to see down the slope: someone comes round in any other looking up it, the way they have to go. */
-const seenDownhill: readonly ArchetypeId[] = ['seaNave', 'seaCorridor'];
+const seenDownhill: readonly ArchetypeId[] = ['seaNave', 'seaCorridor', 'seaDoor'];
 
-/** Whether someone who comes round in a room of the bed looks out to sea. */
-export const looksOut = (room: ArchetypeId | undefined): boolean => room === undefined || seenDownhill.includes(room);
+/** Whether someone who comes round on the bed looks out to sea: at the lip, or in one of those rooms. */
+export const looksOut = (place: WashedUp, room: ArchetypeId | undefined): boolean =>
+    room === undefined ? place === 'lip' : seenDownhill.includes(room);
 
-/** Where the wave leaves someone who met it so, having `fled` the dream or not. */
-export const washedUpAt = ({ watched, from, to }: MetTheWave, fled: boolean): WashedUp => {
-    const { ran, stared } = washedUpConfig;
+/** Where the wave leaves someone who met it so, after walking so. */
+export const washedUpAt = (
+    { watched, seated, from, to }: MetTheWave,
+    { fled, beds, strayed, kept }: WalkedSoFar,
+): WashedUp => {
+    const { ran, wentOut, sat, stared, ...often } = washedUpConfig;
     if (to - from >= ran.gained && to >= ran.inland) return 'inland';
+    if (from - to >= wentOut) return 'bell';
+    if (seated >= sat) return 'slope';
     if (watched >= stared) return 'lip';
+    if (fled) return 'descent';
+    if (beds >= often.beds) return 'bed';
 
-    return fled ? 'descent' : 'shore';
+    return strayed >= often.strayed && strayed > kept ? 'door' : 'shore';
 };

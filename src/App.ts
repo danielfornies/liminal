@@ -61,7 +61,15 @@ import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
-import { looksOut, undertowAt, type WashedUp, washedUpAt, washedUpConfig } from './design/washedUp';
+import {
+    isGentle,
+    looksOut,
+    undertowAt,
+    type WalkedSoFar,
+    type WashedUp,
+    washedUpAt,
+    washedUpConfig,
+} from './design/washedUp';
 import { waveFallConfig } from './design/waveFall';
 import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -1342,7 +1350,7 @@ export class App {
             take: (met) => {
                 save.waveOver = true;
                 save.waveTook = true;
-                this.washUp(washedUpAt(met, save.waveAnswer === 'fled'));
+                this.washUp(washedUpAt(met, this.walkedSoFar));
             },
             pass: (seconds) => {
                 this.audio.waveLands();
@@ -1370,6 +1378,7 @@ export class App {
             isDue,
             isExposed: ocean.isExposed && !this.locks.isWorking,
             isFaced: tsunami.facing > Math.cos(gaze),
+            isSeated: this.repose !== undefined,
             inland: isDue || waveFalling.isComing ? this.inlandOfWater : 0,
         });
         // It comes from wherever it hung.
@@ -1438,14 +1447,24 @@ export class App {
             const { x, z } = this.player.position;
             const here = chunkAt(x, z, worldConfig.chunkSize);
             this.strewTheBeach(() => true);
+            if (place === 'bed') this.audio.knockOnce(this.placeSound([x + 1.5, z + 1]));
             const inland = place === 'inland' ? this.throwInland(here) : undefined;
             const onBed = inland ? undefined : this.leaveOnBed(here, place === 'inland' ? 'shore' : place);
             const left = inland ?? onBed ?? this.leaveOnBeach(here);
 
             const position = left.place.kind === 'bed' ? left.place.standing : left.place.feet;
             this.layout.save.washedUp = onBed && { position, yaw: left.yaw };
-            this.comeRoundFromSea(left, washedUpConfig);
+            const { ashore, hurts } = washedUpConfig;
+            this.comeRoundFromSea(left, { ashore, hurts: isGentle(place) ? 0 : hurts });
         });
+    }
+
+    /** How the dream has been walked until now, as far as that says where the wave leaves someone. */
+    private get walkedSoFar(): WalkedSoFar {
+        const { slept, ways } = this.dreamer;
+        const strayed = ways.filter(({ answer }) => answer === 'strayed').length;
+        const fled = this.layout.save.waveAnswer === 'fled';
+        return { fled, beds: slept?.beds.length ?? 0, strayed, kept: ways.length - strayed };
     }
 
     /** The beach it came in over lies strewn with what it had with it from now on: what is built of that and `mayChange` is built again. */
@@ -1486,7 +1505,7 @@ export class App {
         const place =
             bedToWakeIn(seats, this.physics, leadsOut, true) ??
             bedToComeRoundOn(position, ground, this.physics, leadsOut);
-        return place && { place, yaw: yawAlong(looksOut(room) ? outward : inward) };
+        return place && { place, yaw: yawAlong(looksOut(where, room) ? outward : inward) };
     }
 
     /** The beach nearest `here`, facing the sea, or where they are, where there is none in reach. */
@@ -1501,13 +1520,7 @@ export class App {
     }
 
     /** Has the player come round where the sea, or what lives in it, has left them: after so many seconds in the dark, and hurt. */
-    private comeRoundFromSea(
-        { place, yaw }: LeftBySea,
-        {
-            ashore,
-            hurts,
-        }: Pick<typeof abyssConfig, 'ashore' | 'hurts'> | Pick<typeof washedUpConfig, 'ashore' | 'hurts'>,
-    ): void {
+    private comeRoundFromSea({ place, yaw }: LeftBySea, { ashore, hurts }: { ashore: number; hurts: number }): void {
         this.beachAbove = undefined;
         this.abyss.letGo();
         this.player.stamina.hurt(hurts);

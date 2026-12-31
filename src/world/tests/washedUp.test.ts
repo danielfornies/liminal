@@ -12,13 +12,15 @@ import { emptySave, parseSave } from '../worldSave';
 import { builtDream } from './builtDream';
 
 /** Dreams that end by the sea off places of different kinds, walked as far as the beach of their last bay. */
-const ashore = [
+const bySea = [
     [3, 'hotel,metro,street,hotel,cathedral'],
     [8, 'forest,swamp,forest,forest,forest'],
     [5, 'works,fair,street,street,megastructure'],
     [12, 'cathedral,catacombs,cemetery,cathedral,cemetery'],
-].map(([seed, words]) => {
-    const dream = builtDream(Number(seed), String(words));
+] as const;
+
+const walkedAshore = ([seed, words]: (typeof bySea)[number]) => {
+    const dream = builtDream(seed, words);
     const { layout, rooms, enter } = dream;
     const { journey } = layout;
     const last = journey?.bays?.bays.at(-1);
@@ -29,7 +31,9 @@ const ashore = [
 
     enter(from);
     return { ...dream, from, journey };
-});
+};
+
+const ashore = bySea.map(walkedAshore);
 
 test('it leaves someone at the edge of the abyss, and not over it', () => {
     for (const { layout, from } of ashore) {
@@ -179,4 +183,35 @@ test('a walk that set off down the streets of the estate comes round in one of t
     const leadsOut = (feet: Vec3) => wayFrom(feet, upwards) !== undefined;
     const woken = bedToComeRoundOn(left.position, chunkOf(left.position).ground, physics, leadsOut);
     expect(woken?.kind).toBe('floor');
+});
+
+test('it leaves someone by the bell, by a door, in their own bed or halfway up, with floor to stand on and what held their eye beside them', () => {
+    for (const [index, place] of (['bell', 'door', 'bed', 'slope'] as const).entries()) {
+        const { layout, physics, from, enter, chunkOf, wayFrom } = walkedAshore(bySea[index]);
+        layout.save.dreamer = {
+            knocks: [],
+            ways: [],
+            stared: [{ motif: { kind: 'animal', species: 'lion' }, seconds: 40 }],
+            looked: {},
+            beheld: {},
+            rushing: 0,
+            lingering: 0,
+        };
+        const left = layout.leftOnBed(from, place);
+        expect(left, place).toBeDefined();
+        if (!left) continue;
+
+        const { position, outward } = left;
+        const chunk = chunkAt(...position, worldConfig.chunkSize);
+        enter(chunk);
+        const upwards = sideFacing([-outward[0], -outward[1]]);
+        const leadsOut = (feet: Vec3) => wayFrom(feet, upwards) !== undefined;
+        const { ground, seats } = chunkOf(position);
+        const woken =
+            bedToWakeIn(seats, physics, leadsOut, true) ?? bedToComeRoundOn(position, ground, physics, leadsOut);
+        expect(woken, `${place} at ${position}`).toBeDefined();
+        if (place === 'bed') expect(woken?.kind, JSON.stringify({ at: position, seats })).toBe('bed');
+        const settled = Object.values(layout.save.chunks).filter(({ returns }) => returns?.kind === 'animal');
+        expect(settled.length).toBeGreaterThan(0);
+    }
 });

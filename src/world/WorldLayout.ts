@@ -182,7 +182,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
-import { climbOf, roomOff, standsBack, type WashedUp, washedUpConfig } from '../design/washedUp';
+import { climbOf, roomOff, roomsLeftIn, standsBack, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { waveFallConfig } from '../design/waveFall';
 import { windingOdds } from '../design/winding';
@@ -2942,21 +2942,41 @@ export class WorldLayout {
             if (position) this.lightTheWay(position, outward);
             return position && { position, outward };
         }
-        const room =
-            place === 'descent' ? 'seaProcession' : this.roomOff(chunkAt(...beach.position, worldConfig.chunkSize));
+        if (place === 'slope') {
+            const position = this.bedStraightOut(beach, washedUpConfig.halfway);
+            if (position) this.layOnBed(chunkAt(...position, worldConfig.chunkSize));
+            return position && { position, outward };
+        }
+        const own = this.roomOff(chunkAt(...beach.position, worldConfig.chunkSize));
+        const wanted = place === 'shore' ? own : roomsLeftIn[place];
+        // A sea with no deep to it has no room for what lies there.
+        const room = archetypes[wanted].offshore?.[this.seaProfile] ? wanted : own;
         const chunk = this.bedToLay(beach, room);
         if (!chunk) return undefined;
 
-        const key = chunkKey(chunk);
-        this.settleSea(chunk);
-        this.settleBayMood(chunk);
-        const variant = place === 'descent' ? 1 : 0;
-        this.save.chunks[key] = { ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)), archetype: room, variant };
-        this.dirty = true;
+        this.layOnBed(chunk, { archetype: room, variant: place === 'descent' ? 1 : 0 });
         this.lightTheWay(middleOf(chunk), outward);
         const [x, z] = middleOf(chunk);
         const further = standsBack[room] ?? 0;
         return { position: [x + outward[0] * further, z + outward[1] * further], outward, room };
+    }
+
+    /** Settles a chunk of the bed for someone to come round in, as `laid`, with what held their eye longest in the dream lying there. */
+    private layOnBed(chunk: ChunkCoordinates, laid?: Pick<ChunkRecord, 'archetype' | 'variant'>): void {
+        if (!laid && this.isBuilt(chunk)) return;
+
+        this.settleSea(chunk);
+        this.settleBayMood(chunk);
+        const [longest] = this.save.dreamer?.stared ?? [];
+        const returns = longest?.seconds >= washedUpConfig.remembered ? longest.motif : undefined;
+        const key = chunkKey(chunk);
+        const isLaid = this.isBuilt(chunk);
+        this.save.chunks[key] = {
+            ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)),
+            ...laid,
+            ...(returns && !isLaid ? { returns } : {}),
+        };
+        this.dirty = true;
     }
 
     /** What stands off the beach in a chunk for someone to come round in (`roomOff` in `design/washedUp.ts`). */
