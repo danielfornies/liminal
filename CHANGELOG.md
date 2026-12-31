@@ -12,6 +12,16 @@ This applies to every wolf, in every dream, including the one you are in.
 - The ones in the woods and the snow have been watching, and do it too.
 - If you have asked your machine for less motion, it leaves your head where it is. It is otherwise the same wolf.
 
+## 31 December 2026, the way up
+
+This applies to the back alleys, in all your dreams, wherever you have not been yet.
+
+- Some of the back alleys go uphill now. It is mostly steps. If you keep on up you may come to the old town, which has been told to expect you.
+- The backs of the buildings are up to eight storeys high, and there is about a shoulder's width between them. The buildings do not see this as a problem.
+- Some alleys carry on underneath. The ceiling is somebody's floor.
+- There is a well with washing hung all the way up it. It has been raining for as long as anyone remembers. They are leaving it out.
+- Here and there is a neon sign for something. It does not say what. It is shut.
+
 ## 31 December 2026, the old town
 
 This applies to dreams you begin from now on.
