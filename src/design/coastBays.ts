@@ -154,6 +154,35 @@ export const bayConfig = {
             reach: 2.5,
             unveils: { firsts: [], encloses: true, winds: 'carved' },
         },
+        /** The same, with the gardens of a great house over the stairs. */
+        driftHanging: {
+            from: [7, 11],
+            length: [17, 25],
+            gap: [15, 25],
+            before: 8,
+            over: 3.2,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: {
+                firsts: [
+                    { length: [10, 12], gap: [8, 11] },
+                    { length: [13, 17], gap: [10, 14] },
+                    { length: [9, 11], gap: [13, 20] },
+                ],
+                encloses: true,
+                winds: 'hanging',
+            },
+        },
+        customHanging: {
+            from: [2, 3.5],
+            length: [9, 14],
+            gap: [6, 10],
+            before: 2,
+            over: 1.8,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: { firsts: [], encloses: true, winds: 'hanging' },
+        },
     } satisfies Record<string, BayLie>,
     /** How many bays a walk that unveils the sea has at the least for the first, then the first two, to be out of reach. */
     withheld: [3, 4],
@@ -179,9 +208,10 @@ export type Bay = { from: number; to: number };
  * - `cutOff`, a beach with ways down to it all along, and a spur of rock across it, to be passed inland or along the bed;
  * - `open`, the same with nothing across it;
  * - `winding`, a high cliff right over the water, with a path that winds down its face and ends before it is down;
- * - `carved`, a higher one, nearly sheer, and the way down it a stair cut in the rock.
+ * - `carved`, a higher one, nearly sheer, and the way down it a stair cut in the rock;
+ * - `hanging`, the same with a great house built down it, its gardens on ledges one under another.
  */
-export type BayKind = 'glimpsed' | 'clifftop' | 'winding' | 'carved' | 'cove' | 'cutOff' | 'open';
+export type BayKind = 'glimpsed' | 'clifftop' | 'winding' | 'carved' | 'hanging' | 'cove' | 'cutOff' | 'open';
 
 /** How the land meets the sea in each kind of bay. */
 export const landsEndOf = {
@@ -189,6 +219,7 @@ export const landsEndOf = {
     clifftop: 'cliff',
     winding: 'winding',
     carved: 'carved',
+    hanging: 'hanging',
     cove: 'beach',
     cutOff: 'beach',
     open: 'beach',

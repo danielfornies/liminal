@@ -1,4 +1,5 @@
 import type { Atmosphere, Soundscape, ZoneDefinition, ZoneFinish, ZoneForm } from '../../types/zones';
+import { conventShingle } from '../clifftops';
 import { type ShoreStyle, shoreStyles } from '../shores';
 import { cityZones } from './city';
 import { cliffZones } from './cliffs';
@@ -178,7 +179,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         },
     },
     riviera: {
-        floor: 'seaShingle',
+        floor: conventShingle,
         ceiling: 'plaster',
         wallLower: 'cragPale',
         wallUpper: 'cragPale',

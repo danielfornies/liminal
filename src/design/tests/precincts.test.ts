@@ -110,10 +110,10 @@ describe('places that stand within another', () => {
 
     test('are walked into and out of again on the way through industry', () => {
         expect(latestJourney).toBeGreaterThanOrEqual(12);
-        const layout = new WorldLayout(3, emptySave());
+        const layout = new WorldLayout(9, emptySave());
         const industry = Array.from({ length: 12 * 20 }, (_, index) => ({
-            x: -38 + (index % 12),
-            z: -142 + Math.floor(index / 12),
+            x: -8 + (index % 12),
+            z: -72 + Math.floor(index / 12),
         }));
         const crossings = industry.flatMap((chunk) => {
             const zone = layout.zoneOf(chunk);

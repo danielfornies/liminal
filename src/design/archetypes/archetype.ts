@@ -42,6 +42,11 @@ export type Archetype = {
      */
     holdsOddities?: false;
     /**
+     * Set for rooms that lie across the ledges of a cliff: the steps from one ledge to the next may be in the room beside, so
+     * its openings need not reach one another within its own walls (`construction/tests/carvedCliff.test.ts` walks several).
+     */
+    isLedged?: true;
+    /**
      * Set for rooms that descend through a shaft to a neighbour storeys below, its foot opening onto it:
      * its odds among its zone's descending rooms, the drops in metres it can take, and the zones it
      * descends into, where only some (any, left out). The layout puts it only above such a neighbour, and

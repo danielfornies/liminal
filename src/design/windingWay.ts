@@ -23,11 +23,27 @@ export type CliffWay = {
     sways: number;
     /** How far the rock runs out from the brink to the first leg, from each leg to the one under it, and from the last to its foot. */
     rock: { first: number; between: number; last: number };
+    /** The ledges of garden the cliff goes down in before the first leg, where it has any. */
+    gardens?: Gardens;
+};
+
+/**
+ * Broad level ledges, `count` of them, each `deep` and under a `wall` it lies `fall` metres below the top of; the wall itself takes
+ * so many metres across. Flights of steps go down along each wall, `apart` from one to the next, `wide` and `long`, from a
+ * `landing` level with the ledge over it.
+ */
+export type Gardens = {
+    count: number;
+    deep: number;
+    wall: number;
+    fall: number;
+    flights: { apart: number; wide: number; long: number; landing: number };
 };
 
 /**
  * The ways down there are. `winding` is a broad path in a slope of rock. `carved` is a stair no wider than one body needs, cut
- * into a cliff half as high again that goes down nearly sheer, and in and out as a cliff does.
+ * into a cliff half as high again that goes down nearly sheer, and in and out as a cliff does. `hanging` is the same cliff with a
+ * great house built down it: three ledges of garden, one under another, and the stair from the last of them.
  */
 export const cliffWays = {
     winding: {
@@ -56,14 +72,92 @@ export const cliffWays = {
         sways: 1.6,
         rock: { first: 1.7, between: 1.7, last: 2.6 },
     },
+    hanging: {
+        top: 36,
+        least: 36,
+        beach: 2.4,
+        lowest: 7,
+        legs: 3,
+        wide: 2.4,
+        turns: 20,
+        level: 1.7,
+        strays: 2.4,
+        sways: 1.6,
+        rock: { first: 1.7, between: 1.7, last: 2.6 },
+        gardens: {
+            count: 3,
+            deep: 9.5,
+            wall: 1,
+            fall: 4.2,
+            flights: { apart: 26, wide: 1.5, long: 8, landing: 1.4 },
+        },
+    },
 } as const satisfies Record<string, CliffWay>;
 
 /** The ends of the land that have a way down. */
 export type WoundEnd = keyof typeof cliffWays;
 
+/** How far apart the walls of two ledges lie, across the face. */
+export const gardenPitch = ({ deep, wall }: Gardens): number => deep + wall;
+
+/** How far past the brink the ledges of garden run, to the edge that the rock goes down from. */
+export const gardensAcross = ({ gardens }: CliffWay): number => (gardens ? gardens.count * gardenPitch(gardens) : 0);
+
+/** How much of the whole way down lies in the ledges of garden, from 0 to 1. */
+const gardensShare = ({ gardens, top, lowest }: CliffWay): number =>
+    gardens ? (gardens.count * gardens.fall) / (top - lowest) : 0;
+
+/** A flight of steps down one of the walls: where along the shore its top is, and which way along the shore it goes down. */
+export type Flight = { start: number; toward: 1 | -1 };
+
+/** The flights down a wall about a place `along` it: any that comes near lies among them. */
+export const flightsBy = ({ flights: { apart } }: Gardens, wall: number, along: number): Flight[] => {
+    // No flight stands under the one over it.
+    const shift = 0.37 * wall;
+    const nearest = Math.round(along / apart - shift - 0.5);
+    return [nearest - 1, nearest, nearest + 1].map((flight) => ({
+        start: (flight + shift + 0.5) * apart + (hashUnit(flight, wall, 'flight') - 0.5) * 5,
+        toward: hashUnit(flight, wall, 'flight way') < 0.5 ? 1 : -1,
+    }));
+};
+
+/** How far down a wall the foot of it lies at a place `along` it: wholly, but where a flight goes down there. */
+export const footOfWall = (gardens: Gardens, wall: number, along: number): number => {
+    const { long, landing } = gardens.flights;
+    const past = flightsBy(gardens, wall, along)
+        .map(({ start, toward }) => (along - start) * toward)
+        .reduce((best, each) => (Math.abs(each - long / 2) < Math.abs(best - long / 2) ? each : best));
+    if (past < -landing - 0.25) return 1;
+    if (past < -landing) return (-landing - past) / 0.25;
+
+    return clamp(past / long, 0, 1);
+};
+
+/** Whether a point of the ledges is the masonry of a flight or of a wall rather than their floor. */
+export const isMasonry = (gardens: Gardens, along: number, across: number): boolean => {
+    const { count, wall, flights } = gardens;
+    const over = Math.min(count - 1, Math.floor(across / gardenPitch(gardens)));
+    const past = across - over * gardenPitch(gardens);
+    return past < wall || (past < wall + flights.wide + 0.7 && footOfWall(gardens, over, along) < 0.97);
+};
+
+/** How far under the brink the ground lies among the ledges of garden, in metres. */
+export const gardenDown = (gardens: Gardens, along: number, across: number): number => {
+    const { count, wall, fall, flights } = gardens;
+    if (across <= 0) return 0;
+
+    const over = Math.min(count - 1, Math.floor(across / gardenPitch(gardens)));
+    const past = across - over * gardenPitch(gardens);
+    const foot = over + footOfWall(gardens, over, along);
+    if (past < wall) return lerp(over, foot, past / wall) * fall;
+
+    return lerp(foot, over + 1, clamp((past - wall - flights.wide) / 0.3, 0, 1)) * fall;
+};
+
 /** How far from the brink a leg lies, at its edge towards the rock and at its edge towards the sea. */
-export const legAcross = ({ wide, rock }: CliffWay, leg: number): readonly [number, number] => {
-    const from = rock.first + leg * (wide + rock.between);
+export const legAcross = (way: CliffWay, leg: number): readonly [number, number] => {
+    const { wide, rock } = way;
+    const from = gardensAcross(way) + rock.first + leg * (wide + rock.between);
     return [from, from + wide];
 };
 
@@ -94,16 +188,21 @@ export const downBy = (way: CliffWay, leg: number, along: number): number => {
     const share = clamp((past - level) / (long - 2 * level), 0, 1);
     // The even legs come down from every second turn, and the odd ones towards it.
     const over = turn % 2 ? 1 - share : share;
-    return (leg + (leg % 2 ? 1 - over : over)) / legs;
+    return lerp(gardensShare(way), 1, (leg + (leg % 2 ? 1 - over : over)) / legs);
 };
 
 /** Where the ground of the face lies: how far down the way it is, and past the last leg how far on it is to the foot. */
 export const windingDown = (way: CliffWay, along: number, across: number): { down: number; toFoot: number } => {
-    const { legs, wide, rock } = way;
+    const { legs, wide, rock, gardens } = way;
     if (across <= 0) return { down: 0, toFoot: 0 };
 
-    const past = across - rock.first;
-    if (past < 0) return { down: downBy(way, 0, along) * (across / rock.first), toFoot: 0 };
+    const brink = gardensAcross(way);
+    if (gardens && across <= brink)
+        return { down: gardenDown(gardens, along, across) / (way.top - way.lowest), toFoot: 0 };
+
+    const past = across - brink - rock.first;
+    if (past < 0)
+        return { down: lerp(gardensShare(way), downBy(way, 0, along), (across - brink) / rock.first), toFoot: 0 };
 
     const leg = Math.min(legs - 1, Math.floor(past / (wide + rock.between)));
     const over = across - legAcross(way, leg)[1];
@@ -117,8 +216,9 @@ export const windingDown = (way: CliffWay, along: number, across: number): { dow
 /** Whether anyone walks at a point of the face: on a leg, or at a turn between two. */
 export const isOnWay = (way: CliffWay, along: number, across: number): boolean => {
     const { legs, wide, rock } = way;
-    const past = across - rock.first;
-    if (past < 0) return across > 0 && downBy(way, 0, along) < 0.02;
+    const brink = gardensAcross(way);
+    const past = across - brink - rock.first;
+    if (past < 0) return across > brink && downBy(way, 0, along) - gardensShare(way) < 0.02;
 
     const leg = Math.floor(past / (wide + rock.between));
     if (leg >= legs) return false;

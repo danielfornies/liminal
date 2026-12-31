@@ -1118,6 +1118,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     buttress with a window on the sea, a roof of vines on poles that the sun comes through in beams, or open, with nothing
     beside it but a lip of rock, a rope on iron pins or a rail of poles. No run has what the one over it has. Scrub grows in
     thickets where the rock steps back, and boulders lie in the water at the foot;
+  - over that stair, the convent's gardens (`hangingGardens`, laid by `seaGardens.ts`): ledges held up by walls of rough stone, flowers
+    planted along the top of each and hanging down it, a paved walk and a railing at every edge. A scene stands every 13 m along
+    a ledge (`round`), **always turned to the sea**: the colonnade, a white house built back into the wall, sofas before a broken arcade,
+    a warm pool at the railing, a deck under cane, lemons, the chapel, an old tree over two benches. A new one is an entry in
+    `sceneOf`, set out by how far it lies out to sea and along the shore of its middle. One that stands across the border of two rooms is laid by
+    `context.acrossRooms`. Lines and places on a cliff's face are in `faceLines.ts`;
   - where a beach is cut off, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are

@@ -11,6 +11,18 @@ This applies to the last shore of the creepier dreams.
 - We had somebody try to get away. If you go the moment it moves you can. If you stop for five seconds to be sure, you will be sure.
 - When you are under it we no longer draw the beach. There is nobody there to see it.
 
+## 31 December 2026, a view from every room
+
+This applies to dreams you begin from now on. In every one of them you will come to it. We would not call it a coincidence.
+
+- The convent has been moved. It used to stand in a field, and people asked. It is on the cliff now, all of it, and there is nothing in front of it but the sea.
+- The gardens go down the cliff in steps, one under another. From each you can see the one you have just left, and the one you are about to.
+- There are sofas in front of the arches. What was behind the arches has gone. It is a better view.
+- There is a pool at the edge. The water is level with the other water. Please check which you are getting into.
+- Somebody has laid breakfast for two outside each of the white houses. It is noon.
+- All the chairs face the same way. We did not ask them to.
+- At the bottom of the last garden the stair goes on without the garden.
+
 ## 30 December 2026, it arrives, again
 
 This applies to the last shore of the creepier dreams. We went back, and stood under it for longer.

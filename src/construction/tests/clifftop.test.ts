@@ -24,9 +24,18 @@ const clifftopOf = (seed: number, bay: number) => {
             if (!layout.isSea(beside) || layout.edgesOf({ x, z })[side].shape.kind === 'wall') continue;
 
             ways++;
-            const next = [beside, ...sides.map((way) => neighborOf(beside, way))];
+            // Down to the last railing of whatever goes down the cliff.
+            const [outX, outZ] = layout.outToSea;
+            const down = [1, 2, 3, 4].map((by) => ({
+                x: Math.round(beside.x + outX * by),
+                z: Math.round(beside.z + outZ * by),
+            }));
+            const next = [beside, ...down, ...sides.map((way) => neighborOf(beside, way))];
             for (const each of next.flatMap((chunk) => [chunk, ...sides.map((way) => neighborOf(chunk, way))]))
-                if (layout.isSea(each) && ['seaCliff', 'seaBank', 'carvedCliff'].includes(layout.chunk(each).archetype))
+                if (
+                    layout.isSea(each) &&
+                    ['seaCliff', 'seaBank', 'hangingGardens'].includes(layout.chunk(each).archetype)
+                )
                     rooms.set(`${each.x},${each.z}`, each);
         }
     }
@@ -46,27 +55,27 @@ const bedsOff = (layout: WorldLayout, rooms: readonly ChunkCoordinates[]): Chunk
         .filter((bed) => layout.isSea(bed));
 };
 
-const { carved } = cliffWays;
+const { hanging } = cliffWays;
 
 /** How far out a world point lies off a shore that ends in a cliff, as if the face of it ran straight. */
 const straightOut = (layout: WorldLayout, end: keyof typeof limits, point: Vec2, level: number): number => {
     const { out } = layout.seaAt(point, level);
-    return end === 'carved' ? out - swayAt(carved, alongShore(point, layout.outToSea)) : out;
+    return end === 'hanging' ? out - swayAt(hanging, alongShore(point, layout.outToSea)) : out;
 };
 
 /** How far out nobody gets, and up to where the land is as it stands on top, by how it ends there. */
 const limits = {
     bank: { brink: guardOut('bank'), guard: guardOut('bank') },
-    carved: {
-        brink: -carved.beach - faceOf(carved),
-        guard: legAcross(carved, carved.legs - 1)[1] - 0.12 - carved.beach - faceOf(carved),
+    hanging: {
+        brink: -hanging.beach - faceOf(hanging),
+        guard: legAcross(hanging, hanging.legs - 1)[1] - 0.12 - hanging.beach - faceOf(hanging),
     },
 };
 
 describe('the first two bays of a drift', () => {
     const bays = [
         { bay: 0, kind: 'glimpsed', end: 'bank' },
-        { bay: 1, kind: 'carved', end: 'carved' },
+        { bay: 1, kind: 'hanging', end: 'hanging' },
     ] as const;
     test.each([2, 5].flatMap((seed) => bays.map((each) => ({ seed, ...each }))))(
         'seed $seed: the $kind one is walked out to on top of its cliffs, and never got down to the water from, nor come up under',

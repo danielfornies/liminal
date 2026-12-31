@@ -153,9 +153,9 @@ type JourneyShape = {
     /**
      * Whether the sea is come to little by little, each bay of the walk another kind of place (`BayKind` in `coastBays.ts`): in
      * `views` from out of its reach at first, then in `shores` that shut the walk in, too, and then from `paths` down its cliffs, or `stairs` carved in
-     * higher ones.
+     * higher ones, or from `gardens` over those.
      */
-    unveils?: 'views' | 'shores' | 'paths' | 'stairs';
+    unveils?: 'views' | 'shores' | 'paths' | 'stairs' | 'gardens';
     /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
     oneSea?: true;
     /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
@@ -1243,6 +1243,48 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-second, the convent built down those cliffs in ledges of garden, and nowhere but where the sea is under it. */
+    43: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        oneSea: true,
+        tideSpurs: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1437,10 +1479,22 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** Which of the ways bays can lie unveils the sea in views alone, and which in shores too. */
-const unveiledLies = { views: 'Unveiled', shores: 'Enclosed', paths: 'Winding', stairs: 'Carved' } as const;
+const unveiledLies = {
+    views: 'Unveiled',
+    shores: 'Enclosed',
+    paths: 'Winding',
+    stairs: 'Carved',
+    gardens: 'Hanging',
+} as const;
+
+/** Whether the convent stands on a cliff of its own, in gardens one under another, and nowhere else. */
+const hangsGardens = (edition: JourneyEdition): boolean => {
+    const { unveils }: JourneyShape = journeyEditions[edition];
+    return unveils === 'gardens';
+};
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 42;
+export const latestJourney: JourneyEdition = 43;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -2000,17 +2054,22 @@ export const isDeadEndEntrance = (seed: number, key: string): boolean => journey
 export const alongAt = (seed: number, point: { x: number; z: number }): number =>
     nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
 
-/** How far from the end of a bay, in chunks along the band, and how many times as likely the convent on the cliff is beside one. */
-const seaside = { within: 1.5, times: 3 } as const;
+/**
+ * How far from the end of a bay, in chunks along the band, and how many times as likely the convent on the cliff is beside one:
+ * beside any, in walks laid before it had a cliff of its own, and since then beside that cliff and nowhere else.
+ */
+const seaside = { within: 1.5, times: 3, own: 14 } as const;
 
 /** What the sea makes likelier of the places a district at `point` may take: the convent stands where there is sea under it. */
 export const seasideThemes = (seed: number, point: { x: number; z: number }): Partial<Record<ZoneId, number>> => {
     const { bays } = journeyPlan(seed);
-    if (!bays || !laysCliffs(journeyEditionOf(seed))) return {};
+    const edition = journeyEditionOf(seed);
+    if (!bays || !laysCliffs(edition)) return {};
 
     const along = alongAt(seed, point);
-    const isBeside = bays.bays.some(({ from, to }) => along > from - seaside.within && along < to + seaside.within);
-    return isBeside ? { cliffTerraces: seaside.times } : {};
+    const beside = bays.bays.findIndex(({ from, to }) => along > from - seaside.within && along < to + seaside.within);
+    if (hangsGardens(edition)) return { cliffTerraces: bays.kinds[beside] === 'hanging' ? seaside.own : 0 };
+    return beside >= 0 ? { cliffTerraces: seaside.times } : {};
 };
 
 /**
@@ -2022,6 +2081,24 @@ export const bandPointAt = (seed: number, { x, z }: { x: number; z: number }): {
     const [dx, dz] = [x - nearest.x, z - nearest.z];
     const [tx, tz] = nearest.tangent;
     return { along: nearest.along + dx * tx + dz * tz, across: dz * tx - dx * tz };
+};
+
+/** How far inland of its cliff the convent's ground runs, and past either end of the cliff's bay, in chunks. */
+const conventGround = { inland: 3.2, past: 0.4 } as const;
+
+/** Whether the ground at `point` is the convent's, whatever the walk holds there: it stands all along behind its own cliff. */
+export const isConventGround = (seed: number, point: { x: number; z: number }): boolean => {
+    const { bays } = journeyPlan(seed);
+    if (!bays || !hangsGardens(journeyEditionOf(seed)) || dreamOf(seed).kind !== 'preset') return false;
+
+    const { along, across } = bandPointAt(seed, point);
+    const bay = bays.bays.findIndex(
+        ({ from, to }) => along > from - conventGround.past && along < to + conventGround.past,
+    );
+    if (bays.kinds[bay] !== 'hanging') return false;
+
+    const shore = seawardWidthAt(bays, along, bandHalfWidthAt(seed, along));
+    return across * bays.side > shore - conventGround.inland;
 };
 
 /** The first room of the band on the way from a chunk straight to a point of the band's line, in chunks, if there is one. */

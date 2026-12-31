@@ -311,7 +311,7 @@ export const roofColonnade = (
     pairs: readonly (readonly [Vec2, Vec2])[],
     {
         leaves = colonnade.leaves,
-        bare = 0.06,
+        bare = 0.03,
         wood = 'chestnutPole',
     }: { leaves?: CreeperId; bare?: number; wood?: MaterialKey } = {},
 ): void => {
@@ -346,7 +346,7 @@ export const roofColonnade = (
                 over(between(one, other, -0.1), 0.26),
                 over(between(one, other, 1.1), 0.26),
             ];
-            layVineRoof(context, leaves, [rib([near, far]), rib(next)], { hangs: 0.8, perMeter: 15 });
+            layVineRoof(context, leaves, [rib([near, far]), rib(next)], { hangs: 0.9, perMeter: 24 });
             if (index % 2) return;
 
             const lit = between(between(near, far, random.range(0.25, 0.75)), between(next[0], next[1], 0.5), 0.5);
