@@ -500,10 +500,24 @@ const oldTownArchways: Archetype = {
     build: (context) => buildTown(context, { yard: [0.75, 1], hill: [0.8, 2.4], over: 6, arches: 0, storeys: [3, 5] }),
 };
 
+/**
+ * A court at the foot of the houses with nothing in it, on the level for once. It is what a blind lane comes to, and
+ * whatever has been left in the middle of it was not left by the town.
+ */
+const oldTownCourt: Archetype = {
+    zone: 'oldTown',
+    label: 'The empty court',
+    weight: 0.8,
+    connector: 0.4,
+    build: (context) =>
+        buildTown(context, { yard: [2.5, 3.1], hill: [0, 0], over: 2, arches: 1, storeys: [4, 6], furnish: potsIn }),
+};
+
 export const oldTownArchetypes = {
     oldTownLanes,
     oldTownStairs,
     oldTownWell,
     oldTownArchways,
     oldTownBelfry,
+    oldTownCourt,
 } satisfies Record<string, Archetype>;

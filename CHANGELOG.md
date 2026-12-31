@@ -11,6 +11,7 @@ This applies to dreams you begin from now on.
 - Some of the houses did not wait for a place to stand, and stand over the lane. You go under. There is room for your head.
 - In some parts every window is lit and somebody has watered the flowers. In others the shutters are to. It is the same town. It depends on how you were feeling.
 - All the doors are painted. We have tried them, and so may you.
+- Some lanes stop at a court with no other way out. There is something in the middle of it. The town says it was not them.
 - There is a bell tower. It leans, but it has been leaning for a very long time. The clock is right twice a day, except where it has no hands.
 
 ## 31 December 2026, behind the walls
