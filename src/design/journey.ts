@@ -163,6 +163,8 @@ type JourneyShape = {
     oneSea?: true;
     /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
     tideSpurs?: true;
+    /** Whether the bed of the sea has great shapes on it: canyons, holes, stacks and tables of rock (`seaForms.ts`). */
+    seaForms?: true;
     /** Whether country whose weather never meets has a room of something between it (`countryBetween` in `transitions.ts`). */
     climates?: true;
     start: StartShape;
@@ -1331,6 +1333,50 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-fourth, the bed of the sea has canyons, holes and stacks of rock on it, no two stretches alike. */
+    45: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1408,6 +1454,12 @@ export const laysWideYards = (edition: JourneyEdition): boolean => {
 export const laysTideSpurs = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.tideSpurs === true;
+};
+
+/** Whether great shapes are laid on the bed of the sea in worlds planned by `edition` (`seaForms.ts`). */
+export const laysSeaForms = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.seaForms === true;
 };
 
 /** Whether a room of other country lies between two whose weather never meets in worlds planned by `edition`. */
@@ -1540,7 +1592,7 @@ const hangsGardens = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 44;
+export const latestJourney: JourneyEdition = 45;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

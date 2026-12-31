@@ -739,13 +739,33 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     floor out alike, so keep it a function of the point alone, and draw nothing.
   - Keep it so it can be walked: `tests/coast.test.ts` goes down every shore a stride at a time.
   - The ground is drawn in cells half a metre wide, so a shape or a soil narrower than a metre comes out as teeth.
+- **Great shapes lie on that floor** in walks planned by edition 45 or later (`seaForms.ts`, `formed` in `CoastGround`), so that
+  no two stretches of it are alike:
+  - The bed is dealt out in plots 48 m wide. Each holds one form or none, by the odds of its shore (`formOdds`): a table of
+    rock, a hole, a few stacks, waves of sand, rings and spokes drawn in the sand (`wheel`), a round of steps going down
+    (`theatre`) or rows of low heaps (`mounds`). A new one is an entry in `shapes`, and its odds. The deep has odds of its own.
+  - A canyon winds down the bed every 156 m or so, from the shallows to the deep, but not through what was laid level
+    (`canyonShare`). Here and there a groove runs straight out beside it, as if something had been dragged (`inDrag`).
+  - Each form breaks through in the rock of its shore (`rockUnder`), and takes away as much of the shore's own floor as `lost` says.
+  - **Every hole and canyon has a way out on foot**: `tests/coast.test.ts` checks that nobody is held in any.
+  - **Never change what lies on the bed of worlds already walked.** Another set of forms is another edition.
+- **The water is its shore's too, as far down as the day comes** (`seaWaters.ts`), and gives way to the water of the deep between
+  62 and 128 m out:
+  - `murk` is how far it can be seen through, `swallows` what it takes of the light coming down, `tint` and `own` its colour, and
+    `shafts` how plainly the sun stands in it. Off a wood it is brown with what is steeped in it, off a marsh olive, off the snow a
+    clear hard blue, off the riviera green to the bottom.
+  - `motes` are what hangs in it: leaves off the wood, needles of ice coming up off the snow, bubbles by the pier, sparks off black rock.
+  - `jellies` is how many jellyfish a bloom has there (`bloomAt`). Most of the sea has none.
+- **What the weather does up there is seen down here** (`seaSkyConfig`). Under cloud there are no beams and the light is flat, a storm
+  darkens it and stirs up the silt of the shallows, rain rings the surface overhead, lightning lights all of the water at once, and
+  the polar aurora goes green through it. By night the moon stands in it as the sun does by day.
 - **A coast road** runs along the top of the beach by the streets and by the snow (`coastRoads.ts`), round every bend of
   the bay, and breaks off where the sea has had it. The land is cut and banked for it at a fixed distance back from
   the waterline, so every chunk lays the same road. `coastRoadConfig.surfaces` says which shores have one.
 - **What is rooted in the bed** stands where the floor says (`archetypes/seaGround.ts`): stumps, headstones at the heads
   of their mounds, piles down the scour, the paint on the road, stones where it is stony.
-- **What lies on the bed** is strewn by `archetypes/seaThings.ts`, by depth and by shore. Near things are stone,
-  bronze and rust, and keep still. What moves is far off, and turns away (`rendering/sea/DeepShapes.ts`).
+- **What lies on the bed** is strewn by `archetypes/seaThings.ts`, by depth and by shore, and what the place ashore lost to the
+  sea by `archetypes/seaRelics.ts`. Near things keep still. What moves is far off, and turns away (`rendering/sea/DeepShapes.ts`).
 
 `?zone=sea` lays a plain coast to the south, with another shore every five chunks east. `?archetype=` with a room that has
 its front on the sea lays a row of them along such a coast, their glass to the south.

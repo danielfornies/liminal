@@ -91,12 +91,13 @@ export type GroundInfo = {
  * corners of those chunks, from 0 beside buildings to 1 beside open land, and which of the `shores` each corner is on,
  * that of the chunk south-east of it; the `level` of the sea, which sea it is by its bed (`profile`), how the land
  * meets it there, the way `outward` to the open of it,
- * and where a `spur` of rock cuts the shore off.
+ * where a `spur` of rock cuts the shore off, and whether great shapes are laid on its bed (`formed`, `design/seaForms.ts`).
  */
 export type CoastGround = {
     profile: SeaProfile;
     end: LandsEnd;
     outward: Vec2;
+    formed?: true;
     spur?: Spur;
     level: number;
     offshore: readonly number[];

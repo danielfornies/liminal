@@ -258,17 +258,18 @@ const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): Materia
     const [column, row] = chunkOfNudged(nudgedTo);
     const [x, z] = [point[0] + origin[0], point[1] + origin[1]];
     const style = ground.coast.shores[column + row * 4];
-    const at = { x, z, ...outBy(shape, ground, ground.coast, point) };
+    const along = alongShore([x, z], ground.coast.outward);
+    const at = { x, z, along, ...outBy(shape, ground, ground.coast, point) };
     const spur = spurSoil(style, ground.coast, [x, z], at.out);
     if (spur) return spur;
-    if (at.out >= 0) return bedSoil(style, at);
-    const { end, outward } = ground.coast;
+    if (at.out >= 0) return bedSoil(style, at, ground.coast.formed === true);
+    const { end } = ground.coast;
     if (end === 'beach') return roadSoil(style, at);
     // Behind the convent's cliff whatever lies there keeps its own ground, right up to the convent's.
     const own = shape.soils?.[column + row * 3];
     if (end === 'hanging' && at.out < -waterlineOf(0, 0, end) && own && own !== conventShingle) return undefined;
 
-    return cliffSoil(style, { out: at.out, along: alongShore([x, z], outward), end });
+    return cliffSoil(style, { out: at.out, along, end });
 };
 
 /**

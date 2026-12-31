@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { type Landform, shapeGround } from '../../construction/elements/relief';
 import { addDoorToNowhere } from '../../construction/elements/surreal';
 import {
     type AbyssGlow,
@@ -9,14 +10,18 @@ import {
     addSmoker,
 } from '../../construction/props/deepProps';
 import { addFigure, type FigurePose } from '../../construction/props/figures';
+import { addShellShore } from '../../construction/props/reefProps';
+import { addRowBoat } from '../../construction/props/rockProps';
 import { addIronWreck } from '../../construction/props/seaProps';
+import { smoothstep } from '../../shared/math';
 import { hash, hashUnit, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
 import { askew } from './recipes';
-import { addSeaRock, depthAt, headingDown } from './seaGround';
+import { addSeaRock, depthAt, headingDown, layRockFalls, smallThingsWithin } from './seaGround';
+import { growSeaLife, hangStoppedShoal } from './seaLife';
 import { layLampsDown, layLampsOut } from './seaTales';
 import { layGreatThing } from './seaThings';
 
@@ -72,6 +77,7 @@ const strewRock = (context: ChunkContext, count: number): void => {
 
 /** What the deep has of its own in every room: rock, and things that glow. Lay the room's own piece first. */
 const layDeepBed = (context: ChunkContext): void => {
+    layRockFalls(context, 'deep');
     strewRock(context, context.random.integer(1, 3));
     growGlow(context);
 };
@@ -93,8 +99,9 @@ const seaSlope: Archetype = {
     relief: 1,
     offshore: { deep: [100, 192] },
     build: (context) => {
-        if (!layLampsOut(context) && !layLampsDown(context)) layGreatThing(context, 0.35);
+        if (!layLampsOut(context) && !layLampsDown(context) && !layGreatThing(context, 0.35)) hangStoppedShoal(context);
         layDeepBed(context);
+        growSeaLife(context, 10);
     },
 };
 
@@ -294,5 +301,65 @@ const seaDoor: Archetype = {
     },
 };
 
+/** How broad the lake at the bottom of the sea is, how far its bed sinks and how far under the mud round it it stands, in metres. */
+const lake = { radius: [4.1, 5.2], deep: 1.05, under: 0.24 } as const;
+
+/**
+ * A lake at the bottom of the sea, black and perfectly still, with a shore of its own all of shells: water so salt that the
+ * rest will not mix with it. There is a boat on it, afloat, and the lantern is lit.
+ */
+const seaBrine: Archetype = {
+    zone: 'sea',
+    label: 'The lake under the sea',
+    weight: 0.6,
+    relief: 1,
+    holdsOddities: false,
+    offshore: { deep: [112, 262] },
+    build: (context) => {
+        const { random, size, mesh } = context;
+        const heart: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
+        const radius = random.range(...lake.radius);
+        const [a, b] = [random.range(0, Math.PI * 2), random.range(0, Math.PI * 2)];
+        const shoreAt = (turn: number): number =>
+            radius * (1 + 0.13 * Math.sin(turn * 2 + a) + 0.07 * Math.sin(turn * 3 + b));
+        const land = context.groundHeight.bind(context);
+        const level = land(heart);
+        const awayFrom = ([x, z]: Vec2): number => Math.hypot(x - heart[0], z - heart[1]);
+        const levels: Landform = (point) =>
+            (level - land(point)) * (1 - smoothstep(radius + 0.9, radius + 2.9, awayFrom(point)));
+        const sinks: Landform = (point) => {
+            const shore = shoreAt(Math.atan2(point[1] - heart[1], point[0] - heart[0]));
+            return -lake.deep * (1 - smoothstep(shore * 0.42, shore + 0.5, awayFrom(point)));
+        };
+        shapeGround(context, [levels, sinks], [0, 1.4]);
+        context.placement.reserve(rectAround(heart, radius));
+
+        const surface = level - lake.under;
+        const outline = Array.from({ length: 36 }, (_, step): Vec2 => {
+            const turn = (step / 36) * Math.PI * 2;
+            const reach = shoreAt(turn) + 0.35;
+            return [heart[0] + Math.cos(turn) * reach, heart[1] + Math.sin(turn) * reach];
+        });
+        mesh.polygon('brine', outline, surface);
+        mesh.within(smallThingsWithin, () => addShellShore(context, heart, shoreAt, surface));
+
+        const position: Vec2 = [heart[0] + random.range(-0.9, 0.9), heart[1] + random.range(-0.9, 0.9)];
+        const yaw = headingDown(context) + random.range(-0.5, 0.5);
+        addRowBoat(context, { position, turns: 0, elevation: surface - 0.2, pose: { yaw } }, true);
+        growGlow(context, 10);
+        strewRock(context, 2);
+    },
+};
+
 /** The deep, from the end of the daylight to the lip: each room lies as far out as its `offshore` says. */
-export const seaDeepArchetypes = { seaSlope, seaDeep, seaVents, seaProcession, seaLiner, seaJaws, seaBell, seaDoor };
+export const seaDeepArchetypes = {
+    seaSlope,
+    seaDeep,
+    seaVents,
+    seaProcession,
+    seaLiner,
+    seaJaws,
+    seaBell,
+    seaDoor,
+    seaBrine,
+};

@@ -1,16 +1,15 @@
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp, smoothstep } from '../shared/math';
-import { hashUnit, valueNoise } from '../shared/random';
+import { hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
+import { type BedPoint, crests, noise, silted } from './bedNoise';
+import { type FloorStyle, shapedBy } from './seaForms';
 import type { ShoreStyle } from './shores';
 
 /**
  * The floor of the sea off each kind of shore: what the place ashore was, run on down under the water. Everything here
  * is a function of the place in the world, so neighbouring chunks lay the same floor wherever they touch.
  */
-
-/** A place on the bed: its world point, how far `out` from the waterline it lies, and how `deep` before any relief. */
-type BedPoint = { x: number; z: number; out: number; deep: number };
 
 /** What the bed is there: how far it rises over or sinks under its even slope, in metres, and what it is of, if asked. */
 type Bed = { lift: number; soil: () => MaterialKey };
@@ -23,16 +22,6 @@ const deepens = { from: 88, full: 136 } as const;
 
 /** The most of its depth a shape of the bed may rise through, so none comes near the surface. */
 const mostOfDepth = 0.55;
-
-/** Noise from -1 to 1, about `meters` across; each `layer` is another, and turned another way. */
-const noise = ({ x, z }: Pick<BedPoint, 'x' | 'z'>, meters: number, layer: number): number => {
-    const [cos, sin] = [Math.cos(layer * 1.9), Math.sin(layer * 1.9)];
-    return valueNoise((x * cos - z * sin) / meters, (x * sin + z * cos) / meters, 4100 + layer);
-};
-
-/** Sharp, winding crests in `[0, 1]`, about `meters` apart. */
-const crests = (at: BedPoint, meters: number, layer: number): number =>
-    1 - Math.abs(noise(at, meters, layer) * 0.68 + noise(at, meters * 0.55, layer + 0.5) * 0.42);
 
 /** A bank from 0 at its foot to 1 at its crest as `phase` goes round: a long back, and a short steep face. */
 const bank = (phase: number, back = 0.72): number => {
@@ -49,10 +38,6 @@ const terraced = (deep: number, rise: number, riser = 0.16): number => {
 
 /** How far a coordinate lies from the nearest line of a grid `every` metres wide. */
 const fromLine = (at: number, every: number): number => Math.abs(at - Math.round(at / every) * every);
-
-/** Mud settles over whatever is there: more of it, and closer together, the deeper it lies. */
-const silted = (at: BedPoint, layer: number, share = 0): boolean =>
-    noise(at, 11, layer) * 0.7 + noise(at, 3.1, layer + 1) * 0.3 > 0.42 - share - smoothstep(20, 85, at.out) * 0.5;
 
 const strand = (at: BedPoint): Bed => {
     const phase = (at.out + noise(at, 34, 0) * 9) / 16;
@@ -350,23 +335,38 @@ const deepBed = (at: BedPoint): Bed => {
 const lostToTheDeep = (at: BedPoint): number =>
     smoothstep(deepens.from, deepens.full, at.out + noise(at, 23, 106) * 14);
 
-/** How far the bed off some shores rises over its even slope, or sinks under it, in metres, where the abyss is `lip` out. */
-export const bedLift = (shares: ShoreShares, at: BedPoint, lip: number): number => {
+/** How far the floor `style` rises or sinks at a point, with the great shapes there over it where the bed is `formed`. */
+const floorLift = (style: FloorStyle, at: BedPoint, formed: boolean): number => {
+    const { lift } = style === 'deep' ? deepBed(at) : beds[style](at);
+    if (!formed) return lift;
+
+    const shape = shapedBy(style, at);
+    return lift * (1 - shape.lost) + shape.lift;
+};
+
+/**
+ * How far the bed off some shores rises over its even slope, or sinks under it, in metres, where the abyss is `lip` out.
+ * `formed` lays the great shapes of `seaForms.ts` over it.
+ */
+export const bedLift = (shares: ShoreShares, at: BedPoint, lip: number, formed: boolean): number => {
     const { from, full, beforeLip } = shaped;
     const held = smoothstep(from, full, at.out) * (1 - smoothstep(lip - beforeLip, lip, at.out));
     if (held <= 0) return 0;
 
     const lost = lostToTheDeep(at);
-    const shore = lost < 1 ? shares.reduce((sum, [style, share]) => sum + beds[style](at).lift * share, 0) : 0;
-    const lift = shore * (1 - lost) + (lost > 0 ? deepBed(at).lift * lost : 0);
+    const shore = lost < 1 ? shares.reduce((sum, [style, share]) => sum + floorLift(style, at, formed) * share, 0) : 0;
+    const lift = shore * (1 - lost) + (lost > 0 ? floorLift('deep', at, formed) * lost : 0);
     return Math.min(lift * held, at.deep * mostOfDepth);
 };
 
 /** What the bed off a shore is of, where it is no longer the beach: its edge wanders, a few metres under the water. */
-export const bedSoil = (style: ShoreStyle, at: BedPoint): MaterialKey | undefined => {
+export const bedSoil = (style: ShoreStyle, at: BedPoint, formed: boolean): MaterialKey | undefined => {
     if (at.out < 7 + noise(at, 8, 5) * 4) return undefined;
     // Rock runs through the last of it first, and the lava off a black shore burns on all the way down.
-    const lost = lostToTheDeep(at);
+    // Where great shapes are laid, the two run into one another in tongues and islands rather than along a line.
+    const lost = lostToTheDeep(at) + (formed ? noise(at, 9, 108) * 0.3 + noise(at, 3, 109) * 0.12 : 0);
+    const shape = formed && at.out > shaped.full ? shapedBy(lost < 0.5 ? style : 'deep', at).soil : undefined;
+    if (shape) return shape;
     if (lost < 0.5) return beds[style](at).soil();
 
     const deep = deepBed(at).soil();

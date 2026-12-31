@@ -24,12 +24,10 @@ import type { SharedUniforms } from '../sharedUniforms';
 import { namedLoop } from './namedLoop';
 
 /**
- * How light fares in the sea, per metre: `swallows` is what the water takes of the daylight coming down, red first, so
- * colour goes and then light; `veils` what it takes of the sight of a thing, which is lost in the water's own light.
+ * How light fares in the sea, per metre: `veils` is what it takes of the sight of a thing, which is lost in the water's own light.
  * The water ahead is looked through in `steps`, for the shafts of sun and the glow of lamps in it.
  */
 export const seaLight = {
-    swallows: [0.3, 0.13, 0.122],
     veils: [0.2, 0.12, 0.13],
     steps: 5,
     /** How far the eye sees in it at most, in metres: past here there is only the water's own light. */
@@ -43,6 +41,11 @@ export const seaLight = {
     /** Over how many metres either side of the lip the bed's own light is lost, and what is left past them. */
     gloom: { either: 33, left: 0.1 },
     /**
+     * It is darker the way the bed falls away than back towards the shore: the light there, over how many metres either way of
+     * the eye. So the way down always looks like the way down.
+     */
+    seaward: { either: 34, ashore: 1.18, out: 0.58 },
+    /**
      * Below `under` metres the light goes only `share` as fast. No day reaches so far down, but an eye that has been
      * long in the dark still tells the bed from the water.
      */
@@ -50,26 +53,30 @@ export const seaLight = {
 } as const;
 
 /** How much of a thing's look the water may leave when it is no longer drawn: too little to tell from the water itself. */
-const leastSeen = 0.07;
+const leastSeen = 0.08;
 
-/** How far off anything can still be made out in the water, in metres, by an eye `out` metres from the waterline. */
-export const seenWithin = (out: number): number => {
+/**
+ * How much murk hangs in water `share` as thick as usual, `out` metres from the waterline. It is nowhere clearer than out by
+ * the lip, so nowhere is more of the bed in sight, and drawn, than there.
+ */
+export const murkIn = (out: number, share: number): number => {
     const { ashore, out: clear, from, to } = seaLight.murk;
-    const murk = ashore + (clear - ashore) * step(from, to, out);
-    return -Math.log(leastSeen) / (Math.min(...seaLight.veils) * murk);
+    return Math.max(clear, (ashore + (clear - ashore) * step(from, to, out)) * share);
 };
+
+/** How far off anything can still be made out through so much `murk`, in metres. */
+export const seenWithin = (murk: number): number => -Math.log(leastSeen) / (Math.min(...seaLight.veils) * murk);
 
 /** The surge under the swell: radians a second and a metre, and how fast it is lost with depth, a metre. */
 export const surge = { rate: 0.95, perMeter: 0.13, fades: 0.09 } as const;
 
-const swallows = vec3(...seaLight.swallows);
 const veils = vec3(...seaLight.veils);
 
-/** What the sea leaves of the daylight `depth` metres down in it. */
-export const daylightLeft = (depth: Node<'float'>): Node<'vec3'> => {
+/** What the sea leaves of the daylight `depth` metres down in it, by what a metre of the water there takes (`u_seaSwallows`). */
+export const daylightLeft = (shared: SharedUniforms, depth: Node<'float'>): Node<'vec3'> => {
     const { under, share } = seaLight.deep;
     const down = clamp(depth, 0, under).add(max(depth.sub(under), 0).mul(share));
-    return exp(swallows.mul(down).negate());
+    return exp(shared.u_seaSwallows.mul(down).negate());
 };
 
 /**
@@ -97,9 +104,11 @@ export const shafts = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float
         .add(sin(bent.x.mul(1.9).add(bent.y.mul(1.3)).sub(u_time.mul(0.35))).mul(0.6))
         .mul(0.19)
         .add(0.5);
-    return pow(clamp(gathered, 0, 1), 3)
+    const light = pow(clamp(gathered, 0, 1), 3)
         .mul(2)
         .add(0.72);
+    // Under cloud the light comes from everywhere alike.
+    return max(mix(1, light, shared.u_seaSky.x), 0);
 };
 
 /** How thick with silt the water is at a point, about 1: drifts of it, metres across, that roll by with the swell. */
@@ -128,16 +137,18 @@ const towardsSun = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'floa
     // Bent at the surface, the sun stands higher seen from under it.
     const sun = normalize(shared.u_sunDirection.mul(vec3(0.75, 1, 0.75)).add(vec3(0, 0.35, 0)));
     return pow(max(dot(direction, sun), 0), 5)
-        .mul(1.6)
+        .mul(shared.u_seaSky.x.mul(1.35).add(0.25))
         .add(1);
 };
 
-/** How far the light in the water at a point is filled in by the bed's, from 1 over the shallows to little over the abyss. */
+/** How far the light in the water at a point is filled in by the bed's: about 1 over the shallows, less out to sea, and little over the abyss. */
 const bedLight = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
-    const { either, left } = seaLight.gloom;
+    const { gloom, seaward } = seaLight;
     const { u_seaOutward, u_seaTide } = shared;
-    const out = u_seaOutward.z.add(dot(point.xz.sub(cameraPosition.xz), u_seaOutward.xy));
-    return mix(1, left, smoothstep(either * -1, either, out.sub(u_seaTide.z)));
+    const ahead = dot(point.xz.sub(cameraPosition.xz), u_seaOutward.xy).toVar();
+    const falls = smoothstep(seaward.either * -1, seaward.either, ahead);
+    const lip = smoothstep(gloom.either * -1, gloom.either, u_seaOutward.z.add(ahead).sub(u_seaTide.z));
+    return mix(1, gloom.left, lip).mul(mix(seaward.ashore, seaward.out, falls));
 };
 
 /**
@@ -154,10 +165,8 @@ const waterAhead = (
     const light = vec3(0).toVar();
     const seen = min(reach, seaLight.sight).toVar();
     const left = vec3(1).toVar();
-    const { ashore, out, from, to } = seaLight.murk;
-    const murk = mix(ashore, out, smoothstep(from, to, shared.u_seaOutward.z)).toVar();
     // Rough down in the dark, where the swell's gathering no longer reaches.
-    const gathering = exp(eyeDepth.mul(-0.17)).toVar();
+    const gathering = exp(eyeDepth.mul(-0.1)).toVar();
     namedLoop('seaStep', { start: 0, end: seaLight.steps }, (i) => {
         // Each stretch is longer than the last: near the eye is most of what is seen of the water, and of a lamp in it.
         const stride = seen
@@ -177,11 +186,11 @@ const waterAhead = (
         const point = cameraPosition.add(direction.mul(along)).toVar();
         const down = max(shared.u_sea.x.sub(point.y), 0).toVar();
         const lit = shared.u_seaLight
-            .mul(daylightLeft(down))
+            .mul(daylightLeft(shared, down))
             .mul(mix(1, shafts(shared, point), gathering))
             .toVar();
         lit.mulAssign(bedLight(shared, point));
-        const stepLeft = exp(veils.mul(stride).mul(murk).mul(siltAt(shared, point)).negate()).toVar();
+        const stepLeft = exp(veils.mul(stride).mul(shared.u_seaSky.y).mul(siltAt(shared, point)).negate()).toVar();
         lit.addAssign(lampsAt(point));
         light.addAssign(left.mul(stepLeft.oneMinus()).mul(lit));
         left.mulAssign(stepLeft);
@@ -218,7 +227,7 @@ export const seaWithoutEnd = (
 
 /**
  * How the swell carries everything in the water to and fro as it goes over, in metres along `x` and `z`: in towards the
- * shore and out again, slowly, and less the deeper it is. The CPU's half, for the eye, is `rock` in `sea/Ocean.ts`.
+ * shore and out again, slowly, further the harder it blows up there, and less the deeper it is. The CPU's half, for the eye, is `rock` in `sea/Ocean.ts`.
  */
 export const surgeUnder = (shared: SharedUniforms, point: Node<'vec3'>): Node<'vec2'> => {
     const { u_seaOutward, u_sea, u_time } = shared;
@@ -226,7 +235,7 @@ export const surgeUnder = (shared: SharedUniforms, point: Node<'vec3'>): Node<'v
     const swing = sin(u_time.mul(surge.rate).add(along)).add(
         sin(u_time.mul(surge.rate * 0.61).add(along.mul(1.7))).mul(0.5),
     );
-    return u_seaOutward.xy.mul(swing.mul(exp(max(u_sea.x.sub(point.y), 0).mul(-surge.fades))));
+    return u_seaOutward.xy.mul(swing.mul(u_sea.w).mul(exp(max(u_sea.x.sub(point.y), 0).mul(-surge.fades))));
 };
 
 /** Whether the eye is under the sea. */

@@ -148,6 +148,8 @@ export type CoastPoint = {
     end: LandsEnd;
     /** The way out to the open sea, a unit vector. */
     outward: Vec2;
+    /** Whether the great shapes of the bed are laid on it (`seaForms.ts`). */
+    formed?: true;
     /** The spur of rock that cuts the shore off; none on most. */
     spur?: Spur;
 };
@@ -313,7 +315,15 @@ export const coastLand = (natural: number, coast: CoastPoint, [x, z]: Vec2): num
     const shore =
         out < 0
             ? level + crest * smoothstep(0, beach, -out)
-            : level - deep + rolling + bedLift(shores, { x, z, out, deep }, seaProfiles[profile].lip);
+            : level -
+              deep +
+              rolling +
+              bedLift(
+                  shores,
+                  { x, z, out, deep, along: alongShore([x, z], outward) },
+                  seaProfiles[profile].lip,
+                  coast.formed === true,
+              );
     const foot = cliffFoot([x, z]);
     const down =
         end !== 'beach' ? smoothstep(foot - cliff.face, foot, out) : smoothstep(bends, waterline - beach, offshore);
@@ -349,6 +359,7 @@ export const readCoast = (coast: CoastGround, origin: Vec2, [x, z]: Vec2): Coast
         profile: coast.profile,
         end: coast.end,
         outward: coast.outward,
+        ...(coast.formed ? { formed: true } : {}),
         ...(coast.spur === undefined ? {} : { spur: coast.spur }),
     };
 };

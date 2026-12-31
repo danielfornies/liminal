@@ -10,6 +10,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { blocks, headstonesNear, pierBy } from '../seaFloors';
+import { type FloorStyle, rockFallsIn, rockUnder } from '../seaForms';
 import { type ShoreStyle, shoreOfFinish } from '../shores';
 import { askew, randomTurns } from './recipes';
 
@@ -33,17 +34,8 @@ export const headingDown = (context: ChunkContext): number => {
 /** The shore a room of the sea belongs to. */
 export const shoreOfRoom = (context: ChunkContext): ShoreStyle => shoreOfFinish(context.info.record.finish);
 
-const rocks: Partial<Record<ShoreStyle, MaterialKey>> = {
-    dunes: 'sandstone',
-    ice: 'frostRockBlack',
-    wood: 'cragDark',
-    black: 'hellBasalt',
-    seawall: 'seaConcrete',
-    city: 'seaConcrete',
-};
-
 /** The rock a shore's bed breaks up into. */
-export const rockOf = (context: ChunkContext): MaterialKey => rocks[shoreOfRoom(context)] ?? 'seaRock';
+export const rockOf = (context: ChunkContext): MaterialKey => rockUnder(shoreOfRoom(context));
 
 /** A rock `radius` metres across, split and worn round again, sunk in the bed where it came to rest. */
 export const addSeaRock = (context: ChunkContext, position: Vec2, radius: number, material = rockOf(context)): void => {
@@ -66,6 +58,21 @@ export const addSeaRock = (context: ChunkContext, position: Vec2, radius: number
     if (radius > 0.35) context.addCircleCollider(position, radius * 0.85);
 };
 
+/** Lays the rocks that have come away from the great shapes of the bed in a room of it, great ones, over the floor `style`. */
+export const layRockFalls = (context: ChunkContext, style: FloorStyle = shoreOfRoom(context)): void => {
+    const { info, origin, random, size } = context;
+    if (!info.ground?.coast?.formed) return;
+
+    for (const [x, z] of rockFallsIn(style, origin, size)) {
+        const at: Vec2 = [x - origin[0], z - origin[1]];
+        const isInside = Math.min(...at) > 1 && Math.max(...at) < size - 1;
+        if (!isInside || depthAt(context, at) < 2.2 || random.chance(0.25)) continue;
+
+        const radius = random.range(0.55, 1) ** 2 * 1.9;
+        if (context.placement.claim(rectAround(at, radius * 0.9))) addSeaRock(context, at, radius, rockUnder(style));
+    }
+};
+
 /** Points of the room under at least `least` metres of water, on any of `soils`, out of `tries`. */
 const spotsOn = (context: ChunkContext, soils: readonly MaterialKey[], tries: number, least = 1): Vec2[] => {
     const { random, size } = context;
@@ -78,10 +85,17 @@ const spotsOn = (context: ChunkContext, soils: readonly MaterialKey[], tries: nu
     });
 };
 
+/** From how near the smallest things on the bed are drawn, in metres to their room: past there the murk has the rest of them. */
+export const smallThingsWithin = 14;
+
 /** Stones and cobbles strewn thick wherever the bed is of `soils`, few of them higher than a shoe. */
 const strewStones = (context: ChunkContext, soils: readonly MaterialKey[], tries: number, most = 0.3): void => {
-    for (const at of spotsOn(context, soils, tries))
-        addSeaRock(context, at, 0.07 + (most - 0.07) * context.random.next() ** 3);
+    for (const at of spotsOn(context, soils, tries)) {
+        const radius = 0.07 + (most - 0.07) * context.random.next() ** 3;
+        const lay = () => addSeaRock(context, at, radius);
+        if (radius < 0.17) context.mesh.within(smallThingsWithin, lay);
+        else lay();
+    }
 };
 
 /** Lays something `radius` metres round at each of the first `count` spots that are free. */

@@ -1808,6 +1808,7 @@ export class App {
             {
                 levelAt: ([x, z]) => this.layout.seaLevelNear(chunkAt(x, z, worldConfig.chunkSize)),
                 seaAt: (point, level) => this.layout.seaAt(point, level),
+                shoresAt: (point) => this.layout.shoresAt(point),
                 profile: this.layout.seaProfile,
                 outToSea: this.layout.outToSea,
                 waveAt: ([x, z]) => {

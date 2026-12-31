@@ -1,6 +1,7 @@
 import { type Camera, DirectionalLight, type Object3D, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { casterLayer, mirrorLayer, reflectiveLayer } from '../construction/buildChunk';
+import { gloomUnder, seaSkyConfig } from '../design/seaWaters';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -12,7 +13,7 @@ import type { DayClock, HoursKept } from './DayClock';
 import { SkyDome } from './SkyDome';
 import type { SeaAir } from './sea/Ocean';
 import { sunShadowFilter } from './sunShadows';
-import { weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
+import { lightningShade, weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
 
 /**
  * The sun's shadow box: `halfExtent` metres either side of the player across the sun, and `reach` metres
@@ -186,13 +187,33 @@ export class AtmosphereRig {
         return this.snowNear;
     }
 
-    /** What the sea takes of the air: the colour of its water, where it is in view, and the daylight on it. */
-    get seaAir(): Pick<SeaAir, 'color' | 'daylight'> {
+    /**
+     * What the sea takes of the air: the colour of its water, where it is in view, the daylight on it, and what of that the
+     * weather lets down into it.
+     */
+    get seaAir(): Omit<SeaAir, 'wind'> {
         const near = this.adapted[channels.sea];
         const [sky, sun, water] = [channels.sky, channels.sun, channels.seaColor].map((channel) =>
             this.colorAt(channel),
         );
+        const { u_openFill, u_openSun, u_weatherAir, u_weatherFlash, u_polarAurora } = this.shared;
+        const total = (light: readonly number[]) => light.reduce((sum, value) => sum + value, 0);
+        const fill = u_openFill.value.toArray().map((value, index) => sky[index] * value);
+        const beam = u_openSun.value.toArray().map((value, index) => sun[index] * value * scatteredSun);
+        const all = total(fill) + total(beam);
+        // What a fair day at this hour would let down, against what this one does.
+        const { x: dimmed, y: shaded } = u_weatherAir.value;
+        const fair = total(fill) / Math.max(dimmed, 0.05) + total(beam) / Math.max(shaded, 0.05);
+        const gloom = gloomUnder(all / Math.max(fair, 1e-4));
+        const flash = u_weatherFlash.value.w * u_weatherFlash.value.z * seaSkyConfig.flash;
         return {
+            beneath: {
+                daylight: fill.map(
+                    (value, index) => (value + beam[index]) * gloom + seaSkyConfig.aurora[index] * u_polarAurora.value,
+                ) as Vec3,
+                flash: lightningShade.map((value) => value * flash) as Vec3,
+                sunlit: total(beam) / Math.max(all, 1e-4),
+            },
             color: near > 0.08 ? [water[0] / near, water[1] / near, water[2] / near] : undefined,
             daylight: [0, 1, 2].map(
                 (index) =>

@@ -2,7 +2,8 @@ import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3
 import { abyssUnwatched } from '../../design/abyss';
 import { bedDepth, seaProfiles } from '../../design/coastLand';
 import { waveEbb, waveOmen } from '../../design/greatWave';
-import { seenWithin, surge } from '../../materials/nodes/sea';
+import { beamsUnder, type SeaWater, stirredBy, waterBetween, waterOff } from '../../design/seaWaters';
+import { murkIn, seenWithin, surge } from '../../materials/nodes/sea';
 import { createOceanMaterial } from '../../materials/oceanMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor, smoothstep } from '../../shared/math';
@@ -11,6 +12,7 @@ import type { HeldWater } from '../../world/LockPassage';
 import { AbyssGlow } from './AbyssGlow';
 import { DeepShapes } from './DeepShapes';
 import { Deluge } from './Deluge';
+import { Jellies } from './Jellies';
 import { Lures } from './Lures';
 import { MarineSnow } from './MarineSnow';
 import { SeaChart, type SeaWorld } from './SeaChart';
@@ -26,8 +28,14 @@ const meshConfig = { nearest: 0.4, farthest: 6000, growth: 1.062, around: 168 } 
 /** How the sea comes into view, in seconds, once a bay of it is charted. */
 const comesInSeconds = 2.5;
 
-/** How much of its own colour the light in the water keeps: the silt that scatters it is grey. */
+/** How much of its own colour the light in the water keeps to an eye over it: the silt that scatters it is grey. */
 const siltGrey = 0.6;
+
+/** How fast, a second, the water changes about someone who walks from one shore's into the next. */
+const waterTurns = 0.5;
+
+/** How fast, a second, an eye gone under finds the light the weather lets down there. */
+const goesUnder = 3;
 
 /** The least light there is in the water, however dark the place ashore: enough to make out the bed one walks on. */
 const dimmest = 0.04;
@@ -56,6 +64,11 @@ export type SeaAir = {
     color?: Vec3;
     /** The daylight that falls on it, linear. */
     daylight: Vec3;
+    /**
+     * What the weather lets down into it: the `daylight`, a `flash` of lightning over it, both linear, and how much of that
+     * daylight is the sun's own, or the moon's, from 0 to 1.
+     */
+    beneath: { daylight: Vec3; flash: Vec3; sunlit: number };
     /** How hard the wind blows, 1 as usual. */
     wind: number;
 };
@@ -111,6 +124,7 @@ export class Ocean {
     /** How far off the surf breaks from where the eye is, in metres; none where no sea is near. */
     surfOff?: number;
     private readonly snow: MarineSnow;
+    private readonly jellies: Jellies;
     private readonly spray: SurfSpray;
     private readonly lures: Lures;
     private readonly glow: AbyssGlow;
@@ -125,7 +139,16 @@ export class Ocean {
     /** The lock the player is in, if any, whose water parts from the sea once its door is shut. */
     lock?: HeldWater;
     private readonly eye = new Vector3();
+    /** What the water is like where the eye is: its shore's own, or the deep's. */
+    private water?: SeaWater;
+    /** How far the eye has gone over to the light under the water, from 0 to 1. */
+    private submerged = 0;
+    /** How much murk hangs in the water where the eye is (`murkIn`). */
+    private murk = 1;
     private readonly light = new Vector3();
+    private readonly lightBeneath = new Vector3();
+    private readonly flash = new Vector3();
+    private readonly wanted = new Vector3();
     private readonly lit = new Vector3();
 
     /**
@@ -145,11 +168,12 @@ export class Ocean {
         this.tide = new Tide(shared);
         shared.u_seaTide.value.z = this.lip;
         this.snow = new MarineSnow(shared, layer);
+        this.jellies = new Jellies(shared, layer);
         this.spray = new SurfSpray(shared, layer, particles);
         this.lures = new Lures(shared, layer);
         this.glow = new AbyssGlow(shared, layer);
         this.shapes = new DeepShapes(scene, shared, layer, this.glow);
-        scene.add(this.snow.mesh, this.spray.mesh, this.lures.mesh, this.glow.mesh);
+        scene.add(this.snow.mesh, this.jellies.mesh, this.spray.mesh, this.lures.mesh, this.glow.mesh);
         this.mesh = new Mesh(discGeometry(), createOceanMaterial(shared));
         this.mesh.frustumCulled = false;
         this.mesh.visible = false;
@@ -164,6 +188,7 @@ export class Ocean {
         return [
             this.mesh,
             this.snow.mesh,
+            this.jellies.mesh,
             this.spray.mesh,
             this.lures.mesh,
             this.glow.mesh,
@@ -221,7 +246,7 @@ export class Ocean {
         if (this.lock?.shut === 1) return lockSight;
 
         const isUnder = this.isOverhead && this.shared.u_sea.value.x - this.eye.y > wellUnder;
-        return isUnder ? seenWithin(this.shared.u_seaOutward.value.z) : Number.POSITIVE_INFINITY;
+        return isUnder ? seenWithin(this.murk) : Number.POSITIVE_INFINITY;
     }
 
     /** Metres the water the player is in lies under the sea's level at rest: the tide's, or as a lock has drained. */
@@ -245,7 +270,7 @@ export class Ocean {
         const along = (camera.position.x * x + camera.position.z * y) * surge.perMeter;
         const swing =
             Math.sin(seconds * surge.rate + along) + Math.sin(seconds * surge.rate * 0.61 + along * 1.7) * 0.5;
-        const pull = swing * Math.exp(-deep * surge.fades);
+        const pull = swing * u_sea.value.w * Math.exp(-deep * surge.fades);
         camera.position.x += x * pull * rocking.carries;
         camera.position.z += y * pull * rocking.carries;
         camera.rotation.z += pull * rocking.leans * (x * Math.cos(camera.rotation.y) - y * Math.sin(camera.rotation.y));
@@ -282,6 +307,7 @@ export class Ocean {
             this.glow.hide();
             this.spray.hide();
             this.snow.mesh.visible = false;
+            this.jellies.hide();
             return;
         }
 
@@ -310,12 +336,17 @@ export class Ocean {
             outward.y += (here.outward[1] - outward.y) * turn;
             outward.z = here.out + this.tide.out;
         }
+        this.settleWater(deltaSeconds, [x, z], level, air, whole);
         if (here) this.surfOff = sea.z > 0 ? 0 : Math.hypot(Math.min(0, here.out + this.tide.out), y - level);
         this.spray.update(this.surfOff, sea.z > 0);
         if (here && sea.z > 0) {
             this.under = here.out;
             this.lures.update(deltaSeconds, this.eye, here, this.lip);
-        } else this.lures.hide();
+            this.jellies.update(deltaSeconds, this.eye, this.water?.jellies ?? 0);
+        } else {
+            this.lures.hide();
+            this.jellies.hide();
+        }
         this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point), this.abyss.state !== 'away');
         this.lookDown(deltaSeconds, camera, here?.outward);
         this.tsunami.update(deltaSeconds, camera, level, this.world.waveAt([x, z]));
@@ -337,6 +368,7 @@ export class Ocean {
         this.mesh.visible = false;
         this.spray.hide();
         this.snow.mesh.visible = false;
+        this.jellies.hide();
         this.shapes.hide();
         this.tsunami.hide();
         this.lures.hide();
@@ -358,19 +390,53 @@ export class Ocean {
         glow.update(deltaSeconds, eye, outward, falling, shapes.great.coming);
     }
 
-    /** Lights the water by the day over it, as far as no door is shut on it. */
-    private shedLight(deltaSeconds: number, { color, daylight }: SeaAir, whole: boolean): void {
+    /** Has the water about the eye be what it is off this shore, so far out, under the weather there. */
+    private settleWater(deltaSeconds: number, point: Vec2, level: number, { beneath }: SeaAir, whole: boolean): void {
+        const { u_sea, u_seaSky, u_seaMotes, u_seaMotesFall, u_seaOutward, u_weather } = this.shared;
+        const out = u_seaOutward.value.z;
+        const here = waterOff(this.world.shoresAt(point), out);
+        this.water = this.water && !whole ? waterBetween(this.water, here, dampFactor(waterTurns, deltaSeconds)) : here;
+        const { murk, shafts, swallows, motes } = this.water;
+        this.murk = murkIn(out, murk * stirredBy(u_sea.value.w, level - this.eye.y));
+        u_seaSky.value.set(shafts * beamsUnder(beneath.sunlit), this.murk, u_weather.value.z);
+        this.shared.u_seaSwallows.value.set(...swallows);
+        u_seaMotes.value.set(...motes.color, motes.shine);
+        const { x: fallen } = u_seaMotesFall.value;
+        u_seaMotesFall.value.set(fallen + motes.sinks * deltaSeconds, motes.size, motes.share);
+    }
+
+    /** The light water of `color` scatters under `daylight`, into `into`: `own` is how much of the colour is left in it. */
+    private scatter(color: Vec3, daylight: Vec3, own: number, into: Vector3): Vector3 {
+        const lit = new Vector3(...color).multiply(new Vector3(...daylight));
+        const grey = (lit.x + lit.y + lit.z) / 3;
+        return into.setScalar(grey).lerp(lit, own);
+    }
+
+    /** Lights the water by the day over it, as far as no door is shut on it, and to an eye under it by what the weather lets down. */
+    private shedLight(deltaSeconds: number, { color, daylight, beneath }: SeaAir, whole: boolean): void {
+        const { u_sea, u_seaLight, u_seaOutward } = this.shared;
         if (color) {
-            const lit = new Vector3(...color).multiply(new Vector3(...daylight));
-            const grey = (lit.x + lit.y + lit.z) / 3;
-            this.light
-                .setScalar(grey)
-                .lerp(lit, siltGrey)
-                .multiplyScalar(Math.hypot(grey, dimmest) / Math.max(grey, 1e-4));
+            const { own = siltGrey, tint = [1, 1, 1] } = this.water ?? {};
+            const steeped = color.map((value, index) => value * tint[index]) as Vec3;
+            const { light, lightBeneath } = this;
+            for (const each of [
+                this.scatter(color, daylight, siltGrey, light),
+                this.scatter(steeped, beneath.daylight, own, lightBeneath),
+            ]) {
+                const grey = (each.x + each.y + each.z) / 3;
+                each.multiplyScalar(Math.hypot(grey, dimmest) / Math.max(grey, 1e-4));
+            }
+            this.scatter(steeped, beneath.flash, own, this.flash);
         }
-        const { u_seaLight, u_seaOutward } = this.shared;
-        this.lit.lerp(this.light, whole ? 1 : dampFactor(1.5, deltaSeconds));
-        u_seaLight.value.copy(this.lit).multiplyScalar(1 - u_seaOutward.value.w);
+        this.submerged += (u_sea.value.z - this.submerged) * (whole ? 1 : dampFactor(goesUnder, deltaSeconds));
+        const { submerged } = this;
+        this.wanted.copy(this.light).lerp(this.lightBeneath, submerged);
+        this.lit.lerp(this.wanted, whole ? 1 : dampFactor(1.5, deltaSeconds));
+        // Lightning is there and gone, faster than anything eased would show.
+        u_seaLight.value
+            .copy(this.lit)
+            .addScaledVector(this.flash, submerged)
+            .multiplyScalar(1 - u_seaOutward.value.w);
     }
 
     /** The sea at a point as the tide has it; undefined off the chart. */

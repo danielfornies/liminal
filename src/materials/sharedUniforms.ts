@@ -125,6 +125,19 @@ const seaUniforms = () => ({
     /** The light its water scatters just under the surface, in the water's own colour. */
     u_seaLight: sharedVector3(new Vector3()),
     /**
+     * How the sky over it is met in the water where the eye is (`design/seaWaters.ts`): how plainly the sun stands in it in
+     * beams, about 1 at noon and 0 under cloud; how much murk hangs there; and how hard it rains on it, from 0 to 1.
+     */
+    u_seaSky: sharedVector3(new Vector3(1, 1, 0)),
+    /** What a metre of the water where the eye is takes of each colour of the light coming down in it. */
+    u_seaSwallows: sharedVector3(new Vector3(0.3, 0.13, 0.122)),
+    /**
+     * The specks in the water (see `MarineSnow`): their colour against its light, and how far they shine by themselves; then
+     * how many metres they have sunk since the world began, how large they are, and how many of them there are, from 0 to 1.
+     */
+    u_seaMotes: sharedVector4(new Vector4(1, 1, 1, 0)),
+    u_seaMotesFall: sharedVector3(new Vector3(0, 1, 1)),
+    /**
      * How deep the sea is round the player, in metres, below 0 on dry land and wherever it has no business to be; how
      * far out from the waterline it is; and which way is out, along `x` and `z`. See `SeaChart`.
      */

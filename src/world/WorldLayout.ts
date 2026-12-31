@@ -110,6 +110,7 @@ import {
     latestJourney,
     laysCirculation,
     laysMetro,
+    laysSeaForms,
     laysSkySwells,
     nextStretch,
     placeOf,
@@ -2777,6 +2778,11 @@ export class WorldLayout {
         return seaProfileOf(this.journeyEdition);
     }
 
+    /** The great shapes on the bed of the sea (`seaForms.ts`), in worlds planned since there were any. */
+    private get formedBed(): { formed?: true } {
+        return laysSeaForms(this.journeyEdition) ? { formed: true } : {};
+    }
+
     /**
      * Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. No sea lies beside the
      * ways over the clouds, but where it was built already: nothing leads down to it, and it would hang there cut off.
@@ -2950,6 +2956,7 @@ export class WorldLayout {
                 profile: this.seaProfile,
                 end: this.landsEndBy(chunk),
                 outward: this.outToSea,
+                ...this.formedBed,
                 ...this.spurAcross(chunk),
             },
             point,
@@ -2981,7 +2988,7 @@ export class WorldLayout {
     }
 
     /** The shores that have a share in the bed of the sea at a world point. */
-    private shoresAt([x, z]: Vec2): ShoreShares {
+    shoresAt([x, z]: Vec2): ShoreShares {
         const [u, v] = [x / worldConfig.chunkSize, z / worldConfig.chunkSize];
         const chunk = { x: Math.floor(u), z: Math.floor(v) };
         const corners = [0, 1].flatMap((dz) => [0, 1].map((dx) => this.shoreBy({ x: chunk.x + dx, z: chunk.z + dz })));
@@ -3051,6 +3058,7 @@ export class WorldLayout {
                 profile: this.seaProfile,
                 end: this.landsEndBy(coordinates),
                 outward: this.outToSea,
+                ...this.formedBed,
                 ...this.spurAcross(coordinates),
                 level: this.seaLevelBy({ x, z }),
                 offshore: grid(coastSpan).map(([i, j]) =>

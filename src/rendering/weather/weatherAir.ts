@@ -68,7 +68,8 @@ const squallConfig = { between: 0.35, fullFrom: 0.6 } as const;
 const meltsFrom = [0.03, 0.075] as const;
 
 /** The colour of a flash of lightning. */
-export const lightningColor = vec3(0.75, 0.82, 1.0);
+export const lightningShade = [0.75, 0.82, 1] as const;
+export const lightningColor = vec3(...lightningShade);
 
 /** TSL: the fog's noise at a world point, the air having `drifted` so far, at so many `meters` to a texel of it. */
 const fogNoiseAt = (

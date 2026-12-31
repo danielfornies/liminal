@@ -605,9 +605,20 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   glow of a lamp near it as closely as one that looks at the bed.
 - **Lights down in the abyss** (`Lures.ts`) come up out of the dark by whoever stands at the lip, drift and go out.
 - **It is no aquarium.** Silt hangs in the water, thick by the shore and clearer further out (`murk` in `seaLight`), and
-  rolls by in drifts. The water's light is greyed by it (`siltGrey`). Keep the bed mostly empty and the far shapes few.
+  rolls by in drifts. The water's light is greyed by it (`own` in
+  `design/seaWaters.ts`). Keep the bed mostly empty and the far shapes few.
 - **What the water hides is not drawn.** Chunks past `seenWithin` are left out while the eye is well under, and no room is
-  captured for its sheen. That pays for the bed, so keep `murk` and `leastSeen` in step with it.
+  captured for its sheen. That pays for the bed. `murkIn` says how much murk there is where the eye is, for the shader
+  (`u_seaSky.y`) and for `seenWithin` alike, and is never less than out by the lip, so clear water costs no more than that.
+  Past 16 m half the blades of the kelp are left out as well, which is most of what the bed weighs.
+- **The water changes with its shore and its weather on the CPU alone** (`settleWater` and `shedLight` in `sea/Ocean.ts`, from
+  `design/seaWaters.ts`): all of it is uniforms, so no shader does more for it. `u_seaLight` is the light of the day to an eye over the
+  sea, as the great wave and the ship are tuned to, and what the weather lets down to an eye under it. Lightning is added to
+  that without easing.
+- **It is darker out to sea than back towards the shore** (`seaward` in `seaLight`), so the way down can be told by looking round.
+- **Rain rings the surface from under it** (`ringsUnder` in `materials/oceanMaterial.ts`), worked out for the few metres where they show.
+- **Jellyfish** (`Jellies.ts`) are one draw of light alone, in a box about the eye that comes round on itself as the specks do. Those that
+  do not show are folded away to nothing, and so are the specks.
 - **The surge** under the swell carries the weed, the specks in the water and the eye to and fro together (`surge` in
   `materials/nodes/sea.ts`, `rocking` in `sea/Ocean.ts`).
 - **Surfaces are at the limit of 16 textures.** Never have one read the chart or the foam.

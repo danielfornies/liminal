@@ -1146,6 +1146,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     place it lets out into. See `design/AGENTS.md` § The sea.
   - Something black has come up through the drain of every lock and taken hold of it (`addGrowth` in `props/lockProps.ts`).
     **Inside, it grows alike at both ends**, since the one becomes the other in the dark; outside, each has its own.
+  - Rarest of all, a lake lies at the bottom of the sea (`seaBrine`), black and still, with a shore of shells and a rowing boat afloat
+    on it, its lantern lit.
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
   - **What one shore alone has** (`seaRooms.ts`, built from `props/shoreProps.ts`) names it in `shores`. Each stands in water
@@ -1170,8 +1172,18 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       on under it: rows of chairs, a queue of cars under street lamps, mourners of stone, an avenue of obelisks. Nearly half
       the stretches have no tale. A new one is an entry in its shore's list in `tales`.
     - `layGreatThing` (`seaThings.ts`) lays the great things of the bed one kind to a stretch: ships here, heads there.
+    - `seaRelics.ts` lays what the shore itself lost to the sea, as far down as the day comes, one kind to a stretch as well: a
+      fair's horses making for the deep, a telephone box with its light on, a motel's sign still lit, a drowned stand of trees,
+      jars, mines on their chains. A stretch has either these or the great things (`isLostStretch`). A new one is an entry in its
+      shore's list in `relics`.
+    - Whatever stands at the heart of a wheel drawn on the bed (`layWheelHearts`) is one thing, upright, facing the shore.
     - `strewSeaThings` scatters only what the sea itself moves or what grows: rocks, wrack, driftwood, ice.
     - A room of `seaRooms.ts` has nothing in it but its own, and no oddity comes to the sea (`keptEmpty` in `oddities.ts`).
+  - **What lives there gathers** (`seaLife.ts`, its shapes in `props/reefProps.ts`): sea grass and urchins where there is light, fans of
+    coral and sponge on rock below, sea pens in the mud down to 46 m. Each shore has its own (`lives`), in rich stretches with bare
+    bed between. The smallest of it, and the smallest stones, are drawn only from near (`smallThingsWithin`).
+  - One room in eleven has a shoal hanging in it that has stopped (`hangStoppedShoal`), every fish turned to the deep. What swims
+    is never in the rooms, and never stops.
   - Wrecks are the ribs of wooden ships (`addShipRibs`) or the bow of an iron one, plates gone from her sides
     (`addIronWreck`). Statues are cut in drowned stone or cast in bronze the sea has had for a century.
 

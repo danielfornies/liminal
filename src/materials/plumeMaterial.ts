@@ -149,7 +149,7 @@ export const createSmokeMaterial = (
         return mix(haze.rgb, smogBefore(shared, litBy(sky.rgb), positionWorld), exp(optical.mul(optical).negate()));
     };
     const drowned = () => {
-        const day = shared.u_seaLight.mul(daylightLeft(shared.u_sea.x.sub(positionWorld.y)));
+        const day = shared.u_seaLight.mul(daylightLeft(shared, shared.u_sea.x.sub(positionWorld.y)));
         return throughSea(shared, litBy(day), positionWorld, lampsInSea(shared));
     };
     material.colorNode = vec4(bySea ? underSeaOr(shared, drowned, dry) : dry(), alpha);
