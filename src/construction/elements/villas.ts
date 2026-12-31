@@ -101,15 +101,17 @@ const lateWindow = {
     pane: { material: 'litWindow', animation: { kind: 'dusk', after: 0.7 } },
 } as const satisfies { share: number; pane: SlotInput };
 
-/** A window on the face a frame's +z looks out of, `z` out: glass and its frame, and a roller blind let down over part of it, with `shutters` beside it on some houses. */
+/** A window on the face a frame's +z looks out of, `z` out: glass and its frame, and a roller blind let down over part of it, or all where it `isShut`, with `shutters` beside it on some houses. */
 export const drawWindow = (
     { mesh, random }: ChunkContext,
     z: number,
     [x0, x1]: Vec2,
     [sill, head]: Vec2,
     shutters?: MaterialKey,
+    isShut = false,
 ): void => {
-    const blind = head - (head - sill) * random.pick([0.25, 0.6, 1, 1]);
+    const drop = random.pick([0.25, 0.6, 1, 1]);
+    const blind = isShut ? sill : head - (head - sill) * drop;
     const pane = random.chance(lateWindow.share) ? lateWindow.pane : 'darkWindow';
     mesh.box(pane, [x0, sill, z - 0.02], [x1, head, z + 0.01], ['n']);
     for (const x of [x0, (x0 + x1) / 2 - 0.025, x1 - 0.05])

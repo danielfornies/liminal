@@ -116,6 +116,8 @@ export type WorldSave = {
     wave?: number;
     /** Set once it has come in and gone over (`design/waveFall.ts`): there is only the sea after that. */
     waveOver?: true;
+    /** Set as it comes down on the last shore: that beach is strewn with what it had with it. */
+    struck?: true;
     /** Where on the bed of the sea it left them, facing `yaw`, until they have climbed ashore: whatever takes them down there brings them back to it. */
     washedUp?: { position: Vec3; yaw: number };
     /** Set where it took them, rather than going over them out of its reach: it stands deeper in the rooms past the shore (`design/washedUp.ts`). */
@@ -656,6 +658,7 @@ const readSave = (value: unknown): WorldSave => {
         curated: Number.isInteger(value.curated) ? Number(value.curated) : undefined,
         wave: finiteOrUndefined(value.wave),
         ...(value.waveOver === true ? { waveOver: true as const } : {}),
+        ...(value.struck === true ? { struck: true as const } : {}),
         ...(parsePlayer(value.washedUp) ? { washedUp: parsePlayer(value.washedUp) } : {}),
         ...(value.waveTook === true ? { waveTook: true as const } : {}),
         ...(isWayOut(value.lampsHome) ? { lampsHome: value.lampsHome } : {}),

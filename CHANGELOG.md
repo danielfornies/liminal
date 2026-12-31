@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, what it had with it
+
+This applies to every dream that has not met its wave yet. If it has already been for you, your beach is as you left it.
+
+- The beach is not tidy afterwards. The wave had been through a number of houses on its way to you, and it put them down when it had finished.
+- Somebody has been along since and stood some of the doors up in a row. They are shut. In other places it is chairs, and they face the sea. We asked. Nobody was asked to do that.
+- If you set off this evening down a certain street, with the blinds down and nobody in it, you may find you know the bottom of the sea. The lamp is on. The bins have been put out. One of the blinds has stuck.
+- If you walk down to the water to meet the wave, it is not used to that. It puts you down very gently, next to a light.
+- If you sit down and let it come, it carries you half of the way back. It says you looked tired.
+- If you have slept in every bed you were offered, you will wake up in yours. That is somebody knocking. We would not worry about where.
+- If you have been going down the ways that go nowhere, there is a door for you. It also goes somewhere else.
+- Whatever you looked at for longest is down there with you. It was looking for you as well.
+
 ## 31 December 2026, lamp oil
 
 This applies to the old town and the back alleys, in all your dreams.

@@ -19,6 +19,7 @@ const under = (how: Partial<UnderTheWave> = {}): UnderTheWave => ({
     isDue: true,
     isExposed: true,
     isFaced: true,
+    isSeated: false,
     inland: 0,
     ...how,
 });

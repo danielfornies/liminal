@@ -308,6 +308,19 @@ export class ChunkStreamer {
         }
     }
 
+    /** Takes down every loaded chunk that `isGone` says has changed, to be built again as it is wanted. */
+    takeDown(isGone: (coordinates: ChunkCoordinates) => boolean): void {
+        for (const { coordinates } of [...this.loaded.values()]) {
+            if (!isGone(coordinates)) continue;
+
+            const key = chunkKey(coordinates);
+            this.held.delete(key);
+            this.drawing.delete(key);
+            this.dropWarming(key);
+            this.unload(key);
+        }
+    }
+
     /** Steps every animated light surface to `seconds`, in step with the point lights of its fixture. */
     animate(seconds: number): void {
         for (const chunk of this.loaded.values()) {
