@@ -172,6 +172,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     'a-new-day-undertow': {
         zones: [
+            'oldTown',
             'sea',
             'nightPools',
             'street',
@@ -188,6 +189,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     'a-new-day-falling': {
         zones: [
+            'oldTown',
             'catacombs',
             'sewer',
             'metro',
@@ -353,12 +355,27 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'hopeful', 'dreamy'],
     },
     'cathedral-ii': {
-        zones: ['sea', 'palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery', 'winter', 'courtyard'],
+        zones: [
+            'oldTown',
+            'sea',
+            'palace',
+            'amberHalls',
+            'canyon',
+            'poolrooms',
+            'cathedral',
+            'cemetery',
+            'winter',
+            'courtyard',
+        ],
         moods: ['dreamy', 'melancholy', 'solitary'],
     },
-    'cave-of-poetry': { zones: ['sauna', 'service', 'spa', 'cave', 'gallery'], moods: ['serene', 'curious'] },
+    'cave-of-poetry': {
+        zones: ['oldTown', 'sauna', 'service', 'spa', 'cave', 'gallery'],
+        moods: ['serene', 'curious'],
+    },
     'elsewhere-part-i': {
         zones: [
+            'oldTown',
             'poolrooms',
             'furnitureStore',
             'office',
@@ -425,7 +442,17 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'dreamy', 'curious'],
     },
     'staring-at-the-world-thinning': {
-        zones: ['sea', 'poolrooms', 'winter', 'winterGarden', 'cathedral', 'gallery', 'hotel', 'japaneseGarden'],
+        zones: [
+            'oldTown',
+            'sea',
+            'poolrooms',
+            'winter',
+            'winterGarden',
+            'cathedral',
+            'gallery',
+            'hotel',
+            'japaneseGarden',
+        ],
         moods: ['serene', 'solitary', 'dreamy'],
     },
     'the-breeze-above-the-horizon': {
@@ -444,6 +471,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     'the-end-of-summer': {
         zones: [
+            'oldTown',
             'sea',
             'field',
             'downs',
@@ -462,6 +490,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     'the-void': {
         zones: [
+            'oldTown',
             'sea',
             'brutalist',
             'nightPools',
@@ -480,7 +509,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls', 'nightFair', 'mainframe'],
         moods: ['curious', 'eerie', 'dreamy'],
     },
-    us: { zones: ['hotel', 'palace', 'poolrooms', 'winterGarden'], moods: ['melancholy', 'lonely'] },
+    us: { zones: ['oldTown', 'hotel', 'palace', 'poolrooms', 'winterGarden'], moods: ['melancholy', 'lonely'] },
 };
 
 /**

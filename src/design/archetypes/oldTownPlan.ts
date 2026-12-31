@@ -30,8 +30,8 @@ export const laneConfig = {
     /** The deepest a wide way in reaches before the houses close round it. */
     forecourt: 1.1,
     /** How many towns are tried, and how many ways to the yard from each mouth in each of them. */
-    tries: 50,
-    routes: 16,
+    tries: 120,
+    routes: 20,
 } as const;
 
 /** A piece of a lane: a flat stretch of it, or a run of steps from `from` to `to` going the way `ahead` points. */
@@ -202,6 +202,10 @@ const keepsOff = (lane: readonly LanePiece[], others: readonly LanePiece[], yard
     );
 };
 
+/** Whether a piece of a lane is flat and on a `level`, as whatever runs into the yard must be. */
+const liesAt = (piece: LanePiece, level: number): boolean =>
+    piece.kind === 'flat' && Math.abs(piece.level - level) < 0.01;
+
 /** Whether a lane never comes so near to where it has been that no house would stand between. */
 const keepsOffItself = (route: readonly Vec2[], width: number): boolean => {
     const runs = route.slice(1).map((end, index) => expandRect(rectBetween(route[index], end), width / 2));
@@ -259,6 +263,8 @@ export const planLanes = (
                 const way = shortened(routeOf(random, size, mouth, middle), yard);
                 const lane = keepsOffItself(way, width) ? layLane(way, width, mouth.level, level) : undefined;
                 if (!lane) continue;
+
+                if (lane.some((piece) => rectsOverlap(piece.rect, yard) && !liesAt(piece, level))) continue;
 
                 const whole = [...forecourtOf(size, mouth, width / 2), ...lane];
                 if (!keepsOff(whole, lanes, yard)) continue;

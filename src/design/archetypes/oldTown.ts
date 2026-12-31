@@ -3,7 +3,13 @@ import type { FixtureState } from '../../construction/elements/lighting';
 import { stepCount } from '../../construction/elements/stairs';
 import { addClayPot } from '../../construction/props/conventProps';
 import { addWell } from '../../construction/props/farmProps';
-import { raiseTownHouse, type TownFront, type TownHouse, type TownManner } from '../../construction/props/oldTownHouse';
+import {
+    pushedOut,
+    raiseTownHouse,
+    type TownFront,
+    type TownHouse,
+    type TownManner,
+} from '../../construction/props/oldTownHouse';
 import { addWashingLine } from '../../construction/props/streetProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp, lerp } from '../../shared/math';
@@ -71,6 +77,8 @@ const mannerOf = ({ info }: ChunkContext): TownManner => {
 const tucked = 0.34;
 /** How far it runs in under a stair, so that no crack is left between them. */
 const lapped = 0.02;
+/** How far each floor is stood on past its own edge. */
+const overlap = 0.08;
 
 /** The ground a flat piece of a lane is laid on: out under the houses, but only just as far as whatever goes on from it. */
 const spread = ({ rect }: LanePiece, lanes: readonly LanePiece[], level: number, size: number): Rect => {
@@ -86,12 +94,15 @@ const spread = ({ rect }: LanePiece, lanes: readonly LanePiece[], level: number,
     };
 };
 
+/** A block of the hill with a floor on it, as high as `level`. */
+type Block = { outline: readonly Vec2[]; level: number; top: MaterialKey };
+
 /** The steps of a run, each between two lines across the lane, so that they bend with it and no two are cut alike. */
-const laySteps = (
-    context: ChunkContext,
+const stepsOf = (
     { start, end, from, to, rect }: Extract<LanePiece, { kind: 'steps' }>,
-    { bend, stone }: { bend: (at: Vec2) => Vec2; stone: MaterialKey },
-): void => {
+    bend: (at: Vec2) => Vec2,
+    top: MaterialKey,
+): Block[] => {
     const steps = stepCount(to - from);
     const isUpright = Math.abs(start[0] - end[0]) < 0.01;
     const half = (isUpright ? rect.x1 - rect.x0 : rect.z1 - rect.z0) / 2 + tucked;
@@ -99,25 +110,22 @@ const laySteps = (
         const [x, z] = [lerp(start[0], end[0], share), lerp(start[1], end[1], share)];
         return isUpright ? [bend([x - half, z]), bend([x + half, z])] : [bend([x, z - half]), bend([x, z + half])];
     };
-    for (let step = 0; step < steps; step++) {
+    return Array.from({ length: steps }, (_, step): Block => {
         const [[a, b], [c, d]] = [lineAt(step / steps), lineAt((step + 1) / steps)];
-        layBlock(context, [a, b, d, c], from + ((to - from) * (step + 1)) / steps, { top: stone, stone });
-    }
+        return { outline: [a, b, d, c], level: from + ((to - from) * (step + 1)) / steps, top };
+    });
 };
 
-/** A block of the hill with a floor on it, `top` over `stone`. */
-const layBlock = (
-    context: ChunkContext,
-    outline: readonly Vec2[],
-    level: number,
-    { top, stone }: { top: MaterialKey; stone: MaterialKey },
-): void => {
-    if (level < 0.02) return;
-
-    context.mesh.prism(top, outline, [0, level], { hidden: ['bottom'], sides: stone });
-    context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, level, z]));
-    context.addPolygonCollider(outline, { bottom: 0, top: level - 0.02 });
-};
+/** The outline of a rect with a corner at least every so many metres along it, for the bend to work on. */
+const finely = (rect: Rect, every = 0.7): Vec2[] =>
+    rectCorners(rect).flatMap((from, index, corners) => {
+        const to = corners[(index + 1) % corners.length];
+        const pieces = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / every));
+        return Array.from(
+            { length: pieces },
+            (_, piece): Vec2 => [lerp(from[0], to[0], piece / pieces), lerp(from[1], to[1], piece / pieces)],
+        );
+    });
 
 /** Lays the lanes: cobbles on the flat and worn steps between, every one solid down to the foot of the hill. */
 const layLanes = (
@@ -125,14 +133,32 @@ const layLanes = (
     lanes: readonly LanePiece[],
     { bend, stone }: { bend: (at: Vec2) => Vec2; stone: MaterialKey },
 ): void => {
-    for (const piece of lanes) {
-        context.keptClear.push(piece.rect);
-        if (piece.kind === 'steps') {
-            laySteps(context, piece, { bend, stone });
-            continue;
-        }
-        const outline = rectCorners(spread(piece, lanes, piece.level, context.size)).map(bend);
-        layBlock(context, outline, piece.level, { top: context.info.zone.materials.floor, stone });
+    const { mesh, size } = context;
+    const { floor } = context.info.zone.materials;
+    const blocks = lanes.flatMap((piece): Block[] =>
+        piece.kind === 'steps'
+            ? stepsOf(piece, bend, stone)
+            : [
+                  {
+                      outline: finely(spread(piece, lanes, piece.level, size)).map(bend),
+                      level: piece.level,
+                      top: floor,
+                  },
+              ],
+    );
+    for (const { rect } of lanes) context.keptClear.push(rect);
+    // Each floor laps over the edge of the lower one beside it, and the higher is laid later and so is the one stood on: two
+    // edges bent apart leave no crack to fall through.
+    for (const { outline, level, top } of blocks
+        .filter((block) => block.level > 0.02)
+        .sort((a, b) => a.level - b.level)) {
+        mesh.prism(top, outline, [0, level], { hidden: ['bottom'], sides: stone });
+        const lapping = pushedOut(
+            outline,
+            outline.map(() => overlap),
+        );
+        context.addFloorPolygon(lapping.map(([x, z]): Vec3 => [clamp(x, 0, size), level, clamp(z, 0, size)]));
+        context.addPolygonCollider(outline, { bottom: 0, top: level - 0.02 });
     }
 };
 
@@ -295,12 +321,15 @@ type TownRecipe = TownStyle & {
 
 const buildTown = (context: ChunkContext, recipe: TownRecipe): void => {
     const { random, size } = context;
+    // Laid again where a doorway was left cut off, the town comes out another.
+    for (let failed = 0; failed < context.climbsFailed; failed++) random.next();
     const plan = planLanes(context, recipe);
     if (!plan) {
         buildTerraces(context);
         return;
     }
     context.standAlone();
+    context.isWarren = true;
     const { lanes } = plan;
     const [bend, manner] = [bendOf(context), mannerOf(context)];
     layLanes(context, lanes, { bend, stone: manner.stones[1] });

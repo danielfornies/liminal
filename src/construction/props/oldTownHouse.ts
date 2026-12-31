@@ -6,6 +6,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { addBulb, type FixtureState } from '../elements/lighting';
 import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addLeafMass, hangCurtain } from '../elements/vines';
+import { signedArea } from '../MeshBatcher';
 import type { Quad } from '../quads';
 import { addDoorIrons, addOpening, fillOutline, type Opening } from './cliffHouse';
 
@@ -64,13 +65,14 @@ const outwardOf = (a: Vec2, b: Vec2): Vec2 => {
     return [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
 };
 
-/** `outline` with each of its sides moved out by so much, the corners where the moved sides meet. */
-const pushedOut = (outline: readonly Vec2[], out: readonly number[]): Vec2[] => {
+/** `outline`, whichever way round it goes, with each of its sides moved out by so much and the corners where the moved sides meet. */
+export const pushedOut = (outline: readonly Vec2[], out: readonly number[]): Vec2[] => {
+    const turn = signedArea(outline) < 0 ? 1 : -1;
     const lines = outline.map((a, index) => {
         const b = outline[(index + 1) % outline.length];
         const [nx, nz] = outwardOf(a, b);
         return {
-            at: [a[0] + nx * out[index], a[1] + nz * out[index]] as Vec2,
+            at: [a[0] + nx * out[index] * turn, a[1] + nz * out[index] * turn] as Vec2,
             way: [b[0] - a[0], b[1] - a[1]] as Vec2,
         };
     });
