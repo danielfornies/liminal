@@ -53,6 +53,9 @@ export type LightFieldWorld = {
 
 type Neighborhood = (LoadedChunk | undefined)[];
 
+/** What a chunk was baked among, where one since taken down is `gone`: to name it would keep all it was built of. */
+type BakedAmong = (LoadedChunk | 'gone' | undefined)[];
+
 /** A chunk's bake, a step at a time (see {@link LightField.bake}). */
 type Job = { chunk: LoadedChunk; neighbors: Neighborhood; steps: Generator<undefined, void> };
 
@@ -114,7 +117,7 @@ const turnedLayers = (block: Uint8Array, first: number): Uint8Array => {
     return out;
 };
 
-const sameNeighbors = (a: Neighborhood, b: Neighborhood): boolean => a.every((chunk, index) => chunk === b[index]);
+const sameNeighbors = (a: BakedAmong, b: Neighborhood): boolean => a.every((chunk, index) => chunk === b[index]);
 
 /** The bake on the GPU, where the renderer draws with WebGPU; WebGL 2 has no compute passes that write textures. */
 const computeBakeFor = (renderer: WebGPURenderer): ComputeBake | undefined =>
@@ -135,7 +138,7 @@ export class LightField {
     /** Holds one chunk's cells on the CPU for upload; never itself sent to the GPU. */
     private readonly block: Data3DTexture;
     private readonly slotOwners = new Map<number, LoadedChunk>();
-    private readonly baked = new Map<LoadedChunk, Neighborhood>();
+    private readonly baked = new Map<LoadedChunk, BakedAmong>();
     /** How far each chunk baked on the GPU has eased to its latest bake, from 0 to 1. */
     private readonly eased = new Map<LoadedChunk, number>();
     private lastSeconds?: number;
@@ -226,6 +229,7 @@ export class LightField {
      * the most urgent chunk for up to `budgetMilliseconds`.
      */
     update(focus: Vec2, seconds: number, budgetMilliseconds: number): void {
+        this.letGo();
         this.claimSlots();
         this.ease(seconds);
         const deadline = performance.now() + budgetMilliseconds;
@@ -294,6 +298,26 @@ export class LightField {
                 smoothstep(0, 1, eased),
             );
         }
+    }
+
+    /** Forgets every chunk taken down since. Its light stays in its slot until another claims that. */
+    private letGo(): void {
+        const gone = new Set<LoadedChunk>();
+        for (const [slot, chunk] of this.slotOwners) {
+            if (this.world.chunk(chunk.coordinates) === chunk) continue;
+
+            gone.add(chunk);
+            this.slotOwners.delete(slot);
+            this.baked.delete(chunk);
+            this.eased.delete(chunk);
+        }
+        if (!gone.size) return;
+
+        for (const [chunk, among] of this.baked)
+            this.baked.set(
+                chunk,
+                among.map((each) => (each && each !== 'gone' && gone.has(each) ? 'gone' : each)),
+            );
     }
 
     private claimSlots(): void {

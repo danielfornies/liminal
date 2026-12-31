@@ -106,6 +106,9 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - three.js compiles one scene at a time, so warmings take turns, the room the player is nearest to first, and between its steps it leaves its own
   target bound: each frame starts by binding the screen again.
 
+- **Whatever outlives a chunk holds nothing of it.** One leaf of a door, by its parents, keeps every mesh of its chunk, and a
+  phone closes the page after minutes of rooms kept so. Remember a chunk or its parts by key, or weakly (`WeakMap`), or
+  forget them as it is taken down (`LightField.letGo`). `holds` in `shared/tests/` tells whether something is still held.
 - **Never mark an attribute `DynamicDrawUsage`.** three.js sends such an attribute to the GPU again at every draw,
   changed or not: the doors of a school came to 3.6 MB a frame. `needsUpdate`, with `addUpdateRange` where only
   a part changed, sends it once.

@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
 import { dreamerConfig } from '../../design/dreamer';
 import { darkBehind } from '../../design/followingDark';
-import { huntBegun, huntConfig, overAfter } from '../../design/huntingBeasts';
+import { caughtTimes, huntBegun, huntConfig } from '../../design/huntingBeasts';
 import { moodConfig } from '../../design/moods';
 import type { LearntReactions } from '../../design/reactions';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from '../../design/unease';
@@ -478,7 +478,7 @@ describe('what the dream learns', () => {
 
 describe('the beasts that hunt', () => {
     const past = { beastsBehind: [{ key: '0,0:0', beast: 'wolf' as const }] };
-    const { leaps, shuts, dark } = huntConfig.caught;
+    const { shut, opens, over } = caughtTimes('wolf');
     const hunting = (distance: number) => ({ hunt: huntBegun(), distance });
 
     test('comes only to someone who has walked past one, and only so often', () => {
@@ -511,7 +511,7 @@ describe('the beasts that hunt', () => {
         log.wolf = hunting(6);
         unease.update(frame({ stalked: { by: 'goat', how: 'near' } }));
         expect(unease.playing).toBe('hush');
-        log.wolf = { hunt: { ...huntBegun(), state: 'caught', seconds: leaps + shuts }, distance: 1 };
+        log.wolf = { hunt: { ...huntBegun(), state: 'caught', seconds: caughtTimes('goat').shut }, distance: 1 };
         unease.update(frame({ stalked: { by: 'goat', how: 'caught' } }));
         expect(unease.update(frame({ stalked: { by: 'goat', how: 'caught' } })).eyesOpen).toBe(0);
         expect(unease.playing).toBe('goat');
@@ -557,9 +557,9 @@ describe('the beasts that hunt', () => {
             return unease.update(frame(past)).eyesOpen;
         };
         expect(eyesAt(0)).toBe(1);
-        expect(eyesAt(leaps + shuts)).toBe(0);
-        expect(eyesAt(leaps + shuts + dark * 0.9)).toBe(0);
-        expect(eyesAt(overAfter - 0.05)).toBeGreaterThan(0.9);
+        expect(eyesAt(shut)).toBe(0);
+        expect(eyesAt(opens - 0.1)).toBe(0);
+        expect(eyesAt(over - 0.05)).toBeGreaterThan(0.9);
         log.wolf = undefined;
         expect(unease.update(frame(past)).eyesOpen).toBeUndefined();
         expect(unease.playing).toBeUndefined();

@@ -8,6 +8,7 @@ import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addLeafMass, hangCurtain } from '../elements/vines';
 import { signedArea } from '../MeshBatcher';
 import type { Quad } from '../quads';
+import { addBackDoor, addBackSign, addBackWindow, addDownpipes, addIronLanding, addRoofGear } from './backFittings';
 import { addDoorIrons, addOpening, fillOutline, type Opening } from './cliffHouse';
 
 /**
@@ -35,6 +36,13 @@ export type TownManner = {
     roof: MaterialKey;
     paints: readonly MaterialKey[];
     warmth: number;
+    /** What it is fitted with: timber, shutters and flowers, or the iron, concrete and machines of the backs of a city. */
+    fittings:
+        | { kind: 'timber' }
+        | {
+              kind: 'iron' /** Asked before every sign, whether the lane has room for one more. */;
+              hangsSign: () => boolean;
+          };
 };
 
 /** A side of a house on a lane, from its left end to its right as seen from there. */
@@ -57,6 +65,11 @@ export type TownHouse = {
     /** For a house built over a lane from side to side, how high over the floor of the room it begins. */
     over?: number;
 };
+
+const middleOf = (outline: readonly Vec2[]): Vec2 => [
+    outline.reduce((sum, [x]) => sum + x, 0) / outline.length,
+    outline.reduce((sum, [, z]) => sum + z, 0) / outline.length,
+];
 
 type Tier = { bottom: number; top: number; outline: Vec2[]; out: number[] };
 
@@ -126,7 +139,7 @@ const raiseRoof = (
     { outline, top, out }: Tier,
     { roof, gable }: { roof: MaterialKey; gable: MaterialKey },
     overhangs: readonly boolean[],
-): number => {
+): void => {
     const eaves = pushedOut(
         outline,
         overhangs.map((each) => (each ? houseConfig.eaves : 0)),
@@ -169,15 +182,29 @@ const raiseRoof = (
             ['bottom'],
         );
     }
-    return foot + rise;
+};
+
+/** A flat roof over a storey: a coping round it, and on some a tank or an aerial against the sky. */
+const raiseFlatRoof = (context: ChunkContext, { outline, top }: Tier): void => {
+    const { mesh, random } = context;
+    const coping = pushedOut(
+        outline,
+        outline.map(() => 0.09),
+    );
+    mesh.prism('grimeConcrete', coping, [top - 0.12, top + 0.3], {});
+    if (random.chance(0.5)) addRoofGear(context, middleOf(outline), top + 0.3);
 };
 
 /** A window of a front, `out` from it: a frame of timber round small panes, a sill, and what hangs beside and under it. */
 const addWindow = (
     context: ChunkContext,
     { middle, wide, bottom, high, out }: { middle: number; wide: number; bottom: number; high: number; out: number },
-    { timber, paints, warmth }: TownManner,
+    { timber, paints, warmth, fittings }: TownManner,
 ): void => {
+    if (fittings.kind === 'iron') {
+        addBackWindow(context, { middle, wide, bottom, high, out }, warmth);
+        return;
+    }
     const { mesh, random } = context;
     const [left, right, top] = [middle - wide / 2, middle + wide / 2, bottom + high];
     const isLit = random.chance(0.06 + warmth * 0.54);
@@ -241,10 +268,14 @@ const addWindow = (
 const addTownDoor = (
     context: ChunkContext,
     { middle, bottom, out }: { middle: number; bottom: number; out: number },
-    { stones, paints }: TownManner,
+    { stones, paints, fittings }: TownManner,
 ): void => {
     const { wide, springing } = houseConfig.door;
     const paint = paints[context.random.integer(0, paints.length - 1)];
+    if (fittings.kind === 'iron') {
+        addBackDoor(context, { middle, wide, bottom, out }, paint);
+        return;
+    }
     const opening: Opening = { middle: 0, wide, bottom: 0, springing, filling: 'inkBlack', trim: stones[0] };
     context.mesh.withFrame(
         { position: [middle, out], turns: 0 },
@@ -281,8 +312,12 @@ const addTownDoor = (
 const addTownBalcony = (
     context: ChunkContext,
     { middle, wide, floor, out, deep }: { middle: number; wide: number; floor: number; out: number; deep: number },
-    { timber, warmth }: TownManner,
+    { timber, warmth, fittings }: TownManner,
 ): void => {
+    if (fittings.kind === 'iron') {
+        addIronLanding(context, { middle, wide, bottom: floor, out, deep });
+        return;
+    }
     const { mesh, random } = context;
     const [left, right, edge] = [middle - wide / 2, middle + wide / 2, out + deep];
     mesh.box('plankOld', [left, floor - 0.09, out], [right, floor, edge], ['n']);
@@ -358,13 +393,33 @@ const addBeamEnds = ({ mesh }: ChunkContext, { long, tier, out, below }: Storey,
     }
 };
 
+/** The concrete a storey of brick stands on, the pipes up it, and on a few a sign. */
+const dressBack = (
+    context: ChunkContext,
+    { front, long, tier, out }: Storey,
+    { warmth, hangsSign }: { warmth: number; hangsSign: () => boolean },
+): void => {
+    const { mesh, random } = context;
+    mesh.box('grimeConcrete', [-long / 2, tier.bottom, out], [long / 2, tier.bottom + 0.16, out + 0.05], ['n']);
+    const showsAt = (x: number) => front.floorAt(x + long / 2) !== undefined && !front.isCovered(x + long / 2);
+    const pipe = random.pick([-1, 1]) * (long / 2 - 0.26);
+    if (random.chance(0.45) && showsAt(pipe))
+        addDownpipes(context, { at: pipe, bottom: tier.bottom, top: tier.top, out });
+
+    const sign = -pipe;
+    const deep = Math.min(0.7, front.gapAt(sign + long / 2) - out * 2 - 0.2);
+    if (deep > 0.35 && long > 1.6 && showsAt(sign) && hangsSign())
+        addBackSign(context, { at: sign, bottom: tier.bottom + 0.3, out, deep }, warmth);
+};
+
 /** The windows, doors and balconies of a storey over the lane. */
 const dressStorey = (context: ChunkContext, storey: Storey, manner: TownManner, isTimbered: boolean): void => {
     const { random } = context;
     const { front, long, tier, out } = storey;
     const columns = clamp(Math.round(long / 1.35), 1, 4);
     const pitch = long / columns;
-    addBeamEnds(context, storey, manner.timber);
+    if (manner.fittings.kind === 'timber') addBeamEnds(context, storey, manner.timber);
+    else dressBack(context, storey, { warmth: manner.warmth, hangsSign: manner.fittings.hangsSign });
     if (isTimbered) frameStorey(context, { long, bottom: tier.bottom, top: tier.top, out }, columns, manner.timber);
     for (let column = 0; column < columns; column++) {
         const middle = (column - (columns - 1) / 2) * pitch;
@@ -457,7 +512,8 @@ const dressFoot = (
         const lampY = door.high + 2.2;
         mesh.tube('metalDark', [lampX, lampY + 0.24, 0], [lampX, lampY + 0.24, 0.34], 0.014, 5);
         mesh.tube('metalDark', [lampX, lampY, 0], [lampX, lampY + 0.24, 0.24], 0.011, 4);
-        addBulb(context, [lampX, lampY, 0.32], { state, candela: 0.8 + manner.warmth * 0.4, cableTop: lampY + 0.24 });
+        const candela = manner.fittings.kind === 'iron' ? 2.2 : 0.8 + manner.warmth * 0.4;
+        addBulb(context, [lampX, lampY, 0.32], { state, candela, cableTop: lampY + 0.24 });
     }
     const spare = places.filter(({ at }) => Math.abs(at - door.at) > 1.3);
     if (!spare.length || !random.chance(0.6)) return;
@@ -482,8 +538,9 @@ export const raiseTownHouse = (
     const { mesh, random } = context;
     const tiers = tiersOf(random, house);
     const [stone, plaster] = [random.pick(manner.stones), random.pick(manner.plasters)];
+    const soffit = manner.fittings.kind === 'iron' ? 'grimeConcrete' : 'plankOld';
     const isOver = house.over !== undefined;
-    const isTimbered = random.chance(isOver ? 0.8 : 0.5);
+    const isTimbered = random.chance(isOver ? 0.8 : 0.5) && manner.fittings.kind === 'timber';
     // Some are stone all the way up, and lean on nothing.
     const isStone = random.chance(0.18);
     // Some are plastered down to the lane, but for a skirt of the stone they stand on.
@@ -493,7 +550,7 @@ export const raiseTownHouse = (
         const wall = (isFoot && !isPainted) || isStone ? stone : plaster;
         mesh.prism(wall, tier.outline, [tier.bottom, tier.top], { hidden: ['top', 'bottom'] });
         if (isFoot && isPainted && !isStone) addSkirt(context, house, stone);
-        if (level || isOver) mesh.polygon('plankOld', tier.outline, tier.bottom, 'down');
+        if (level || isOver) mesh.polygon(soffit, tier.outline, tier.bottom, 'down');
         for (const [side, front] of house.fronts.entries()) {
             if (!front) continue;
 
@@ -508,25 +565,18 @@ export const raiseTownHouse = (
                         dressStorey(context, { front, long, tier, out, below }, manner, isTimbered && !isStone);
                     else {
                         dressFoot(context, { front, long }, manner, lampOf);
-                        if (random.chance(0.06 + manner.warmth * 0.3)) addCreeper(context, long, tier.top - 0.1);
+                        if (manner.fittings.kind === 'timber' && random.chance(0.06 + manner.warmth * 0.3))
+                            addCreeper(context, long, tier.top - 0.1);
                     }
                 },
             );
         }
     }
-    raiseRoof(
-        context,
-        tiers[tiers.length - 1],
-        { roof: manner.roof, gable: isStone ? stone : plaster },
-        house.fronts.map(Boolean),
-    );
+    const head = tiers[tiers.length - 1];
+    if (manner.fittings.kind === 'iron') raiseFlatRoof(context, head);
+    else raiseRoof(context, head, { roof: manner.roof, gable: isStone ? stone : plaster }, house.fronts.map(Boolean));
     context.addPolygonCollider(house.outline, isOver ? { bottom: house.over } : {});
 };
-
-const middleOf = (outline: readonly Vec2[]): Vec2 => [
-    outline.reduce((sum, [x]) => sum + x, 0) / outline.length,
-    outline.reduce((sum, [, z]) => sum + z, 0) / outline.length,
-];
 
 /** A slice of a tower: its outline drawn in towards the middle as it goes up, and carried over to one side as it leans. */
 const sliceOf = (outline: readonly Vec2[], share: number, lean: Vec2): Vec2[] => {
