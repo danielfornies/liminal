@@ -109,7 +109,7 @@ describe('WorldLayout', () => {
     });
 
     test('gives every place a mood, and a room its own where it brings one', () => {
-        const layout = new WorldLayout(31, emptySave());
+        const layout = new WorldLayout(31, { ...emptySave(), preset: 'greyHours' });
         const ruled = area.filter((chunk) => Math.abs(chunk.x) + Math.abs(chunk.z) > 1);
         for (const chunk of ruled) {
             const { archetype, mood } = layout.chunk(chunk);

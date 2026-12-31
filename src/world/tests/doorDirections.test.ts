@@ -8,7 +8,7 @@ import { emptySave, parseSave } from '../worldSave';
 const seed = 32;
 
 /** How many rooms are walked from the bedroom by the way on, each built as it is come to. */
-const rooms = 26;
+const rooms = 44;
 
 /** A world walked once, for every test here: laying one out is most of their work. */
 const save = emptySave();

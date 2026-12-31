@@ -20,6 +20,8 @@ export type WeatherPlace = {
     tint?: MoodTint;
     strangeness?: number;
     hold?: number;
+    /** Whether it is always a calm clear day there, as on the streets of home on the way out. */
+    isStill?: boolean;
 };
 
 /**
@@ -611,7 +613,10 @@ export const weatherOdds = ({
     tint,
     strangeness = 0,
     hold = 0,
+    isStill = false,
 }: WeatherPlace): WeatherOdds | undefined => {
+    if (isStill) return { clear: 1 };
+
     const odds = weatherConfig.zones[weatherConfig.underGlass[zone] ?? zone];
     if (!odds) return undefined;
 

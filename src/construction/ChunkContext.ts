@@ -1,4 +1,5 @@
 import { Color, Matrix4, Vector3 } from 'three';
+import { hillEstateConfig, streetTwin } from '../design/hillEstate';
 import { wakingStone } from '../design/huntingBeasts';
 import { moodAirs } from '../design/moodAir';
 import { posturesOf } from '../design/moodBends';
@@ -480,7 +481,8 @@ export class ChunkContext {
         const propEdgeRadius = info.zone.form?.propEdgeRadius ?? defaultPropEdgeRadius;
         this.mesh = new MeshBatcher(this.origin, detail, propEdgeRadius, info.swell);
         const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
-        this.drawingSeed = hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant);
+        const drawn = record.zone === hillEstateConfig.zone ? streetTwin(worldSeed, coordinates) : coordinates;
+        this.drawingSeed = hash(roomSeed, drawn.x, drawn.z, record.archetype, record.variant);
         this.drawingRandom = new SeededRandom(this.drawingSeed);
         this.placement = new Placement(info.edges);
         for (const corner of cornerReservations(info)) this.placement.reserveCorner(corner);

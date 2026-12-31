@@ -510,8 +510,9 @@ const expectFits = (door: Door, span: Span, side: Side) => {
 };
 
 describe('doors in the world', () => {
-    const seed = 31;
-    const layout = new WorldLayout(seed, emptySave());
+    const seed = 4431;
+    // This edition begins indoors, in the baths.
+    const layout = new WorldLayout(seed, { ...emptySave(), journey: 44 });
     const built = new Map<string, ChunkContext>();
     const build = (coordinates: { x: number; z: number }) => {
         const key = `${coordinates.x},${coordinates.z}`;

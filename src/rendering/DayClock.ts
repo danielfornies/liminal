@@ -64,6 +64,8 @@ export class DayClock {
     private readonly axis = new Vector3();
     /** Where the light came from when its shadows were last drawn. */
     private readonly drawn = noon.clone();
+    /** Whether the hour stands still, as on the streets of home on the way out: it is always the middle of the day there. */
+    stands = false;
     private second: number;
     private readonly kept: HoursKept = { keeps: 0, gold: 0 };
     /** Whether the light comes from where the hour has it, rather than from the noon of places that keep none. */
@@ -92,7 +94,7 @@ export class DayClock {
      * Returns whether the light has turned far enough for its shadows to be drawn again.
      */
     update(deltaSeconds: number, places: HoursKept | undefined, whole = false): boolean {
-        if (this.heldAt === undefined) this.second += deltaSeconds;
+        if (this.heldAt === undefined && !this.stands) this.second += deltaSeconds;
         const { light, rising } = hourAt(this.second);
         if (places) {
             const t = whole ? 1 : dampFactor(pace.settles, deltaSeconds);
