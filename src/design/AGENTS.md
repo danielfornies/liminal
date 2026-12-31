@@ -641,19 +641,27 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Places it would make sense in** (`places`): cheap hotels and never good ones (`bestStars`), flats, schools, offices, car
     parks, the metro, sewers, ruins and crypts. No desert, no home, nowhere over the clouds. A room with a floor lower than its
     doors is spared, for it would fill to the ceiling; `construction/tests/drowned.test.ts` checks every other.
-  - **It does not come through a doorway into a lower room.** It stands upright there, as if behind glass, and is walked
-    through (`construction/elements/standingSea.ts`). So any two rooms may meet, whatever stands in each.
+  - **It falls out of a doorway into a lower room** (`sillsOf` in `seaCurrents.ts`), over the lip and in a fan across the water or the
+    floor beyond, as far as the door stands open, and is walked through (`rendering/sea/SeaSpills.ts`). The lower room never fills
+    for it. So any two rooms may meet, whatever stands in each.
   - **It has picked things up** (`construction/props/flotsam.ts`): papers, planks, a door, a mattress, whatever the place had
-    lying about, and mats of weed and froth. They bob and turn by themselves (the `float` drive).
+    lying about, and mats of weed and froth. They bob and turn by themselves, and where the room drains go round: down with the
+    current, and back up beside it in the slack (the `float` drive).
   - **Some rooms drain by the way on** (`seaCurrents.ts`), pulling at whoever wades there and at what floats. The pull is always
     slower than they wade, stops short of the door, and has no hold on someone who crouches. **It never holds anybody.**
   - **Whoever answers a knock lets some of it out** (`draining.ts`, played out by `world/SeaDraining.ts`). Opening a door heard
     knocking, on the way or at a dead end, sinks it by one reach of the walk (`byKnock`) in every room at once, over
-    `seconds`, and it draws whoever wades near to that door meanwhile (`drawnTo`). Five doors empty the deepest rooms. A door
+    `seconds`, and it draws whoever wades near to that door meanwhile (`drawnBy`). Five doors empty the deepest rooms. A door
     left knocking lets nothing out, and doors on the way knock `sooner` there while any is left.
     - **The rooms stay as they were built.** Only the level moves (`save.drained`, `u_drained`), so the algae still shows
       where it stood. Its materials say so with `drains`, a room of it with `holdsSea`, and what floats comes to rest on the floor.
+    - **What it leaves is wet** (`drying`): as high as it stood, the walls run with it, and a floor it has left keeps its puddles.
     - `?drowned=0.88&drained=0.36` has that much of it gone already.
+  - **Now and then it comes back** (`floodingConfig` in `draining.ts`), one of the uneasy moments (`flood` in `unease.ts`). It runs in by the
+    way behind them in waves, the lamps falter, and it rises in every room at once, stands, and goes out as it came.
+    - **It never rises over the eyes of someone who crouches** (`over`), in the deepest room near, and does not come at all where it
+      could hardly rise. Nothing of it is kept.
+    - `?unease=flood&drowned=0.5` with a `?zone=` shows it.
   - **What grows there** is algae along the water, a dried strip where it stood before, and mould (`seaGrowth.ts`).
   - **One room in three or so has a scene of its own** (`scenes` in `flotsam.ts`): lanterns let go on the water, a bed afloat, every
     paper there was, or duckweed from wall to wall.

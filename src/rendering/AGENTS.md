@@ -33,7 +33,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `RoomCapture.ts` | Six low views of the world round a point, which both of those draw |
 | `SmallerCopies.ts` | The mirror's and the captures' ever smaller copies, worked out in one compute call on WebGPU |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
-| `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
+| `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it; and, indoors, the rooms it stands in and the doorways it falls out by |
 | `eveningSky.ts` | What a low sun does to the sky: the fire along the horizon, the red and pink over it, the rays, and the high cloud lit from beneath |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, the weather laid over the air, storm clouds, lightning and its bolts, particles, the cover map, rain splashes, pool mist, swinging lamps |
@@ -558,6 +558,16 @@ on a path worked out in the shader.
 The water itself (`materials/waterMaterial.ts`) shows the floor through it bent by its slope, and dims it along
 the refracted ray down to the floor, red first. So the shallows show their floor plainly and the deep end goes
 dark and blue-green. Over that lie the room's mirror, by Fresnel, and the foam.
+
+**Dark water standing in rooms has a `film`** (`materialSpec.ts`): a skin of dust and froth on it and silt in it, all of it carried along as
+the water runs. `sea/SeaRooms.ts` tells every shader how high it stands in the room in each slot of the light field and which way it
+goes, and `materials/nodes/seaRooms.ts` reads that:
+
+- the surfaces take the damp that climbs out of it, the wet it leaves as it sinks, and the net of light it throws on walls and
+  ceilings (`seaOnSurface`, `lightOffSea`). Where no such water stands near, one branch on `u_seaIndoors` skips all of it.
+- **Neither reads a texture.** The surfaces already read as many as WebGPU allows a shader, so both are worked out.
+- its mirror goes down and up with it (`mirrorFollows` in `App.ts`).
+- it falls out of doorways as one draw for all of them (`sea/SeaSpills.ts`, `materials/seaSpillMaterial.ts`).
 
 To show what is under it, the view so far is copied before the first water is drawn, which stops the pass and starts it
 again: half a millisecond, whatever the water covers. While hills, walls or trees hide all the water in the frame, only

@@ -4,8 +4,8 @@ import { drownedConfig } from './drowned';
 /**
  * Letting the sea out of a dream it stands in (`drowned.ts`). Somebody knocks there more often than elsewhere, and whoever
  * opens a door that knocks, on the way or at a dead end, lets some of it go: it sinks by `byKnock` metres in every room at
- * once, over `seconds`, and is drawn to that door meanwhile (`drawnBy` in `seaCurrents.ts`). The rooms stay as they were built, with their algae where it
- * stood, so the walls say how much of it is gone. A door left knocking lets nothing out.
+ * once, over `seconds`, and is drawn to that door meanwhile (`drawnBy` in `seaCurrents.ts`). The rooms stay as they were built,
+ * with their algae where it stood, so the walls say how much of it is gone. A door left knocking lets nothing out.
  */
 export const drainConfig = {
     /** The step from each reach of the walk to the next, so that a knock answered is worth a whole reach. */

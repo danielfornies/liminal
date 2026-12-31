@@ -68,7 +68,7 @@ generator or helper they use empties it on the next load, in development too.
 | `paints.ts`, `PaintTable.ts` | Which materials are a few numbers alone, and the table those numbers lie in (see Paints) |
 | `flameMaterial.ts` | Fire: see Fire |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
-| `waterMaterial.ts`, `fallsMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, falling water, light volumes, beams, and the air lit by a stained window |
+| `waterMaterial.ts`, `fallsMaterial.ts`, `seaSpillMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, falling water, the sea going over the lip of a doorway, light volumes, beams, and the air lit by a stained window |
 | `addedLight.ts` | How light hanging in the air is drawn: added to what is behind it, and both its sides at once |
 | `plumeMaterial.ts` | Smoke and fire, billowing up a tube open at its mouth, and the smoke seen far off over the roofs |
 | `movedPosition.ts` | What moves a batch in the shaders: nothing, the wind or a machine (`Motion`) |
