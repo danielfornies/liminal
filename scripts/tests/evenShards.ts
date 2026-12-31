@@ -11,7 +11,7 @@ const slowSuites: [path: RegExp, seconds: number][] = [
     [/(dreamtWalk|archetypes)\.\d+\.test\.ts$/, 185],
     [/(WorldLayout|exitPlace|exitAgain\.\d+)\.test\.ts$/, 110],
     [/(wayLights|revisiting|house|crags|elevation|pockets)\.test\.ts$/, 95],
-    [/(budget\.\d+|deadEnds|minglings)\.test\.ts$/, 75],
+    [/(budget\.\d+|deadEnds|minglings|borderRooms)\.test\.ts$/, 75],
     [/(returning|construction\/tests\/dreamerStatue|caveWays|coast|hallways|greatClimb|journey)\.test\.ts$/, 40],
 ];
 const otherSeconds = 3;
