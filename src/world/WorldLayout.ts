@@ -2939,7 +2939,8 @@ export class WorldLayout {
         const key = chunkKey(chunk);
         this.settleSea(chunk);
         this.settleBayMood(chunk);
-        this.save.chunks[key] = { ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)), archetype: room };
+        const variant = place === 'descent' ? 1 : 0;
+        this.save.chunks[key] = { ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)), archetype: room, variant };
         this.dirty = true;
         this.lightTheWay(middleOf(chunk), outward);
         return { position: middleOf(chunk), outward, room };

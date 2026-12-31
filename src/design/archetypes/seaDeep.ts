@@ -166,7 +166,28 @@ const walkers = [
     'reaching',
 ] as const satisfies readonly FigurePose[];
 
-/** People of drowned stone, going down the slope together into the dark. One of them has turned round. */
+/** Two files of them coming down past the middle of the room, close enough on either side of whoever lies there to touch. */
+const inFiles = (context: ChunkContext): Vec2[] => {
+    const { random, size, placement } = context;
+    const down = headingDown(context);
+    const [x, z] = [Math.sin(down), Math.cos(down)];
+    const rows = Array.from({ length: 9 }, (_, row) => (row - 5) * 1.5);
+    return rows
+        .flatMap((along) => [-1, 1].map((side) => [along + random.range(-0.3, 0.3), side * random.range(1.25, 1.75)]))
+        .map(([along, aside]): Vec2 => [size / 2 + x * along + z * aside, size / 2 + z * along - x * aside])
+        .filter(
+            (at) =>
+                Math.min(...at) > 0.8 &&
+                Math.max(...at) < size - 0.8 &&
+                !random.chance(0.12) &&
+                placement.claim(rectAround(at, 0.4)),
+        );
+};
+
+/**
+ * People of drowned stone, going down the slope together into the dark. One of them has turned round. In a room of them the
+ * great wave leaves someone in (`variant` 1, `design/washedUp.ts`), they come down on either side of where that one lies.
+ */
 const seaProcession: Archetype = {
     zone: 'sea',
     label: 'Going down',
@@ -174,12 +195,14 @@ const seaProcession: Archetype = {
     relief: 1,
     offshore: { deep: [96, 230] },
     build: (context) => {
-        const { random } = context;
+        const { random, info } = context;
         const down = headingDown(context);
+        const files = info.record.variant === 1 ? inFiles(context) : undefined;
+        const count = files?.length ?? 9;
         const looksBack = random.integer(0, 8);
         const material = random.pick(['drownedStone', 'drownedBronze'] as const);
-        for (let walker = 0; walker < 9; walker++) {
-            const position = freeSpot(context, 0.75, 1.2);
+        for (let walker = 0; walker < count; walker++) {
+            const position = files ? files[walker] : freeSpot(context, 0.75, 1.2);
             if (!position) continue;
 
             const turned = walker === looksBack;

@@ -8,7 +8,7 @@ This applies to every dream that still has its last shore before it. If you have
 
 - When the wave has you it used to send you home to bed, in another dream. It has stopped. You are in the same one, only further down.
 - It matters what you were doing. If you stared at it, you will come round somewhere with a view.
-- If you have been running from things all night, there are some people down there going the other way. One of them has turned round.
+- If you have been running from things all night, there are some people down there, a good many of them, going the other way. One of them has turned round.
 - If you were only standing there, you will wake up in something that belonged to whoever had that shore. It may be a church. It may be a corridor, and it may be your bed.
 - If you ran, and very nearly got away, we have decided to count it. You will be put down a few rooms further on. You will be wet.
 - Otherwise you walk. It is uphill. On some shores somebody has gone ahead and lit the lamps. On the others the water has not finished with you, and pulls. If you crouch it forgets about you.
