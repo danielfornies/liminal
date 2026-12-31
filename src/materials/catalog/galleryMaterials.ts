@@ -1,5 +1,6 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { fabricTexture, plasterTexture } from '../textures/surfaceTextures';
+import { looseNet, runningBands, swellingSpots } from '../textures/thrownTextures';
 import { plankTexture } from '../textures/woodTextures';
 import { hex, laidAt, plain } from './helpers';
 
@@ -23,6 +24,11 @@ const textures = {
     lilacWall: recipe(() => plasterTexture({ seed: 12114, color: hex('#a39aa6') })),
     granite: recipe(() => plasterTexture({ seed: 12115, color: hex('#8e9093') })),
     turbineFloor: recipe(() => plasterTexture({ seed: 12116, color: hex('#9b9da0') })),
+    spotsOnBlue: recipe(() => swellingSpots({ seed: 12120, ground: hex('#1a2bb0'), ink: hex('#ff6a4a') })),
+    spotsOnPink: recipe(() => swellingSpots({ seed: 12121, ground: hex('#e83a86'), ink: hex('#fff0dc') })),
+    bandsInBlack: recipe(() => runningBands({ seed: 12122, ground: hex('#08080a'), ink: hex('#f2efe6') })),
+    bandsOnFire: recipe(() => runningBands({ seed: 12123, ground: hex('#6a0f8a'), ink: hex('#ff8a1e') })),
+    netOnGreen: recipe(() => looseNet({ seed: 12124, ground: hex('#0c6b52'), ink: hex('#ff9ec4') })),
     rawConcrete: recipe(() => plasterTexture({ seed: 12113, color: hex('#5b5a57') })),
 };
 
@@ -110,6 +116,14 @@ export const galleryMaterials = {
     galleryBlack: plain('#141414', 0.95),
     /** Black glass laid as a floor, for a room of lights: every one of them hangs under it too. */
     galleryBlackGlass: { ...plain('#08090b', 0.12), footstep: 'tile', reflection: { intensity: 1 } },
+    /** Patterns thrown by a projector: flat light of their own, with no shade in them for a shape to show by. */
+    thrownSpotsBlue: { kind: 'emissive', color: '#ffffff', luminance: 0.85, textures: textures.spotsOnBlue },
+    thrownSpotsPink: { kind: 'emissive', color: '#ffffff', luminance: 0.8, textures: textures.spotsOnPink },
+    thrownBandsBlack: { kind: 'emissive', color: '#ffffff', luminance: 0.75, textures: textures.bandsInBlack },
+    thrownBandsFire: { kind: 'emissive', color: '#ffffff', luminance: 0.85, textures: textures.bandsOnFire },
+    thrownNet: { kind: 'emissive', color: '#ffffff', luminance: 0.85, textures: textures.netOnGreen },
+    /** Black lacquer, deep and wet, for a thing that ought to look as if it were breathing. */
+    lacquerInk: { ...plain('#0c0b12', 0.18), clearcoat: { amount: 0.8, roughness: 0.1 } },
     /** A shadow painted on a white wall. */
     paintedShadow: plain('#3d3a38', 0.95),
     /** The white of a gallery's ceiling. */

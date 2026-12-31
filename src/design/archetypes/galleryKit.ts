@@ -9,6 +9,7 @@ import type { PaintingSubject } from '../../materials/textures/paintingTexture';
 import { polar } from '../../shared/geometry';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { hangPainting, markPainting } from '../artworks';
 import { facingAlong } from '../seating';
@@ -141,6 +142,37 @@ export const longestWall = (context: ChunkContext, length: number): { side: Side
         .flatMap((side) => solidSpans(context, side, 0.5).map((span) => ({ side, span })))
         .filter(({ span }) => span[1] - span[0] >= length)
         .sort((a, b) => b.span[1] - b.span[0] - (a.span[1] - a.span[0]))[0];
+
+/** A low light all over a room, without a lamp to be seen that gives it. */
+export const lightFromNowhere = (context: ChunkContext, candela: number): void => {
+    for (const x of [0.25, 0.75])
+        for (const z of [0.25, 0.75])
+            context.addLight([context.size * x, context.ceilingHeight - 1, context.size * z], {
+                color: 0xf4f1ea,
+                candela,
+                behavior: steadyLight,
+            });
+};
+
+/** Everything of an edge wall that is wall: its bare stretches, and what is over its opening, up to `top`. */
+export const wallPieces = (
+    context: ChunkContext,
+    side: Side,
+    top: number,
+    margin = 0.12,
+): { span: Vec2; heights: Vec2 }[] => {
+    const pieces = solidSpans(context, side, margin)
+        .filter(([from, to]) => to - from > 0.3)
+        .map((span): { span: Vec2; heights: Vec2 } => ({ span, heights: [0, top] }));
+    const open = openSpanOf(context.info.edges[side].shape);
+    const over = edgeOpeningTop(context, side) + margin;
+    if (open && top - over > 0.3)
+        pieces.push({
+            span: [Math.max(margin, open[0] - margin), Math.min(context.size - margin, open[1] + margin)],
+            heights: [over, top],
+        });
+    return pieces;
+};
 
 /** Lays `material` over the floor of `rect` (the whole chunk by default), a hair above the boards. */
 export const dressFloor = (

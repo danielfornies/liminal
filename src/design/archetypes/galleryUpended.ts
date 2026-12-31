@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling, addBacklitPanel } from '../../construction/elements/backlit';
 import { addMannerlyColumn, type ColumnManner } from '../../construction/elements/bentShafts';
 import { drawCushion } from '../../construction/elements/soft';
@@ -9,7 +9,6 @@ import type { MeshBatcher } from '../../construction/MeshBatcher';
 import { addFigure } from '../../construction/props/figures';
 import { addGalleryBench, addGuardChair, addStanchionRope } from '../../construction/props/galleryProps';
 import { addStatue, drawPainting, drawPlinth } from '../../construction/props/sculptureProps';
-import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { type PaintingSubject, paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
@@ -19,7 +18,7 @@ import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { absurdSubjects, surrealSubjects } from '../artworks';
 import type { Archetype } from './archetype';
-import { benchBeforeWall, dressFloor, solidSpans, undisturbed } from './galleryKit';
+import { benchBeforeWall, dressFloor, solidSpans, undisturbed, wallPieces } from './galleryKit';
 import {
     axisFrame,
     axisFrameTowards,
@@ -35,21 +34,6 @@ import {
  * The gallery's rooms where the building is the work: one laid on its side, one that is a model of itself, one whose columns
  * have manners, one upholstered to the ceiling and one that has come undone.
  */
-
-/** Everything of an edge wall that is wall: its bare stretches, and what is over its opening, up to `top`. */
-const wallPieces = (context: ChunkContext, side: Side, top: number, margin = 0.12): { span: Vec2; heights: Vec2 }[] => {
-    const pieces = solidSpans(context, side, margin)
-        .filter(([from, to]) => to - from > 0.3)
-        .map((span): { span: Vec2; heights: Vec2 } => ({ span, heights: [0, top] }));
-    const open = openSpanOf(context.info.edges[side].shape);
-    const over = edgeOpeningTop(context, side) + margin;
-    if (open && top - over > 0.3)
-        pieces.push({
-            span: [Math.max(margin, open[0] - margin), Math.min(context.size - margin, open[1] + margin)],
-            heights: [over, top],
-        });
-    return pieces;
-};
 
 /** The room that has gone over: the edge wall that is its floor now, and how high its old ceiling is over that. */
 type Tipped = { floor: Side; deep: number };

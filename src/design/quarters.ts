@@ -144,6 +144,17 @@ export const quarterConfig = {
                 'otherShadows',
                 'kaleidoscopeRoom',
             ],
+            // The wing of one thing over and over.
+            [
+                'flatFromHere',
+                'mercuryGarden',
+                'lightGullet',
+                'lanternTide',
+                'restlessEye',
+                'piercedLantern',
+                'endlessLine',
+                'colony',
+            ],
         ],
         school: [
             ['lockerCorridor', 'scienceLab', 'infantsClassroom', 'artRoom'],

@@ -190,6 +190,13 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     columnsOfLight: ['palace', 'amberHalls', 'cathedral'],
     doorFromOnePlace: ['club', 'arcade'],
     kaleidoscopeRoom: ['club', 'fair', 'cathedral'],
+    flatFromHere: ['hotel', 'arcade', 'club'],
+    mercuryGarden: ['club', 'cave'],
+    lightGullet: ['club', 'arcade', 'fair'],
+    lanternTide: ['club', 'sea', 'nightPools'],
+    restlessEye: ['fair', 'arcade'],
+    piercedLantern: ['palace', 'cathedral', 'fair'],
+    endlessLine: ['arcade', 'club', 'mainframe'],
     exhibitRoom: ['palace', 'amberHalls', 'brutalist', 'school', 'hotel', 'office', 'service', 'poolrooms'],
     // Concrete and what outgrew it
     exhibitionHall: ['gallery', 'office'],

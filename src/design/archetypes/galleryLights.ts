@@ -21,7 +21,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { undisturbed } from './galleryKit';
+import { lightFromNowhere, undisturbed } from './galleryKit';
 import {
     type AxisFrame,
     axisFrame,
@@ -36,17 +36,6 @@ import {
  * The gallery's rooms of light. In each the light does one thing that light does not do: it holds a roof up, it stands in
  * pieces, it comes out dark, it throws the shadow of something else.
  */
-
-/** A low light all over a room, without a lamp to be seen that gives it. */
-const lightFromNowhere = (context: ChunkContext, candela: number): void => {
-    for (const x of [0.25, 0.75])
-        for (const z of [0.25, 0.75])
-            context.addLight([context.size * x, context.ceilingHeight - 1, context.size * z], {
-                color: 0xf4f1ea,
-                candela,
-                behavior: steadyLight,
-            });
-};
 
 /** How the hall of columns is measured: a shaft's radius, where it starts and ends, and how deep a beam lies on it. */
 const order = { radius: 0.3, base: 0.5, neck: 4.75, beam: 0.62 } as const;

@@ -792,4 +792,9 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     conventSisal: '8f714a',
     keyBorder: '947f6a',
     lemonTable: 'aca799',
+    thrownSpotsBlue: '93459a',
+    thrownSpotsPink: 'ef91a6',
+    thrownBandsBlack: 'b0aea7',
+    thrownBandsFire: 'c66466',
+    thrownNet: '9e8189',
 };

@@ -1123,6 +1123,16 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - **A real mirror is soft and never shows another mirror**, so a reflection that has to be sharp, endless or mistaken is
       built (`elements/mirrorImages.ts`). A room of neon lies on `galleryBlackGlass`, which hangs all of it under the floor again.
     - The pool, the burst, the columns, the dark lamp and the shadows are among the `impossibleGalleries`.
+  - **One thing over and over**, a third wing by the same rules (`galleryPatterns.ts`): something repeated until it is a place,
+    in light of its own. No work that exists, here least of all: spots go on what we have made up.
+    - The room that is flat from here throws one slide over furnished walls, floor and ceiling (`drawProjected`), so that from a
+      white spot on the floor the furniture cannot be seen. A new slide is an emissive `thrown…` material
+      (`textures/thrownTextures.ts`) and an entry in `slides`.
+    - The mercury garden and the colony grow the same `swellings` (`props/patternPieces.ts`): of looking-glass in a papered room,
+      and of black lacquer come out in spots that breathe (`drawSpotted`). Both are among the `impossibleGalleries`.
+    - The rest are the gullet, neon ribs down the length of the hall; the tide that stopped, lanterns hung to the shape of a
+      sea; the picture that will not keep still, two wheels of bent spokes, one of them hardly turning; the lantern with holes in it,
+      whose light goes round floor and ceiling with it; and the line that would not stop, over every surface there is.
   - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
     and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own
