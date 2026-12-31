@@ -35,6 +35,8 @@ export type TownManner = {
     timber: MaterialKey;
     roof: MaterialKey;
     paints: readonly MaterialKey[];
+    /** What its lanes are paved with where they lie over the ground, if not as the rest of the zone is. */
+    paving?: MaterialKey;
     warmth: number;
     /** What it is fitted with: timber, shutters and flowers, or the iron, concrete and machines of the backs of a city. */
     fittings:
@@ -191,7 +193,7 @@ const raiseFlatRoof = (context: ChunkContext, { outline, top }: Tier): void => {
         outline,
         outline.map(() => 0.09),
     );
-    mesh.prism('grimeConcrete', coping, [top - 0.12, top + 0.3], {});
+    mesh.prism('flakedConcrete', coping, [top - 0.12, top + 0.3], {});
     if (random.chance(0.5)) addRoofGear(context, middleOf(outline), top + 0.3);
 };
 
@@ -400,7 +402,7 @@ const dressBack = (
     { warmth, hangsSign }: { warmth: number; hangsSign: () => boolean },
 ): void => {
     const { mesh, random } = context;
-    mesh.box('grimeConcrete', [-long / 2, tier.bottom, out], [long / 2, tier.bottom + 0.16, out + 0.05], ['n']);
+    mesh.box('flakedConcrete', [-long / 2, tier.bottom, out], [long / 2, tier.bottom + 0.16, out + 0.05], ['n']);
     const showsAt = (x: number) => front.floorAt(x + long / 2) !== undefined && !front.isCovered(x + long / 2);
     const pipe = random.pick([-1, 1]) * (long / 2 - 0.26);
     if (random.chance(0.45) && showsAt(pipe))
@@ -538,7 +540,7 @@ export const raiseTownHouse = (
     const { mesh, random } = context;
     const tiers = tiersOf(random, house);
     const [stone, plaster] = [random.pick(manner.stones), random.pick(manner.plasters)];
-    const soffit = manner.fittings.kind === 'iron' ? 'grimeConcrete' : 'plankOld';
+    const soffit = manner.fittings.kind === 'iron' ? 'flakedConcrete' : 'plankOld';
     const isOver = house.over !== undefined;
     const isTimbered = random.chance(isOver ? 0.8 : 0.5) && manner.fittings.kind === 'timber';
     // Some are stone all the way up, and lean on nothing.

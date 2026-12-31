@@ -361,6 +361,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a house by the yard and leans, further where nobody lives. Its clock has stopped, or has no hands at all.
   - **A blind lane ends in `oldTownCourt`**, the one room of the town on the level, and the only one with floor to spare for
     something strange. The others have none (`holdsOddities: false`).
+  - **Nothing in it is new.** Its walls, steps, doors and cobbles are the surfaces of `agedMaterials.ts`. Give whatever you add the same.
   - A room is walked before it is let stand (`context.isWarren`), and laid again where two houses pinch a lane shut.
   - **Its mood decides who lives there** (`warmthOf`). In a serene or hopeful wing the windows are lit, the shutters open, and flowers
     hang from every sill. In a creepy or menacing one the shutters are to, or hang by one hinge, and few of the lamps still burn. The houses are the same.
