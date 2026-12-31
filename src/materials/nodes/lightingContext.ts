@@ -5,7 +5,6 @@ import { nodeOf } from './nodeOf';
 /** What three.js's lighting keeps in the builder's context while a material's light is gathered. */
 type LightingContext = {
     irradiance: Node<'vec3'>;
-    iblIrradiance: Node<'vec3'>;
     radiance: Node<'vec3'>;
     reflectedLight: {
         directDiffuse: Node<'vec3'>;
@@ -31,7 +30,6 @@ export const lightingContextOf = (builder: NodeBuilder): LightingContext => {
     if (!isRecord(reflected)) throw new Error('The lighting context has no reflected light');
     return {
         irradiance: nodeIn(context, 'irradiance'),
-        iblIrradiance: nodeIn(context, 'iblIrradiance'),
         radiance: nodeIn(context, 'radiance'),
         reflectedLight: {
             directDiffuse: nodeIn(reflected, 'directDiffuse'),

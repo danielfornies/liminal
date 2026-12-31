@@ -14,10 +14,10 @@
     "package": "pnpm build && electron-builder --publish never"
   },
   "devDependencies": {
-    "@types/node": "^24.9.0",
+    "@types/node": "^26.6.12",
     "electron": "45.8.2",
     "electron-builder": "^26.18.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

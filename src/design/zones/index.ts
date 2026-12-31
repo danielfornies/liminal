@@ -19,6 +19,7 @@ import { metroZones } from './metro';
 import { nightlifeZones } from './nightlife';
 import { northZones } from './north';
 import { officeZones } from './offices';
+import { oldTownZones } from './oldTown';
 import { outdoorZones } from './outdoors';
 import { sacredZones } from './sacred';
 import { seaZones } from './sea';
@@ -33,6 +34,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...officeZones,
     ...grandZones,
     ...cityZones,
+    ...oldTownZones,
     ...outdoorZones,
     ...countrysideZones,
     ...cliffZones,

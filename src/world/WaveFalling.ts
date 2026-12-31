@@ -1,5 +1,6 @@
 import { greatWaveConfig } from '../design/greatWave';
 import { type Quake, quakeAt } from '../design/quake';
+import type { MetTheWave } from '../design/washedUp';
 import {
     advanceWaveFall,
     crestThrown,
@@ -18,10 +19,10 @@ import { clamp, dampFactor, lerp, smoothstep } from '../shared/math';
 export type WaveFallingHooks = {
     /** It goes over whoever is out of its reach, for so many seconds. */
     pass: (seconds: number) => void;
-    /** Its crest comes down over whoever is not, strikes them, and once they have been under it long enough it has them. */
+    /** Its crest comes down over whoever is not, strikes them, and once they have been under it long enough it has them, however they met it. */
     breaks: () => void;
     strikes: () => void;
-    take: () => void;
+    take: (met: MetTheWave) => void;
     /** It is gone, and never hangs over a shore of this dream again. */
     gone: () => void;
 };
@@ -33,6 +34,8 @@ export class WaveFalling {
     hungAway: number = greatWaveConfig.stances[2].away;
     /** Whether its crest will come down on them, from 0 where they are out of its reach to 1: it lands short of whoever gets away. */
     private within = 1;
+    /** How long they have watched it come, in seconds, and how far inland they stood as it set out and stand now, in metres. */
+    private met = { watched: 0, from: 0, to: 0 };
 
     constructor(
         isOver: boolean,
@@ -237,11 +240,17 @@ export class WaveFalling {
         if (state === 'comes')
             this.within += ((under.isExposed ? 1 : 0) - this.within) * dampFactor(1.6, under.deltaSeconds);
         const now = this.fall.state;
+        if (state === 'comes') this.met.watched += under.isFaced ? under.deltaSeconds : 0;
+        if (state === 'comes' || state === 'breaks') this.met.to = under.inland;
         if (now === state) return;
+
+        if (now === 'comes') this.met = { watched: 0, from: under.inland, to: under.inland };
 
         if (now === 'breaks') this.hooks.breaks();
         if (now === 'passes') this.hooks.pass(waveFallConfig.passes);
         if (now === 'under') this.hooks.strikes();
-        if (now === 'over') (state === 'under' ? this.hooks.take : this.hooks.gone)();
+        if (now === 'over' && state === 'under')
+            this.hooks.take({ ...this.met, watched: this.met.watched / waveFallConfig.comes });
+        else if (now === 'over') this.hooks.gone();
     }
 }

@@ -23,13 +23,13 @@ const isJoinedUp = (context: ChunkContext): boolean => {
 };
 
 /**
- * Lays a room out with `lay`, and where its stairs leave a doorway cut off, lays it out again with one gallery to
- * them all (see `elements/wallGallery.ts`), told how many times that has failed. So nobody who comes in by one
+ * Lays a room out with `lay`, and where its stairs, or the lanes of a warren, leave a doorway cut off, lays it out again with one
+ * gallery to them all (see `elements/wallGallery.ts`), told how many times that has failed. So nobody who comes in by one
  * doorway is ever kept from the others, whatever heights they stand at.
  */
 export const joinedUp = (info: ChunkInfo, lay: (climbsFailed: number) => ChunkContext): ChunkContext => {
     const first = lay(0);
-    if (!climbs(info) || isJoinedUp(first)) return first;
+    if ((!climbs(info) && !first.isWarren) || isJoinedUp(first)) return first;
 
     for (let failed = 1; failed <= mostClimbs; failed++) {
         const context = lay(failed);

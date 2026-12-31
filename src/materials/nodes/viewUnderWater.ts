@@ -8,8 +8,8 @@ import { type NodeFrame, ViewportTextureNode } from 'three/webgpu';
  */
 export const hiddenWaterFrames = 8;
 
-/** What a camera has drawn of water: in the frame before and in this one, and how long ago the view was copied for it. */
-type WaterDrawn = { before: Set<Object3D>; now: Set<Object3D>; renderId: number; framesSince: number; size: string };
+/** What a camera has drawn of water in its latest frame, and how long ago the view was copied for it. */
+type WaterDrawn = { now: Set<Object3D>; renderId: number; framesSince: number; size: string };
 
 /** Whether the view needs copying for the water drawn `before`: some of it showed, or it is time. */
 export const needsCopy = (
@@ -25,7 +25,7 @@ const drawnBy = new WeakMap<Camera, WaterDrawn>();
  * from each frame to the next, as the player's does, since it goes by what showed in the last ones.
  */
 export const watchWaterFrom = (camera: Camera): void => {
-    drawnBy.set(camera, { before: new Set(), now: new Set(), renderId: -1, framesSince: 0, size: '' });
+    drawnBy.set(camera, { now: new Set(), renderId: -1, framesSince: 0, size: '' });
 };
 
 /**
@@ -45,16 +45,20 @@ class ViewUnderWater extends ViewportTextureNode {
         const target = renderer.getRenderTarget();
         const size = `${target?.width} ${target?.height}`;
         if (drawn.renderId !== frame.renderId) {
-            Object.assign(drawn, { before: drawn.now, now: new Set(), renderId: frame.renderId });
-            drawn.framesSince++;
+            const framesSince = drawn.framesSince + 1;
             // Only ahead of the first water: the pass cannot be stopped while the card is counting.
-            if (
+            const isDue =
                 drawn.size !== size ||
-                needsCopy(drawn.before, (water) => renderer.isOccluded(water), drawn.framesSince)
-            ) {
-                super.updateBefore(frame);
-                Object.assign(drawn, { framesSince: 0, size });
-            }
+                needsCopy(drawn.now, (water) => renderer.isOccluded(water) === true, framesSince);
+            // three.js answers false while it only compiles the water's shaders: nothing is drawn, nor copied.
+            if (isDue && super.updateBefore(frame) === false) return false;
+
+            Object.assign(drawn, {
+                now: new Set(),
+                renderId: frame.renderId,
+                framesSince: isDue ? 0 : framesSince,
+                size,
+            });
         }
         drawn.now.add(object);
         // Has three.js ask again for the next water, so all that is drawn is known.

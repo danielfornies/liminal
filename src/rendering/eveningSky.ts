@@ -50,8 +50,8 @@ const towardsSunset = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'f
         .mul(0.5)
         .add(0.5);
 
-/** What of the evening's light the weather lets through. */
-const throughWeather = ({ u_weatherHaze, u_groundMist }: SharedUniforms): Node<'float'> => {
+/** TSL: what of the light the sun leaves in the sky the weather lets through. */
+export const throughWeather = ({ u_weatherHaze, u_groundMist }: SharedUniforms): Node<'float'> => {
     const lid = clamp(u_weatherHaze.a, 0, 1);
     return lid
         .mul(lid)

@@ -1,7 +1,7 @@
 import { Color, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
-import { createSharedUniforms, lampCount } from '../../materials/sharedUniforms';
+import { createSharedUniforms, lampCount, vectorsOf } from '../../materials/sharedUniforms';
 import type { Lamp } from '../FixtureLights';
 import { PointReach } from '../PointReach';
 
@@ -71,7 +71,7 @@ describe('PointReach', () => {
         reach.update(1);
         lamps[0].intensity = 2;
         reach.update(1);
-        expect(shared.u_lamps.array[1]).toMatchObject({ x: 2, y: 1.8, z: 1.6 });
+        expect(vectorsOf(shared.u_lamps)[1]).toMatchObject({ x: 2, y: 1.8, z: 1.6 });
     });
 
     test('has surfaces go through the lamps as far as the last that burns', () => {

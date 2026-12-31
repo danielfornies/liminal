@@ -52,11 +52,15 @@ export const roomsOf = (zone: ZoneId): ArchetypeId[] =>
         )
         .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
 
-/** The rooms of a whole place, the commonest first: its own zone's, and those of every zone that is part of it. */
+/**
+ * The rooms a whole place offers, the commonest first: its own zone's, and those of every zone that is part of it, but not
+ * the retired ones, which only a dream that already asked for them still names.
+ */
 export const roomsOfPlace = (place: ZoneId): ArchetypeId[] =>
     stepZones
         .filter((zone) => zone === place || zones[zone].partOf === place)
         .flatMap(roomsOf)
+        .filter((id) => !archetypes[id].isRetired)
         .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
 
 /** What the dreamer calls a step: its place, and the room it asks for, if any. */

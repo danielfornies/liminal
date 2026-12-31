@@ -18,7 +18,7 @@ const watching = () => {
     });
     const play = (seconds: number, place: Partial<AbyssPlace>) => {
         for (let left = seconds; left > 0; left -= step)
-            abyss.update(step, { lip, out: undefined, under: 0, pushes: false, ...place });
+            abyss.update(step, { lip, out: undefined, under: 0, pushes: false, follows: false, ...place });
     };
     return { abyss, heard, calls, play };
 };

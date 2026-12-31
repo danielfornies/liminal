@@ -2,6 +2,63 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, the old town
+
+This applies to dreams you begin from now on.
+
+- There is a town on the hill now, between the night streets and the church. It says it was always there. The houses agree with one another, and are leaning in to do so.
+- The lanes are as wide as you are. We measured you. Nearly all of them are stairs, and none of them goes straight on.
+- Some of the houses did not wait for a place to stand, and stand over the lane. You go under. There is room for your head.
+- In some parts every window is lit and somebody has watered the flowers. In others the shutters are to. It is the same town. It depends on how you were feeling.
+- All the doors are painted. We have tried them, and so may you.
+- Some lanes stop at a court with no other way out. There is something in the middle of it. The town says it was not them.
+- There is a bell tower. It leans, but it has been leaning for a very long time. The clock is right twice a day, except where it has no hands.
+
+## 31 December 2026, where it puts you down
+
+This applies to every dream that still has its last shore before it. If you have already woken up in the other dream, the wet one, you may stay there.
+
+- When the wave has you it used to send you home to bed, in another dream. It has stopped. You are in the same one, only further down.
+- It matters what you were doing. If you stared at it, you will come round somewhere with a view.
+- If you have been running from things all night, there are some people down there, a good many of them, going the other way. One of them has turned round.
+- If you were only standing there, you will wake up in something that belonged to whoever had that shore. It may be a church. It may be a corridor, and it may be your bed.
+- If you ran, and very nearly got away, we have decided to count it. You will be put down a few rooms further on. You will be wet.
+- Otherwise you walk. It is uphill. On some shores somebody has gone ahead and lit the lamps. On the others the water has not finished with you, and pulls. If you crouch it forgets about you.
+- If something fetches you while you are still down there, it will put you back where it found you. It is quite tidy.
+- The rooms past the shore stay wet for longer if it caught you. There are things growing in them. If it did not catch you, they do not.
+
+## 31 December 2026, behind the walls
+
+This applies to every dream, and to nothing you should be able to see.
+
+- We have replaced what the dream is drawn with. Everything has been put back where it was.
+- Metal may shine very slightly differently. If anything else does, that was not us.
+
+## 31 December 2026, the new wing
+
+This applies to the gallery, in all your dreams, wherever you have not been yet.
+
+- The gallery has a new wing. There are twelve rooms in it. We asked who had approved them, and were shown to one of the rooms.
+- There is a queue. Everybody in it has gone on ahead without their shoes. The door is at the front, and it is quite small.
+- One of the rooms has gone over on its side. The guard's chair is still where it was. Please do not walk on the pictures, except there.
+- The sea is leaking. We have put a bucket under it.
+- Some of the pictures have left. They went in single file. You can see on the wall where each of them used to be.
+- One room is a model of itself. There is a pencil on it. We mention the pencil because you may want to look up.
+- A wall has come undone. It is a nice day in there. We could not do it up again.
+- In one of the rooms you may say whatever you like. It is all ears.
+
+## 31 December 2026, nothing up there
+
+The colours, the rainbows and what drifted about in the air change in every dream, including the one you are in. The ship, the balloons, the kites, the moon and the swings are gone from the places you have not been yet.
+
+- We have emptied the sky. There was a ship in it, and balloons, and a moon with a ladder. You were never meant to have company.
+- The kites have come down. So have the swings, and we never did find out what they were tied to.
+- Nothing swims between the ways over the clouds any more. The stones that hung over the hills have been let go. We did not hear them land.
+- The rainbows have been taken down. The colours were left over, so we put them back in the light.
+- By day the sky is very slightly the wrong colour, all over, and not the same one for long. It is as if something very large and very clear were hanging up there. We have looked. There is nothing.
+- It goes away at night, and under heavy cloud. We think it goes away.
+- Some of the ways over the clouds stop, and there is nothing at the end. That is what is at the end.
+
 ## 31 December 2026, housekeeping
 
 This applies to nothing you can see.

@@ -291,6 +291,12 @@ export const sampleConfig = {
                 calls: { dog: 2, siren: 1, horn: 1, rats: 1 },
                 callsPerMinute: 1,
             },
+            // Bells from the church, whoever rings them, and a door somewhere above.
+            oldTown: {
+                beds: { birds: 0.3 },
+                calls: { bell: 2.4, slam: 1, dog: 0.8, crow: 0.6 },
+                callsPerMinute: 0.7,
+            },
             flats: {
                 beds: { traffic: 0.35 },
                 calls: { lift: 2, dog: 1, slam: 1, ringing: 1, siren: 0.6 },

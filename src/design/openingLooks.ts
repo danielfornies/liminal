@@ -62,6 +62,7 @@ const openings = {
     downs: { style: 'timber', casing: 'bleachedWood', frames: ['bleachedWood'] },
     cornfield: { style: 'timber', casing: 'bleachedWood', frames: ['bleachedWood'] },
     courtyard: { style: 'architrave', casing: 'limestone', frames: ['metalDark'] },
+    oldTown: { style: 'stone', casing: 'estateStone', frames: ['plankOld', 'estateStone'] },
     cliffTerraces: { style: 'reveal', casing: 'conventStone', frames: ['plankOld', 'conventStone'] },
     backyards: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     desert: { style: 'stone', casing: 'sandstone', frames: ['sandstone'] },

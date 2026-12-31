@@ -396,9 +396,19 @@ export const createSharedUniforms = () => ({
     u_bedroomSeen: sharedNumber(0),
 });
 
-/** The vectors of one of the shared arrays (`u_spots`, `u_lamps`), changed in place. */
-export const vectorsOf = (array: { array: unknown[] }): Vector4[] =>
-    array.array.filter((value): value is Vector4 => value instanceof Vector4);
+/** An array handed to the shaders. three.js lets one stand without values, which none here does. */
+type ShaderArray = { array: unknown[] | null };
+
+/** The values of an array handed to the shaders, changed in place. */
+export const valuesOf = ({ array }: ShaderArray): unknown[] => {
+    if (!array) throw new Error('An array for the shaders has no values');
+
+    return array;
+};
+
+/** The vectors of one of the arrays handed to the shaders (`u_spots`, `u_lamps`), changed in place. */
+export const vectorsOf = (array: ShaderArray): Vector4[] =>
+    valuesOf(array).filter((value): value is Vector4 => value instanceof Vector4);
 
 /** The nodes every shader of the world shares: see {@link createSharedUniforms}. */
 export type SharedUniforms = ReturnType<typeof createSharedUniforms>;

@@ -28,6 +28,9 @@ export const neighborOf = ({ x, z }: ChunkCoordinates, side: Side): ChunkCoordin
 export const sideToward = (chunk: ChunkCoordinates, to: ChunkCoordinates): Side =>
     sides.find((side) => chunkKey(neighborOf(chunk, side)) === chunkKey(to)) ?? 'n';
 
+/** The side of a chunk that lies most nearly along `way`. */
+export const sideFacing = ([x, z]: Vec2): Side => (Math.abs(x) > Math.abs(z) ? (x > 0 ? 'e' : 'w') : z > 0 ? 's' : 'n');
+
 /**
  * The key of the edge on `side` of a chunk, shared by the chunk beyond it.
  * `h:x:z` is the edge along x at the chunk border z; `v:x:z` the edge along z at border x.

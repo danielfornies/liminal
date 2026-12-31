@@ -134,6 +134,8 @@ export const elevationConfig = {
         gallery: { perChunk: 0.8, limit: 9, jitter: 0.25 },
         street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
+        /** The old town is heaped on its hill: every few houses stand on a shelf of their own. */
+        oldTown: { perChunk: 0, limit: 0, jitter: 0, wing: 2, follow: 1 },
         flats: { perChunk: 0, limit: 0, jitter: 0 },
         /** Megablocks stand at the street's level: a plaza is one floor, and what climbs is inside each block. */
         megablock: { perChunk: 0, limit: 0, jitter: 0, wing: 14 },

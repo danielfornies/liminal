@@ -17,6 +17,13 @@ test('the sea stands lower the further the walk goes on, and never runs dry befo
     }
 });
 
+test('it drains more slowly for someone it took, and is no deeper for it', () => {
+    const slowly = Array.from({ length: 40 }, (_, past) => seaStandsAt(past, 40, 2));
+    for (const [past, level] of slowly.entries()) expect(level).toBeGreaterThanOrEqual(seaStandsAt(past, 40));
+    expect(slowly[10]).toBeGreaterThan(seaStandsAt(10, 40));
+    expect(Math.max(...slowly)).toBe(drownedConfig.depths[0]);
+});
+
 test('nobody who crouches in it goes under', () => {
     for (const depth of drownedConfig.depths) expect(depth).toBeLessThan(worldConfig.crouch.eyeHeight - 0.05);
 });

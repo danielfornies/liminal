@@ -35,7 +35,7 @@ import {
 import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../design/worldConfig';
 import { namedLoop } from '../materials/nodes/namedLoop';
-import type { SharedUniforms } from '../materials/sharedUniforms';
+import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
 import { distanceBetween } from '../shared/geometry';
 import type { StandingWater } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
@@ -457,7 +457,7 @@ export class WaterSurface {
     }
 
     private setImpulses(impulses: readonly WaterImpulse[]): void {
-        const slots = this.impulseSlots.array.filter((value): value is Vector4 => value instanceof Vector4);
+        const slots = vectorsOf(this.impulseSlots);
         const count = Math.min(impulses.length, slots.length);
         for (let index = 0; index < count; index++) {
             const { position, radius, height } = impulses[index];

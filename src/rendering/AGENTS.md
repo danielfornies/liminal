@@ -35,6 +35,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `sea/` | The sea out to the horizon, and the sea in the rooms: [`sea/AGENTS.md`](sea/AGENTS.md) |
 | `eveningSky.ts` | What a low sun does to the sky: the fire along the horizon, the red and pink over it, the rays, and the high cloud lit from beneath |
+| `prism.ts` | The light of the sun faintly parted into its colours over the whole sky by day, as if a prism as big as the sky hung in it |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, storms, what drifts and falls through the air, and what it does to surfaces and lamps: [`weather/AGENTS.md`](weather/AGENTS.md) |
 | `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
@@ -405,6 +406,16 @@ Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addS
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in
 `materials/nodes/sunlit.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
 It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
+
+### The parted light
+
+By day the whole sky is a little out of its own colour, as if a prism nobody can see hung high up in it and parted the light
+of the sun (`partedLight` in `prism.ts`). It is the only rainbow under the open sky, so no room raises one:
+
+- **No edge may show between two colours.** They take a good part of the sky to run through once, swell out of line and wander
+  over minutes. They pull the sky towards a colour and leave it as bright as it was.
+- It asks nothing of a zone. It goes by how strongly the sun shines there, so night and the moon have none.
+- A lid of cloud or a mist keeps most of it out. It gives out towards the horizon, where the land pales into haze that has none of it.
 
 ### The evening sky
 

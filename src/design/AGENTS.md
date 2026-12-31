@@ -30,6 +30,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `abyss.ts` | What waits past the lip of the abyss: when it calls, goes by and comes, and how long whoever is let go falls |
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
+| `washedUp.ts` | Where the great wave leaves whoever it takes, and what the climb from there is like |
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `clifftops.ts` | What stands at the top of a cliff over the sea on each shore: its rock, its railing, and the wall or bank before it |
 | `windingWay.ts` | The ways down a high cliff over the sea, a path or a stair cut in the rock, as the shape of the ground itself |
@@ -271,6 +272,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
     stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
     so no room of it ever meets the next at another height.
+  - **an old town**, from the forty-eighth edition (`laysOldTown`): a district of the night city and of the church, and a pocket of the
+    great houses, so that a walk may climb from the alleys through its lanes to a cathedral or its graves. `cameLater` in
+    `journey.ts` keeps it out of older worlds. It stands on small shelves of the land (`wing` in `elevation.ts`), so there is a
+    stair wherever the ground rises.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
     corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
     (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
@@ -294,7 +299,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is
   one wing of the theme behind its door, on one floor or on the open ground, with no wall inside it. Its last
   room is built from its zone's rarer rooms (the rarer, the likelier) that leave floor for something strange
-  (`holdsOddities`), and always holds an oddity, two where they fit. Half the
+  (`holdsOddities`), and holds an oddity, two where they fit. Over the clouds it ends in the open sky and nothing else. Half the
   time it is a glimpse of a theme from further on, or, past the last family, the white-tiled dream.
 - **No dead ends by accident.** Planning looks for pockets, a few rooms of the band behind a single way in
   (`world/pockets.ts`). It opens a second way out of each, on the level and as far along the band as it can, or
@@ -627,9 +632,25 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Then they are `under` it** with their eyes open, rolled over in black water full of what was in people's houses,
     some of which runs into them (`knocks`), the light less each time and their heart slowing until it stops
     (`heartbeatsUnder`). The water runs until its way is spent, hangs still, and draws back (`currentUnder`). Nothing they do helps.
-  - **Whoever does not is taken**, and wakes in bed in another dream (`sunkenDream.ts`, `save.sunken`): four places of twelve rooms
-    each, the ones they saw most of that hold water, the sea in all of them from the hallway on. It ends in a swamp, a sewer
-    or the catacombs. The dream it broke over is kept as it was, at the shore, with the wave in its picture.
+  - **Whoever does not is taken, and comes round in the same dream** where the wave has left them (`washedUp.ts`, `App.washUp`). It
+    never comes again there (`save.waveOver`). How they met it says where, and then how they have walked (`washedUpAt`):
+    - someone who ran and all but got away is thrown `inland`, into a flooded room a few chunks past the shore;
+    - someone who stared at it until it struck is left at the `lip` of the abyss, looking over it;
+    - someone the shore answered as having fled comes round in the `descent`, among the people of stone who go down into the dark;
+    - anyone else in what this `shore` has on its bed (`ownRooms`): the nave off the graves, the hotel's corridor off the resort,
+      and off a shore with nothing of the kind the sleeper's own bedroom, in whose bed they wake.
+  - **From the bed they climb**: up the slope, onto the beach and into the rooms the wave has been through (`drowned.ts`). Whatever takes
+    them by the lip before they are ashore brings them back to where the wave left them (`save.washedUp`), never to the beach.
+  - **The mood of the shore is in the climb** (`climbOf`). Off a creepy one lamps are lit up the slope, one after another, as if somebody
+    had gone before them (`save.lampsHome`, laid as the lamps out of a cove are). Off a menacing one the wave is still draining away:
+    it draws at them down the slope and lets go again (`undertowAt`), the water is dark with silt, and what lives past the lip is heard
+    close behind all the way. **The undertow is always slower than they walk**, and has no hold on someone who crouches.
+  - **The sea stands longer in the rooms past the shore for someone it took** (`drains`, `save.waveTook`), and nature has turned in
+    them (`steeped` in a room's record), so having got away from it is worth something.
+  - `WorldLayout.leftOnBed` lays the room in the nearest chunk of the bed nobody has built, so it changes no place already met.
+  - `?zone=sea&mood=creepy&washed=` with `lip`, `descent` or a shore such as `graves` begins there. In a whole
+    dream it begins from its last shore: `?dream=hotel,street,hotel,hotel,metro&washed=inland`.
+  - Older saves may hold a dream that began again after the wave (`save.sunken`, `sunkenDream.ts`): the sea in all of it. No new one begins.
   - `?zone=sea&mood=menacing&wave=1&falls=0..1` holds it so far along its way in.
 - **It has been through the rooms past that shore** (`drowned.ts`). Where the last bay is creepy or menacing, its wave a black one
   (`comesIn`), the sea stands in the rooms of the walk past that shore, all the way to the front door.
@@ -868,7 +889,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - panelled front doors in the flats and the empty houses;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
-- ledged plank doors on strap hinges in the caves, the barren winter and the swamps;
+- ledged plank doors on strap hinges in the caves, the barren winter, the swamps and, seldom, the old town;
 - iron gates in the streets, the sewers, the canyons, the desert, the fairs, the cemetery, the
   catacombs and hell, and paling gates in the fields, the downs, the corn, the back gardens and the forest.
 
@@ -938,7 +959,7 @@ shuts. You cannot walk through a shut one. Every door you move is kept in the sa
 
 Now and then the world forgets what a place is for. After a room is built and before its shell goes up,
 `oddities.ts` may slip something strange into it, and always something, two where they fit, into the last
-room of a dead end:
+room of a dead end, but over the clouds, where there is no floor to spare for it:
 
 - a stray object from another zone, or a familiar object at the wrong scale;
 - a set of furniture hanging from the ceiling;
@@ -947,7 +968,7 @@ room of a dead end:
   - a door too small to use;
   - a door in a solid wall that opens onto bricks, a painted sky or nothing;
 - a stair that climbs to nothing, or a cable that hangs out of the dark;
-- floating rocks and spheres;
+- a mirror ball floating in a room, but never under the sky, which is kept empty;
 - a painted sky in place of a ceiling or wall;
 - rows of empty chairs facing a wall, or a curtain hung across the room;
 - water out of place: a lamp afloat in a pool, or a pool where no pool should be;
@@ -1426,6 +1447,7 @@ plan of its own, and the plan decides the edges between two of its rooms that li
 | `midway` | fair | One broad way straight through, rides open to it, hoardings behind them |
 | `rounds` | night fair | Rounds of booths about a middle, with one sure gap in each |
 | `doglegs` | alleys | Always on round a corner, never straight ahead |
+| `snicket` | old town | One way open to the sky and the next a low passage under a house, never across from one another |
 | `meander` | furniture store, arcade, night pools, sauna, abandoned park | One path that winds past everything, with a few doors that cut through |
 | `trunkAndBranches` | sewers | A trunk every four lines, and branches that run down to it and seldom join |
 | `greatHalls` | concrete halls, clubs | Halls of four rooms or two, laid like bricks |
@@ -1553,7 +1575,7 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
   - **What is strange in it.** Oddities and the small things left about lean to the tones that suit the mood (`tones`): wonder in a
     dreamy place, dread in a creepy one. The places kept empty (`keptEmpty`) let one in once the hold is firm (`fillsFrom`).
   - **A mark** (`moodMarks.ts`), in the places with little of their own to bend, such as caves, canyons, tunnels and open land: stones going up in a
-    winding line with nothing under them, rain that stopped before the floor, black thorns all leaning one way, bare
+    winding line with nothing under them, though never under the sky, rain that stopped before the floor, black thorns all leaning one way, bare
     footprints that go on up the wall, or one chair. A whole wing has the same one. A new zone of that kind goes in `sparse`.
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
