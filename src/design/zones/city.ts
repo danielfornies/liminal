@@ -61,21 +61,21 @@ export const cityZones = {
         ceilingHeight: 12,
         wainscotHeight: 2.2,
         form: { cornerRadius: 0.9, arches: true, facade: 'backs', edgeRadius: 0.04 },
-        materials: { floor: 'alleyAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickRed' },
-        // Whitewash and yellow brick sink into sodium amber, rusted iron into a red like old blood.
+        materials: { floor: 'alleyAsphalt', ceiling: 'plaster', wallLower: 'flakedConcrete', wallUpper: 'wornBrick' },
+        // Old limewash and smoky yellow brick sink into sodium amber, rusted iron into a red like old blood.
         finishes: [
             {
-                floor: 'cobbleAlley',
+                floor: 'riverCobble',
                 ceiling: 'plaster',
-                wallLower: 'whitewash',
-                wallUpper: 'yellowBrick',
+                wallLower: 'washCream',
+                wallUpper: 'stockBrick',
                 grade: { tint: [1.04, 0.97, 0.94], shade: [1.05, 0.86, 0.72] },
             },
             {
-                floor: 'herringboneRed',
+                floor: 'riverCobble',
                 ceiling: 'plaster',
                 wallLower: 'corrugatedRust',
-                wallUpper: 'brickDark',
+                wallUpper: 'sootBrick',
                 grade: { tint: [1.06, 0.94, 0.96], shade: [1.05, 0.8, 0.8] },
             },
         ],
