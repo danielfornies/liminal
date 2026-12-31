@@ -1,11 +1,9 @@
 import {
-    all,
     convertToTexture,
     ivec2,
     pass,
     renderOutput,
     screenCoordinate,
-    select,
     texture,
     textureLoad,
     toneMappingExposure,
@@ -28,7 +26,7 @@ import { nodeOf } from '../materials/nodes/nodeOf';
 import { watchWaterFrom } from '../materials/nodes/viewUnderWater';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
-import { ambientOcclusion, kept } from './AmbientOcclusion';
+import { ambientOcclusion, finite, kept } from './AmbientOcclusion';
 import { Arrivals } from './Arrivals';
 import { BeneathWave, eyesight } from './BeneathWave';
 import { glareRound } from './bloom';
@@ -69,13 +67,6 @@ export type GradeSettings = {
     /** Whether it shows at once all the same, for something vast is on the move out there. */
     isAtOnce: boolean;
 };
-
-/**
- * The colour, or black where any channel is not a number. One NaN pixel left in the image would spread
- * through the blur of bloom, and of ambient occlusion, into black blocks. A comparison fails for NaN as
- * well as for infinity, and half floats top out at 65504.
- */
-const finite = (colour: Node<'vec4'>) => select(all(colour.abs().lessThan(vec4(65504))), colour, vec4(0, 0, 0, 1));
 
 /**
  * The first of the samples `depth` holds for each pixel, in a texture of its own. Every pass after the scene reads the
@@ -140,7 +131,7 @@ export class PostProcessing {
         const colour = finite(drawn);
         const depth = this.seenDepth;
         const shaded = this.passes.ambientOcclusion
-            ? vec4(colour.rgb.mul(ambientOcclusion(depth, this.camera, this.shared)), colour.a)
+            ? vec4(colour.rgb.mul(ambientOcclusion(depth, drawn, this.camera, this.shared)), colour.a)
             : colour;
         const clouded = this.clouds.over(drawn, shaded, depth, this.camera);
         const lit = this.shafts.over(clouded, depth, this.camera);

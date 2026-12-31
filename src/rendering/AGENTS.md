@@ -12,7 +12,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts`, `BeneathWave.ts`, `wreckage.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer, the dark of dread, and what is seen under the great wave |
 | `farWayLook.ts` | How the ways over the clouds pale, sink into the cloud and thin away in the distance |
-| `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
+| `AmbientOcclusion.ts` | How corners and the feet of things darken and take on the colour of what stands near, found from the view's depth and colours |
 | `bloom.ts` | The halos round what is bright |
 | `HazeGrid.ts` | The haze of a view, marched once for all that is drawn in it |
 | `SmallPasses.ts` | A chain of small passes over the view, worked out in one compute pass on WebGPU |
@@ -75,7 +75,8 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
    pass from here on reads instead (`firstSampleOf`);
 3. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
    distances, which stays in the GPU's cache as its full depth does not, then evened out, and faded with what
-   the haze hides;
+   the haze hides. It brings light back from what closes a corner in (see Light and air), read from a quarter-size copy of
+   the view;
 4. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
 5. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
 6. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
@@ -248,12 +249,31 @@ Two more rules keep bright surfaces from blinding:
 - the light a pool throws up onto its ceiling and walls is its lamps' light spread over the water, seen
   through the water's view factor, so a big pool is no brighter overhead than a small one.
 
+**What stands near a surface throws its colour on it** (`withBounce` in `AmbientOcclusion.ts`): the floor under a red chair
+turns red, and the foot of a white wall takes the green of the carpet. The light field bounces light too, but in cells of a metre
+or two. This is the last metre, worked out for each pixel:
+
+- each look for what shuts light out also remembers where the highest of it stood, and reads its colour there once;
+- how pale a surface is and how much light falls on it are not known apart, only its colour. So what comes back is counted
+  against the two colours together, and **nothing comes out brighter than it was drawn**;
+- it knows only what is in the view, so a colour thrown from outside it goes as the thing leaves the picture.
+
 Floors share one planar reflection, and only the nearest ceiling fixtures get point lights. A lamp keeps
 its point light until another clearly outranks it, and fades as it gains or loses one (`lampHandover` in
 `FixtureLights.ts`, `shared/heldSlots.ts`), so a room never turns lit or dark at a stroke as you walk. The mirror
 shows the next room or two and nothing too small for its distance, with the hazed sky beyond, but every lamp
 (`reflectionCut` in `PlanarReflection.ts`), and none of the ferns, which are too
 small and low (`unmirrored` on a material). So it costs a fraction of the view rather than a second one.
+
+**The mirror is sharp where a thing meets the floor and softer the higher it stands**, as light scattered by a rough floor is
+(`materials/nodes/floorMirror.ts`):
+
+- solid surfaces drawn in the mirror write into alpha what share of the way from the eye past the floor lies beyond it, which the
+  height of the thing and the height of the eye tell between them;
+- the floor reads that first, a little sharper than it means to blur, then reads the mirror as many levels sharper as it says;
+- bumps in the floor shift the mirror by the same share, so a chair's feet meet their own reflection;
+- what is see-through, and the sky, count as endlessly far off. **Any new solid material the mirror shows ends in
+  `mirroredAlpha`**, or it is blurred as the sky is.
 
 Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them, but once (`world/AGENTS.md` § The one in the looking-glass). A material
 with `mirror` shows the room round the nearest mirror, seen from a point out in front of it in six small views

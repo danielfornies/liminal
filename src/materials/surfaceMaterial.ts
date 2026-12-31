@@ -1,6 +1,5 @@
 import { Color, type Material } from 'three';
 import {
-    abs,
     atan,
     BRDF_Lambert,
     bool,
@@ -80,6 +79,7 @@ import { causticPattern } from './nodes/caustics';
 import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
 import { drivenPosition } from './nodes/drives';
 import { fanOpening } from './nodes/fan';
+import { mirroredAlpha, withReflection } from './nodes/floorMirror';
 import { grainOn, grimeOn } from './nodes/grain';
 import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
@@ -131,6 +131,12 @@ const colourOf = (input: LightingModelDirectInput): Node<'vec3'> =>
 
 /** How far over the eye the outside of a building reads how much of the sky reaches it, clear of what stands about. */
 const outsideAbove = 5;
+
+/** How far off a surface it reads the light field, in metres: a wall reads the room it faces rather than the one behind it. */
+const lightFieldOff = 0.6;
+
+/** How many times as far as it leans a bump looks aside for its light, so that relief turned to the lamps stands out from that turned away. */
+const lightFieldLean = 2.6;
 
 /** How bright a room mirrors against the light that falls on the surface, whose lamps' own light it leaves out. */
 const roomSheenStrength = 1.5;
@@ -253,7 +259,9 @@ class SurfaceLightingModel extends PhysicalLightingModel {
 
     /** The light field a little off the surface. The outside of a building has none of the lamps of the rooms under it. */
     private lampsHere(): Node<'vec4'> {
-        if (!this.kind.outside) return sampleLightField(this.shared, positionWorld.add(normalWorld.mul(0.6)));
+        const { surfaceNormal } = this.surfaceFinish;
+        const towards = mix(surfaceNormal, normalWorld, lightFieldLean).mul(lightFieldOff);
+        if (!this.kind.outside) return sampleLightField(this.shared, positionWorld.add(towards));
 
         return vec4(0, 0, 0, sampleLightField(this.shared, cameraPosition.add(vec3(0, outsideAbove, 0))).a);
     }
@@ -291,7 +299,6 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         const environment = irradiance.mul(daylight).toVar();
         irradiance.assign(water ? fill.mul(water.daylight).add(litByWater(shared, water)) : fill);
         radiance.mulAssign(daylight);
-        // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
         const field = this.lampsHere().toVar();
         irradiance.assign(
             irradiance.mul(field.a).add(field.rgb.mul(contactFillThrough(shared, finish.contactShadows))),
@@ -310,11 +317,16 @@ class SurfaceLightingModel extends PhysicalLightingModel {
 
         // A looking-glass shows its room by itself, and has no texture to spare for this (see `rendering/AGENTS.md`).
         if (!this.kind.mirrors) {
-            const ray = reflect(positionViewDirection.negate(), finish.normal).transformDirection(cameraWorldMatrix);
+            const ray = reflect(positionViewDirection.negate(), finish.normal)
+                .transformDirection(cameraWorldMatrix)
+                .toVar();
             const roughness = finish.roughness;
-            const sheen = roomSheenAt(shared, positionWorld, finish.surfaceNormal, ray.toVar(), roughness).toVar();
+            const sheen = roomSheenAt(shared, positionWorld, finish.surfaceNormal, ray, roughness).toVar();
             const light = luminance(irradiance).mul(roomSheenStrength / Math.PI);
             radiance.assign(mix(radiance, sheen.rgb.mul(light), sheen.a));
+            // Where a bump turns the look back into the surface, the surface itself is in the way of what it would mirror.
+            const clear = clamp(dot(ray, finish.surfaceNormal).add(1), 0, 1).toVar();
+            radiance.mulAssign(clear.mul(clear));
         }
 
         irradiance.addAssign(environment);
@@ -690,9 +702,9 @@ class Surface {
 
     /**
      * The lit colour with caustics, a smouldering pattern's glow and the floor's mirror over it, or the room a
-     * looking-glass shows, then the haze before it.
+     * looking-glass shows, then the haze before it. `isSolid` is false where its alpha says how much of it there is.
      */
-    output(outputNode: Node<'vec4'>): Node<'vec4'> {
+    output(outputNode: Node<'vec4'>, isSolid: boolean): Node<'vec4'> {
         const { shared } = this;
         const finish = this.finished();
         let color: Node<'vec3'> = outputNode.rgb;
@@ -707,7 +719,8 @@ class Surface {
         if (this.mirror) color = withMirror(shared, this.mirror, finish.surfaceNormal, color);
         this.finish = null;
         this.solidMix = null;
-        return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: this.bySea }), outputNode.a);
+        const alpha = isSolid ? mirroredAlpha(shared, outputNode.a) : outputNode.a;
+        return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: this.bySea }), alpha);
     }
 
     /**
@@ -896,32 +909,6 @@ const withCaustics = (shared: SharedUniforms, caustics: Caustics, color: Node<'v
 };
 
 /**
- * The floor's mirror (see `PlanarReflection`), stronger at a glancing look and on glossier floors, drawn only on
- * the plane it was rendered for: floors on other levels would show it in the wrong place.
- */
-const withReflection = (
-    shared: SharedUniforms,
-    intensity: Node<'float'>,
-    surfaceRoughness: Node<'float'>,
-    color: Node<'vec3'>,
-): Node<'vec3'> => {
-    const facing = clamp(dot(normalView, normalize(positionView.negate())), 0, 1);
-    const fresnel = pow(facing.oneMinus(), 5).mul(0.96).add(0.04);
-    const projected = shared.u_reflectionMatrix.mul(vec4(positionWorld, 1)).toVar();
-    const at = projected.xy.div(projected.w).add(normalWorld.xz.mul(0.04)).toVar();
-    // Render targets are read with v running down the image.
-    const reflection = shared.u_reflectionMap.sample(vec2(at.x, at.y.oneMinus())).level(surfaceRoughness.mul(9)).rgb;
-    const gloss = pow(clamp(surfaceRoughness.oneMinus(), 0, 1), 2);
-    const onPlane = smoothstep(0.2, 0.6, abs(positionWorld.y.sub(shared.u_reflectionHeight))).oneMinus();
-    const amount = clamp(
-        fresnel.mul(gloss).mul(intensity).mul(shared.u_reflectionIntensity).mul(onPlane).mul(1.6),
-        0,
-        1,
-    );
-    return mix(color, reflection, amount);
-};
-
-/**
  * What a looking-glass shows: the room round the nearest mirror (see `MirrorProbe`), found where the ray
  * reflected off the glass's own face leaves the box the room is taken as, softened by `blur` and tinted by the
  * glass. A glass outside that box keeps its own lit colour.
@@ -944,6 +931,9 @@ const withMirror = (
     const inside = above.x.mul(above.y).mul(above.z).mul(below.x).mul(below.y).mul(below.z);
     return mix(color, seen.mul(materialColor.rgb), inside);
 };
+
+/** Whether a material hides all that is behind it, wherever it is drawn at all. */
+const isSolid = ({ transparent, alphaToCoverage }: Material): boolean => !transparent && !alphaToCoverage;
 
 /** A lit surface of the world: three.js's standard material with all that {@link Surface} adds. */
 export class SurfaceMaterial extends MeshStandardNodeMaterial {
@@ -993,7 +983,10 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
     }
 
     setupOutput(builder: NodeBuilder, outputNode: Node): Node {
-        return super.setupOutput(builder, this.surface.output(nodeOf<'vec4'>(outputNode, 'The lit colour')));
+        return super.setupOutput(
+            builder,
+            this.surface.output(nodeOf<'vec4'>(outputNode, 'The lit colour'), isSolid(this)),
+        );
     }
 }
 
@@ -1062,7 +1055,10 @@ export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
     }
 
     setupOutput(builder: NodeBuilder, outputNode: Node): Node {
-        return super.setupOutput(builder, this.surface.output(nodeOf<'vec4'>(outputNode, 'The lit colour')));
+        return super.setupOutput(
+            builder,
+            this.surface.output(nodeOf<'vec4'>(outputNode, 'The lit colour'), isSolid(this)),
+        );
     }
 }
 
@@ -1158,7 +1154,7 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
             builder,
             vec4(
                 applyAtmosphericFog(this.shared, glow, positionWorld, { shinesInTheDark: this.shinesInTheDark }),
-                output.a,
+                isSolid(this) ? mirroredAlpha(this.shared, output.a) : output.a,
             ),
         );
     }
