@@ -6,7 +6,7 @@ What changed in the game with each update of the live site, newest first.
 
 The shape of the bed applies to dreams you begin from now on. The water, the light and what lies about in it change in all of them, wherever you have not been yet.
 
-- Every shore has a sea of its own now, until you are a good way down. It is brown off the wood, very blue off the snow, and clear off the riviera. After that it is the same sea for everybody.
+- Every shore has a sea of its own now, until you are a good way down. It is olive off the wood, very blue off the snow, and clear off the riviera. After that it is the same sea for everybody.
 - The bed is not flat any more. There are holes in it, and towers, and a valley that goes down. Everything can be climbed out of. We checked.
 - Somebody has been drawing circles in the sand, very neatly. There is one thing in the middle of each. Something else was dragged past, and we have no circle for that.
 - You will find what each place lost. The horses from the pier have got a long way. The telephone box still has its light on.
