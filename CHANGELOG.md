@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 31 December 2026, it keeps going
+
+This applies to the last shore of the creepier dreams.
+
+- The wave used to stop once it was over you, and fall. Water does not do that. It now carries on, and falls as well.
+- What comes over your head lands in front of you. A good deal of it then comes back. You will have noticed the other lot, behind.
+- Under it, the water runs for about six seconds and stops. Everything hangs there. Then it goes the other way.
+- If you got away, you may now turn round. It comes up the beach after you, slower and slower, and stops. We measured. It was thirteen metres.
+
 ## 31 December 2026, the street you know
 
 This applies to every Drift you begin from now on. The dreams you are in keep the beginning they had.

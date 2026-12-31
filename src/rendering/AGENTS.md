@@ -655,9 +655,15 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   - **Its crest comes down in a barrel** (`closes`), one curve from its foot up its face, over the eye and down to the ground
     inland (`round` in `materials/tsunamiMaterial.ts`), a curtain of water falling before it. It shuts the sky out, so what is
     left of that is a slit ahead, and `light` in `world/WaveFalling.ts` dims the rest.
+  - **White water runs in before it** (`sea/Breaker.ts`): fronts of foam with rags of spray torn off the top. The wave lies behind
+    everything, but these stand in the place, and go over the rocks and houses one after another.
+    - They write no depth, or the lens takes them to be out of focus. So their rows are drawn with the nearest last.
+    - Their foam is cut from noise in three dimensions that moves with the front. Laid along their faces it smears at every fold.
   - **What falls off it round the player** is `sea/Deluge.ts`: sheets of white water, the nearest in front of the eyes. Each is
     two falls, one through the other, in heads hardly longer than they are wide: drawn out any longer, it hangs like a curtain.
   - **The tide turns** (`Tide.surge`): the level of the sea itself comes up the beach, so it is waded in and sounds like any water.
+  - **Nothing far off comes in slowly while its crest comes down** (`isAtOnce` in `Arrivals.ts`). The view kept as a room is built
+    would lie over the moving water, as it was a second ago, with a bright line round it.
   - Whoever it strikes sees nothing of the place after that, only `BeneathWave.ts`: a place of its own, drawn to a texture
     the film grade shows instead. It holds black water in clouds, grit and bubbles, and all of `wreckage.ts` carried round
     the eye. It is made ready as the crest begins to come down, so that nothing is compiled as it strikes.

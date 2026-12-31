@@ -150,16 +150,17 @@ export class Arrivals {
 
     /**
      * Before a frame is drawn: keeps the last one should `changes`, which counts all that comes and goes at a stroke, have
-     * moved on, and lets the one kept give way a little more. The `nearest` of what changed was so many metres off.
+     * moved on, and lets the one kept give way a little more. The `nearest` of what changed was so many metres off. Where what is
+     * far off is itself on the move, all of it `isAtOnce`: kept, it would lie over itself as it was.
      */
-    update(changes: number, nearest: number, deltaSeconds: number): void {
+    update(changes: number, nearest: number, deltaSeconds: number, isAtOnce: boolean): void {
         const { camera, passed, far } = this;
         this.warm();
         const step = deltaSeconds / arrivalConfig.seconds;
         camera.updateMatrixWorld();
         camera.getWorldPosition(this.eye);
         const isElsewhere = this.eye.distanceTo(this.lastEye) > arrivalConfig.leap;
-        if (changes !== this.changes && !isElsewhere && far) {
+        if (changes !== this.changes && !isElsewhere && !isAtOnce && far) {
             // Made while the uniforms still say how the last frame showed the one kept before.
             this.turn = 1 - this.turn;
             const next = this.keeps[this.turn];
@@ -173,7 +174,7 @@ export class Arrivals {
             this.reach.value.copy(reachFor(Math.min(nearest, passed.value < 1 ? this.reach.value.y : usual)));
             // A step on already, or rooms that came frame after frame would hold the view still.
             passed.value = Math.min(1, step);
-        } else passed.value = isElsewhere ? 1 : Math.min(1, passed.value + step);
+        } else passed.value = isElsewhere || isAtOnce ? 1 : Math.min(1, passed.value + step);
         camera.getWorldDirection(this.way);
         const { metres, turn } = arrivalConfig.stirs;
         this.stirred.value = Math.min(

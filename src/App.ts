@@ -1310,6 +1310,7 @@ export class App {
             },
             take: () => this.takenByTheWave(),
             pass: (seconds) => {
+                this.audio.waveLands();
                 this.audio.fromTheAbyss?.carry(seconds);
                 save.waveOver = true;
             },
@@ -1340,11 +1341,13 @@ export class App {
         tsunami.fall = this.options.falls ?? waveFalling.overShore;
         tsunami.isOver = waveFalling.isOver;
         tsunami.closes = waveFalling.closes;
-        const { deep } = waveFallConfig.floods;
-        ocean.surge = { come: waveFalling.floods, feet: this.player.position.y, deep };
+        const { broken, thrown, lands, isPassing, floods, deep } = waveFalling;
+        tsunami.breaking = { broken, thrown, lands, isPassing };
+        ocean.surge = { come: floods, feet: this.player.position.y, deep };
+        ocean.breaker.update(waveFalling.whiteWater, [x, this.player.position.y, z], isPassing);
         ocean.deluge.update(waveFalling.pours, [x, this.player.position.y, z]);
         if (waveFalling.underFor === undefined)
-            this.audio.waveUpon(waveFalling.isOver ? 0 : waveFalling.come, waveFalling);
+            this.audio.waveUpon(waveFalling.roar, isPassing ? { closes: 0, pours: 0, isQuiet: false } : waveFalling);
     }
 
     /** What someone it has struck sees, and less thrown about for someone who asked for less motion. It is made ready as it comes. */
@@ -2880,6 +2883,7 @@ export class App {
                 under: this.underTheWave,
                 changes: this.strokes.count + this.standIns.version + this.farWays.version,
                 nearestChange,
+                isAtOnce: closes > 0,
             });
         // The sun's shadows are drawn along with the view when they are due.
         const seen = this.streamer.inSight(this.camera.position.toArray());

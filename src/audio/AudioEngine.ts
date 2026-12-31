@@ -3,6 +3,7 @@ import type { WaveManner } from '../design/greatWave';
 import type { BeastCry } from '../design/huntingBeasts';
 import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import type { Call } from '../design/sensing';
+import { waveFallConfig } from '../design/waveFall';
 import { zones } from '../design/zones';
 import { lerp, smoothstep } from '../shared/math';
 import { typedEntries, typedKeys } from '../shared/objects';
@@ -541,6 +542,12 @@ export class AudioEngine {
     /** Its crest is coming down on them. */
     waveBreaks(): void {
         this.upon?.fall();
+    }
+
+    /** It lands short of them, out of their reach. */
+    waveLands(): void {
+        const { spent, at } = waveFallConfig.throws;
+        this.upon?.land(spent * at, 0.7);
     }
 
     /** It strikes them. The world they were in is not heard again. */
