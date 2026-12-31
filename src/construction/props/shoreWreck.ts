@@ -248,7 +248,8 @@ const layOrder = (context: ChunkContext): void => {
         const yaw = (ahead.out > behind.out ? ahead : behind).yaw + random.range(-0.06, 0.06);
         const elevation = context.groundHeight(at);
         if (!isDoors) {
-            addWhiteChair(context, { position: at, turns: 0, elevation: elevation - 0.03, pose: { yaw } });
+            // A chair has its back to +z.
+            addWhiteChair(context, { position: at, turns: 2, elevation: elevation - 0.03, pose: { yaw } });
             continue;
         }
         const pose = { yaw, pitch: random.range(-0.07, 0.07), roll: random.range(-0.05, 0.05) };
