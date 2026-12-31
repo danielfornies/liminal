@@ -1,4 +1,4 @@
-import { goneAfter, type Hunt, huntBegun, huntConfig } from '../design/huntingBeasts';
+import { caughtTimes, type Hunt, huntBegun } from '../design/huntingBeasts';
 import {
     eyesKindled,
     fromMouth,
@@ -19,6 +19,7 @@ import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import { leapAt, nearnessOf } from './BeastHunt';
 import type { WorldPhysics } from './WorldPhysics';
+import { headOf } from './wolfSpring';
 
 /** How the wolf is drawn now: how it stands, how brightly its eyes burn, how far their lids are open and how far they loom. */
 export type LurkingLook = { standing: BeastStanding; pose: BeastPose; burning: number; lids: number; looming: number };
@@ -101,11 +102,11 @@ export class LurkingWolf {
         private readonly memory: { wolfSlain?: true },
     ) {}
 
-    /** The hunt as it goes, and how far off it is, while it comes for the player or has them. */
-    get now(): { hunt: Hunt; distance: number } | undefined {
+    /** The hunt as it goes, how far off it is and where its head is, while it comes for the player or has them. */
+    get now(): { hunt: Hunt; distance: number; head: Vec3 } | undefined {
         const { wolf } = this;
         return wolf && (wolf.phase.kind === 'comes' || wolf.phase.kind === 'caught')
-            ? { hunt: wolf.hunt, distance: this.distance }
+            ? { hunt: wolf.hunt, distance: this.distance, head: headOf(wolf) }
             : undefined;
     }
 
@@ -239,7 +240,7 @@ export class LurkingWolf {
         if (this.distance <= reach && Math.abs(wolf.feet[1] - feet[1]) < 1.2) {
             wolf.hunt = { ...wolf.hunt, state: 'caught', seconds: 0 };
             wolf.phase = { kind: 'caught' };
-            this.hooks.maul(wolf.feet, huntConfig.caught.silenced);
+            this.hooks.maul(wolf.feet, caughtTimes(wolf.kind).silenced);
             this.hooks.growl(undefined);
             return;
         }
@@ -307,7 +308,7 @@ export class LurkingWolf {
     private fall(wolf: Wolf, player: LurkedFor): void {
         wolf.hunt = { ...wolf.hunt, seconds: wolf.hunt.seconds + player.deltaSeconds };
         leapAt(wolf, player);
-        if (wolf.hunt.seconds < goneAfter) return;
+        if (wolf.hunt.seconds < caughtTimes(wolf.kind).gone) return;
 
         this.memory.wolfSlain = true;
         this.wolf = this.laidIn(wolf.key, wolf.lair);
@@ -323,7 +324,8 @@ export class LurkingWolf {
         const isLit = phase.kind === 'comes' || phase.kind === 'caught';
         const lids = isLit ? 1 : phase.kind === 'wakes' ? lidsOpen(phase.seconds) : 0;
         const looming = isLit || phase.kind === 'wakes' ? loomingAt(fromMouth(lair, feet).out) : 0;
-        const burning = phase.kind === 'wakes' ? eyesKindled(phase.seconds) : lids * lerp(1, wakes.burns, looming);
+        const burnsNow = phase.kind === 'caught' ? wakes.springs : lerp(1, wakes.burns, looming);
+        const burning = phase.kind === 'wakes' ? eyesKindled(phase.seconds) : lids * burnsNow;
         this.hooks.figure.pose({
             standing: { feet, turn, tilt, roll, size, paws: tread?.paws },
             pose,

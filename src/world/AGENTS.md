@@ -21,7 +21,7 @@ number to tune goes in `design/`, and what remembers, waits or moves goes here.
 | `LeadingLight.ts`, `Sensing.ts`, `signsRound.ts` | What shows the way on to someone lost, or keeping still |
 | `restingPlaces.ts`, `placesToWake.ts`, `Sleeping.ts` | How a body rests on each kind of seat, where it may wake, and sleep in the dream |
 | `Unease.ts`, `Bearing.ts`, `Shelter.ts` | The director of uneasy moments, how the player carries themselves, and whether they are out of the weather |
-| `BeastHunt.ts`, `BeastPack.ts`, `StandingBeasts.ts`, `Stalker.ts`, `LurkingWolf.ts`, `crawling.ts` | The wolf, the goat and the wrecks that hunt, those that join in, those that still stand, and the wolf in the tunnel |
+| `BeastHunt.ts`, `BeastPack.ts`, `StandingBeasts.ts`, `Stalker.ts`, `LurkingWolf.ts`, `wolfSpring.ts`, `crawling.ts` | The wolf, the goat and the wrecks that hunt, those that join in, those that still stand, and the wolf in the tunnel |
 | `DreamerStatue.ts`, `statuePlaces.ts`, `StoodPlaces.ts`, `LookedAt.ts`, `LostPiece.ts`, `HandInHand.ts`, `Company.ts`, `InTheGlass.ts`, `TakenByDark.ts` | The statue that comes and goes, and each way of meeting it |
 | `WaveFalling.ts`, `Abyss.ts`, `SeaDraining.ts`, `SeaLock.ts`, `LockPassage.ts`, `LockBasin.ts` | The great wave coming in, what waits in the abyss, the sea going out of the rooms, and the locks and lifts |
 | `WeatherSpells.ts` | One weather turning into the next as the player walks |
@@ -194,10 +194,14 @@ wrecks hunt together. What sets one apart from another is in `beasts`.
 - **Keep staring** for `holds` seconds once it has stopped, from within `holdsWithin` metres, and its eyes go out. It is
   stone for good. Left well behind, it is back in its place once nobody sees either. From further off a stare only
   stops it.
-- **Let it come within two metres**, and it leaps with a cry: it crouches for an instant where it is (`gathers` in `beasts`), and
-  crosses the rest in a burst, its jaws snapping shut as the eyes close (`springAt` in `BeastHunt.ts`). The dark cuts the
-  cry off, and it drags them away. It is gone from where it once stood too. The save keeps which (`wolvesGone`), and how many
-  have hunted (`unease`).
+- **Let it come within two metres**, and it springs (`wolfSpring.ts`, timed by `springs` in `beasts`):
+  - It crouches where it is and snarls as they are turned to face it. Then it crosses the rest in a burst, its paws ahead of
+    it and its jaws wide.
+  - It bears them down and stands over them, and its jaws close round their face as their eyes shut. However large it is and
+    however low they are, its head ends right before their eyes.
+  - Someone who has asked their system for less motion is neither turned nor thrown (`struck`).
+  - The dark cuts its cry off, and it drags them away. It is gone from where it once stood too. The save keeps which
+    (`wolvesGone`), and how many have hunted (`unease`).
 - **Its paws stay where they come down**, each on the ground under it, however steep that is and however it turns
   (`rendering/wolfTread.ts`), as do those of the one in the tunnel.
 
@@ -276,7 +280,7 @@ uneasy moment that may or may not come: every walk out of a swamp has it, once (
   come down to their own size as the rest of it comes into the light.
 - **It comes**, on its belly as far as the mouth, and on its feet from there, faster than anyone runs (`comes`). No stare stops
   it. Out of its reach, it is back in its hole once nobody sees it.
-- **It leaps, and all goes dark.** A bough breaks. They come round on the ground before the hole, hurt, with the wolf dead
+- **It springs as any wolf does, and all goes dark**, its eyes flaring as it comes (`springs`). A bough breaks. They come round on the ground before the hole, hurt, with the wolf dead
   beside them, run through on a broken stake. It lies there for good, to one side of the way in and never across it, and the tunnel is empty. The save keeps that (`wolfSlain`).
 
 **Nothing else leads on.** `tunnelOut` in `WorldLayout.ts` stands it in the last room of the swamp on the way on, where

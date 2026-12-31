@@ -226,6 +226,11 @@ export class PlayerController {
         return [this.velocity.x, this.velocity.y];
     }
 
+    /** How high over their feet the eyes are held, crouched or upright. */
+    get eyeHeight(): number {
+        return lerp(worldConfig.eyeHeight, crouch.eyeHeight, this.duckEye);
+    }
+
     get speed(): number {
         return this.velocity.length();
     }
@@ -608,7 +613,6 @@ export class PlayerController {
         const sway = swing * movement.bobSway * bob * (1 + 1.4 * wading) * (1 + 0.5 * this.duck);
         // Hurt, every other step gives way a little.
         const limp = this.stamina.hurting * bob * Math.max(0, Math.sin(this.stridePhase));
-        const eye = lerp(worldConfig.eyeHeight, crouch.eyeHeight, this.duckEye);
         const lean = movement.crouchLean * this.duckEye;
         this.stoop = lerp(this.stoop, this.stamina.spent ? 1 : 0, dampFactor(3, deltaSeconds));
         const roll =
@@ -623,7 +627,7 @@ export class PlayerController {
         this.camera.position.set(
             this.position.x + Math.cos(this.yaw) * sway - Math.sin(this.yaw) * lean,
             this.position.y +
-                eye +
+                this.eyeHeight +
                 vertical -
                 movement.limpDip * limp -
                 movement.stoop.drop * this.stoop -

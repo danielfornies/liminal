@@ -1,4 +1,11 @@
-import { huntingFrame, restingLegs, type WolfLeg, type WolfPiece, wolfLegs } from '../construction/props/huntingWolf';
+import {
+    huntingFrame,
+    pieceJoints,
+    restingLegs,
+    type WolfLeg,
+    type WolfPiece,
+    wolfLegs,
+} from '../construction/props/huntingWolf';
 import { distanceBetween, headingTo, polar } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
@@ -32,11 +39,11 @@ export const wolfGait = {
     /** How far a paw rolls onto its toes, or back onto its heel, for its leg to reach, in radians, and where that end of it is. */
     rolls: { toes: { most: 0.8, end: 0.06 }, heel: { most: -0.6, end: -0.04 } },
     /** Gathered to spring: how far its haunches sink, how far it draws back over them, how far its front dips, and where its head goes. */
-    gathers: { sinks: 0.13, back: 0.13, dips: 0.12, head: [-0.07, 0.02] },
-    /** Springing: how far its front is thrown up, how far it rises, and how much further up it is thrown on its way. */
+    gathers: { sinks: 0.13, back: 0.13, dips: 0.02, head: [0.2, 0.06] },
+    /** Springing: how far its front is thrown up, how far it rises, and how much further up it is thrown on its way, at someone as tall as they come. */
     springs: { rears: 0.42, rises: 0.22, bucks: 0.2 },
-    /** Where its fore paws reach as it springs, and its hind ones are left, from where they rest, and how those are folded. */
-    throws: { fore: { up: 0.7, ahead: 0.5, fold: -1.1 }, hind: { up: 0, ahead: -0.24, fold: 0.5 } },
+    /** Where its fore paws reach as it springs, the higher the further it is thrown up, and its hind ones are left, from where they rest, and how those are folded. */
+    throws: { fore: { up: [0.24, 0.7], ahead: 0.5, fold: -1.1 }, hind: { up: [0, 0], ahead: -0.24, fold: 0.5 } },
     /** Over which shares of its spring its fore paws leave the ground, and then its hind ones, which it pushes off with. */
     lets: { fore: [0, 0.3], hind: [0.3, 0.8] },
 } as const;
@@ -72,11 +79,12 @@ const stretched = 0.985;
 type Footing = { paw: Point; aside: number; fold: number };
 
 /** Where `leg`, hanging from `root`, is wanted: as its gait has it over level ground, or over its `paw` on the ground, and thrown out as the wolf leaps. */
-const footingOf = (leg: WolfLeg, root: Vec3, { walked, leap }: BeastPose, paw?: Paw): Footing => {
+const footingOf = (leg: WolfLeg, root: Vec3, { walked, leap, rear }: BeastPose, paw?: Paw): Footing => {
     const { paw: rest } = bones[leg];
     const isHind = leg > 1;
     // Leaping, its forelegs reach out ahead and its hind ones push off behind.
-    const { up, ahead, fold: folded } = wolfGait.throws[isHind ? 'hind' : 'fore'];
+    const { up: ups, ahead, fold: folded } = wolfGait.throws[isHind ? 'hind' : 'fore'];
+    const up = lerp(ups[0], ups[1], rear);
     if (!paw) {
         const step = footAt(shareOf(walked, wolfGait.stride, wolfGait.starts[leg]), wolfGait);
         return {
@@ -210,14 +218,14 @@ const letDown = (footings: readonly Footing[], rootOf: (leg: WolfLeg) => Point, 
  */
 const carriageOf = (pose: BeastPose, paws?: readonly Paw[]) => {
     const { stride, crouch, bob, roll, crawl, gathers, springs } = wolfGait;
-    const { walked, leap, low, coil } = pose;
+    const { walked, leap, low, coil, rear } = pose;
     const turn = (walked / stride) * Math.PI * 2;
     const { lifts, tips, leans } = paws ? borneBy(paws) : { lifts: 0, tips: 0, leans: 0 };
     const rolls = (roll * Math.sin(turn) + leans) * (1 - leap);
     const held = lifts * (1 - leap) - crouch - crawl.sinks * low + bob * Math.sin(turn * 2);
-    const rises = held - gathers.sinks * coil + springs.rises * leap;
+    const rises = held - gathers.sinks * coil * (1 - low) + springs.rises * leap * rear;
     // About its hips: a leap throws its front up, the further on its way.
-    const thrown = springs.rears * leap + springs.bucks * Math.sin(Math.PI * leap);
+    const thrown = (springs.rears * leap + springs.bucks * Math.sin(Math.PI * leap)) * rear;
     const pitch = tips * (1 - leap) + gathers.dips * coil - thrown;
     const [cosine, sine] = [Math.cos(pitch), Math.sin(pitch)];
     const [cosineAcross, sineAcross] = [Math.cos(rolls), Math.sin(rolls)];
@@ -233,6 +241,20 @@ const carriageOf = (pose: BeastPose, paws?: readonly Paw[]) => {
     return { pitch, roll: rolls, place };
 };
 
+/** Where the joint of its head is on a body carried so: that hardly moves as it walks, for it is watching. */
+const headOn = ({ walked, low, coil }: BeastPose, [x, y, z]: Vec3): Vec3 => {
+    const { stride, bob, crawl, gathers } = wolfGait;
+    const steadied = bob * 0.7 * Math.sin((walked / stride) * Math.PI * 4);
+    return [
+        x,
+        y + crawl.head[0] * low + gathers.head[0] * coil - steadied,
+        z + crawl.head[1] * low + gathers.head[1] * coil,
+    ];
+};
+
+/** Where the joint of its head is in `pose` over level ground, from where it stands and facing +z. */
+export const huntingWolfHead = (pose: BeastPose): Vec3 => headOn(pose, carriageOf(pose).place(pieceJoints.head));
+
 /**
  * How every piece of the wolf stands in `pose`, from the ground under it, facing +z: over level ground, or over its `paws`
  * where they are given, told from where it stands as everything here is.
@@ -243,8 +265,8 @@ export const wolfStance = (
     jaw: Vec3,
     paws?: readonly Paw[],
 ): Map<WolfPiece, PieceStance> => {
-    const { stride, bob, blades, crawl, gathers } = wolfGait;
-    const { walked, leap, low, coil } = pose;
+    const { stride, blades } = wolfGait;
+    const { walked, leap } = pose;
     const { pitch, roll, place } = carriageOf(pose, paws);
     const rootOf = (leg: WolfLeg): Vec3 => place(restingLegs[leg].root);
     const footings = wolfLegs.map((leg) => {
@@ -260,28 +282,12 @@ export const wolfStance = (
         const rise = blades * Math.cos((ahead / (stride * wolfGait.planted)) * Math.PI * 2);
         return { ...body, at: [body.at[0], body.at[1] + rise, body.at[2] - ahead * 0.12] };
     };
-    const steady = onBody(head);
     return new Map<WolfPiece, PieceStance>([
         ['body', body],
         ['stake', body],
         ['blade:0', blade(0)],
         ['blade:1', blade(1)],
-        // Its head hardly moves as it walks: it is watching.
-        [
-            'head',
-            {
-                at: [
-                    steady[0],
-                    steady[1] +
-                        crawl.head[0] * low +
-                        gathers.head[0] * coil -
-                        bob * 0.7 * Math.sin((walked / stride) * Math.PI * 4),
-                    steady[2] + crawl.head[1] * low + gathers.head[1] * coil,
-                ],
-                pitch: pose.headPitch,
-                yaw: pose.headYaw,
-            },
-        ],
+        ['head', { at: headOn(pose, onBody(head)), pitch: pose.headPitch, yaw: pose.headYaw }],
         ['jaw', { at: jaw, pitch: pose.gape }],
         ...wolfLegs.flatMap((leg) => legStance(leg, onBody(restingLegs[leg].root), footings[leg])),
     ]);
