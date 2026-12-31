@@ -116,7 +116,7 @@ export const roomsLeftIn = {
 } as const satisfies Partial<Record<WashedUp, ArchetypeId>>;
 
 /** How many metres further out than its middle, or further in below 0, someone comes round in a room that has to be seen from there. */
-export const standsBack: Partial<Record<ArchetypeId, number>> = { drownedStreet: 4, seaBell: -5, seaDoor: -4 };
+export const standsBack: Partial<Record<ArchetypeId, number>> = { drownedStreet: 4, seaBell: -5, seaDoor: -4.4 };
 
 /** Where the sea has set them down so gently that nothing hurts. */
 export const isGentle = (place: WashedUp): boolean => place === 'bell' || place === 'slope';

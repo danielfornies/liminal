@@ -15,6 +15,15 @@ This applies to every dream that has not met its wave yet. If it has already bee
 - If you have been going down the ways that go nowhere, there is a door for you. It also goes somewhere else.
 - Whatever you looked at for longest is down there with you. It was looking for you as well.
 
+## 31 December 2026, lamp oil
+
+This applies to the old town and the back alleys, in all your dreams.
+
+- It is night in the old town. It had been about to be for some time.
+- The only light in the lanes is from oil lamps, and each of them lights its own door and a few of the steps. The rest of the steps are there too.
+- Most of the lamps have run dry. Nobody has been round to fill them. The ones that are burning have been filled by somebody.
+- If a window is lit, there is a candle behind it, and it shines on you as well.
+
 ## 31 December 2026, its age
 
 This applies to the old town and the back alleys, in all your dreams.

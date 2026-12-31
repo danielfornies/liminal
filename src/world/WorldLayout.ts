@@ -2954,7 +2954,7 @@ export class WorldLayout {
         const chunk = this.bedToLay(beach, room);
         if (!chunk) return undefined;
 
-        this.layOnBed(chunk, { archetype: room, variant: place === 'descent' ? 1 : 0 });
+        this.layOnBed(chunk, { archetype: room, variant: room === own || place === 'bed' ? 0 : 1 });
         this.lightTheWay(middleOf(chunk), outward);
         const [x, z] = middleOf(chunk);
         const further = standsBack[room] ?? 0;
