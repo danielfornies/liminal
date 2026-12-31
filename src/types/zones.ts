@@ -60,8 +60,8 @@ export type Atmosphere = {
     hemisphere: { skyColor: string; groundColor: string; intensity: number };
     /** Sunlight, or moonlight, in lux-like three.js units. 0 turns its shadows off. */
     sun: { intensity: number; color: string };
-    /** Image-based fill from the room environment map. */
-    environment: { intensity: number };
+    /** How strongly the open sky glows besides its `hemisphere`, in the same colours. Under a roof there is none. */
+    environment?: { intensity: number };
     exposure: number;
     /**
      * How dark the place goes where no fixture reaches, from 0 (the fill above lights it everywhere) to 1

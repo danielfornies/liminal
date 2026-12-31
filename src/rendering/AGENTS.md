@@ -389,8 +389,7 @@ bounce was. No two lamps are alike: each drifts a little warmer or greener, brig
 A room's mood dims or brightens all its lamps and leans them warm or cold (`design/AGENTS.md` § Moods).
 A slow mood over the world makes the dark between lamps run deeper in some wings than others. How dark a
 place goes where no lamp reaches is each zone's `darkness` (`types/zones.ts`). The night streets, the hotel,
-the night pools and the car park sink nearly black between their lamps, while daylit halls keep most of
-their fill. The darkness blends across borders with the rest of the air (`channels.darkness`), so a dark
+the night pools and the car park sink nearly black between their lamps, while light bounces on through daylit halls. The darkness blends across borders with the rest of the air (`channels.darkness`), so a dark
 wood thins into the bright land beside it rather than ending at the chunk's edge.
 
 **A room seen from afar never changes its light at a stroke.** A chunk is lit as soon as it is built, by the
@@ -410,6 +409,17 @@ Under WebGL 2, which has no compute passes that write textures, the CPU bakes th
 in `bake.ts`), a few rows a frame. So does a neighbourhood too full for the GPU's buffers (`packingCapacity`).
 **The two bakes match byte for byte.** A change to one is made to the other, then checked by baking a chunk
 both ways in the browser and comparing the texels.
+
+**Whatever lights a place has a source in it.** Fill that comes from nowhere is what makes a render look like one, so there is
+next to none under a roof, about a twentieth of the light in the middling room:
+
+- three.js's studio lights no surface. It is only what a gloss mirrors before its room is captured, as brightly as light falls there;
+- lamps hardly lift the fill of their zone (`ambientTerms` in `bake.ts`). What reaches a corner has bounced there, in the
+  colour of the lamps and the walls. In a pale, bright hall it goes on from wall to wall (`bouncesAgain`), and in a dark place
+  it stops at the first, so `darkness` says how much of a room its lamps can fill;
+- out of doors the fill is the sky's own (`hemisphere`, and `environment` for how strongly it glows besides). Lamps add nothing to it;
+- **a room that comes out too dark needs a lamp or a window**, not more `hemisphere`. A glasshouse is the exception: its fill is the sky
+  through the glass.
 
 A place sunk between walls, such as a slot canyon, gets little of the sky down to its floor: its fill
 grows from faint on the sand to full at the rim (`skyRim` on a chunk, `sunkenFill` in `bake.ts`).

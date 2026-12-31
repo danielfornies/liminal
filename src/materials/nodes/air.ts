@@ -84,8 +84,7 @@ export const openAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'fl
     airChannel(shared, position, channels.open);
 
 /**
- * Layer `layer` of the air at a world point (see `channels` in atmosphereBlend.ts): 0 sky fill and
- * environment, 1 ground fill and reflection, 2 sun and exposure, 3 fog colour and density, 4 zenith and stars,
+ * Layer `layer` of the air at a world point (see `channels` in atmosphereBlend.ts): 0 sky fill, 1 ground fill and reflection, 2 sun and exposure, 3 fog colour and density, 4 zenith and stars,
  * 5 onwards how thick each kind of particle hangs (`particleChannels`). The first four take the weather, as
  * far as the place is open to the sky (`weatherAir.ts`): `open`, for a caller that has read it already.
  */
@@ -141,12 +140,15 @@ export const rainAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'fl
     return componentOf(atmosphereLayer(shared, position, layer), component);
 };
 
+/** How brightly the light of lamps, as the light field holds it, lights the haze it falls through. */
+const hazeOfLamps = 0.6;
+
 /**
  * How brightly haze where the light field reads `field` is lit, as a factor on its colour: dark in an unlit wing,
  * glowing under working lights. Past the chunks the light field holds (`beyond` 1), the haze keeps its own colour.
  */
 const hazeLight = (field: Node<'vec4'>, beyond: Node<'float'>): Node<'float'> => {
-    const lit = clamp(field.a.add(dot(field.rgb, luminance).mul(0.12)), 0.07, 1.05);
+    const lit = clamp(field.a.add(dot(field.rgb, luminance).mul(hazeOfLamps)), 0.07, 1.05);
     return mix(lit, 1, beyond);
 };
 

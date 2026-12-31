@@ -10,6 +10,7 @@ import {
     blockIndex,
     blockLength,
     bounceConfig,
+    bouncesAgain,
     fillNeutral,
     gatherBounce,
     lightFieldConfig,
@@ -250,8 +251,18 @@ describe('light field bake', () => {
 
     test('ambient fill drops where nothing shines indoors, far less outdoors', () => {
         expect(ambientFactor(false, 0, 0)).toBeLessThan(0.4);
-        expect(ambientFactor(false, 0, 2)).toBeGreaterThan(1);
         expect(ambientFactor(true, 0, 0)).toBeGreaterThan(0.7);
+    });
+
+    test('lamps light a room themselves: hardly any of the fill no lamp makes comes with them, and none in the open', () => {
+        expect(ambientFactor(false, 0, 2) - ambientFactor(false, 0, 0)).toBeLessThan(0.2);
+        expect(ambientFactor(true, 0, 2)).toBe(ambientFactor(true, 0, 0));
+    });
+
+    test('light goes on from wall to wall in a bright hall, and stops at the first in a cave', () => {
+        expect(bouncesAgain(false, 0.2)).toBeGreaterThan(2);
+        expect(bouncesAgain(false, 0.95)).toBeCloseTo(1, 1);
+        expect(bouncesAgain(true, 0)).toBe(1);
     });
 
     test('between walls the sky fills the floor faintly, more as the walls fall away above', () => {

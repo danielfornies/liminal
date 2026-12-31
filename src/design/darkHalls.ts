@@ -26,7 +26,6 @@ export const inTheDark = (zone: ZoneDefinition): ZoneDefinition => {
             sky: { ...sky, zenithColor: '#020203' },
             hemisphere: { ...hemisphere, skyColor: '#8d93a0', groundColor: '#17161a', intensity: 0.06 },
             sun: { ...sun, intensity: 0 },
-            environment: { ...atmosphere.environment, intensity: 0.03 },
             darkness: 1,
             grade: { ...grade, tint: [1, 0.99, 0.97], shade: [0.8, 0.82, 0.9], saturation: 0.85, vignette: 0.75 },
             particles: { ...particles, dust: 0.25 },

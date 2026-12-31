@@ -42,7 +42,6 @@ export const mainframeZones = {
             sky: { zenithColor: '#0a1218', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#6f98ad', groundColor: '#1a262d', intensity: 0.3 },
             sun: { intensity: 0, color: '#dceaf5' },
-            environment: { intensity: 0.1 },
             exposure: 1.15,
             darkness: 0.8,
             reflection: { intensity: 0.45 },

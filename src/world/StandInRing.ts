@@ -24,14 +24,14 @@ import { chunkAt, chunkKey, chunkOfKey, chunksBetween, offsetsAround } from './c
  * `coarseFrom` chunks off its ground is drawn coarsely, until it comes nearer. Before the world is shown the ring is
  * drawn within `atOnceWithin` chunks. A ring at rest looks
  * for places gone every `looksAgainSeconds`. `lamplight` is how brightly a stand-in's rooms seem lit by their
- * lamps, as the light field's luminance, and `sink` how far it sits below its chunk's floor plane, both
+ * lamps, as a factor on their place's fill, in a place of no `darkness` and in the darkest, and `sink` how far it sits below its chunk's floor plane, both
  * matched by eye against the chunks they stand in for.
  */
 export const standInRingConfig = {
     coarseFrom: 5.5,
     atOnceWithin: 7.5,
     looksAgainSeconds: 0.5,
-    lamplight: 0.5,
+    lamplight: { bright: 0.7, dark: 0.3 },
     sink: 0.08,
 } as const;
 
@@ -417,8 +417,9 @@ const standInSurfaces = (
     const { zone } = info;
     const outdoor = zone.enclosure === 'outdoor';
     const darkness = zone.atmosphere.darkness ?? defaultDarkness(outdoor);
-    const fill = ambientFactor(outdoor, 0, standInRingConfig.lamplight, 1, darkness);
-    const outsideFill = ambientFactor(true, 0, standInRingConfig.lamplight, 1, defaultDarkness(true));
+    const { bright, dark } = standInRingConfig.lamplight;
+    const fill = outdoor ? ambientFactor(true, 0, 0, 1, darkness) : lerp(bright, dark, darkness);
+    const outsideFill = ambientFactor(true, 0, 0, 1, defaultDarkness(true));
     const count = batches.reduce((sum, entry) => sum + entry.positions.length / 3, 0);
     const surfaces: StandInSurfaces = {
         positions: new Float32Array(count * 3),

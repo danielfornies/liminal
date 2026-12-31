@@ -3,6 +3,7 @@ import {
     ambientTerms,
     type BakeSource,
     bounceConfig,
+    bouncesAgain,
     lightFieldConfig,
     lowestCell,
     moodAt,
@@ -33,7 +34,8 @@ export const squaresAcross = (worldConfig.chunkSize * 3) / surfaceConfig.cell;
  * - `squares`: the squares from the corner of the chunks read, row by row, two integers each: the first
  *   group standing in it and how many;
  * - `walls`: the occupancy grid of the source, one bit a cell, 32 to a word, row by row;
- * - `columns`: the ambient fill of each column of cells, row by row, unlit and lit (see `ambientTerms`);
+ * - `columns`: the ambient fill of each column of cells, row by row, unlit and lit (see `ambientTerms`), then what its
+ *   bounced light is multiplied by (see `bouncesAgain`), and nothing;
  * - `sky`: each layer's share of the sky's fill (see `skyShare`).
  */
 export type PackedBake = {
@@ -123,7 +125,7 @@ const packWalls = ({ occupancy }: BakeSource): Uint32Array => {
 
 const packColumns = (source: BakeSource): Float32Array => {
     const side = lightFieldConfig.cellsPerChunk;
-    const out = new Float32Array(side * side * 2);
+    const out = new Float32Array(side * side * 4);
     for (let row = 0; row < side; row++) {
         for (let column = 0; column < side; column++) {
             const [x, z] = [source.origin[0] + column + 0.5, source.origin[1] + row + 0.5];
@@ -134,7 +136,7 @@ const packColumns = (source: BakeSource): Float32Array => {
                 moodAt(source.seed, x, z),
                 source.darkness[index],
             );
-            out.set(terms, index * 2);
+            out.set([...terms, bouncesAgain(source.outdoor, source.darkness[index])], index * 4);
         }
     }
     return out;

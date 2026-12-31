@@ -32,7 +32,6 @@ export const underworldZones = {
             sky: { zenithColor: '#1a0604', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#ff6a2a', groundColor: '#200604', intensity: 0.22 },
             sun: { intensity: 0, color: '#ff8040' },
-            environment: { intensity: 0.04 },
             exposure: 1.15,
             darkness: 0.9,
             reflection: { intensity: 0.2 },

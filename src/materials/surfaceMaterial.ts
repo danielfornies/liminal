@@ -294,27 +294,25 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         const airSky = atmosphereLayer(shared, point, 0, open).toVar();
         const airGround = atmosphereLayer(shared, point, 1, open).toVar();
         const fill = mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5));
-        const daylight = water ? water.daylight.mul(airSky.a) : airSky.a;
-        // Only the environment has lit the surface so far. It is kept apart: a room's sheen leaves it out below.
-        const environment = irradiance.mul(daylight).toVar();
+        // In place of three.js's studio, which stands nowhere in the dream: only its reflection is used, below.
         irradiance.assign(water ? fill.mul(water.daylight).add(litByWater(shared, water)) : fill);
-        radiance.mulAssign(daylight);
         const field = this.lampsHere().toVar();
         irradiance.assign(
             irradiance.mul(field.a).add(field.rgb.mul(contactFillThrough(shared, finish.contactShadows))),
         );
-        environment.mulAssign(field.a);
-        radiance.mulAssign(mix(1, field.a, 0.9));
 
         // Fans' light is kept apart: their blades shade everything else that lights the surface, not it.
         irradiance.addAssign(spots.irradiance);
         reflectedLight.directSpecular.addAssign(spots.glint);
         irradiance.assign(irradiance.mul(spots.fanShade).add(spots.fanLight));
-        environment.mulAssign(spots.fanShade);
-        radiance.mulAssign(spots.fanShade);
         reflectedLight.directDiffuse.mulAssign(spots.fanShade);
         reflectedLight.directSpecular.mulAssign(spots.fanShade);
 
+        // What a surface mirrors is as bright as the light that falls on it.
+        const light = luminance(irradiance)
+            .mul(roomSheenStrength / Math.PI)
+            .toVar();
+        radiance.mulAssign(light);
         // A looking-glass shows its room by itself, and has no texture to spare for this (see `rendering/AGENTS.md`).
         if (!this.kind.mirrors) {
             const ray = reflect(positionViewDirection.negate(), finish.normal)
@@ -322,14 +320,12 @@ class SurfaceLightingModel extends PhysicalLightingModel {
                 .toVar();
             const roughness = finish.roughness;
             const sheen = roomSheenAt(shared, positionWorld, finish.surfaceNormal, ray, roughness).toVar();
-            const light = luminance(irradiance).mul(roomSheenStrength / Math.PI);
             radiance.assign(mix(radiance, sheen.rgb.mul(light), sheen.a));
             // Where a bump turns the look back into the surface, the surface itself is in the way of what it would mirror.
             const clear = clamp(dot(ray, finish.surfaceNormal).add(1), 0, 1).toVar();
             radiance.mulAssign(clear.mul(clear));
         }
 
-        irradiance.addAssign(environment);
         super.indirect(builder);
     }
 }

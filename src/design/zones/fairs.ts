@@ -175,7 +175,6 @@ export const fairZones = {
             sky: { zenithColor: '#0a0610', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#7a5058', groundColor: '#1c100c', intensity: 0.55 },
             sun: { intensity: 0, color: '#c8b8ff' },
-            environment: { intensity: 0.08 },
             exposure: 1.2,
             darkness: 0.65,
             reflection: { intensity: 0 },

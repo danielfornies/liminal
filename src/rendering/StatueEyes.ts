@@ -20,7 +20,7 @@ export const ambientOf = (
     { hemisphere, environment, sun, exposure, darkness }: Atmosphere,
     outdoors: boolean,
 ): number => {
-    const fill = hemisphere.intensity * brightnessOf(hemisphere.skyColor) + environment.intensity;
+    const fill = hemisphere.intensity * brightnessOf(hemisphere.skyColor) + (environment?.intensity ?? 0);
     const sunlight = outdoors ? sun.intensity * brightnessOf(sun.color) * 0.5 : 0;
     return (fill * (1 - (darkness ?? (outdoors ? 0 : 0.6))) + sunlight) * exposure;
 };

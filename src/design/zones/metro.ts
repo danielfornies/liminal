@@ -53,7 +53,6 @@ export const metroZones = {
             sky: { zenithColor: '#0c0b09', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#8a8472', groundColor: '#1a1713', intensity: 0.16 },
             sun: { intensity: 0, color: '#dfe6ef' },
-            environment: { intensity: 0.04 },
             exposure: 1.05,
             darkness: 0.92,
             reflection: { intensity: 0.4 },

@@ -10,7 +10,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Mood } from '../../types/moods';
 import type { ChunkCoordinates, ChunkRecord, EdgeShape, Side, ZoneId } from '../../types/world';
 import { type ParticleKind, particleKinds, type ZoneDefinition } from '../../types/zones';
-import { defaultDarkness } from '../lightField/bake';
+import { defaultDarkness, luminanceWeights } from '../lightField/bake';
 
 /** The first channel after the particles' densities, which run on from 20, one for each kind. */
 const afterParticles = 20 + particleKinds.length;
@@ -20,9 +20,8 @@ const afterParticles = 20 + particleKinds.length;
  * intensity. The first {@link textureLayers} groups of four go to the GPU, one texture layer each.
  */
 export const channels = {
-    /** Hemisphere fill from above; `environment` scales image-based light. Layer 0. */
+    /** Hemisphere fill from above. Layer 0, whose fourth channel is free. */
     sky: 0,
-    environment: 3,
     /** Hemisphere fill from below; `reflection` is how much floors mirror. Layer 1. */
     ground: 4,
     reflection: 7,
@@ -106,6 +105,20 @@ const linear = (hex: string, scale = 1): [number, number, number] => {
     return [color.r * scale, color.g * scale, color.b * scale];
 };
 
+/** What the glow of an open sky (`Atmosphere.environment`) adds to the fill from above and from below, as light on a surface. */
+const openSky = { above: 2.4, below: 0.3 } as const;
+
+/** How strongly the open sky over a place glows: less where lamps are meant to light it. */
+const skyGlowOf = ({ environment, darkness = 0 }: ZoneDefinition['atmosphere']): number =>
+    (environment?.intensity ?? 0) * Math.sqrt(1 - darkness);
+
+/** The light of a sky or a ground of colour `hex`, `intensity` strong, made brighter by `more` in that same colour. */
+const litBy = (hex: string, intensity: number, more: number): [number, number, number] => {
+    const [r, g, b] = linear(hex);
+    const brightness = luminanceWeights[0] * r + luminanceWeights[1] * g + luminanceWeights[2] * b;
+    return linear(hex, intensity + more / Math.max(brightness, 0.02));
+};
+
 /** How much of the sky a place under a roof still counts for: nothing beside open air, and all of it far from any. */
 const underRoof = 0.004;
 
@@ -118,9 +131,9 @@ export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: Archetype
     const { atmosphere, enclosure, aloft } = definitionOf({ zone, finish, archetype });
     const vector = new Float32Array(vectorLength);
     const { hemisphere } = atmosphere;
-    vector.set(linear(hemisphere.skyColor, hemisphere.intensity), channels.sky);
-    vector[channels.environment] = atmosphere.environment.intensity;
-    vector.set(linear(hemisphere.groundColor, hemisphere.intensity), channels.ground);
+    const glow = enclosure === 'outdoor' ? skyGlowOf(atmosphere) : 0;
+    vector.set(litBy(hemisphere.skyColor, hemisphere.intensity, glow * openSky.above), channels.sky);
+    vector.set(litBy(hemisphere.groundColor, hemisphere.intensity, glow * openSky.below), channels.ground);
     vector[channels.reflection] = atmosphere.reflection.intensity;
     vector.set(linear(atmosphere.sun.color, atmosphere.sun.intensity), channels.sun);
     vector[channels.exposure] = atmosphere.exposure;
@@ -218,7 +231,6 @@ const mooded = (own: Float32Array, mood: Mood, hold: number): Float32Array => {
     const air = moodAirAt(mood, hold);
     colour(vector, channels.sky, [air.fill, air.fill, air.fill]);
     colour(vector, channels.ground, [air.fill, air.fill, air.fill]);
-    vector[channels.environment] *= air.fill;
     colour(vector, channels.sun, [air.sun, air.sun, air.sun]);
     colour(vector, channels.zenith, air.zenith);
     colour(vector, channels.fog, air.hazeTint);

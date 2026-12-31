@@ -54,7 +54,6 @@ export const homeZones = {
             sky: { zenithColor: '#3a3a44', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#d9e2ef', groundColor: '#5a4636', intensity: 0.45 },
             sun: { intensity: 0, color: '#fff1dc' },
-            environment: { intensity: 0.12 },
             exposure: 1.1,
             darkness: 0.75,
             reflection: { intensity: 0.25 },

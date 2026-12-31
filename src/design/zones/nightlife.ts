@@ -62,7 +62,6 @@ export const nightlifeZones = {
             sky: { zenithColor: '#0a0610', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#6a40a0', groundColor: '#08040c', intensity: 0.18 },
             sun: { intensity: 0, color: '#ffffff' },
-            environment: { intensity: 0.05 },
             exposure: 1.15,
             darkness: 0.95,
             reflection: { intensity: 0.5 },

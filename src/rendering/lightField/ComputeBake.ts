@@ -60,7 +60,7 @@ const createBuffers = () => ({
     groups: instancedArray(packingCapacity.groups, 'uvec4'),
     squares: instancedArray(squareCount, 'uvec2'),
     walls: instancedArray(packingCapacity.wallWords, 'uint'),
-    columns: instancedArray(columnCount, 'vec2'),
+    columns: instancedArray(columnCount, 'vec4'),
     sky: instancedArray(lightFieldConfig.layers, 'float'),
     /** 1 where a square sees a fixture past the walls, square by square, fixture by fixture. */
     squareSight: instancedArray(squareCount * packingCapacity.fixtures, 'uint'),
@@ -363,8 +363,8 @@ const cellsKernel = (inputs: Inputs): ComputeNode =>
                 light.addAssign(buffers.fixtures.element(fixture.mul(uint(2)).add(uint(1))).xyz.mul(weight));
             });
         });
-        light.addAssign(bouncedLight(inputs, position, sight.add(uniforms.fixtureCount)));
         const terms = buffers.columns.element(column).toVar();
+        light.addAssign(bouncedLight(inputs, position, sight.add(uniforms.fixtureCount)).mul(terms.z));
         const lit = smoothstep(ambientConfig.dark, ambientConfig.lit, dot(light, luminance));
         const ambient = clamp(terms.x.add(terms.y.mul(lit)), ambientConfig.least, ambientRange).mul(
             buffers.sky.element(layer),

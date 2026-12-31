@@ -46,7 +46,6 @@ export const megastructureZones = {
             sky: { zenithColor: '#4b5054', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#87939b', groundColor: '#25282a', intensity: 0.3 },
             sun: { intensity: 3.2, color: '#e4eef4' },
-            environment: { intensity: 0.1 },
             exposure: 1.05,
             // Dark, though never so dark that a hall is lost altogether past its last lamp.
             darkness: 0.68,

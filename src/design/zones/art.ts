@@ -54,7 +54,6 @@ export const artZones = {
             sky: { zenithColor: '#e4e2dc', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#ffffff', groundColor: '#a09c94', intensity: 0.75 },
             sun: { intensity: 4, color: '#fffaf0' },
-            environment: { intensity: 0.45 },
             exposure: 0.95,
             darkness: 0.35,
             reflection: { intensity: 0.5 },

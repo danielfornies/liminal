@@ -50,7 +50,6 @@ export const industryZones = {
             // Next to no light comes from nowhere: a hall is as bright as what burns in it.
             hemisphere: { skyColor: '#6f7a80', groundColor: '#1c1c1d', intensity: 0.1 },
             sun: { intensity: 2.4, color: '#eadfcd' },
-            environment: { intensity: 0.04 },
             exposure: 1.1,
             darkness: 0.92,
             reflection: { intensity: 0.3 },

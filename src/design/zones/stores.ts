@@ -46,7 +46,6 @@ export const storeZones = {
             sky: { zenithColor: '#c4c0b6', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#fff8ea', groundColor: '#857f74', intensity: 0.8 },
             sun: { intensity: 0, color: '#fff1dc' },
-            environment: { intensity: 0.3 },
             exposure: 1.05,
             reflection: { intensity: 0.35 },
             // The showroom's shadows go the mint-grey of fluorescent tubes left on overnight.

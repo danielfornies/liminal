@@ -34,9 +34,7 @@ import { clearThrough, skyAir } from './skyAir';
 
 /** What the plant on the roofs of the works (`Skyline.ts`) and the cathedrals of it past them (`ChimneyCathedrals.ts`) share. */
 const plantConfig = {
-    /** How brightly they seem lit, as the light field's luminance: the same as the stand-ins beside them. */
-    lamplight: 0.5,
-    /** How many times as bright as that whatever burns is, so that it glows through the haze. */
+    /** How many times as bright as what the sky lights whatever burns is, so that it glows through the haze. */
     glows: 9,
     /** How much of the smog hangs before them: the rest of it is behind, before the sky alone. */
     smogBefore: 0.4,
@@ -321,7 +319,7 @@ export const instancedGeometry = (
     const batches = batcher.entries();
     if (!library.prepareAfar(batches.map(({ slot }) => slot.material))) return undefined;
 
-    const fill = ambientFactor(true, 0, plantConfig.lamplight, 1, defaultDarkness(true));
+    const fill = ambientFactor(true, 0, 0, 1, defaultDarkness(true));
     // Nothing of the plant is laid with a texture, so no corner is kept apart from another over where it lies on one.
     const bare = batches.map((batch) => ({ ...batch, uvs: new Float32Array(batch.uvs.length) }));
     const { geometry, parts } = drawnTogether(bare);

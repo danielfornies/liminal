@@ -58,6 +58,11 @@ export const bounceConfig = {
     upward: 0.25,
     /** Patches sending less than this are left out. */
     minimum: 0.02,
+    /**
+     * How much stronger the bounced light grows in a place of no `darkness` (see {@link bouncesAgain}): in a bright, pale hall it
+     * goes on from wall to wall, and fills the corners in the colour of its lamps.
+     */
+    again: 1.9,
     /** Patches of a square facing the same way within this many metres of height send their light as one. */
     band: 4,
 } as const;
@@ -164,28 +169,29 @@ export const luminanceWeights = [0.2126, 0.7152, 0.0722] as const;
 const luminanceOf = (r: number, g: number, b: number): number =>
     luminanceWeights[0] * r + luminanceWeights[1] * g + luminanceWeights[2] * b;
 
+/** What the bounced light of a place this dark is multiplied by: a cave's goes no further than its first wall. */
+export const bouncesAgain = (outdoor: boolean, darkness: number): number =>
+    outdoor ? 1 : 1 + bounceConfig.again * (1 - darkness) ** 1.5;
+
 /**
  * How a cell's fixture light lifts its ambient fill: not at all below `dark` luminance, fully from `lit`.
- * The fill never sinks below `least`.
+ * The fill never sinks below `least`. **No lamp makes this fill**, so it is little beside what they shed.
  */
 export const ambientConfig = { dark: 0.05, lit: 1.5, least: 0.025 } as const;
 
 /**
  * The factor on the zone's ambient fill at a place, as `[unlit, lit]`: what it is where no fixture
- * shines, and what working lights add to it (see {@link ambientFactor}).
+ * shines, and what working lights add to it (see {@link ambientFactor}). No lamp lights the sky, so in the open they add nothing.
  */
 export const ambientTerms = (outdoor: boolean, shade: number, mood: number, darkness: number): [number, number] =>
     outdoor
-        ? [
-              (1 + 0.3 * shade) * lerp(0.8, 0.1, darkness) * lerp(0.85 + 0.15 * mood, mood, darkness),
-              (1 + 0.3 * shade) * lerp(0.3, 0.9, darkness),
-          ]
-        : [(0.95 + 0.6 * shade) * lerp(0.36, 0.03, darkness) * mood, (0.95 + 0.6 * shade) * 0.95];
+        ? [(1 + 0.3 * shade) * lerp(0.8, 0.1, darkness) * lerp(0.85 + 0.15 * mood, mood, darkness), 0]
+        : [(0.95 + 0.6 * shade) * lerp(0.36, 0.03, darkness) * mood, (0.95 + 0.6 * shade) * 0.15];
 
 /**
- * The factor on the zone's ambient fill: bright under working lights and, the more `darkness` the zone has,
- * dark where no fixture shines (darker still in a brooding `mood`). Indoors only openings to the sky
- * (`shade`) lift it; outdoors a daylit sky fills everywhere, while a night sky leaves the streets between
+ * The factor on the zone's ambient fill: a little more under working lights and, the more `darkness` the zone has,
+ * dark where no fixture shines (darker still in a brooding `mood`). What lights a room is its lamps and what they bounce off
+ * (see {@link bouncesAgain}). Outdoors a daylit sky fills everywhere, while a night sky leaves the streets between
  * their lamps nearly black.
  */
 export const ambientFactor = (
@@ -384,6 +390,7 @@ export const patchesNear = (patches: Float32Array, origin: Vec2, floor: number):
 
 const scratchVisible: FieldFixture[] = [];
 const scratchLight = new Float32Array(lightFieldConfig.layers * 3);
+const scratchBounced = new Float32Array(lightFieldConfig.layers * 3);
 
 /**
  * Adds a light's share to every layer of a column of cells at `(x, z)` that it reaches, the column's
@@ -432,17 +439,21 @@ const bakeColumn = (
     addVisible(source, source.fixtures, x, z, visible);
     for (const fixture of visible) addToColumn(fixture, x, z, base, light);
 
+    const darkness = source.darkness[row * lightFieldConfig.cellsPerChunk + column];
+    const bounced = scratchBounced;
+    bounced.fill(0);
     const squareRadius = surfaceConfig.cell * Math.SQRT1_2;
     for (const square of bounce) {
         if (Math.hypot(square.x - x, square.z - z) >= bounceConfig.reach + squareRadius) continue;
         if (isBlocked(source.occupancy, [x, z], [square.x, square.z], lightFieldConfig.margin)) continue;
 
-        for (const sent of square.lights) addToColumn(sent, x, z, base, light);
+        for (const sent of square.lights) addToColumn(sent, x, z, base, bounced);
     }
+    const again = bouncesAgain(source.outdoor, darkness);
+    for (let i = 0; i < light.length; i++) light[i] += bounced[i] * again;
 
     const shade = shadeAt(source.seed, x, z);
     const mood = moodAt(source.seed, x, z);
-    const darkness = source.darkness[row * lightFieldConfig.cellsPerChunk + column];
     for (let layer = 0; layer < lightFieldConfig.layers; layer++) {
         const [r, g, b] = [light[layer * 3], light[layer * 3 + 1], light[layer * 3 + 2]];
         const ambient = ambientFactor(source.outdoor, shade, luminanceOf(r, g, b), mood, darkness);

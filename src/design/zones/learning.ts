@@ -78,7 +78,6 @@ export const learningZones = {
             sky: { zenithColor: '#b4b29c', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#f4f6ea', groundColor: '#7a7460', intensity: 0.7 },
             sun: { intensity: 3, color: '#fff6e4' },
-            environment: { intensity: 0.3 },
             exposure: 1.05,
             darkness: 0.5,
             reflection: { intensity: 0.2 },

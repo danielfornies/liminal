@@ -18,9 +18,7 @@ import {
     screenCoordinate,
     sin,
     smoothstep,
-    uniform,
     varying,
-    vec3,
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
@@ -29,12 +27,6 @@ import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
 import { bayer } from './nodes/dither';
 import { leftByDark } from './nodes/followingDark';
 import type { SharedUniforms } from './sharedUniforms';
-
-/**
- * How bright a stand-in's fill from the room environment is, as a factor on its place's environment
- * intensity: matched by eye against the chunk it stands in for.
- */
-const standInLight = { environmentFill: 0.35 } as const;
 
 /**
  * How the last of the land is lost in the air, so the world never ends in an edge against the sky: over which share of the
@@ -147,7 +139,6 @@ export const createStandInMaterial = (
     look: SkylineLook | StandInReach,
 ): MeshBasicNodeMaterial => {
     const skyline = 'reachMeters' in look ? undefined : look;
-    const environmentFill = uniform(standInLight.environmentFill);
     const albedo = attribute<'vec3'>('a_albedo', 'vec3');
     const light = attribute<'vec3'>('a_light', 'vec3');
     const presence = attribute<'float'>('a_presence', 'float');
@@ -167,11 +158,7 @@ export const createStandInMaterial = (
         const sun = atmosphereLayer(shared, point, 2).rgb;
         const fill = mix(ground.rgb, sky.rgb, normal.y.mul(0.5).add(0.5)).mul(light.x);
         const direct = sun.mul(max(dot(normal, shared.u_sunDirection), 0)).mul(light.y);
-        const environment = vec3(environmentFill.mul(sky.a).mul(light.x));
-        const lit = fill
-            .add(direct)
-            .mul(1 / Math.PI)
-            .add(environment);
+        const lit = fill.add(direct).mul(1 / Math.PI);
         const color = albedo.mul(lit).toVar();
         if (!skyline) {
             const beds = attribute<'float'>('a_beds', 'float').toVar();

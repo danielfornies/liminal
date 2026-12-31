@@ -140,7 +140,6 @@ export const wildZones = {
             hemisphere: { skyColor: '#5a5048', groundColor: '#0a0807', intensity: 0.16 },
             // Only where the roof has fallen in does the day reach down.
             sun: { intensity: 1.6, color: '#dce8ff' },
-            environment: { intensity: 0.03 },
             exposure: 1.25,
             darkness: 0.95,
             reflection: { intensity: 0.35 },

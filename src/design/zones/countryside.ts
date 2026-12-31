@@ -120,7 +120,6 @@ export const countrysideZones = {
             sky: { zenithColor: '#6f86a6', stars: 0, clouds: 0.7 },
             hemisphere: { skyColor: '#d3dade', groundColor: '#5a5244', intensity: 0.55 },
             sun: { intensity: 2.2, color: '#ffe2b8' },
-            environment: { intensity: 0.15 },
             exposure: 1.05,
             darkness: 0.62,
             reflection: { intensity: 0.12 },
