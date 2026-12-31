@@ -12,7 +12,9 @@ import { churchMoods } from './churchWings';
 import { dreamerConfig, favour, type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
 import { waveMannerOf } from './greatWave';
+import { hillEstateConfig } from './hillEstate';
 import { starredMoods } from './hotelStars';
+import { homeStreetsAt } from './journey';
 import { metroMoods } from './metroLines';
 import { strangenessAt } from './strangeness';
 import { worldConfig } from './worldConfig';
@@ -130,6 +132,8 @@ export const moodConfig = {
     >,
     /** What a mood's odds are multiplied by on the shore of a walk's last bay, where the great wave is nearest. */
     lastBay: { eerie: 1.5, menacing: 4 } satisfies Partial<Record<Mood, number>> as Partial<Record<Mood, number>>,
+    /** The streets of home, all of them: nothing is the matter there on the way out but that nobody is about. */
+    homeStreets: { leaving: 'serene', returning: 'eerie' } satisfies Record<'leaving' | 'returning', Mood>,
     /** What a mood's odds are multiplied by in the last room of a dead end. */
     deadEnd: { eerie: 2, creepy: 2.5, lonely: 1.5, menacing: 1.5 } satisfies Partial<Record<Mood, number>> as Partial<
         Record<Mood, number>
@@ -814,6 +818,9 @@ const wingMoodOdds = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId,
  * leaning darker.
  */
 export const wingMood = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean): Mood => {
+    const streets = zone === hillEstateConfig.zone ? homeStreetsAt(seed, coordinates) : undefined;
+    if (streets) return moodConfig.homeStreets[streets];
+
     const { cell } = wingCellOf(seed, coordinates);
     const random = new SeededRandom(hash(seed, 'mood', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : ''));
     return random.weighted(wingMoodOdds(seed, coordinates, zone, deadEnd));
@@ -863,7 +870,7 @@ export const dreamtWingMood = (
     leaning: Leaning,
 ): Mood => {
     const own = wingMood(seed, coordinates, zone, deadEnd);
-    if (leaning.strength <= 0 || zone in homeZones) return own;
+    if (leaning.strength <= 0 || zone in homeZones || homeStreetsAt(seed, coordinates)) return own;
 
     const { cell } = wingCellOf(seed, coordinates);
     if (hashUnit(seed, 'dreamt', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : '') >= leaning.strength) return own;

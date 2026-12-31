@@ -4,7 +4,8 @@ import { type Act, type ChunkCoordinates, oppositeSide, type Side, sides, type Z
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import { proceduralZone } from '../world/zoneMap';
 import { isLand, landHeight, proceduralElevation } from './elevation';
-import { type JourneyPlan, placeOf, skyLinesOf } from './journey';
+import { estateEdge, goesOnOver } from './hillEstate';
+import { homeStreetsAt, type JourneyPlan, placeOf, skyLinesOf } from './journey';
 import { skyCrossing } from './skyLanes';
 import { isSkyway } from './skyLines';
 import { transitionConfig } from './transitions';
@@ -151,6 +152,40 @@ export const landingZone = (seed: number, plan: JourneyPlan, landing: ChunkCoord
 };
 
 /**
+ * Those of `hallways` whose door onto the dream stands at the end of a street, looking down the middle of it, where there are
+ * any that lead to the streets of home, and else all of them. A house of the estate is shut to everyone.
+ */
+export const ontoStreets = <Way extends HallwayWay>(seed: number, hallways: Way[]): Way[] => {
+    const onto = hallways.filter(
+        ({ rooms, beyond }) =>
+            homeStreetsAt(seed, beyond) !== undefined &&
+            goesOnOver(seed, beyond, sideToward(beyond, rooms[rooms.length - 1])),
+    );
+    return onto.length ? onto : hallways;
+};
+
+/** Whether the streets of home, where a hallway leads to them, can be walked from there to where they end. */
+const leadsThroughStreets = (seed: number, plan: JourneyPlan, { from, rooms, beyond }: HallwayOut): boolean => {
+    if (!homeStreetsAt(seed, beyond)) return true;
+
+    const seen = new Set([bedroomConfig.chunk, homeDoors[from].chunk, ...rooms, beyond].map(chunkKey));
+    const walked = [beyond];
+    for (const chunk of walked)
+        for (const side of sides) {
+            const next = neighborOf(chunk, side);
+            if (seen.has(chunkKey(next)) || !isOnBand(plan, next)) continue;
+
+            const isStreets = homeStreetsAt(seed, next) !== undefined;
+            if (estateEdge(seed, chunk, side, [true, isStreets]) === 'shut') continue;
+            if (!isStreets) return true;
+
+            seen.add(chunkKey(next));
+            walked.push(next);
+        }
+    return false;
+};
+
+/**
  * The hallway `from` a door of the home into the world of `seed`: over the first rooms of its band, to a room of the band
  * the land lies level enough with, whatever is built there, and with no room beside it any higher where there is
  * one. The first room of the dream is then all on one floor, without a stair across it. Where that room cannot be
@@ -158,7 +193,9 @@ export const landingZone = (seed: number, plan: JourneyPlan, landing: ChunkCoord
  */
 export const hallwayOut = (seed: number, plan: JourneyPlan, from: HomeDoor): HallwayOut | undefined => {
     const { leastTurns } = hallwayConfig;
-    const hallways = hallwaysOut(seed, plan, from, leastTurns);
+    const every = ontoStreets(seed, hallwaysOut(seed, plan, from, leastTurns));
+    const through = every.filter((hallway) => leadsThroughStreets(seed, plan, hallway));
+    const hallways = through.length ? through : every;
     if (!hallways.length) return undefined;
 
     const chosen = pickLanding(seed, plan, hallways);

@@ -31,6 +31,8 @@ export type WorldPreset = {
     strangers?: true;
     /** Half the stretch over which one family gives way to the next, in place of the journey edition's `blend`. */
     blend?: number;
+    /** Whether the walk sets off down the streets the player knows, and comes home by them (`homeStreetsAt` in `journey.ts`). */
+    homeStreets?: true;
 };
 
 const everyFamily: Record<FamilyId, number> = {
@@ -60,9 +62,10 @@ const everyFamily: Record<FamilyId, number> = {
 };
 
 export const worldPresets = {
-    /** The dream as it always was: anything at all, one relative after another. */
+    /** Out of the front door and down the streets of home, then anything at all, one relative after another, and home by the same streets. */
     drift: {
         name: 'Drift',
+        homeStreets: true,
         start: 'baths',
         families: everyFamily,
     },

@@ -14,7 +14,8 @@ const size = worldConfig.chunkSize;
 
 /** The walls of houses in one dream with other open land behind them. */
 const wallsBesideLand = (): { owner: EdgeOwner; side: Side }[] => {
-    const layout = new WorldLayout(3, emptySave());
+    // The walk of this edition comes by several kinds of open land there.
+    const layout = new WorldLayout(3, { ...emptySave(), journey: 44 });
     const found: { owner: EdgeOwner; side: Side }[] = [];
     for (let x = -10; x <= 30; x++)
         for (let z = -42; z <= -14; z++) {

@@ -222,6 +222,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   and themes both share come up most. `weight` sets which relative comes next most often. A preset
   (`presets.ts`) can narrow the families, scale single themes, let unrelated families follow one another and
   shorten the blend.
+- **The streets of home.** From the forty-sixth edition a Drift sets off down the estate on the hill (`homeStreets`, § The
+  streets of home) and comes back to the exit by it. The walk is longer by both, and its families share what lies between.
 - **Halls in the fairs.** From the ninth edition, a fair district is cut into precincts of three rooms,
   and most hold a hall two rooms square, long or wide (`precincts.ts`): glasshouses in the overgrown
   park, the fair under the roof at dusk and by night. Open fair is always left between two, so
@@ -2363,6 +2365,22 @@ edition 15 on, and in the curated world, you cross it to answer (`archetypes/hou
 The front door opens on the hall of the house again. A world of an earlier edition keeps the hallway straight out of
 its bedroom door (`hallways` in `journeyEditions` says which door each edition sets off from).
 
+## The streets of home
+
+Every Drift begins on the streets the player knows, on a calm clear day, with nobody about (`homeStreetsAt` in `journey.ts`).
+They are the estate on the hill (`hillEstate.ts`), run straight on from the front door, and all at its level.
+
+- **On the way out nothing is wrong with them** but that they are empty. No oddity, uneasy moment, statue or blind way is met
+  there, their strangeness is 0 and their mood `serene`, and nothing the dreamer does turns them. The sky stays clear
+  (`isStill` in `weather.ts`) and the hour stands still at midday (`DayClock.stands`) for as long as anyone stays.
+- **On the way back they are the same streets, gone wrong.** They come last, and the exit is always off the far end of them. A
+  room is drawn as the one that stands in its place on the way out (`streetTwin`), so the same houses come in the same
+  order. The walk comes onto them over open ground (`isWayHome`), whatever it comes out of. Their mood is `eerie`, and they grow stranger all the way to the exit (`homecoming` in `strangenessConfig`).
+- **No bay of the sea comes near them**, on either way. The walk opens wide round home and never narrows on them, or a street
+  could run off its side before the first crossing.
+- **Only a walk of its own has them**: not a custom dream, a preview, or the ground beyond the walls of the curated world
+  (`useHomeStreets`). To see them, start a Drift of a new seed.
+
 ## The hallway of home
 
 The dream begins and ends in the same place: the hallway outside the player's own bedroom, gone wrong
@@ -2374,7 +2392,8 @@ and makes the way to the exit a walk home. Worlds of journey edition 8 on have b
   you just walked down. Then it is
   too long and turns where no house could, at least twice in three rooms. Each room of it has less than the one
   before, until walls and boards are bare.
-- **It ends at a large room.** Its last door opens on one of the `firstRooms` of that place, never on
+- **It ends at a large room.** Its last door opens on one of the `firstRooms` of that place, or at the end of a street of home
+  (`ontoStreets`), never on
   back-of-house, at the level of the bedroom, and with no higher room beside it where the band has such a spot,
   so no stair crosses the first sight of the dream.
 - **It never ends at a wall.** Over the clouds only air lies between two rooms no lane crosses between (`skyLanes.ts`).

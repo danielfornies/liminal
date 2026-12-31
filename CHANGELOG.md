@@ -11,6 +11,16 @@ This applies to the last shore of the creepier dreams.
 - Under it, the water runs for about six seconds and stops. Everything hangs there. Then it goes the other way.
 - If you got away, you may now turn round. It comes up the beach after you, slower and slower, and stops. We measured. It was thirteen metres.
 
+## 31 December 2026, the street you know
+
+This applies to every Drift you begin from now on. The dreams you are in keep the beginning they had.
+
+- Your front door opens on a street. It is the middle of the day, and the weather is nice.
+- Every blind is down. Everybody is out. We could not find out where they all went.
+- Nothing will happen to you there. It does not get late there either, however long you stay.
+- The baths are where they were, only further on. The walk is a little longer for it.
+- You come home by the same street. The houses are in the same order. It is the only thing about them we can promise.
+
 ## 31 December 2026, downhill to the sea
 
 The slope applies to dreams you begin from now on, and the rest to all of them.

@@ -214,6 +214,11 @@ export class AtmosphereRig {
         return [this.adapted[at], this.adapted[at + 1], this.adapted[at + 2]];
     }
 
+    /** Has the hour stand still over the open places, or go on. */
+    set hourStands(stands: boolean) {
+        this.clock.stands = stands;
+    }
+
     /** The plan changed under the player: rebuild the map of the air. */
     invalidate(): void {
         this.map.invalidate();

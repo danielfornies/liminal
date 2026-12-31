@@ -6,9 +6,18 @@ import type { ZoneDefinition } from '../types/zones';
 import { neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
-import { journeyEditionOf, laysRailways, shutsGardens } from './journey';
+import {
+    alongAt,
+    hasHomeStreets,
+    homeStreetsAt,
+    journeyEditionOf,
+    journeyPlan,
+    laysRailways,
+    middleAt,
+    shutsGardens,
+} from './journey';
 import type { WeatherOdds } from './weather';
-import type { EdgeOdds } from './worldConfig';
+import { bedroomConfig, type EdgeOdds } from './worldConfig';
 
 /**
  * The estate on the hill: a good stretch of the back gardens where the houses show their fronts, laid out in straight streets
@@ -173,8 +182,11 @@ const layoutOf = (seed: number): EstateLayout =>
 /** How far apart the streets of a world's estates lie, and their side streets, in chunks. */
 export const estateBlocksOf = (seed: number): EstateLayout['blocks'] => layoutOf(seed).blocks;
 
-/** Whether a chunk of the back gardens lies on an estate. */
-export const liesOnEstate = (seed: number, { x, z }: ChunkCoordinates): boolean => {
+/** Whether a chunk of the back gardens lies on an estate. The streets of home always do. */
+export const liesOnEstate = (seed: number, chunk: ChunkCoordinates): boolean => {
+    if (homeStreetsAt(seed, chunk)) return true;
+
+    const { x, z } = chunk;
     const { cellSize, share } = layoutOf(seed).ground;
     const { cell } = voronoiCell(x + 0.5, z + 0.5, cellSize, hash(seed, 'estate ground'));
     return new SeededRandom(hash(seed, 'hill estate', cell.x, cell.z)).chance(share);
@@ -188,13 +200,41 @@ export const keepsItsGround = (seed: number, chunk: ChunkCoordinates, zone: Zone
 export const estateHeart = (seed: number, chunk: ChunkCoordinates): ChunkCoordinates | undefined => {
     if (!shutsGardens(journeyEditionOf(seed)) || !liesOnEstate(seed, chunk)) return undefined;
 
+    const streets = homeStreetsAt(seed, chunk);
+    if (streets) return homeHeart(seed, streets);
+
     const { cellSize } = layoutOf(seed).ground;
     const { point } = voronoiCell(chunk.x + 0.5, chunk.z + 0.5, cellSize, hash(seed, 'estate ground'));
     return { x: Math.floor(point.x), z: Math.floor(point.z) };
 };
 
-/** The axis the streets of a world's estates run along. */
-export const estateAxis = (seed: number): Axis => (hash(seed, 'estate streets') % 2 ? 'x' : 'z');
+/** The axis the streets of a world's estates run along: straight out from home, where the walk sets off down them. */
+export const estateAxis = (seed: number): Axis => {
+    if (hasHomeStreets(seed)) return ['n', 's'].includes(bedroomConfig.door.side) ? 'z' : 'x';
+    return hash(seed, 'estate streets') % 2 ? 'x' : 'z';
+};
+
+/** How deep the open ground is that the walk comes back to the streets of home over, in chunks. */
+const wayHome = 1.5;
+
+/** The middle of the streets of home, on the way out or on the way back. */
+const homeHeart = (seed: number, streets: 'leaving' | 'returning'): ChunkCoordinates => {
+    const { length, homeStreets } = journeyPlan(seed);
+    const { leavesAt, returnsFrom } = homeStreets ?? { leavesAt: 0, returnsFrom: length };
+    const { x, z } = middleAt(seed, streets === 'leaving' ? leavesAt / 2 : (returnsFrom + length) / 2);
+    return { x: Math.floor(x), z: Math.floor(z) };
+};
+
+/**
+ * The chunk an estate is planned and drawn by: its own, but on the way back down the streets of home the one that lies there
+ * on the way out. So the whole of them comes again as it was, street for street and house for house.
+ */
+export const streetTwin = (seed: number, chunk: ChunkCoordinates): ChunkCoordinates => {
+    if (homeStreetsAt(seed, chunk) !== 'returning') return chunk;
+
+    const [out, back] = [homeHeart(seed, 'leaving'), homeHeart(seed, 'returning')];
+    return { x: chunk.x - back.x + out.x, z: chunk.z - back.z + out.z };
+};
 
 /** Whether a railway runs along a row of a world's estates, counted across their streets. */
 const isRailwayRow = (seed: number, row: number): boolean => {
@@ -202,7 +242,16 @@ const isRailwayRow = (seed: number, row: number): boolean => {
     return laysRailways(journeyEditionOf(seed)) && floorMod(row, every) === first;
 };
 
-export const estatePlaceAt = (seed: number, { x, z }: ChunkCoordinates): EstatePlace => {
+/** Whether a chunk lies where the walk first comes back to the streets of home, from whatever it comes out of. */
+const isWayHome = (seed: number, chunk: ChunkCoordinates): boolean => {
+    if (homeStreetsAt(seed, chunk) !== 'returning') return false;
+
+    const { length, homeStreets } = journeyPlan(seed);
+    return alongAt(seed, { x: chunk.x + 0.5, z: chunk.z + 0.5 }) < (homeStreets?.returnsFrom ?? length) + wayHome;
+};
+
+export const estatePlaceAt = (seed: number, chunk: ChunkCoordinates): EstatePlace => {
+    const { x, z } = streetTwin(seed, chunk);
     const { across, along } = layoutOf(seed).blocks;
     const [a, c] = estateAxis(seed) === 'x' ? [x, z] : [z, x];
     const isOnStreet = c % across === 0;
@@ -211,8 +260,8 @@ export const estatePlaceAt = (seed: number, { x, z }: ChunkCoordinates): EstateP
     if (isOnStreet) return isOnSide ? 'crossing' : 'street';
     if (isRailwayRow(seed, c)) return isOnSide ? 'levelCrossing' : 'railway';
     if (isOnSide) return 'side';
-    // Whoever gets out of bed beside an estate comes out onto ground they can leave.
-    if (Math.abs(x) + Math.abs(z) <= 1) return 'green';
+    // Whoever gets out of bed beside an estate comes out onto ground they can leave, and whoever comes home onto ground they can enter.
+    if (Math.abs(chunk.x) + Math.abs(chunk.z) <= 1 || isWayHome(seed, chunk)) return 'green';
 
     return new SeededRandom(hash(seed, 'estate green', x, z)).chance(hillEstateConfig.greens) ? 'green' : 'plot';
 };
@@ -256,7 +305,7 @@ export const isStreetRoom = (archetype: ArchetypeId | undefined): boolean =>
     archetype !== undefined && wayRooms.has(archetype);
 
 /** Whether the street of a chunk goes on over the edge to its neighbour on `side`: every edge of a crossing, and both ends of a street. */
-const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): boolean => {
+export const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): boolean => {
     const place = estatePlaceAt(seed, chunk);
     if (place === 'crossing' || place === 'avenueCrossing') return true;
 

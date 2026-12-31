@@ -39,7 +39,7 @@ import { lampBefore } from './design/followingDark';
 import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
-import { placeOf } from './design/journey';
+import { homeStreetsAt, placeOf } from './design/journey';
 import { knockConfig } from './design/knocking';
 import { leadingLightConfig } from './design/leadingLight';
 import { rememberStared } from './design/lookedAt';
@@ -618,6 +618,8 @@ export class App {
     private lastChunk?: ChunkCoordinates;
     /** Whether the exit is a few rooms off on foot, worked out only for someone due a last meeting with the statue. */
     private nearExit = false;
+    /** Whether the walk is still on the streets of home, on the way out, where nobody and nothing is met. */
+    private isSettingOff = false;
     private zone: ZoneId = 'spa';
     /** How often what stands in a cabin has come into sight or gone out of it. */
     private indoorsShown = 0;
@@ -2394,6 +2396,8 @@ export class App {
         this.lastChunk = here;
         this.layout.dreamAhead(here);
         this.foreseeWeather(here);
+        this.isSettingOff = homeStreetsAt(this.layout.seed, here) === 'leaving';
+        this.atmosphere.hourStands = this.isSettingOff;
         // Finding the way there on foot takes a few milliseconds, so only for those it matters to.
         this.nearExit =
             isPartingDue(this.statueMemory, true) && this.layout.isNearExit(here, statueConfig.parting.rooms);
@@ -2413,7 +2417,12 @@ export class App {
         const record = this.layout.chunk(chunk);
         const { chunkSize } = worldConfig;
         const middle: Vec2 = [(chunk.x + 0.5) * chunkSize, (chunk.z + 0.5) * chunkSize];
-        return { ...record, mood: moodOf(record), strangeness: strangenessAt(this.layout.seed, middle) };
+        return {
+            ...record,
+            mood: moodOf(record),
+            strangeness: strangenessAt(this.layout.seed, middle),
+            isStill: homeStreetsAt(this.layout.seed, chunk) === 'leaving',
+        };
     }
 
     /** Settles the first weather of the walk over the nearest open place, while only a doorway or a window shows it. */
@@ -3736,7 +3745,12 @@ export class App {
         this.statue.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: this.unease.playing !== undefined || inGlass || this.shelter.within || this.taken.plays,
+            busy:
+                this.isSettingOff ||
+                this.unease.playing !== undefined ||
+                inGlass ||
+                this.shelter.within ||
+                this.taken.plays,
             // The dark that has it already is none it could warn of.
             dark: this.taken.plays ? undefined : this.uneaseEffects.dark,
             darkMayCome: this.unease.darkMayCome,
@@ -3756,7 +3770,12 @@ export class App {
         this.lostPiece.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: standing !== undefined || this.unease.playing !== undefined || inGlass || this.taken.plays,
+            busy:
+                this.isSettingOff ||
+                standing !== undefined ||
+                this.unease.playing !== undefined ||
+                inGlass ||
+                this.taken.plays,
             feet: this.feet,
             moving: this.player.speed > 0.4,
         });

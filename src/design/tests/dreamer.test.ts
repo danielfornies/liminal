@@ -6,7 +6,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { archetypeWeights } from '../archetypes';
 import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf, strangeningOf, tintOf } from '../dreamer';
-import { journeyPlan } from '../journey';
+import { homeStreetsAt, journeyPlan } from '../journey';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, tintedTraits, wingMood } from '../moods';
 
 /** A dreamer who has walked past four knocking doors in a row and stared at dreadful things. */
@@ -145,6 +145,11 @@ describe('the dreamer', () => {
                 expect(dreamt.chunk(chunk).elevation).toBe(plain.chunk(chunk).elevation);
                 if (dreamt.chunk(chunk).mood !== plain.chunk(chunk).mood) turned++;
                 if (dreamt.chunk(chunk).archetype !== plain.chunk(chunk).archetype) redrawn++;
+                // Nothing turns the streets of home on the way out.
+                if (homeStreetsAt(seed, chunk) === 'leaving') {
+                    expect(dreamt.chunk(chunk)).toEqual(plain.chunk(chunk));
+                    continue;
+                }
                 expect(dreamt.chunk(chunk)).toMatchObject({
                     stranger: strangeningOf(fleeing()).odds,
                     held: 'dreadful',

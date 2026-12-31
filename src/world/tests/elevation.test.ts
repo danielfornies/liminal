@@ -99,7 +99,8 @@ describe('levels', () => {
 
     test('goes up and down by storeys, some districts far below the rest', () => {
         for (const seed of seeds) {
-            const layout = new WorldLayout(seed, emptySave());
+            // Of an edition whose first rooms are built places, not one street on the level.
+            const layout = new WorldLayout(seed, { ...emptySave(), journey: 44 });
             const built = area.filter((chunk) => !isLand(layout.chunk(chunk).zone));
             const levels = new Set(built.map((chunk) => elevationOf(layout, chunk)));
             expect(levels.size, `seed ${seed}: ${[...levels].join(', ')}`).toBeGreaterThanOrEqual(4);
