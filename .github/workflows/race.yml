@@ -1,0 +1,58 @@
+name: Race
+on:
+  push:
+    branches: [measure-frame-cost]
+permissions:
+  contents: write
+jobs:
+  race:
+    runs-on: macos-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { place: lobby, query: 'archetype=lobby&view=24,20,160,-14' }
+          - { place: pool, query: 'archetype=grandPool&view=24,16.7,180,-9' }
+          - { place: chess, query: 'archetype=chessHall&view=24,16.7,180,-11' }
+          - { place: basilica, query: 'archetype=basilicaNave&view=24,16.7,180,-11' }
+          - { place: street, query: 'archetype=streetSweep&weather=storm&view=24,16.7,180,-9' }
+          - { place: snow, query: 'archetype=snowySpruces&view=24,16.7,180,-7' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+        with: { version: 12.26.0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          for pair in old:089cbb1660a340f9deeffd8e5841444fca953e84 new:5ee1670cb88d76d2412944be7bfa8ba2cd18da3a; do
+            git checkout -q ${pair#*:} -- src
+            git diff --name-only --diff-filter=A ${pair#*:} HEAD -- src | xargs -r rm -f
+            sed -i '' 's/    late: 1.3,/    late: 1e9,/' src/rendering/FramePace.ts
+            grep -n 'late: 1e9' src/rendering/FramePace.ts
+            pnpm exec vite build --outDir dist-${pair%%:*} > /dev/null
+          done
+          pnpm exec vite preview --outDir dist-old --port 5181 --strictPort &
+          pnpm exec vite preview --outDir dist-new --port 5182 --strictPort &
+          sleep 5
+          node scripts/race.ts "$PLACE" "seed=7&$QUERY"
+        env:
+          PLACE: ${{ matrix.place }}
+          QUERY: ${{ matrix.query }}
+          CHROME_FLAGS: --ignore-gpu-blocklist --enable-unsafe-webgpu --disable-frame-rate-limit --disable-gpu-vsync
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'race-${{ matrix.place }}', path: race }
+  collect:
+    needs: race
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: results, merge-multiple: true }
+      - run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add results; git commit -qm 'Results'; git push
