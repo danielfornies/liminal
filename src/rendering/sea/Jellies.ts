@@ -40,14 +40,14 @@ import { dampFactor, smoothstep as eased } from '../../shared/math';
  * little of their own.
  */
 const jellyLook = {
-    count: 22,
-    reach: 24,
-    tall: 22,
+    count: 38,
+    reach: 17,
+    tall: 15,
     clear: [0.6, 1.4],
-    size: [0.16, 0.62],
+    size: [0.42, 1.5],
     beats: 0.32,
     rises: 0.05,
-    light: 1.5,
+    light: 8,
     own: { color: [0.16, 0.34, 0.62], under: [14, 34] },
 } as const;
 
@@ -195,7 +195,7 @@ const createJellyMaterial = (shared: SharedUniforms, bloom: Node<'float'>): Mesh
         const day = shared.u_seaLight.mul(daylightLeft(shared, deep)).mul(light);
         const shines = vec3(...own.color)
             .mul(smoothstep(...own.under, deep))
-            .mul(0.32)
+            .mul(1.1)
             .mul(
                 sin(shared.u_time.mul(0.6).add(a.mul(30)))
                     .mul(0.35)
@@ -210,6 +210,8 @@ export class Jellies {
     readonly mesh: InstancedMesh;
     /** How many of them are about, from 0 to 1. */
     private readonly bloom = uniform(0);
+    /** Whether an eye under the sea has them before it. */
+    private isWatched = false;
 
     constructor(shared: SharedUniforms, layer: number) {
         this.mesh = new InstancedMesh(jellyGeometry(), createJellyMaterial(shared, this.bloom), jellyLook.count);
@@ -221,13 +223,17 @@ export class Jellies {
     }
 
     hide(): void {
+        this.isWatched = false;
         this.mesh.visible = false;
     }
 
     /** Has as many of them about as the water where the eye is holds: `share` is what its shore says of it. */
     update(deltaSeconds: number, { x, z }: Vector3, share: number): void {
         const wanted = eased(0, 1, bloomAt([x, z]) * share);
-        this.bloom.value += (wanted - this.bloom.value) * dampFactor(0.25, deltaSeconds);
+        // Whoever has only now gone under finds them there already.
+        const comes = this.isWatched ? dampFactor(0.25, deltaSeconds) : 1;
+        this.isWatched = true;
+        this.bloom.value += (wanted - this.bloom.value) * comes;
         this.mesh.visible = this.bloom.value > 0.03;
     }
 }

@@ -152,11 +152,11 @@ const shapes: Record<BedForm, (laid: LaidForm, at: BedPoint, away: number, style
         const bottom =
             style === 'black' && away < rim * 0.34 + noise(at, 3, 204)
                 ? 'hellBasaltHot'
-                : silted(at, 205, 0.3)
-                  ? style === 'deep'
-                      ? 'abyssSilt'
-                      : 'seaSilt'
-                  : 'blackSand';
+                : style !== 'deep'
+                  ? 'seaSilt'
+                  : silted(at, 205, 0.3)
+                    ? 'abyssSilt'
+                    : 'blackSand';
         return {
             lift: lip - down * deep,
             lost: Math.max(down, lip * 0.8),
@@ -302,7 +302,8 @@ const inCanyon = (style: FloorStyle, at: BedPoint): Shaped => {
     const cut = into < 0.5 ? smoothstep(0.05, 0.4, into) * 0.5 : 0.5 + smoothstep(0.6, 1, into) * 0.5;
     const deep = canyons.cut[0] + (canyons.cut[1] - canyons.cut[0]) * down;
     const isWall = into > 0.08 && into < 0.93;
-    const floor: MaterialKey = noise(at, 6, 211) > 0.05 ? 'seaShingle' : style === 'deep' ? 'abyssSilt' : 'seaSilt';
+    // Of ground that lies about there already: each kind more in a room is drawn by itself, and its borders again.
+    const floor: MaterialKey = style !== 'deep' ? 'seaSilt' : noise(at, 6, 211) > 0.05 ? 'blackSand' : 'abyssSilt';
     return {
         lift: -cut * deep * share,
         lost: into * share,
