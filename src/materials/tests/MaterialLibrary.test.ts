@@ -8,7 +8,7 @@ const { keepsFor, keepsLeast } = textureKeeping;
 
 /** A library whose textures are all baked in place, and the texture it draws a material with. */
 const libraryWith = async (...keys: Parameters<MaterialLibrary['get']>[0][]) => {
-    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
+    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, { textures: 1 });
     library.prepare(keys);
     const maps = keys.map((key) => () => (library.get(key) as unknown as Mesh['material'] & { map: Texture }).map);
     await library.settle(() => undefined);
@@ -97,7 +97,7 @@ describe('the textures of places left behind', () => {
 
 describe('what is only seen from far off', () => {
     test('is ready in its colours before its textures are, and loading does not wait on them', async () => {
-        const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
+        const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, { textures: 1 });
         await library.settle(() => undefined);
         const never = vi.spyOn(TextureBaker.prototype, 'bake').mockReturnValue(new Promise(() => undefined));
         expect(library.prepareAfar(['bedroomWallpaper'])).toBe(true);
@@ -113,7 +113,7 @@ describe('what is only seen from far off', () => {
     });
 
     test('has the colour it has once its textures are baked', async () => {
-        const [before, after] = [0, 1].map(() => new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1));
+        const [before, after] = [0, 1].map(() => new MaterialLibrary(createSharedUniforms(), 1, 0.25, { textures: 1 }));
         after.prepare(['bedroomWallpaper']);
         await after.settle(() => undefined);
         const [foretold, baked] = [before, after].map((library) => library.distantColor('bedroomWallpaper'));
@@ -123,7 +123,7 @@ describe('what is only seen from far off', () => {
     });
 
     test('is darker by the share of it that stands under water', () => {
-        const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
+        const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, { textures: 1 });
         const dry = new Color(`#${meanColors.wetAsphalt}`);
         expect(library.distantColor('wetAsphalt').r).toBeLessThan(dry.r * 0.85);
         expect(library.distantColor('wetAsphalt').r).toBeGreaterThan(dry.r * 0.7);
@@ -132,7 +132,7 @@ describe('what is only seen from far off', () => {
 
 test('tells when a material that is already shown gets its textures', async () => {
     const heard = vi.fn();
-    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1, heard);
+    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, { textures: 1 }, heard);
     library.prepare(['bedroomWallpaper']);
     await library.settle(() => undefined);
     library.get('bedroomWallpaper');

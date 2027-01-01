@@ -13,9 +13,9 @@ import { emptySave } from '../worldSave';
 /** How many chunks loading asks textures of at once, and how many it leaves for later, where no texture is ever baked. */
 const askedRound = (layout: WorldLayout) => {
     const never = vi.spyOn(TextureBaker.prototype, 'bake').mockReturnValue(new Promise(() => undefined));
-    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
+    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, { textures: 1 });
     const [atOnce, later] = [vi.spyOn(library, 'prepare'), vi.spyOn(library, 'prepareAfar')];
-    const streamer = new ChunkStreamer(new Scene(), layout, library, 0.5, 1);
+    const streamer = new ChunkStreamer(new Scene(), layout, library, 0.5, { chunks: 1 });
     const eye: Vec3 = [8, layout.commitInfo({ x: 0, z: 0 }).elevation + worldConfig.eyeHeight, 8];
     streamer.surround([8, 8], [eye]);
     // Making a material asks for its texture too, one at a time.
@@ -42,8 +42,8 @@ describe('a view drawn with only the chunks in sight', () => {
     const scene = new Scene();
     const layout = new WorldLayout(5, emptySave(), { zone: 'courtyard' });
     const never = vi.spyOn(TextureBaker.prototype, 'bake').mockReturnValue(new Promise(() => undefined));
-    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, 1);
-    const streamer = new ChunkStreamer(scene, layout, library, 0.5, 1);
+    const library = new MaterialLibrary(createSharedUniforms(), 1, 0.25, { textures: 1 });
+    const streamer = new ChunkStreamer(scene, layout, library, 0.5, { chunks: 1 });
     for (const x of [0, 1, 2]) streamer.ensure({ x, z: 0 });
     never.mockRestore();
     const seen = new Set([chunkKey({ x: 0, z: 0 })]);

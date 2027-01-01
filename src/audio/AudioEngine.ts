@@ -152,6 +152,9 @@ export type { StepEcho } from './footsteps';
 const anyDistantEvent: Voice = (context, output, noise, places) =>
     distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, places);
 
+/** Seconds between two sets of recorded steps and breaths loaded ahead: all at once, a phone runs out of memory as it enters. */
+const stepSetsEvery = 2;
+
 /**
  * A decaying noise tail, standing in for a large tiled hall's impulse response: different in each ear, and
  * swelling in over its first moments so the early reflections are heard before it.
@@ -330,8 +333,8 @@ export class AudioEngine {
         this.wave = new FarWave(context, noise, this.output);
         const playerSounds = new RecordedTakes(context, 'player', playerRecordings);
         this.playerSounds = playerSounds;
-        // Any floor may be a step away.
-        for (const id of typedKeys(playerRecordings)) playerSounds.ready(id);
+        // Any floor may be a step away, and the first step on one asks for it at once.
+        playerSounds.readyInTurn(stepSetsEvery);
         this.doors = new DoorSounds(context, noise, (bearing) => this.around(false, 0, bearing));
         this.breathing = new Breathing(context, this.output, this.playerSounds);
         const musicHush = gain(context, 1);

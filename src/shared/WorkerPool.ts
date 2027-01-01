@@ -13,6 +13,15 @@ type Job<Request, Response> = {
     reject: (error: Error) => void;
 };
 
+/**
+ * How long a worker stays: for so many `answers`, or until it has had nothing to do for `idleSeconds`. Safari gives back what a
+ * worker's work has left behind only once the worker is gone.
+ */
+export type Tenure = { answers: number; idleSeconds: number };
+
+/** Seconds a worker let go of is left to finish what it does after its last answer, such as keeping it for the next visit. */
+const graceSeconds = 3;
+
 /** How many workers a pool may take, up to `most`, leaving a core for the page itself. */
 export const spareCores = (most: number): number =>
     Math.max(1, Math.min(most, (globalThis.navigator?.hardwareConcurrency || 4) - 1));
@@ -22,7 +31,7 @@ export const spareCores = (most: number): number =>
  * last. The pool lasts as long as the world it works for. Where there are no workers, as in the tests, it is empty:
  * `size` is 0 and the caller does the work in place.
  *
- * A worker that breaks down, as where a phone has no memory for it, is replaced, and what it was at is asked once more.
+ * With a `tenure`, workers are let go of in turn, and others hired as there is work again. A worker that breaks down, as where a phone has no memory for it, is replaced, and what it was at is asked once more.
  */
 export class WorkerPool<Request, Response> {
     readonly size: number;
@@ -32,10 +41,13 @@ export class WorkerPool<Request, Response> {
     private readonly running = new Map<number, { by: Worker; job: Job<Request, Response> }>();
     private nextId = 0;
     private isClosed = false;
+    private readonly answered = new WeakMap<Worker, number>();
+    private resting?: ReturnType<typeof setTimeout>;
 
     constructor(
         private readonly create: () => Worker,
         count: number,
+        private readonly tenure?: Tenure,
     ) {
         this.size = typeof Worker === 'undefined' ? 0 : count;
         for (let i = 0; i < this.size; i++) this.hire();
@@ -43,6 +55,7 @@ export class WorkerPool<Request, Response> {
 
     /** Stops every worker. A request still waiting is never answered. */
     terminate(): void {
+        clearTimeout(this.resting);
         for (const worker of this.workers) worker.terminate();
         this.workers.clear();
         this.idle = [];
@@ -53,6 +66,7 @@ export class WorkerPool<Request, Response> {
 
     /** Asks the next free worker, handing over `transfer` rather than copying it. */
     run(request: Request, transfer: Transferable[] = [], isAwaited: () => boolean = () => true): Promise<Response> {
+        clearTimeout(this.resting);
         return new Promise((resolve, reject) => {
             this.queue.push({ request, transfer, isAwaited, hasFailed: false, resolve, reject });
             if (!this.workers.size && !this.isClosed) this.hire();
@@ -66,6 +80,28 @@ export class WorkerPool<Request, Response> {
         worker.onerror = (event) => this.replace(worker, event.message);
         this.workers.add(worker);
         this.idle.push(worker);
+    }
+
+    /** Lets a worker go that has answered as many as it may, and any at all once there has been nothing to do for a while. */
+    private relieve(worker: Worker, { answers, idleSeconds }: Tenure): void {
+        const count = (this.answered.get(worker) ?? 0) + 1;
+        this.answered.set(worker, count);
+        if (count >= answers) {
+            this.letGo(worker);
+            if (this.queue.length) this.hire();
+        }
+        clearTimeout(this.resting);
+        if (this.queue.length || this.running.size) return;
+
+        this.resting = setTimeout(() => {
+            for (const each of [...this.idle]) this.letGo(each);
+        }, idleSeconds * 1000);
+    }
+
+    private letGo(worker: Worker): void {
+        this.workers.delete(worker);
+        this.idle = this.idle.filter((other) => other !== worker);
+        setTimeout(() => worker.terminate(), graceSeconds * 1000);
     }
 
     /** Takes a broken worker away. What it was at is asked again of another, first of all, unless it broke one before. */
@@ -115,6 +151,7 @@ export class WorkerPool<Request, Response> {
             if ('error' in reply) job.reject(new Error(reply.error));
             else job.resolve(reply.response);
         }
+        if (this.tenure) this.relieve(worker, this.tenure);
         this.dispatch();
     }
 }

@@ -1,4 +1,4 @@
-import { spareCores, WorkerPool } from '../../shared/WorkerPool';
+import { spareCores, type Tenure, WorkerPool } from '../../shared/WorkerPool';
 import { type MaterialKey, materialCatalog } from '../materialCatalog';
 import type { MaterialSpec } from '../materialSpec';
 import { type BakeJob, bakeJob } from './bakeJob';
@@ -9,6 +9,9 @@ const recipeOf = (key: MaterialKey) => {
     return 'textures' in spec ? spec.textures : undefined;
 };
 
+/** The most workers that bake at once, where there are cores to spare, and how long each stays. */
+export type BakeWorkers = { textures: number; tenure?: Tenure };
+
 /**
  * Generates procedural textures on a pool of workers, so the page stays responsive and cores work in
  * parallel. Without workers (tests, old browsers) it generates them in place.
@@ -18,15 +21,15 @@ export class TextureBaker {
 
     /**
      * @param detail How many times finer than its recipe's own size each material is baked (`textureDetail`).
-     * @param mostWorkers The most workers that bake at once, where there are cores to spare.
      */
     constructor(
         private readonly detail: number,
-        mostWorkers: number,
+        { textures, tenure }: BakeWorkers,
     ) {
         this.pool = new WorkerPool(
             () => new Worker(new URL('./textureWorker.ts', import.meta.url), { type: 'module' }),
-            spareCores(mostWorkers),
+            spareCores(textures),
+            tenure,
         );
     }
 
