@@ -271,6 +271,9 @@ loads a photograph the first time a generator asks for it (`photo(name)` throws 
 `bakeJob` loads it and bakes again), so a player downloads only what the dream shows. A worker forgets its photographs
 once it has had nothing to bake for a while (`textureWorker.ts`), at some ten megabytes each.
 
+The likenesses (`textures/likenesses.ts`, [`../construction/props/AGENTS.md`](../construction/props/AGENTS.md) § Likenesses) are the
+other kind: small things whose photograph is wrapped round their own shape, kept at 512 texels.
+
 To add one, add its Poly Haven id and size to `photoCatalog.ts` and run `node scripts/photos/import.ts`. It
 fetches the 1K colour, normal and AO/roughness/metal maps into `public/textures/<name>/`, writes
 `public/textures/CREDITS.md` and warns where the catalogue's metres differ from Poly Haven's. The colour and

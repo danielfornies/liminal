@@ -1,10 +1,13 @@
+import { likenesses } from './likenesses';
+
 /**
  * The photographs of real surfaces the generators lay at their real size, each a CC0 texture from Poly Haven:
  * its `asset` id there and the metres one image covers. Wood is photographed with its `grain` running down
- * the image. `scripts/photos/import.ts` fetches each into `public/textures/<name>/`; `surfacePhotos.ts` reads
+ * the image. Those of the {@link likenesses} are wrapped round a thing rather than laid. `scripts/photos/import.ts` fetches each into `public/textures/<name>/`; `surfacePhotos.ts` reads
  * them.
  */
 export const photoCatalog = {
+    ...likenesses,
     /** A worn concrete floor, lending only its scuffs to the `wear` option. */
     wear: { asset: 'concrete_floor_worn_001', meters: 3 },
     /** Flat-sawn oak. */

@@ -4,6 +4,14 @@ Each folder holds the 1K colour (`color.webp`), OpenGL normal (`normal.jpg`) and
 (`arm.webp`) maps of a texture from Poly Haven, released under CC0. `scripts/photos/import.ts` writes this
 list.
 
+- `redApple/`: "Food Apple 01" by Oliver Harries, https://polyhaven.com/a/food_apple_01, wrapped round its model
+- `lemon/`: "Lemon" by Kuutti Siitonen, https://polyhaven.com/a/lemon, wrapped round its model
+- `glazedVase/`: "Ceramic Vase 02" by James Ray Cock, https://polyhaven.com/a/ceramic_vase_02, wrapped round its model
+- `chalkVase/`: "Ceramic Vase 03" by James Ray Cock, https://polyhaven.com/a/ceramic_vase_03, wrapped round its model
+- `paleVase/`: "Ceramic Vase 01" by James Ray Cock, https://polyhaven.com/a/ceramic_vase_01, wrapped round its model
+- `burrBowl/`: "Wooden Bowl 02" by Kuutti Siitonen, https://polyhaven.com/a/wooden_bowl_02, wrapped round its model
+- `bathDuck/`: "Rubber Duck Toy" by Plat251, https://polyhaven.com/a/rubber_duck_toy, wrapped round its model
+- `armyFlask/`: "Plastic Thermos" by PierreB3D, https://polyhaven.com/a/plastic_thermos, wrapped round its model
 - `wear/`: "Concrete Floor Worn 001" by Dimitrios Savva, Rico Cilliers, https://polyhaven.com/a/concrete_floor_worn_001, 3 m across
 - `oak/`: "Oak Veneer 01" by Jenelle van Heerden, https://polyhaven.com/a/oak_veneer_01, 1.83 m across
 - `weatheredWood/`: "Rough Wood" by Rob Tuytel, https://polyhaven.com/a/rough_wood, 0.5 m across

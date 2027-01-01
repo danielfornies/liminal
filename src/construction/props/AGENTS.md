@@ -10,6 +10,19 @@ such as `car.ts` or `airliner.ts`. The statue of the dreamer has a folder (`drea
   `context.withFrame(placement, …)`. The recipe claims its floor; the prop adds its colliders and its light.
 - **What only shows from near goes in `context.withDetail`**, so that a low quality setting leaves it out.
 
+## Likenesses
+
+A few of the small things on tops are scanned whole, with their photographs still wrapped round them: an apple, a lemon, three
+vases, a turned bowl, a bath duck and a flask (`materials/textures/likenesses.ts`), all CC0 models from Poly Haven.
+
+- `drawLikeness` draws one at its own size, finely near by and coarsely from far off, as `MeshBatcher.carved` has it. Their shapes
+  are a few kilobytes each and go with the code (`likenessShapes.ts`), so no room waits for them.
+- **One stands in for a plainer thing through `inPlaceOf`**, which still asks that what it would have drawn. So the numbers drawn
+  after it and what it weighs in the room stay the same, and nothing moves in a room somebody has seen.
+- To add one, give it a row in `likenesses.ts` and a material in `catalog/likenessMaterials.ts`, then run
+  `node scripts/likenesses/import.ts`, `node scripts/photos/import.ts` and `pnpm surfaces:means`. Its model must be one piece, in
+  one material whose picture never repeats. With its coarse level it stays within the 700 triangles a small thing may have.
+
 ## The club's lights and crowds
 
 The clubs' light moves by stepping, with no animated geometry (`clubProps.ts`). The behaviours in
