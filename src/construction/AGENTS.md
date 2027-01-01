@@ -261,7 +261,10 @@ The ring merges the stand-ins of each square of chunks into one mesh (`sectorChu
 draws rather than one for each. Only the main camera draws them (`standInLayer`), since the floor's mirror reaches no farther
 than the next room or two:
 
-- **a square is merged once** for all that is on its way there, and one square a frame;
+- **one that comes or goes touches only its own stretch of its square's mesh**, on the page and on the graphics card
+  (`world/StandInSheet.ts`). Only a square with no room left is laid out anew, which for a whole square takes as long as several frames;
+- **a square far off changes once** for all that is on its way there, and one square a frame;
+- **they are planned and drawn by the worker that plans ahead** (`world/PlanAhead.ts`). The page draws one only where it is missed at once;
 - **a ring at rest does no work**, until a chunk is built or taken down or the player walks into the next one;
 - **before the world is shown** only the nearer stand-ins are drawn (`atOnceWithin`), and the rest follow;
 - **where the reach grows, `farPlane` grows with it** (`rendering/farPlane.ts`). What stands past it is pressed in depth before it.

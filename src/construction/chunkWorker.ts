@@ -5,6 +5,7 @@ import { servePool } from '../shared/WorkerPool';
 import type { BeastStone, ChunkInfo } from '../types/chunk';
 import { type PlanAnswer, PlanMirror, type PlanRequest } from '../world/planMirror';
 import { buffersOf, type DrawnChunk, drawChunk, drawStatue, transferablesOf } from './buildChunk';
+import type { BatchedGeometry } from './MeshBatcher';
 import type { DrawnMesh } from './merge';
 import type { BeastDraw } from './props/beastPieces';
 import type { DreamerPose } from './props/dreamer/poses';
@@ -31,6 +32,9 @@ export type Drawing =
     | { kind: 'beast'; beast: BeastDraw[] }
     | { kind: 'plan'; answer: PlanAnswer };
 
+const arraysOf = ({ positions, normals, uvs, hangs, drives, covers }: BatchedGeometry): ArrayBuffer[] =>
+    [positions, normals, uvs, hangs, drives, covers].flatMap((array) => (array ? [array.buffer as ArrayBuffer] : []));
+
 /** The arrays of a drawing, to hand over rather than copy. */
 const buffersIn = (drawing: Drawing): ArrayBuffer[] => {
     switch (drawing.kind) {
@@ -42,7 +46,9 @@ const buffersIn = (drawing: Drawing): ArrayBuffer[] => {
             return buffersOf(drawing.beast.map(({ mesh }) => mesh));
         case 'plan': {
             const { answer } = drawing;
-            return answer.kind === 'air' ? [answer.air.data.buffer, answer.air.sky.buffer] : [];
+            if (answer.kind === 'air') return [answer.air.data.buffer, answer.air.sky.buffer];
+
+            return answer.kind === 'glimpse' ? answer.standIns.flatMap(({ batches }) => batches.flatMap(arraysOf)) : [];
         }
     }
 };
