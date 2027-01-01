@@ -45,6 +45,12 @@ days (`storeRooms` in `../scripts/thumbnails/capture.ts`).
 
 For Steam Cloud, name `dreams/*.dream` in that folder and nothing beside it: the rest belongs to the one computer.
 
+## Game Mode on a Mac
+
+A Mac with Apple's own chip puts a game before everything else it runs, in full screen alone, where the program names itself
+a game (`category`) and says it takes Game Mode (`extendInfo`), both in `electron-builder.yml`. The Mac decides: a
+controller in the menu bar shows that it has.
+
 ## What signing would change
 
 The packages are not signed by anyone Windows or Apple knows. A player who downloads one from a web page is warned of
