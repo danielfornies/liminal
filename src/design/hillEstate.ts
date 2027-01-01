@@ -19,6 +19,7 @@ import {
     shutsGardens,
 } from './journey';
 import { type Ground, joinStreets, type StreetNetwork } from './streetNetwork';
+import { villaDoorOn } from './villaBuildings';
 import type { WeatherOdds } from './weather';
 import { bedroomConfig, type EdgeOdds } from './worldConfig';
 
@@ -461,7 +462,8 @@ export const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): b
  * What the estate has to say of the edge on `side` of `chunk`, by which of the two chunks it parts lie on it: `shut` round the
  * garden of a house, down both sides of the railway and where that leaves the estate, and along the garden walls of a street that
  * runs along the border; `road` where a street comes to that border, so that a way out of the estate leaves by the road and never
- * by a garden; and `door` in such a garden wall where the streets all join up, and there is one to whatever stands behind it.
+ * by a garden; and `door` in such a garden wall where the streets all join up, and there is one to whatever stands behind it:
+ * another place, or a building among the villas (`villaBuildings.ts`).
  * Undefined for any other edge.
  */
 export const estateEdge = (
@@ -484,6 +486,9 @@ export const estateEdge = (
     if (goesOnOver(seed, inside, way)) return 'road';
 
     const { doors } = hillEstateConfig.joined;
+    const isBuilding = villaDoorOn(seed, neighborOf(inside, way), oppositeSide[way]);
+    if (isBuilding !== undefined) return isBuilding ? 'door' : 'shut';
+
     const hasDoor =
         joinsStreets(journeyEditionOf(seed)) &&
         estatePlaceAt(seed, inside) !== 'levelCrossing' &&

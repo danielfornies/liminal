@@ -24,6 +24,7 @@ import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
 import { deepPlaces } from '../design/seaLock';
 import { chunkStrangeness } from '../design/strangeness';
 import { bandOdds, countryBetween, kinship, transitionConfig, yieldsTo } from '../design/transitions';
+import { villaBuildingAt } from '../design/villaBuildings';
 import { type FamilyId, regionConfig, type ZoneOdds } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { typedEntries } from '../shared/objects';
@@ -393,7 +394,8 @@ const countryAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): Z
  * along the journey (see `design/journey.ts`), with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
  * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
  * side's border chunks become a relative of both or service corridors ({@link bandAt}), so you pass through
- * somewhere that belongs between them, and so with open country whose weather never meets ({@link countryAt}).
+ * somewhere that belongs between them, and so with open country whose weather never meets ({@link countryAt}). Last of all, a
+ * plot of the estate on the hill may be a building in place of a house (`design/villaBuildings.ts`).
  */
 export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     const key = `${worldKey(seed)},${coordinates.x},${coordinates.z}`;
@@ -401,9 +403,10 @@ export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): Zon
     if (!zone) {
         if (finalZones.size >= rawZoneCacheLimit) finalZones.clear();
         const settled = settledZone(seed, coordinates);
-        zone = isBuffer(seed, coordinates, settled)
+        const ruled = isBuffer(seed, coordinates, settled)
             ? bandAt(seed, coordinates, settled)
             : (countryAt(seed, coordinates, settled) ?? settled);
+        zone = (ruled === hillEstateConfig.zone && villaBuildingAt(seed, coordinates)?.zone) || ruled;
         finalZones.set(key, zone);
     }
     return zone;

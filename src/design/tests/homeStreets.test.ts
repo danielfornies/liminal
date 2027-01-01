@@ -8,6 +8,7 @@ import { estatePlaceAt, hillEstateConfig, isEstateRoom, opensHomeOn, streetArmsA
 import { homeStreetsAt, journeyPlan, placeOf } from '../journey';
 import { moodConfig } from '../moods';
 import { chunkStrangeness, strangenessConfig } from '../strangeness';
+import { villaBuildingAt } from '../villaBuildings';
 import { weatherOdds } from '../weather';
 import { bedroomConfig } from '../worldConfig';
 
@@ -21,12 +22,13 @@ const worlds = seeds.map((seed) => {
     return { seed, layout, exit: layout.exit, plan: journeyPlan(seed) };
 });
 
-/** The rooms of a world's band on the streets of home, on the way out or on the way back. */
+/** The rooms of a world's band on the streets of home, on the way out or on the way back, but for those of the buildings among its villas. */
 const streetsOf = ({ seed, plan }: (typeof worlds)[number], way: 'leaving' | 'returning') =>
     [...plan.places].flatMap(([key, place]) => {
         const [x, z] = key.split(',').map(Number);
         const isHome = Math.abs(x) + Math.abs(z) <= 1;
-        return place.deadEnd === undefined && !isHome && homeStreetsAt(seed, { x, z }) === way ? [{ x, z }] : [];
+        const isStreets = homeStreetsAt(seed, { x, z }) === way && !villaBuildingAt(seed, { x, z });
+        return place.deadEnd === undefined && !isHome && isStreets ? [{ x, z }] : [];
     });
 
 /** Whether a room is one of the estate's own on the level, rather than one that climbs. */

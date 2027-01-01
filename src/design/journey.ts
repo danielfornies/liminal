@@ -206,6 +206,8 @@ type JourneyShape = {
      * front door, past a patio and a gate.
      */
     joinedStreets?: true;
+    /** Whether garages, bars and cellars stand among the houses between those streets (`villaBuildings.ts`). */
+    villaBuildings?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -1605,6 +1607,55 @@ export const journeyEditions = {
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
+    /** As the forty-ninth, some of the plots between those streets are buildings anyone may walk into, and out of again on the next. */
+    50: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        joinedStreets: true,
+        villaBuildings: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 8 },
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1810,6 +1861,12 @@ export const joinsStreets = (edition: JourneyEdition): boolean => {
     return joinedStreets === true;
 };
 
+/** Whether there are buildings to walk into among the houses of the estate in worlds planned by `edition` (`villaBuildings.ts`). */
+export const laysVillaBuildings = (edition: JourneyEdition): boolean => {
+    const { villaBuildings }: JourneyShape = journeyEditions[edition];
+    return villaBuildings === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1838,7 +1895,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 49;
+export const latestJourney: JourneyEdition = 50;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

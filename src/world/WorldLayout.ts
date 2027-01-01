@@ -189,6 +189,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
+import { underVillaRoof, villaBuildingAt } from '../design/villaBuildings';
 import { climbOf, roomOff, roomsLeftIn, standsBack, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { waveFallConfig } from '../design/waveFall';
@@ -2355,15 +2356,36 @@ export class WorldLayout {
         return isUnder;
     }
 
-    /** What a builder is told of the streets of its world's estates, where those all join up: that they do, and by which sides the ones here go on. */
+    /**
+     * What a builder is told of the streets of its world's estates, where those all join up: that they do, by which sides the
+     * ones here go on, and which buildings stand beside them.
+     */
     private streetsInfo(
         coordinates: ChunkCoordinates,
         { archetype }: ChunkRecord,
-    ): Pick<ChunkInfo, 'joinsStreets' | 'streetArms'> {
+    ): Pick<ChunkInfo, 'joinsStreets' | 'streetArms' | 'villaBuildings'> {
         if (!joinsStreets(this.journeyEdition) || this.plan || this.overrides.archetype) return {};
 
         const streetArms = isStreetRoom(archetype) ? streetArmsAt(this.seed, coordinates) : undefined;
-        return { joinsStreets: true, ...(streetArms?.length ? { streetArms } : {}) };
+        return {
+            joinsStreets: true,
+            ...(streetArms?.length ? { streetArms } : {}),
+            ...(isEstateRoom(archetype) ? { villaBuildings: this.villaBuildingsBeside(coordinates) } : {}),
+        };
+    }
+
+    /** The buildings among the villas that stand beside a room of the estate, by the side each lies on. */
+    private villaBuildingsBeside(coordinates: ChunkCoordinates): NonNullable<ChunkInfo['villaBuildings']> {
+        return Object.fromEntries(
+            sides.flatMap((side) => {
+                const plot = neighborOf(coordinates, side);
+                const building = villaBuildingAt(this.seed, plot);
+                if (!building || this.zoneOf(plot) !== building.zone) return [];
+
+                const runsOn = sides.filter((way) => villaBuildingAt(this.seed, neighborOf(plot, way)) === building);
+                return [[side, { runsOn }]];
+            }),
+        );
     }
 
     /** What the builder of a room of a hallway needs besides: which hallway it is, and where it crosses its edges. */
@@ -4330,7 +4352,8 @@ export class WorldLayout {
         const plan = this.journey;
         const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
         const ruledWing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
-        const ownOdds = this.archetypeOdds(coordinates, zone, elevation, { mood: ruledWing, deadEnd });
+        const ruledOdds = this.archetypeOdds(coordinates, zone, elevation, { mood: ruledWing, deadEnd });
+        const ownOdds = underVillaRoof(this.seed, coordinates, zone, ruledOdds);
         const odds = this.save.sunken ? sunkenOdds(zone, ownOdds) : ownOdds;
         const rarest = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
         const wondrous = deadEnd && !!plan && endsInWonder(plan.edition);

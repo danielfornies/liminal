@@ -145,6 +145,23 @@ const fromTheStreets = (building: ZoneId): Front | undefined =>
 /** The player's own home on a street (`homeWindows.ts`): two floors under tiles, the one over theirs with its blinds down. */
 const ownHome: Front = { style: 'home', height: 5.5, facing: 'estateCream', wall: 'facing' };
 
+/** What stands among the villas in place of a house (`villaBuildings.ts`): a single floor, rendered in the colours of the street. */
+const premises = (height: number, facing: MaterialKey): Front => ({
+    style: 'premises',
+    height,
+    facing,
+    wall: 'facing',
+});
+
+const amongVillas: Partial<Record<ZoneId, Front>> = {
+    parking: premises(4.3, 'estateCream'),
+    arcade: premises(4.2, 'schoolPlasterWhite'),
+    furnitureStore: premises(4.7, 'estateRoughcast'),
+    club: premises(4.1, 'estateRose'),
+    service: premises(4.1, 'estateCream'),
+    poolrooms: premises(4.1, 'schoolPlasterWhite'),
+};
+
 /** The front a building of `building` shows to open ground of `ground`, or undefined where it wears that place's own. */
 export const frontOn = (
     ground: ZoneId,
@@ -153,10 +170,18 @@ export const frontOn = (
 
 /** The front on `side` of a chunk, as {@link frontOn} says, or as the place past it looks from an estate whose streets all join up. */
 export const frontOf = (
-    { record, edges, joinsStreets }: Pick<ChunkInfo, 'record' | 'edges' | 'joinsStreets'>,
+    {
+        record,
+        edges,
+        joinsStreets,
+        villaBuildings,
+    }: Pick<ChunkInfo, 'record' | 'edges' | 'joinsStreets' | 'villaBuildings'>,
     side: Side,
 ): Front | undefined => {
     const { neighbor } = edges[side];
+    const premises = villaBuildings?.[side] && amongVillas[neighbor.zone];
+    if (premises) return premises;
+
     const isFromStreets = joinsStreets && record.zone === 'backyards' && !isStreetHome(neighbor);
     return isFromStreets ? fromTheStreets(neighbor.zone) : frontOn(record.zone, neighbor);
 };
