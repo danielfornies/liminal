@@ -20,6 +20,7 @@ import {
     sendingKey,
     skyShare,
     toFieldFixture,
+    wayBytes,
 } from '../bake';
 import { buildOccupancy, castsLightShadow, colliderDistance, isBlocked } from '../occupancy';
 import { packBake, packingCapacity, squaresAcross } from '../packing';
@@ -39,6 +40,13 @@ const lightAt = (out: Uint8Array, x: number, layer: number, z: number, channel =
 
 const ambientAt = (out: Uint8Array, x: number, layer: number, z: number): number =>
     (out[blockIndex(x, layer, z) + 3] / 255) * lightFieldConfig.ambientRange;
+
+/** The way a cell's light comes from, each way from -1 to 1. */
+const wayAt = (out: Uint8Array, x: number, layer: number, z: number): Vec3 => {
+    const from = blockIndex(x, layer, z) + 4;
+    const [wayX, wayY, wayZ] = out.subarray(from, from + 3);
+    return [wayX, wayY, wayZ].map((byte) => (byte - wayBytes.middle) / wayBytes.span) as Vec3;
+};
 
 /** A quad of one material from its four corners in turn, as two triangles facing `normal`. */
 const quad = (corners: Vec3[], normal: Vec3): BatchedGeometry => ({
@@ -176,6 +184,19 @@ describe('light field bake', () => {
         expect(lightAt(out, 11, headLayer, 2)).toBe(0);
         expect(lightAt(out, 11, headLayer, 8)).toBeGreaterThan(0);
         expect(ambientAt(out, 11, headLayer, 2)).toBeLessThan(ambientAt(out, 4, headLayer, 8));
+    });
+
+    test('a cell knows which way its light comes from, and the dark comes from nowhere', () => {
+        const out = bake([4, 2.4, 8], []);
+        const [beside, across] = [wayAt(out, 12, headLayer, 8), wayAt(out, 4, headLayer, 14)];
+        expect(beside[0]).toBeLessThan(-0.6);
+        expect(Math.abs(beside[2])).toBeLessThan(0.2);
+        expect(across[2]).toBeLessThan(-0.6);
+        expect(wayAt(out, 4, 0, 8)[1]).toBeGreaterThan(0.3);
+
+        const neutral = new Uint8Array(blockLength());
+        fillNeutral(neutral);
+        expect(wayAt(neutral, 4, headLayer, 8)).toEqual([0, 0, 0]);
     });
 
     test('furniture of unknown height, such as a bed, does not shade the room', () => {

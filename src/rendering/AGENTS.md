@@ -387,6 +387,16 @@ casting their shadows. It then lets the light bounce once off whatever it falls 
 - a burgundy carpet warms the walls above it, and green tiles tint the ceiling of a white-lit corridor;
 - pale walls throw the light round a room, and bare concrete swallows most of it.
 
+**A cell also knows which way its light comes from** (`way` in `bake.ts`), each lamp and each lit surface pulling as hard as it
+is bright, and a surface takes more of the light the more it faces that way (`lightFieldOn` in `materials/nodes/air.ts`). So the
+side of a wardrobe turned from the lamp falls into shade, and the relief of a wall shows:
+
+- lamps on every side pull against one another, so light from all round is the same to every side;
+- `facingShare` says how much more a surface takes that faces all of it, and how much less one turned away;
+- the way lies in the upper half of the light's own texture, since a surface may read only 16 of them. Each half holds one
+  layer more than it needs, a copy of the first, where the layers wrap round (`heldLayers`);
+- the haze and everything else with no side to it reads the light alone (`sampleLightField`).
+
 Its cells run on from chunk to chunk however far apart their floors lie, or a lamp's glow ends along a line, on the ground
 and in the open water alike:
 
