@@ -36,6 +36,7 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { cityBeyond } from './cityBeyond';
 import { afterglow, glowInHaze, litFromBeneath, lowSun, raysOver, wispsOver } from './eveningSky';
+import { farHillsOver } from './farHills';
 import { partedLight } from './prism';
 import { clearnessOf, skyAir } from './skyAir';
 import { skyNoise } from './skyNoise';
@@ -533,7 +534,9 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
             skyAir(shared, position, layer),
         ).toVar();
         const beyondRoom = cameraPosition.xz.add(view.direction.xz.mul(darkenedFrom));
-        return horizonMist(shared, view, mix(hazed, structure.rgb, structure.a)).mul(leftByDark(shared, beyondRoom));
+        const misty = horizonMist(shared, view, mix(hazed, structure.rgb, structure.a)).toVar();
+        const far = { direction: view.direction, haze: view.haze.rgb, clearness: clearnessOf(view.haze) };
+        return farHillsOver(shared, far, misty).mul(leftByDark(shared, beyondRoom));
     })();
 
 /**

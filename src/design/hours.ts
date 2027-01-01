@@ -323,5 +323,11 @@ export const heldGoldSecond = (() => {
 /** An hour as far as a place keeps hours: `amount` 0 leaves its own light. */
 export const hourKept = (light: HourLight, amount: number): HourLight => mixedHours(day, light, amount);
 
+/**
+ * The second of the day it always is on the streets of home on the way out: the middle of the afternoon, its light still white,
+ * the sun far enough down that every tree, pole and wall lays its shade across the road.
+ */
+export const homeSecond = 322;
+
 /** The second of the day a walk begins at: some way into the day, so the first evening comes within minutes. */
 export const firstSecond = (seed: number): number => lerp(20, 260, hashUnit(seed, 'hours', 'first'));

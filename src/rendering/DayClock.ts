@@ -64,7 +64,7 @@ export class DayClock {
     private readonly axis = new Vector3();
     /** Where the light came from when its shadows were last drawn. */
     private readonly drawn = noon.clone();
-    /** Whether the hour stands still, as on the streets of home on the way out: it is always the middle of the day there. */
+    /** Whether the hour stands still, as on the streets of home on the way out: it is always one afternoon there (`homeSecond`). */
     stands = false;
     private second: number;
     private readonly kept: HoursKept = { keeps: 0, gold: 0 };
@@ -76,14 +76,15 @@ export class DayClock {
     /** How much of the light comes through while the sun or the moon goes elsewhere: 1 but for that moment. */
     private unveiled = 1;
 
-    /** `setsTowards` is the way the sun goes down, a unit vector along `x` and `z`; `heldAt` holds the clock at a second of the day. */
+    /** `setsTowards` is the way the sun goes down, a unit vector along `x` and `z`; `heldAt` holds the clock at a second of the day, and `beginsAt` is when the walk begins. */
     constructor(
         private readonly shared: SharedUniforms,
         seed: number,
         setsTowards: Vec2,
         private readonly heldAt?: number,
+        beginsAt: number = firstSecond(seed),
     ) {
-        this.second = heldAt ?? firstSecond(seed);
+        this.second = heldAt ?? beginsAt;
         this.setting = new Vector3(setsTowards[0], 0, setsTowards[1]).normalize();
         shared.u_sunsetWay.value.set(this.setting.x, this.setting.z);
         shared.u_sunDirection.value.copy(this.direction);

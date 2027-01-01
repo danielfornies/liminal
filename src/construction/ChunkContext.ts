@@ -828,12 +828,34 @@ export class ChunkContext {
             this.seats,
             this.rails,
             this.emitters,
+            this.doors,
         ];
         const lengths = lists.map((list) => list.length);
         this.mesh.steadily(draw);
         lists.forEach((list, index) => {
             for (const built of list.slice(lengths[index])) this.steady.add(built);
         });
+    }
+
+    /** Builds what `draw` draws `height` metres higher, as it stands: a wall with its door, and all that is fixed to it. */
+    raised(height: number, draw: () => void): void {
+        if (!height) {
+            draw();
+            return;
+        }
+        const { colliders, floorRegions, doors, fixtures, spots, emitters } = this;
+        const from = [colliders, floorRegions, doors, fixtures, spots, emitters].map((list) => list.length);
+        this.mesh.raised(height, draw);
+        for (const collider of colliders.slice(from[0])) Object.assign(collider, liftCollider(collider, height));
+        for (const region of floorRegions.slice(from[1])) Object.assign(region, liftRegion(region, height));
+        for (const door of doors.slice(from[2])) door.bottom += height;
+        for (const fixture of fixtures.slice(from[3]))
+            Object.assign(fixture, {
+                position: liftPoint(fixture.position, [0, 0], height),
+                ...liftHang(fixture.hang, [0, 0], height),
+            });
+        for (const spot of spots.slice(from[4])) Object.assign(spot, liftSpot(spot, [0, 0], height));
+        for (const emitter of emitters.slice(from[5])) emitter.position = liftPoint(emitter.position, [0, 0], height);
     }
 
     /** How far the room's long slope lifts something built at a point of it. */
@@ -904,6 +926,14 @@ export class ChunkContext {
     /** The doors hung so far, in chunk coordinates. */
     get hungDoors(): readonly Door[] {
         return this.doors;
+    }
+
+    /** The same doors as the room's long slope leaves them, in the same order. */
+    get standingDoors(): readonly Door[] {
+        return this.doors.map((door) => {
+            const lift = this.liftOf(door, door.center);
+            return lift ? { ...door, bottom: door.bottom + lift } : door;
+        });
     }
 
     /** Hangs a door, in chunk coordinates. Its leaves are built apart from the chunk's mesh, so they can turn. */
@@ -2000,7 +2030,7 @@ export class ChunkContext {
             ...(this.lock ? { lock: { ...this.lock, middle: liftPoint(this.lock.middle, origin, elevation) } } : {}),
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             ...(this.lair ? { lair: liftLair(this.lair, origin, elevation) } : {}),
-            doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
+            doors: this.standingDoors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats
                 .filter((seat) => !this.taken.some((point) => takes(point, seat)) && !this.liesUnderWater(seat))
                 .map((seat) => {

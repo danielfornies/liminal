@@ -86,6 +86,7 @@ import {
     estateEdgeOdds,
     hillEstateConfig,
     isEstateRoom,
+    isHousePlot,
     isStreetRoom,
     keepsItsGround,
     liesOnEstate,
@@ -94,6 +95,8 @@ import {
     streetAxisAt,
     streetTwin,
 } from '../design/hillEstate';
+import { buildingFloorOn, homeHillSwell } from '../design/hillGround';
+import { homeFloorOf, isHomeRoom } from '../design/homeHill';
 import { railTunnelAt, railwayEdge, tunnelMouthHalf } from '../design/homeRailway';
 import { streetHome } from '../design/homeWindows';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
@@ -2325,13 +2328,14 @@ export class WorldLayout {
                 ? { shutsGardens: true as const }
                 : {}),
             ...this.streetsInfo(coordinates, record),
-            elevation: this.elevation(coordinates),
+            elevation: this.elevation(coordinates) + this.standsOnHill(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             ...(zones[record.zone].enclosure === 'outdoor' ? { soils: this.soilsAround(coordinates) } : {}),
             ...(record.zone === 'sea' ? { seaLevel: this.seaLevelBy(coordinates) } : {}),
             ...this.lockInfo(coordinates),
             ...this.slideInfo(coordinates),
             ...this.swellInfo(coordinates),
+            ...this.hillInfo(coordinates, record),
             ...this.dipInfo(coordinates),
             ...this.landOver(coordinates, record.zone),
             ...(this.isBySea(coordinates) ? { bySea: true as const } : {}),
@@ -5519,6 +5523,36 @@ export class WorldLayout {
         if (this.isFoot(coordinates) || !this.laneSidesOf(coordinates).length) return {};
 
         return { swell: layoutSwell(this.seed, coordinates, this.levelRoomsRound(coordinates)) };
+    }
+
+    /** How high the floor of the player's home stands, near the top of its hill (`design/homeHill.ts`); 0 in worlds with none. */
+    get homeFloor(): number {
+        return this.journey && !this.plan ? homeFloorOf(this.seed) : 0;
+    }
+
+    /** How far over its plan the floor of a room stands that lies level on the hill of home: of the house, or of a building among the others. */
+    private standsOnHill(coordinates: ChunkCoordinates): number {
+        if (!this.homeFloor) return 0;
+        if (isHomeRoom(coordinates)) return this.homeFloor;
+        return this.isHillBuilding(coordinates) ? buildingFloorOn(this.seed, coordinates) : 0;
+    }
+
+    /** Whether a room is of a building among the villas, and no house or street. */
+    private isHillBuilding(coordinates: ChunkCoordinates): boolean {
+        return villaBuildingAt(this.seed, coordinates)?.zone === this.zoneOf(coordinates);
+    }
+
+    /** The slope of the hill of home across one of its streets, or a plot between them. */
+    private hillInfo(coordinates: ChunkCoordinates, { archetype }: ChunkRecord): Pick<ChunkInfo, 'swell'> {
+        if (!this.homeFloor || homeStreetsAt(this.seed, coordinates) !== 'leaving' || isHomeRoom(coordinates))
+            return {};
+        if (this.isHillBuilding(coordinates)) return {};
+
+        const swell = homeHillSwell(this.seed, coordinates, {
+            edition: this.journeyEdition,
+            isTerraced: isHousePlot(archetype),
+        });
+        return swell ? { swell } : {};
     }
 
     /** How far the ways are lifted at a point over the clouds, in world metres. */

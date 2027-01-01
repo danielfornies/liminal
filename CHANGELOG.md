@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the hill
+
+The hill is for dreams of the Drift begun from now on. The light and the trees are for every dream, including the one you are in.
+
+- Your street was never flat. We had it lying down. It is on its hill again, and your house is near the top, where it was.
+- Every road from your gate goes down. The avenue and the trains are at the bottom, where it is level. You will have to walk back up.
+- It is the middle of the afternoon there now. The sun has moved a little, and then it has stopped again.
+- So there is shade. The trees had been keeping it to themselves. It lies across the road, with holes in it.
+- The trees are leaves all the way through now. There was something dark and round inside them before. It has been taken out.
+- You can see the hills from the top. Nobody has asked you to go there.
+- Some grass has come up along the kerb. That is what happens.
+
 ## 1 January 2027, still life
 
 This applies to every dream, including the one you are in.

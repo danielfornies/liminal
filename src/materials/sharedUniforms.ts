@@ -384,6 +384,11 @@ export const createSharedUniforms = () => ({
     u_snowNear: sharedNumber(0),
     /** How brightly the weather lets an aurora of the far north show, from 0 to 1 (`WeatherTraits.aurora`). */
     u_polarAurora: sharedNumber(0),
+    /**
+     * How far the player is in the summer of La Florida, from 0 to 1: its hills stand along the horizon (`rendering/farHills.ts`),
+     * and the eye is used to the glare of its walls and lets them blaze (`EyeAdaptation.ts`).
+     */
+    u_summer: sharedNumber(0),
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
     u_cover: texture(new DepthTexture(1, 1)),
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */

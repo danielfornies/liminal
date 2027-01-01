@@ -38,6 +38,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `sea/` | The sea out to the horizon, and the sea in the rooms: [`sea/AGENTS.md`](sea/AGENTS.md) |
 | `eveningSky.ts` | What a low sun does to the sky: the fire along the horizon, the red and pink over it, the rays, and the high cloud lit from beneath |
 | `prism.ts` | The light of the sun faintly parted into its colours over the whole sky by day, as if a prism as big as the sky hung in it |
+| `farHills.ts` | The blue hills along the horizon round La Florida, drawn by the sky (`u_summer`) |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, storms, what drifts and falls through the air, and what it does to surfaces and lamps: [`weather/AGENTS.md`](weather/AGENTS.md) |
 | `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
@@ -164,7 +165,7 @@ under until the next. Where the light has to come from elsewhere altogether, as 
 canyon that keeps no hours, it dims for a moment as behind a cloud and moves while it is out (`follow`).
 
 **Leaves throw their shadows only near the player** (`shadeNearby` in `world/nearby.ts`, `castShadow: 'near'` on a material).
-Only those of the gardens and glasshouses throw any: thousands of cards with holes in them, which the sun's shadows would
+Only those of the gardens and glasshouses throw any, and the trees of La Florida by patches of their own (`addCrownShade`): thousands of cards with holes in them, which the sun's shadows would
 otherwise draw for every room there is.
 
 Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
@@ -254,6 +255,10 @@ down part of the way, quickly, and opens again slowly (`eyeConfig` in `EyeAdapta
 is nearly black, as between a cave's lamps or in a wing whose power has failed, it opens a little beyond
 the place's exposure (`dusk`, `widest`). The rock and the walls come out of the black, and the place still
 reads as dark.
+
+In the summer of La Florida (`u_summer`, set by `App` in any room of that estate) the eye bears two thirds more glare before it
+stops down, so white walls blaze, the land is seen further out before the air takes it (`summer` in `standInMaterial.ts`), and hills
+stand along the horizon (`farHills.ts`).
 
 Two more rules keep bright surfaces from blinding:
 

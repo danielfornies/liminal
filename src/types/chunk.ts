@@ -18,10 +18,10 @@ import type {
     EdgeShape,
     FloorRegion,
     LightFixture,
+    PlacedSpawn,
     Rail,
     Seat,
     Side,
-    Spawn,
     Swell,
     ZoneId,
 } from './world';
@@ -270,7 +270,7 @@ export type ChunkContents = {
     /** The world height of the sea that lies over the chunk's ground, where it is lower. */
     seaLevel?: number;
     /** Where the player starts, at world height `height`. */
-    spawn?: Spawn & { height: number };
+    spawn?: PlacedSpawn;
     /**
      * The way out of the dream, if this chunk holds it: reaching within `radius` of `position` takes the player home,
      * out of the dark behind their own front door or out of the `light` of a doorway standing by itself.

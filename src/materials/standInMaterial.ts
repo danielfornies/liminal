@@ -52,6 +52,8 @@ const farAir = {
     upright: 0.25,
     rim: { from: 0.74, to: 1.04, skyline: [-0.02, 0.005], most: 0.8 },
     deepens: 5,
+    /** In the summer of La Florida (`u_summer`) the air is so clear that the land goes on for this much more of the way. */
+    summer: 0.14,
 } as const;
 
 /** What the air between the eye and `position` makes of `color` there. */
@@ -91,7 +93,7 @@ export type StandInReach = { reachMeters: number };
 /** `seen` at `positionWorld`, given over to the air of the horizon behind it towards the end of the land. */
 const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: number): Node<'vec3'> => {
     const ray = positionWorld.sub(cameraPosition);
-    const { from, to, keepsOutline, uneven, banks, upright, rim, deepens } = farAir;
+    const { from, to, keepsOutline, uneven, banks, upright, rim, deepens, summer } = farAir;
     const [near, far] = [from * reachMeters, to * reachMeters];
     const horizon = varying(
         Fn(() => {
@@ -114,7 +116,10 @@ const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: n
         })(),
         'v_standInZenith',
     );
-    const away = length(ray.xz).add(horizon.w).toVar();
+    const away = length(ray.xz)
+        .add(horizon.w)
+        .sub(shared.u_summer.mul(summer * reachMeters))
+        .toVar();
     const rises = ray.y.div(length(ray)).toVar();
     const overLand = smoothstep(near, far, away)
         .mul(smoothstep(...keepsOutline, rises).oneMinus())

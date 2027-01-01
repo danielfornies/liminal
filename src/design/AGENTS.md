@@ -57,6 +57,8 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `openYards.ts`, `roofChimneys.ts` | The yards of the works that lie open under a sky, and the organs of chimneys on the roofs round them |
 | `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
+| `homeHill.ts` | The hill the streets of home lie on, the house near the top of it, and what stands at its foot |
+| `hillGround.ts` | The ground of that hill as it is laid, cut level under each house and each building |
 | `streetNetwork.ts` | How the streets of an estate join up, so that none of them just ends |
 | `streetPlan.ts` | The grid the streets of an estate are ruled by, for whatever has to know it before the estate is laid |
 | `homeRailway.ts` | The one long railway of the streets of home, and the tunnel and the station it goes on into |
@@ -1747,12 +1749,24 @@ its bedroom door (`hallways` in `journeyEditions` says which door each edition s
 ## The streets of home
 
 Every Drift begins on the streets the player knows, on a calm clear day, with nobody about (`homeStreetsAt` in `journey.ts`).
-They are the estate on the hill (`hillEstate.ts`), and all at the level of the front door. From edition 49 on that opens on a patio of
+They are the estate on the hill (`hillEstate.ts`), and all planned at the level of the front door. From edition 49 on that opens on a patio of
 a few metres (`archetypes/homePatio.ts`), and the gate of the patio on the middle of a street. Before, a hallway led to them.
 
 - **On the way out nothing is wrong with them** but that they are empty. No oddity, uneasy moment, statue or blind way is met
   there, their strangeness is 0 and their mood `serene`, and nothing the dreamer does turns them. The sky stays clear
-  (`isStill` in `weather.ts`) and the hour stands still at midday (`DayClock.stands`) for as long as anyone stays.
+  (`isStill` in `weather.ts`) and the hour stands still in the middle of the afternoon (`homeSecond` in `hours.ts`, `DayClock.stands`) for as long as anyone
+  stays: the light still white, and the sun far enough down that every tree, pole and wall lays its shade across the road.
+- **From edition 52 on they lie on a big gentle hill** (`homeHill.ts`), on the way out. The house stands near the top, 7.5 m over its foot,
+  and the long streets go down at about one in fifteen, the side streets a little steeper between one street and the next.
+  - **The avenue and the railway lie on the flat at the foot**, seven and eight streets and plots out, and so does everything the streets
+    lead on to. The avenue is on both sides of the hill, the one railway (`homeRailway.ts`) past it on either.
+  - The plan knows nothing of it. Every room keeps the one level, and the hill is laid over them as a slope (`ChunkInfo.swell`).
+    Only the floor of the house is lifted whole (`WorldLayout.homeFloor`), so **whatever puts the player in the house asks for its height**.
+  - A street is all but level from kerb to kerb, and so is a side street. The ground between them takes the fall, and a
+    house there stands on a level cut into it (`terrace`).
+  - **A building anyone may walk into is level all through** (`hillGround.ts`), as high as the hill in the middle of its plot, and the
+    `forecourt` before its walls goes up or down to its doors. On the slope it is one plot long, and none stands right over the avenue.
+  - On the way back they are flat.
 - **On the way back they are the same streets, gone wrong.** They come last, and the exit is always off the far end of them: from edition 49 on it is your own front door, past a patio and a
   gate, on one of the last of the streets. A
   room is drawn as the one that stands in its place on the way out (`streetTwin`), so the same houses come in the same

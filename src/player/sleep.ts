@@ -2,7 +2,7 @@ import { worldConfig } from '../design/worldConfig';
 import { yawAlong } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
-import type { Bed, Spawn, Stance } from '../types/world';
+import type { Bed, PlacedSpawn, Stance } from '../types/world';
 import { curveThrough, wander } from './motion';
 
 /**
@@ -112,7 +112,7 @@ export class EyeSequence {
  * onto an elbow towards the side the bed is left by, sitting up, swung round onto the edge with the head
  * hung, leaning forward over the knees, pushing up, and finding the balance standing.
  */
-const bedside = ({ pillow, facing }: Bed, standing: Spawn) => {
+const bedside = ({ pillow, facing }: Bed, standing: PlacedSpawn) => {
     const forward: Vec2 = [-Math.sin(facing), -Math.cos(facing)];
     const right: Vec2 = [Math.cos(facing), -Math.sin(facing)];
     const satAt: Vec3 = [pillow[0] + forward[0] * 0.45, pillow[1] + 0.45, pillow[2] + forward[1] * 0.45];
@@ -122,13 +122,13 @@ const bedside = ({ pillow, facing }: Bed, standing: Spawn) => {
     // Which way the bed is left: 1 to the right of where the feet point, -1 to the left.
     const side = out[0] * right[0] + out[1] * right[1] >= 0 ? 1 : -1;
     const outYaw = yawAlong(out);
-    const edgeAt: Vec3 = [satAt[0] + out[0] * 0.6, 1.12, satAt[2] + out[1] * 0.6];
+    const edgeAt: Vec3 = [satAt[0] + out[0] * 0.6, standing.height + 1.12, satAt[2] + out[1] * 0.6];
     const along = (from: Vec3, metres: number, height: number): Vec3 => [
         from[0] + outwardUnit[0] * metres,
         height,
         from[2] + outwardUnit[1] * metres,
     ];
-    const standingEye: Vec3 = [standing.position[0], worldConfig.eyeHeight, standing.position[1]];
+    const standingEye: Vec3 = [standing.position[0], standing.height + worldConfig.eyeHeight, standing.position[1]];
     // From the edge of the bed to where the feet stand: the head leans out over the knees, then on up.
     const reach = outward * 0.4;
     const leanOut = Math.min(0.24, reach * 0.6);
@@ -151,7 +151,7 @@ const bedside = ({ pillow, facing }: Bed, standing: Spawn) => {
         edgeLooking: { position: [edgeAt[0], edgeAt[1] + 0.02, edgeAt[2]], yaw: outYaw, pitch: -0.2 },
         leaning: { position: along(edgeAt, leanOut, edgeAt[1] - 0.1), yaw: outYaw, pitch: -0.5 },
         pushing: {
-            position: along(edgeAt, (leanOut + reach) / 2, worldConfig.eyeHeight - 0.2),
+            position: along(edgeAt, (leanOut + reach) / 2, standing.height + worldConfig.eyeHeight - 0.2),
             yaw: outYaw + Math.atan2(Math.sin(standing.yaw - outYaw), Math.cos(standing.yaw - outYaw)) * 0.4,
             pitch: -0.3,
             roll: -0.015 * side,
@@ -174,7 +174,7 @@ const knocking = { at: 0.8, shutSeconds: 2.4 };
  * onto the edge of the bed with the head hung a moment, then leans forward, pushes up and stands at
  * `standing`, facing its way. One `knocked` awake first hears a knock at the door in the dark.
  */
-export const wakingUp = (bed: Bed, standing: Spawn, knocked = false): EyeSequence => {
+export const wakingUp = (bed: Bed, standing: PlacedSpawn, knocked = false): EyeSequence => {
     const poses = bedside(bed, standing);
     const lead = knocked ? knocking.shutSeconds : 0;
     return new EyeSequence(
@@ -222,7 +222,7 @@ export const wakingUp = (bed: Bed, standing: Spawn, knocked = false): EyeSequenc
  * lifting the legs in and lying back, and the eyes growing heavy until they close. It ends asleep, in the
  * dark for a while.
  */
-export const fallingAsleep = (bed: Bed, standing: Spawn, from: EyePose): EyeSequence => {
+export const fallingAsleep = (bed: Bed, standing: PlacedSpawn, from: EyePose): EyeSequence => {
     const poses = bedside(bed, standing);
     // Over to the bedside at an unhurried walk, turning to sit on the way, however far away the eye starts.
     const turned = { ...poses.stood, yaw: poses.edge.yaw, pitch: -0.15 };
@@ -268,8 +268,8 @@ export const fallingAsleep = (bed: Bed, standing: Spawn, from: EyePose): EyeSequ
  * In out of the hallway into the dark house, at `inside`: the lids come down as the eye goes in, the door falls shut
  * behind, and they part again slowly, on a dark they have to get used to.
  */
-export const comingIn = ({ position: [x, z], yaw }: Stance): EyeSequence => {
-    const stood: EyePose = { position: [x, worldConfig.eyeHeight, z], yaw, pitch: -0.04 };
+export const comingIn = ({ position: [x, z], yaw }: Stance, floor = 0): EyeSequence => {
+    const stood: EyePose = { position: [x, floor + worldConfig.eyeHeight, z], yaw, pitch: -0.04 };
     return new EyeSequence(
         [
             { at: 0, pose: stood },
@@ -289,7 +289,7 @@ export const comingIn = ({ position: [x, z], yaw }: Stance): EyeSequence => {
 };
 
 /** Dropping off on their feet, or in a chair: the lids fall and flutter, the head sinks, and it is dark. */
-export const noddingOff = (from: EyePose): EyeSequence => {
+export const noddingOff = (from: EyePose, floor = 0): EyeSequence => {
     const [x, y, z] = from.position;
     const sunk = (metres: number, pitch: number, roll: number): EyePose => ({
         position: [x, y - metres, z],
@@ -298,7 +298,7 @@ export const noddingOff = (from: EyePose): EyeSequence => {
         roll,
     });
     // Someone already sitting or lying has less far to go.
-    const drop = clamp(y - 0.55, 0.05, 1.1);
+    const drop = clamp(y - floor - 0.55, 0.05, 1.1);
     return new EyeSequence(
         [
             { at: 0, pose: from },
@@ -340,8 +340,8 @@ export const asleep = ({ pillow, facing }: Bed): EyeSequence => {
  * Out of the front door into the morning, `door` its middle and the way out through it: the eye turns to the light and
  * goes on into it at an easy walk, slower the nearer it comes, for as long as the light takes to fill the view.
  */
-export const goingOut = (from: EyePose, { position: [x, z], yaw }: Stance): EyeSequence => {
-    const { eyeHeight } = worldConfig;
+export const goingOut = (from: EyePose, { position: [x, z], yaw }: Stance, floor = 0): EyeSequence => {
+    const eyeHeight = floor + worldConfig.eyeHeight;
     const facing = from.yaw + Math.atan2(Math.sin(yaw - from.yaw), Math.cos(yaw - from.yaw));
     const short = (metres: number): Vec3 => [x + Math.sin(yaw) * metres, eyeHeight, z + Math.cos(yaw) * metres];
     return new EyeSequence(
