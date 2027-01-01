@@ -11,7 +11,7 @@ import type { SeaProfile } from './coastLand';
 import { homeRailway } from './homeRailway';
 import { type DreamStep, dreamKey, dreamOf, type RuledDream, useDream, type WorldPreset, worldPreset } from './presets';
 import { deepPlaces } from './seaLock';
-import { transitionConfig } from './transitions';
+import { type Climates, transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, type HomeDoor, regionConfig, type ZoneOdds } from './worldConfig';
 import { zones } from './zones';
 
@@ -196,8 +196,8 @@ type JourneyShape = {
     tideSpurs?: true;
     /** Whether the bed of the sea has great shapes on it: canyons, holes, stacks and tables of rock (`seaForms.ts`). */
     seaForms?: true;
-    /** Whether country whose weather never meets has a room of something between it (`countryBetween` in `transitions.ts`). */
-    climates?: true;
+    /** What lies between two open places that do not belong under one sky (`countryBetween` in `transitions.ts`). */
+    climates?: Climates;
     /**
      * How long the streets of home are, in chunks along the band, in a dream that has them (`WorldPreset.homeStreets`): on the
      * way out, from the bedroom, and on the way back to the exit. The walk is that much longer than its `length`, and opens
@@ -945,7 +945,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -980,7 +980,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1016,7 +1016,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1053,7 +1053,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1091,7 +1091,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1130,7 +1130,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1170,7 +1170,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1211,7 +1211,7 @@ export const journeyEditions = {
         unveils: 'shores',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1253,7 +1253,7 @@ export const journeyEditions = {
         unveils: 'paths',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1295,7 +1295,7 @@ export const journeyEditions = {
         unveils: 'stairs',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1337,7 +1337,7 @@ export const journeyEditions = {
         unveils: 'gardens',
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1380,7 +1380,7 @@ export const journeyEditions = {
         arrivals: ['wood', 'town', 'nave'],
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1424,7 +1424,7 @@ export const journeyEditions = {
         climbs: true,
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -1468,7 +1468,7 @@ export const journeyEditions = {
         climbs: true,
         oneSea: true,
         tideSpurs: true,
-        climates: true,
+        climates: 'country',
         homeStreets: { leaving: 12, returning: 9, radius: 8 },
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
@@ -1514,7 +1514,7 @@ export const journeyEditions = {
         oneSea: true,
         tideSpurs: true,
         seaForms: true,
-        climates: true,
+        climates: 'country',
         homeStreets: { leaving: 12, returning: 9, radius: 8 },
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
@@ -1561,7 +1561,7 @@ export const journeyEditions = {
         oneSea: true,
         tideSpurs: true,
         seaForms: true,
-        climates: true,
+        climates: 'country',
         homeStreets: { leaving: 12, returning: 9, radius: 8 },
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
@@ -1608,7 +1608,7 @@ export const journeyEditions = {
         oneSea: true,
         tideSpurs: true,
         seaForms: true,
-        climates: true,
+        climates: 'country',
         joinedStreets: true,
         homeStreets: { leaving: 12, returning: 9, radius: 8 },
         start: roundTheHouse,
@@ -1656,7 +1656,7 @@ export const journeyEditions = {
         oneSea: true,
         tideSpurs: true,
         seaForms: true,
-        climates: true,
+        climates: 'country',
         joinedStreets: true,
         villaBuildings: true,
         homeStreets: { leaving: 12, returning: 9, radius: 8 },
@@ -1705,7 +1705,7 @@ export const journeyEditions = {
         oneSea: true,
         tideSpurs: true,
         seaForms: true,
-        climates: true,
+        climates: 'country',
         joinedStreets: true,
         villaBuildings: true,
         longRailway: true,
@@ -1755,7 +1755,7 @@ export const journeyEditions = {
         oneSea: true,
         tideSpurs: true,
         seaForms: true,
-        climates: true,
+        climates: 'country',
         joinedStreets: true,
         villaBuildings: true,
         longRailway: true,
@@ -1806,7 +1806,58 @@ export const journeyEditions = {
         oneSea: true,
         tideSpurs: true,
         seaForms: true,
-        climates: true,
+        climates: 'country',
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 10 },
+        homeHill: 'bothWays',
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
+    /** As the fifty-third, and nobody steps from one sky straight under another: a building or a wood lies between the two. */
+    54: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: 'passages',
         joinedStreets: true,
         villaBuildings: true,
         longRailway: true,
@@ -1900,10 +1951,10 @@ export const laysSeaForms = (edition: JourneyEdition): boolean => {
     return shape.seaForms === true;
 };
 
-/** Whether a room of other country lies between two whose weather never meets in worlds planned by `edition`. */
-export const laysClimates = (edition: JourneyEdition): boolean => {
-    const shape: JourneyShape = journeyEditions[edition];
-    return shape.climates === true;
+/** What worlds planned by `edition` lay between open places that do not belong under one sky, or undefined where nothing. */
+export const climatesOf = (edition: JourneyEdition): Climates | undefined => {
+    const { climates }: JourneyShape = journeyEditions[edition];
+    return climates;
 };
 
 /** Whether whatever is open to the sky in worlds planned by `edition` lies on the ground, and the deep places under it. */
@@ -2066,7 +2117,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 53;
+export const latestJourney: JourneyEdition = 54;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

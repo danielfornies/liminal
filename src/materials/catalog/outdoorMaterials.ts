@@ -51,10 +51,10 @@ const forestFloorSurface = () =>
 const hedgeLeaf = { color: hex('#3a5030'), tip: hex('#75904e') };
 const hedgeMeters = 1.5;
 
-/** The sward of the downs, a brighter green than any lot's. */
+/** The sward of the downs, a fresher green than any lot's, and as far from the green of a toy. */
 const downsMeters: Vec2 = [2.5, 2.5];
 const downsSurface = () =>
-    photoGroundTexture({ seed: 8240, color: hex('#4f8c14'), meters: downsMeters, ground: 'grass' });
+    photoGroundTexture({ seed: 8240, color: hex('#5f8338'), meters: downsMeters, ground: 'grass' });
 
 /** Corn at the end of its year: still green at the head, straw lower down, brown where it is dead. */
 const cornTones = { green: hex('#56642f'), turning: hex('#87803f'), dry: hex('#b39a68'), dead: hex('#6e5638') };
@@ -67,7 +67,7 @@ const textures = {
     brookBed: laidAt([2, 2], (meters) =>
         photoGroundTexture({ seed: 8245, color: hex('#2c5f3c'), meters, ground: 'gravel', contrast: 0.7 }),
     ),
-    windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#3a7010'), tip: hex('#5c9819'), foot: 1 })),
+    windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#46692a'), tip: hex('#74924a'), foot: 1 })),
     corn: recipe(() => cornLeafTexture({ seed: 8242, tones: cornTones })),
     cornStand: recipe(() => cornStandTexture({ seed: 8246, tones: cornTones })),
     giantReeds: recipe(() =>
@@ -293,7 +293,7 @@ export const outdoorMaterials = {
         kind: 'standard',
         textures: textures.downsTurf,
         repeatMeters: downsMeters,
-        patches: { cover: 0.3, meters: 2.2, amount: 0.3, color: '#6fa516', roughness: 0 },
+        patches: { cover: 0.3, meters: 2.2, amount: 0.3, color: '#7c9a45', roughness: 0 },
         footstep: 'grass',
     },
     /** The chalk of the paths over the downs, trodden bare, and the gravel their brooks run over. */

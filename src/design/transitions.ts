@@ -56,6 +56,8 @@ export const transitionConfig = {
         mixed: { door: 0.7, wall: 0.3 },
         outdoor: { wide: 0.4, open: 0.3, door: 0.1, wall: 0.2 },
     },
+    /** The open places with walls of their own on every side, and the openings in those walls onto any other open place. */
+    walled: { zones: ['courtyard'] as readonly ZoneId[], edges: { door: 0.74, wall: 0.26 } },
     /** The same, where the world frays: the gap is wide, and nothing says where one place ends. */
     surrealEdges: {
         indoor: { wide: 0.4, open: 0.25, door: 0.3, wall: 0.05 },
@@ -65,14 +67,21 @@ export const transitionConfig = {
 } as const satisfies {
     foreignEdges: Record<string, EdgeOdds>;
     surrealEdges: Record<string, EdgeOdds>;
+    walled: { zones: readonly ZoneId[]; edges: EdgeOdds };
     [key: string]: unknown;
 };
 
 /**
- * What lies between two kinds of open country whose weather never meets, so that nobody steps from the dunes into the
- * snow: one room of something that may lie beside either. Any other pair runs into one another (`minglings.ts`).
+ * What a world lays between two open places that do not belong under one sky: other `country` between weathers that never
+ * meet, or `passages` between skies at other hours too.
  */
-const between: Partial<Record<ZonePairKey, ZoneId>> = {
+export type Climates = 'country' | 'passages';
+
+/**
+ * What lies between two kinds of open country whose weather never meets, so that nobody steps from the dunes into the
+ * snow: one room of something that may lie beside either.
+ */
+const weathers: Partial<Record<ZonePairKey, ZoneId>> = {
     'desert|winter': 'canyon',
     'desert|swamp': 'canyon',
     'japaneseGarden|winter': 'forest',
@@ -81,8 +90,56 @@ const between: Partial<Record<ZonePairKey, ZoneId>> = {
     'meadow|swamp': 'forest',
 };
 
-/** What lies between open country of `a` and of `b`, or undefined where the two may meet. */
-export const countryBetween = (a: ZoneId, b: ZoneId): ZoneId | undefined => between[zonePairKey(a, b)];
+/** The open country that the sun stands over, or comes round to. */
+const daylit = [
+    'field',
+    'downs',
+    'cornfield',
+    'backyards',
+    'desert',
+    'meadow',
+    'ghostPark',
+    'japaneseGarden',
+    'canyon',
+    'winter',
+] as const satisfies readonly ZoneId[];
+
+/**
+ * What lies between open places under skies at other hours, `from` one of these `to` one of those, where it is always night
+ * in the one and the other has its day, or a white noon ends at a fog. A building is gone in at under the one sky and out
+ * of under the other. It is one that could stand in both: a tenement with the street before it and gardens behind, a church
+ * at the edge of its old town, a fair's own hall.
+ */
+const passages: readonly { from: readonly ZoneId[]; to: readonly ZoneId[]; lies: ZoneId }[] = [
+    { from: ['street', 'alley'], to: [...daylit, 'cemetery'], lies: 'flats' },
+    { from: ['street', 'alley', 'megablock'], to: ['fair'], lies: 'arcade' },
+    { from: ['megablock'], to: [...daylit, 'cemetery'], lies: 'parking' },
+    { from: ['oldTown'], to: daylit, lies: 'cathedral' },
+    { from: ['oldTown'], to: ['swamp'], lies: 'cemetery' },
+    { from: ['nightFair'], to: daylit, lies: 'fairHall' },
+    { from: ['cliffTerraces'], to: ['street', 'alley', 'megablock', 'nightFair', 'winter', 'gasworks'], lies: 'hotel' },
+    { from: ['cliffTerraces'], to: ['oldTown', 'swamp'], lies: 'cathedral' },
+    { from: ['gasworks'], to: ['downs', 'backyards', 'meadow', 'japaneseGarden'], lies: 'works' },
+    { from: ['swamp', 'winter'], to: ['downs', 'cornfield', 'backyards'], lies: 'forest' },
+    { from: ['canyon'], to: ['meadow', 'japaneseGarden'], lies: 'forest' },
+];
+
+/** Both, by pair: a dream with passages has what lies between weathers as well. */
+const skies: Partial<Record<ZonePairKey, ZoneId>> = {
+    ...Object.fromEntries(
+        passages.flatMap(({ from, to, lies }) =>
+            from.flatMap((a) => to.map((b) => [zonePairKey(a, b), lies] as const)),
+        ),
+    ),
+    ...weathers,
+};
+
+/**
+ * What lies between open country of `a` and of `b` in a world of such `climates`, or undefined where the two may meet. Any
+ * other pair runs into one another (`minglings.ts`).
+ */
+export const countryBetween = (a: ZoneId, b: ZoneId, climates: Climates): ZoneId | undefined =>
+    (climates === 'passages' ? skies : weathers)[zonePairKey(a, b)];
 
 export type Enclosures = 'indoor' | 'mixed' | 'outdoor';
 

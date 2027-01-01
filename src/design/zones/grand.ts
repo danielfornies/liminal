@@ -101,7 +101,7 @@ const rawGrade: Partial<Grade> = {
 const ashGrade: Partial<Grade> = {
     tint: [1, 0.98, 0.95],
     shade: [0.78, 0.8, 0.86],
-    saturation: 0.5,
+    saturation: 0.6,
     contrast: 1.2,
     vignette: 0.85,
 };

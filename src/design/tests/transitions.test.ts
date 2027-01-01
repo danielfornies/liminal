@@ -4,7 +4,7 @@ import { proceduralZone } from '../../world/zoneMap';
 import { railTunnelAt } from '../homeRailway';
 import { latestJourney, useJourneyEdition } from '../journey';
 import { chunkStrangeness } from '../strangeness';
-import { bandOdds, kinship, transitionConfig, yieldsTo } from '../transitions';
+import { bandOdds, countryBetween, kinship, transitionConfig, yieldsTo } from '../transitions';
 import { villaBuildingAt } from '../villaBuildings';
 import { zones } from '../zones';
 
@@ -111,5 +111,47 @@ describe('the bands between unrelated places', () => {
             });
         }
         expect(kinds.size).toBeGreaterThan(5);
+    });
+});
+
+describe('places under skies at other hours', () => {
+    test('nobody steps out of the night straight into a day, nor off a white terrace into the snow', () => {
+        for (const [a, b] of [
+            ['street', 'field'],
+            ['megablock', 'meadow'],
+            ['oldTown', 'downs'],
+            ['nightFair', 'japaneseGarden'],
+            ['cliffTerraces', 'winter'],
+        ] as const) {
+            expect(countryBetween(a, b, 'passages')).toBeDefined();
+            expect(countryBetween(b, a, 'passages')).toBe(countryBetween(a, b, 'passages'));
+        }
+        expect(countryBetween('street', 'alley', 'passages')).toBeUndefined();
+        expect(countryBetween('field', 'forest', 'passages')).toBeUndefined();
+    });
+
+    test('a dream with passages keeps what lay between weathers that never meet', () => {
+        expect(countryBetween('desert', 'winter', 'passages')).toBe(countryBetween('desert', 'winter', 'country'));
+        expect(countryBetween('street', 'field', 'country')).toBeUndefined();
+    });
+
+    test('such places touch only where the world frays', () => {
+        const chunks = Array.from({ length: 80 * 80 }, (_, index) => ({
+            x: Math.floor(index / 80) - 40,
+            z: (index % 80) - 40,
+        }));
+        const pairs = chunks.flatMap((chunk) => [
+            [chunk, { ...chunk, x: chunk.x + 1 }] as const,
+            [chunk, { ...chunk, z: chunk.z + 1 }] as const,
+        ]);
+        for (const seed of [4242, 7, 31])
+            for (const pair of pairs) {
+                const [a, b] = pair.map((chunk) => proceduralZone(seed, chunk));
+                if (!countryBetween(a, b, 'passages')) continue;
+
+                const strangest = Math.max(...pair.map((chunk) => chunkStrangeness(seed, chunk)));
+                const where = `${a} and ${b} in ${seed} at ${pair[0].x}, ${pair[0].z}`;
+                expect(strangest, where).toBeGreaterThanOrEqual(transitionConfig.surrealFrom);
+            }
     });
 });
