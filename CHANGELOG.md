@@ -11,6 +11,17 @@ This applies to every dream, including the one you are in.
 - The plates are round. They had corners.
 - The fruit in the bowls used to lie inside other fruit. It lies on it now. There are limes, and pomegranates. You know about pomegranates.
 
+## 1 January 2027, the wolves
+
+This applies to every dream, including the one you are in. The wolves you have already walked past have been looked at as well.
+
+- There were many wolves and they were all the same wolf. There are three now. Which one you meet depends on how the place feels, so you will have some idea beforehand.
+- Where nothing is wrong, it only looks at you. It used to have one eye higher than the other. It would like you to forget that.
+- Where everybody has left, mostly in the snow, there is one that has not eaten. It is taller than it should be. Please do not count its legs; there are four.
+- Where something is there, that is what is there. It is old. Its head is lower than its shoulders, and its shoulders are higher than you would like.
+- The stone ones still have their faces in two halves. If you see one whose face has closed, it is not one of the stone ones.
+- The one in the tunnel has been in there longer than we thought.
+
 ## 1 January 2027, a blink
 
 This applies to every dream, including the one you are in. It is for slower machines, and phones.

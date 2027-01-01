@@ -99,6 +99,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
+| `wolfBreeds.ts` | The three wolves, the moods each is met in, and how large each is |
 | `lurkingWolf.ts` | The wolf in the tunnel out of the swamp: who it sees looking in, how long it only looks back, and how it comes |
 | `takenByDark.ts` | The dark taking the statue of the dreamer before their eyes: when, down what hall, and what each way of meeting it leaves |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
@@ -1275,7 +1276,7 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   a plinth or a dais. Each is sunk a little into the ground and leans, as if it had stopped there long ago, and
   what comes up is a creature, a body half buried or a head in the earth, seldom an abstract form.
 - **Cut beasts** (`props/cubistBeasts.ts`, `props/frozenBeasts.ts`). In the forest and the winter wolves are cut with a
-  saw, all planes and teeth, and their eyes are dark: lit eyes mean a wolf that is alive. They stand watching a
+  saw, all planes and teeth, and their eyes are dark: lit eyes mean a wolf that is alive. Which of three wolves they are goes by the mood (`wolfBreeds.ts`). They stand watching a
   way, in mid leap, or round a stag they brought down, with stone crows on it. On a slope each is cut anew, its paws on the
   ground under them and its body along it (`standingOn`), and weighs what it does on level ground.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a

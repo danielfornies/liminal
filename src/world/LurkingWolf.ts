@@ -14,7 +14,7 @@ import type { BeastPose } from '../rendering/beastPose';
 import { gaitMetres, treadBegun, treadOn, type WolfTread } from '../rendering/wolfTread';
 import { groundDistance } from '../shared/geometry';
 import { clamp, dampFactor, lerp, turnTo } from '../shared/math';
-import type { Lair } from '../types/chunk';
+import type { Lair, WolfBreed } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import { leapAt, nearnessOf } from './BeastHunt';
@@ -63,6 +63,7 @@ type Phase =
 
 type Wolf = Omit<BeastStanding, 'paws'> & {
     kind: 'wolf';
+    breed: WolfBreed;
     key: string;
     lair: Lair;
     hunt: Hunt;
@@ -160,11 +161,22 @@ export class LurkingWolf {
     /** The wolf as it is found in `lair`: lying there, or dead before it. */
     private laidIn(key: string, lair: Lair): Wolf {
         const { wolfSlain } = this.memory;
-        const own = { kind: 'wolf', key, lair, hunt: huntBegun(), tilt: 0, size: lurkingConfig.size } as const;
+        const own = {
+            kind: 'wolf',
+            key,
+            lair,
+            hunt: huntBegun(),
+            tilt: 0,
+            size: lurkingConfig.size,
+            breed: lurkingConfig.breed,
+        } as const;
         if (wolfSlain) return { ...own, ...lair.dead, roll: 1, pose: deadPose, phase: { kind: 'dead' } };
 
         const [feet, turn] = [lyingAt(lair), facingOut(lair)];
-        const tread = treadBegun({ feet, turn, size: own.size, walked: lyingPose.walked }, this.groundUnder);
+        const tread = treadBegun(
+            { breed: own.breed, feet, turn, size: own.size, walked: lyingPose.walked },
+            this.groundUnder,
+        );
         return { ...own, feet, turn, tread, pose: lyingPose, phase: { kind: 'waits' } };
     }
 
@@ -293,7 +305,7 @@ export class LurkingWolf {
         const speed = treads / Math.max(deltaSeconds, 1e-6);
         const turned = wolf.turn - facing;
         wolf.pose = { ...wolf.pose, walked: walked + gaitMetres(treads, { turned, speed, tilt: wolf.tilt, size }) };
-        const place = { feet: wolf.feet, turn: wolf.turn, size, walked: wolf.pose.walked };
+        const place = { breed: wolf.breed, feet: wolf.feet, turn: wolf.turn, size, walked: wolf.pose.walked };
         if (wolf.tread)
             wolf.tread = treadOn(
                 wolf.tread,

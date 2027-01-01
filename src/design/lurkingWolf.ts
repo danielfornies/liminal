@@ -14,8 +14,10 @@ import type { Vec3 } from '../types/geometry';
 export const lurkingConfig = {
     /** What it is cut from: the blackest there is. */
     stone: 'basalt',
-    /** How many times as large as the wolves that stand in the wild it is. Down on its belly it still goes through its tunnel. */
-    size: 2,
+    /** Which wolf it is: the heavy one, its eyes under its mane. */
+    breed: 'old',
+    /** How many times as large as it is cut it is, where one in the wild is no more than 1.2 (`wolfBreeds.ts`). Down on its belly it still goes through its tunnel. */
+    size: 1.65,
     /**
      * Who looks in: from no further out of the mouth than `within` metres, no more than `aside` radians off its eyes, and with
      * nothing of the bank before them. Whoever is `near` it wakes it however they came. The bank overhangs, and stops whoever
@@ -25,7 +27,7 @@ export const lurkingConfig = {
     /** How many metres nearer the mouth than the hollow it has made itself it lies, as deep as the dark hides it. */
     nearer: 0.5,
     /** How far its eyes lie before its middle and over the ground, in metres, and what each part of them burns in. */
-    eyes: { ahead: 2, up: 0.36, colors: { heart: 0xa8ff3c, embers: 0x2be019, rim: 0x1c9a10 } },
+    eyes: { ahead: 1.77, up: 0.29, colors: { heart: 0xa8ff3c, embers: 0x2be019, rim: 0x1c9a10 } },
     /**
      * Seconds its eyes take to open, how long it then only `stares`, and how long it `stalks` after that, creeping on by
      * `creeps` metres a second. They catch fire as they open, `flares` times as bright as once it hunts, and die down to `burns` times by the share `settles` a second. As it springs they burn `springs` times as bright. Its growl

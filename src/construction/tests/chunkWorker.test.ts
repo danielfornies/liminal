@@ -68,7 +68,7 @@ describe('carving the statue in a worker', () => {
 
 describe('carving the wolf that hunts in a worker', () => {
     test('crosses between threads unchanged, a piece at a time', () => {
-        const wolf = drawHuntingWolf('basalt');
+        const wolf = drawHuntingWolf('basalt', 'old');
         expect(structuredClone(wolf)).toStrictEqual(wolf);
         expect(new Set(wolf.map(({ piece }) => piece))).toContain('jaw');
         const buffers = buffersOf(wolf.map(({ mesh }) => mesh));

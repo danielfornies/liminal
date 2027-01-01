@@ -1180,13 +1180,9 @@ export class MeshBatcher {
         this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
     }
 
-    /**
-     * Triangles cut for one place alone, as a thing on uneven ground is, and so not remembered. They count in
-     * {@link layoutTriangles} as the same thing on level ground does, which `level` has as {@link faceted} is given it.
-     */
-    facetedOnce(input: SlotInput, mesh: SculptedMesh, level: { name: string; make: () => SculptedMesh }): void {
-        const { count } = sculptedGeometry(level.name, level.make).attributes.position;
-        this.weighing(count / 3, () => this.appendShape(input, geometryOf(mesh), identity, 'planar'));
+    /** Triangles cut for one place alone, as a thing on uneven ground is, and so not remembered (see {@link faceted}). */
+    facetedOnce(input: SlotInput, mesh: SculptedMesh): void {
+        this.appendShape(input, geometryOf(mesh), identity, 'planar');
     }
 
     /**

@@ -3,6 +3,7 @@ import type { BeastStanding } from '../rendering/BeastFigure';
 import type { BeastPose } from '../rendering/beastPose';
 import { huntingWolfHead } from '../rendering/wolfGait';
 import { clamp, dampFactor, lerp, smoothstep, turnTo } from '../shared/math';
+import type { WolfBreed } from '../types/chunk';
 import type { Vec3 } from '../types/geometry';
 
 /**
@@ -28,7 +29,12 @@ const springConfig = {
 /** Someone it springs at: where they stand, and how high over that their eyes are. */
 export type Sprung = { feet: Vec3; eyeHeight: number; deltaSeconds: number };
 
-export type Springer = Pick<BeastStanding, 'feet' | 'turn' | 'size'> & { hunt: Hunt; pose: BeastPose };
+/** A wolf about to spring: one that only looks where its `breed` is not said. */
+export type Springer = Pick<BeastStanding, 'feet' | 'turn' | 'size'> & {
+    breed?: WolfBreed;
+    hunt: Hunt;
+    pose: BeastPose;
+};
 
 /**
  * How far a wolf is into its spring, `seconds` after it caught the player: how far it is crouched for it, how far it has
@@ -57,8 +63,8 @@ export const springAt = (
 };
 
 /** Where the head of a wolf is, in the world. */
-export const headOf = ({ feet: [x, y, z], turn, size = 1, pose }: Omit<Springer, 'hunt'>): Vec3 => {
-    const [, up, ahead] = huntingWolfHead(pose);
+export const headOf = ({ feet: [x, y, z], turn, size = 1, pose, breed = 'watchful' }: Omit<Springer, 'hunt'>): Vec3 => {
+    const [, up, ahead] = huntingWolfHead(pose, breed);
     return [x + Math.sin(turn) * ahead * size, y + up * size, z + Math.cos(turn) * ahead * size];
 };
 
@@ -66,8 +72,11 @@ export const headOf = ({ feet: [x, y, z], turn, size = 1, pose }: Omit<Springer,
  * How a wolf that has sprung holds its body for its head to be `up` over its feet, told from its own size: down on its belly,
  * on its legs or its front thrown up, and how far short of that it stays.
  */
-const holdingHeadAt = (pose: BeastPose, up: number): Pick<BeastPose, 'low' | 'rear'> & { short: number } => {
-    const at = (low: number, rear: number) => huntingWolfHead({ ...pose, coil: 0, leap: 1, low, rear })[1];
+const holdingHeadAt = (
+    { pose, breed = 'watchful' }: Pick<Springer, 'pose' | 'breed'>,
+    up: number,
+): Pick<BeastPose, 'low' | 'rear'> & { short: number } => {
+    const at = (low: number, rear: number) => huntingWolfHead({ ...pose, coil: 0, leap: 1, low, rear }, breed)[1];
     const level = at(0, 0);
     if (up < level) return { low: clamp((level - up) / (level - at(1, 0)), 0, 1), rear: 0, short: 0 };
 
@@ -96,7 +105,7 @@ export const springAtFace = (
     const [dx, dz] = [feet[0] - wolf.feet[0], feet[2] - wolf.feet[2]];
     const length = Math.max(Math.hypot(dx, dz), 1e-6);
     const step = (length - (stops + off) * size) * share;
-    const held = holdingHeadAt(before, eyeHeight / size + over);
+    const held = holdingHeadAt(wolf, eyeHeight / size + over);
     wolf.feet = [
         wolf.feet[0] + (dx / length) * step,
         wolf.feet[1] + (feet[1] + held.short * size - wolf.feet[1]) * share,

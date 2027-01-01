@@ -140,7 +140,9 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `huntin
 
 - **The wolf** (`huntingWolf.ts`) is the standing wolf of `cubistBeasts.ts` cut at its joints, so a change to that
   wolf changes this one too, but for how that is fitted to a slope (`standingOn`): this one stands on its own paws
-  (`rendering/wolfTread.ts`). The `stake` it carries is drawn only once it lies dead of it (`design/lurkingWolf.ts`).
+  (`rendering/wolfTread.ts`), and its face is whole. What sets its three breeds apart is in `wolfBuilds.ts`: each head by
+  itself, and how the body departs from one set of frames. All weigh the same on their room (`wolfWeights`), so a room
+  holds the same whichever it has. The `stake` it carries is drawn only once it lies dead of it (`design/lurkingWolf.ts`).
 - **The goat** (`cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
   claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
   `rendering/goatGait.ts`. Its eyes are no part of its head's mesh: `rendering/BeastFigure.ts` hangs them there, as it does a
