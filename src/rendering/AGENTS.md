@@ -592,6 +592,8 @@ quality: a chair's legs reach over the floor, and a door frame cuts the light of
 - behind a wall a lamp has no light to shadow, so `PointReach` is asked first how much of it gets there;
 - a cube is drawn two views a frame, and **only for a new lamp, or once something that throws a shadow came, went or moved**
   (`App.haveCastersMoved`). In a still room it costs only the looks;
+- **three.js leaves out whatever has no shader ready yet, and says nothing of it.** So a view counts what it asked for against what
+  was drawn, and is drawn again until nothing is missing (`mostTries` bounds it). Otherwise the first cubes of a dream stay empty;
 - they are found in the same half-size pass as the small shadows, into the same mask, and the darker of the two counts. So
   nothing is darkened twice, and no surface's shader knows of them;
 - they pass from lamp to lamp by `lampHandover`, and a lamp shows none before its cube is whole;

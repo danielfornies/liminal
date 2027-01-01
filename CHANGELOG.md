@@ -8,6 +8,7 @@ This applies to every dream, including the one you are in.
 
 - Shadows used to take only some of the light with them. They take all of it now, as long as it came from their own lamp. They leave the rest. They are quite fair about it.
 - The thin things have shadows too: the legs of the chairs, the slats in their backs. They had melted. They had been told the bulbs were larger than they were.
+- Some lamps had drawn their shadows before the furniture came, and never looked again. They look again now.
 - The granite in the museum has been polished. You can see the room in it. Count the statues, if you like.
 - The gravestones, the sandstone and the old stones in the convent are made of stone.
 
