@@ -31,6 +31,7 @@ export const standInRingConfig = {
     coarseFrom: 5.5,
     atOnceWithin: 7.5,
     looksAgainSeconds: 0.5,
+    plannedAtOnce: 6,
     lamplight: { bright: 0.7, dark: 0.3 },
     sink: 0.08,
 } as const;
@@ -73,6 +74,8 @@ type Sector = {
  */
 export type StandInWorld = {
     plannedInfo: (coordinates: ChunkCoordinates) => ChunkInfo;
+    /** The same of several chunks at once, worked out off the page where something can; undefined where it has to be asked again. */
+    planAfar?: (chunks: readonly ChunkCoordinates[]) => Promise<ChunkInfo[] | undefined>;
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
     isGone: (coordinates: ChunkCoordinates) => boolean;
     /** Counts the chunks built and taken down, so that a ring with nothing on its way rests until one is. */
@@ -122,6 +125,8 @@ export class StandInRing {
     private readonly spares: SectorMesh[] = [];
     /** Stand-ins planned or drawn that do not stand yet, by chunk key. */
     private readonly held = new Map<string, HeldStandIn>();
+    /** Whether stand-ins are being planned off the page, a few at a time. */
+    private isPlanning = false;
     /** What the ring last came to rest round, and how many seconds ago, while nothing in it comes or goes. */
     private rest?: { round: string; builds: number; seconds: number };
     /** Counts the squares merged again, so others can tell when the scene changed at a stroke. */
@@ -169,7 +174,7 @@ export class StandInRing {
         const instant = !Number.isFinite(budgetMilliseconds);
         if (instant) this.isWarm = 'ready';
         const deadline = performance.now() + budgetMilliseconds;
-        for (const one of wanted) {
+        for (const one of instant ? wanted : this.planned(wanted)) {
             if (performance.now() > deadline) break;
 
             this.add(one, !instant && one.away > worldConfig.loadRadius + 2);
@@ -178,6 +183,36 @@ export class StandInRing {
         const isDrawn = this.redrawSquares(wanted, instant);
         const isDone = isDrawn && !wanted.length && within >= this.kind.radius;
         this.rest = isDone ? { round: chunkKey(center), builds: this.world.builds(), seconds: 0 } : undefined;
+    }
+
+    /**
+     * Those of the stand-ins `wanted` that are planned, or are missed so near that they are planned here and now. Has the
+     * next few of the others planned off the page, where it can be.
+     */
+    private planned(wanted: readonly WantedStandIn[]): readonly WantedStandIn[] {
+        const { planAfar } = this.world;
+        if (!planAfar) return wanted;
+
+        const isMissed = ({ coordinates, away }: WantedStandIn) =>
+            away <= worldConfig.loadRadius && !this.standIns.has(chunkKey(coordinates));
+        const isReady = (one: WantedStandIn) => this.held.has(chunkKey(one.coordinates)) || isMissed(one);
+        const unplanned = wanted.filter((one) => !isReady(one)).slice(0, standInRingConfig.plannedAtOnce);
+        if (unplanned.length && !this.isPlanning) void this.planAhead(unplanned, planAfar);
+        return wanted.filter(isReady);
+    }
+
+    private async planAhead(
+        unplanned: readonly WantedStandIn[],
+        planAfar: NonNullable<StandInWorld['planAfar']>,
+    ): Promise<void> {
+        this.isPlanning = true;
+        const infos = await planAfar(unplanned.map(({ coordinates }) => coordinates));
+        this.isPlanning = false;
+        for (const [index, info] of infos?.entries() ?? []) {
+            const { coordinates, grain } = unplanned[index];
+            const key = chunkKey(coordinates);
+            if (!this.held.has(key)) this.held.set(key, { info, grain });
+        }
     }
 
     /**

@@ -20,11 +20,12 @@ import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { spareCores, type Tenure, WorkerPool } from '../shared/WorkerPool';
-import type { BeastStone } from '../types/chunk';
+import type { BeastStone, ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
 import { chunkAt, chunkKey, chunksBetween, metersToChunk, neighborOf } from './chunkKeys';
 import type { HungDoor } from './DoorSystem';
+import type { PlanAhead } from './PlanAhead';
 import { chunksInSight } from './sightLines';
 import type { WorldLayout } from './WorldLayout';
 
@@ -103,6 +104,8 @@ export class ChunkStreamer {
         private readonly warm?: (group: Object3D, wanted: () => boolean, away: () => number) => Promise<void>,
         /** Hears of every chunk shown and taken down, and how many metres from the player. */
         private readonly onStroke?: (metres: number) => void,
+        /** Plans the chunks the workers draw, where there is a worker for that too. */
+        private readonly plans?: PlanAhead,
     ) {
         this.drawers = new WorkerPool(
             () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
@@ -366,18 +369,23 @@ export class ChunkStreamer {
      */
     private askDrawers(coordinates: ChunkCoordinates): void {
         const key = chunkKey(coordinates);
-        if (this.drawing.has(key) || this.drawing.size >= this.drawers.size * 2) return;
+        if (this.drawing.has(key) || this.drawing.size >= this.mostAtOnce) return;
 
         const request = this.requests++;
         this.drawing.set(key, request);
-        const info = this.layout.commitInfo(coordinates);
         const current = () => this.drawing.get(key) === request;
-        this.drawers.run({ kind: 'chunk', info, detail: this.detail, oddities: this.oddities }).then(
+        const draw = (info: ChunkInfo) =>
+            this.drawers.run({ kind: 'chunk', info, detail: this.detail, oddities: this.oddities });
+        const drawn = this.plans?.isThere
+            ? this.plans.room(coordinates).then((info) => (info && current() ? draw(info) : undefined))
+            : draw(this.layout.commitInfo(coordinates));
+        drawn.then(
             (drawing) => {
-                if (!current() || drawing.kind !== 'chunk') return;
+                if (!current()) return;
 
+                // Planned in vain, as the plan changed meanwhile, it is asked for again.
                 this.drawing.delete(key);
-                if (!this.loaded.has(key)) this.held.set(key, drawing.chunk);
+                if (drawing?.kind === 'chunk' && !this.loaded.has(key)) this.held.set(key, drawing.chunk);
             },
             (error: Error) => {
                 if (!current()) return;
@@ -386,6 +394,11 @@ export class ChunkStreamer {
                 this.held.set(key, this.drawNow(coordinates));
             },
         );
+    }
+
+    /** How many chunks are asked for at once: one waiting for each at work, and another to plan meanwhile. */
+    private get mostAtOnce(): number {
+        return this.drawers.size * 2 + (this.plans?.isThere ? 1 : 0);
     }
 
     /** Builds the chunk, and shows it at once, or once its shaders are warm when `warmFirst`. */
