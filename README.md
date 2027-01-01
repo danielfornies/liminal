@@ -181,6 +181,7 @@ the card, which says so too, and draws the next as before.
 | `?stars=1` to `?stars=5` | Every hotel done out as one of so many stars, from a motel gone to ruin to marble and gilt, such as `?zone=hotel&stars=5` |
 | `?turned=away\|towards` | Fills every sculpture hall and stone hall with statues that have their backs, or their faces, to the way in |
 | `?light=flat` | Leaves out the light the lamps spread through the rooms, for comparison |
+| `?textures=plain` | Keeps every texture as it was painted rather than packed for the graphics card, for comparison |
 
 ### Mood, weather and the sea
 
