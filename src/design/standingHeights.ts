@@ -1,6 +1,6 @@
 import type { ChunkInfo } from '../types/chunk';
 import { sides } from '../types/world';
-import type { RoomOdds } from './archetypes';
+import type { ArchetypeId, RoomOdds } from './archetypes';
 import { tallnessOf } from './moodBends';
 
 /**
@@ -236,6 +236,9 @@ const raisedRooms: RoomOdds = {
     everyStair: 5.3,
     sharedLoft: 6.4,
 };
+
+/** How high `room` raises its ceiling, in metres, or undefined where it leaves that as its zone has it. */
+export const raisedHeightOf = (room: ArchetypeId): number | undefined => raisedRooms[room];
 
 /** The least a room rises over the highest floor there is a way out to. */
 const leastStorey = 3.2;

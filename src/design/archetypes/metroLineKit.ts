@@ -5,6 +5,7 @@ import { clamp, lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { isRailRoom } from '../hillEstate';
 import { type MetroPlace, metroPlaceAt, metroSwing } from '../metroLines';
 import type { ArchetypeId } from '.';
 import { type AxisFrame, alongIn, axisFrame } from './recipes';
@@ -51,6 +52,8 @@ export const lineRooms: readonly ArchetypeId[] = ['metroTunnel', 'metroPlatform'
 export const lineEndAt = ({ info }: ChunkContext, side: Side): LineEnd => {
     const { shape, neighbor } = info.edges[side];
     if (shape.kind === 'wall') return 'shut';
+    // Out at the mouth of the tunnel the same track goes on under the sky.
+    if (shape.kind === 'wide' && isRailRoom(neighbor.archetype)) return 'runs';
     return shape.kind === 'open' && lineRooms.includes(neighbor.archetype) ? 'runs' : 'passage';
 };
 

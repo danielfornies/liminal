@@ -1,5 +1,6 @@
 import { landsEndOf } from '../../design/coastBays';
 import { groundConfig, isOpenFloor, landHeight, standsInTheOpen } from '../../design/elevation';
+import { railTunnelAt } from '../../design/homeRailway';
 import { placeOf } from '../../design/journey';
 import { worldConfig } from '../../design/worldConfig';
 import { type ChunkCoordinates, sides } from '../../types/world';
@@ -52,7 +53,11 @@ describe.each([2, 5])('the levels of a dream of seed %i', (seed) => {
     test('keep every deep place under the ground, but for a cave through a wall of rock and where one comes out on a beach', () => {
         const deep = rooms.filter(
             ({ chunk, zone, nearBeach }) =>
-                zone in groundConfig.under && !nearBeach && !standsInTheOpen(seed, chunk, zone),
+                zone in groundConfig.under &&
+                !nearBeach &&
+                !standsInTheOpen(seed, chunk, zone) &&
+                // The railway of the streets of home goes into its bank on the level.
+                !railTunnelAt(seed, chunk),
         );
         expect(deep.length).toBeGreaterThan(40);
         const shallow = deep.filter(({ over }) => over > -4.5);

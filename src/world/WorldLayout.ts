@@ -94,6 +94,7 @@ import {
     streetAxisAt,
     streetTwin,
 } from '../design/hillEstate';
+import { railTunnelAt, railwayEdge, tunnelMouthHalf } from '../design/homeRailway';
 import { streetHome } from '../design/homeWindows';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
 import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
@@ -140,7 +141,7 @@ import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { type LandForm, seaLevelOf } from '../design/landForm';
 import { isOneHall } from '../design/longAisles';
 import { metOdds } from '../design/meetings';
-import { keepsToLine, metroLineConfig, metroWay } from '../design/metroLines';
+import { keepsToLine, metroLineConfig, metroRoomOdds, metroWay } from '../design/metroLines';
 import { moodHold } from '../design/moodHold';
 import {
     bayMood,
@@ -189,6 +190,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
+import { underVillaRoof, villaBuildingAt } from '../design/villaBuildings';
 import { climbOf, roomOff, roomsLeftIn, standsBack, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { waveFallConfig } from '../design/waveFall';
@@ -1830,11 +1832,17 @@ export class WorldLayout {
         return this.shapeEdge('wide', random, hillEstateConfig.roadWidth, worldConfig.chunkSize / 2);
     }
 
+    /** The way into the tunnel the railway of the streets of home goes on into: as wide as its mouth, in line with the track. */
+    private tunnelMouth(): EdgeShape {
+        const middle = worldConfig.chunkSize / 2;
+        return { kind: 'wide', start: middle - tunnelMouthHalf, end: middle + tunnelMouthHalf };
+    }
+
     /**
      * What the estate on the hill has to say of an edge (`estateEdge` in `design/hillEstate.ts`), in the worlds that shut its
      * gardens. A dead end, the exit and the player's home are never shut in by one, and a door in a garden wall is one to a building.
      */
-    private estateEdge(key: string): 'shut' | 'road' | 'door' | undefined {
+    private estateEdge(key: string): 'shut' | 'road' | 'door' | 'rails' | undefined {
         if (!shutsGardens(this.journeyEdition) || this.plan || this.overrides.archetype) return undefined;
 
         const chunks = chunksOfEdge(key);
@@ -2392,15 +2400,36 @@ export class WorldLayout {
         return isUnder;
     }
 
-    /** What a builder is told of the streets of its world's estates, where those all join up: that they do, and by which sides the ones here go on. */
+    /**
+     * What a builder is told of the streets of its world's estates, where those all join up: that they do, by which sides the
+     * ones here go on, and which buildings stand beside them.
+     */
     private streetsInfo(
         coordinates: ChunkCoordinates,
         { archetype }: ChunkRecord,
-    ): Pick<ChunkInfo, 'joinsStreets' | 'streetArms'> {
+    ): Pick<ChunkInfo, 'joinsStreets' | 'streetArms' | 'villaBuildings'> {
         if (!joinsStreets(this.journeyEdition) || this.plan || this.overrides.archetype) return {};
 
         const streetArms = isStreetRoom(archetype) ? streetArmsAt(this.seed, coordinates) : undefined;
-        return { joinsStreets: true, ...(streetArms?.length ? { streetArms } : {}) };
+        return {
+            joinsStreets: true,
+            ...(streetArms?.length ? { streetArms } : {}),
+            ...(isEstateRoom(archetype) ? { villaBuildings: this.villaBuildingsBeside(coordinates) } : {}),
+        };
+    }
+
+    /** The buildings among the villas that stand beside a room of the estate, by the side each lies on. */
+    private villaBuildingsBeside(coordinates: ChunkCoordinates): NonNullable<ChunkInfo['villaBuildings']> {
+        return Object.fromEntries(
+            sides.flatMap((side) => {
+                const plot = neighborOf(coordinates, side);
+                const building = villaBuildingAt(this.seed, plot);
+                if (!building || this.zoneOf(plot) !== building.zone) return [];
+
+                const runsOn = sides.filter((way) => villaBuildingAt(this.seed, neighborOf(plot, way)) === building);
+                return [[side, { runsOn }]];
+            }),
+        );
     }
 
     /** What the builder of a room of a hallway needs besides: which hallway it is, and where it crosses its edges. */
@@ -4090,7 +4119,7 @@ export class WorldLayout {
                     settle(out.edge, this.openedEdge(out.edge));
                     continue;
                 }
-                if (this.isStreetEnd(way)) continue;
+                if (this.isStreetEnd(way) || this.isWayOutOfStreets(way)) continue;
 
                 const built = [...inside].some((key) => this.isBuilt(rooms.get(key) as ChunkCoordinates));
                 const holdsDoor = [...inside].some((key) => doorsFrom.has(key));
@@ -4101,6 +4130,12 @@ export class WorldLayout {
                 for (const key of inside) rooms.delete(key);
             }
         }
+    }
+
+    /** Whether a street that never just ends, or the railway, leaves the estate over an edge, if only for one room. */
+    private isWayOutOfStreets(key: string): boolean {
+        const estate = joinsStreets(this.journeyEdition) ? this.estateEdge(key) : undefined;
+        return estate === 'road' || estate === 'rails';
     }
 
     /** Whether the rules let the places of two neighbouring chunks open onto each other at all. */
@@ -4367,13 +4402,18 @@ export class WorldLayout {
         const plan = this.journey;
         const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
         const ruledWing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
-        const ownOdds = this.archetypeOdds(coordinates, zone, elevation, { mood: ruledWing, deadEnd });
+        const ruledOdds = this.archetypeOdds(coordinates, zone, elevation, { mood: ruledWing, deadEnd });
+        const ownOdds = underVillaRoof(this.seed, coordinates, zone, ruledOdds);
         const odds = this.save.sunken ? sunkenOdds(zone, ownOdds) : ownOdds;
         const rarest = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
         const wondrous = deadEnd && !!plan && endsInWonder(plan.edition);
         const roomOdds = wondrous ? wondrousOdds(zone, rarest) : rarest;
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
-        const dreamt = !(overrides.zone || overrides.mood || planned);
+        // Nothing the dream has come to gets into the streets of home on the way out, nor into what is built on them.
+        const isHomely =
+            homeStreetsAt(this.seed, coordinates) === 'leaving' &&
+            (!!villaBuildingAt(this.seed, coordinates) || !!railTunnelAt(this.seed, coordinates));
+        const dreamt = !(overrides.zone || overrides.mood || planned || isHomely);
         const front = dreamt && !deadEnd ? this.seafrontRoom(coordinates, zone, ruled) : undefined;
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
         const suitedOdds = dreamt && !deadEnd ? this.bordersOdds(coordinates, zone, roomOdds) : roomOdds;
@@ -4730,6 +4770,10 @@ export class WorldLayout {
     ) {
         const strangeness = chunkStrangeness(this.seed, coordinates);
         const odds = plausibleOdds(archetypeWeights(zone), strangeness);
+        // The track of the railway runs on through every room of its tunnel, whatever lies higher beside one.
+        const onRailway = railTunnelAt(this.seed, coordinates)?.isBehind === false;
+        if (onRailway) return metroRoomOdds(this.seed, coordinates, odds) ?? odds;
+
         const plausible = zone === 'cathedral' ? churchRooms(this.seed, coordinates, odds) : odds;
         // The last room of a dead end is the rarest of the whole zone, whatever its wing keeps to.
         const isOffStreet = deadEnd || (this.isInDeadEnd(coordinates) && keepsItsGround(this.seed, coordinates, zone));
@@ -4816,6 +4860,7 @@ export class WorldLayout {
         const lock = this.lockRoomAt(coordinates);
         if (lock) return this.elevation(neighborOf(lock.room, lock.opens));
         if (isLand(zone)) return proceduralElevation(this.seed, coordinates, zone);
+        if (railTunnelAt(this.seed, coordinates)) return proceduralElevation(this.seed, coordinates, zone);
         // The first room of the dream is walked into on the level.
         if (this.isLanding(coordinates)) return 0;
         const level =
@@ -5800,6 +5845,7 @@ export class WorldLayout {
 
         const estate = this.estateEdge(key);
         if (estate === 'shut') return { kind: 'wall' };
+        if (estate === 'rails') return this.tunnelMouth();
         const shore = this.shoreEdge(key);
         if (shore)
             return estate && shore.kind !== 'wall' ? this.roadOut(key, new SeededRandom(hash(this.seed, key))) : shore;
@@ -5841,7 +5887,7 @@ export class WorldLayout {
         const way = zoneA === zoneB && isLevel ? wayBetween(this.seed, zoneA, [a, b]) : undefined;
         const asPlanned: EdgeOdds = way?.odds ?? odds;
         const rules =
-            (crossing.raised || inDeadEnd) && this.mayOpen(a, b)
+            (crossing.raised || inDeadEnd || railwayEdge(this.seed, [a, b])) && this.mayOpen(a, b)
                 ? { ...odds, wall: 0 }
                 : onTheWay
                   ? { ...asPlanned, wall: (asPlanned.wall ?? 0) * journeyConfig.forwardWalls }

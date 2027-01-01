@@ -4,6 +4,7 @@ import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
 import { estateHeart, hillEstateConfig, homeHeart } from './hillEstate';
+import { railTunnelAt } from './homeRailway';
 import {
     besideHomeStreets,
     homeStreetsAt,
@@ -16,6 +17,7 @@ import {
 } from './journey';
 import { formedLand, type LandForm, landFormOf, landKey, layLandForm } from './landForm';
 import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
+import { villaBuildingAt } from './villaBuildings';
 import type { FamilyId } from './worldConfig';
 import { worldConfig } from './worldConfig';
 import { zones } from './zones';
@@ -455,6 +457,13 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
+    // It lies level with its track on the street.
+    if (railTunnelAt(seed, coordinates)) return 0;
+    const building = villaBuildingAt(seed, coordinates);
+    if (building?.zone === zone) {
+        const street = Math.round(landHeight(seed, chunkCenter(building.first)) * 100) / 100;
+        return building.isCellar ? street - elevationConfig.storey : street;
+    }
     const beside = levelBesideHome(seed, coordinates, zone);
     if (beside !== undefined) return beside;
     if (isOpenFloor(zone) && keepsLevels(journeyEditionOf(seed))) return openFloorLevel(seed, coordinates, zone);

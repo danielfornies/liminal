@@ -6,6 +6,7 @@ import type { ZoneDefinition } from '../types/zones';
 import { chunkKey, neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId, RoomOdds } from './archetypes';
+import { homeRailway, railTunnelAt, railwayEdge } from './homeRailway';
 import {
     alongAt,
     hasHomeStreets,
@@ -19,6 +20,8 @@ import {
     shutsGardens,
 } from './journey';
 import { type Ground, joinStreets, type StreetNetwork } from './streetNetwork';
+import { streetPlan } from './streetPlan';
+import { villaDoorOn } from './villaBuildings';
 import type { WeatherOdds } from './weather';
 import { bedroomConfig, type EdgeOdds } from './worldConfig';
 
@@ -47,17 +50,17 @@ export const hillEstateConfig = {
      */
     layouts: {
         first: { ground: { cellSize: 8, share: 0.45 }, blocks: { across: 2, along: 3 } },
-        long: { ground: { cellSize: 16, share: 0.6 }, blocks: { across: 2, along: 6 } },
+        long: { ground: { cellSize: 16, share: 0.6 }, blocks: streetPlan.blocks },
     },
     /** How wide the way out is where a street comes to the border of the estate, in metres. */
     roadWidth: 4.6,
     /** One street in so many is the avenue, with a promenade under planes down the middle of it. */
-    avenueEvery: 3,
+    avenueEvery: streetPlan.avenueEvery,
     /**
      * Where a railway runs instead of a row of houses, in worlds that have one: a row in so many, the first of them so far from the
      * avenue, which neither of the streets beside it is.
      */
-    railways: { every: 12, first: 3 },
+    railways: { every: 12, first: streetPlan.railway },
     /** The share of the land between its streets that nobody has built on. */
     greens: 0.2,
     /**
@@ -65,7 +68,7 @@ export const hillEstateConfig = {
      * the home stands on a plot between two of them; the share of its blocks that are a park from end to end; and how many of
      * the garden walls it shares with another place have a door in them.
      */
-    joined: { shift: { along: 2, across: 1 }, parks: 0.24, doors: 0.4 },
+    joined: { shift: streetPlan.shift, parks: 0.24, doors: 0.4 },
     /** The rooms of each place, which come up nowhere else in the gardens. */
     rooms: {
         street: ['villaStreet'],
@@ -259,8 +262,11 @@ export const onStreetGrid = (seed: number, chunk: ChunkCoordinates): { along: nu
     return { along: along - shift.along, across: across - shift.across };
 };
 
-/** Whether a railway runs along a row of a world's estates, counted across their streets. */
-const isRailwayRow = (seed: number, row: number): boolean => {
+/** Whether a railway runs along the `row` of a world's estates, counted across their streets, that `chunk` lies in. */
+const isRailwayRow = (seed: number, chunk: ChunkCoordinates, row: number): boolean => {
+    const own = homeStreetsAt(seed, chunk) && homeRailway(seed);
+    if (own) return own.row === row;
+
     const { every, first } = hillEstateConfig.railways;
     return laysRailways(journeyEditionOf(seed)) && floorMod(row, every) === first;
 };
@@ -314,7 +320,8 @@ const networkOf = (seed: number): StreetNetwork | undefined => {
     for (const [key, place] of plan.places) {
         const [x, z] = key.split(',').map(Number);
         const chunk = { x, z };
-        if (place.deadEnd !== undefined || isHomeChunk(chunk)) continue;
+        // No street crosses over where the railway has gone into the ground.
+        if (place.deadEnd !== undefined || isHomeChunk(chunk) || railTunnelAt(seed, chunk)) continue;
 
         const at = onStreetGrid(seed, chunk);
         const runs = {
@@ -330,7 +337,7 @@ const networkOf = (seed: number): StreetNetwork | undefined => {
         const isByHome =
             Math.abs(z - house.z) + Math.abs(x - house.x) <= 2 &&
             (lengthwise[0] === 'n' ? z === house.z : x === house.x);
-        grounds.set(key, { chunk, runs, isJoinable: !isByHome && !isRailwayRow(seed, at.across), waysOut });
+        grounds.set(key, { chunk, runs, isJoinable: !isByHome && !isRailwayRow(seed, chunk, at.across), waysOut });
     }
     const network = joinStreets(grounds, { along: lengthwise, across: crosswise });
     networks.set(plan.places, network);
@@ -355,7 +362,7 @@ const landAt = (
     chunk: ChunkCoordinates,
     { along, across }: { along: number; across: number },
 ): EstatePlace => {
-    if (isRailwayRow(seed, across)) return 'railway';
+    if (isRailwayRow(seed, chunk, across)) return 'railway';
     if (isWayHome(seed, chunk)) return 'green';
 
     const { blocks } = layoutOf(seed);
@@ -376,7 +383,7 @@ const joinedPlaceAt = (seed: number, chunk: ChunkCoordinates, arms: readonly Sid
     const isAvenue = floorMod(at.across, layoutOf(seed).blocks.across * hillEstateConfig.avenueEvery) === 0;
     if (!isStraight(arms)) return isAvenue ? 'avenueCrossing' : 'crossing';
     if ((lengthwise as readonly Side[]).includes(arms[0])) return isAvenue ? 'avenue' : 'street';
-    return isRailwayRow(seed, at.across) ? 'levelCrossing' : 'side';
+    return isRailwayRow(seed, chunk, at.across) ? 'levelCrossing' : 'side';
 };
 
 export const estatePlaceAt = (seed: number, chunk: ChunkCoordinates): EstatePlace => {
@@ -390,7 +397,7 @@ export const estatePlaceAt = (seed: number, chunk: ChunkCoordinates): EstatePlac
     const isOnSide = a % along === 0;
     if (isOnStreet && c % (across * hillEstateConfig.avenueEvery) === 0) return isOnSide ? 'avenueCrossing' : 'avenue';
     if (isOnStreet) return isOnSide ? 'crossing' : 'street';
-    if (isRailwayRow(seed, c)) return isOnSide ? 'levelCrossing' : 'railway';
+    if (isRailwayRow(seed, chunk, c)) return isOnSide ? 'levelCrossing' : 'railway';
     if (isOnSide) return 'side';
     // Whoever gets out of bed beside an estate comes out onto ground they can leave, and whoever comes home onto ground they can enter.
     if (Math.abs(chunk.x) + Math.abs(chunk.z) <= 1 || isWayHome(seed, chunk)) return 'green';
@@ -461,7 +468,9 @@ export const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): b
  * What the estate has to say of the edge on `side` of `chunk`, by which of the two chunks it parts lie on it: `shut` round the
  * garden of a house, down both sides of the railway and where that leaves the estate, and along the garden walls of a street that
  * runs along the border; `road` where a street comes to that border, so that a way out of the estate leaves by the road and never
- * by a garden; and `door` in such a garden wall where the streets all join up, and there is one to whatever stands behind it.
+ * by a garden; and `door` in such a garden wall where the streets all join up, and there is one to whatever stands behind it:
+ * another place, or a building among the villas (`villaBuildings.ts`). `rails` is where the railway of the streets of home goes into
+ * the ground (`homeRailway.ts`).
  * Undefined for any other edge.
  */
 export const estateEdge = (
@@ -469,8 +478,10 @@ export const estateEdge = (
     chunk: ChunkCoordinates,
     side: Side,
     [isOn, isBesideOn]: readonly [boolean, boolean],
-): 'shut' | 'road' | 'door' | undefined => {
+): 'shut' | 'road' | 'door' | 'rails' | undefined => {
     const beside = neighborOf(chunk, side);
+    if (railwayEdge(seed, [chunk, beside]) === 'mouth') return 'rails';
+
     const isPlot = (each: ChunkCoordinates) => estatePlaceAt(seed, each) === 'plot';
     if ((isOn && isPlot(chunk)) || (isBesideOn && isPlot(beside))) return 'shut';
     const isAcrossRails = (estateAxis(seed) === 'x') === (side === 'n' || side === 's');
@@ -484,6 +495,9 @@ export const estateEdge = (
     if (goesOnOver(seed, inside, way)) return 'road';
 
     const { doors } = hillEstateConfig.joined;
+    const isBuilding = villaDoorOn(seed, neighborOf(inside, way), oppositeSide[way]);
+    if (isBuilding !== undefined) return isBuilding ? 'door' : 'shut';
+
     const hasDoor =
         joinsStreets(journeyEditionOf(seed)) &&
         estatePlaceAt(seed, inside) !== 'levelCrossing' &&

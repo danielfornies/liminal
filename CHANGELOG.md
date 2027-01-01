@@ -29,6 +29,26 @@ This applies to every dream, including the one you are in.
 - There was a hall with a floor like spilled milk. It has been swept. It was pebbles all along.
 - The rust has been left out a little longer.
 
+## 1 January 2027, the line
+
+This applies to dreams of the Drift begun from now on.
+
+- There is a railway through your streets. It goes from one end of them to the other, and there is only the one. You may cross it. You will hear it if it comes.
+- You may also walk along it. We used to chain the tunnel shut. In most dreams now, somebody has left it open.
+- It is a proper line, with a station on it. The lamps are on. The benches are clean.
+- The doors on the platform come out in the city. It is further than you have walked.
+
+## 1 January 2027, open to the public
+
+This applies to dreams of the Drift begun from now on. In older ones there are only houses there.
+
+- Not everything on your streets is a house. A few of the doors are open, and you are welcome to go in.
+- There is a garage. You will have noticed there are no cars.
+- There is a bar. The tables are out. It has more machines in it than it had from the street.
+- There is a shop that sells furniture. It has put a chair out for you.
+- There are some doors with a little stair drawn over them, in light. It is an accurate drawing.
+- Each of them has another door at the back, onto a different street. We would not want you to think you had been anywhere.
+
 ## 1 January 2027, the rooms are ready sooner
 
 This applies to every dream, including the one you are in. It matters most on a phone.
