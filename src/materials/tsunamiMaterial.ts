@@ -402,7 +402,12 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
     // The crest breaks white all along its edge, thin and ragged, and a little further down where it is falling.
     const torn = u_seaPattern.sample(vec2(along.div(970), climbed.div(700))).toVar();
     const shred = u_seaPattern.sample(vec2(along.div(89), climbed.div(190))).toVar();
-    const down = face.oneMinus().add(behindLip).add(torn.y.sub(0.5).mul(0.05)).add(shred.y.sub(0.5).mul(0.01)).toVar();
+    const down = face
+        .oneMinus()
+        .add(behindLip)
+        .add(torn.y.sub(0.5).mul(mix(0.05, 0.2, near)))
+        .add(shred.y.sub(0.5).mul(mix(0.01, 0.12, near)))
+        .toVar();
     const reach = fallen.mul(0.11).mul(broad.y).add(0.016).add(closes.mul(flutes).mul(0.9)).toVar();
     // Close by, the edge is seen to be in rags, with dark water between them. They are laid by the sheet's own length, since
     // what is laid by the climb is drawn out into a fringe where the crest curls over.
@@ -416,7 +421,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         ).y;
     const rags = smoothstep(0.3, 0.72, blots(331).mul(0.45).add(blots(97).mul(0.33)).add(blots(29).mul(0.22))).toVar();
     const curled = smoothstep(0.88, 1, face).mul(near).toVar();
-    const sheet = smoothstep(reach.add(0.05), 0, down)
+    const sheet = smoothstep(reach.add(mix(0.05, 0.15, near)), 0, down)
         .mul(shred.x.mul(0.35).add(torn.x.mul(0.3)).add(0.4))
         .mul(mix(1, rags.mul(0.8).add(0.1), near))
         .mul(manner.ragged.mul(0.8).add(0.2).min(1));
@@ -539,11 +544,17 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const blown = clamp(s.sub(lipAt).div(1 - lipAt), 0, 1).toVar();
         const forward = profile.x
             .mul(apron)
-            .add(sin(over.mul(Math.PI * 0.62)).mul(fallen.mul(0.06).add(hangs)))
+            // It goes on up out of the face and only then over, or there is a fold all along it where its crest begins.
+            .add(
+                cos(over.mul(Math.PI * 0.62))
+                    .oneMinus()
+                    .mul(0.68)
+                    .mul(fallen.mul(0.06).add(hangs)),
+            )
             .mul(blown.oneMinus())
             .sub(blown.mul(0.06));
         const rise = profile.y
-            .add(sin(over.mul(Math.PI)).mul(0.012))
+            .add(sin(over.mul(Math.PI * 0.62)).mul(fallen.mul(0.02).add(hangs.mul(0.4)).add(0.012)))
             .sub(over.pow(2).mul(fallen.mul(0.03).add(hangs.mul(0.4))))
             .add(
                 blown.mul(

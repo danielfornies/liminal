@@ -74,7 +74,7 @@ export const waveFallConfig = {
      */
     over: { away: 230, steep: 1.25, leans: 0.42, veiled: 0.02 },
     /** From how far over the shore it is its crest begins to come down, and how far down it is as it breaks, from 0 to 1. */
-    begins: { from: 0.6, closed: 0.1 },
+    begins: { from: 0.4, closed: 0.1 },
     /** Its crest come down: how low it hangs over them in metres, and how near its face has run by then. */
     shut: { hangs: 26, away: 16 },
     /**

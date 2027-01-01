@@ -79,6 +79,7 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
     thin of it under the crest. Without those it is black cloth with a pattern printed on it.
   - **Its froth is lace on lace**, drawn out by the climb and thin at its edges (`froths`), thickest at the foot and the crest (`cover`).
     Bend it by a few metres only: any more, and it is marbled paper.
+  - **Its crest goes on up out of its face and only then over.** Bent there at once, it has a fold right across it, like a cloth.
   - **Never let a pattern on it be read at a size that goes by how far off it is.** It is watched as it comes, and all of the
     pattern would slide along the face. Read each at its own size, and let one give way to the other.
   - **Its crest comes down in a barrel** (`closes`), one curve from its foot up its face, over the eye and down to the ground
