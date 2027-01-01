@@ -29,7 +29,8 @@ import { horizonAir } from '../rendering/skyAir';
 import { hidden } from '../rendering/weather/particleMaterial';
 import { sampleLightField } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
-import { chartAt, frothLight, nearVeil, seaVeil, tumbling } from './oceanMaterial';
+import { chartAt } from './nodes/seaChart';
+import { frothLight, nearVeil, seaVeil, tumbling } from './oceanMaterial';
 import type { SharedUniforms } from './sharedUniforms';
 
 /**

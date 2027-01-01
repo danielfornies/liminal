@@ -87,6 +87,8 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
     left of that is a slit ahead, and `light` in `world/WaveFalling.ts` dims the rest.
   - **White water runs in before it** (`Breaker.ts`): fronts of foam with rags of spray torn off the top. The wave lies behind
     everything, but these stand in the place, and go over the rocks and houses one after another.
+    - The sea hides the foot of them where it lies over that, for it writes no depth itself: otherwise all that is under water near by is cut
+      out of them.
     - They write no depth, or the lens takes them to be out of focus. So their rows are drawn with the nearest last.
     - Their hollows darken by degrees and never to one flat shade, they have hardly a colour, and their upper half comes apart into spray. Flat
       shades and firm tops make snow on a rock of them, and even round heads make cotton wool.

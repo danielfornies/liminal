@@ -70,6 +70,7 @@ import { roofChimneyConfig } from './design/roofChimneys';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { seaLockConfig } from './design/seaLock';
 import { type Call, type SignKind, sensingConfig } from './design/sensing';
+import { boatDrawn, longSince, strikesAt, windBefore } from './design/shoreGives';
 import { isShoreStyle, previewedShoreAt, type ShoreStyle } from './design/shores';
 import { isSkyway } from './design/skyLines';
 import { calls, dreadedMood, type SleepTrial, sleepingConfig } from './design/sleeping';
@@ -528,6 +529,8 @@ export class App {
     private readonly waveFalling: WaveFalling;
     /** How a beast that has sprung at the player throws them down, while it does. */
     private struck?: Quake;
+    /** Whether the great wave has gone over a shore that still stands as it tore it, for the player to see. */
+    private isShoreTorn = false;
     private readonly seaDraining: SeaDraining;
     private readonly seaRooms: SeaRooms;
     /** Seconds since it last broke into a wave at the door it goes out or comes in by. */
@@ -693,6 +696,8 @@ export class App {
     private indoorsShown = 0;
     /** Counts the times leaves began or stopped throwing their shadows (`world/nearby.ts`). */
     private leavesShaded = 0;
+    /** How often something on the shore has given way before the great wave, whose shadow goes with it. */
+    private piecesGiven = 0;
     /** Whether the graphics card is gone, and the view with it. */
     private hasLostPicture = false;
     /** The versions of the streamer and the statue when the sun's shadows last heard of them. */
@@ -1407,6 +1412,7 @@ export class App {
                 save.waveOver = true;
                 const seen = this.streamer.inSight(this.camera.position.toArray());
                 this.strewTheBeach((coordinates) => !seen.has(chunkKey(coordinates)));
+                this.isShoreTorn = true;
             },
             gone: () => this.save(),
         });
@@ -1442,8 +1448,22 @@ export class App {
         ocean.surge = { come: floods, feet: this.player.position.y, deep };
         ocean.breaker.update(waveFalling.whiteWater, [x, this.player.position.y, z], isPassing);
         ocean.deluge.update(waveFalling.pours, [x, this.player.position.y, z]);
+        this.drawShoreOut();
         if (waveFalling.underFor === undefined)
             this.audio.waveUpon(waveFalling.roar, isPassing ? { closes: 0, pours: 0, isQuiet: false } : waveFalling);
+    }
+
+    /** Has what stands on the shore give way before the wave, and keeps the last of it so until it has been built again as it was left. */
+    private drawShoreOut(): void {
+        const { ocean, waveFalling, shared } = this;
+        const { foot } = ocean.breaker;
+        const { since, isOver } = waveFalling;
+        if (isOver && this.isShoreTorn && ocean.surfOff === undefined) this.strewTheBeach(() => true);
+        const given = isOver ? (this.isShoreTorn ? longSince : 0) : since;
+        const [outX, outZ] = this.layout.outToSea;
+        shared.u_shoreGives.value.set(outX, outZ, given, waveFalling.shaking);
+        shared.u_shoreDrawn.value.set(boatDrawn(Math.min(given, strikesAt)), foot.out, foot.high);
+        if (given > 0 && this.streamer.giveWay(given)) this.piecesGiven++;
     }
 
     /** What someone it has struck sees, and less thrown about for someone who asked for less motion. It is made ready as it comes. */
@@ -1521,7 +1541,10 @@ export class App {
     /** The beach it came in over lies strewn with what it had with it from now on: what is built of that and `mayChange` is built again. */
     private strewTheBeach(mayChange: (coordinates: ChunkCoordinates) => boolean): void {
         this.layout.save.struck = true;
-        this.streamer.takeDown((coordinates) => mayChange(coordinates) && this.layout.isStruck(coordinates));
+        this.isShoreTorn = false;
+        this.streamer.takeDown(
+            (coordinates) => mayChange(coordinates) && this.layout.isStruck(coordinates, washedUpConfig.torn),
+        );
     }
 
     /** Open floor in a room past the shore for someone it threw so far, looking the way on. */
@@ -2799,7 +2822,7 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.vigil.version}:${this.beastFigures.map(({ version }) => version)}:${this.indoorsShown}:${this.leavesShaded}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.vigil.version}:${this.beastFigures.map(({ version }) => version)}:${this.indoorsShown}:${this.leavesShaded}:${this.piecesGiven}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
@@ -2834,7 +2857,8 @@ export class App {
 
         const { shore } = tsunami.manner;
         const light = shore.light * lerp(1, waveFallConfig.light, tsunami.fall);
-        const traits = underWave(sky.traits, omen, { ...shore, light });
+        const blown = underWave(sky.traits, omen, { ...shore, light });
+        const traits = { ...blown, wind: windBefore(blown.wind, this.waveFalling.isOver ? 0 : this.waveFalling.since) };
         return {
             ...sky,
             traits: { ...traits, rain: Math.max(traits.rain, smoothstep(...waveFallConfig.rains, tsunami.fall)) },
@@ -4578,9 +4602,12 @@ export class App {
     /** Has the wind blow as the weather has it, or come round to the way on for someone keeping still. */
     private turnWind(deltaSeconds: number, sky: WeatherNow, position: Vec2): void {
         this.skyComesFromWind = sky.front !== undefined || sky.traits.thunderheads > 0;
-        const toward = this.skyComesFromWind ? undefined : this.sensing.wind;
+        // All the air goes out to the great wave, whoever keeps still.
+        const drawn = this.waveFalling.isComing ? this.layout.outToSea : undefined;
+        const sign = drawn || this.skyComesFromWind ? undefined : this.sensing.wind;
+        const toward = drawn ?? sign;
         this.wind = this.windTurner.update({ seconds: this.seconds, deltaSeconds, veer: sky.veer, position, toward });
-        this.windRises = clamp(this.windRises + (toward ? deltaSeconds : -deltaSeconds) / windTurning.seconds, 0, 1);
+        this.windRises = clamp(this.windRises + (sign ? deltaSeconds : -deltaSeconds) / windTurning.seconds, 0, 1);
     }
 
     /** The weather with wind enough in it to be followed, while the wind shows the way on. */
