@@ -187,13 +187,13 @@ const handheldPixelRatios = {
 /** A phone's browser closes a page whose workers hold too much together, which happens as a dream opens. */
 const handheldWorkers = { textures: 1, chunks: 1 } as const satisfies QualityPreset['workers'];
 
-/** For a phone that cannot hold even the lowest level: a quarter of the texels along each side, and as little else as goes. */
+/** For a phone that cannot hold even the lowest level: half the texels along each side, and as little else as goes. */
 const plain: QualityPreset = {
     ...qualityPresets.low,
     pixelRatioMax: handheldPixelRatios[defaultResolution],
     maxPixels: 640 * 1000,
     shadowMapSize: 512,
-    textureDetail: 0.25,
+    textureDetail: 0.5,
     particles: 0.25,
     standInRadius: 4,
     workers: handheldWorkers,

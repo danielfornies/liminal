@@ -85,6 +85,7 @@ import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { namedLoop } from './nodes/namedLoop';
 import { nodeOf } from './nodes/nodeOf';
+import { pairedNormalOf } from './nodes/pairedNormal';
 import { hasRoomSheens, roomSheenAt } from './nodes/roomSheen';
 import { daylightLeft, dryOver, seaSoaked, surgeUnder } from './nodes/sea';
 import { lightOffSea, seaOnSurface } from './nodes/seaRooms';
@@ -963,6 +964,10 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
         return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
     }
 
+    setupNormal(): Node {
+        return pairedNormalOf(this) ?? super.setupNormal();
+    }
+
     setupDiffuseColor(builder: NodeBuilder): void {
         super.setupDiffuseColor(builder);
         this.surface.colour();
@@ -1027,6 +1032,10 @@ export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
 
     customProgramCacheKey(): string {
         return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
+    }
+
+    setupNormal(): Node {
+        return pairedNormalOf(this) ?? super.setupNormal();
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {

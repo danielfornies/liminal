@@ -1,11 +1,12 @@
 import { Color, LinearSRGBColorSpace, SRGBColorSpace } from 'three';
-import type { PixelImage } from './TexelCanvas';
+import { isPacked, type TextureImage } from './packedImage';
 
 /** Every this many texels are read to find an image's mean colour. */
 const meanStride = 7;
 
 /** The mean colour of an image of four channels, linear. */
-export const meanColor = ({ pixels, isColor }: PixelImage): Color => {
+export const meanColor = (image: TextureImage): Color => {
+    const { pixels, isColor } = isPacked(image) ? image.mean : image;
     const sum = [0, 0, 0];
     let count = 0;
     const linear = new Color();
