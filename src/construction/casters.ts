@@ -1,5 +1,6 @@
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
+import { length3 } from '../shared/vectors';
 import type { DrawnMesh } from './merge';
 import { keptPoints, weldedPoints } from './weld';
 
@@ -41,37 +42,51 @@ const grid = { across: 2 ** 14, up: 2 ** 16 } as const;
 
 const coarsened = ({ indices, positions }: Casters): Casters => {
     const { finest, longest } = shadowGrain;
-    const isFixed = new Uint8Array(positions.length / 3);
-    const apart = (a: number, b: number) =>
-        Math.hypot(
+    const count = positions.length / 3;
+    const isFixed = new Uint8Array(count);
+    const isLong = (a: number, b: number): boolean =>
+        length3(
             positions[a * 3] - positions[b * 3],
             positions[a * 3 + 1] - positions[b * 3 + 1],
             positions[a * 3 + 2] - positions[b * 3 + 2],
-        );
+        ) > longest;
     for (let i = 0; i < indices.length; i += 3) {
-        const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
-        if (Math.max(apart(a, b), apart(b, c), apart(c, a)) > longest) isFixed[a] = isFixed[b] = isFixed[c] = 1;
+        const a = indices[i];
+        const b = indices[i + 1];
+        const c = indices[i + 2];
+        if (isLong(a, b) || isLong(b, c) || isLong(c, a)) isFixed[a] = isFixed[b] = isFixed[c] = 1;
     }
-    const cellOf = (point: number) => {
-        const [x, y, z] = [0, 1, 2].map((axis) => Math.round(positions[point * 3 + axis] / finest));
+    const cellOf = (point: number): number => {
+        const x = Math.round(positions[point * 3] / finest);
+        const y = Math.round(positions[point * 3 + 1] / finest);
+        const z = Math.round(positions[point * 3 + 2] / finest);
         return ((x + grid.across / 2) * grid.up + y + grid.up / 2) * grid.across + z + grid.across / 2;
     };
     const told = new Map<number, number>();
-    for (let point = 0; point < isFixed.length; point++) if (isFixed[point]) told.set(cellOf(point), point);
-    const standsFor = Uint32Array.from(isFixed, (fixed, point) => {
-        if (fixed) return point;
+    for (let point = 0; point < count; point++) if (isFixed[point]) told.set(cellOf(point), point);
+    const standsFor = new Uint32Array(count);
+    for (let point = 0; point < count; point++) {
+        standsFor[point] = point;
+        if (isFixed[point]) continue;
 
         const cell = cellOf(point);
-        const first = told.get(cell) ?? point;
-        told.set(cell, first);
-        return first;
-    });
-    const faces: number[] = [];
-    for (let i = 0; i < indices.length; i += 3) {
-        const [a, b, c] = [standsFor[indices[i]], standsFor[indices[i + 1]], standsFor[indices[i + 2]]];
-        if (a !== b && b !== c && c !== a) faces.push(a, b, c);
+        const first = told.get(cell);
+        if (first === undefined) told.set(cell, point);
+        else standsFor[point] = first;
     }
-    return keptPoints(faces, positions);
+    const faces = new Uint32Array(indices.length);
+    let length = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+        const a = standsFor[indices[i]];
+        const b = standsFor[indices[i + 1]];
+        const c = standsFor[indices[i + 2]];
+        if (a === b || b === c || c === a) continue;
+
+        faces[length++] = a;
+        faces[length++] = b;
+        faces[length++] = c;
+    }
+    return keptPoints(faces.subarray(0, length), positions);
 };
 
 /** What a chunk's draws throw together, if there is more than one of them to save or one shows only from far off. */

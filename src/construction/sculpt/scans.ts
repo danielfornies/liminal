@@ -282,10 +282,11 @@ export const scanMesh = (id: ScanId, fine: boolean): SculptedMesh => {
     const triangles = fine ? fineTriangles : coarse;
     const loosePositions = new Float32Array(triangles.length * 3);
     const looseNormals = new Float32Array(triangles.length * 3);
-    triangles.forEach((vertex, i) => {
-        loosePositions.set(positions.subarray(vertex * 3, vertex * 3 + 3), i * 3);
-        looseNormals.set(normals.subarray(vertex * 3, vertex * 3 + 3), i * 3);
-    });
+    for (let corner = 0; corner < triangles.length; corner++)
+        for (let axis = 0; axis < 3; axis++) {
+            loosePositions[corner * 3 + axis] = positions[triangles[corner] * 3 + axis];
+            looseNormals[corner * 3 + axis] = normals[triangles[corner] * 3 + axis];
+        }
     return { positions: loosePositions, normals: looseNormals };
 };
 

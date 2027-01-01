@@ -1,7 +1,7 @@
 import type { BatchedGeometry } from '../../construction/MeshBatcher';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { distance3 } from '../../shared/vectors';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import { length3 } from '../../shared/vectors';
+import type { Vec2 } from '../../types/geometry';
 
 /**
  * What a chunk's surfaces are like to the light bouncing off them: patches `cell` metres on a side, one for
@@ -39,13 +39,13 @@ const sumStride = 9;
 /** Records summed up as faces land in them, by patch key and material index. */
 type Sums = Map<number, Map<number, Float64Array>>;
 
-/** Adds `area` square metres of a face of material `material` looking `normal`, at chunk-local `(x, y, z)`. */
-const addSample = (sums: Sums, material: number, x: number, y: number, z: number, area: number, normal: Vec3): void => {
+/** What faces of material `material` that look `facing` come to in the patch that chunk-local `(x, y, z)` lies in. */
+const sumAt = (sums: Sums, material: number, x: number, y: number, z: number, facing: number): Float64Array => {
     const { cell } = surfaceConfig;
     const key =
         ((Math.floor(y / cell) + 512) * 64 + Math.floor(z / cell) + 16) * 64 * 6 +
         (Math.floor(x / cell) + 16) * 6 +
-        facingOf(normal[0], normal[1], normal[2]);
+        facing;
     let patch = sums.get(key);
     if (!patch) {
         patch = new Map();
@@ -58,31 +58,37 @@ const addSample = (sums: Sums, material: number, x: number, y: number, z: number
         sum[1] = material;
         patch.set(material, sum);
     }
-    sum[2] += area;
-    sum[3] += x * area;
-    sum[4] += y * area;
-    sum[5] += z * area;
-    sum[6] += normal[0] * area;
-    sum[7] += normal[1] * area;
-    sum[8] += normal[2] * area;
+    return sum;
 };
 
 /**
  * Adds triangle `i` of a batch, cut into sub-triangles no longer than `sampleMeters` on a side so a big
- * floor lands in every cell it covers, each added at its centroid.
+ * floor lands in every cell it covers, each added at its centroid. Every triangle of a room comes through here, so it
+ * builds no arrays.
  */
 const addTriangle = (sums: Sums, material: number, positions: Float32Array, normals: Float32Array, i: number): void => {
-    const [ax, ay, az] = [positions[i], positions[i + 1], positions[i + 2]];
-    const u: Vec3 = [positions[i + 3] - ax, positions[i + 4] - ay, positions[i + 5] - az];
-    const v: Vec3 = [positions[i + 6] - ax, positions[i + 7] - ay, positions[i + 8] - az];
-    const area = 0.5 * Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+    const ax = positions[i];
+    const ay = positions[i + 1];
+    const az = positions[i + 2];
+    const ux = positions[i + 3] - ax;
+    const uy = positions[i + 4] - ay;
+    const uz = positions[i + 5] - az;
+    const vx = positions[i + 6] - ax;
+    const vy = positions[i + 7] - ay;
+    const vz = positions[i + 8] - az;
+    const area = 0.5 * length3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
     // The vertex normals say which way the face looks, whatever its winding.
-    const summed = [0, 1, 2].map((axis) => normals[i + axis] + normals[i + 3 + axis] + normals[i + 6 + axis]);
-    const length = Math.hypot(summed[0], summed[1], summed[2]);
+    const summedX = normals[i] + normals[i + 3] + normals[i + 6];
+    const summedY = normals[i + 1] + normals[i + 4] + normals[i + 7];
+    const summedZ = normals[i + 2] + normals[i + 5] + normals[i + 8];
+    const length = length3(summedX, summedY, summedZ);
     if (area < 1e-5 || length < 1e-5) return;
 
-    const normal: Vec3 = [summed[0] / length, summed[1] / length, summed[2] / length];
-    const longest = Math.max(Math.hypot(...u), Math.hypot(...v), distance3(u, v));
+    const nx = summedX / length;
+    const ny = summedY / length;
+    const nz = summedZ / length;
+    const facing = facingOf(nx, ny, nz);
+    const longest = Math.max(length3(ux, uy, uz), length3(vx, vy, vz), length3(ux - vx, uy - vy, uz - vz));
     const cuts = Math.max(1, Math.ceil(longest / surfaceConfig.sampleMeters));
     const share = area / (cuts * cuts);
     // The centroids of the cuts² sub-triangles of a regular split, upright ones and inverted ones.
@@ -90,11 +96,19 @@ const addTriangle = (sums: Sums, material: number, positions: Float32Array, norm
         for (let t = 0; s + t < cuts; t++) {
             for (let k = 0; k < (s + t < cuts - 1 ? 2 : 1); k++) {
                 const offset = k === 0 ? 1 / 3 : 2 / 3;
-                const [p, q] = [(s + offset) / cuts, (t + offset) / cuts];
-                const x = ax + u[0] * p + v[0] * q;
-                const y = ay + u[1] * p + v[1] * q;
-                const z = az + u[2] * p + v[2] * q;
-                addSample(sums, material, x, y, z, share, normal);
+                const p = (s + offset) / cuts;
+                const q = (t + offset) / cuts;
+                const x = ax + ux * p + vx * q;
+                const y = ay + uy * p + vy * q;
+                const z = az + uz * p + vz * q;
+                const sum = sumAt(sums, material, x, y, z, facing);
+                sum[2] += share;
+                sum[3] += x * share;
+                sum[4] += y * share;
+                sum[5] += z * share;
+                sum[6] += nx * share;
+                sum[7] += ny * share;
+                sum[8] += nz * share;
             }
         }
     }
