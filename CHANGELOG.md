@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, still life
+
+This applies to every dream, including the one you are in.
+
+- Some of the apples are apples now. So are some of the lemons, though those are lemons.
+- Three vases, a wooden bowl and a flask have been replaced by the ones they were copied from. The originals were glad to be asked.
+- The duck in the bath is the real duck.
+
 ## 1 January 2027, where the light comes from
 
 This applies to every dream, including the one you are in.
