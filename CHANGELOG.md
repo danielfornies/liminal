@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, in case of emergency
+
+This applies to every dream. Where a lift has already been promised, in the dream you are in, it will still come.
+
+- Behind the green lamps in the metro there are stairs now. You are not supposed to take the lift in an emergency. Nobody has said what the emergency is.
+- There are four short flights, and a small lamp on each landing. The door closes behind you. It does not lock. You may go back down whenever you like.
+- You come out of a brick hut a long way from where you went in. It is best not to work out how far that was in steps.
+- In some places there is a flight too many. If you think you have passed a landing before, you have.
+
 ## 1 January 2027, put together
 
 This applies to every dream, including the one you are in.
