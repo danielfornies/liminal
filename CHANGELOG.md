@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the lion
+
+This applies to dreams in which you have not met the wave yet, nor a lion.
+
+- There is a hall with a lion in it. Some people walk the whole night and never come to it. We used to leave it at that.
+- In some of those dreams, the lion is at the bottom of the sea. You will be put down in front of it. It has kept some of its floor.
+- It is black, and so is the water. You will see it by what shines on it. The lamps have been left on.
+- It is looking at you. The way home is behind it. You may go round.
+- There is still only one lion. If it is down there, it is not upstairs.
+
 ## 1 January 2027, over and over
 
 This applies to the gallery, in all your dreams, wherever you have not been yet.
