@@ -12,6 +12,9 @@ const around: ChunkCoordinates[] = Array.from({ length: 900 }, (_, index) => ({
     z: Math.floor(index / 30) - 15,
 }));
 
+/** As many rooms again, past the streets every walk sets off down, where hotels may stand. */
+const further = around.map(({ x, z }): ChunkCoordinates => ({ x, z: z - 45 }));
+
 describe('hotel stars', () => {
     it('gives every finish of the hotel to one number of stars', () => {
         const dealt = hotelStars.flatMap((stars) => [...hotelStarConfig.finishes[stars]]).sort((a, b) => a - b);
@@ -33,11 +36,11 @@ describe('hotel stars', () => {
     it('has hotels of every kind, the ordinary ones the commonest', () => {
         const counts = new Map(hotelStars.map((stars) => [stars, 0]));
         for (const seed of [1, 2, 3, 4, 5, 6])
-            for (const chunk of around) {
+            for (const chunk of further) {
                 const stars = wingStars(seed, chunk);
                 counts.set(stars, (counts.get(stars) ?? 0) + 1);
             }
-        for (const stars of hotelStars) expect(counts.get(stars)).toBeGreaterThan(40);
+        for (const stars of hotelStars) expect(counts.get(stars)).toBeGreaterThan(50);
     });
 
     it('is dragged down by the sewers and pulled up by the baths', () => {
