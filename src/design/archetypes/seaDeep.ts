@@ -21,8 +21,9 @@ import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { standsBack } from '../washedUp';
 import type { Archetype } from './archetype';
+import { layLion } from './lionHall';
 import { freeSpot } from './openLand';
-import { anywhere, askew } from './recipes';
+import { anywhere, askew, forwardOf, turnsToward } from './recipes';
 import { addSeaRock, depthAt, headingDown, layRockFalls, smallThingsWithin } from './seaGround';
 import { growSeaLife, hangStoppedShoal } from './seaLife';
 import { layLampsDown, layLampsOut } from './seaTales';
@@ -308,6 +309,53 @@ const seaBell: Archetype = {
     },
 };
 
+/** The floor under the lion on the bed: how many squares of it there are out from the middle, how wide each is, and the odds that one is gone. */
+const lionFloor = { out: 5, square: 1.2, gone: 0.07 } as const;
+
+/**
+ * The lion of black marble (`lionHall.ts`) where its hall has been under the sea for longer than anyone knows: the black and white
+ * squares lifting at the edges, its block sunk until it looks anyone in the eye, the lamps on it still lit, and no walls. It looks down the slope, at whoever the great wave has
+ * left before it, and the way home is past it. No rule deals it: only someone who never came to its hall meets it here.
+ */
+const seaLion: Archetype = {
+    zone: 'sea',
+    label: 'The lion under the sea',
+    weight: 0,
+    relief: 0.6,
+    holdsOddities: false,
+    offshore: { deep: [140, 262] },
+    build: (context) => {
+        const { random, size, mesh } = context;
+        const middle: Vec2 = [size / 2, size / 2];
+        const { out, square, gone } = lionFloor;
+        const level = rectAround(middle, (out + 0.5) * square);
+        context.flatten(level);
+        context.placement.reserve(level);
+        const down = headingDown(context);
+        const turns = turnsToward([Math.sin(down), Math.cos(down)]);
+        const ahead = forwardOf(turns);
+        for (let x = -out; x <= out; x++)
+            for (let z = -out; z <= out; z++) {
+                const edge = Math.max(Math.abs(x), Math.abs(z)) / out;
+                const isGone = random.chance(edge > 0.9 ? gone * 5 : gone);
+                // Those under whoever lies before it are whole.
+                const [before, aside] = [x * ahead[0] + z * ahead[1], x * ahead[1] - z * ahead[0]];
+                if (isGone && (before < 2 || Math.abs(aside) > 1)) continue;
+
+                const tilt = edge ** 3 * 0.07;
+                mesh.orientedBox(
+                    (x + z) % 2 ? 'marbleNoir' : 'marbleWhite',
+                    [middle[0] + x * square, -0.03, middle[1] + z * square],
+                    [square - 0.015, 0.1, square - 0.015],
+                    [random.range(-tilt, tilt), 0, random.range(-tilt, tilt)],
+                );
+            }
+        // The water takes much of what shines on it.
+        layLion(context, { middle, turns, brighter: 3.5, glinting: 2.2, sunk: 1.45 });
+        layDeepBed(context);
+    },
+};
+
 /** A door standing on the bed with the light on behind it, and a mat laid before it. It comes out on the bed off another shore. */
 const seaDoor: Archetype = {
     zone: 'sea',
@@ -397,6 +445,7 @@ export const seaDeepArchetypes = {
     seaLiner,
     seaJaws,
     seaBell,
+    seaLion,
     seaDoor,
     seaBrine,
 };

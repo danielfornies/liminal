@@ -1465,6 +1465,8 @@ its own. `construction/tests/hotelHorrors.test.ts` builds every horror in each r
   - The lamps fade with the player's distance, so from the door of the greatest hall the floor runs off into the dark, and the lion
     comes out of it as one walks up to it.
   - Its weight is 0, since a world holds it once and lays it itself (`../AGENTS.md` § Rooms a world holds once).
+  - The same lion on the same block (`layLion`) may lie on the bed of the sea instead (`seaLion` in `seaDeep.ts`), on what is left of its
+    floor, with no walls.
 - **Crown of light**: a hundred lamps over green marble under a painted sky, thirteen metres high. As bright as day.
 - **Crystal falls**: three falls of cut glass in a pale hall. Small rainbows wander over everything.
 - **Room of lace**: one lamp in a globe of pierced gilt, which covers a bare room in stars.
