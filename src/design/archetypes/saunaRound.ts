@@ -78,6 +78,7 @@ const greatStove = (context: ChunkContext, centre: Vec2): void => {
     );
     context.addCircleCollider(centre, 1.36);
     context.addEmitter('stove', [x, 0.7, z]);
+    context.addSteam(rectAround(centre, 0.75), 1.35, 0.5);
     // One light for all four fires: lights are what this room would cost most in.
     context.addLight([x, 1.9, z], { color: 0xff6a2a, candela: 20, behavior: fireLight });
 };

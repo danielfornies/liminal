@@ -1,9 +1,10 @@
-import { poolMistConfig, type SteamingPool, wispsOver } from '../PoolMist';
+import { poolMistConfig, type SteamSource, wispsOver } from '../PoolMist';
 
-const pool = (x0: number, z0: number, x1: number, z1: number, mist = 1): SteamingPool => ({
+const pool = (x0: number, z0: number, x1: number, z1: number, mist = 1): SteamSource => ({
+    kind: 'pool',
     rect: { x0, z0, x1, z1 },
-    water: 2.5,
-    mist,
+    top: 2.5,
+    steam: mist,
 });
 
 describe('pool mist', () => {
@@ -34,6 +35,16 @@ describe('pool mist', () => {
         }
     });
 
+    test('steam off hot stones all goes up, from anywhere on them, and a small stove makes some', () => {
+        const wisps = wispsOver([{ ...pool(3, 3, 3.5, 3.5, 0.8), kind: 'stones' }]);
+        expect(wisps.length).toBeGreaterThan(3);
+        for (const { from, kind } of wisps) {
+            expect(kind).toBe('plume');
+            expect(from[0]).toBeGreaterThanOrEqual(3);
+            expect(from[0]).toBeLessThanOrEqual(3.5);
+        }
+    });
+
     test('a pool steams the same way every time it comes near', () => {
         expect(wispsOver([pool(10, 20, 16, 24)])).toEqual(wispsOver([pool(10, 20, 16, 24)]));
     });
@@ -48,6 +59,6 @@ describe('pool mist', () => {
         const wisps = wispsOver(pools);
         expect(wisps).toHaveLength(poolMistConfig.capacity);
         expect(wisps[0].from[0]).toBeLessThan(12);
-        expect(wisps.filter(({ from }) => from[0] < 12)).toHaveLength(poolMistConfig.perPool);
+        expect(wisps.filter(({ from }) => from[0] < 12)).toHaveLength(poolMistConfig.perSource);
     });
 });

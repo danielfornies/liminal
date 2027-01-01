@@ -61,6 +61,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
 | `greatHall.ts` | How each room of the hall of the lion is told its place in it |
 | `darkHalls.ts` | The halls kept in the dark, and the air in them |
+| `steamRooms.ts` | The hot, wet rooms of the baths and the saunas, and the steam that stands in them |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, each zone's kind of door, and which way it opens |
@@ -1558,6 +1559,10 @@ wolf's tunnel at the end of the swamp (`world/AGENTS.md` § The wolf in the tunn
 - **In some dreams the lion lies under the sea instead** (`seaLion`), for someone the great wave takes who never came to its hall:
   `once` then holds that chunk of the bed, and no hall is laid any more (§ The sea, `washedUp.ts`).
 - **The curated world pins its own.** Previews have none, but for `?archetype=`.
+
+**A room full of steam** (`steamRooms.ts`) has a thicker, warmer haze than the halls beside it, which the lamps light, with
+banks drifting through it, drops falling from its roof and no dust. A new steam room is an entry in `steamRooms`. What is hot
+in it steams of itself: see **Mist** in `rendering/weather/AGENTS.md`.
 
 **A hall kept in the dark** (`darkHalls.ts`) has an air of its own, in which hardly anything shows but what a lamp falls on.
 It meets the rooms beside it by doors alone, or their light would fill it, and nothing is hung on its walls. No small lights

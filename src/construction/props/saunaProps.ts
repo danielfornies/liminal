@@ -1,4 +1,5 @@
 import { polarOffset } from '../../shared/geometry';
+import { rectAround } from '../../shared/rect';
 import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { fireLight } from '../../types/lights';
@@ -77,6 +78,7 @@ export const addSaunaStove = (context: ChunkContext, placement: PropPlacement): 
         mesh.cylinder('metalDark', [0.27, 0.39], 0.012, [0.25, 0.3], { segments: 6 });
         mesh.tube('rubber', [0.27, 0.32, 0.39], [0.27, 0.32, 0.45], 0.015, 6, true);
         addStoneBasket(context);
+        context.addSteam(rectAround([0, 0], 0.26), 0.92, 0.9);
         const flue = random.range(0.055, 0.09);
         mesh.cylinder(body, [0, -0.3], flue, [0.68, context.ceilingHeight], { segments: 12 });
         mesh.cylinder(body, [0, -0.3], flue + 0.015, [1.6, 1.66], { segments: 12 });

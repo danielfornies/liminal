@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, steam
+
+This applies to every dream, including the one you are in.
+
+- Somebody has poured water on the stones. It was not us, and there was nobody on the benches.
+- The saunas and the hammam have steam in them now. It comes off whatever is hot. Please do not use this to find out what is hot.
+- You can still see across the hammam. You will be a little less sure about the far side.
+- The dust has left. It said it could not breathe.
+- The salt sauna is dry, as it always was. So is the smoke sauna. That is smoke.
+
 ## 1 January 2027, where the light comes from
 
 This applies to every dream, including the one you are in.

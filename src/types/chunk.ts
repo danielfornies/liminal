@@ -233,6 +233,9 @@ export type SeaSill = {
     ontoSea: boolean;
 };
 
+/** Hot stones that water is thrown on: what they fill, how high they lie, and how hard they steam, from 0 to 1. */
+export type HotStones = { rect: Rect; top: number; steam: number };
+
 /** What a built chunk tells the simulation, in world coordinates. */
 export type ChunkContents = {
     /** What the eye sees past on each side of the chunk. */
@@ -289,6 +292,8 @@ export type ChunkContents = {
     jolts: Jolt[];
     /** What crows wheel over, high up: something dead, or something that kills (`rendering/weather/CrowFlight.ts`). */
     crowSigns: Vec3[];
+    /** What is hot and wet enough to steam in the chunk: stones on a stove, a marble slab. */
+    steaming: HotStones[];
     /** Small shelters to walk into in open country, where the weather stays outside. */
     refuges: Refuge[];
     /** The stone beasts that may wake and leave their places. */

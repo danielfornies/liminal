@@ -40,6 +40,7 @@ import type {
     ChunkContents,
     ChunkInfo,
     ExitPortal,
+    HotStones,
     Lair,
     LockPlace,
     Refuge,
@@ -429,6 +430,7 @@ export class ChunkContext {
     /** What may sound, in chunk coordinates; statues one by one, until `contents` groups them. */
     private readonly emitters: (SoundEmitter | LoneStatue)[] = [];
     private readonly crowSigns: Vec3[] = [];
+    private readonly steaming: HotStones[] = [];
     private readonly refuges: Refuge[] = [];
     /** The beasts that may wake, in chunk coordinates, and what draws each about its feet. */
     readonly beasts: { standing: StandingBeast; drawn: LiftedBeast }[] = [];
@@ -843,6 +845,12 @@ export class ChunkContext {
     private piecesOf(collider: Collider): { piece: Collider; lift: number }[] {
         const { swell } = this.info;
         return swell && !this.steady.has(collider) ? liftedPieces(collider, swell) : [{ piece: collider, lift: 0 }];
+    }
+
+    /** Has steam rise off the hot stones over `rect` at the height `top`, in the current frame, as hard as `steam` says. */
+    addSteam(rect: Rect, top: number, steam: number): void {
+        const [x, z] = rectCenter(rect);
+        this.steaming.push({ rect: this.mesh.toChunkRect(rect), top: this.mesh.toChunk([x, top, z])[1], steam });
     }
 
     /** Has crows wheel high over `point`, in the current frame: over the dead, or over what kills. */
@@ -2022,6 +2030,11 @@ export class ChunkContext {
                 ),
             })),
             jolts: this.jolts.map((jolt) => ({ ...jolt, position: liftPoint(jolt.position, origin, elevation) })),
+            steaming: this.steaming.map((stones) => ({
+                ...stones,
+                rect: offsetRect(stones.rect, origin),
+                top: stones.top + elevation + this.liftOf(stones, rectCenter(stones.rect)),
+            })),
             crowSigns: this.crowSigns.map(([x, y, z]) => [x + ox, y + elevation, z + oz]),
             refuges: this.refuges.map(({ rect, heights, ...refuge }) => ({
                 ...refuge,

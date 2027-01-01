@@ -104,6 +104,8 @@ and the waves in the grass would race past anyone who had walked far from home.
   out of it, rising faster as they climb and fraying apart. It fades in from the water, not cut off by it, and
   shows thicker looked at across the pool than from above. The pools' own lamps light it from beneath
   (`PoolMist`, `poolMistMaterial.ts`).
+  - The same wisps climb off **hot stones**: a sauna's stove, the slab of a hammam, the floor of a steam room. A prop that
+    is hot says so with `context.addSteam`. There are never more than `poolMistConfig.capacity` near the player.
 - **Wet surfaces**: tiled walls and floors in the steam bead with condensation that glints and, on walls,
   runs (`condensation` on a material).
 - **Rain on the ground and on things** (`materials/nodes/wetness.ts`). Every surface the cover map

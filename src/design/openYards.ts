@@ -4,6 +4,7 @@ import type { ArchetypeId } from './archetypes';
 import { inTheDark, isDarkHall } from './darkHalls';
 import { inSummer, isEstateRoom } from './hillEstate';
 import { isWhole, openShare, precincts } from './precincts';
+import { inSteam, steamIn } from './steamRooms';
 
 /**
  * The yards of the works that lie open: bare ash with a sky over it, and all round it the chimneys on the roofs
@@ -30,11 +31,13 @@ const opened = new WeakMap<ZoneDefinition, ZoneDefinition>();
 
 /**
  * `zone` as it is over a room of `archetype`: the works' yards under a clearer sky where they lie open, an estate in
- * its summer (`hillEstate.ts`), and a hall kept in the dark (`darkHalls.ts`). The same zone always gives the same object.
+ * its summer (`hillEstate.ts`), a hall kept in the dark (`darkHalls.ts`), and a room full of steam (`steamRooms.ts`). The same zone always gives the same object.
  */
 export const zoneUnderSky = (zone: ZoneDefinition, archetype: ArchetypeId): ZoneDefinition => {
     if (isEstateRoom(archetype)) return inSummer(zone);
     if (isDarkHall(archetype)) return inTheDark(zone);
+    const steam = steamIn(archetype);
+    if (steam) return inSteam(zone, steam);
     if (!isOpenYard(archetype)) return zone;
 
     const known = opened.get(zone);
