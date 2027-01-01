@@ -196,13 +196,13 @@ const handheldWorkers = {
     tenure: { answers: 8, idleSeconds: 5 },
 } as const satisfies QualityPreset['workers'];
 
-/** For a phone that cannot hold even the lowest level: a quarter of the texels along each side, and as little else as goes. */
+/** For a phone that cannot hold even the lowest level: half the texels along each side, and as little else as goes. */
 const plain: QualityPreset = {
     ...qualityPresets.low,
     pixelRatioMax: handheldPixelRatios[defaultResolution],
     maxPixels: 640 * 1000,
     shadowMapSize: 512,
-    textureDetail: 0.25,
+    textureDetail: 0.5,
     particles: 0.25,
     standInRadius: 4,
     workers: handheldWorkers,

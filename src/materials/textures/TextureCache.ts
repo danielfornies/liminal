@@ -1,5 +1,6 @@
 import { textureVersion } from 'virtual:texture-version';
 import { committed, settled } from '../../shared/indexedDb';
+import type { TextureImage } from './packedImage';
 import type { TextureSet } from './TexelCanvas';
 
 const databaseName = 'wake-up-textures';
@@ -36,9 +37,9 @@ export class TextureCache {
         }
     }
 
-    async get(key: string): Promise<TextureSet | undefined> {
+    async get(key: string): Promise<TextureSet<TextureImage> | undefined> {
         try {
-            return await settled<TextureSet | undefined>(
+            return await settled<TextureSet<TextureImage> | undefined>(
                 this.database.transaction(storeName).objectStore(storeName).get(key),
             );
         } catch {
@@ -50,7 +51,7 @@ export class TextureCache {
      * Keeps a set under `key`. It is copied before this returns, so its pixels may be handed to another thread
      * at once. A set the browser has no room for is not kept.
      */
-    put(key: string, set: TextureSet): void {
+    put(key: string, set: TextureSet<TextureImage>): void {
         try {
             this.database.transaction(storeName, 'readwrite').objectStore(storeName).put(set, key);
         } catch {

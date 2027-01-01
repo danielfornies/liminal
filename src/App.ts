@@ -92,6 +92,7 @@ import { createLockSigns } from './materials/lockSignsMaterial';
 import { MaterialLibrary, textureKeeping } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
 import { createStandInMaterial } from './materials/standInMaterial';
+import { blockFamilyOf } from './materials/textures/gpuTextures';
 import { Drowsiness } from './player/Drowsiness';
 import { lookRadiansPerPixel, PlayerController } from './player/PlayerController';
 import { type MovementIntent, PlayerInput } from './player/PlayerInput';
@@ -331,6 +332,8 @@ export type AppOptions = {
     oddity?: OddityId;
     /** Leaves the light field unbaked, for comparing with flat ambient light. */
     flatLight?: boolean;
+    /** Keeps every texture as it was painted rather than packed, for comparison. */
+    plainTextures?: boolean;
     /** Plays this uneasy moment soon after entering and every half minute after, to try it. */
     unease?: UneaseKind;
     /** Has every sleep in the dream come to this, and come soon, to try it. */
@@ -746,6 +749,7 @@ export class App {
             preset.workers,
             // Only a room about to be stepped into is shown before its textures are there.
             () => this.strokes.note(0),
+            options.plainTextures ? undefined : blockFamilyOf(this.renderer),
         );
         this.streamer = new ChunkStreamer(
             this.scene,

@@ -11,6 +11,14 @@ This applies to every dream, including the one you are in.
 - Your steps in the metro come back to you sooner than they do in the cathedral. They are your steps. We checked.
 - Out in the fields, nothing answers. This is normal.
 
+## 1 January 2027, folded
+
+This applies to every dream, including the one you are in.
+
+- The walls and the floors take up a third of the room they used to. They have been folded. You will not find the creases.
+- On an iPhone, drawn lightly, they are also twice as sharp. They had been kept small so that they would fit.
+- The first time you come to a place, it may take a moment longer to unfold. After that it remembers.
+
 ## 1 January 2027, the painters go home
 
 This applies to every dream, including the one you are in. It is for phones, mostly.

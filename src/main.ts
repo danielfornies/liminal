@@ -39,7 +39,7 @@ import { homeMoments, lastPlayedWorld } from './world/worldSave';
  * there; `height` stands it on a floor that many metres above or below it, such as a bridge or the bottom
  * of a shaft. `?zone=desert` or
  * `?archetype=grandPool` previews one zone or room everywhere, without touching the save. `?light=flat`
- * leaves out the light the fixtures spread, for comparison. `?preset=greyHours` names the kind of dream a
+ * leaves out the light the fixtures spread and `?textures=plain` packs no texture, for comparison. `?preset=greyHours` names the kind of dream a
  * world is, and `?dream=spa,hotel,grandPool,desert` a custom dream of those places in that order; a seed
  * without either drifts. `?world=curated` opens the curated world, made by hand. A URL naming any of these
  * opens its world at once; without one, the card offers the world played last or a new one.
@@ -156,6 +156,7 @@ export const openGame = (installOffer?: Event): void => {
             },
             oddity: oddityIds.find((id) => id === oddityParameter),
             flatLight: parameters.get('light') === 'flat',
+            plainTextures: parameters.get('textures') === 'plain',
             statue,
             home: homeMoments.find((moment) => moment === parameters.get('home')),
             sleep: sleepTrials.find((trial) => trial === parameters.get('sleep')),
