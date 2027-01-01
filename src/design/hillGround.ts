@@ -2,8 +2,8 @@ import { lerp, smoothstep } from '../shared/math';
 import { distanceToRect } from '../shared/rect';
 import type { Rect, Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, Swell } from '../types/world';
-import { homeHillAt, homeHillConfig } from './homeHill';
-import { homeStreetsAt } from './journey';
+import { chunkKey } from '../world/chunkKeys';
+import { homeHillAt, homeHillConfig, isOnHomeHill } from './homeHill';
 import { type VillaBuilding, villaBuildingAt } from './villaBuildings';
 import { worldConfig } from './worldConfig';
 
@@ -22,15 +22,16 @@ const plotOf = ({ x, z }: ChunkCoordinates): Rect => ({
     z1: (z + 1) * size,
 });
 
-const isOnHill = (seed: number, chunk: ChunkCoordinates): boolean => homeStreetsAt(seed, chunk) === 'leaving';
-
 /** The building that stands on a plot of the hill, if one does. */
 const buildingOn = (seed: number, chunk: ChunkCoordinates): VillaBuilding | undefined =>
-    isOnHill(seed, chunk) ? villaBuildingAt(seed, chunk) : undefined;
+    isOnHomeHill(seed, chunk) ? villaBuildingAt(seed, chunk) : undefined;
 
 /** How high the building of a plot stands over the level it is planned on: as high as the hill in the middle of the first of its plots. */
-const standsAt = (seed: number, { first }: VillaBuilding): number =>
-    homeHillAt(seed, [(first.x + 0.5) * size, (first.z + 0.5) * size]);
+const standsAt = (seed: number, { first }: VillaBuilding): number => {
+    const height = homeHillAt(seed, [(first.x + 0.5) * size, (first.z + 0.5) * size]);
+    // At the very foot it stands on the flat, or there would be a step at a door that leads out of the estate.
+    return height < homeHillConfig.slight ? 0 : height;
+};
 
 /** How high the floor of a room among the streets of home stands over the level it is planned on, where it is that of a building. */
 export const buildingFloorOn = (seed: number, chunk: ChunkCoordinates): number => {
@@ -38,8 +39,15 @@ export const buildingFloorOn = (seed: number, chunk: ChunkCoordinates): number =
     return building ? standsAt(seed, building) : 0;
 };
 
-/** How high the ground stands at a world point, which goes to the floor of a building beside it over the `forecourt` before its walls. */
-const groundAt = (seed: number, point: Vec2): number => {
+/** Rooms that lie level on the hill, and how high: those the dream ends in, past the gate of the patio. */
+export type LevelRooms = { rooms: readonly ChunkCoordinates[]; height: number };
+
+/** How high the hill stands at the middle of the edge between two chunks. */
+export const hillBetween = (seed: number, a: ChunkCoordinates, b: ChunkCoordinates): number =>
+    homeHillAt(seed, [((a.x + b.x + 1) * size) / 2, ((a.z + b.z + 1) * size) / 2]);
+
+/** How high the ground stands at a world point, which goes to the floor of a building or `home` beside it over the `forecourt` before its walls. */
+const groundAt = (seed: number, point: Vec2, home?: LevelRooms): number => {
     const { forecourt } = homeHillConfig;
     const [x, z] = point.map((metres) => Math.floor(metres / size));
     let height = homeHillAt(seed, point);
@@ -47,10 +55,12 @@ const groundAt = (seed: number, point: Vec2): number => {
         for (let dz = -1; dz <= 1; dz++) {
             const plot = { x: x + dx, z: z + dz };
             const building = buildingOn(seed, plot);
-            if (!building) continue;
+            const isHome = home?.rooms.some((room) => room.x === plot.x && room.z === plot.z);
+            const floor = isHome ? home?.height : building && standsAt(seed, building);
+            if (floor === undefined) continue;
 
             const off = distanceToRect(point, plotOf(plot));
-            if (off < forecourt) height = lerp(standsAt(seed, building), height, off / forecourt);
+            if (off < forecourt) height = lerp(floor, height, off / forecourt);
         }
     return height;
 };
@@ -64,9 +74,9 @@ const laid = new Map<string, Swell | undefined>();
 export const homeHillSwell = (
     seed: number,
     { x, z }: ChunkCoordinates,
-    { edition, isTerraced }: { edition: number; isTerraced: boolean },
+    { edition, isTerraced, home }: { edition: number; isTerraced: boolean; home?: LevelRooms },
 ): Swell | undefined => {
-    const key = `${seed}/${edition}/${x},${z}/${isTerraced}`;
+    const key = `${seed}/${edition}/${x},${z}/${isTerraced}/${home?.rooms.map(chunkKey).join(' ')}`;
     if (laid.has(key)) return laid.get(key);
 
     const { cells, terrace } = homeHillConfig;
@@ -74,7 +84,7 @@ export const homeHillSwell = (
     const middle = homeHillAt(seed, [(x + 0.5) * size, (z + 0.5) * size]);
     const heights = Array.from({ length: (cells + 1) ** 2 }, (_, index) => {
         const at: Vec2 = [(index % (cells + 1)) * cell, Math.floor(index / (cells + 1)) * cell];
-        const height = groundAt(seed, [x * size + at[0], z * size + at[1]]);
+        const height = groundAt(seed, [x * size + at[0], z * size + at[1]], home);
         if (!isTerraced) return height;
 
         const [inX, inZ] = at.map((metres) => Math.min(metres, size - metres));

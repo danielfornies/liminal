@@ -3,7 +3,8 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
-import { estateHeart, hillEstateConfig, homeHeart } from './hillEstate';
+import { estateHeart, hillEstateConfig } from './hillEstate';
+import { homeHeart } from './homeHill';
 import { railTunnelAt } from './homeRailway';
 import {
     besideHomeStreets,

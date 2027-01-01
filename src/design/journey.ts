@@ -204,8 +204,8 @@ type JourneyShape = {
      * round the bedroom `radius` wide, so that the first side street can be reached whichever way the walk heads off.
      */
     homeStreets?: { leaving: number; returning: number; radius: number };
-    /** Whether those streets lie on a hill on the way out, the front door near the top of it (`homeHill.ts`). */
-    homeHill?: true;
+    /** Whether those streets lie on a hill, the front door near the top of it (`homeHill.ts`): on the way `out` alone, or on the way back as well. */
+    homeHill?: 'out' | 'bothWays';
     /**
      * Whether no street of the estate ends but at a place it leads to (`streetNetwork.ts`), and the streets of home begin at the
      * front door, past a patio and a gate.
@@ -1760,7 +1760,58 @@ export const journeyEditions = {
         villaBuildings: true,
         longRailway: true,
         homeStreets: { leaving: 12, returning: 9, radius: 10 },
-        homeHill: true,
+        homeHill: 'out',
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
+    /** As the fifty-second, the same hill under La Florida on the way back: the streets climb to the front door the dream ends at. */
+    53: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 10 },
+        homeHill: 'bothWays',
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
@@ -1969,10 +2020,10 @@ export const joinsStreets = (edition: JourneyEdition): boolean => {
     return joinedStreets === true;
 };
 
-/** Whether the streets of home lie on a hill in worlds planned by `edition` (`homeHill.ts`). */
-export const laysHomeHill = (edition: JourneyEdition): boolean => {
+/** Which of the streets of home lie on a hill in worlds planned by `edition` (`homeHill.ts`), or undefined where neither do. */
+export const homeHillOf = (edition: JourneyEdition): JourneyShape['homeHill'] => {
     const { homeHill }: JourneyShape = journeyEditions[edition];
-    return homeHill === true;
+    return homeHill;
 };
 
 /** Whether there are buildings to walk into among the houses of the estate in worlds planned by `edition` (`villaBuildings.ts`). */
@@ -2015,7 +2066,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 52;
+export const latestJourney: JourneyEdition = 53;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

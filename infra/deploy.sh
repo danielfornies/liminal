@@ -19,6 +19,7 @@ if [[ $# -ne 1 ]]; then
 fi
 dist="$(cd "$1" && pwd)"
 cp "$root/staticwebapp.config.json" "$dist/"
+node "$root/infra/room.ts" "$dist"
 
 token="${SWA_CLI_DEPLOYMENT_TOKEN:-}"
 if [[ -z "$token" ]]; then

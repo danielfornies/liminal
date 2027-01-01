@@ -39,7 +39,6 @@ import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig 
 import { lampBefore } from './design/followingDark';
 import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
 import { isEstateRoom } from './design/hillEstate';
-import { isHomeRoom } from './design/homeHill';
 import { type HourName, homeSecond, hourNames } from './design/hours';
 import {
     type BeastCry,
@@ -2953,9 +2952,9 @@ export class App {
         const inwards: Vec2 = [room.x - beyond.x, room.z - beyond.z];
         const middle = (axis: 'x' | 'z') => ((room[axis] + beyond[axis] + 1) / 2) * chunkSize;
         const [alongX, alongZ] = inwards[0] === 0 ? [along, 0] : [0, along];
-        const floor = isHomeRoom(room) ? this.layout.homeFloor : 0;
+        const floor = this.layout.elevation(room) + this.layout.standsOnHill(room);
         return {
-            sill: [middle('x') + alongX, this.layout.elevation(room) + floor, middle('z') + alongZ],
+            sill: [middle('x') + alongX, floor, middle('z') + alongZ],
             inwards,
         };
     }
