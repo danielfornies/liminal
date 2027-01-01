@@ -22,6 +22,14 @@ This applies to dreams of the Drift begun from now on. In older ones there are o
 - There are some doors with a little stair drawn over them, in light. It is an accurate drawing.
 - Each of them has another door at the back, onto a different street. We would not want you to think you had been anywhere.
 
+## 1 January 2027, the rooms are ready sooner
+
+This applies to every dream, including the one you are in. It matters most on a phone.
+
+- The room behind the next door is ready about a fifth sooner. The builders had been writing every stone down on a slip of paper and throwing the paper away. They have been asked to remember.
+- The largest caves, the wolves' tunnel and the face at the night fair took longest of all. They take a good deal less now. The face is sorry to have kept you.
+- Nothing has been moved. We went through two thousand rooms with the old drawings, and every stone was where it had been.
+
 ## 1 January 2027, the wave
 
 This applies to every dream it has not come in over yet, including the one you are in.

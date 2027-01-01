@@ -28,20 +28,33 @@ const mireConfig = {
 /** The middle of a flat, and the height of its water. */
 type Flat = { x: number; z: number; level: number };
 
-const flats = new Map<string, Flat>();
+/** The flats met so far, by the land they lie on and then by their cell. */
+const flats = new Map<string, Map<number, Flat>>();
+
+/** The most flats kept of one land, and a row's step in the number of a cell: more than any walk reaches across. */
+const keptFlats = { most: 20_000, row: 2 ** 24 } as const;
+
+const flatsOn = (land: string): Map<number, Flat> => {
+    let known = flats.get(land);
+    if (!known) {
+        known = new Map();
+        flats.set(land, known);
+    }
+    return known;
+};
 
 /** The flat of a cell of the grid the flats are strewn on. */
-const flatOf = (seed: number, column: number, row: number): Flat => {
-    const key = `${landKey(seed)},${column},${row}`;
-    const known = flats.get(key);
-    if (known) return known;
+const flatOf = (known: Map<number, Flat>, seed: number, column: number, row: number): Flat => {
+    const key = row * keptFlats.row + column;
+    const met = known.get(key);
+    if (met) return met;
 
     const { across } = mireConfig.flat;
     const x = (column + 0.2 + hashUnit(seed, 'mire', column, row, 'x') * 0.6) * across;
     const z = (row + 0.2 + hashUnit(seed, 'mire', column, row, 'z') * 0.6) * across;
     const flat = { x, z, level: landHeight(seed, [x, z]) };
-    if (flats.size > 20_000) flats.clear();
-    flats.set(key, flat);
+    if (known.size > keptFlats.most) known.clear();
+    known.set(key, flat);
     return flat;
 };
 
@@ -76,39 +89,49 @@ const streamsOf = (seed: number) => {
     return own;
 };
 
-/** The flats nearest a world point, once it has strayed: the nearest first, and how much further off each is than it. */
-const flatsAt = (seed: number, [x, z]: Vec2): { flat: Flat; further: number }[] => {
+/** The flats near a world point, once it has strayed: the nearest, how much further off the next is, and how high the highest slope down onto it stands. */
+const flatsAt = (seed: number, [x, z]: Vec2): { nearest: Flat; next: number; base: number } => {
     const { across, strays, straysOver } = mireConfig.flat;
     const own = streamsOf(seed);
-    const at = [
-        x + strays * valueNoise(x / straysOver, z / straysOver, own.x),
-        z + strays * valueNoise(x / straysOver, z / straysOver, own.z),
-    ];
-    const [column, row] = [Math.floor(at[0] / across), Math.floor(at[1] / across)];
-    const near: { flat: Flat; further: number }[] = [];
-    let nearest = Number.POSITIVE_INFINITY;
+    const atX = x + strays * valueNoise(x / straysOver, z / straysOver, own.x);
+    const atZ = z + strays * valueNoise(x / straysOver, z / straysOver, own.z);
+    const column = Math.floor(atX / across);
+    const row = Math.floor(atZ / across);
+    const known = flatsOn(landKey(seed));
+    let nearest = flatOf(known, seed, column - 2, row - 2);
+    let least = Number.POSITIVE_INFINITY;
+    let second = Number.POSITIVE_INFINITY;
     for (let i = column - 2; i <= column + 2; i++)
         for (let j = row - 2; j <= row + 2; j++) {
-            const flat = flatOf(seed, i, j);
-            const further = Math.hypot(flat.x - at[0], flat.z - at[1]);
-            nearest = Math.min(nearest, further);
-            near.push({ flat, further });
+            const flat = flatOf(known, seed, i, j);
+            const further = Math.hypot(flat.x - atX, flat.z - atZ);
+            if (further < least) {
+                second = least;
+                least = further;
+                nearest = flat;
+            } else if (further < second) second = further;
         }
-    return near
-        .map(({ flat, further }) => ({ flat, further: further - nearest }))
-        .sort((a, b) => a.further - b.further);
+    let base = nearest.level;
+    for (let i = column - 2; i <= column + 2; i++)
+        for (let j = row - 2; j <= row + 2; j++) {
+            const flat = flatOf(known, seed, i, j);
+            if (flat.level <= base) continue;
+
+            const further = Math.hypot(flat.x - atX, flat.z - atZ) - least;
+            base = Math.max(base, flat.level - mireConfig.bank.slope * further);
+        }
+    return { nearest, next: second - least, base };
 };
 
 /** The mud and the water of the swamps at a world point. */
 const mireAt = (seed: number, point: Vec2): Mire => {
     const { bank, water, mud } = mireConfig;
     const own = streamsOf(seed);
-    const [nearest, ...others] = flatsAt(seed, point);
-    const { level } = nearest.flat;
     // Every flat runs level to its edge, and the higher comes down onto the lower, so no water ever stands over a drop.
-    const base = others.reduce((top, { flat, further }) => Math.max(top, flat.level - bank.slope * further), level);
+    const { nearest, next, base } = flatsAt(seed, point);
+    const { level } = nearest;
     // Half of how much further off the next flat is comes to how far in from the edge the point lies.
-    const inside = (others[0]?.further ?? 0) / 2;
+    const inside = next / 2;
     const held = smoothstep(bank.lipWidth * 0.5, bank.lipWidth * 1.6, inside) * (1 - smoothstep(0, 0.6, base - level));
     const [x, z] = point;
     const pooled =

@@ -1,3 +1,4 @@
+import { joined as endToEnd } from '../../shared/arrays';
 import { dot, lerp3 } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { SculptedMesh } from './surfaceNets';
@@ -13,14 +14,21 @@ const cornersOf = ({ positions, normals }: SculptedMesh): Corner[] =>
         normal: [normals[index * 3], normals[index * 3 + 1], normals[index * 3 + 2]],
     }));
 
-const meshOf = (corners: readonly Corner[]): SculptedMesh => ({
-    positions: new Float32Array(corners.flatMap(({ at }) => at)),
-    normals: new Float32Array(corners.flatMap(({ normal }) => normal)),
-});
+const meshOf = (corners: readonly Corner[]): SculptedMesh => {
+    const mesh = { positions: new Float32Array(corners.length * 3), normals: new Float32Array(corners.length * 3) };
+    corners.forEach(({ at, normal }, index) => {
+        mesh.positions.set(at, index * 3);
+        mesh.normals.set(normal, index * 3);
+    });
+    return mesh;
+};
 
 /** The part of a flat polygon on the side `cut` keeps. */
-const polygonWithin = (polygon: readonly Corner[], { along, from }: Cut): Corner[] =>
-    polygon.flatMap((corner, index) => {
+const polygonWithin = (polygon: readonly Corner[], { along, from }: Cut): readonly Corner[] => {
+    // Most of what is cut lies wholly to one side.
+    if (polygon.every(({ at }) => dot(at, along) - from >= 0)) return polygon;
+
+    return polygon.flatMap((corner, index) => {
         const next = polygon[(index + 1) % polygon.length];
         const [here, there] = [dot(corner.at, along) - from, dot(next.at, along) - from];
         const kept = here >= 0 ? [corner] : [];
@@ -29,13 +37,14 @@ const polygonWithin = (polygon: readonly Corner[], { along, from }: Cut): Corner
         const share = here / (here - there);
         return [...kept, { at: lerp3(corner.at, next.at, share), normal: lerp3(corner.normal, next.normal, share) }];
     });
+};
 
 /** What is left of `mesh` once cut clean along each of `cuts`. Its cut sides stay open. */
 export const cutTo = (mesh: SculptedMesh, cuts: readonly Cut[]): SculptedMesh => {
     const corners = cornersOf(mesh);
     const kept: Corner[] = [];
     for (let index = 0; index < corners.length; index += 3) {
-        const polygon = cuts.reduce<Corner[]>(polygonWithin, corners.slice(index, index + 3));
+        const polygon = cuts.reduce<readonly Corner[]>(polygonWithin, corners.slice(index, index + 3));
         for (let corner = 2; corner < polygon.length; corner++)
             kept.push(polygon[0], polygon[corner - 1], polygon[corner]);
     }
@@ -43,7 +52,10 @@ export const cutTo = (mesh: SculptedMesh, cuts: readonly Cut[]): SculptedMesh =>
 };
 
 /** All of `meshes` as one. */
-export const joined = (meshes: readonly SculptedMesh[]): SculptedMesh => meshOf(meshes.flatMap(cornersOf));
+export const joined = (meshes: readonly SculptedMesh[]): SculptedMesh => ({
+    positions: endToEnd(meshes.map(({ positions }) => positions)),
+    normals: endToEnd(meshes.map(({ normals }) => normals)),
+});
 
 /** `mesh` laid `thickness` metres over itself, as a cloth or a strap lies on what it is cut to. */
 export const laidOver = ({ positions, normals }: SculptedMesh, thickness: number): SculptedMesh => ({

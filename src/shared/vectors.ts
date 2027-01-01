@@ -10,6 +10,9 @@ export const times = (a: Vec3, factor: number): Vec3 => [a[0] * factor, a[1] * f
 
 export const dot = (a: Readonly<Vec3>, b: Readonly<Vec3>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/** The length of a vector: `Math.hypot` without its care for overflow, several times faster. */
+export const length3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
+
 /** Straight-line distance between two points in space. */
 export const distance3 = (a: Readonly<Vec3>, b: Readonly<Vec3>): number =>
     Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

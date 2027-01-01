@@ -126,6 +126,10 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   after, even in a room already visited. With `fine`, the smallest are drawn only where
   `mesh.showsFineParts` (from `geometryDetail` 1 up), so the low preset skips them. Inside, call
   `context.random`, never a `random` taken from the context before.
+- **Build no arrays in what runs for every triangle or every sample of a field.** A room has a hundred thousand of the one
+  and asks a field millions of times, and throwing the arrays away took a sixth of its building. Name each number
+  instead, as `splitAt` in `elements/crags.ts` does. Where that changes the order of a sum, rooms come out different in the
+  last digit, so compare them with those drawn before.
 - **Finish small parts cheaply.** The batcher never gives a ball or turned piece under 5 cm in radius, or a bar under
   2 cm, more sides than it asks for, and draws a wire with four (`sidesOf` in `MeshBatcher.ts`). They weigh in
   `layoutTriangles` as if refined. A sphere or torus still costs fifty triangles or more.
