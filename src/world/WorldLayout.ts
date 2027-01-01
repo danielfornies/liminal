@@ -94,6 +94,7 @@ import {
     streetAxisAt,
     streetTwin,
 } from '../design/hillEstate';
+import { railTunnelAt, railwayEdge, tunnelMouthHalf } from '../design/homeRailway';
 import { streetHome } from '../design/homeWindows';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
 import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
@@ -140,7 +141,7 @@ import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { type LandForm, seaLevelOf } from '../design/landForm';
 import { isOneHall } from '../design/longAisles';
 import { metOdds } from '../design/meetings';
-import { keepsToLine, metroLineConfig, metroWay } from '../design/metroLines';
+import { keepsToLine, metroLineConfig, metroRoomOdds, metroWay } from '../design/metroLines';
 import { moodHold } from '../design/moodHold';
 import {
     bayMood,
@@ -1795,11 +1796,17 @@ export class WorldLayout {
         return this.shapeEdge('wide', random, hillEstateConfig.roadWidth, worldConfig.chunkSize / 2);
     }
 
+    /** The way into the tunnel the railway of the streets of home goes on into: as wide as its mouth, in line with the track. */
+    private tunnelMouth(): EdgeShape {
+        const middle = worldConfig.chunkSize / 2;
+        return { kind: 'wide', start: middle - tunnelMouthHalf, end: middle + tunnelMouthHalf };
+    }
+
     /**
      * What the estate on the hill has to say of an edge (`estateEdge` in `design/hillEstate.ts`), in the worlds that shut its
      * gardens. A dead end, the exit and the player's home are never shut in by one, and a door in a garden wall is one to a building.
      */
-    private estateEdge(key: string): 'shut' | 'road' | 'door' | undefined {
+    private estateEdge(key: string): 'shut' | 'road' | 'door' | 'rails' | undefined {
         if (!shutsGardens(this.journeyEdition) || this.plan || this.overrides.archetype) return undefined;
 
         const chunks = chunksOfEdge(key);
@@ -4719,6 +4726,10 @@ export class WorldLayout {
     ) {
         const strangeness = chunkStrangeness(this.seed, coordinates);
         const odds = plausibleOdds(archetypeWeights(zone), strangeness);
+        // The track of the railway runs on through every room of its tunnel, whatever lies higher beside one.
+        const onRailway = railTunnelAt(this.seed, coordinates)?.isBehind === false;
+        if (onRailway) return metroRoomOdds(this.seed, coordinates, odds) ?? odds;
+
         const plausible = zone === 'cathedral' ? churchRooms(this.seed, coordinates, odds) : odds;
         // The last room of a dead end is the rarest of the whole zone, whatever its wing keeps to.
         const isOffStreet = deadEnd || (this.isInDeadEnd(coordinates) && keepsItsGround(this.seed, coordinates, zone));
@@ -4805,6 +4816,7 @@ export class WorldLayout {
         const lock = this.lockRoomAt(coordinates);
         if (lock) return this.elevation(neighborOf(lock.room, lock.opens));
         if (isLand(zone)) return proceduralElevation(this.seed, coordinates, zone);
+        if (railTunnelAt(this.seed, coordinates)) return proceduralElevation(this.seed, coordinates, zone);
         // The first room of the dream is walked into on the level.
         if (this.isLanding(coordinates)) return 0;
         const level =
@@ -5789,6 +5801,7 @@ export class WorldLayout {
 
         const estate = this.estateEdge(key);
         if (estate === 'shut') return { kind: 'wall' };
+        if (estate === 'rails') return this.tunnelMouth();
         const shore = this.shoreEdge(key);
         if (shore)
             return estate && shore.kind !== 'wall' ? this.roadOut(key, new SeededRandom(hash(this.seed, key))) : shore;
@@ -5830,7 +5843,7 @@ export class WorldLayout {
         const way = zoneA === zoneB && isLevel ? wayBetween(this.seed, zoneA, [a, b]) : undefined;
         const asPlanned: EdgeOdds = way?.odds ?? odds;
         const rules =
-            (crossing.raised || inDeadEnd) && this.mayOpen(a, b)
+            (crossing.raised || inDeadEnd || railwayEdge(this.seed, [a, b])) && this.mayOpen(a, b)
                 ? { ...odds, wall: 0 }
                 : onTheWay
                   ? { ...asPlanned, wall: (asPlanned.wall ?? 0) * journeyConfig.forwardWalls }

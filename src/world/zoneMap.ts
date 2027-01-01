@@ -1,6 +1,7 @@
 import type { ArchetypeId } from '../design/archetypes';
 import { cliffZone } from '../design/cliffs';
 import { hillEstateConfig, keepsItsGround } from '../design/hillEstate';
+import { railTunnelAt } from '../design/homeRailway';
 import {
     bandRoomBeside,
     besideHomeStreets,
@@ -240,6 +241,9 @@ const rawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     return zone;
 };
 
+/** What the railway of the streets of home is a line of, where it goes on under the ground. */
+const railwayZone: ZoneId = 'metro';
+
 /** What lies between the streets of home, on the way back to them, and a place no street could run on into: open ground. */
 const wayHomeZone: ZoneId = 'meadow';
 
@@ -395,7 +399,8 @@ const countryAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): Z
  * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
  * side's border chunks become a relative of both or service corridors ({@link bandAt}), so you pass through
  * somewhere that belongs between them, and so with open country whose weather never meets ({@link countryAt}). Last of all, a
- * plot of the estate on the hill may be a building in place of a house (`design/villaBuildings.ts`).
+ * plot of the estate on the hill may be a building in place of a house (`design/villaBuildings.ts`), and the railway of the streets
+ * of home goes on under the ground past the end of them, whatever lies there (`design/homeRailway.ts`).
  */
 export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     const key = `${worldKey(seed)},${coordinates.x},${coordinates.z}`;
@@ -406,7 +411,8 @@ export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): Zon
         const ruled = isBuffer(seed, coordinates, settled)
             ? bandAt(seed, coordinates, settled)
             : (countryAt(seed, coordinates, settled) ?? settled);
-        zone = (ruled === hillEstateConfig.zone && villaBuildingAt(seed, coordinates)?.zone) || ruled;
+        const onRailway = railTunnelAt(seed, coordinates) && railwayZone;
+        zone = onRailway || (ruled === hillEstateConfig.zone && villaBuildingAt(seed, coordinates)?.zone) || ruled;
         finalZones.set(key, zone);
     }
     return zone;

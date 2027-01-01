@@ -4,6 +4,7 @@ import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
 import { estateHeart, hillEstateConfig, homeHeart } from './hillEstate';
+import { railTunnelAt } from './homeRailway';
 import {
     besideHomeStreets,
     homeStreetsAt,
@@ -456,6 +457,8 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
+    // It lies level with its track on the street.
+    if (railTunnelAt(seed, coordinates)) return 0;
     const building = villaBuildingAt(seed, coordinates);
     if (building?.zone === zone) {
         const street = Math.round(landHeight(seed, chunkCenter(building.first)) * 100) / 100;

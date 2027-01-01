@@ -8,6 +8,7 @@ import type { ArchetypeId } from './archetypes';
 import { type Arrival, arrivalIn } from './arrivals';
 import { type Bays, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
+import { homeRailway } from './homeRailway';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
 import { deepPlaces } from './seaLock';
 import { transitionConfig } from './transitions';
@@ -33,7 +34,8 @@ export const journeyConfig = {
     /**
      * Past the streets of home, where they all join up: how wide the band stays there, half of it, in chunks, and how far past them
      * it narrows, from where to where; how far past them the
-     * ground floors lie on their level; and the families that may lie at the ends of them, one each to the left, ahead and to the right.
+     * ground floors lie on their level; and the families that may lie at the ends of them, one each to the left, ahead and to the right,
+     * and which of them lies where the railway goes on (`homeRailway.ts`).
      */
     ways: {
         halfWidth: 7.5,
@@ -53,6 +55,7 @@ export const journeyConfig = {
             'art',
             'nightlife',
         ],
+        byRail: 'city',
     },
     /** Half the stretch over which one step of a custom dream gives way to the next: short, so each step holds most of its own. */
     stepBlend: 1.5,
@@ -208,6 +211,8 @@ type JourneyShape = {
     joinedStreets?: true;
     /** Whether garages, bars and cellars stand among the houses between those streets (`villaBuildings.ts`). */
     villaBuildings?: true;
+    /** Whether one railway runs the whole length of the streets of home and on into the metro (`homeRailway.ts`). */
+    longRailway?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -1656,6 +1661,56 @@ export const journeyEditions = {
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
+    /** As the fiftieth, one railway runs the whole length of the streets of home, and on under the ground where they end. */
+    51: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 8 },
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1867,6 +1922,12 @@ export const laysVillaBuildings = (edition: JourneyEdition): boolean => {
     return villaBuildings === true;
 };
 
+/** Whether the streets of home have one long railway that leads on, in worlds planned by `edition` (`homeRailway.ts`). */
+export const laysLongRailway = (edition: JourneyEdition): boolean => {
+    const { longRailway }: JourneyShape = journeyEditions[edition];
+    return longRailway === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1895,7 +1956,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 50;
+export const latestJourney: JourneyEdition = 51;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -2701,9 +2762,28 @@ const stretchPlaceAt = (seed: number, point: { x: number; z: number }) => {
     return { plan, along, index, local: along - from - index * segment, segment };
 };
 
-/** The families that lie at the ends of a world's streets of home: to the left of the way ahead, straight on, and to the right. */
-const waysFromHome = (seed: number): FamilyId[] =>
-    new SeededRandom(hash(seed, 'ways from home')).shuffle([...journeyConfig.ways.families]).slice(0, 3);
+/** Which of the ways on from home a point lies by: to the left of the way ahead (0), straight on, or to the right (2). */
+const wayAt = ({ spine }: JourneyPlan, { x, z }: { x: number; z: number }): 0 | 1 | 2 => {
+    const nearest = nearestSample(spine, x, z);
+    const across = (z - nearest.z) * nearest.tangent[0] - (x - nearest.x) * nearest.tangent[1];
+    const third = journeyConfig.ways.halfWidth / 3;
+    return across < -third ? 0 : across > third ? 2 : 1;
+};
+
+/**
+ * The families that lie at the ends of a world's streets of home: to the left of the way ahead, straight on, and to the right.
+ * Where the railway leaves them lies the city, which it is a line of by then.
+ */
+const waysFromHome = (seed: number): FamilyId[] => {
+    const { families, byRail } = journeyConfig.ways;
+    const dealt = new SeededRandom(hash(seed, 'ways from home')).shuffle([...families]);
+    const first = homeRailway(seed)?.tunnel?.first;
+    if (!first) return dealt.slice(0, 3);
+
+    const ways: FamilyId[] = dealt.filter((family) => family !== byRail).slice(0, 2);
+    ways.splice(wayAt(journeyPlan(seed), { x: first.x + 0.5, z: first.z + 0.5 }), 0, byRail);
+    return ways;
+};
 
 /**
  * The family of places at the end of the streets of home that lies on the side of the band a point does, in worlds whose
@@ -2713,10 +2793,7 @@ export const wayFromHomeAt = (seed: number, { x, z }: { x: number; z: number }):
     const plan = journeyPlan(seed);
     if (!plan.homeStreets || !joinsStreets(plan.edition)) return undefined;
 
-    const nearest = nearestSample(plan.spine, x, z);
-    const across = (z - nearest.z) * nearest.tangent[0] - (x - nearest.x) * nearest.tangent[1];
-    const third = journeyConfig.ways.halfWidth / 3;
-    return waysFromHome(seed)[across < -third ? 0 : across > third ? 2 : 1];
+    return waysFromHome(seed)[wayAt(plan, { x, z })];
 };
 
 /**

@@ -8,6 +8,8 @@ import type { ChunkCoordinates } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
 import type { RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
+import { estateAxis } from './hillEstate';
+import { homeRailway, homeRailwayConfig, railTunnelAt } from './homeRailway';
 import { strangenessAt } from './strangeness';
 import { type EdgeOdds, worldConfig } from './worldConfig';
 
@@ -70,13 +72,51 @@ export type MetroPlace = {
     past: number;
     /** The row of the floor it lies in. */
     row: number;
+    /** Whether its tunnel does not swing, as on from the mouth it comes in by. */
+    isStraight?: true;
 };
 
-const floorOf = (seed: number, { x, z }: ChunkCoordinates) =>
-    voronoiCell(x + 0.5, z + 0.5, elevationConfig.profiles.metro.wing, hash(seed, 'wings', 'metro'));
+/** The floor of the metro a chunk lies on, known by a cell. The line that runs on from the railway of the streets of home is a floor of its own. */
+const floorOf = (seed: number, { x, z }: ChunkCoordinates): { cell: ChunkCoordinates; point: ChunkCoordinates } => {
+    const first = railTunnelAt(seed, { x, z }) && homeRailway(seed)?.tunnel?.first;
+    if (first) return { cell: { x: first.x + railFloor, z: first.z + railFloor }, point: first };
+
+    return voronoiCell(x + 0.5, z + 0.5, elevationConfig.profiles.metro.wing, hash(seed, 'wings', 'metro'));
+};
+
+/** Far enough off for no other floor to go by the same cell. */
+const railFloor = 100_000;
+
+/** Where a room of the line that runs on from the railway lies on it: straight under the ground, and then a station. */
+const railPlaceAt = (seed: number, chunk: ChunkCoordinates): MetroPlace | undefined => {
+    const room = railTunnelAt(seed, chunk);
+    const tunnel = homeRailway(seed)?.tunnel;
+    if (!room || !tunnel) return undefined;
+
+    const { every, platforms } = metroLineConfig;
+    const axis = estateAxis(seed);
+    const [along, across] = onAxis(axis, chunk.x, chunk.z);
+    const [mouth] = onAxis(axis, tunnel.first.x, tunnel.first.z);
+    const isOnward = tunnel.onward === 'e' || tunnel.onward === 's';
+    const { station } = homeRailwayConfig;
+    const begins = isOnward ? mouth + station : mouth - station - platforms + 1;
+    const past = floorMod(along - begins, every);
+    const isStation = past < platforms;
+    return {
+        axis,
+        part: room.isBehind ? (isStation ? 'concourse' : 'behind') : isStation ? 'platform' : 'tunnel',
+        stretch: hash(tunnel.first.x, tunnel.first.z, Math.floor((along - begins) / every)),
+        past,
+        row: across,
+        ...(room.index < station ? { isStraight: true as const } : {}),
+    };
+};
 
 /** Where on its floor of the metro a chunk lies, wherever it is asked for. */
 export const metroPlaceAt = (seed: number, coordinates: ChunkCoordinates): MetroPlace => {
+    const onRailway = railPlaceAt(seed, coordinates);
+    if (onRailway) return onRailway;
+
     const { cell } = floorOf(seed, coordinates);
     const random = new SeededRandom(hash(seed, 'metro floor', cell.x, cell.z));
     const { rows, every, platforms } = metroLineConfig;
@@ -96,7 +136,9 @@ export const metroPlaceAt = (seed: number, coordinates: ChunkCoordinates): Metro
 };
 
 /** How far aside a tunnel lies `along` metres into its chunk, across its line: not at all at a station. */
-export const metroSwing = (seed: number, { stretch, past }: MetroPlace, along: number): number => {
+export const metroSwing = (seed: number, { stretch, past, isStraight }: MetroPlace, along: number): number => {
+    if (isStraight) return 0;
+
     const { every, platforms, swings } = metroLineConfig;
     const share = clamp((past - platforms + along / worldConfig.chunkSize) / (every - platforms), 0, 1);
     const most = (hashUnit(seed, 'metro swing', stretch) * 2 - 1) * swings;
