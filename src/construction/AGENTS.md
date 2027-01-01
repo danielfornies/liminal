@@ -85,6 +85,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
 - `setLock` marks a chamber between the sea and the dry, and its two doors (`props/lockProps.ts`).
+- **What only throws a shadow is drawn by `mesh.shading(draw)`**: plain triangles that go into the chunk's one caster and are never
+  seen, for what would cost too much to throw its own.
 - **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
   further off (`world/nearby.ts`), and out of the sun's shadows. Stand something behind them that carries their look on,
   unless each is less than a pixel across from there, as a door's screws are.
@@ -132,6 +134,9 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   after, even in a room already visited. With `fine`, the smallest are drawn only where
   `mesh.showsFineParts` (from `geometryDetail` 1 up), so the low preset skips them. Inside, call
   `context.random`, never a `random` taken from the context before.
+- **Build a crowd out of solids, not out of fields.** `smoothUnion`, `subtract`, `intersect`, `placed` and `displace` know which
+  of their parts can be met near a point (`Focus` in `sculpt/sdf.ts`), and the mesher narrows them to those, a block of its grid
+  at a time. Bodies run together take half the time for it. A solid with a `field` of its own is asked whole at every point.
 - **Build no arrays in what runs for every triangle or every sample of a field.** A room has a hundred thousand of the one
   and asks a field millions of times, and throwing the arrays away took a sixth of its building. Name each number
   instead, as `splitAt` in `elements/crags.ts` does. Where that changes the order of a sum, rooms come out different in the
@@ -299,6 +304,9 @@ still builds on a level floor at 0, and the slope is laid over the whole room at
 - Lamps, spots, seats, rails and whatever sounds are lifted whole, by the slope beneath them.
 - **A tunnel that dips takes its shell down with it**, and only its water stands level, at `ChunkInfo.waterline`.
 - **`context.steadily` keeps what it builds where it says**: the shell of a room over the clouds, the land far below, a slide through several rooms.
+- **`context.raised` stands what it builds higher as it is**, with its doors and lamps: the front of a building among the villas, which
+  the street draws, and which is level whatever the street does (`standsOver` in `shell.ts`).
+- A room in the open is seen from afar on its slope as well (`standInOf`).
 - An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
 
 ## Only what the eye can see

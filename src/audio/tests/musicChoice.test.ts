@@ -83,7 +83,7 @@ describe('music choice', () => {
         const serene = { ...situation, mood: 'serene' as const };
         const own = suitability(passage('equilibrium-1-1'), serene);
         const kindred = suitability(passage('solar1'), serene);
-        const clashing = suitability(passage('first-drone'), serene);
+        const clashing = suitability(passage('atbassphere4'), serene);
         expect(own).toBeGreaterThan(kindred);
         expect(kindred).toBeGreaterThan(clashing + musicConfig.choiceSpread);
     });

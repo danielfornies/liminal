@@ -88,8 +88,9 @@ export const addBladeTuft = (
     position: Vec2,
     height: number,
     isStraw: boolean,
+    raised = 0,
 ): void => {
-    const ground = context.groundHeight(position) - rootDepth;
+    const ground = context.groundHeight(position) + raised - rootDepth;
     const strips: Vec2 = isStraw ? [bladeTones.green, bladeTones.all - 1] : [0, bladeTones.green - 1];
     for (let blade = random.integer(...bladed.count); blade > 0; blade--) {
         const angle = random.range(0, Math.PI * 2);

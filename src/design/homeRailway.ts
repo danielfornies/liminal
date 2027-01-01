@@ -2,6 +2,7 @@ import { floorMod } from '../shared/math';
 import type { Axis } from '../types/geometry';
 import { type ChunkCoordinates, oppositeSide, type Side } from '../types/world';
 import { chunkKey, neighborOf } from '../world/chunkKeys';
+import { hasHomeHill, homeHillConfig, outOnHill } from './homeHill';
 import {
     hasHomeStreets,
     homeStreetsAt,
@@ -92,6 +93,12 @@ const runOn = (
 
 type Line = readonly { along: number; chunk: ChunkCoordinates }[];
 
+/** The stretches of a line with no gap in them, for where the band of the walk draws in and out again beside it. */
+const stretchesOf = (line: Line): Line[] => {
+    const starts = line.flatMap(({ along }, index) => (along === line[index - 1]?.along + 1 ? [] : [index]));
+    return starts.map((start, index) => line.slice(start, starts[index + 1]));
+};
+
 /**
  * How many places along a line a side street could cross it at: where the street on either side of it goes on from there to the next
  * of them, so that both join up with the rest (`streetNetwork.ts`).
@@ -176,16 +183,22 @@ export const homeRailway = (seed: number): HomeRailway | undefined => {
         if (deadEnd !== undefined || homeStreetsAt(seed, chunk) !== 'leaving') continue;
 
         const { along, across } = onHomeGrid(chunk);
-        // Beside neither the avenue nor the home.
-        if (floorMod(across, every) !== streetPlan.railway || Math.abs(across - home) < homeRailwayConfig.fromHome)
-            continue;
+        // Beside neither the avenue nor the home, or, where that stands on a hill, on the flat at the foot of it, past the avenue.
+        const isRow = hasHomeHill(seed)
+            ? outOnHill(across) === homeHillConfig.foot.railway
+            : floorMod(across, every) === streetPlan.railway && Math.abs(across - home) >= homeRailwayConfig.fromHome;
+        if (!isRow) continue;
 
         lines.set(across, [...(lines.get(across) ?? []), { along, chunk }]);
     }
     // Where no side street is sure to cross one, there is still a line to be looked at over the fence.
     const [best] = [...lines]
-        .map(([row, rooms]) => {
+        .flatMap(([row, rooms]) => {
             const line = rooms.sort((a, b) => a.along - b.along);
+            // Older worlds have a gap in theirs here and there, and keep it.
+            return (hasHomeHill(seed) ? stretchesOf(line) : [line]).map((stretch) => ({ row, line: stretch }));
+        })
+        .map(({ row, line }) => {
             const crossings = crossingsOn(seed, plan, line);
             const tunnel = tunnelFrom(seed, plan, line);
             return { row, tunnel, crossings, worth: (tunnel ? 100 : 0) + crossings * 10 + line.length };

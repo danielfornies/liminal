@@ -15,7 +15,26 @@ export type Field = (x: number, y: number, z: number) => number;
 /** The smallest and largest corner of an axis-aligned box. */
 export type Bounds = [Vec3, Vec3];
 
-export type Solid = { field: Field; bounds: Bounds };
+export type Solid = {
+    field: Field;
+    bounds: Bounds;
+    /** For a solid made of others, how to have its field faster for a while, near one point alone. */
+    focus?: Focus;
+};
+
+/**
+ * A crowd run together is a hundred shapes, and only a few of them lie near any one hand. Before the mesher asks for a great
+ * many points close together it narrows the solid to what can be met there, and it widens it again once it is done.
+ */
+export type Focus = {
+    /**
+     * Until the next, `field` is only good `within` metres of a point, and there what it always was. Returns the field at the
+     * point. `turn` is a number of its own for each narrowing.
+     */
+    narrow: (x: number, y: number, z: number, within: number, turn: number) => number;
+    /** The field is good everywhere again. */
+    widen: () => void;
+};
 
 const length2 = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
@@ -178,17 +197,30 @@ export const smoothMin = (a: number, b: number, k: number): number => {
     return Math.min(a, b) - h * h * k * 0.25;
 };
 
+/** The most a field changes over a metre: one, for a true distance, and a little more, since blended and squashed ones are only bounds. */
+const steepest = 1.2;
+
+/** How much further off than another thing may be, at a point, and still be met `within` metres of it. */
+const slackOf = (within: number, blend: number): number => 2 * steepest * within + 1.25 * blend;
+
+const narrowed = ({ field, focus }: Solid, x: number, y: number, z: number, within: number, turn: number): number =>
+    focus ? focus.narrow(x, y, z, within, turn) : field(x, y, z);
+
 /** Solids melted into one, their joins filleted about `k` wide; `k` 0 for a plain union. */
 export const smoothUnion = (k: number, ...solids: readonly Solid[]): Solid => {
     const parts = solids.map(({ field }) => field);
     const boxes = solids.map(({ bounds }) => bounds);
     const count = parts.length;
     const flat = Float64Array.from(boxes.flatMap(([min, max]) => [...min, ...max]));
+    /** The parts that are met, the first `met` of these, in the order they are melted together. */
+    const inPlay = Int32Array.from(parts, (_, i) => i);
+    let met = count;
     const field: Field =
         k > 0
             ? (x, y, z) => {
-                  let distance = parts[0](x, y, z);
-                  for (let i = 1; i < count; i++) {
+                  let distance = parts[inPlay[0]](x, y, z);
+                  for (let n = 1; n < met; n++) {
+                      const i = inPlay[n];
                       // A part whose box lies further off than the blend reaches cannot change the result.
                       const reach = distance + k;
                       if (reach > 0) {
@@ -203,28 +235,131 @@ export const smoothUnion = (k: number, ...solids: readonly Solid[]): Solid => {
                   return distance;
               }
             : (x, y, z) => {
-                  let distance = parts[0](x, y, z);
-                  for (let i = 1; i < count; i++) distance = Math.min(distance, parts[i](x, y, z));
+                  let distance = parts[inPlay[0]](x, y, z);
+                  for (let n = 1; n < met; n++) distance = Math.min(distance, parts[inPlay[n]](x, y, z));
                   return distance;
               };
-    return { field, bounds: merge(boxes) };
+    return {
+        field,
+        bounds: merge(boxes),
+        focus: unionFocus(k, solids, flat, inPlay, (parts) => {
+            met = parts;
+        }),
+    };
+};
+
+/** Keeps in play only the parts of a union that can be met. `meets` hears how many that leaves. */
+const unionFocus = (
+    k: number,
+    solids: readonly Solid[],
+    flat: Float64Array,
+    inPlay: Int32Array,
+    meets: (count: number) => void,
+): Focus => {
+    const count = solids.length;
+    const away = new Float64Array(count);
+    let lastTurn = 0;
+    const widen = () => {
+        for (let i = 0; i < count; i++) inPlay[i] = i;
+        meets(count);
+    };
+    return {
+        narrow: (x, y, z, within, turn) => {
+            const slack = slackOf(within, k);
+            let distance = Number.POSITIVE_INFINITY;
+            for (let i = 0; i < count; i++) {
+                const b = i * 6;
+                const outside = length3(
+                    Math.max(flat[b] - x, 0, x - flat[b + 3]),
+                    Math.max(flat[b + 1] - y, 0, y - flat[b + 4]),
+                    Math.max(flat[b + 2] - z, 0, z - flat[b + 5]),
+                );
+                if (outside > distance + slack) {
+                    away[i] = outside;
+                    continue;
+                }
+                away[i] = narrowed(solids[i], x, y, z, within, turn);
+                distance = k > 0 && i ? smoothMin(distance, away[i], k) : Math.min(distance, away[i]);
+            }
+            let met = 0;
+            for (let i = 0; i < count; i++) if (away[i] <= distance + slack) inPlay[met++] = i;
+            meets(met);
+            // One solid standing in two places is narrowed to neither.
+            if (turn === lastTurn) widen();
+            lastTurn = turn;
+            return distance;
+        },
+        widen: () => {
+            widen();
+            for (const { focus } of solids) focus?.widen();
+        },
+    };
+};
+
+/** Two solids as one that `meet` puts together, the second left out near where it is not met by `slack`. */
+const pairFocus = (
+    first: Solid,
+    second: Solid,
+    join: (a: number, b: number) => number,
+    isMet: (a: number, b: number, within: number) => boolean,
+    meets: (isMet: boolean) => void,
+): Focus => {
+    let lastTurn = 0;
+    return {
+        narrow: (x, y, z, within, turn) => {
+            const a = narrowed(first, x, y, z, within, turn);
+            const b = narrowed(second, x, y, z, within, turn);
+            meets(turn === lastTurn || isMet(a, b, within));
+            lastTurn = turn;
+            return join(a, b);
+        },
+        widen: () => {
+            meets(true);
+            first.focus?.widen();
+            second.focus?.widen();
+        },
+    };
 };
 
 /** `base` with `cut` carved out of it, the edge of the cut rounded about `k` wide. */
-export const subtract = (base: Solid, cut: Solid, k = 0): Solid => ({
-    field: (x, y, z) => {
-        const a = base.field(x, y, z);
-        const b = -cut.field(x, y, z);
-        return k > 0 ? -smoothMin(-a, -b, k) : Math.max(a, b);
-    },
-    bounds: base.bounds,
-});
+export const subtract = (base: Solid, cut: Solid, k = 0): Solid => {
+    let isMet = true;
+    const join = (a: number, c: number): number => (k > 0 ? -smoothMin(-a, c, k) : Math.max(a, -c));
+    return {
+        field: (x, y, z) => {
+            const a = base.field(x, y, z);
+            return isMet ? join(a, cut.field(x, y, z)) : a;
+        },
+        bounds: base.bounds,
+        focus: pairFocus(
+            base,
+            cut,
+            join,
+            (a, c, within) => a + c <= slackOf(within, k),
+            (met) => {
+                isMet = met;
+            },
+        ),
+    };
+};
 
 /** What two solids share. */
-export const intersect = (a: Solid, b: Solid): Solid => ({
-    field: (x, y, z) => Math.max(a.field(x, y, z), b.field(x, y, z)),
-    bounds: a.bounds,
-});
+export const intersect = (a: Solid, b: Solid): Solid => {
+    let isMet = true;
+    return {
+        field: (x, y, z) => (isMet ? Math.max(a.field(x, y, z), b.field(x, y, z)) : a.field(x, y, z)),
+        bounds: a.bounds,
+        focus: pairFocus(
+            a,
+            b,
+            Math.max,
+            (first, second, within) => first - second <= slackOf(within, 0),
+            (met) => {
+                isMet = met;
+            },
+        ),
+    };
+};
 
 /** The part of a solid in front of the plane z = `front`, cut off flat behind it: as much of a thing as stands out of a wall. */
 export const clipped = (solid: Solid, front: number): Solid => ({
@@ -245,6 +380,10 @@ export const shell = (solid: Solid, thickness: number): Solid => ({
 export const displace = (solid: Solid, offset: Field, reach: number): Solid => ({
     field: (x, y, z) => solid.field(x, y, z) - offset(x, y, z),
     bounds: grow(solid.bounds, reach),
+    focus: solid.focus && {
+        narrow: (x, y, z, within, turn) => narrowed(solid, x, y, z, within, turn) - offset(x, y, z),
+        widen: solid.focus.widen,
+    },
 });
 
 /**
@@ -290,6 +429,18 @@ export const placed = (solid: Solid, { at, turn = [0, 0, 0], scale = 1 }: SolidP
                 e[2] * x + e[6] * y + e[10] * z + e[14],
             ) / stretch,
         bounds: merge(corners.map((corner): Bounds => [corner, corner])),
+        focus: solid.focus && {
+            narrow: (x, y, z, within, turn) =>
+                narrowed(
+                    solid,
+                    e[0] * x + e[4] * y + e[8] * z + e[12],
+                    e[1] * x + e[5] * y + e[9] * z + e[13],
+                    e[2] * x + e[6] * y + e[10] * z + e[14],
+                    within * stretch,
+                    turn,
+                ) / stretch,
+            widen: solid.focus.widen,
+        },
     };
 };
 

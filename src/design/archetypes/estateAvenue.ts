@@ -1,4 +1,6 @@
+import { Vector3 } from 'three';
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addSpray } from '../../construction/elements/nature';
 import { addPlatform } from '../../construction/elements/platforms';
 import type { GardenGate } from '../../construction/props/estateProps';
 import {
@@ -13,6 +15,7 @@ import { addAvenuePlane, addHedgeBlock } from '../../construction/props/estateTr
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp2, polar } from '../../shared/geometry';
 import { middleOfSpan } from '../../shared/math';
+import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { estateAxis, streetSections } from '../hillEstate';
@@ -85,6 +88,27 @@ const plantPlane = (context: ChunkContext, position: Vec2): void => {
     addAvenuePlane(context, { position, turns: 0, elevation: kerb }, context.random.range(7.4, 8.8));
 };
 
+/** The leaves the planes let go of in the heat, blown into the gutters and under the benches, and nobody to sweep them. */
+const strewLeaves = (context: ChunkContext, frame: AxisFrame): void => {
+    const { worldSeed, coordinates } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'plane leaves'));
+    const up = new Vector3(0, 1, 0);
+    for (let drift = 0; drift < 22; drift++) {
+        const road = roads[drift % 2];
+        const [across, height] = random.chance(0.6)
+            ? [random.chance(0.5) ? road[0] + random.range(0.1, 0.3) : road[1] - random.range(0.1, 0.3), 0.024]
+            : [random.range(promenade[0] + 0.3, promenade[1] - 0.3), kerb + 0.008];
+        const [x, z] = frame.point(random.range(0.3, context.size - 0.3), across);
+        const facing = new Vector3(random.range(-0.05, 0.05), 1, random.range(-0.05, 0.05)).normalize();
+        addSpray(context, 'leafAutumn', new Vector3(x, height, z), {
+            facing,
+            lit: up,
+            half: random.range(0.14, 0.26),
+            turn: random.range(0, Math.PI * 2),
+        });
+    }
+};
+
 /** A gate from `start`, narrow enough that it folds back along its wall without reaching past the end of it. */
 const foldedGate = (start: number): GardenGate => ({ span: [start, start + 1.2], isOpen: true, isFolded: true });
 
@@ -152,6 +176,7 @@ const planeAvenue: Archetype = {
         );
         const side = random.pick([0, 1] as const);
         layManhole(context, frame.point(random.range(2, size - 2), middleOfSpan(roads[side])), 0.02);
+        strewLeaves(context, frame);
         context.addSight(frame.point(size / 2, size / 2), 4, 'tender');
     },
 };

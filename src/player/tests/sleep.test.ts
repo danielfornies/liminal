@@ -12,7 +12,7 @@ import {
 } from '../sleep';
 
 const bed = { pillow: [3, 0.78, 4.25] as [number, number, number], facing: 0 };
-const spawn = { position: [4, 3] as [number, number], yaw: -0.2 };
+const spawn = { position: [4, 3] as [number, number], yaw: -0.2, height: 0 };
 const somewhere: EyePose = { position: [4.6, worldConfig.eyeHeight, 1], yaw: Math.PI, pitch: 0 };
 
 /** Plays the scene through at 60 frames a second, and returns the sounds it asked for, with their times. */

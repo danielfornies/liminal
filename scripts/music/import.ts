@@ -49,7 +49,7 @@ const longestPerRecording = 12 * 60;
  * Recordings that stay out of the game though they are in the folder, by id. They still count when the others
  * are measured against one another, so leaving one out never moves where the others are cut.
  */
-const leftOut: ReadonlySet<string> = new Set(['artemis-i', 'artemis-ii', 'the-stolen-child']);
+const leftOut: ReadonlySet<string> = new Set(['artemis-i', 'artemis-ii', 'first-drone', 'the-stolen-child']);
 
 /**
  * Recordings cut by hand into parts of one intensity each, by id. Each part joins the library as a recording of

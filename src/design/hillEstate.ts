@@ -6,6 +6,7 @@ import type { ZoneDefinition } from '../types/zones';
 import { chunkKey, neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId, RoomOdds } from './archetypes';
+import { hasHomeHill, homeHillConfig, outOnHill } from './homeHill';
 import { homeRailway, railTunnelAt, railwayEdge } from './homeRailway';
 import {
     alongAt,
@@ -54,7 +55,10 @@ export const hillEstateConfig = {
     },
     /** How wide the way out is where a street comes to the border of the estate, in metres. */
     roadWidth: 4.6,
-    /** One street in so many is the avenue, with a promenade under planes down the middle of it. */
+    /**
+     * One street in so many is the avenue, with a promenade under planes down the middle of it. Where the streets of home lie on
+     * their hill (`homeHill.ts`) there is one at the foot of it on either side instead, the railway beside one of them.
+     */
     avenueEvery: streetPlan.avenueEvery,
     /**
      * Where a railway runs instead of a row of houses, in worlds that have one: a row in so many, the first of them so far from the
@@ -115,13 +119,13 @@ export const hillEstateConfig = {
     /** The light over it by day: a clear sky, a high sun and very little haze. It keeps the hours, so evening comes, and night. */
     summer: {
         hours: true,
-        fog: { color: '#c4d3e2', densityPerMeter: 0.0085 },
-        sky: { zenithColor: '#3b78c8', stars: 0, clouds: 0.4 },
-        hemisphere: { skyColor: '#cddfff', groundColor: '#8f8062', intensity: 1.15 },
-        sun: { intensity: 4.6, color: '#fff0d6' },
-        exposure: 0.84,
+        fog: { color: '#c6d8eb', densityPerMeter: 0.0062 },
+        sky: { zenithColor: '#4f93f5', stars: 0, clouds: 0.66 },
+        hemisphere: { skyColor: '#c2d8ff', groundColor: '#a08c68', intensity: 1.15 },
+        sun: { intensity: 6, color: '#fff1da' },
+        exposure: 1.42,
         darkness: 0,
-        grade: { tint: [1.02, 1, 0.97], shade: [0.95, 0.96, 1], saturation: 1.02, contrast: 1.06, vignette: 0.3 },
+        grade: { tint: [1.09, 1.07, 1.06], shade: [0.86, 0.9, 0.98], saturation: 1.16, contrast: 1.1, vignette: 0.15 },
     },
 } as const satisfies {
     zone: ZoneId;
@@ -271,6 +275,12 @@ const isRailwayRow = (seed: number, chunk: ChunkCoordinates, row: number): boole
     return laysRailways(journeyEditionOf(seed)) && floorMod(row, every) === first;
 };
 
+/** Whether the street along the `row` `chunk` lies in is an avenue: one in so many, or, on the hill of home, the one at its foot on either side. */
+const isAvenueRow = (seed: number, chunk: ChunkCoordinates, row: number): boolean => {
+    if (hasHomeHill(seed) && homeStreetsAt(seed, chunk)) return outOnHill(row) === homeHillConfig.foot.avenue;
+    return floorMod(row, layoutOf(seed).blocks.across * hillEstateConfig.avenueEvery) === 0;
+};
+
 /** Whether a chunk lies where the walk first comes back to the streets of home, from whatever it comes out of. */
 const isWayHome = (seed: number, chunk: ChunkCoordinates): boolean => {
     const returnsFrom = journeyPlan(seed).homeStreets?.returnsFrom;
@@ -380,7 +390,7 @@ const joinedPlaceAt = (seed: number, chunk: ChunkCoordinates, arms: readonly Sid
     if (!arms.length) return landAt(seed, chunk, at);
 
     const { along: lengthwise } = bearingsOf(seed);
-    const isAvenue = floorMod(at.across, layoutOf(seed).blocks.across * hillEstateConfig.avenueEvery) === 0;
+    const isAvenue = isAvenueRow(seed, chunk, at.across);
     if (!isStraight(arms)) return isAvenue ? 'avenueCrossing' : 'crossing';
     if ((lengthwise as readonly Side[]).includes(arms[0])) return isAvenue ? 'avenue' : 'street';
     return isRailwayRow(seed, chunk, at.across) ? 'levelCrossing' : 'side';
@@ -395,7 +405,7 @@ export const estatePlaceAt = (seed: number, chunk: ChunkCoordinates): EstatePlac
     const { along: a, across: c } = onStreetGrid(seed, chunk);
     const isOnStreet = c % across === 0;
     const isOnSide = a % along === 0;
-    if (isOnStreet && c % (across * hillEstateConfig.avenueEvery) === 0) return isOnSide ? 'avenueCrossing' : 'avenue';
+    if (isOnStreet && isAvenueRow(seed, chunk, c)) return isOnSide ? 'avenueCrossing' : 'avenue';
     if (isOnStreet) return isOnSide ? 'crossing' : 'street';
     if (isRailwayRow(seed, chunk, c)) return isOnSide ? 'levelCrossing' : 'railway';
     if (isOnSide) return 'side';

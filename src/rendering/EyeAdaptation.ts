@@ -47,6 +47,8 @@ import { viewDistanceOf } from './LensBlur';
 const eyeConfig = {
     /** The brightness of the view, after the place's exposure, above which the eye begins to stop down. */
     comfort: 0.5,
+    /** How many times as bright a view is comfortable in the summer of La Florida, whose white walls are meant to dazzle (`u_summer`). */
+    summer: 1.65,
     /** The share of the glare above comfort that the eye takes back: 0 none, 1 all of it. */
     give: 0.85,
     /** The furthest the eye stops down, as a factor on the light. */
@@ -115,15 +117,17 @@ export class EyeAdaptation {
      * The factor the view is scaled by: below 1 where the eye has closed against glare, above 1 where it
      * has opened in the dark.
      * @param exposure The place's exposure, which the eye's comfort is reckoned after.
+     * @param summer How far it is used to the sun (`u_summer`).
      */
-    stop(exposure: Node<'float'>): Node<'float'> {
+    stop(exposure: Node<'float'>, summer: Node<'float'>): Node<'float'> {
         const seen = exp(textureLoad(this.adaptedTexel, ivec2(0, 0)).r).mul(exposure);
-        const closed = max(pow(float(eyeConfig.comfort).div(seen), eyeConfig.give), eyeConfig.deepest);
+        const comfort = mix(1, eyeConfig.summer, summer).mul(eyeConfig.comfort);
+        const closed = max(pow(comfort.div(seen), eyeConfig.give), eyeConfig.deepest);
         const opened = min(
             pow(float(eyeConfig.dusk).div(min(seen, eyeConfig.dusk)), eyeConfig.adjust),
             eyeConfig.widest,
         );
-        return select(seen.greaterThan(eyeConfig.comfort), closed, opened);
+        return select(seen.greaterThan(comfort), closed, opened);
     }
 
     /** One over the metres to what the eye is focused on, near 0 for the sky. */

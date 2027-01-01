@@ -6,9 +6,10 @@ import { chunkKey, neighborOf } from '../world/chunkKeys';
 import type { ArchetypeId, RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
 import { estateAxis, estateBlocksOf, estatePlaceAt, liesOnEstate, onStreetGrid } from './hillEstate';
+import { hasHomeHill, homeHillAt } from './homeHill';
 import { homeStreetsAt, type JourneyPlan, journeyEditionOf, journeyPlan, laysVillaBuildings } from './journey';
 import { raisedHeightOf } from './standingHeights';
-import { bedroomConfig } from './worldConfig';
+import { bedroomConfig, worldConfig } from './worldConfig';
 
 /** A kind of building: how likely, how many plots it takes along its street, and whether its rooms lie a storey under it, down a stair. */
 type BuildingKind = { weight: number; long: readonly [number, number]; isCellar?: true };
@@ -108,6 +109,22 @@ const layBuilding = (
     };
 };
 
+/** Whether a plot lies on the slope of the hill of home (`homeHill.ts`). */
+const isOnSlope = (seed: number, plot: ChunkCoordinates): boolean => {
+    if (!hasHomeHill(seed) || homeStreetsAt(seed, plot) !== 'leaving') return false;
+
+    const { chunkSize: size } = worldConfig;
+    return homeHillAt(seed, [(plot.x + 0.5) * size, (plot.z + 0.5) * size]) > 0;
+};
+
+/** Whether a plot is the last of the slope, with the avenue at its foot: a building there would tilt the ground the avenue lies on. */
+const isOverAvenue = (seed: number, plot: ChunkCoordinates): boolean =>
+    isOnSlope(seed, plot) &&
+    streetSides(seed).some((side) => {
+        const beyond = neighborOf(plot, side);
+        return liesOnEstate(seed, beyond) && estatePlaceAt(seed, beyond) === 'avenue';
+    });
+
 /** Every plot of every building of a world, by the blocks its streets part the estate into. */
 const buildingsOf = (seed: number, { places }: JourneyPlan): Map<string, VillaBuilding> => {
     const { share, fromHome, kinds } = villaBuildingConfig;
@@ -118,7 +135,7 @@ const buildingsOf = (seed: number, { places }: JourneyPlan): Map<string, VillaBu
         const plot = { x, z };
         const isNearHome = Math.abs(x - house.x) + Math.abs(z - house.z) < fromHome;
         if (deadEnd !== undefined || isNearHome || !liesOnEstate(seed, plot)) continue;
-        if (estatePlaceAt(seed, plot) !== 'plot') continue;
+        if (estatePlaceAt(seed, plot) !== 'plot' || isOverAvenue(seed, plot)) continue;
 
         const at = onStreetGrid(seed, plot);
         const block = `${Math.floor(at.along / estateBlocksOf(seed).along)},${at.across}`;
@@ -141,7 +158,9 @@ const buildingsOf = (seed: number, { places }: JourneyPlan): Map<string, VillaBu
             0,
             inRow.findIndex(({ along }) => floorMod(along, estateBlocksOf(seed).along) >= start),
         );
-        const long = random.integer(kinds[zone].long[0], kinds[zone].long[1]);
+        const most = random.integer(kinds[zone].long[0], kinds[zone].long[1]);
+        // On the slope of a hill it is one plot long, or its floor would be too far over the street at one end, and under it at the other.
+        const long = inRow[from] && isOnSlope(seed, inRow[from].plot) ? 1 : most;
         const taken = inRow.slice(from, from + long).filter(({ along }, index) => along === inRow[from].along + index);
         const building = layBuilding(
             seed,

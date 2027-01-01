@@ -286,6 +286,9 @@ export type Stance = { position: Vec2; yaw: number };
  */
 export type Spawn = Stance & { bed?: Bed };
 
+/** The same in the world, on a floor `height` metres high. */
+export type PlacedSpawn = Spawn & { height: number };
+
 /**
  * How a seat holds whoever takes it: sitting up, as on a chair or a bench, lying back, as on a lounger
  * with the eyes low and looking along the body, or lying down in a bed, the head on its pillow.
