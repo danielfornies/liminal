@@ -24,11 +24,14 @@ jobs:
           pnpm install --frozen-lockfile && pnpm exec vite build --outDir /tmp/new
           git checkout -q "$(cat base.txt)" && pnpm install --frozen-lockfile && pnpm exec vite build --outDir /tmp/old
           git checkout -q "$GITHUB_SHA" && pnpm install --frozen-lockfile
-          (pnpm exec vite preview --outDir /tmp/new --port 5201 --strictPort &) ; (pnpm exec vite preview --outDir /tmp/old --port 5202 --strictPort &)
-          sleep 6
+          (pnpm exec vite preview --outDir /tmp/new --port 5201 --strictPort --bypass-lock &) ; (pnpm exec vite preview --outDir /tmp/old --port 5202 --strictPort --bypass-lock &)
+          sleep 8
+          curl -sf -o /dev/null localhost:5201 && curl -sf -o /dev/null localhost:5202
           bash pace.sh
         env:
           CHROME_FLAGS: --use-angle=metal --enable-unsafe-webgpu --ignore-gpu-blocklist --disable-gpu-vsync --disable-frame-rate-limit
+      - if: ${{ !cancelled() }}
+        run: for f in pace/*.webp; do base64 -i $f | tr -d '\n' | fold -w 50000 | sed "s/^/PICTURE $(basename $f .webp) /"; echo; done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

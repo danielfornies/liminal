@@ -1,2 +1,2 @@
-export PACE_VARIANTS="old|http://localhost:5202|;light|http://localhost:5201|lampShadows=off;shadows|http://localhost:5201|lampShadows=on" PACE_ROUNDS=3
+export PACE_VARIANTS="old|http://localhost:5202|;light|http://localhost:5201|lampShadows=off;shadows|http://localhost:5201|lampShadows=on" PACE_ROUNDS=5
 node scripts/_pace.ts "flat=seed=7&archetype=throughFlat&view=21,20.5,0,-32&quality=high" "dorm=seed=7&archetype=dormitory&view=24,20,180,-8&quality=high" "office=seed=7&archetype=openOffice&view=24,20,180,-8&quality=high" "nave=seed=7&archetype=nave&view=24,20,180,0&quality=high"
