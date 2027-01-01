@@ -413,7 +413,7 @@ const scenes: Record<MuralScene, readonly Painter[]> = {
 export type MuralScene = 'sunrise' | 'reef' | 'herons' | 'divers' | 'medallion';
 
 const composition = (scene: MuralScene, seed: number, columns: number, rows: number): Uint8ClampedArray => {
-    const context = new OffscreenCanvas(columns, rows).getContext('2d');
+    const context = new OffscreenCanvas(columns, rows).getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('2D canvas unavailable');
 
     const random = new SeededRandom(seed);

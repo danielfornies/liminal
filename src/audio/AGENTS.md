@@ -190,6 +190,8 @@ lately:
 - the feet follow the body (`PlayerController`): a wall stops them, a foot in the air is set down when the
   player stops, and a step lands harder going down than climbing;
 - a puddle splashes with a wading foot's recorded splash, small and quick (`puddleSplash`);
+- the floors' sets load one every few seconds from the start, and the one underfoot at the first step on it
+  (`readyInTurn`): all at once as the dream is entered, a phone runs out of memory;
 - each foot is heard a little to its own side, the left to the left (`side`);
 - a wet foot dulls it, and adds its slaps, squelches and drips (`wetStep` in `water.ts`);
 - someone else's echoing step plays lower and further off, more of it heard through the hall;

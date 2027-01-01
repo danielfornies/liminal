@@ -11,6 +11,15 @@ This applies to every dream, including the one you are in.
 - Your steps in the metro come back to you sooner than they do in the cathedral. They are your steps. We checked.
 - Out in the fields, nothing answers. This is normal.
 
+## 1 January 2027, the painters go home
+
+This applies to every dream, including the one you are in. It is for phones, mostly.
+
+- The walls are painted while you wait. The painters used to stay on afterwards, with all their pots, and there was hardly room for you at the door. They now go home.
+- On an iPhone, steady and fast used to end the moment you pressed Enter. They ought to let you in. If they do not, the card will say so, and the next dream is lighter.
+- Every kind of floor used to be rehearsed at once as you stepped in. Your feet now learn them one at a time.
+- In Safari, some of the murals and the paintings were blank. We had taken it for a style. They have been hung.
+
 ## 1 January 2027, out of the front door
 
 This applies to dreams of the Drift begun from now on. Older ones keep the door they left by.

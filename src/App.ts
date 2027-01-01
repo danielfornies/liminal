@@ -743,7 +743,7 @@ export class App {
             this.shared,
             this.renderer.getMaxAnisotropy(),
             preset.textureDetail,
-            preset.workers.textures,
+            preset.workers,
             // Only a room about to be stepped into is shown before its textures are there.
             () => this.strokes.note(0),
         );
@@ -752,7 +752,7 @@ export class App {
             this.layout,
             this.library,
             preset.geometryDetail,
-            preset.workers.chunks,
+            preset.workers,
             options.oddity,
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
             (metres) => this.strokes.note(metres),
