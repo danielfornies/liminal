@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, where the light comes from
+
+This applies to every dream, including the one you are in.
+
+- We found some light that was not coming from anywhere. It had been falling on everything, always from the same side. We have sent it back.
+- What you see by now is the lamps, and whatever they have bounced off. In the bright places it goes round the room a few times. In the others it does not come back.
+- So it is darker between two lamps than it was. It was always that dark. You were being helped.
+- The chairs have shadows. There is one each. We counted.
+- Out of doors you are lit by the sky. It is the sky's own colour, and that is not always the one you would expect.
+
 ## 1 January 2027, what the floor remembers
 
 This applies to every dream, including the one you are in. The first time you wake up after this may take a little longer.
