@@ -29,6 +29,7 @@ This applies to the gallery, in all your dreams, wherever you have not been yet.
 - The empty chair is empty. Its shadow is taken.
 - Some of the columns are only light. The roof has not noticed, and we would like to keep it that way.
 - You may walk on the well. Somebody else already is, from the other side.
+
 ## 1 January 2027, what the floor remembers
 
 This applies to every dream, including the one you are in. The first time you wake up after this may take a little longer.

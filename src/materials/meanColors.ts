@@ -797,7 +797,6 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     thrownBandsBlack: 'b0aea7',
     thrownBandsFire: 'c66466',
     thrownNet: '9e8189',
-    wornBrick: '5c3f34',
     wornBrick: '5d3f33',
     sootBrick: '332621',
     stockBrick: '5a4d3a',
