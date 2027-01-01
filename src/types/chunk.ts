@@ -163,6 +163,8 @@ export type ChunkInfo = {
     seaLevel?: number;
     /** The kind of place the lock on the bed here lets out into, where it stands in a world that has one for it. */
     letsInto?: ZoneId;
+    /** Whether the great wave has gone through what stood out in its water, off the beach it came in over (`design/shoreGives.ts`). */
+    isTornDown?: true;
     /** The row of lamps from a cove to the lock out of it (`design/lampsOut.ts`), where it goes through or beside the chunk. */
     lampsOut?: LampRow;
     /** Whether it is of the beach the great wave has come in over, and holds what that left (`construction/props/shoreWreck.ts`). */
@@ -280,6 +282,8 @@ export type ChunkContents = {
     toShore?: ExitPortal;
     /** The lock this chunk holds, at the bottom of the sea or at the end of the walk it lets out onto. */
     lock?: LockPlace;
+    /** The emergency stair of the metro this chunk holds, at its foot or at its head. */
+    stair?: StairPlace;
     /** The looking-glass someone may be seen in who is not in the room, if this chunk holds it. */
     inGlass?: GlassPlace;
     /** The tunnel a wolf lies in wait in, if this chunk holds it. */
@@ -354,6 +358,18 @@ type SeaLockPlace = { end: 'sea' | 'land'; doors: Record<'sea' | 'land', string>
 
 /** A lift of the metro (`construction/props/liftProps.ts`), at either of its ends, with the one door it has, along +z. */
 type LiftPlace = { end: 'lift'; doors: { lift: string } };
+
+/**
+ * The emergency stair out of the metro (`construction/props/escapeStairProps.ts`), whole and alike at both its `end`s: the middle
+ * of the floor at its foot, the quarter turns its doors are turned from +z, and the door at its foot and at its head by their
+ * keys, of which only the one of the end it is at ever opens.
+ */
+export type StairPlace = {
+    end: 'foot' | 'head';
+    middle: Vec3;
+    turns: QuarterTurns;
+    doors: Record<'foot' | 'head', string>;
+};
 
 /** A chamber that takes whoever is in it somewhere else: the middle of its floor, and the quarter turns it is turned. */
 export type LockPlace = { middle: Vec3; turns: QuarterTurns } & (SeaLockPlace | LiftPlace);

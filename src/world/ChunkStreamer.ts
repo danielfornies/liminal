@@ -15,6 +15,7 @@ import type { BeastDraw } from '../construction/props/beastPieces';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
 import type { DreamerState } from '../construction/props/dreamer/slips';
 import { drawHuntingBeast } from '../construction/props/huntingBeast';
+import { worldRulesOf } from '../design/journey';
 import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -22,7 +23,7 @@ import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { spareCores, type Tenure, WorkerPool } from '../shared/WorkerPool';
 import type { BeastStone, ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
-import { type ChunkCoordinates, sides } from '../types/world';
+import { type ChunkCoordinates, type Holding, sides } from '../types/world';
 import { chunkAt, chunkKey, chunksBetween, metersToChunk, neighborOf } from './chunkKeys';
 import type { HungDoor } from './DoorSystem';
 import type { PlanAhead } from './PlanAhead';
@@ -325,6 +326,19 @@ export class ChunkStreamer {
         }
     }
 
+    /** Lets go of whatever held for less than `seconds` once the great wave had set out (`design/shoreGives.ts`): true if anything went. */
+    giveWay(seconds: number): boolean {
+        const stands = ({ holds }: Holding) => holds === undefined || holds > seconds;
+        const giving = [...this.loaded.values()].filter(
+            ({ colliders, floorRegions }) => !colliders.every(stands) || !floorRegions.every(stands),
+        );
+        for (const chunk of giving) {
+            chunk.colliders = chunk.colliders.filter(stands);
+            chunk.floorRegions = chunk.floorRegions.filter(stands);
+        }
+        return giving.length > 0;
+    }
+
     /** Steps every animated light surface to `seconds`, in step with the point lights of its fixture. */
     animate(seconds: number): void {
         for (const chunk of this.loaded.values()) {
@@ -375,7 +389,13 @@ export class ChunkStreamer {
         this.drawing.set(key, request);
         const current = () => this.drawing.get(key) === request;
         const draw = (info: ChunkInfo) =>
-            this.drawers.run({ kind: 'chunk', info, detail: this.detail, oddities: this.oddities });
+            this.drawers.run({
+                kind: 'chunk',
+                info,
+                rules: worldRulesOf(info.worldSeed),
+                detail: this.detail,
+                oddities: this.oddities,
+            });
         const drawn = this.plans?.isThere
             ? this.plans.room(coordinates).then((info) => (info && current() ? draw(info) : undefined))
             : draw(this.layout.commitInfo(coordinates));

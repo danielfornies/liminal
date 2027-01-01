@@ -1,4 +1,5 @@
 import { useLandForm } from '../design/elevation';
+import { useWorldRules, type WorldRules } from '../design/journey';
 import type { OddityOptions } from '../design/oddities';
 import { servePool } from '../shared/WorkerPool';
 import type { BeastStone, ChunkInfo } from '../types/chunk';
@@ -12,12 +13,13 @@ import { drawHuntingBeast } from './props/huntingBeast';
 import { fetchScans, MissingScan } from './sculpt/scans';
 
 /**
- * What a worker is asked for: a chunk to lay out, with what {@link drawChunk} takes besides, the statue of the dreamer in a
- * pose, a beast that hunts, in pieces, or an answer of the plan ahead. Planning takes the same rules and recipes as drawing,
- * so it shares the script rather than have a phone fetch and hold another, but a worker of its own (`world/PlanAhead.ts`).
+ * What a worker is asked for: a chunk to lay out, with the rules its world is laid by and what {@link drawChunk} takes
+ * besides, the statue of the dreamer in a pose, a beast that hunts, in pieces, or an answer of the plan ahead. Planning takes
+ * the same rules and recipes as drawing, so it shares the script rather than have a phone fetch and hold another, but a
+ * worker of its own (`world/PlanAhead.ts`).
  */
 export type DrawRequest =
-    | { kind: 'chunk'; info: ChunkInfo; oddities: OddityOptions; detail: number }
+    | { kind: 'chunk'; info: ChunkInfo; rules: WorldRules; oddities: OddityOptions; detail: number }
     | { kind: 'statue'; pose: DreamerPose; state?: DreamerState; detail: number }
     | { kind: 'beast'; stone: BeastStone }
     | { kind: 'plan'; request: PlanRequest };
@@ -47,7 +49,8 @@ const buffersIn = (drawing: Drawing): ArrayBuffer[] => {
 
 type ChunkRequest = Extract<DrawRequest, { kind: 'chunk' }>;
 
-const drawn = ({ info, detail, oddities }: ChunkRequest): DrawnChunk => {
+const drawn = ({ info, rules, detail, oddities }: ChunkRequest): DrawnChunk => {
+    useWorldRules(info.worldSeed, rules);
     useLandForm(info.worldSeed, info.landForm);
     return drawChunk(info, detail, oddities);
 };

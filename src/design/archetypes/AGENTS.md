@@ -329,7 +329,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - **The track never stops short.** Where it does not run on into the next room it goes into a bank, by a tunnel with a chained
       gate and the dark behind it (`trackEndAt`), and where a way out lies behind that bank there is a way round it. The railway of the
       streets of home goes on through an open one (`goesUnder`), onto the track of a `metroTunnel`.
-    - Beside a crossing a lift of the metro may come up in a hut (`railwayLiftHead`), never on a stretch no crossing leads to.
+    - Beside a crossing the metro's emergency stair may come up in a hut (`railwayStairHead`), never on a stretch no crossing leads to.
   - Where the hill rises a level, the **climbing street** goes up it in one steep ramp, the walls stepping up beside it. It is
     laid by name, and falls back on the terraces wherever more than its own next stretch lies higher.
 - **The convent on the cliff** (zone `cliffTerraces`, `cliffTerraces.ts`, `cliffKit.ts`, `conventRooms.ts`, props in `conventProps.ts`,
@@ -491,9 +491,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     halls in white tile (`hall` in `stations`), their dado, columns and benches covered in broken mosaic (`metroShards`).
   - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that
     lets out off a line does so in a room of the metro's own (`metroFloodRoom` in `seaLocks.ts`).
-  - The **emergency lift** (`liftRooms.ts`, `liftProps.ts`) stands in a lobby outside the walk, and its other end in a brick hut in
-    the woods, the snow, the corn, a waste lot or beside the railway of the estate (`design/deepLift.ts`). **Both cars are alike to the last screw**, since whoever is in
-    one is moved to the other in the dark: change nothing inside one end alone.
+  - The **emergency stair** (`liftRooms.ts`, `escapeStairProps.ts`) goes up behind an iron door in a lobby outside the walk, and comes out
+    of a brick hut in the woods, the snow, the corn, a waste lot or beside the railway of the estate (`design/escapeStair.ts`). It is four
+    short flights with a lamp to each landing and hardly any light between. **The whole of it stands at both ends, alike to the last
+    screw**, since whoever climbs it is moved from one to the other halfway: change nothing inside one end alone.
+  - The **emergency lift** (`liftProps.ts`, `design/deepLift.ts`) did the same before it. Its rooms are retired (`isRetired`), and stand
+    only in the worlds that settled one. A short climb is always a stair; keep a lift for depth, or for something strange.
   - The way up is the **escalators**, stopped, or the **escape shaft**, a stair wound up inside iron rings. Neither the
     tunnel nor the platform climbs, but for a few (`keepsToLine`).
   - **A floor given up is lived in, not wrecked** (`isGivenUp`): rusted rings, a barricade, a camp round a fire, roots through

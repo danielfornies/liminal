@@ -1,6 +1,7 @@
 import { drawChunk } from '../../construction/buildChunk';
 import { hasLiftHeads, liftHeads } from '../../design/deepLift';
 import { parseSteps } from '../../design/dreamSteps';
+import { stairHeads } from '../../design/escapeStair';
 import { placeOf } from '../../design/journey';
 import type { ChunkCoordinates } from '../../types/world';
 import { chunkKey, chunkOfKey, neighborOf } from '../chunkKeys';
@@ -26,7 +27,7 @@ const walked = (seed: number, words: string): WorldLayout => {
 const liftsOf = ({ save }: WorldLayout) =>
     Object.entries(save.lifts ?? {}).map(([key, below]) => ({ above: chunkOfKey(key), ...below }));
 
-describe('lifts out of the metro', () => {
+describe('emergency stairs out of the metro', () => {
     const dreams = [
         walked(8, 'metro,winter,metro'),
         walked(9, 'cornfield,metro,field'),
@@ -39,8 +40,8 @@ describe('lifts out of the metro', () => {
         expect(lifts.length).toBeGreaterThan(4);
         for (const { layout, above, room, opens } of lifts) {
             const { zone, archetype } = layout.chunk(above);
-            expect(hasLiftHeads(zone) && archetype).toBe(liftHeads[zone as keyof typeof liftHeads]);
-            expect(layout.chunk(room)).toMatchObject({ zone: 'metro', archetype: 'metroLiftLobby' });
+            expect(hasLiftHeads(zone) && archetype).toBe(stairHeads[zone as keyof typeof stairHeads]);
+            expect(layout.chunk(room)).toMatchObject({ zone: 'metro', archetype: 'metroStairLobby' });
             expect(layout.zoneOf(neighborOf(room, opens))).toBe('metro');
             const [from, to] = [neighborOf(room, opens), above].map(
                 (chunk) => (layout.journey && placeOf(layout.journey, chunk)?.along) ?? Number.NaN,
@@ -57,19 +58,22 @@ describe('lifts out of the metro', () => {
         expect(new Set(lifts.map(({ room }) => chunkKey(room))).size).toBe(lifts.length);
     });
 
-    it('stand with a car at each end, and one door from the lobby onto the line on its own level', () => {
+    it('stand whole at each end, and one door from the lobby onto the line on its own level', () => {
         for (const { layout, above, room, opens } of lifts) {
-            for (const end of [above, room])
-                expect(drawChunk(layout.commitInfo(end)).contents.lock).toMatchObject({ end: 'lift' });
-            // Both cars look out of their doors by the turn they say they have, or whoever rode would come out facing its wall.
-            for (const end of [above, room]) {
-                const { lock, doors } = drawChunk(layout.commitInfo(end)).contents;
-                const door = doors.find(({ key }) => lock?.end === 'lift' && key === lock.doors.lift);
-                if (!lock || !door) throw new Error('The end has no lift');
+            // Both look out of their doors by the turn they say they have, or whoever climbed would come out facing a wall.
+            for (const [chunk, end] of [
+                [above, 'head'],
+                [room, 'foot'],
+            ] as const) {
+                const { stair, doors } = drawChunk(layout.commitInfo(chunk)).contents;
+                const door = doors.find(({ key }) => key === stair?.doors[end]);
+                if (!stair || !door) throw new Error('The end has no stair');
 
-                const turn = (lock.turns * Math.PI) / 2;
-                const [x, z] = [door.center[0] - lock.middle[0], door.center[1] - lock.middle[2]];
-                expect(x * Math.sin(turn) + z * Math.cos(turn)).toBeGreaterThan(1.3);
+                expect(stair.end).toBe(end);
+                expect(door.sealed).toBeUndefined();
+                const turn = (stair.turns * Math.PI) / 2;
+                const [x, z] = [door.center[0] - stair.middle[0], door.center[1] - stair.middle[2]];
+                expect(x * Math.sin(turn) + z * Math.cos(turn)).toBeGreaterThan(2.6);
             }
             const { edges, record } = layout.commitInfo(room);
             for (const [side, { shape }] of Object.entries(edges))
@@ -85,6 +89,18 @@ describe('lifts out of the metro', () => {
             const again = new WorldLayout(layout.seed, saved);
             for (const { above, room } of liftsOf(layout)) expect(again.liftFarEnd(above)).toEqual(room);
         }
+    });
+
+    it('leave the lifts of a world that settled them as they were', () => {
+        const [{ layout, above, room }] = lifts;
+        const save = parseSave(JSON.parse(JSON.stringify(layout.save)));
+        const settled = Object.fromEntries(
+            Object.entries(save.lifts ?? {}).map(([key, { room, opens }]) => [key, { room, opens }]),
+        );
+        const older = new WorldLayout(layout.seed, { ...save, chunks: {}, lifts: settled });
+        const { zone, archetype } = older.chunk(above);
+        expect(hasLiftHeads(zone) && archetype).toBe(liftHeads[zone as keyof typeof liftHeads]);
+        expect(older.chunk(room).archetype).toBe('metroLiftLobby');
     });
 
     it('are in no world that has no metro', () => {

@@ -11,6 +11,7 @@ import { addNavePew } from '../../construction/props/sacredProps';
 import { addGrandPiano } from '../../construction/props/salonProps';
 import { addColossalHead, drawPainting } from '../../construction/props/sculptureProps';
 import {
+    addBrokenJetty,
     addDrownedBandstand,
     addHotelCorridor,
     addJetty,
@@ -22,8 +23,10 @@ import {
 } from '../../construction/props/shoreProps';
 import { polarOffset } from '../../shared/geometry';
 import { clamp, lerp } from '../../shared/math';
+import { hashUnit } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
+import { shoreGivesConfig } from '../shoreGives';
 import type { Archetype } from './archetype';
 import { standCabin } from './openCabins';
 import { freeSpot } from './openLand';
@@ -364,11 +367,10 @@ const seaJetty: Archetype = {
         const height = Math.max(surface + 0.85, foot + 0.3);
         for (let along = -long / 2; along <= long / 2; along++)
             context.placement.reserve(rectAround(point(along), 1.6));
-        addJetty(
-            context,
-            { position: [middle, middle], turns: 0, elevation: 0, pose: { yaw } },
-            { long, height, foot },
-        );
+        const raise = info.isTornDown ? addBrokenJetty : addJetty;
+        raise(context, { position: [middle, middle], turns: 0, elevation: 0, pose: { yaw } }, { long, height, foot });
+        if (info.isTornDown) return;
+
         if (random.chance(0.6))
             addLotChair(context, {
                 position: point(long / 2 - 3.1, random.range(-0.3, 0.3)),
@@ -377,8 +379,29 @@ const seaJetty: Archetype = {
                 pose: { yaw: yaw + random.range(-0.2, 0.2) },
             });
         if (random.chance(0.6)) {
-            const at = point(random.range(-1, 2), random.pick([-1, 1]) * 2.6);
-            addRowBoat(context, { position: at, turns: 0, elevation: surface - 0.22, pose: { yaw: yaw + 0.1 } });
+            const along = random.range(-1, 2);
+            const aside = random.pick([-1, 1]);
+            const at = point(along, aside * 2.6);
+            // It is drawn clear of the jetty, to the side it lies on.
+            const luck = hashUnit(info.worldSeed, 'boat', ...at.map(Math.round)) / 2 + (aside < 0 ? 0.5 : 0);
+            context.holding(shoreGivesConfig.boat.goes, () =>
+                context.mesh.driven(
+                    {
+                        kind: 'adrift',
+                        pivot: [at[0], surface, at[1]],
+                        holds: 0,
+                        phase: luck,
+                    },
+                    () =>
+                        addRowBoat(context, {
+                            position: at,
+                            turns: 0,
+                            elevation: surface - 0.22,
+                            pose: { yaw: yaw + 0.1 },
+                            decay: 'whole',
+                        }),
+                ),
+            );
         }
     },
 };

@@ -75,6 +75,9 @@ export type Rise = {
  */
 export type LockRoom = { room: ChunkCoordinates; opens: Side };
 
+/** The room a way up out of the metro goes down to: by a lift, or by an emergency stair where it says so. */
+export type WayUp = LockRoom & { by?: 'stair' };
+
 /** The way out of a cove along the bed: the chunks of the sea it leads from and to. */
 export type WayOut = { shore: ChunkCoordinates; bed: ChunkCoordinates };
 
@@ -130,8 +133,11 @@ export type WorldSave = {
     drained?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
     locks?: Record<string, LockRoom>;
-    /** Where each lift out of the metro goes down to (`design/deepLift.ts`), by the chunk of open country its hut stands in. */
-    lifts?: Record<string, LockRoom>;
+    /**
+     * Where each way up out of the metro goes down to, by the chunk of open country its hut stands in: an emergency stair
+     * (`design/escapeStair.ts`), or a lift in the worlds that settled one (`design/deepLift.ts`).
+     */
+    lifts?: Record<string, WayUp>;
     /**
      * The other way out of each cove, by its bay's place along the walk: from the chunk of its `shore` below the way down to
      * the lock on its `bed`; null where none leads on ahead.

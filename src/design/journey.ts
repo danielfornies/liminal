@@ -9,7 +9,7 @@ import { type Arrival, arrivalIn } from './arrivals';
 import { type Bays, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
 import { homeRailway } from './homeRailway';
-import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
+import { type DreamStep, dreamKey, dreamOf, type RuledDream, useDream, type WorldPreset, worldPreset } from './presets';
 import { deepPlaces } from './seaLock';
 import { transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, type HomeDoor, regionConfig, type ZoneOdds } from './worldConfig';
@@ -204,8 +204,8 @@ type JourneyShape = {
      * round the bedroom `radius` wide, so that the first side street can be reached whichever way the walk heads off.
      */
     homeStreets?: { leaving: number; returning: number; radius: number };
-    /** Whether those streets lie on a hill on the way out, the front door near the top of it (`homeHill.ts`). */
-    homeHill?: true;
+    /** Whether those streets lie on a hill, the front door near the top of it (`homeHill.ts`): on the way `out` alone, or on the way back as well. */
+    homeHill?: 'out' | 'bothWays';
     /**
      * Whether no street of the estate ends but at a place it leads to (`streetNetwork.ts`), and the streets of home begin at the
      * front door, past a patio and a gate.
@@ -1760,7 +1760,58 @@ export const journeyEditions = {
         villaBuildings: true,
         longRailway: true,
         homeStreets: { leaving: 12, returning: 9, radius: 10 },
-        homeHill: true,
+        homeHill: 'out',
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
+    /** As the fifty-second, the same hill under La Florida on the way back: the streets climb to the front door the dream ends at. */
+    53: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 10 },
+        homeHill: 'bothWays',
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
@@ -1969,10 +2020,10 @@ export const joinsStreets = (edition: JourneyEdition): boolean => {
     return joinedStreets === true;
 };
 
-/** Whether the streets of home lie on a hill in worlds planned by `edition` (`homeHill.ts`). */
-export const laysHomeHill = (edition: JourneyEdition): boolean => {
+/** Which of the streets of home lie on a hill in worlds planned by `edition` (`homeHill.ts`), or undefined where neither do. */
+export const homeHillOf = (edition: JourneyEdition): JourneyShape['homeHill'] => {
     const { homeHill }: JourneyShape = journeyEditions[edition];
-    return homeHill === true;
+    return homeHill;
 };
 
 /** Whether there are buildings to walk into among the houses of the estate in worlds planned by `edition` (`villaBuildings.ts`). */
@@ -2015,7 +2066,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 52;
+export const latestJourney: JourneyEdition = 53;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -2067,6 +2118,26 @@ export const useDreamtStretches = (seed: number, stretches: readonly DreamtStret
 };
 
 const dreamtOf = (seed: number): DreamtStretch[] => dreamtStretches.get(seed)?.stretches ?? [];
+
+/**
+ * The rules a world is laid by besides its seed. Each thread keeps its own, so a worker has to be told them before it draws
+ * anything of that world, or it lays its streets and its land by those of a new Drift.
+ */
+export type WorldRules = { edition: JourneyEdition; dream: RuledDream; isWalk: boolean; stretches: DreamtStretch[] };
+
+export const worldRulesOf = (seed: number): WorldRules => ({
+    edition: journeyEditionOf(seed),
+    dream: dreamOf(seed),
+    isWalk: !streetless.has(seed),
+    stretches: dreamtOf(seed),
+});
+
+export const useWorldRules = (seed: number, { edition, dream, isWalk, stretches }: WorldRules): void => {
+    useJourneyEdition(seed, edition);
+    useDream(seed, dream);
+    useHomeStreets(seed, isWalk);
+    useDreamtStretches(seed, stretches);
+};
 
 /**
  * A key for caches of anything worked out from a world's seed and its journey: the seed, with the edition
@@ -2601,6 +2672,10 @@ const layJourney = (seed: number, edition: JourneyEdition, shape: JourneyShapeLa
 const plans = new Map<string, JourneyPlan>();
 const shapes = new Map<string, JourneyShapeLaid>();
 
+/** A key for caches of whatever the shape of a world's journey decides, whichever stretches its dreamer chooses. */
+export const shapeKeyOf = (seed: number): string =>
+    `${seed}/${journeyEditionOf(seed)}/${dreamKey(dreamOf(seed))}/${hasHomeStreets(seed)}`;
+
 /** The shape of a world's journey: pure, from the seed, the edition of the rules it is laid by and what its dreamer chose. */
 export const journeyPlan = (seed: number): JourneyPlan => {
     const key = worldKey(seed);
@@ -2609,7 +2684,7 @@ export const journeyPlan = (seed: number): JourneyPlan => {
         if (plans.size > 16) plans.clear();
         if (shapes.size > 16) shapes.clear();
         const edition = journeyEditionOf(seed);
-        const shapeKey = `${seed}/${edition}/${dreamKey(dreamOf(seed))}/${hasHomeStreets(seed)}`;
+        const shapeKey = shapeKeyOf(seed);
         const shape = shapes.get(shapeKey) ?? layShape(seed, edition);
         shapes.set(shapeKey, shape);
         plan = layJourney(seed, edition, shape);

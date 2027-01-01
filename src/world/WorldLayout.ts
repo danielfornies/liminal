@@ -58,6 +58,7 @@ import {
     standsInTheOpen,
     useLandForm,
 } from '../design/elevation';
+import { stairHeads } from '../design/escapeStair';
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
@@ -95,8 +96,8 @@ import {
     streetAxisAt,
     streetTwin,
 } from '../design/hillEstate';
-import { buildingFloorOn, homeHillSwell } from '../design/hillGround';
-import { homeFloorOf, isHomeRoom } from '../design/homeHill';
+import { buildingFloorOn, hillBetween, homeHillSwell, type LevelRooms } from '../design/hillGround';
+import { climbsHome, homeFloorOf, homeHillConfig, isHomeRoom, isOnHomeHill } from '../design/homeHill';
 import { railTunnelAt, railwayEdge, tunnelMouthHalf } from '../design/homeRailway';
 import { streetHome } from '../design/homeWindows';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
@@ -489,7 +490,7 @@ const plainSea: readonly ArchetypeId[] = [
 const lockRoofOffsets = offsetsWithin(0, lockConfig.roofedWithin);
 
 /**
- * Which rooms have a lift between the metro and the open country (`design/deepLift.ts`): the odds that one off a line of the metro
+ * Which rooms have a way up between the metro and the open country (`design/escapeStair.ts`): the odds that one off a line of the metro
  * goes up, or that one stands in a room of the country that goes down, met first; how far they keep from any other; and how
  * many chunks along the walk its two ends lie apart, looked for among so many rooms.
  */
@@ -862,12 +863,13 @@ export class WorldLayout {
         return this.zoneOf(neighborOf(room, opens)) === 'metro' ? 'metro' : 'service';
     }
 
-    /** Whether a room outside the band is one a lift goes down to, rather than a lock's. */
-    private isLiftRoom(lock: LockRoom): boolean {
-        return Object.values(this.save.lifts ?? {}).includes(lock);
+    /** The lobby of a room outside the band that a way up out of the metro goes down to; undefined where it is a lock's. */
+    private lobbyOf(lock: LockRoom): 'metroStairLobby' | 'metroLiftLobby' | undefined {
+        const wayUp = Object.values(this.save.lifts ?? {}).find((each) => each === lock);
+        return wayUp && (wayUp.by === 'stair' ? 'metroStairLobby' : 'metroLiftLobby');
     }
 
-    /** The chunk the lift in a chunk goes to: from the hut out in the open to the room under the ground, or back. */
+    /** The chunk the lift or the emergency stair in a chunk goes to: from the hut out in the open to the room under the ground, or back. */
     liftFarEnd(coordinates: ChunkCoordinates): ChunkCoordinates | undefined {
         const { lifts = {} } = this.save;
         const below = lifts[chunkKey(coordinates)];
@@ -880,7 +882,7 @@ export class WorldLayout {
     }
 
     /**
-     * Settles which rooms the walk is nearing at `here` have a lift, and where each goes, before anything round either of its ends
+     * Settles which rooms the walk is nearing at `here` have an emergency stair, and where each goes, before anything round either of its ends
      * is decided: off a line of the metro, up to the open country, or out there, and down to the metro.
      */
     private settleLifts(here: ChunkCoordinates): void {
@@ -899,7 +901,7 @@ export class WorldLayout {
             const ends = this.liftBetween(plan, room, random);
             if (!ends) continue;
 
-            this.save.lifts = { ...this.save.lifts, [chunkKey(ends.above)]: ends.below };
+            this.save.lifts = { ...this.save.lifts, [chunkKey(ends.above)]: { ...ends.below, by: 'stair' } };
             this.dirty = true;
         }
     }
@@ -2356,23 +2358,26 @@ export class WorldLayout {
      * What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere, the lamps that lead to one, and
      * whether the great wave has come in over it.
      */
-    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto' | 'lampsOut' | 'isStruck'> {
+    private lockInfo(
+        coordinates: ChunkCoordinates,
+    ): Pick<ChunkInfo, 'letsInto' | 'lampsOut' | 'isStruck' | 'isTornDown'> {
         const lock = this.save.locks?.[chunkKey(coordinates)];
         const lamps = this.lampsIn(coordinates);
         return {
             ...(lock ? { letsInto: this.zoneOf(neighborOf(lock.room, lock.opens)) } : {}),
             ...(lamps ? { lampsOut: lamps } : {}),
             ...(this.isStruck(coordinates) ? { isStruck: true as const } : {}),
+            ...(this.isStruck(coordinates, washedUpConfig.torn) ? { isTornDown: true as const } : {}),
         };
     }
 
-    /** Whether a chunk is of the beach of the last bay, once the great wave has come down on it. */
-    isStruck(coordinates: ChunkCoordinates): boolean {
+    /** Whether a chunk is of the beach of the last bay, or lies within so many metres `out` of it, once the great wave has come down on it. */
+    isStruck(coordinates: ChunkCoordinates, out: number = washedUpConfig.strewn): boolean {
         if (!this.save.struck || !this.isSea(coordinates) || this.landsEndBy(coordinates) !== 'beach') return false;
 
         const last = this.journey?.bays?.bays.length;
         const isLast = last === undefined || this.coast?.bayOf(coordinates) === last - 1;
-        return isLast && this.offshoreIn(coordinates) < washedUpConfig.strewn;
+        return isLast && this.offshoreIn(coordinates) < out;
     }
 
     /** The slides out of the sky across a room over the clouds, and how deep a crater it lies in, where the ways come to the ground. */
@@ -3977,7 +3982,14 @@ export class WorldLayout {
         const pool =
             (random.chance(comesHome ? 1 : farEndOdds) && farEnd.length) || !elsewhere.length ? farEnd : elsewhere;
         const grounded = pool.filter(({ beyond }) => !isSkyway(this.zoneOf(beyond)));
-        return pool.length ? random.pick(grounded.length ? grounded : pool) : undefined;
+        const fit = grounded.length ? grounded : pool;
+        if (!fit.length) return undefined;
+        if (!climbsHome(this.seed)) return random.pick(fit);
+
+        // It is off one of the highest of the streets.
+        const heights = fit.map((hallway) => hillBetween(this.seed, hallway.beyond, thresholdOf(hallway)));
+        const least = Math.max(...heights) - homeHillConfig.nearTop;
+        return random.pick(fit.filter((_, index) => heights[index] >= least));
     }
 
     /**
@@ -4392,8 +4404,15 @@ export class WorldLayout {
         const once = this.onceOnlyAt(coordinates, zone);
         if (once)
             return { zone, archetype: once, variant: 0, elevation, mood: overrides.mood ?? roomMood(once, 'solitary') };
-        if (this.save.lifts?.[chunkKey(coordinates)] && hasLiftHeads(zone))
-            return { zone, archetype: liftHeads[zone], variant: 0, elevation, mood: overrides.mood ?? 'curious' };
+        const wayUp = this.save.lifts?.[chunkKey(coordinates)];
+        if (wayUp && hasLiftHeads(zone))
+            return {
+                zone,
+                archetype: (wayUp.by === 'stair' ? stairHeads : liftHeads)[zone],
+                variant: 0,
+                elevation,
+                mood: overrides.mood ?? 'curious',
+            };
 
         const finish = planned?.finish ?? this.ruledFinish(coordinates, zone);
         if (this.isExit(coordinates))
@@ -4525,8 +4544,9 @@ export class WorldLayout {
         const elevation = this.proceduralElevation(coordinates, zone);
         if (zone === 'metro') {
             const finish = this.wingFinish(neighborOf(lock.room, lock.opens), zone);
-            const [archetype, mood] = this.isLiftRoom(lock)
-                ? (['metroLiftLobby', 'curious'] as const)
+            const lobby = this.lobbyOf(lock);
+            const [archetype, mood] = lobby
+                ? ([lobby, 'curious'] as const)
                 : (['metroFloodRoom', 'melancholy'] as const);
             return {
                 zone,
@@ -5531,10 +5551,21 @@ export class WorldLayout {
     }
 
     /** How far over its plan the floor of a room stands that lies level on the hill of home: of the house, or of a building among the others. */
-    private standsOnHill(coordinates: ChunkCoordinates): number {
+    standsOnHill(coordinates: ChunkCoordinates): number {
         if (!this.homeFloor) return 0;
         if (isHomeRoom(coordinates)) return this.homeFloor;
+
+        const end = this.homeAtEnd;
+        if (end?.rooms.some((room) => room.x === coordinates.x && room.z === coordinates.z)) return end.height;
         return this.isHillBuilding(coordinates) ? buildingFloorOn(this.seed, coordinates) : 0;
+    }
+
+    /** The rooms at the end of the dream, from the gate of the patio to the front door, and how high on the hill they stand. */
+    private get homeAtEnd(): LevelRooms | undefined {
+        const { exit, exitFrom } = this.save;
+        const home = this.homeFloor && exit && exitFrom && hallwayBetween(exitFrom, exit);
+        if (!home) return undefined;
+        return { rooms: home.rooms, height: hillBetween(this.seed, home.beyond, thresholdOf(home)) };
     }
 
     /** Whether a room is of a building among the villas, and no house or street. */
@@ -5544,13 +5575,13 @@ export class WorldLayout {
 
     /** The slope of the hill of home across one of its streets, or a plot between them. */
     private hillInfo(coordinates: ChunkCoordinates, { archetype }: ChunkRecord): Pick<ChunkInfo, 'swell'> {
-        if (!this.homeFloor || homeStreetsAt(this.seed, coordinates) !== 'leaving' || isHomeRoom(coordinates))
-            return {};
-        if (this.isHillBuilding(coordinates)) return {};
+        if (!this.homeFloor || !isOnHomeHill(this.seed, coordinates) || this.isHome(coordinates)) return {};
+        if (isHomeRoom(coordinates) || this.isHillBuilding(coordinates)) return {};
 
         const swell = homeHillSwell(this.seed, coordinates, {
             edition: this.journeyEdition,
             isTerraced: isHousePlot(archetype),
+            home: this.homeAtEnd,
         });
         return swell ? { swell } : {};
     }

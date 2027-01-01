@@ -24,7 +24,7 @@ number to tune goes in `design/`, and what remembers, waits or moves goes here.
 | `Unease.ts`, `Bearing.ts`, `Shelter.ts` | The director of uneasy moments, how the player carries themselves, and whether they are out of the weather |
 | `BeastHunt.ts`, `BeastPack.ts`, `StandingBeasts.ts`, `Stalker.ts`, `LurkingWolf.ts`, `wolfSpring.ts`, `crawling.ts` | The wolf, the goat and the wrecks that hunt, those that join in, those that still stand, and the wolf in the tunnel |
 | `DreamerStatue.ts`, `statuePlaces.ts`, `StoodPlaces.ts`, `LookedAt.ts`, `LostPiece.ts`, `HandInHand.ts`, `Company.ts`, `InTheGlass.ts`, `TakenByDark.ts` | The statue that comes and goes, and each way of meeting it |
-| `WaveFalling.ts`, `Abyss.ts`, `SeaDraining.ts`, `SeaLock.ts`, `LockPassage.ts`, `LockBasin.ts` | The great wave coming in, what waits in the abyss, the sea going out of the rooms, and the locks and lifts |
+| `WaveFalling.ts`, `Abyss.ts`, `SeaDraining.ts`, `SeaLock.ts`, `LockPassage.ts`, `LockBasin.ts`, `StairPassage.ts` | The great wave coming in, what waits in the abyss, the sea going out of the rooms, the locks and lifts, and the emergency stair of the metro |
 | `WeatherSpells.ts` | One weather turning into the next as the player walks |
 | `Autopilot.ts`, `Playthrough.ts` | A dream that walks itself, and the record it keeps ([`README.md`](../../README.md) § Playthroughs) |
 

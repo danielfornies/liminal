@@ -120,6 +120,8 @@ export class Breaker {
     private readonly walked = uniform(0);
     /** How far out they stood as it landed, where it runs up after someone who is out of its reach. */
     private stood?: number;
+    /** Where the front that comes in from the sea stands now, in metres out from the world's origin, and how high. */
+    readonly foot = { out: 0, high: 0 };
 
     constructor(
         scene: Scene,
@@ -148,6 +150,8 @@ export class Breaker {
         const out = x * this.way[0] + z * this.way[1];
         this.stood = isPassing ? (this.stood ?? out) : undefined;
         this.walked.value = z * this.way[0] - x * this.way[1];
+        this.foot.out = (water.foot?.away ?? 0) + (this.stood ?? out);
+        this.foot.high = water.foot?.high ?? 0;
         for (const [index, name] of frontNames.entries()) {
             const front = water[name];
             const mesh = this.meshes[index];
@@ -240,7 +244,7 @@ export class Breaker {
      * water all the way through, for laid along its face they would smear wherever that folds over.
      */
     private foamOf(
-        { u_seaPattern, u_time }: SharedUniforms,
+        { u_seaPattern, u_sea, u_time }: SharedUniforms,
         { meters, climbs, lit, high }: Front,
         {
             within,
@@ -305,11 +309,13 @@ export class Breaker {
                     .add(0.06),
             );
             // Its back is seen over it only where it is low, and thins out into the sea it leaves behind it.
+            // The sea hides the foot of it, and writes no depth to do so.
+            const overSea = smoothstep(-0.3, 0.5, positionWorld.y.sub(u_sea.x));
             const back = mix(1, smoothstep(1, 0.5, isBehind).mul(smoothstep(4, 1.6, high)), step(0.001, isBehind));
             const seen = cool
                 .mul(mix(vec3(0.42, 0.66, 0.7), vec3(0.86, 0.95, 0.96), white.min(1)))
                 .mul(white.mul(1.1 * lit).add(0.03));
-            return vec4(mix(cool.mul(lit), seen, exp(far.div(-breakerLook.lost))), holds.mul(back));
+            return vec4(mix(cool.mul(lit), seen, exp(far.div(-breakerLook.lost))), holds.mul(back).mul(overSea));
         })();
     }
 }
