@@ -32,7 +32,7 @@ import {
     unshelve,
 } from './textures/gpuTextures';
 import { meanColor } from './textures/meanColor';
-import { TextureBaker } from './textures/TextureBaker';
+import { type BakeWorkers, TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
 import { createWaterMaterial, isMirror } from './waterMaterial';
 import { createWindowBeamMaterial } from './windowBeamMaterial';
@@ -150,11 +150,11 @@ export class MaterialLibrary {
         private readonly shared: SharedUniforms,
         private readonly anisotropy: number,
         textureDetail: number,
-        mostWorkers: number,
+        workers: BakeWorkers,
         /** Hears when a material already handed out gets its textures late, and so all it is on changes at a stroke. */
         private readonly onStroke?: () => void,
     ) {
-        this.baker = new TextureBaker(textureDetail, mostWorkers);
+        this.baker = new TextureBaker(textureDetail, workers);
         this.bakeGrain();
         this.bakeWear();
     }

@@ -52,6 +52,7 @@ import type { DreamerPose } from './props/dreamer/poses';
 import type { DreamerState } from './props/dreamer/slips';
 import { drawDreamerStatue } from './props/dreamer/statue';
 import { drawVigilChair } from './props/vigilChair';
+import { MissingScan } from './sculpt/scans';
 import { buildShell } from './shell';
 import { type TerrainShape, worldGroundHeight, worldLandWater } from './terrain';
 import { type WeldedGeometry, welded } from './weld';
@@ -392,6 +393,13 @@ const addBeasts = (
     };
 };
 
+/** Says that part of a room could not be laid, which goes without it. A missing scan is no fault: the whole is drawn again with it. */
+const noteFailure = (part: string, { coordinates: { x, z } }: ChunkInfo, error: unknown): void => {
+    if (error instanceof MissingScan) throw error;
+
+    console.error(`${part} failed at ${x},${z}`, error);
+};
+
 /** Lays a chunk out once, its stairs having been laid `climbsFailed` times already (see {@link joinedUp}). */
 const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbsFailed: number): ChunkContext => {
     const context = new ChunkContext(info, detail, climbsFailed);
@@ -399,10 +407,7 @@ const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbs
         archetypes[info.record.archetype].build(context);
         fenceGreen(context);
     } catch (error) {
-        console.error(
-            `Archetype ${info.record.archetype} failed at ${info.coordinates.x},${info.coordinates.z}`,
-            error,
-        );
+        noteFailure(`Archetype ${info.record.archetype}`, info, error);
     }
     if (context.turnRefused) {
         const { turned, wayIn, ...record } = info.record;
@@ -414,41 +419,41 @@ const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbs
         try {
             bringBack(context);
         } catch (error) {
-            console.error(`Returning failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+            noteFailure('Returning', info, error);
         }
         try {
             if (!addOddities(context, oddities).length) leaveMark(context);
         } catch (error) {
-            console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+            noteFailure('Oddities', info, error);
         }
     }
     try {
         leaveHighWater(context);
     } catch (error) {
-        console.error(`High water failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+        noteFailure('High water', info, error);
     }
     try {
         growInTheSea(context);
     } catch (error) {
-        console.error(`Sea growth failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+        noteFailure('Sea growth', info, error);
     }
     try {
         workWalls(context);
     } catch (error) {
-        console.error(`Wall works failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+        noteFailure('Wall works', info, error);
     }
     if (!keepsToItself) {
         try {
             mingle(context);
         } catch (error) {
-            console.error(`Mingling failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+            noteFailure('Mingling', info, error);
         }
     }
     buildShell(context);
     try {
         lightTheDark(context);
     } catch (error) {
-        console.error(`Lighting the dark failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+        noteFailure('Lighting the dark', info, error);
     }
     return context;
 };
