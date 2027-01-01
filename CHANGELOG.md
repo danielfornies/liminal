@@ -10,6 +10,12 @@ This is for dreams of the Drift begun from now on. The front of your house is fo
 - Your front door is at the top. It has been able to see you for some time.
 - The front of your own house had sunk a little while nobody was looking at it. It has been asked to stand up straight.
 
+## 1 January 2027, luggage
+
+This applies to the building, not to any dream.
+
+- The drone that left earlier had forgotten its luggage. It has been collected. Nothing sounds any different, and there is room in the corridor again.
+
 ## 1 January 2027, the shore
 
 This applies to every dream the wave has not come in over yet, including the one you are in.
