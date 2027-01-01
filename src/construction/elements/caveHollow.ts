@@ -6,7 +6,7 @@ import { clamp, middleOfSpan, smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { hashUnit } from '../../shared/random';
 import { mergeRuns, rectEncloses } from '../../shared/rect';
-import { unit } from '../../shared/vectors';
+import { length3, unit } from '../../shared/vectors';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkRecord, Side } from '../../types/world';
@@ -135,8 +135,15 @@ const edgePoint = (side: Side, along: number, depth: number, size: number): Vec2
 /** How far above the floor of a mouth its roof begins to hang down ragged, and does so in full: over anyone's head. */
 const ragged: Vec2 = [2.3, 3.1];
 
-/** A box of air with rounded edges, as a mouth is, its roof ragged: negative inside. */
-const mouthField = (mouth: Mouth, size: number, [shiftX, shiftY, shiftZ]: Vec3): Field => {
+/**
+ * A box of air with rounded edges, as a mouth is, its roof ragged: negative inside. Where the point lies no nearer than
+ * `open`, what it gives is no less than that either, and may leave out how ragged the roof is.
+ */
+const mouthField = (
+    mouth: Mouth,
+    size: number,
+    [shiftX, shiftY, shiftZ]: Vec3,
+): ((x: number, y: number, z: number, open: number) => number) => {
     const { side, radius, floor } = mouth;
     const [alongAt, heightAt, depthAt] = [mouth.along, mouth.heights, mouth.depth].map(
         ([low, high]) => (low + high) / 2,
@@ -147,14 +154,16 @@ const mouthField = (mouth: Mouth, size: number, [shiftX, shiftY, shiftZ]: Vec3):
     const alongX = side === 'n' || side === 's';
     const hang = mouth.wild ? 1 : 0.4;
     // Every point of a cave asks this of every mouth, so it builds no arrays.
-    return (x, y, z) => {
+    return (x, y, z, open) => {
         const along = alongX ? x : z;
         const depth = side === 'n' ? z : side === 's' ? size - z : side === 'w' ? x : size - x;
         const qx = Math.abs(along - alongAt) - alongHalf;
         const qy = Math.abs(y - heightAt) - heightHalf;
         const qz = Math.abs(depth - depthAt) - depthHalf;
-        const [ox, oy, oz] = [Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)];
-        const box = Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - radius;
+        const box =
+            length3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - radius;
+        if (box >= open) return box;
+
         const over = smoothstep(ragged[0], ragged[1], y - floor);
         if (over <= 0) return box;
 
@@ -376,25 +385,29 @@ const stairRoof = (context: ChunkContext): number =>
     );
 
 /** The nearest of `solids` to a point, skipping those whose bounds lie well away from it. */
-const nearestOf =
-    (solids: readonly Solid[]): Field =>
-    (x, y, z) => {
+const nearestOf = (solids: readonly Solid[]): Field => {
+    const fields = solids.map(({ field }) => field);
+    const reaches = Float64Array.from(
+        solids.flatMap(({ bounds: [low, high] }) => [...low.map((end) => end - 1), ...high.map((end) => end + 1)]),
+    );
+    return (x, y, z) => {
         let nearest = 4;
-        for (const { field, bounds } of solids) {
-            const [low, high] = bounds;
+        for (let index = 0; index < fields.length; index++) {
+            const at = index * 6;
             if (
-                x < low[0] - 1 ||
-                y < low[1] - 1 ||
-                z < low[2] - 1 ||
-                x > high[0] + 1 ||
-                y > high[1] + 1 ||
-                z > high[2] + 1
+                x < reaches[at] ||
+                y < reaches[at + 1] ||
+                z < reaches[at + 2] ||
+                x > reaches[at + 3] ||
+                y > reaches[at + 4] ||
+                z > reaches[at + 5]
             )
                 continue;
-            nearest = Math.min(nearest, field(x, y, z));
+            nearest = Math.min(nearest, fields[index](x, y, z));
         }
         return nearest;
     };
+};
 
 /** The spaces of a cave gathered into fields: what its chambers and passages open, what is kept clear. */
 type CaveShape = { local: Field; kept: Field; pillars: Field[]; chimneys: Solid[]; cores: Solid[] };
@@ -431,6 +444,10 @@ const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: re
 /** How far the rock stands back from where bodies walk on hewn stairs before it is roughened, in metres. */
 const hewnSlack = 0.45;
 
+/** How wide the fillet between hewn rock and the walls round it is, and the most its lumps stand out, in metres. */
+const meldWidth = 0.5;
+const mostLumps = 0.32;
+
 /**
  * The rock a room hewed and the air over its steps (see `hewn.ts`), as fields. Neither reaches the seams,
  * where the mouths alone decide, and a skin of rock is left over the edge walls a stair climbs against.
@@ -450,12 +467,16 @@ const hewnFieldsOf = (context: ChunkContext) => {
          * it, at a point in world space `world`.
          */
         meld: (open: number, [x, y, z]: Vec3, [wx, wy, wz]: Vec3, reach: number): number => {
+            const hewn = rock(x, y, z);
+            // Further off than its lumps and the fillet reach, it changes nothing.
+            if (mostLumps - hewn - (1 - reach) * 2 + meldWidth < open) return open;
+
             const lumps =
                 0.2 * valueNoise(wx * 0.8 + 5.3, wy * 0.9, wz * 0.8) +
                 0.08 * valueNoise(wx * 2.2, wy * 2.2 + 3.1, wz * 2.2) +
                 0.03 * valueNoise(wx * 5, wy * 5, wz * 5);
-            const solid = -(rock(x, y, z) + lumps) - (1 - reach) * 2;
-            return -smoothMin(-open, -solid, 0.5);
+            const solid = -(hewn + lumps) - (1 - reach) * 2;
+            return -smoothMin(-open, -solid, meldWidth);
         },
     };
 };
@@ -490,7 +511,7 @@ const airOf = (
         if (beyond && seams[beyond] === 'closed') return 1;
 
         let open = 4;
-        for (const field of mouthFields) open = Math.min(open, field(x, y, z));
+        for (const field of mouthFields) open = Math.min(open, field(x, y, z, open));
         const inward = Math.min(x, z, size - x, size - z);
         // Clearings reach the edge walls, for the stairs and landings against them; only on the seam itself
         // does the mouth alone decide.

@@ -24,7 +24,7 @@ import { flameCard } from '../shared/flameCard';
 import { cornersRound, distanceBetween } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import { swellAt, swellSlope } from '../shared/swell';
-import { dot, minus } from '../shared/vectors';
+import { dot, length3, minus } from '../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Hang, LightBehavior } from '../types/lights';
 import type { Drive } from '../types/machinery';
@@ -322,7 +322,7 @@ const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
  */
 const soundTriangles = ({ positions, normals, uvs, hangs, drives, covers }: Bucket) => {
     const sound = (i: number) => {
-        const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+        const length = length3(normals[i], normals[i + 1], normals[i + 2]);
         return length > 0.5 && Number.isFinite(length);
     };
     let broken = false;
@@ -1674,7 +1674,9 @@ export class MeshBatcher {
         const bucket = this.bucketOf(slot);
         this.hold(positions.length / 3);
         for (let i = 0; i < positions.length; i++) {
-            const [p, n, uv] = [positions[i], normals[i], uvs[i]];
+            const p = positions[i];
+            const n = normals[i];
+            const uv = uvs[i];
             bucket.positions.push(p[0], p[1], p[2]);
             bucket.normals.push(n[0], n[1], n[2]);
             bucket.uvs.push(uv[0], uv[1]);
@@ -1709,18 +1711,20 @@ export class MeshBatcher {
         const [offsetX, offsetZ] = this.frame ? [0, 0] : this.origin;
         const count = shape.attributes.position.count;
         for (let i = 0; i < count; i++) {
-            const [x, y, z] = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]];
-            const [nx, ny, nz] = [normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]];
+            const x = position[i * 3];
+            const y = position[i * 3 + 1];
+            const z = position[i * 3 + 2];
+            const nx = normal[i * 3];
+            const ny = normal[i * 3 + 1];
+            const nz = normal[i * 3 + 2];
             bucket.positions.push(
                 t[0] * x + t[4] * y + t[8] * z + t[12],
                 t[1] * x + t[5] * y + t[9] * z + t[13],
                 t[2] * x + t[6] * y + t[10] * z + t[14],
             );
-            const [cx, cy, cz] = [
-                n[0] * nx + n[3] * ny + n[6] * nz,
-                n[1] * nx + n[4] * ny + n[7] * nz,
-                n[2] * nx + n[5] * ny + n[8] * nz,
-            ];
+            const cx = n[0] * nx + n[3] * ny + n[6] * nz;
+            const cy = n[1] * nx + n[4] * ny + n[7] * nz;
+            const cz = n[2] * nx + n[5] * ny + n[8] * nz;
             const length = Math.hypot(cx, cy, cz) || 1;
             bucket.normals.push(cx / length, cy / length, cz / length);
             if (uvFactor !== 'planar') {

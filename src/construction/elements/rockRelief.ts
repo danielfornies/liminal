@@ -22,12 +22,14 @@ const reliefReach = 2.8;
 /** How thick the beds the rock was laid down in are, in metres, before they warp. */
 const bedMeters = 1.1;
 
-/** A value from 0 to 1 for a corner of a lattice, `draw` of several. */
-const cornerValue = (i: number, j: number, k: number, draw: number): number => {
-    let h = (i * 374761393 + j * 668265263 + k * 1274126177 + draw * 974634777) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) & 0xffff) / 0x10000;
+/** A value from 0 to 1 for a corner of a lattice, its three whole numbers and its `draw` of several folded into one. */
+const cornerValue = (folded: number): number => {
+    const mixed = Math.imul(folded ^ (folded >>> 13), 1274126177);
+    return ((mixed ^ (mixed >>> 16)) & 0xffff) / 0x10000;
 };
+
+/** What each draw of a corner adds to what its three whole numbers fold into. */
+const drawStep = 974634777;
 
 /** The cell a point lies in, of cells a unit across set irregularly: a value from 0 to 1 of its own, how far its middle is, and how far its nearest edge. */
 type Cell = { value: number; middle: number; edge: number };
@@ -37,18 +39,28 @@ type Cell = { value: number; middle: number; edge: number };
  * a third of the time.
  */
 const cellAt = (x: number, y: number, z: number): Cell => {
-    const [i0, j0, k0] = [Math.floor(x - 0.5), Math.floor(y - 0.5), Math.floor(z - 0.5)];
-    let [nearest, second, value] = [9, 9, 0];
+    const i0 = Math.floor(x - 0.5);
+    const j0 = Math.floor(y - 0.5);
+    const k0 = Math.floor(z - 0.5);
+    let nearest = 9;
+    let second = 9;
+    let own = 0;
     for (let corner = 0; corner < 8; corner++) {
-        const [i, j, k] = [i0 + (corner & 1), j0 + ((corner >> 1) & 1), k0 + (corner >> 2)];
-        const dx = i + 0.2 + 0.6 * cornerValue(i, j, k, 1) - x;
-        const dy = j + 0.2 + 0.6 * cornerValue(i, j, k, 2) - y;
-        const dz = k + 0.2 + 0.6 * cornerValue(i, j, k, 3) - z;
+        const i = i0 + (corner & 1);
+        const j = j0 + ((corner >> 1) & 1);
+        const k = k0 + (corner >> 2);
+        const folded = i * 374761393 + j * 668265263 + k * 1274126177;
+        const dx = i + 0.2 + 0.6 * cornerValue((folded + drawStep) | 0) - x;
+        const dy = j + 0.2 + 0.6 * cornerValue((folded + 2 * drawStep) | 0) - y;
+        const dz = k + 0.2 + 0.6 * cornerValue((folded + 3 * drawStep) | 0) - z;
         const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (distance < nearest) [second, nearest, value] = [nearest, distance, cornerValue(i, j, k, 4)];
-        else if (distance < second) second = distance;
+        if (distance < nearest) {
+            second = nearest;
+            nearest = distance;
+            own = (folded + 4 * drawStep) | 0;
+        } else if (distance < second) second = distance;
     }
-    return { value, middle: nearest, edge: second - nearest };
+    return { value: cornerValue(own), middle: nearest, edge: second - nearest };
 };
 
 /** Teats of rock hanging from a roof, the roots of the dripstone that grows there, up to 1 at their tips. */
@@ -74,7 +86,7 @@ const brokenRock = ([wx, wy, wz]: Vec3, y: number, { coarse, middle }: Swells): 
         ((block.value - 0.3) * 0.6 * over - block.value * 0.3 * (1 - over)) * face -
         (1 - face) * 0.16 -
         gully * (0.26 + 0.2 * over) +
-        teats(wx, wz) * 0.75 * over
+        (over > 0 ? teats(wx, wz) * 0.75 * over : 0)
     );
 };
 
@@ -97,7 +109,7 @@ const moltenRock = ([wx, wy, wz]: Vec3, y: number, { coarse, middle, fine }: Swe
         split * 0.26 +
         fine * 0.12 * over -
         burst * 0.4 +
-        teats(wx, wz) * 0.8 * over
+        (over > 0 ? teats(wx, wz) * 0.8 * over : 0)
     );
 };
 
@@ -123,10 +135,13 @@ export const roughen = (
 
     const coarse = valueNoise(wx * 0.42, wy * 0.5, wz * 0.42);
     const swell = (0.2 + 0.5 * smoothstep(1.8, 4.5, y)) * coarse + 0.16 * middle + 0.06 * fine;
-    const relief = (grain === 'broken' ? brokenRock : moltenRock)(world, y, { coarse, middle, fine });
+    const shaped = smoothstep(0.1, 0.5, y);
+    const relief =
+        shaped > 0 ? (grain === 'broken' ? brokenRock : moltenRock)(world, y, { coarse, middle, fine }) * shaped : 0;
     // Rock more rugged than a cave's folds into crags overhead, above the heads of those walking under it:
     // bulges hanging out over the floor and creases cut back between them.
-    const crease = 0.5 - Math.abs(valueNoise(wx * 0.8, wy * 0.6, wz * 0.8));
-    const crags = (rugged - 1) * smoothstep(2.2, 4, y) * (0.35 * coarse + 0.5 * crease);
-    return open + (swell + relief * smoothstep(0.1, 0.5, y) + crags) * blend + shrink * (1 - blend);
+    const folded = (rugged - 1) * smoothstep(2.2, 4, y);
+    const crease = folded ? 0.5 - Math.abs(valueNoise(wx * 0.8, wy * 0.6, wz * 0.8)) : 0;
+    const crags = folded * (0.35 * coarse + 0.5 * crease);
+    return open + (swell + relief + crags) * blend + shrink * (1 - blend);
 };

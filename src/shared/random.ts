@@ -100,16 +100,22 @@ const mixInto = (hashValue: number, part: number): number => {
     return (Math.imul((mixed << 13) | (mixed >>> 19), 5) + 0xe6546b64) | 0;
 };
 
-/** The same as `hashUnit(seed, i, j)`, without its lists: noise asks for it a great many times. */
-export const latticeUnit = (seed: number, i: number, j: number): number => {
-    let hashValue = mixInto(mixInto(mixInto(0x811c9dc5 ^ 3, seed), i), j);
-    hashValue ^= hashValue >>> 16;
+const unitOf = (mixed: number): number => {
+    let hashValue = mixed ^ (mixed >>> 16);
     hashValue = Math.imul(hashValue, 0x85ebca6b);
     hashValue ^= hashValue >>> 13;
     hashValue = Math.imul(hashValue, 0xc2b2ae35);
     hashValue ^= hashValue >>> 16;
     return (hashValue >>> 0) / 4294967296;
 };
+
+/** The same as `hashUnit(seed, i, j)`, without its lists: noise asks for it a great many times. */
+export const latticeUnit = (seed: number, i: number, j: number): number =>
+    unitOf(mixInto(mixInto(mixInto(0x811c9dc5 ^ 3, seed), i), j));
+
+/** The same as `hashUnit(i, j, k, draw)`, without its lists: `draw` of several for a cell of a grid in space. */
+export const cellUnit = (i: number, j: number, k: number, draw: number): number =>
+    unitOf(mixInto(mixInto(mixInto(mixInto(0x811c9dc5 ^ 4, i), j), k), draw));
 
 /** Smooth value noise in `[-1, 1]` with one lattice point per unit. */
 export const valueNoise = (x: number, z: number, seed: number): number => {
