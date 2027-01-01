@@ -12,6 +12,38 @@ This applies to every dream, including the one you are in.
 - The granite in the museum has been polished. You can see the room in it. Count the statues, if you like.
 - The gravestones, the sandstone and the old stones in the convent are made of stone.
 
+## 1 January 2027, in case of emergency
+
+This applies to every dream. Where a lift has already been promised, in the dream you are in, it will still come.
+
+- Behind the green lamps in the metro there are stairs now. You are not supposed to take the lift in an emergency. Nobody has said what the emergency is.
+- There are four short flights, and a small lamp on each landing. The door closes behind you. It does not lock. You may go back down whenever you like.
+- You come out of a brick hut a long way from where you went in. It is best not to work out how far that was in steps.
+- In some places there is a flight too many. If you think you have passed a landing before, you have.
+
+## 1 January 2027, the ground
+
+This applies to every dream, including the one you are in. Rooms you have already walked through are put right as well.
+
+- When your street was put back on its hill, the lawns were not told. Neither were some of the houses. They stayed where they were, several metres down, and the trees stood over them on nothing.
+- They have come up. You may step off the end of the road again. There is something there.
+- In older dreams the open ground was sometimes laid by people who had been given another dream's drawings. They have been given yours.
+
+## 1 January 2027, put together
+
+This applies to every dream, including the one you are in.
+
+- In the gallery there is a hall of sculptures made out of other sculptures. On a computer it is ready in less than half the time, and on a phone a little sooner. The god with ten arms had been sent for once for every arm.
+- Every one of them is exactly as it was, which is to say, not as it was.
+
+## 1 January 2027, the way back up
+
+This is for dreams of the Drift begun from now on. The front of your house is for every dream.
+
+- The hill is there at the end as well. You come to it from the bottom.
+- Your front door is at the top. It has been able to see you for some time.
+- The front of your own house had sunk a little while nobody was looking at it. It has been asked to stand up straight.
+
 ## 1 January 2027, luggage
 
 This applies to the building, not to any dream.

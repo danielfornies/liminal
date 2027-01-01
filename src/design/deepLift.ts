@@ -4,8 +4,8 @@ import { isBesideCrossing } from './estateRailway';
 import { estatePlaceAt, liesOnEstate } from './hillEstate';
 
 /**
- * The lift out of the metro for when nothing else runs: a car behind an iron door off the side of a line, and the same car in a
- * brick hut far away, out in the open. Lengths are in metres, in the car's own frame: its floor at 0, its middle at the
+ * The lift out of the metro, kept for the worlds that have one: every new way out is a stair (`escapeStair.ts`). A car behind an
+ * iron door off the side of a line, and the same car in a brick hut far away, out in the open. Lengths are in metres, in the car's own frame: its floor at 0, its middle at the
  * origin, its one door along +z.
  */
 export const deepLiftConfig = {
@@ -30,7 +30,7 @@ export const deepLiftTiming = {
     release: 0.9,
 } as const;
 
-/** The open country a lift comes up in, and the room its hut stands in there; in the gardens, only beside the railway. */
+/** The open country a lift or a stair comes up in, and the room a lift's hut stands in there; in the gardens, only beside the railway. */
 export const liftHeads = {
     forest: 'forestLiftHead',
     winter: 'winterLiftHead',
@@ -39,11 +39,11 @@ export const liftHeads = {
     backyards: 'railwayLiftHead',
 } as const satisfies Partial<Record<ZoneId, string>>;
 
-type LiftCountry = keyof typeof liftHeads;
+export type LiftCountry = keyof typeof liftHeads;
 
 export const hasLiftHeads = (zone: ZoneId): zone is LiftCountry => zone in liftHeads;
 
-/** Whether a lift may come up in a chunk of `zone`: anywhere in the wild, but in the gardens where the walk comes by the railway. */
+/** Whether a lift or a stair may come up in a chunk of `zone`: anywhere in the wild, but in the gardens where the walk comes by the railway. */
 export const mayHoldLift = (seed: number, chunk: ChunkCoordinates, zone: ZoneId): boolean =>
     hasLiftHeads(zone) &&
     (zone !== 'backyards' ||

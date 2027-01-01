@@ -1,3 +1,4 @@
+import { inTurnedFrame } from '../shared/geometry';
 import type { LockPlace } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
@@ -35,12 +36,6 @@ export type HeldWater = {
 };
 
 const quarter = Math.PI / 2;
-
-/** A vector over the floor turned `turns` quarter turns about the vertical, as a frame of the chunk's is. */
-const turned = ([x, z]: Vec2, turns: number): Vec2 => {
-    const [cos, sin] = [Math.round(Math.cos(turns * quarter)), Math.round(Math.sin(turns * quarter))];
-    return [x * cos + z * sin, z * cos - x * sin];
-};
 
 /** The door of the end a lock or a lift stands at. */
 const doorOf = (place: LockPlace): string => (place.end === 'lift' ? place.doors.lift : place.doors[place.end]);
@@ -100,12 +95,12 @@ export class LockPassage {
             this.lock.update(deltaSeconds);
             return;
         }
-        this.at = turned([position[0] - place.middle[0], position[1] - place.middle[2]], -place.turns);
+        this.at = inTurnedFrame([position[0] - place.middle[0], position[1] - place.middle[2]], -place.turns);
         const wasWorking = this.isWorking;
         const farEnd = this.farEnd();
         this.lock.update(deltaSeconds, {
             end: place.end,
-            body: { at: this.at, velocity: turned(velocity, -place.turns) },
+            body: { at: this.at, velocity: inTurnedFrame(velocity, -place.turns) },
             openness: this.opennessOf(here, doorOf(place)),
             leads: farEnd !== undefined,
             isReady: !farEnd || this.around.isBuilt(farEnd),
@@ -154,7 +149,7 @@ export class LockPassage {
         this.hold(false);
         doors.stand(doorOf(from), 1);
         doors.stand(doorOf(to), 0);
-        const [x, z] = turned(this.at, to.turns);
+        const [x, z] = inTurnedFrame(this.at, to.turns);
         [this.here, this.place] = [there, to];
         this.hold(true);
         arrive([to.middle[0] + x, to.middle[1], to.middle[2] + z], (to.turns - from.turns) * quarter);

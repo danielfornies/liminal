@@ -15,6 +15,7 @@ import type { BeastDraw } from '../construction/props/beastPieces';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
 import type { DreamerState } from '../construction/props/dreamer/slips';
 import { drawHuntingBeast } from '../construction/props/huntingBeast';
+import { worldRulesOf } from '../design/journey';
 import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -388,7 +389,13 @@ export class ChunkStreamer {
         this.drawing.set(key, request);
         const current = () => this.drawing.get(key) === request;
         const draw = (info: ChunkInfo) =>
-            this.drawers.run({ kind: 'chunk', info, detail: this.detail, oddities: this.oddities });
+            this.drawers.run({
+                kind: 'chunk',
+                info,
+                rules: worldRulesOf(info.worldSeed),
+                detail: this.detail,
+                oddities: this.oddities,
+            });
         const drawn = this.plans?.isThere
             ? this.plans.room(coordinates).then((info) => (info && current() ? draw(info) : undefined))
             : draw(this.layout.commitInfo(coordinates));

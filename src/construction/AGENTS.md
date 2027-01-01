@@ -174,6 +174,9 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Keep what a chunk holds plain data.** A chunk's `ChunkInfo` and everything its `contents()` returns cross
   between threads, so they hold no functions and no class instances, short of `ground`, which the page
   makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.
+- **A worker knows only what it is told.** The edition, the dream and the chosen stretches of a world are kept by seed in each thread,
+  so every request to draw a chunk carries them (`WorldRules` in `design/journey.ts`). Without them a worker lays the land and the
+  streets of an older or another dream by the rules of a new Drift, metres off from where the page has them.
 - **Stay in budget.** `tests/budgetChecks.ts` keeps every archetype within a per-chunk triangle and light
   budget, drawn at the high preset's detail, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
   reachable from one another on foot, and its deepest and highest floors within reach.
@@ -302,10 +305,12 @@ still builds on a level floor at 0, and the slope is laid over the whole room at
 - **What is solid** is cut into pieces of two metres, each lifted by its own amount (`swellColliders.ts`).
 - **The floor** is lifted where it is asked for: `regionHeight` for a patch of floor, `worldGroundHeight` for the ground.
 - Lamps, spots, seats, rails and whatever sounds are lifted whole, by the slope beneath them.
-- **A tunnel that dips takes its shell down with it**, and only its water stands level, at `ChunkInfo.waterline`.
-- **`context.steadily` keeps what it builds where it says**: the shell of a room over the clouds, the land far below, a slide through several rooms.
+- **The shell goes with the slope**: the ground, the edge walls and the fronts on them, or the lawns and houses of a hill would stay
+  behind while the street and the trees rise. `tests/groundUnderfoot.test.ts` holds what is drawn to what is walked on.
+- **A tunnel that dips** keeps only its water level, at `ChunkInfo.waterline`.
+- **`context.steadily` keeps what it builds where it says**: the shell of a room over the clouds (`ZoneDefinition.aloft`), which is the land far below, and a slide through several rooms.
 - **`context.raised` stands what it builds higher as it is**, with its doors and lamps: the front of a building among the villas, which
-  the street draws, and which is level whatever the street does (`standsOver` in `shell.ts`).
+  the street draws, and which is level whatever the street does (`onEdge` in `shell.ts`, which keeps it steady too).
 - A room in the open is seen from afar on its slope as well (`standInOf`).
 - An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
 
