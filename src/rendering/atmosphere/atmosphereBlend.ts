@@ -86,9 +86,11 @@ export const channels = {
     cityBeyond: afterParticles + 26,
     /** How much of a say the place has in the sky's colour round it. CPU only: the sky's map is softened by it. */
     skyShare: afterParticles + 27,
+    /** How far the light falls straight into the place at whatever hour (`Atmosphere.hours`). CPU only, as `hours`. */
+    overhead: afterParticles + 28,
 } as const;
 
-export const vectorLength = channels.skyShare + 1;
+export const vectorLength = channels.overhead + 1;
 /** Enough layers for every particle kind, the wind, the open sky, the smog, the snow and the sea, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.sea + 1) / 4);
 
@@ -159,7 +161,8 @@ export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: Archetype
     vector[channels.polarAurora] = atmosphere.polarAurora ?? 0;
     vector[channels.snowCover] = atmosphere.snowCover ?? 0;
     vector[channels.sunBreaks] = atmosphere.sunBreaks ?? 0;
-    vector[channels.hours] = atmosphere.hours === true ? 1 : 0;
+    vector[channels.hours] = atmosphere.hours === true || atmosphere.hours === 'overhead' ? 1 : 0;
+    vector[channels.overhead] = atmosphere.hours === 'overhead' ? 1 : 0;
     vector[channels.gold] = atmosphere.hours === 'gold' ? 1 : 0;
     vector[channels.sunShafts] = atmosphere.sunShafts ?? 0;
     vector[channels.sea] = atmosphere.sea ? 1 : 0;

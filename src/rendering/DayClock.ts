@@ -9,6 +9,7 @@ import {
     mixedHours,
     moonWay,
     noonElevation,
+    overheadLight,
     skyBodyAt,
 } from '../design/hours';
 import { worldConfig } from '../design/worldConfig';
@@ -39,8 +40,11 @@ const radians = Math.PI / 180;
 const brightest = (light: HourLight): number => Math.max(...light.sun);
 const moonlight = brightest(hourAt((moonWay.rises + moonWay.sets) / 2).light);
 
-/** How far the places in view keep the hours, and how far they stay in their gold evening, each from 0 to 1. */
-export type HoursKept = { keeps: number; gold: number };
+/**
+ * How far the places in view keep the hours, how far they stay in their gold evening, and how far the light falls straight
+ * into them at whatever hour, each from 0 to 1.
+ */
+export type HoursKept = { keeps: number; gold: number; overhead: number };
 
 /** Whether something so far on, from 0 to 1, counts as on: at two marks, so a look along a border does not switch it to and fro. */
 const holds = (amount: number, was: boolean): boolean => amount > (was ? 0.4 : 0.6);
@@ -67,11 +71,13 @@ export class DayClock {
     /** Whether the hour stands still, as on the streets of home on the way out: it is always one afternoon there (`homeSecond`). */
     stands = false;
     private second: number;
-    private readonly kept: HoursKept = { keeps: 0, gold: 0 };
+    private readonly kept: HoursKept = { keeps: 0, gold: 0, overhead: 0 };
     /** Whether the light comes from where the hour has it, rather than from the noon of places that keep none. */
     private byTheHour = false;
     /** Whether it comes from the evening that stays. */
     private inGold = false;
+    /** Whether it falls straight in, from as high as at noon, whether from the sun or the moon. */
+    private fallsStraight = false;
     private body: 'sun' | 'moon' = 'sun';
     /** How much of the light comes through while the sun or the moon goes elsewhere: 1 but for that moment. */
     private unveiled = 1;
@@ -101,13 +107,16 @@ export class DayClock {
             const t = whole ? 1 : dampFactor(pace.settles, deltaSeconds);
             this.kept.keeps += (places.keeps - this.kept.keeps) * t;
             this.kept.gold += (places.gold - this.kept.gold) * t;
+            this.kept.overhead += (places.overhead - this.kept.overhead) * t;
         }
-        const { keeps, gold } = this.kept;
+        const { keeps, gold, overhead } = this.kept;
         this.byTheHour = holds(keeps, this.byTheHour);
         this.inGold = holds(gold, this.inGold);
+        this.fallsStraight = holds(overhead, this.fallsStraight);
         // Once no other hour is left in the light, the clock can be set without a jump.
         if (this.inGold && keeps < pace.settled && this.heldAt === undefined) this.second = heldGoldSecond;
-        this.light = mixedHours(hourKept(light, keeps), heldGold.light, gold);
+        const reaching = mixedHours(light, overheadLight(light, this.second), overhead);
+        this.light = mixedHours(hourKept(reaching, keeps), heldGold.light, gold);
         // An evening that stays is always on the side the sun sets.
         const fromDawn = rising && !this.inGold;
         this.follow(deltaSeconds, this.aim(fromDawn), whole);
@@ -140,6 +149,10 @@ export class DayClock {
         if (!this.byTheHour && !this.inGold) {
             this.wanted.copy(noon);
             return 'sun';
+        }
+        if (this.fallsStraight && !this.inGold) {
+            this.wanted.copy(noon);
+            return up.body;
         }
         if (up.body === 'sun') {
             // Along the arc from noon down to where it sets or rises, and a little on under the horizon.

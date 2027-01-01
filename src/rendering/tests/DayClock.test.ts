@@ -4,10 +4,12 @@ import { createSharedUniforms } from '../../materials/sharedUniforms';
 import { DayClock, type HoursKept } from '../DayClock';
 
 const frame = 1 / 30;
-const keepsAll: HoursKept = { keeps: 1, gold: 0 };
-const keepsNone: HoursKept = { keeps: 0, gold: 0 };
+const keepsAll: HoursKept = { keeps: 1, gold: 0, overhead: 0 };
+const keepsNone: HoursKept = { keeps: 0, gold: 0, overhead: 0 };
 /** A garden, where the evening stays. */
-const staysGold: HoursKept = { keeps: 0, gold: 1 };
+const staysGold: HoursKept = { keeps: 0, gold: 1, overhead: 0 };
+/** A canyon, which the light only ever falls straight into. */
+const fallsStraight: HoursKept = { keeps: 1, gold: 0, overhead: 1 };
 
 const clockAt = (heldAt?: number, places = keepsAll) => {
     const shared = createSharedUniforms();
@@ -56,6 +58,21 @@ describe('the clock of the open places', () => {
         expect(largestTurn(there, 20, keepsNone)).toBe(0);
         expect(there.clock.shining.y).toBeCloseTo(0.88, 1);
         expect(there.shared.u_hourSun.value.x).toBeCloseTo(1, 1);
+    });
+
+    test('has the light fall straight into a canyon, from the sun by day and the moon by night, and no other way', () => {
+        for (const hour of [hourNames.day, hourNames.night + 60]) {
+            const { shared, clock } = clockAt(hour, fallsStraight);
+            expect(clock.shining.y).toBeCloseTo(0.88, 1);
+            expect(shared.u_moon.value).toBeCloseTo(hour === hourNames.day ? 0 : 1);
+            expect(Math.max(...shared.u_hourSun.value.toArray())).toBeGreaterThan(0.5);
+        }
+        for (const hour of [hourNames.sunset, hourNames.dusk, hourNames.twilight])
+            expect(Math.max(...clockAt(hour, fallsStraight).shared.u_hourSun.value.toArray())).toBe(0);
+    });
+
+    test('never turns the light in a canyon while it shows, all day and night', () => {
+        expect(largestTurn(clockAt(undefined, fallsStraight), dayLength, fallsStraight)).toBe(0);
     });
 
     test('leaves the sun low over a garden at any hour, on the side it sets', () => {

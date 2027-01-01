@@ -87,6 +87,7 @@ export const wildZones = {
         footsteps: 'sand',
         soundscape: { beds: { rain: 0.55, wind: 0.75, drone: 0.15 }, reverb: 0.6, eventsPerMinute: 0.9 },
         atmosphere: {
+            hours: 'overhead',
             fog: { color: '#c08a60', densityPerMeter: 0.011 },
             sky: { zenithColor: '#3f74b4', stars: 0, clouds: 0.12, share: 0.05 },
             // The shade between the walls is lit by sun glancing off the sandstone above, warm and growing

@@ -162,7 +162,7 @@ their skylights. How low the haze lies before the sky goes by the air at the eye
 **The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
 `DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
 under until the next. Where the light has to come from elsewhere altogether, as on the way from a desert at night into a
-canyon that keeps no hours, it dims for a moment as behind a cloud and moves while it is out (`follow`).
+canyon it falls straight into, it dims for a moment as behind a cloud and moves while it is out (`follow`).
 
 **Leaves throw their shadows only near the player** (`shadeNearby` in `world/nearby.ts`, `castShadow: 'near'` on a material).
 Only those of the gardens and glasshouses throw any, and the trees of La Florida by patches of their own (`addCrownShade`): thousands of cards with holes in them, which the sun's shadows would
@@ -476,7 +476,8 @@ WebGPU refuses to draw a picture that reads itself.
 Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in
 `materials/nodes/sunlit.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
-It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
+It takes the colour and the strength of the hour (`u_hourSun`), so by night the same beam is the moon's. It throws no spot or
+fill of its own, and is not drawn at all beyond 32 m.
 
 ### The parted light
 

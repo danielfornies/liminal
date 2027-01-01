@@ -34,6 +34,7 @@ describe('the look of every place', () => {
     test('goes by one clock on open land, or by a time of its own that never turns to day', () => {
         for (const id of ['field', 'downs', 'cornfield', 'backyards', 'courtyard', 'cliffTerraces', 'sea'] as const)
             expect(zones[id].atmosphere, id).toHaveProperty('hours', true);
+        expect(zones.canyon.atmosphere).toHaveProperty('hours', 'overhead');
         expect(zoneUnderSky(zones.courtyard, 'clubYard').atmosphere).not.toHaveProperty('hours');
     });
 });

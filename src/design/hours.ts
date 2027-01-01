@@ -1,4 +1,4 @@
-import { lerp, smoothFraction } from '../shared/math';
+import { lerp, smoothFraction, smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
 import { lerp3 } from '../shared/vectors';
 import type { Vec3 } from '../types/geometry';
@@ -311,6 +311,30 @@ export const skyBodyAt = (seconds: number): SkyBody => {
     if (second < rises || second >= sets) return { body: 'sun', elevation: sunElevation(second) };
 
     return { body: 'moon', along: lerp(from, to, (second - rises) / (sets - rises)) };
+};
+
+/**
+ * The light in a place sunk so deep that it falls straight in or not at all (`Atmosphere.hours`, `overhead`): the sun is gone
+ * behind the walls from `gone` degrees up, and all there from `whole` on, and the moon, in a slot of dark rock, shows by
+ * `moon` times as much of each colour as it does over open ground. An evening makes its colours richer by only `vivid` as much,
+ * since rock that is red already would burn.
+ */
+const overhead: { gone: number; whole: number; moon: Vec3; vivid: number } = {
+    gone: 12,
+    whole: 34,
+    moon: [1.15, 2.1, 4.4],
+    vivid: 0.3,
+};
+
+/** `light`, the light `seconds` into a day, as it is down in such a place. */
+export const overheadLight = (light: HourLight, seconds: number): HourLight => {
+    const up = skyBodyAt(seconds);
+    const { gone, whole, moon, vivid } = overhead;
+    const reaching = up.body === 'sun' ? smoothstep(gone, whole, up.elevation) : 1;
+    const [r, g, b] = up.body === 'sun' ? ([1, 1, 1] as const) : moon;
+    const [red, green, blue] = light.sun;
+    const sun: Vec3 = [red * r * reaching, green * g * reaching, blue * b * reaching];
+    return { ...light, sun, rays: [0, 0, 0], vivid: light.vivid * vivid };
 };
 
 /** The second of the day the sun stands as low as in the evening that stays, on its way down: where the clock goes on from it. */

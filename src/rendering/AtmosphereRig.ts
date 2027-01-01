@@ -299,11 +299,13 @@ export class AtmosphereRig {
 
     /** How the places in view keep the hours, or undefined where none of them lets the sky in. */
     private hoursKept(): HoursKept | undefined {
-        const [open, hours, gold] = [channels.open, channels.hours, channels.gold].map((at) => this.target[at]);
+        const [open, hours, gold, overhead] = [channels.open, channels.hours, channels.gold, channels.overhead].map(
+            (at) => this.target[at],
+        );
         const skylit = Math.max(open, gold);
         if (skylit <= 0.05) return undefined;
 
-        return { keeps: hours / skylit, gold: gold / skylit };
+        return { keeps: hours / skylit, gold: gold / skylit, overhead: overhead / skylit };
     }
 
     /** Hands the light the air catches to the shafts of sun (`SunShafts`): the sun's own, as the hour and the `weather` leave it. */

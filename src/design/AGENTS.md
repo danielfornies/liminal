@@ -847,8 +847,11 @@ the other side of the sky.
 - **`rays` are nothing while the sun and the moon change places**, since they fan out from wherever the light comes from.
 - **A lamp may wait for the evening** (`dusk` in `types/lights.ts`): it comes on once the light has gone far enough, and out again in
   the morning (`shared/lightBehavior.ts`).
-- Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon
-  rain or the canyon with its cut beams, keeps no hours: leave `hours` out.
+- Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell or the neon
+  rain, keeps no hours: leave `hours` out.
+- **A place sunk deep between walls keeps them `overhead`**, as the canyon does: the light only ever falls straight in, down the
+  beams its rooms are laid for (`sunInto` in `archetypes/canyon.ts`). By day it is the sun's. It fades as the sun sinks behind the
+  walls, there is none at dusk, and by night the moon stands over the slot and its beams are blue (`overheadLight`).
 - **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
   none. Its sun stands still, low on the side it sets (`heldGold`), whatever the hour is elsewhere. On the way in from a
   place at another hour the light veils over, and comes back from the west.
