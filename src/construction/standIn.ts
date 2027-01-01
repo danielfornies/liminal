@@ -389,7 +389,9 @@ const originOf = ({ coordinates }: ChunkInfo): Vec2 => [
 
 /** The surfaces of a chunk's rough likeness: see {@link drawStandIn}. */
 export const standInOf = (info: ChunkInfo, grain: StandInGrain): BatchedGeometry[] => {
-    const mesh = new MeshBatcher(originOf(info));
+    // The ways over the clouds are drawn apart (`farWaysOf`). Any other slope in the open carries all that stands on it.
+    const swell = info.zone.aloft || info.zone.enclosure === 'indoor' ? undefined : info.swell;
+    const mesh = new MeshBatcher(originOf(info), 1, 0, swell);
     drawStandIn(info, mesh, grain);
     return mesh.entries();
 };

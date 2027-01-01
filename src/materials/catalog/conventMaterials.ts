@@ -6,15 +6,17 @@ import { bractSprayTexture, vineSprayTexture } from '../textures/gardenTextures'
 import { courseStoneTexture } from '../textures/grandTextures';
 import { cragRockTexture } from '../textures/rockTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { leafClusterTexture } from '../textures/wildTextures';
+import { pineTuftTexture } from '../textures/wildTextures';
 import { houseLeaf } from './gardenMaterials';
 import { hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    conventWhite: recipe(() => plasterTexture({ seed: 13001, color: hex('#ece7da') })),
-    conventPlaster: recipe(() => plasterTexture({ seed: 13002, color: hex('#dccdac') })),
-    conventOchre: recipe(() => plasterTexture({ seed: 13003, color: hex('#dcb878') })),
-    conventStone: recipe(() => plasterTexture({ seed: 13004, color: hex('#d8cbad') })),
+    conventWhite: laidAt([2, 2], (meters) => plasterTexture({ seed: 13001, color: hex('#ece7da'), meters })),
+    conventPlaster: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 13002, color: hex('#dccdac'), meters })),
+    conventOchre: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 13003, color: hex('#dcb878'), meters })),
+    conventStone: laidAt([2, 2], (meters) =>
+        plasterTexture({ seed: 13004, color: hex('#d8cbad'), meters, photo: 'rock' }),
+    ),
     conventPaving: recipe(() =>
         crazyPavingTexture({
             seed: 13005,
@@ -55,9 +57,7 @@ const textures = {
     naveStone: laidAt([4.2, 3.2], (meters) =>
         courseStoneTexture({ seed: 13018, color: hex('#cdbd9a'), mortar: hex('#b5a684'), courses: 7, meters }),
     ),
-    pineRoof: recipe(() =>
-        leafClusterTexture({ seed: 13017, color: hex('#26331a'), tip: hex('#7a8a3a'), size: 512, leaf: 'needles' }),
-    ),
+    pineRoof: recipe(() => pineTuftTexture({ seed: 13017, color: hex('#26331a'), tip: hex('#7a8a3a') })),
     /** Doors and shutters of the houses on the cliff: boards, and the blue-green they have been painted every spring. */
     doorTeal: recipe(() => hoardingTexture({ seed: 13019, color: hex('#23757a'), size: 256, boards: 5, holds: 0.8 })),
     bracts: recipe(() => bractSprayTexture({ seed: 13015, color: hex('#8c1c70'), tip: hex('#e56ac0') })),
@@ -96,30 +96,26 @@ export const conventMaterials = {
     /** The white of its columns and its church. */
     conventWhite: {
         kind: 'standard',
-        textures: textures.conventWhite,
+        ...textures.conventWhite,
         patches: { cover: 0.1, meters: 0.9, amount: 0.16, color: '#a8987a' },
-        repeatMeters: [2, 2],
         normalScale: 1.5,
     },
     conventPlaster: {
         kind: 'standard',
-        textures: textures.conventPlaster,
+        ...textures.conventPlaster,
         patches: { cover: 0.2, meters: 1.4, amount: 0.3, color: '#8d7c5e' },
-        repeatMeters: [2.5, 2.5],
         normalScale: 1.3,
     },
     conventOchre: {
         kind: 'standard',
-        textures: textures.conventOchre,
+        ...textures.conventOchre,
         patches: { cover: 0.1, meters: 1.6, amount: 0.2, color: '#8a6f45' },
-        repeatMeters: [2.5, 2.5],
     },
     /** What stands out in the rain: the cloister's arches and the ruin, with the black the wet has left down them. */
     conventStone: {
         kind: 'standard',
-        textures: textures.conventStone,
+        ...textures.conventStone,
         patches: { cover: 0.3, meters: 1.7, amount: 0.24, color: '#6a5f4c' },
-        repeatMeters: [2, 2],
         normalScale: 1.7,
     },
     /** Warm distemper on the walls indoors, the colour of the end of the day. */

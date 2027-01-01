@@ -1,7 +1,6 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { terrazzoTexture } from '../textures/bathTextures';
 import {
-    aggregateTexture,
     bookWallTexture,
     bushHammeredTexture,
     fanCarpetTexture,
@@ -12,6 +11,7 @@ import {
     tartanTexture,
     wovenTextileTexture,
 } from '../textures/grandTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { ogeeDamaskTexture } from '../textures/hotelTextures';
 import { skyFrescoTexture, wallFrescoTexture } from '../textures/palaceFrescoTexture';
 import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
@@ -37,23 +37,25 @@ const textures = {
     hotelRedLacquer: laidAt([1.6, 1.2], (meters) =>
         plankTexture({ seed: 8044, color: hex('#5c0a10'), boards: 2, gap: 0.01, contrast: 0.06, meters }),
     ),
-    hotelRedCeiling: recipe(() => plasterTexture({ seed: 8045, color: hex('#7c1016') })),
+    hotelRedCeiling: laidAt([3, 3], (meters) => plasterTexture({ seed: 8045, color: hex('#7c1016'), meters })),
     hotelSilverDamask: recipe(() => ogeeDamaskTexture({ seed: 8046, ground: hex('#c9c8c4'), ink: hex('#efeeea') })),
     keyRack: recipe(() => keyRackTexture(8047)),
     damask: recipe(() => damaskTexture({ seed: 62, ground: hex('#6f6a4a'), ink: hex('#8f8556') })),
     woodPanel: laidAt([1.8, 1], (meters) =>
         plankTexture({ seed: 63, color: hex('#5a3520'), boards: 3, gap: 0.03, contrast: 0.15, meters }),
     ),
-    hotelCeiling: recipe(() => plasterTexture({ seed: 64, color: hex('#e8dfc8') })),
+    hotelCeiling: laidAt([3, 3], (meters) => plasterTexture({ seed: 64, color: hex('#e8dfc8'), meters })),
     marbleChecker: recipe(() =>
         marbleTexture({ seed: 65, base: hex('#ece6dc'), vein: hex('#8d8478'), alternate: hex('#2a2626'), slabs: 2 }),
     ),
     marbleWhite: recipe(() => marbleTexture({ seed: 66, base: hex('#f1ece4'), vein: hex('#a39a8f') })),
-    palaceWall: recipe(() => plasterTexture({ seed: 67, color: hex('#e9c9bd') })),
+    palaceWall: laidAt([3, 3], (meters) => plasterTexture({ seed: 67, color: hex('#e9c9bd'), meters })),
     boardConcrete: laidAt([3, 1.8], (meters) =>
         boardFormedConcreteTexture({ seed: 68, color: hex('#9a978f'), meters }),
     ),
-    polishedConcrete: recipe(() => plasterTexture({ seed: 69, color: hex('#8c8a85') })),
+    polishedConcrete: laidAt([4, 4], (meters) =>
+        plasterTexture({ seed: 69, color: hex('#8c8a85'), meters, photo: 'concrete' }),
+    ),
     grandTartan: recipe(() =>
         tartanTexture({ seed: 8001, ground: hex('#1f3a2c'), inks: [hex('#8a2630'), hex('#d8c27a')] }),
     ),
@@ -88,7 +90,7 @@ const textures = {
         marbleTexture({ seed: 8013, base: hex('#1c1b1d'), vein: hex('#a79f92'), alternate: hex('#d9d2c4'), slabs: 4 }),
     ),
     grandSilkRose: recipe(() => damaskTexture({ seed: 8014, ground: hex('#b87a82'), ink: hex('#d9a8a8') })),
-    grandCeilingBlue: recipe(() => plasterTexture({ seed: 8015, color: hex('#a8bcd0') })),
+    grandCeilingBlue: laidAt([4, 4], (meters) => plasterTexture({ seed: 8015, color: hex('#a8bcd0'), meters })),
     frescoSky: recipe(() => skyFrescoTexture(8050)),
     frescoWalls: recipe(() => wallFrescoTexture(8051)),
     grandTapestry: recipe(() =>
@@ -97,12 +99,8 @@ const textures = {
     grandTapestryBlue: recipe(() =>
         wovenTextileTexture({ seed: 8017, warp: hex('#2a3a5a'), weft: hex('#5a4a3a'), pattern: hex('#c8c0a0') }),
     ),
-    hallAggregate: recipe(() =>
-        aggregateTexture({
-            seed: 8020,
-            matrix: hex('#8a8883'),
-            stones: [hex('#c4bfb2'), hex('#6a6a68'), hex('#a8957a')],
-        }),
+    hallAggregate: laidAt([3, 3], (meters) =>
+        photoGroundTexture({ seed: 8020, color: hex('#8f8a81'), meters, ground: 'pebbledConcrete', roughness: 0.7 }),
     ),
     hallRibbed: recipe(() => ribbedConcreteTexture({ seed: 8021, color: hex('#a09d96') })),
     hallBush: recipe(() => bushHammeredTexture({ seed: 8022, color: hex('#8f8c85') })),
@@ -114,8 +112,10 @@ const textures = {
             chips: [hex('#6a7a6a'), hex('#d8d0c0'), hex('#8a6a5a')],
         }),
     ),
-    hallFloorDark: recipe(() => plasterTexture({ seed: 8025, color: hex('#4a4a48') })),
-    hallRust: recipe(() => plasterTexture({ seed: 8026, color: hex('#8a5a3c') })),
+    hallFloorDark: laidAt([4, 4], (meters) =>
+        plasterTexture({ seed: 8025, color: hex('#4a4a48'), meters, photo: 'concrete' }),
+    ),
+    hallRust: laidAt([3, 3], (meters) => plasterTexture({ seed: 8026, color: hex('#8a5a3c'), meters, photo: 'rust' })),
 };
 
 /** The hotel, the palace and the brutalist halls. */
@@ -149,7 +149,7 @@ export const grandMaterials = {
     },
     hotelRedDamask: { kind: 'standard', textures: textures.hotelRedDamask, repeatMeters: [0.86, 1.18] },
     hotelRedLacquer: { kind: 'standard', ...textures.hotelRedLacquer },
-    hotelRedCeiling: { kind: 'standard', textures: textures.hotelRedCeiling, repeatMeters: [3, 3] },
+    hotelRedCeiling: { kind: 'standard', ...textures.hotelRedCeiling },
     hotelSilverDamask: { kind: 'standard', textures: textures.hotelSilverDamask, repeatMeters: [0.86, 1.18] },
     /** Eight by eight pigeonholes to a repeat, with their keys, painted. */
     keyRack: { kind: 'standard', textures: textures.keyRack, repeatMeters: [1.76, 1.76] },
@@ -160,9 +160,8 @@ export const grandMaterials = {
     woodPanel: { kind: 'standard', ...textures.woodPanel },
     hotelCeiling: {
         kind: 'standard',
-        textures: textures.hotelCeiling,
+        ...textures.hotelCeiling,
         patches: { cover: 0.07, meters: 0.9, amount: 0.25 },
-        repeatMeters: [3, 3],
     },
     marbleChecker: {
         kind: 'standard',
@@ -172,10 +171,10 @@ export const grandMaterials = {
         normalScale: 0.3,
     },
     marbleWhite: { kind: 'standard', textures: textures.marbleWhite, repeatMeters: [2, 2], normalScale: 0.3 },
-    palaceWall: { kind: 'standard', textures: textures.palaceWall, repeatMeters: [3, 3] },
+    palaceWall: { kind: 'standard', ...textures.palaceWall },
     palaceCeiling: {
         kind: 'standard',
-        textures: textures.hotelCeiling,
+        ...textures.hotelCeiling,
         patches: { cover: 0.07, meters: 1.2, amount: 0.25 },
         repeatMeters: [4, 4],
         color: '#fff6e6',
@@ -257,9 +256,8 @@ export const grandMaterials = {
     },
     grandCeilingBlue: {
         kind: 'standard',
-        textures: textures.grandCeilingBlue,
+        ...textures.grandCeilingBlue,
         patches: { cover: 0.07, meters: 1.2, amount: 0.17 },
-        repeatMeters: [4, 4],
     },
     /** The sky painted on a palace's ceiling, one picture to a chunk. */
     grandFrescoSky: { kind: 'standard', textures: textures.frescoSky, repeatMeters: [16, 16] },
@@ -269,8 +267,7 @@ export const grandMaterials = {
     grandTapestryBlue: { kind: 'standard', textures: textures.grandTapestryBlue, repeatMeters: [2, 3] },
     hallAggregate: {
         kind: 'standard',
-        textures: textures.hallAggregate,
-        repeatMeters: [3, 3],
+        ...textures.hallAggregate,
         footstep: 'concrete',
         reflection: { intensity: 0.3 },
     },
@@ -287,18 +284,16 @@ export const grandMaterials = {
     },
     hallFloorDark: {
         kind: 'standard',
-        textures: textures.hallFloorDark,
+        ...textures.hallFloorDark,
         patches: { cover: 0.07, meters: 1.2, amount: 0.54 },
-        repeatMeters: [4, 4],
         footstep: 'concrete',
         reflection: { intensity: 0.5 },
         roughness: 0.5,
     },
     hallRust: {
         kind: 'standard',
-        textures: textures.hallRust,
+        ...textures.hallRust,
         patches: { cover: 0.07, meters: 0.9, amount: 0.54 },
-        repeatMeters: [3, 3],
         footstep: 'concrete',
     },
     boardConcrete: {
@@ -309,8 +304,7 @@ export const grandMaterials = {
     },
     polishedConcrete: {
         kind: 'standard',
-        textures: textures.polishedConcrete,
-        repeatMeters: [4, 4],
+        ...textures.polishedConcrete,
         reflection: { intensity: 0.6 },
         roughness: 0.6,
         normalScale: 0.2,

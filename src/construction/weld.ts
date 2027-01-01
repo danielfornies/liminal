@@ -19,19 +19,30 @@ const channelOf = (values: Float32Array, stride: number): Channel => ({
     stride,
 });
 
-const hashOf = (channels: readonly Channel[], corner: number): number => {
-    let hash = 0x811c9dc5;
-    for (const { bits, stride } of channels)
-        for (let i = corner * stride; i < (corner + 1) * stride; i++) {
-            hash = Math.imul(hash ^ bits[i], 0x9e3779b1);
-            hash ^= hash >>> 15;
-        }
-    return hash >>> 0;
+/** The bits of every channel, corner by corner, so a corner is hashed and compared in one run. */
+const rowsOf = (channels: readonly Channel[], count: number): { rows: Uint32Array; width: number } => {
+    const width = channels.reduce((sum, { stride }) => sum + stride, 0);
+    const rows = new Uint32Array(count * width);
+    let column = 0;
+    for (const { bits, stride } of channels) {
+        for (let corner = 0; corner < count; corner++)
+            for (let i = 0; i < stride; i++) rows[corner * width + column + i] = bits[corner * stride + i];
+        column += stride;
+    }
+    return { rows, width };
 };
 
-const alike = (channels: readonly Channel[], a: number, b: number): boolean => {
-    for (const { bits, stride } of channels)
-        for (let i = 0; i < stride; i++) if (bits[a * stride + i] !== bits[b * stride + i]) return false;
+const hashOf = (rows: Uint32Array, width: number, corner: number): number => {
+    let hash = 0x811c9dc5;
+    for (let i = corner * width; i < (corner + 1) * width; i++) {
+        hash = Math.imul(hash ^ rows[i], 0x9e3779b1);
+        hash ^= hash >>> 15;
+    }
+    return hash;
+};
+
+const alike = (rows: Uint32Array, width: number, a: number, b: number): boolean => {
+    for (let i = 0; i < width; i++) if (rows[a * width + i] !== rows[b * width + i]) return false;
     return true;
 };
 
@@ -45,6 +56,7 @@ const keeping = ({ values, stride }: Channel, kept: Uint32Array): Float32Array =
 
 /** Finds the corners alike in every number: the first of each kind, `kept`, and which of those each corner is. */
 const sameCorners = (channels: readonly Channel[], count: number): { indices: Uint32Array; kept: Uint32Array } => {
+    const { rows, width } = rowsOf(channels, count);
     const indices = new Uint32Array(count);
     const kept = new Uint32Array(count);
     let keptCount = 0;
@@ -52,8 +64,8 @@ const sameCorners = (channels: readonly Channel[], count: number): { indices: Ui
     const size = 2 ** Math.ceil(Math.log2(Math.max(2, count * 2)));
     const table = new Uint32Array(size);
     for (let corner = 0; corner < count; corner++) {
-        let place = hashOf(channels, corner) & (size - 1);
-        while (table[place] && !alike(channels, kept[table[place] - 1], corner)) place = (place + 1) & (size - 1);
+        let place = hashOf(rows, width, corner) & (size - 1);
+        while (table[place] && !alike(rows, width, kept[table[place] - 1], corner)) place = (place + 1) & (size - 1);
         if (!table[place]) {
             kept[keptCount++] = corner;
             table[place] = keptCount;
@@ -72,20 +84,24 @@ export const weldedPoints = (positions: Float32Array): { indices: Uint32Array; p
 
 /** Triangles, three `indices` each into `positions`, with only the points they still use. */
 export const keptPoints = (
-    indices: readonly number[],
+    indices: Uint32Array,
     positions: Float32Array,
 ): { indices: Uint16Array | Uint32Array; positions: Float32Array } => {
     const placeOf = new Int32Array(positions.length / 3).fill(-1);
-    const kept: number[] = [];
-    for (const point of indices) {
-        if (placeOf[point] >= 0) continue;
-
-        placeOf[point] = kept.push(point) - 1;
+    const places = new Uint32Array(indices.length);
+    const kept = new Uint32Array(placeOf.length);
+    let count = 0;
+    for (let index = 0; index < indices.length; index++) {
+        const point = indices[index];
+        if (placeOf[point] < 0) {
+            kept[count] = point;
+            placeOf[point] = count++;
+        }
+        places[index] = placeOf[point];
     }
-    const places = indices.map((point) => placeOf[point]);
     return {
-        indices: kept.length > 0xffff ? Uint32Array.from(places) : Uint16Array.from(places),
-        positions: keeping(channelOf(positions, 3), Uint32Array.from(kept)),
+        indices: count > 0xffff ? places : new Uint16Array(places),
+        positions: keeping(channelOf(positions, 3), kept.subarray(0, count)),
     };
 };
 

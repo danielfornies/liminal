@@ -38,6 +38,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `sea/` | The sea out to the horizon, and the sea in the rooms: [`sea/AGENTS.md`](sea/AGENTS.md) |
 | `eveningSky.ts` | What a low sun does to the sky: the fire along the horizon, the red and pink over it, the rays, and the high cloud lit from beneath |
 | `prism.ts` | The light of the sun faintly parted into its colours over the whole sky by day, as if a prism as big as the sky hung in it |
+| `farHills.ts` | The blue hills along the horizon round La Florida, drawn by the sky (`u_summer`) |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, storms, what drifts and falls through the air, and what it does to surfaces and lamps: [`weather/AGENTS.md`](weather/AGENTS.md) |
 | `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
@@ -103,6 +104,10 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - loading compiles all that is built by then that way, then draws one frame behind the title, which compiles the
   shadows, the mirror and the passes after the scene, and keeps the title up until the GPU is through with them
   (`caughtUp`), or a busy machine freezes for seconds as the player sets off;
+- three.js writes one shader out in a single go, which takes a phone several frames, so a patch of it (`patches/`) lets frames be
+  drawn between the stages. **A new release of three.js needs the patch made again** (`pnpm patch`), or dropped once it no longer helps;
+- by the same patch, a camera with `userData.whenCompiled` leaves out what is new to it until its shader is ready, and is told
+  then: the sun's shadows and the map of what keeps the rain off, which are drawn again a moment later;
 - three.js throws a shader away with the last mesh drawn with it, and the next one compiles mid-frame. What is made over and
   over by itself fills its mesh again instead of making another, as the squares of `world/StandInRing.ts` do;
 - the passes of the pools' water run once behind the title (`WaterSurface.warm`), not at the first pool;
@@ -160,7 +165,7 @@ under until the next. Where the light has to come from elsewhere altogether, as 
 canyon that keeps no hours, it dims for a moment as behind a cloud and moves while it is out (`follow`).
 
 **Leaves throw their shadows only near the player** (`shadeNearby` in `world/nearby.ts`, `castShadow: 'near'` on a material).
-Only those of the gardens and glasshouses throw any: thousands of cards with holes in them, which the sun's shadows would
+Only those of the gardens and glasshouses throw any, and the trees of La Florida by patches of their own (`addCrownShade`): thousands of cards with holes in them, which the sun's shadows would
 otherwise draw for every room there is.
 
 Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
@@ -250,6 +255,10 @@ down part of the way, quickly, and opens again slowly (`eyeConfig` in `EyeAdapta
 is nearly black, as between a cave's lamps or in a wing whose power has failed, it opens a little beyond
 the place's exposure (`dusk`, `widest`). The rock and the walls come out of the black, and the place still
 reads as dark.
+
+In the summer of La Florida (`u_summer`, set by `App` in any room of that estate) the eye bears two thirds more glare before it
+stops down, so white walls blaze, the land is seen further out before the air takes it (`summer` in `standInMaterial.ts`), and hills
+stand along the horizon (`farHills.ts`).
 
 Two more rules keep bright surfaces from blinding:
 
@@ -386,6 +395,16 @@ casting their shadows. It then lets the light bounce once off whatever it falls 
 - light turns corners and spills through doorways into the darker hall beside a lit one;
 - a burgundy carpet warms the walls above it, and green tiles tint the ceiling of a white-lit corridor;
 - pale walls throw the light round a room, and bare concrete swallows most of it.
+
+**A cell also knows which way its light comes from** (`way` in `bake.ts`), each lamp and each lit surface pulling as hard as it
+is bright, and a surface takes more of the light the more it faces that way (`lightFieldOn` in `materials/nodes/air.ts`). So the
+side of a wardrobe turned from the lamp falls into shade, and the relief of a wall shows:
+
+- lamps on every side pull against one another, so light from all round is the same to every side;
+- `facingShare` says how much more a surface takes that faces all of it, and how much less one turned away;
+- the way lies in the upper half of the light's own texture, since a surface may read only 16 of them. Each half holds one
+  layer more than it needs, a copy of the first, where the layers wrap round (`heldLayers`);
+- the haze and everything else with no side to it reads the light alone (`sampleLightField`).
 
 Its cells run on from chunk to chunk however far apart their floors lie, or a lamp's glow ends along a line, on the ground
 and in the open water alike:
@@ -555,8 +574,11 @@ floor along the foot of a partition, under a chair, beside a bed. Each frame a r
 about a metre towards each of the three lamps that light the view most, through that frame's depth:
 
 - whatever it passes behind shades the pixel, fully right against the surface and less further along;
-- the next frame's surfaces read the shadow where they stood in this one, and dim both that lamp's light and
-  part of the light field's fill (`contactConfig.fill`), which lets furniture pass;
+- the next frame's surfaces read the shadow where they stood in this one, and dim that lamp's light;
+- **they take as much from the light field as that lamp gave it there** (`fillThrough` in `materials/nodes/contactShade.ts`), since
+  the field lets furniture pass. What other lamps gave, and what bounced, stays. So a shadow is deep in a room with one lamp and
+  faint under a ceiling full of them. It works the lamp's share out as the bake does (`fieldFalloff`, `spreadOf`, `gain`), so **a
+  change to how the field spreads a lamp's light is made there too**;
 - a surface turned from a lamp, or hidden a frame ago, takes no shadow from it;
 - they fade as they pass from one lamp to another, by the same `lampHandover` as the point lights;
 - the shadows fade out between 14 and 22 m, and the `contactShadows` quality setting turns them off.
@@ -565,14 +587,16 @@ about a metre towards each of the three lamps that light the view most, through 
 quality: a chair's legs reach over the floor, and a door frame cuts the light of the hall:
 
 - each has a cube of the distances to what stands round it, 512 texels a side, drawn from where it burns. A surface looks back
-  through a disc as wide as the light in the lamp (`bulb`), so a shadow is sharp at the foot of a chair and melts as it falls;
+  through a disc as wide as the light in the lamp (`bulb`), so a shadow is sharp at the foot of a chair and melts as it falls. Much wider, and the legs and
+  slats of a chair melt away altogether;
+- behind a wall a lamp has no light to shadow, so `PointReach` is asked first how much of it gets there;
 - a cube is drawn two views a frame, and **only for a new lamp, or once something that throws a shadow came, went or moved**
   (`App.haveCastersMoved`). In a still room it costs only the looks;
 - they are found in the same half-size pass as the small shadows, into the same mask, and the darker of the two counts. So
   nothing is darkened twice, and no surface's shader knows of them;
 - they pass from lamp to lamp by `lampHandover`, and a lamp shows none before its cube is whole;
 - a lamp hangs in a shade that would shut it in, so each cube begins past it, as far out as the chunk's triangles say
-  (`shadowsBegin` in `construction/lampSight.ts`). A lamp shut in all the way to the furniture throws none;
+  (`shadowsBegin` in `construction/lampSight.ts`), and never as far as the nearest wall or table;
 - what has holes cut in it, such as leaves and grilles, throws none, or its cards would stand there as boards;
 - a phone draws none until somebody asks for them in the graphics menu (`lampShadowsFor` in `quality.ts`), and then only one
   lamp's. They need the contact shadows' pass, so they bring it with them.

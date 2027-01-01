@@ -4,7 +4,8 @@
 oddities slip in, then `shell.ts` puts up the floor, ceiling and edge walls around whatever holes the room cut.
 A worker does all that (`chunkWorker.ts`), so a heavy room never stalls a frame, and hands back the drawing
 as plain data; the page only turns it into meshes. `world/ChunkStreamer.ts` asks for chunks nearest first,
-and draws in place only the chunk the player may step into before a worker is done.
+and draws in place only the chunk the player may step into before a worker is done. What each chunk is, the same script works
+out in a worker of its own (`world/AGENTS.md` § The plan ahead).
 
 The worker also sums the drawing's faces for the light that bounces off them (`surfaceSums` in
 `rendering/lightField/surfaces.ts`). A built chunk stays out of the scene, its stand-in showing, until its
@@ -84,6 +85,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
 - `setLock` marks a chamber between the sea and the dry, and its two doors (`props/lockProps.ts`).
+- **What only throws a shadow is drawn by `mesh.shading(draw)`**: plain triangles that go into the chunk's one caster and are never
+  seen, for what would cost too much to throw its own.
 - **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
   further off (`world/nearby.ts`), and out of the sun's shadows. Stand something behind them that carries their look on,
   unless each is less than a pixel across from there, as a door's screws are.
@@ -126,6 +129,13 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   after, even in a room already visited. With `fine`, the smallest are drawn only where
   `mesh.showsFineParts` (from `geometryDetail` 1 up), so the low preset skips them. Inside, call
   `context.random`, never a `random` taken from the context before.
+- **Build a crowd out of solids, not out of fields.** `smoothUnion`, `subtract`, `intersect`, `placed` and `displace` know which
+  of their parts can be met near a point (`Focus` in `sculpt/sdf.ts`), and the mesher narrows them to those, a block of its grid
+  at a time. Bodies run together take half the time for it. A solid with a `field` of its own is asked whole at every point.
+- **Build no arrays in what runs for every triangle or every sample of a field.** A room has a hundred thousand of the one
+  and asks a field millions of times, and throwing the arrays away took a sixth of its building. Name each number
+  instead, as `splitAt` in `elements/crags.ts` does. Where that changes the order of a sum, rooms come out different in the
+  last digit, so compare them with those drawn before.
 - **Finish small parts cheaply.** The batcher never gives a ball or turned piece under 5 cm in radius, or a bar under
   2 cm, more sides than it asks for, and draws a wire with four (`sidesOf` in `MeshBatcher.ts`). They weigh in
   `layoutTriangles` as if refined. A sphere or torus still costs fifty triangles or more.
@@ -289,6 +299,9 @@ still builds on a level floor at 0, and the slope is laid over the whole room at
 - Lamps, spots, seats, rails and whatever sounds are lifted whole, by the slope beneath them.
 - **A tunnel that dips takes its shell down with it**, and only its water stands level, at `ChunkInfo.waterline`.
 - **`context.steadily` keeps what it builds where it says**: the shell of a room over the clouds, the land far below, a slide through several rooms.
+- **`context.raised` stands what it builds higher as it is**, with its doors and lamps: the front of a building among the villas, which
+  the street draws, and which is level whatever the street does (`standsOver` in `shell.ts`).
+- A room in the open is seen from afar on its slope as well (`standInOf`).
 - An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
 
 ## Only what the eye can see

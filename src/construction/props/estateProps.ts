@@ -6,7 +6,7 @@ import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { extrudeOutline } from '../elements/facadeSite';
-import { addLeafClump, addLimb, addSpray, type Foliage } from '../elements/nature';
+import { addCrownShade, addLeafClump, addLimb, addSpray, type Foliage } from '../elements/nature';
 import { drawSlope, type RoofTiles } from '../elements/villas';
 import { addLeafMass, type CreeperId, isCreeper } from '../elements/vines';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -566,6 +566,7 @@ export const addUmbrellaPine = (context: ChunkContext, placement: PropPlacement,
                 { radii: [wide, wide * 0.42, wide], sprays: 52, heart },
             );
         }
+        addCrownShade(context, heart, [spread * 1.12, spread * 0.4, spread * 1.12]);
         context.addCircleCollider([0, 0], 0.32);
     });
 
@@ -611,7 +612,7 @@ export const addCypress = (context: ChunkContext, placement: PropPlacement, heig
                 const away = new Vector3(Math.cos(angle), 0, Math.sin(angle));
                 addSpray(
                     context,
-                    spray % 2 ? 'needleDark' : 'leafDark',
+                    'cypressLeaf',
                     new Vector3(away.x * out, 0.5 + (height - 0.6) * share, away.z * out),
                     {
                         facing: away
@@ -625,8 +626,14 @@ export const addCypress = (context: ChunkContext, placement: PropPlacement, heig
                 );
             }
         });
+        addCrownShade(context, [0, height * 0.5, 0], [girth * 0.95, height * 0.46, girth * 0.95], 1.4);
         context.addCircleCollider([0, 0], 0.3);
     });
+
+/** The garden trees whose crowns are leaves through and through, with no solid heart to show between them. */
+const gardenCrowns = { foliageOlive: 'olive', leaf: 'shrub', azalea: 'oleander' } as const satisfies Partial<
+    Record<Foliage, CreeperId>
+>;
 
 /** A garden tree no taller than an upper window, on a short crooked trunk: an olive, a fig, or something in flower. */
 export const addGardenTree = (
@@ -661,10 +668,11 @@ export const addGardenTree = (
                 heart[1] + (clump ? random.range(-0.2, 0.25) : height * 0.16),
                 heart[2] + Math.sin(angle) * reach,
             ];
-            if (isCreeper(leaves))
-                addLeafMass(context, leaves, at, { radii: [wide, wide * 0.85, wide], sprays: 30, heart });
-            else addLeafClump(context, leaves, at, { radii: [wide, wide * 0.85, wide] }, heart);
+            const mass = gardenCrowns[leaves as keyof typeof gardenCrowns] ?? (isCreeper(leaves) ? leaves : undefined);
+            if (mass) addLeafMass(context, mass, at, { radii: [wide, wide * 0.85, wide], sprays: 30, heart });
+            else addLeafClump(context, leaves as Foliage, at, { radii: [wide, wide * 0.85, wide] }, heart);
         }
+        addCrownShade(context, heart, [height * 0.42, height * 0.28, height * 0.42]);
         context.addCircleCollider([0, 0], 0.2);
     });
 
@@ -722,7 +730,8 @@ export const addPollardedPlane = (context: ChunkContext, placement: PropPlacemen
                 [tip, 0.5],
                 [knee, 0.36],
             ] as [Vec3, number][])
-                addLeafClump(context, 'leaf', at, { radii: [wide, wide, wide], cover: 0.8 }, [0, fork, 0]);
+                addLeafMass(context, 'plane', at, { radii: [wide, wide, wide], sprays: 15, heart: [0, fork, 0] });
+            addCrownShade(context, tip, [0.5, 0.5, 0.5]);
         }
         context.addCircleCollider([0, 0], 0.26);
     });

@@ -9,7 +9,7 @@ import { rectContains } from '../../shared/rect';
 import { toPlan } from '../../shared/vectors';
 import type { Door, DoorHandle, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import type { Side } from '../../types/world';
 import { chunksOfEdge } from '../../world/chunkKeys';
 import { regionContains, regionHeight } from '../../world/WorldPhysics';
 import type { ChunkContext } from '../ChunkContext';
@@ -372,7 +372,7 @@ const motionOrder: Record<DoorMotion, DoorMotion[]> = {
  * the plan would like if that fits and otherwise any way that does. Run once the room and its shell are
  * built, so the leaves know what stands in their way.
  */
-const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): void => {
+export const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): void => {
     const { key, shape, neighbor, opensInto } = context.info.edges[side];
     if (shape.kind !== 'door') return;
 
@@ -411,11 +411,6 @@ const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): v
  * that, and how high this chunk's half of the wall round it stands.
  */
 export type EdgeHeights = { level: number; opening: number; wall: number };
-
-/** Hangs the doors this chunk owns in its edge doorways. */
-export const addEdgeDoors = (context: ChunkContext, heights: Record<Side, EdgeHeights>): void => {
-    for (const side of sides) addEdgeDoor(context, side, heights[side]);
-};
 
 /** What a false door opens onto: bricks laid in its frame, a painted sky, the light of a morning too bright to see into, or a flat black nothing. */
 export type FalseDoorBehind = 'brick' | 'sky' | 'morning' | 'dark';

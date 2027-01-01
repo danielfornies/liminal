@@ -6,7 +6,6 @@ import { worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
-import { recordOf } from '../shared/objects';
 import { hash, valueNoise } from '../shared/random';
 import { rectContains, rectCorners, rectsOverlap, subtractRects } from '../shared/rect';
 import { swellAt } from '../shared/swell';
@@ -14,7 +13,8 @@ import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
-import { addEdgeDoors } from './elements/doors';
+import { wallFacePoint } from './edgeFrame';
+import { addEdgeDoor } from './elements/doors';
 import { hangEntranceSign } from './elements/entranceSigns';
 import { buildFacade } from './elements/facades';
 import { buildLandBorder } from './elements/landBorders';
@@ -486,6 +486,14 @@ const buildCreep = (context: ChunkContext): void => {
     }
 };
 
+/** How high the building beyond `side` stands over the floor its street is planned on, where the street lies on a slope (`design/hillGround.ts`). */
+const standsOver = ({ swell, villaBuildings }: ChunkInfo, side: Side): number => {
+    if (!swell || !villaBuildings?.[side]) return 0;
+
+    const [x, , z] = wallFacePoint(side, worldConfig.chunkSize / 2, 0, 0);
+    return swellAt(swell, [x, z]);
+};
+
 const shapeShell = (context: ChunkContext): void => {
     const { size, ceilingHeight, mesh } = context;
     const { floor, ceiling } = context.info.zone.materials;
@@ -512,27 +520,29 @@ const shapeShell = (context: ChunkContext): void => {
     for (const side of sides) {
         if (context.cragged.has(side) || context.hollowThrough.has(side)) continue;
         if (context.bordered(side)) buildLandBorder(context, side);
-        else {
-            buildEdgeWall(context, side);
-            mesh.withoutHolding(() => drawLandFace(context, side));
-        }
+        else
+            context.raised(standsOver(context.info, side), () => {
+                buildEdgeWall(context, side);
+                mesh.withoutHolding(() => drawLandFace(context, side));
+            });
     }
     softenRoom(context, corners, head);
     for (const { material, profile, blocked } of context.wallBands)
         mesh.withoutHolding(() => sweepRound(context, corners, blocked, material, profile));
     runWallMouldings(context, corners, head);
-    addEdgeDoors(
-        context,
-        recordOf(sides, (side) => ({
-            level: edgeOpeningLevel(context, side),
-            opening: edgeOpeningHeight(context, side),
-            wall: edgeWallHeight(context, side),
-        })),
-    );
-    for (const side of sides) {
-        buildFacade(context, side, corners);
-        hangEntranceSign(context, side);
-    }
+    for (const side of sides)
+        context.raised(standsOver(context.info, side), () => {
+            addEdgeDoor(context, side, {
+                level: edgeOpeningLevel(context, side),
+                opening: edgeOpeningHeight(context, side),
+                wall: edgeWallHeight(context, side),
+            });
+        });
+    for (const side of sides)
+        context.raised(standsOver(context.info, side), () => {
+            buildFacade(context, side, corners);
+            hangEntranceSign(context, side);
+        });
     if (hangsInTheSky(context.info)) raiseSkyGallery(mesh, context.info);
 };
 

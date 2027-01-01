@@ -15,7 +15,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { type PhotoName, photoCatalog } from '../../src/materials/textures/photoCatalog.ts';
+import { runner, server } from '../gameModules.ts';
+
+const { isLikeness } = await runner.import('/src/materials/textures/likenesses.ts');
+const { photoCatalog } = await runner.import('/src/materials/textures/photoCatalog.ts');
+await runner.close();
+await server.close();
 
 const texturesFolder = resolve(import.meta.dirname, '../../public/textures');
 
@@ -48,18 +53,29 @@ const pack = (map: (typeof maps)[number][0], image: Buffer): Buffer =>
         ? run('jpegtran', ['-copy', 'none', '-optimize', '-progressive'], image)
         : run('cwebp', ['-quiet', '-m', '6', '-sharp_yuv', '-q', '85', '-o', '-', '--', '-'], image);
 
-const names = Object.keys(photoCatalog) as PhotoName[];
+/** An image half as large each way, as a small thing is kept: more than that never shows on it. */
+const halved = (image: Buffer): Buffer =>
+    run(
+        'cjpeg',
+        ['-quality', '95', '-sample', '1x1', '-optimize'],
+        run('djpeg', ['-scale', '1/2', '-dct', 'float'], image),
+    );
+
+const names = Object.keys(photoCatalog);
 const asked = process.argv.slice(2);
-for (const name of asked) if (!names.includes(name as PhotoName)) throw new Error(`No photograph ${name}`);
+for (const name of asked) if (!names.includes(name)) throw new Error(`No photograph ${name}`);
 
 const credits: string[] = [];
 for (const name of names) {
     const { asset, meters } = photoCatalog[name];
     const info = await fetchJson<AssetInfo>(`https://api.polyhaven.com/info/${asset}`);
     const authors = Object.keys(info.authors).join(', ');
-    credits.push(`- \`${name}/\`: "${info.name}" by ${authors}, https://polyhaven.com/a/${asset}, ${meters} m across`);
+    credits.push(
+        `- \`${name}/\`: "${info.name}" by ${authors}, https://polyhaven.com/a/${asset}, ${isLikeness(name) ? 'wrapped round its model' : `${meters} m across`}`,
+    );
     const measured = info.dimensions[0] / 1000;
-    if (Math.abs(measured - meters) > 0.01) console.warn(`${name}: Poly Haven gives ${measured} m, not ${meters} m`);
+    if (!isLikeness(name) && Math.abs(measured - meters) > 0.01)
+        console.warn(`${name}: Poly Haven gives ${measured} m, not ${meters} m`);
 
     const folder = join(texturesFolder, name);
     if (existsSync(join(folder, 'arm.webp')) && !asked.includes(name)) continue;
@@ -70,7 +86,8 @@ for (const name of names) {
         const response = await fetch(files[map]['1k'].jpg.url);
         if (!response.ok) throw new Error(`${asset} ${map}: ${response.status}`);
 
-        writeFileSync(join(folder, file), pack(map, Buffer.from(await response.arrayBuffer())));
+        const image = Buffer.from(await response.arrayBuffer());
+        writeFileSync(join(folder, file), pack(map, isLikeness(name) ? halved(image) : image));
     }
     console.log(`${name}: ${asset}`);
 }

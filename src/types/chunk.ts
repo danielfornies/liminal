@@ -18,10 +18,10 @@ import type {
     EdgeShape,
     FloorRegion,
     LightFixture,
+    PlacedSpawn,
     Rail,
     Seat,
     Side,
-    Spawn,
     Swell,
     ZoneId,
 } from './world';
@@ -148,6 +148,8 @@ export type ChunkInfo = {
     shutsGardens?: true;
     /** Whether the streets of its world's estates all join up, and lead on into whatever lies past them (`design/streetNetwork.ts`). */
     joinsStreets?: true;
+    /** The sides beyond which a building stands among the villas (`design/villaBuildings.ts`), and those its front runs on by, past this chunk. */
+    villaBuildings?: Partial<Record<Side, { runsOn: readonly Side[] }>>;
     /** World height of the chunk's floor plane: everything it builds stands this far up. */
     elevation: number;
     /** Open ground, for zones whose floor is the land itself; built floors have none. */
@@ -268,7 +270,7 @@ export type ChunkContents = {
     /** The world height of the sea that lies over the chunk's ground, where it is lower. */
     seaLevel?: number;
     /** Where the player starts, at world height `height`. */
-    spawn?: Spawn & { height: number };
+    spawn?: PlacedSpawn;
     /**
      * The way out of the dream, if this chunk holds it: reaching within `radius` of `position` takes the player home,
      * out of the dark behind their own front door or out of the `light` of a doorway standing by itself.

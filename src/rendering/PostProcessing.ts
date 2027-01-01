@@ -139,7 +139,10 @@ export class PostProcessing {
             : colour;
         const clouded = this.clouds.over(drawn, shaded, depth, this.camera);
         const lit = this.shafts.over(clouded, depth, this.camera);
-        const adapted = vec4(lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'))), 1);
+        const adapted = vec4(
+            lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'), this.shared.u_summer)),
+            1,
+        );
         const toned = convertToTexture(
             renderOutput(
                 vec4(adapted.rgb.add(glareRound(adapted, this.renderer).rgb), 1),

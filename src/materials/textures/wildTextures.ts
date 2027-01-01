@@ -5,7 +5,7 @@ import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
-import { TexelCanvas, type TextureOptions } from './TexelCanvas';
+import { type Texel, TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /** For a generator that lays a photograph: the metres it covers along `u` and `v`, as its `repeatMeters`. */
 type LaidOptions = TextureOptions & { meters: Vec2 };
@@ -303,30 +303,30 @@ export const grassBladeTexture = ({
 
 /**
  * A spray of leaves seen from outside a crown: pointed leaves radiating from the middle of the card, each
- * with a darker midrib, lit from above so the spray reads as rounded. Clear everywhere else. A pine's are `needles`: far
- * more of them, longer, and next to nothing across.
+ * with a darker midrib, lit from above so the spray reads as rounded. Clear everywhere else. `narrow` ones, as an
+ * olive has, are more and slimmer.
  */
 export const leafClusterTexture = ({
     seed,
     color,
     tip,
     size = 256,
-    leaf: shape = 'broad',
-}: TextureOptions & { tip: Rgb; leaf?: 'broad' | 'needles' }) => {
-    const { count, long, wide } =
-        shape === 'broad' ? { count: 140, long: 1, wide: 0.42 } : { count: 520, long: 1.35, wide: 0.075 };
-    const leaves = Array.from({ length: count }, (_, index) => {
+    narrow = false,
+}: TextureOptions & { tip: Rgb; narrow?: boolean }) => {
+    const leaves = Array.from({ length: narrow ? 300 : 140 }, (_, index) => {
         const reach = 0.42 * Math.sqrt(hashUnit(seed, index, 1));
         const around = hashUnit(seed, index, 2) * Math.PI * 2;
         const [u, v] = polar([0.5, 0.5], around, reach);
         // Radiating from the middle of the spray, as leaves do along their twigs.
         const angle = around + (hashUnit(seed, index, 3) - 0.5) * 1.4;
-        const length = (0.045 + 0.04 * hashUnit(seed, index, 4)) * long;
-        return { u, v, cos: Math.cos(angle), sin: Math.sin(angle), length, width: length * wide };
+        const length = (0.045 + 0.04 * hashUnit(seed, index, 4)) * (narrow ? 0.8 : 1);
+        return { u, v, cos: Math.cos(angle), sin: Math.sin(angle), length, width: length * (narrow ? 0.2 : 0.42) };
     });
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
             texel.alpha = 0;
+            if (narrow) clearBetween(texel, color, tip);
+
             for (let index = leaves.length - 1; index >= 0; index--) {
                 const leaf = leaves[index];
                 const [du, dv] = [u - leaf.u, v - leaf.v];
@@ -348,6 +348,157 @@ export const leafClusterTexture = ({
         })
         .toTextureSet(1);
 };
+
+/**
+ * Leaves the clear of a card between its leaves the colour they have on the whole. From afar the two are read as one, and the
+ * bare canvas would turn a crown of fine leaves grey.
+ */
+const clearBetween = (texel: Texel, color: Rgb, tip: Rgb): void => {
+    texel.alpha = 0;
+    texel.roughness = 0.85;
+    writeRgb(texel.color, mixRgb(color, tip, 0.4), 0.8);
+};
+
+/** How far out from its middle a plane leaf reaches `turn` radians off its stalk, as a share of its longest lobe: five lobes, toothed. */
+const lobedReach = (turn: number): number => {
+    const lobes = Math.max(
+        ...[0, 0.95, -0.95, 1.9, -1.9].map((at, lobe) => {
+            const off = Math.abs(Math.atan2(Math.sin(turn - at), Math.cos(turn - at)));
+            return [1, 0.9, 0.9, 0.62, 0.62][lobe] * (1 - 0.5 * smoothstep(0.04, 0.5, off));
+        }),
+    );
+    return lobes * (0.95 + 0.05 * Math.cos(turn * 23));
+};
+
+/**
+ * A twig of a plane tree seen from outside its crown: a few broad leaves of five lobes lying over one another every way, each a
+ * green of its own with paler veins, the ones beneath darker. Clear between them.
+ */
+export const planeTwigTexture = ({ seed, color, tip, size = 512 }: TextureOptions & { tip: Rgb }) => {
+    const leaves = Array.from({ length: 46 }, (_, index) => {
+        const around = index * 2.39996 + hashUnit(seed, index, 2) * 0.7;
+        const [u, v] = polar([0.5, 0.5], around, 0.385 * Math.sqrt((index + 0.5) / 46));
+        const angle = around + (hashUnit(seed, index, 3) - 0.5) * 1.8;
+        // Some hang edge on, so that no two show the same shape.
+        return {
+            u,
+            v,
+            angle,
+            long: 0.095 + 0.035 * hashUnit(seed, index, 4),
+            flat: 0.55 + 0.45 * hashUnit(seed, index, 5),
+        };
+    });
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            clearBetween(texel, color, tip);
+            for (let index = leaves.length - 1; index >= 0; index--) {
+                const leaf = leaves[index];
+                const [du, dv] = [u - leaf.u, v - leaf.v];
+                if (Math.abs(du) > leaf.long || Math.abs(dv) > leaf.long) continue;
+
+                const [cos, sin] = [Math.cos(leaf.angle), Math.sin(leaf.angle)];
+                const [along, across] = [du * cos + dv * sin, (-du * sin + dv * cos) / leaf.flat];
+                const [out, turn] = [Math.hypot(along, across) / leaf.long, Math.atan2(across, along)];
+                const reach = lobedReach(turn);
+                if (out >= reach) continue;
+
+                const vein = Math.min(
+                    ...[0, 0.95, -0.95, 1.9, -1.9].map((at) =>
+                        Math.cos(turn - at) > 0 ? Math.abs(Math.sin(turn - at)) * out : 1,
+                    ),
+                );
+                const depth = index / leaves.length;
+                const lit = hashUnit(seed, index, 6) * 0.55 + depth * 0.45;
+                writeRgb(
+                    texel.color,
+                    mixRgb(color, tip, clamp(lit + (1 - smoothstep(0.01, 0.045, vein)) * 0.3, 0, 1)),
+                    0.68 + 0.36 * depth + 0.08 * (1 - out / reach),
+                );
+                texel.relief = 0.35 + 0.4 * depth + 0.25 * smoothstep(0, 0.12, vein);
+                texel.roughness = 0.58;
+                texel.alpha = 1;
+                break;
+            }
+        })
+        .toTextureSet(1.1);
+};
+
+/** The tufts of needles at the ends of the twigs on one card, how far out each grows and how much of the sun it has. */
+const pineTufts = (seed: number, count: number) =>
+    Array.from({ length: count }, (_, index) => {
+        const around = index * 2.39996 + hashUnit(seed, index, 1) * 1.1;
+        const away = 0.36 * Math.sqrt((index + 0.3) / count) * (0.82 + 0.3 * hashUnit(seed, index, 6));
+        const [u, v] = polar([0.5, 0.5], around, away);
+        return {
+            u,
+            v,
+            around,
+            away,
+            long: 0.085 + 0.055 * hashUnit(seed, index, 2),
+            needles: 46 + Math.floor(14 * hashUnit(seed, index, 3)),
+            lit: hashUnit(seed, index, 7),
+        };
+    });
+
+/**
+ * The end of a pine bough seen from outside its crown: twigs forking out from the middle, each ending in a tuft of long needles,
+ * with air between one tuft and the next. The tufts in front are pale at their points, and those behind them in their shade.
+ */
+export const pineTuftTexture = ({ seed, color, tip, size = 512 }: TextureOptions & { tip: Rgb }) => {
+    const count = 32;
+    const tufts = pineTufts(seed, count);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            clearBetween(texel, color, tip);
+            for (let index = count - 1; index >= 0; index--) {
+                const { u: cu, v: cv, around, long, needles, lit } = tufts[index];
+                const [du, dv] = [u - cu, v - cv];
+                // Swept outwards, as needles are by the twig they grow on.
+                const heading = Math.atan2(dv, du);
+                const swept = 1 + 0.45 * Math.cos(heading - around);
+                const out = Math.hypot(du, dv) / (long * swept);
+                if (out >= 1) continue;
+
+                const at = ((heading / (2 * Math.PI) + 1) % 1) * needles;
+                const needle = Math.floor(at);
+                const reach = 0.5 + 0.5 * hashUnit(seed, index, needle, 4);
+                const aside = (Math.abs(at - needle - 0.5) * 2 * Math.PI * out * long * swept) / needles;
+                if (out > reach || (out > 0.12 && aside > 0.0036 * (1.2 - 0.6 * out))) continue;
+
+                const depth = index / count;
+                const share = out / reach;
+                writeRgb(
+                    texel.color,
+                    mixRgb(
+                        color,
+                        tip,
+                        clamp(share * 0.7 + (lit - 0.5) * 0.5 + hashUnit(seed, index, needle, 5) * 0.25, 0, 1),
+                    ),
+                    (0.42 + 0.58 * share) * (0.6 + 0.3 * depth + 0.25 * lit),
+                );
+                texel.relief = 0.3 + 0.4 * depth + 0.3 * share;
+                texel.roughness = 0.88;
+                texel.alpha = 1;
+                break;
+            }
+            if (texel.alpha) return;
+
+            for (const { around, away } of tufts) {
+                const [x, y] = [u - 0.5, v - 0.5];
+                const along = x * Math.cos(around) + y * Math.sin(around);
+                if (along < 0 || along > away || Math.abs(y * Math.cos(around) - x * Math.sin(around)) > 0.0035)
+                    continue;
+
+                writeRgb(texel.color, twigBrown, 0.7);
+                texel.roughness = 0.9;
+                texel.alpha = 1;
+                return;
+            }
+        })
+        .toTextureSet(1.2);
+};
+
+const twigBrown: Rgb = [0.3, 0.22, 0.15];
 
 type Stroke = { from: Vec2; to: Vec2; width: number; tone: number };
 
@@ -376,9 +527,16 @@ const needlesAlong = (seed: number, shoot: number, from: Vec2, to: Vec2, reach: 
 
 /**
  * A spruce frond seen from above: a stem from the top edge of the card to near its foot, close-set needles
- * raked forward along it and along a few side shoots, lighter towards the tips. Clear everywhere else.
+ * raked forward along it and along a few side shoots, lighter towards the tips. Clear everywhere else. `close` ones are a
+ * cypress's, which keep their colour from afar.
  */
-export const frondTexture = ({ seed, color, tip, size = 256 }: TextureOptions & { tip: Rgb }) => {
+export const frondTexture = ({
+    seed,
+    color,
+    tip,
+    size = 256,
+    close = false,
+}: TextureOptions & { tip: Rgb; close?: boolean }) => {
     const stem: [Vec2, Vec2] = [
         [0.5, 0.98],
         [0.5 + (hashUnit(seed, 0, 1) - 0.5) * 0.15, 0.06],
@@ -398,6 +556,8 @@ export const frondTexture = ({ seed, color, tip, size = 256 }: TextureOptions & 
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
             texel.alpha = 0;
+            if (close) clearBetween(texel, color, tip);
+
             for (const { from, to, width, tone } of strokes) {
                 const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
                 const t = clamp(((u - from[0]) * dx + (v - from[1]) * dy) / (dx * dx + dy * dy), 0, 1);

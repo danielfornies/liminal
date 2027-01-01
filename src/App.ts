@@ -38,7 +38,9 @@ import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, f
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
 import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
-import { type HourName, hourNames } from './design/hours';
+import { isEstateRoom } from './design/hillEstate';
+import { isHomeRoom } from './design/homeHill';
+import { type HourName, homeSecond, hourNames } from './design/hours';
 import {
     type BeastCry,
     beasts,
@@ -51,7 +53,7 @@ import {
     springOf,
     struckAfter,
 } from './design/huntingBeasts';
-import { homeStreetsAt, placeOf } from './design/journey';
+import { hasHomeStreets, homeStreetsAt, placeOf } from './design/journey';
 import { knockConfig } from './design/knocking';
 import { leadingLightConfig } from './design/leadingLight';
 import { rememberStared } from './design/lookedAt';
@@ -116,7 +118,6 @@ import {
 import { isHandheld, isTouched } from './player/touch';
 import { tremorAt } from './player/tremor';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
-import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
 import { ChimneyCathedrals } from './rendering/ChimneyCathedrals';
 import { CloudNoise } from './rendering/CloudNoise';
@@ -127,6 +128,7 @@ import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { FramePace, screenPeriod } from './rendering/FramePace';
+import { summerRate } from './rendering/farHills';
 import { farPlane } from './rendering/farPlane';
 import { farWayLook } from './rendering/farWayLook';
 import { Glimpse } from './rendering/Glimpse';
@@ -197,10 +199,10 @@ import {
     type FootstepSurface,
     type LightFixture,
     outwardOf,
+    type PlacedSpawn,
     type Seat,
     type SeatPosture,
     type Side,
-    type Spawn,
     sides,
     type ZoneId,
 } from './types/world';
@@ -217,6 +219,7 @@ import { Toast } from './ui/Toast';
 import { TouchControls } from './ui/TouchControls';
 import { Abyss } from './world/Abyss';
 import { Autopilot, type WalkGoal, type WalkStep } from './world/Autopilot';
+import { airPlanOf } from './world/airPlan';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
@@ -249,6 +252,7 @@ import { LostPiece } from './world/LostPiece';
 import { LurkingWolf } from './world/LurkingWolf';
 import { leafShadowReach, shadeNearby, showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
+import { PlanAhead } from './world/PlanAhead';
 import { Playthrough, playthroughPace, type WalkPlace } from './world/Playthrough';
 import {
     bedToComeRoundOn,
@@ -456,7 +460,7 @@ const mirrorFollows = 0.01;
 
 /** What pressing E would do: lie down in the bed, work a door, sit down, lean on a rail, take a hand, or get up. */
 type Action =
-    | { kind: 'bed'; home: Spawn & { bed: Bed } }
+    | { kind: 'bed'; home: PlacedSpawn & { bed: Bed } }
     | { kind: 'door'; door: Door }
     | { kind: 'seat'; aimed: AimedSeat }
     | { kind: 'rail'; ahead: RailAhead }
@@ -478,6 +482,8 @@ export class App {
     private readonly layout: WorldLayout;
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
+    /** The plan ahead, worked out off the page. */
+    private readonly plans: PlanAhead;
     private readonly strokes = new Strokes();
     private readonly standIns: StandInRing;
     /** The ways over the clouds, running on past the last of the other stand-ins. */
@@ -747,6 +753,7 @@ export class App {
                       : loadSave(options.seed, options.dream),
             options.overrides,
         );
+        this.plans = new PlanAhead(this.layout, options.overrides);
         this.layout.save.doors ??= {};
         this.dreamer = this.startingDreamer(options.dreamer);
         // Sleep tried out leaves what the world remembers alone.
@@ -771,6 +778,7 @@ export class App {
             options.oddity,
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
             (metres) => this.strokes.note(metres),
+            this.plans,
         );
         this.standIns = this.createStandIns(preset.standInRadius);
         this.farWays = this.createFarWays(preset.farWayRadius);
@@ -832,7 +840,7 @@ export class App {
             chunks: () => this.streamer.chunks,
             chunk: (coordinates) => this.streamer.chunk(coordinates),
             isOutdoor: (coordinates) => zones[this.layout.chunk(coordinates).zone].enclosure === 'outdoor',
-            plan: this.plan(),
+            plan: airPlanOf(this.layout),
             albedo: (key) => this.library.albedo(key),
             onStroke: ({ coordinates }) =>
                 this.strokes.note(metersToChunk([this.player.position.x, this.player.position.z], coordinates)),
@@ -988,6 +996,7 @@ export class App {
     private get standInWorld(): StandInWorld {
         return {
             plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
+            planAfar: this.plans.isThere ? (chunks) => this.plans.glimpse(chunks) : undefined,
             isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
             isGone: (coordinates) => this.layout.isGone(coordinates),
             builds: () => this.streamer.version,
@@ -1961,18 +1970,6 @@ export class App {
         );
     }
 
-    /** The plan as the air reads it: each chunk's zone and finish, and the edges between them. */
-    private plan(): AtmosphereWorld {
-        return {
-            placeOf: (coordinates) => ({
-                ...this.layout.chunk(coordinates),
-                litBy: this.layout.lightAshore(coordinates),
-                isFlooded: this.layout.isFlooded(coordinates),
-            }),
-            edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
-        };
-    }
-
     /** The light and air of the world, read from the plan; the sky and glowing air share a layer. */
     private createAtmosphere(shadowMapSize: number): AtmosphereRig {
         return new AtmosphereRig(
@@ -1980,7 +1977,7 @@ export class App {
             this.renderer,
             this.shared,
             shadowMapSize,
-            this.plan(),
+            airPlanOf(this.layout),
             airLayer,
             (point) => this.layout.landAt(point),
             new DayClock(
@@ -1988,7 +1985,9 @@ export class App {
                 this.layout.seed,
                 this.layout.sunsetWay,
                 this.options.hour && hourNames[this.options.hour],
+                hasHomeStreets(this.layout.seed) ? homeSecond : undefined,
             ),
+            this.plans.isThere ? (center) => this.plans.air(center) : undefined,
         );
     }
 
@@ -2068,6 +2067,7 @@ export class App {
         this.input.dispose();
         this.audio.dispose();
         this.streamer.dispose();
+        this.plans.dispose();
         this.library.dispose();
         void this.renderer.dispose();
         this.root.remove();
@@ -2277,7 +2277,7 @@ export class App {
 
     /** Hands the player the eye's pose, standing on the floor beneath it. */
     private standUp({ position, yaw, pitch }: EyePose): void {
-        this.player.teleport([position[0], 0, position[2]], yaw, pitch);
+        this.player.teleport([position[0], this.layout.homeFloor, position[2]], yaw, pitch);
     }
 
     private showEye({ position, yaw, pitch, roll = 0 }: EyePose): void {
@@ -2609,7 +2609,7 @@ export class App {
         if (here.x === this.lastChunk?.x && here.z === this.lastChunk.z) return;
 
         this.lastChunk = here;
-        this.layout.dreamAhead(here);
+        void this.plans.chooseAhead(here);
         this.foreseeWeather(here);
         this.isSettingOff = homeStreetsAt(this.layout.seed, here) === 'leaving';
         this.atmosphere.hourStands = this.isSettingOff;
@@ -2755,6 +2755,9 @@ export class App {
         const airs = performance.now();
         this.atmosphere.update(deltaSeconds, this.camera, air, castersMoved, sky.traits);
         this.waitingWork += performance.now() - airs;
+        const { u_summer } = this.shared;
+        const inSummer = Number(this.isSettingOff || isEstateRoom(record.archetype));
+        u_summer.value += (inSummer - u_summer.value) * (this.hazeSettled ? dampFactor(summerRate, deltaSeconds) : 1);
         this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);
         this.rollSea(deltaSeconds, sky.traits.wind);
         this.lightDoorways(focus, sky);
@@ -2790,7 +2793,7 @@ export class App {
 
         return new LampShadows(this.renderer, count, (lamp) => {
             const chunk = this.streamer.chunkAt([lamp.x, lamp.z]);
-            return chunk && shadowsBegin(lamp.clone().sub(chunk.group.position), chunk.batches);
+            return chunk ? shadowsBegin(lamp.clone().sub(chunk.group.position), chunk.batches) : 0.25;
         });
     }
 
@@ -2926,8 +2929,9 @@ export class App {
         const inwards: Vec2 = [room.x - beyond.x, room.z - beyond.z];
         const middle = (axis: 'x' | 'z') => ((room[axis] + beyond[axis] + 1) / 2) * chunkSize;
         const [alongX, alongZ] = inwards[0] === 0 ? [along, 0] : [0, along];
+        const floor = isHomeRoom(room) ? this.layout.homeFloor : 0;
         return {
-            sill: [middle('x') + alongX, this.layout.elevation(room), middle('z') + alongZ],
+            sill: [middle('x') + alongX, this.layout.elevation(room) + floor, middle('z') + alongZ],
             inwards,
         };
     }
@@ -3199,7 +3203,7 @@ export class App {
     }
 
     /** The bed the player looks at within reach, home through the exit and yet to sleep: where to lie down. */
-    private aimedBed(): (Spawn & { bed: Bed }) | undefined {
+    private aimedBed(): (PlacedSpawn & { bed: Bed }) | undefined {
         if (!this.canUse || this.homecoming !== 'home') return undefined;
 
         const eye = this.camera.position;
@@ -3207,7 +3211,11 @@ export class App {
         if (!spawn?.bed) return undefined;
 
         const { pillow, facing } = spawn.bed;
-        const middle: Vec3 = [pillow[0] - Math.sin(facing) * 0.8, 0.5, pillow[2] - Math.cos(facing) * 0.8];
+        const middle: Vec3 = [
+            pillow[0] - Math.sin(facing) * 0.8,
+            spawn.height + 0.5,
+            pillow[2] - Math.cos(facing) * 0.8,
+        ];
         const to: Vec3 = [middle[0] - eye.x, middle[1] - eye.y, middle[2] - eye.z];
         const distance = Math.hypot(...to);
         const direction = this.camera.getWorldDirection(this.lookDirection);
@@ -3444,11 +3452,12 @@ export class App {
     /** Stands the player just inside the front door, which shuts behind them in the dark. */
     private comeIn(): void {
         const { position, yaw } = bedroomConfig.comesIn;
-        this.player.teleport([position[0], 0, position[1]], yaw, 0);
+        const floor = this.layout.homeFloor;
+        this.player.teleport([position[0], floor, position[1]], yaw, 0);
         this.drowsiness.reset();
         this.atmosphere.invalidate();
         this.ocean.invalidate();
-        this.playScene(comingIn({ position: [...position], yaw }), (stood) => this.standUp(stood));
+        this.playScene(comingIn({ position: [...position], yaw }, floor), (stood) => this.standUp(stood));
         this.save();
     }
 
@@ -3466,7 +3475,7 @@ export class App {
         if (!this.drowsiness.isAsleep || !bed) return;
 
         this.repose = undefined;
-        this.playScene(noddingOff(this.eyePose), () => this.sleepUntilMorning(bed));
+        this.playScene(noddingOff(this.eyePose, this.layout.homeFloor), () => this.sleepUntilMorning(bed));
     }
 
     private get eyePose(): EyePose {
@@ -3476,7 +3485,7 @@ export class App {
     }
 
     /** Back to bed: the player lies down and sleeps. */
-    private goToSleep(home: Spawn & { bed: Bed }): void {
+    private goToSleep(home: PlacedSpawn & { bed: Bed }): void {
         this.playScene(fallingAsleep(home.bed, home, this.eyePose), () => this.sleepUntilMorning(home.bed));
     }
 
@@ -3489,7 +3498,7 @@ export class App {
         const morning = this.streamer.ensure(bedroomConfig.chunk).spawn;
         if (!morning) return;
 
-        this.player.teleport([morning.position[0], 0, morning.position[1]], morning.yaw);
+        this.player.teleport([morning.position[0], morning.height, morning.position[1]], morning.yaw);
         this.atmosphere.invalidate();
         this.save();
         this.playScene(asleep(bed), () => {
@@ -3535,7 +3544,7 @@ export class App {
 
         this.repose = undefined;
         const out: Vec2 = [-door.normal[0], -door.normal[1]];
-        const scene = goingOut(this.eyePose, { position: frontDoor, yaw: yawAlong(out) });
+        const scene = goingOut(this.eyePose, { position: frontDoor, yaw: yawAlong(out) }, this.layout.homeFloor);
         this.eyes.fillWithDay(scene.length);
         this.audio.hush(0, scene.length + 1);
         this.playScene(scene, () => this.endGame());

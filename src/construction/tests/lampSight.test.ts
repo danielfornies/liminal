@@ -27,12 +27,12 @@ describe('shadowsBegin', () => {
     });
 
     it('begins past the shade a lamp hangs in, so the shade never shuts it in', () => {
-        const begins = shadowsBegin(lamp, [ballRoundLamp(0.5)]);
-        expect(begins).toBeGreaterThan(0.5);
+        const begins = shadowsBegin(lamp, [ballRoundLamp(0.42)]);
+        expect(begins).toBeGreaterThan(0.42);
     });
 
-    it('has a lamp shut in all the way out throw no shadows', () => {
-        expect(shadowsBegin(lamp, [ballRoundLamp(1.57)])).toBeUndefined();
+    it('takes nothing as far off as a wall or a table for its shade', () => {
+        expect(shadowsBegin(lamp, [ballRoundLamp(1)])).toBe(nearest);
     });
 
     it('sees through what throws no shadow, such as glass', () => {

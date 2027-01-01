@@ -256,7 +256,7 @@ export const createSharedUniforms = () => ({
     u_lightOcclusion: texture(placeholder([0, 0, 0, 0])),
     /**
      * The lamps nearest the player, two vectors each: where one burns and how far it shines in metres, 0 while it is
-     * out, then its colour times its strength.
+     * out, then its colour times its strength and how far it spreads through the light field.
      */
     u_lamps: sharedArray(Array.from({ length: lampCount * 2 }, () => new Vector4())),
     /** How many of `u_lamps` to go through: no lamp past these burns. */
@@ -270,8 +270,8 @@ export const createSharedUniforms = () => ({
     u_contactMask: texture(placeholder([0, 0, 0, 0])),
     /** Which channel of `u_contactMask` holds each lamp's shadows, by its place in `u_lamps`; -1 for none. */
     u_contactChannels: uniformArray<'float'>(new Array<number>(lampCount).fill(-1), 'float').setGroup(renderGroup),
-    /** How much of the light field's fill each channel of `u_contactMask` takes away where it shadows. */
-    u_contactFill: sharedVector3(new Vector3()),
+    /** Whose shadows each channel of `u_contactMask` holds, by its place in `u_lamps`; -1 for nobody's. */
+    u_contactOwners: sharedVector3(new Vector3(-1, -1, -1)),
     /** World position to the last frame's clip space, which `u_contactMask` covers. */
     u_contactViewProjection: sharedMatrix(new Matrix4()),
     /** How dark those shadows fall, from 0 to 1; 0 until the first is found, and while they are off. */
@@ -384,6 +384,11 @@ export const createSharedUniforms = () => ({
     u_snowNear: sharedNumber(0),
     /** How brightly the weather lets an aurora of the far north show, from 0 to 1 (`WeatherTraits.aurora`). */
     u_polarAurora: sharedNumber(0),
+    /**
+     * How far the player is in the summer of La Florida, from 0 to 1: its hills stand along the horizon (`rendering/farHills.ts`),
+     * and the eye is used to the glare of its walls and lets them blaze (`EyeAdaptation.ts`).
+     */
+    u_summer: sharedNumber(0),
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
     u_cover: texture(new DepthTexture(1, 1)),
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */

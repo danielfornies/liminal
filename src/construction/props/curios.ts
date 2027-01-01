@@ -7,6 +7,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import { facing, normalOf } from '../elements/ramps';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Quad } from '../quads';
+import { drawFruit, drawLikeness, inPlaceOf } from './drawLikeness';
 
 /**
  * More small things for the tops of a room: letters and telephones, teapots and flowers, shoes, toys,
@@ -836,7 +837,8 @@ const draws: Record<Curio, Draw> = {
         mesh.torus(bowl, [0, 0.07, 0], 0.14, 0.005, { axis: 'y' });
         const count = random.integer(3, 6);
         for (let fruit = 0; fruit < count; fruit++)
-            mesh.sphere(
+            drawFruit(
+                mesh,
                 pick(random, [
                     'leaf',
                     'plasticRed',
@@ -846,8 +848,7 @@ const draws: Record<Curio, Draw> = {
                     'plumVelvet',
                 ] as const),
                 [random.range(-0.07, 0.07), 0.08 + random.range(0, 0.04), random.range(-0.07, 0.07)],
-                random.range(0.026, 0.036),
-                7,
+                { radius: random.range(0.026, 0.036), segments: 7 },
             );
     },
     cakeStand: (mesh, random) => {
@@ -1722,14 +1723,18 @@ const draws: Record<Curio, Draw> = {
             'plasticRed',
             'fairBlue',
         ] as const);
-        hump(mesh, colour, [0, 0.03, 0], [0.04, 0.03, 0.05]);
-        mesh.sphere(colour, [0, 0.07, 0.03], 0.022, 7);
-        mesh.box('signOrange', [-0.01, 0.065, 0.05], [0.01, 0.072, 0.07]);
-        for (const side of [-1, 1]) {
-            mesh.sphere('rubber', [side * 0.013, 0.077, 0.047], 0.0035, 4);
-            mesh.ellipsoid(colour, [side * 0.036, 0.036, -0.004], [0.007, 0.018, 0.03], [side * 0.3, 1, 0], 0, 5);
-        }
-        mesh.orientedBox(colour, [0, 0.04, -0.05], [0.015, 0.02, 0.02], [0.5, 0, 0]);
+        const plain = () => {
+            hump(mesh, colour, [0, 0.03, 0], [0.04, 0.03, 0.05]);
+            mesh.sphere(colour, [0, 0.07, 0.03], 0.022, 7);
+            mesh.box('signOrange', [-0.01, 0.065, 0.05], [0.01, 0.072, 0.07]);
+            for (const side of [-1, 1]) {
+                mesh.sphere('rubber', [side * 0.013, 0.077, 0.047], 0.0035, 4);
+                mesh.ellipsoid(colour, [side * 0.036, 0.036, -0.004], [0.007, 0.018, 0.03], [side * 0.3, 1, 0], 0, 5);
+            }
+            mesh.orientedBox(colour, [0, 0.04, -0.05], [0.015, 0.02, 0.02], [0.5, 0, 0]);
+        };
+        if (colour === 'plasticYellow') inPlaceOf(mesh, plain, () => drawLikeness(mesh, 'bathDuck'));
+        else plain();
     },
     paperBoat: (mesh, random) => {
         const paper = pick(random, ['plasticWhite', 'parchment', 'plasticYellow', 'fairRed'] as const);

@@ -57,7 +57,12 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `openYards.ts`, `roofChimneys.ts` | The yards of the works that lie open under a sky, and the organs of chimneys on the roofs round them |
 | `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
+| `homeHill.ts` | The hill the streets of home lie on, the house near the top of it, and what stands at its foot |
+| `hillGround.ts` | The ground of that hill as it is laid, cut level under each house and each building |
 | `streetNetwork.ts` | How the streets of an estate join up, so that none of them just ends |
+| `streetPlan.ts` | The grid the streets of an estate are ruled by, for whatever has to know it before the estate is laid |
+| `homeRailway.ts` | The one long railway of the streets of home, and the tunnel and the station it goes on into |
+| `villaBuildings.ts` | The buildings among the villas of an estate: a garage, a bar, a shop, or something down a stair |
 | `homeWindows.ts` | The windows of the player's home where it stands on a street: where they are, and when they are real |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
@@ -616,8 +621,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     the seed gave that bay. All the walk it came nearer only while nobody looked, so by now they know to look.
   - **Then it sets out before their eyes** (`grace`, or `patience` for someone who never looks), from far off and in one run.
     Nothing they do holds it. It never sets out in a fog, for nobody could have looked at it.
-  - **It is one run, never a jerk** (`waveRun`): it gathers way, slows where the sea shoals and rears up there (`rears`), and all
-    the way in its water climbs the faster (`hastens`).
+  - **It is one run, never a jerk** (`waveRun`): it gathers way, and all the way in its water climbs a little faster (`hastens`).
+    Keep that slow: water that races up it makes it small.
+  - **It fills more of the view all the way in** (`waveFills`), and its crest stays in sight with the sky over it until it is thrown.
+    Taller than that, it is a curtain, and nobody can tell what it is.
   - **There is time to get away for someone who goes at once** (`comes`). Whoever is off the shore as it lands, or shut in a lock
     on the bed of the sea, hears it go over. The lamps fail, the ground shakes, and from then on there is only the sea (`save.waveOver`).
   - **They see what becomes of it if they look back** (`spentWaterAt`). It lands `short` of them, and the splash of that stands up
@@ -626,7 +633,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **It never halts as it breaks.** Its face runs on at the pace it came in at, while its crest is thrown ahead, falls ever faster
     and lands inland of them (`throws`, `crestThrown`). From there the sea comes back at them as the white water at its foot
     comes up behind, and the two meet where they are as it strikes (`whiteWaterAt`).
-  - **Its crest comes down over them** (`begins`, `shut`), over the beach and the houses, until the last of the sky is shut out
+  - **Its crest comes down over them** (`begins`, `shut`) in little over five seconds (`breaks`), over the beach and the houses, until the last of the sky is shut out
     ahead of whoever runs from it. The lamps fail. What falls off it lands on them, more and more, until it is all there is
     (`pours`). All of it goes `quiet` for a breath, just before it strikes.
   - **The sea it drew out comes back before it** (`floods`), up the beach and round whoever runs, `deep` enough to have to wade.
@@ -1540,6 +1547,24 @@ side by side belongs together, and another part of the place begins round a corn
       and a building there shows its own front (`frontOf` in `fronts.ts`), never the backs of a row of houses. A garden wall shared with a building has a door in it now and
       then (`doors`), and a gate in line with that.
     - Whole blocks are parks (`parks`), and the grid is shifted (`shift`) so that the home stands on a plot between two streets.
+  - **From edition 50 on some of its plots are buildings anyone may walk into** (`villaBuildings.ts`). Half of the blocks between two
+    side streets hold one, a plot to three long: a garage, a bar or a furniture shop on the street, or a club, service corridors or
+    pools a storey under it, down a stair.
+    - Each is a room or a few of another zone, laid over the plan last of all (`proceduralZone`). Everything else still takes the plot for a
+      plot, so its neighbours' gardens stay shut.
+    - **It is a way on, never a dead end**: in off one street at one end, and out at the other end onto the next street, or into
+      whatever lies past the estate. `villaDoorOn` says which edges have its doors.
+    - No room of one stands out over its roof (`underVillaRoof`). A room that raises its ceiling needs its height in `standingHeights.ts`.
+    - None stands within three chunks of the front door of home, and the ones on the way out come again on the way back.
+  - **From edition 51 on the streets of home have one long railway** (`homeRailway.ts`), a row of houses wide, from one end of them to the
+    other, with a level crossing wherever a side street comes to it. Anywhere else railways come one row in twelve, as before.
+    - **It leads on.** Where the walk has ground past the end of it, in about three worlds in four, it goes into the ground by a mouth
+      anyone may walk into (`railwayEdge`), and is a line of the metro there: two tunnels, a station, and up to three more, with the
+      rooms behind its doors down one side.
+    - Those rooms are laid over the plan last of all (`proceduralZone`), level with the street, and are a floor of the metro of their
+      own (`floorOf` in `metroLines.ts`), so the metro's rooms need know nothing of it but where the line lies straight.
+    - The city lies where it comes out (`byRail` in `journeyConfig.ways`).
+    - Where there is no ground for a tunnel its end is a mouth with a chained gate, as the ends of any other railway are.
   - **It has a summer of its own** (`inSummer`), mostly blue, that keeps the hours and turns sooner than elsewhere, often to a
     storm seen from far off (`weather`).
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
@@ -1724,12 +1749,24 @@ its bedroom door (`hallways` in `journeyEditions` says which door each edition s
 ## The streets of home
 
 Every Drift begins on the streets the player knows, on a calm clear day, with nobody about (`homeStreetsAt` in `journey.ts`).
-They are the estate on the hill (`hillEstate.ts`), and all at the level of the front door. From edition 49 on that opens on a patio of
+They are the estate on the hill (`hillEstate.ts`), and all planned at the level of the front door. From edition 49 on that opens on a patio of
 a few metres (`archetypes/homePatio.ts`), and the gate of the patio on the middle of a street. Before, a hallway led to them.
 
 - **On the way out nothing is wrong with them** but that they are empty. No oddity, uneasy moment, statue or blind way is met
   there, their strangeness is 0 and their mood `serene`, and nothing the dreamer does turns them. The sky stays clear
-  (`isStill` in `weather.ts`) and the hour stands still at midday (`DayClock.stands`) for as long as anyone stays.
+  (`isStill` in `weather.ts`) and the hour stands still in the middle of the afternoon (`homeSecond` in `hours.ts`, `DayClock.stands`) for as long as anyone
+  stays: the light still white, and the sun far enough down that every tree, pole and wall lays its shade across the road.
+- **From edition 52 on they lie on a big gentle hill** (`homeHill.ts`), on the way out. The house stands near the top, 7.5 m over its foot,
+  and the long streets go down at about one in fifteen, the side streets a little steeper between one street and the next.
+  - **The avenue and the railway lie on the flat at the foot**, seven and eight streets and plots out, and so does everything the streets
+    lead on to. The avenue is on both sides of the hill, the one railway (`homeRailway.ts`) past it on either.
+  - The plan knows nothing of it. Every room keeps the one level, and the hill is laid over them as a slope (`ChunkInfo.swell`).
+    Only the floor of the house is lifted whole (`WorldLayout.homeFloor`), so **whatever puts the player in the house asks for its height**.
+  - A street is all but level from kerb to kerb, and so is a side street. The ground between them takes the fall, and a
+    house there stands on a level cut into it (`terrace`).
+  - **A building anyone may walk into is level all through** (`hillGround.ts`), as high as the hill in the middle of its plot, and the
+    `forecourt` before its walls goes up or down to its doors. On the slope it is one plot long, and none stands right over the avenue.
+  - On the way back they are flat.
 - **On the way back they are the same streets, gone wrong.** They come last, and the exit is always off the far end of them: from edition 49 on it is your own front door, past a patio and a
   gate, on one of the last of the streets. A
   room is drawn as the one that stands in its place on the way out (`streetTwin`), so the same houses come in the same

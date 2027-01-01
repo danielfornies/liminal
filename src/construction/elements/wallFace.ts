@@ -187,8 +187,16 @@ const innerWalls = (context: ChunkContext): Rect[] =>
  * A range of chunk coordinates seen from a face, which looks along one of the two axes: how far out of it, or
  * how far to the right along it, the range lies.
  */
-const seenAlong = (direction: number, from: number, [low, high]: Vec2): Vec2 =>
-    direction > 0 ? [low - from, high - from] : [from - high, from - low];
+const seenAlong = (direction: number, from: number, range: Vec2): Vec2 => [
+    nearAlong(direction, from, range),
+    farAlong(direction, from, range),
+];
+
+const nearAlong = (direction: number, from: number, [low, high]: Vec2): number =>
+    direction > 0 ? low - from : from - high;
+
+const farAlong = (direction: number, from: number, [low, high]: Vec2): number =>
+    direction > 0 ? high - from : from - low;
 
 /**
  * A range widened to whole steps of 5 cm: a curve is cut into fewer flats at a lower quality, and what it
@@ -196,25 +204,44 @@ const seenAlong = (direction: number, from: number, [low, high]: Vec2): Vec2 =>
  */
 const coarsely = ([low, high]: Vec2): Vec2 => [Math.floor(low * 20 + 0.1) / 20, Math.ceil(high * 20 - 0.1) / 20];
 
+/** Tells `span` how far the triangle whose corners begin at `start` reaches along `axis`. */
+const reachInto = (span: Vec2, positions: readonly number[], start: number, axis: number): Vec2 => {
+    const a = positions[start + axis];
+    const b = positions[start + 3 + axis];
+    const c = positions[start + 6 + axis];
+    span[0] = Math.min(a, b, c);
+    span[1] = Math.max(a, b, c);
+    return span;
+};
+
 /** Reads what the room has drawn on and before each face into its blocks and its backing. */
 const readDrawing = (context: ChunkContext, faces: readonly WallFace[]): void => {
     const read = faces.map((face) => ({ face, right: rightOf(face.normal) }));
+    /** The triangle's reach along x and along z, told again for each, since a room has a hundred thousand. */
+    const spans: [Vec2, Vec2] = [
+        [0, 0],
+        [0, 0],
+    ];
     context.mesh.eachTriangle((positions, start, material) => {
-        const range = (axis: number): Vec2 => {
-            const [a, b, c] = [positions[start + axis], positions[start + 3 + axis], positions[start + 6 + axis]];
-            return [Math.min(a, b, c), Math.max(a, b, c)];
-        };
-        const spans = [range(0), range(2)] as const;
-        for (const { face, right } of read) {
+        reachInto(spans[0], positions, start, 0);
+        reachInto(spans[1], positions, start, 2);
+        for (let index = 0; index < read.length; index++) {
+            const { face, right } = read[index];
             const across = face.normal[0] ? 0 : 1;
-            const [near, far] = seenAlong(face.normal[across], face.origin[across], spans[across]);
+            const near = nearAlong(face.normal[across], face.origin[across], spans[across]);
+            const far = farAlong(face.normal[across], face.origin[across], spans[across]);
             if (far < -nearest || near > furthest) continue;
 
             const along = across ? 0 : 1;
             const x = seenAlong(right[along], face.origin[along], spans[along]);
             if (x[1] < 0 || x[0] > face.width) continue;
 
-            if (far > nearest) face.blocks.push({ x: coarsely(x), y: coarsely(range(1)), off: Math.max(near, 0) });
+            if (far > nearest)
+                face.blocks.push({
+                    x: coarsely(x),
+                    y: coarsely(reachInto([0, 0], positions, start, 1)),
+                    off: Math.max(near, 0),
+                });
             else if (near > -nearest && face.backing && materialCatalog[material].kind === 'standard') {
                 const corner = (index: number): Vec2 => {
                     const place = positions[start + index * 3 + (along ? 2 : 0)] - face.origin[along];

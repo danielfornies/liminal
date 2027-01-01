@@ -28,6 +28,8 @@ import {
     leafClusterTexture,
     mossTexture,
     pebbledashTexture,
+    pineTuftTexture,
+    planeTwigTexture,
     rootBankTexture,
     saltCrustTexture,
     strawTexture,
@@ -92,7 +94,7 @@ const textures = {
     railwayStone: laidAt([2.4, 2], (meters) =>
         courseStoneTexture({ seed: 8263, color: hex('#b39169'), courses: 5, meters }),
     ),
-    sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72') })),
+    sandstone: laidAt([3, 3], (meters) => plasterTexture({ seed: 74, color: hex('#c79f72'), meters, photo: 'rock' })),
     panelConcrete: laidAt([3.2, 2.8], (meters) =>
         boardFormedConcreteTexture({ seed: 75, color: hex('#a7a49b'), boards: 2, meters }),
     ),
@@ -114,7 +116,9 @@ const textures = {
         brightnessJitter: 0.2,
         grime: 0.85,
     }),
-    forestThicket: recipe(() => plasterTexture({ seed: 79, color: hex('#2a3322') })),
+    forestThicket: laidAt([4, 4], (meters) =>
+        photoGroundTexture({ seed: 79, color: hex('#2a3322'), meters, ground: 'grass' }),
+    ),
     fieldRender: recipe(() => pebbledashTexture({ seed: 8201, color: hex('#b3ab98') })),
     fieldBrick: tiles({
         seed: 8202,
@@ -136,8 +140,8 @@ const textures = {
     estatePatch: laidAt([3.1, 3.1], (meters) =>
         photoGroundTexture({ seed: 8244, color: hex('#4b4a47'), meters, ground: 'asphalt', contrast: 1 }),
     ),
-    estateCream: recipe(() => plasterTexture({ seed: 8249, color: hex('#e6dcc2') })),
-    estateRose: recipe(() => plasterTexture({ seed: 8248, color: hex('#d9a090') })),
+    estateCream: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 8249, color: hex('#e6dcc2'), meters })),
+    estateRose: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 8248, color: hex('#d9a090'), meters })),
     estateRoughcast: recipe(() => pebbledashTexture({ seed: 8250, color: hex('#b7a78f') })),
     estateGranite: recipe(() => pebbledashTexture({ seed: 8251, color: hex('#ad8578'), size: 256 })),
     crazyPaving: recipe(() =>
@@ -215,15 +219,17 @@ const textures = {
     clippedHedge: recipe(() => clippedHedgeTexture({ seed: 8221, ...hedgeLeaf })),
     hedgeFringe: recipe(() => hedgeFringeTexture({ seed: 8222, ...hedgeLeaf })),
     leafDark: recipe(() => leafClusterTexture({ seed: 8215, color: hex('#1a2614'), tip: hex('#4c6a2c') })),
-    leafPine: recipe(() =>
-        leafClusterTexture({ seed: 8246, color: hex('#34441c'), tip: hex('#8f9c4c'), size: 512, leaf: 'needles' }),
-    ),
+    leafPine: recipe(() => pineTuftTexture({ seed: 8246, color: hex('#1b2f13'), tip: hex('#54722a') })),
+    planeLeaf: recipe(() => planeTwigTexture({ seed: 8264, color: hex('#2c4d17'), tip: hex('#7a9c36') })),
     bougainvillea: recipe(() => leafClusterTexture({ seed: 8247, color: hex('#6a1558'), tip: hex('#bd4aa0') })),
-    leafOlive: recipe(() => leafClusterTexture({ seed: 8216, color: hex('#28321a'), tip: hex('#6c7a3a') })),
+    leafOlive: recipe(() =>
+        leafClusterTexture({ seed: 8216, color: hex('#29331c'), tip: hex('#727e56'), size: 512, narrow: true }),
+    ),
     leafAutumn: recipe(() => leafClusterTexture({ seed: 8217, color: hex('#5a2a12'), tip: hex('#c8762c') })),
     leafBirch: recipe(() => leafClusterTexture({ seed: 8218, color: hex('#6a5c1c'), tip: hex('#d8c45a') })),
     leafGreen: recipe(() => leafClusterTexture({ seed: 8219, color: hex('#2c4a1c'), tip: hex('#7a9e3c') })),
     needleDark: recipe(() => frondTexture({ seed: 8220, color: hex('#141e12'), tip: hex('#3e5832') })),
+    cypressLeaf: recipe(() => frondTexture({ seed: 8265, color: hex('#121e10'), tip: hex('#3a5529'), close: true })),
     needleOlive: recipe(() => frondTexture({ seed: 8221, color: hex('#222a16'), tip: hex('#5a643c') })),
     willowStrands: recipe(() => willowStrandTexture({ seed: 8235, color: hex('#2e3d18'), tip: hex('#a3a84c') })),
     zellige: tiles({
@@ -365,9 +371,8 @@ export const outdoorMaterials = {
     gravel: { kind: 'standard', ...textures.gravel },
     sandstone: {
         kind: 'standard',
-        textures: textures.sandstone,
+        ...textures.sandstone,
         patches: { cover: 0.07, meters: 0.9, amount: 0.42 },
-        repeatMeters: [3, 3],
     },
     panelConcrete: {
         kind: 'standard',
@@ -392,15 +397,13 @@ export const outdoorMaterials = {
     /** The cream and the pink the houses of the estate are washed with, bleached on their sunny side. */
     estateCream: {
         kind: 'standard',
-        textures: textures.estateCream,
+        ...textures.estateCream,
         patches: { cover: 0.05, meters: 1.2, amount: 0.14 },
-        repeatMeters: [2.5, 2.5],
     },
     estateRose: {
         kind: 'standard',
-        textures: textures.estateRose,
+        ...textures.estateRose,
         patches: { cover: 0.05, meters: 1.2, amount: 0.16 },
-        repeatMeters: [2.5, 2.5],
     },
     /** Pebbles thrown at a wall while its render was wet, and the pink granite some of the garden posts are cased in. */
     estateRoughcast: { kind: 'standard', textures: textures.estateRoughcast, repeatMeters: [1.6, 1.6] },
@@ -440,9 +443,8 @@ export const outdoorMaterials = {
     /** Undergrowth too dense to see into, where a wall of the woods rises. */
     forestThicket: {
         kind: 'standard',
-        textures: textures.forestThicket,
+        ...textures.forestThicket,
         patches: { cover: 0.07, meters: 1.2, amount: 0.87 },
-        repeatMeters: [4, 4],
     },
     /** Needles and leaves high in the dark canopy, and the ferns under it. */
     foliageDark: { ...plain('#1e2a19', 0.85), sway: 0.22 },
@@ -548,7 +550,9 @@ export const outdoorMaterials = {
      * fresh green: cards with air between the leaves, the light soaking through them.
      */
     leafDark: { ...leafCard, textures: textures.leafDark, translucency: { color: '#3c5a1c', wrap: 0.6 } },
-    leafPine: { ...leafCard, textures: textures.leafPine, translucency: { color: '#8a9a30', wrap: 0.6 } },
+    leafPine: { ...leafCard, textures: textures.leafPine, translucency: { color: '#6f8a24', wrap: 0.5 } },
+    /** The broad leaves of a plane tree, which the sun comes through. */
+    planeLeaf: { ...leafCard, textures: textures.planeLeaf, translucency: { color: '#a8c43a', wrap: 0.8 } },
     bougainvillea: { ...leafCard, textures: textures.bougainvillea, translucency: { color: '#b03490', wrap: 0.6 } },
     leafOlive: { ...leafCard, textures: textures.leafOlive, translucency: { color: '#5a6224', wrap: 0.6 } },
     leafAutumn: { ...leafCard, textures: textures.leafAutumn, translucency: { color: '#a44a14', wrap: 0.6 } },
@@ -556,6 +560,12 @@ export const outdoorMaterials = {
     leafGreen: { ...leafCard, textures: textures.leafGreen, translucency: { color: '#5a7e22', wrap: 0.6 } },
     /** Sprays of needles feathering the rims of a spruce's tiers. */
     needleDark: { ...leafCard, textures: textures.needleDark, translucency: { color: '#24361a', wrap: 0.5 } },
+    /** The close dark green of a cypress, which takes hardly any of the sun in. */
+    cypressLeaf: {
+        ...leafCard,
+        textures: textures.cypressLeaf,
+        translucency: { color: '#1c2a14', wrap: 0.3 },
+    },
     needleOlive: { ...leafCard, textures: textures.needleOlive, translucency: { color: '#3c4422', wrap: 0.5 } },
     /** Curtains of willow strands, hung with narrow leaves, falling from a willow's limbs to the ground. */
     willowStrands: { ...leafCard, textures: textures.willowStrands, translucency: { color: '#6a7424', wrap: 0.6 } },

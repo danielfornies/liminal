@@ -9,6 +9,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { drawCushion } from '../elements/soft';
 import { addPlainChair } from '../elements/surreal';
+import { drawFruit } from './drawLikeness';
 import { drawHangingCoat, dreamerCloth } from './dreamer/hangingCoat';
 import { drawFigure } from './figures';
 import { corners } from './homeFurniture';
@@ -1283,11 +1284,11 @@ const drawDiningTableFittings = (
     } else if (centre === 'bowl')
         for (let fruit = 0; fruit < 5; fruit++) {
             const angle = context.random.range(0, Math.PI * 2);
-            mesh.sphere(
+            drawFruit(
+                mesh,
                 context.random.pick(['signOrange', 'leaf', 'signalRed'] as const),
                 [middle + Math.cos(angle) * 0.05, base + 0.08 + (fruit > 2 ? 0.03 : 0), Math.sin(angle) * 0.05],
-                0.032,
-                6,
+                { radius: 0.032, segments: 6 },
             );
         }
 };

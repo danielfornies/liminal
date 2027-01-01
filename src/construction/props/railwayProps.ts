@@ -1,3 +1,4 @@
+import { tunnelMouthHalf } from '../../design/homeRailway';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { reedStandSize } from '../../materials/textures/reedTextures';
 import { directionTo, distanceBetween, headingTo } from '../../shared/geometry';
@@ -194,13 +195,13 @@ export const addEngineSign = (context: ChunkContext, placement: PropPlacement): 
     });
 
 /** The mouth of a tunnel in its bank, in the frame of its face: half how wide it is, where its arch springs, and its wall. */
-const mouth = { half: 2.15, springing: 2.95, thick: 0.4, crest: 4.4, high: 6.6, low: 3 } as const;
+const mouth = { half: tunnelMouthHalf, springing: 2.95, thick: 0.4, crest: 4.4, high: 6.6, low: 3 } as const;
 
 /**
  * How a tunnel mouth stands: how far its wall reaches either way across the track, how far its bank goes back behind it, and how far
- * in the dark closes, short of the backs of any houses there.
+ * in the dark closes, short of the backs of any houses there. One that is `open` leads on, with no dark in it and no gate.
  */
-type TunnelMouth = { across: Vec2; deep: number; dark: number };
+type TunnelMouth = { across: Vec2; deep: number; dark: number | 'open' };
 
 /**
  * Where the railway goes into the hill: a wall of stone with an arch in it, facing +z, a bank of rough grass behind and over it,
@@ -308,18 +309,18 @@ export const addTunnelMouth = (
                     { raised: lies - 0.15 },
                 );
         }
-        drawBore(mesh, [[-half, 0], ...arch, [half, 0]], dark);
+        drawBore(mesh, [[-half, 0], ...arch, [half, 0]], dark === 'open' ? deep : dark, dark === 'open');
         for (const [x0, x1] of [
             [left, -half],
             [half, right],
         ])
             context.addBoxCollider({ x0, x1, z0: -deep, z1: 0 });
-        hangGate(context, half);
+        if (dark !== 'open') hangGate(context, half);
     });
 
 /** The inside of a tunnel under `arch`, stone for its first stride and past that so dark that nothing of it shows, as far as `dark`. */
-const drawBore = (mesh: MeshBatcher, arch: readonly Vec2[], dark: number): void => {
-    const lit = mouth.thick + 0.9;
+const drawBore = (mesh: MeshBatcher, arch: readonly Vec2[], dark: number, isOpen: boolean): void => {
+    const lit = isOpen ? dark : mouth.thick + 0.9;
     for (let step = 0; step + 1 < arch.length; step++) {
         const [a, b] = [arch[step], arch[step + 1]];
         const length = distanceBetween(a, b);
@@ -339,6 +340,8 @@ const drawBore = (mesh: MeshBatcher, arch: readonly Vec2[], dark: number): void 
                 inward,
             );
     }
+    if (isOpen) return;
+
     const top = mouth.springing + mouth.half;
     mesh.box('tunnelDark', [-mouth.half, 0, -dark - 0.01], [mouth.half, top, -dark], ['n', 'e', 'w', 'top']);
 };

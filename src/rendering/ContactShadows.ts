@@ -34,6 +34,7 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
+import { pointReach, storeyOf } from '../materials/nodes/spots';
 import { contactShadowLights, type SharedUniforms, valuesOf, vectorsOf } from '../materials/sharedUniforms';
 import { HeldSlots } from '../shared/heldSlots';
 import { type Lamp, lampHandover } from './FixtureLights';
@@ -43,8 +44,7 @@ import type { LampShadowFrame, LampShadows } from './LampShadows';
  * How the small shadows things cast under the lamps are found. `reach` is how far, in metres, a ray
  * looks from a surface towards each lamp for something in the way; `thickness` how deep, in metres, a thing
  * seen in the view is taken to be behind its front face; `fadeFrom` and `fadeTo` the distances from the eye
- * they fade out over; `lookAhead` how far ahead of the eye, in metres, the lamps that light the view are judged;
- * `fill` how much of the light field's fill the shadows take away as well as the lamps' own light.
+ * they fade out over; `lookAhead` how far ahead of the eye, in metres, the lamps that light the view are judged.
  */
 const contactConfig = {
     reach: 1.2,
@@ -52,7 +52,6 @@ const contactConfig = {
     thickness: 0.35,
     strength: 1,
     lookAhead: 3,
-    fill: 0.55,
     fadeFrom: 14,
     fadeTo: 22,
 };
@@ -62,8 +61,8 @@ export type ShadowFrame = Omit<LampShadowFrame, 'lamps' | 'channelOf'> & { camer
 
 /**
  * The small shadows the lamps that light the view throw past what stands near a surface: under a chair,
- * along the foot of a partition, beside a bed. The lamps cast no shadows of their own, and the light field
- * lets furniture pass, so without these furniture would stand in its lamps' light as if it were not there.
+ * along the foot of a partition, beside a bed. Only the strongest lamps throw any further (`LampShadows.ts`), and the
+ * light field lets furniture pass, so without these most of it would stand in its lamps' light as if it were not there.
  *
  * Each frame, after the view is drawn, a ray from every pixel walks towards each lamp through that frame's
  * depth, and whatever it passes behind shades it. The surfaces of the next frame look their shadows up where
@@ -128,6 +127,20 @@ export class ContactShadows {
         return perspectiveDepthToViewZ(this.depth.sample(at).level(float(0)).r, this.near, this.far).negate();
     }
 
+    /**
+     * How much of each lamp gets past the walls to a surface. Behind one there is none of its light to shadow, and the light
+     * field holds none either.
+     */
+    private lampsReaching(position: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> {
+        const { u_contactOwners: owners, u_lamps: lamps } = this.shared;
+        const storey = storeyOf(this.shared, position, normal).toVar();
+        const reaching = [owners.x, owners.y, owners.z].map((owner) => {
+            const index = int(max(owner, 0)).toVar();
+            return pointReach(this.shared, index, lamps.element(index.mul(2)).toVar(), position, normal, storey);
+        });
+        return vec3(reaching[0], reaching[1], reaching[2]);
+    }
+
     /** For each pixel of the frame just drawn, how much of each lamp's light is in shadow, and how far off it lies. */
     private shade(): Node<'vec4'> {
         return Fn(() => {
@@ -146,8 +159,12 @@ export class ContactShadows {
                 const surface = this.cameraWorld.mul(vec4(view, 1)).xyz.add(normal.mul(lift)).toVar();
                 const from = this.shared.u_contactViewProjection.mul(vec4(surface, 1)).toVar();
                 const lampAt = (channel: Node<'float'>) => this.lamps.element(int(channel)).xyz;
-                if (this.lampShadows && hidden)
+                if (this.lampShadows && hidden) {
                     hidden.assign(this.lampShadows.hiddenFrom({ position: surface, normal }, lampAt));
+                    If(hidden.x.add(hidden.y).add(hidden.z).greaterThan(0), () => {
+                        hidden.mulAssign(this.lampsReaching(surface, normal));
+                    });
+                }
                 const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar();
                 const start = distance.mul(0.002).add(0.02).toVar();
                 const faded = distance.sub(contactConfig.fadeFrom).div(contactConfig.fadeTo - contactConfig.fadeFrom);
@@ -213,12 +230,8 @@ export class ContactShadows {
         const slots = this.slots.update(lightAhead, seconds);
         const channels = valuesOf(this.shared.u_contactChannels);
         channels.fill(-1);
-        const shares = slots.map((slot) => (slot ? (lightAhead.get(slot.key) ?? 0) * slot.presence : 0));
-        const total = shares.reduce((sum, share) => sum + share, 0);
-        const [first = 0, second = 0, third = 0] = shares.map((share) =>
-            total > 0 ? (contactConfig.fill * share) / total : 0,
-        );
-        this.shared.u_contactFill.value.set(first, second, third);
+        const [first = -1, second = -1, third = -1] = slots.map((slot) => (slot ? this.lights.indexOf(slot.key) : -1));
+        this.shared.u_contactOwners.value.set(first, second, third);
         vectorsOf(this.lamps).forEach((lamp, channel) => {
             const slot = slots[channel];
             if (slot) {

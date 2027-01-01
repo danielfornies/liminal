@@ -145,6 +145,19 @@ const fromTheStreets = (building: ZoneId): Front | undefined =>
 /** The player's own home on a street (`homeWindows.ts`): two floors under tiles, the one over theirs with its blinds down. */
 const ownHome: Front = { style: 'home', height: 5.5, facing: 'estateCream', wall: 'facing' };
 
+/** What stands among the villas in place of a house (`villaBuildings.ts`), a little higher than its rooms, in the colours of the street. */
+const premises = (height: number, facing: MaterialKey) =>
+    ({ style: 'premises', height, facing, wall: 'facing' }) satisfies Front;
+
+const amongVillas: Partial<Record<ZoneId, ReturnType<typeof premises>>> = {
+    parking: premises(4.7, 'estateCream'),
+    arcade: premises(4.9, 'schoolPlasterWhite'),
+    furnitureStore: premises(6.3, 'estateRose'),
+    club: premises(6.3, 'estateCream'),
+    service: premises(4.9, 'estateCream'),
+    poolrooms: premises(4.9, 'schoolPlasterWhite'),
+};
+
 /** The front a building of `building` shows to open ground of `ground`, or undefined where it wears that place's own. */
 export const frontOn = (
     ground: ZoneId,
@@ -153,10 +166,19 @@ export const frontOn = (
 
 /** The front on `side` of a chunk, as {@link frontOn} says, or as the place past it looks from an estate whose streets all join up. */
 export const frontOf = (
-    { record, edges, joinsStreets }: Pick<ChunkInfo, 'record' | 'edges' | 'joinsStreets'>,
+    {
+        record,
+        edges,
+        joinsStreets,
+        villaBuildings,
+    }: Pick<ChunkInfo, 'record' | 'edges' | 'joinsStreets' | 'villaBuildings'>,
     side: Side,
 ): Front | undefined => {
-    const { neighbor } = edges[side];
+    const { neighbor, rise } = edges[side];
+    const among = villaBuildings?.[side] && amongVillas[neighbor.zone];
+    // Its height is over its street, and a front is measured from the floor behind it, which may be a storey down.
+    if (among) return { ...among, height: among.height - Math.min(0, rise) };
+
     const isFromStreets = joinsStreets && record.zone === 'backyards' && !isStreetHome(neighbor);
     return isFromStreets ? fromTheStreets(neighbor.zone) : frontOn(record.zone, neighbor);
 };

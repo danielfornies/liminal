@@ -2,6 +2,117 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, chair legs
+
+This applies to every dream, including the one you are in.
+
+- Shadows used to take only some of the light with them. They take all of it now, as long as it came from their own lamp. They leave the rest. They are quite fair about it.
+- The thin things have shadows too: the legs of the chairs, the slats in their backs. They had melted. They had been told the bulbs were larger than they were.
+- The granite in the museum has been polished. You can see the room in it. Count the statues, if you like.
+- The gravestones, the sandstone and the old stones in the convent are made of stone.
+
+## 1 January 2027, the dancers and the face
+
+This applies to every dream, including the one you are in.
+
+- In the club, some of the dancers have run together. The rooms they stand in are ready sooner now. They used to be asked about all of themselves at once, and it took them some time to agree.
+- The painted face at the night fair is ready in half the time. It had been carved three times over, once for each colour. Once was enough.
+- They look as they did. They would like you to know that nobody has come apart.
+
+## 1 January 2027, one drone fewer
+
+This applies to every dream, including the one you are in.
+
+- One of the pieces of music has stopped, a long low drone. It used to come to the caves, the tunnels and the darker halls. Other pieces play there now.
+
+## 1 January 2027, the hill
+
+The hill is for dreams of the Drift begun from now on. The light and the trees are for every dream, including the one you are in.
+
+- Your street was never flat. We had it lying down. It is on its hill again, and your house is near the top, where it was.
+- Every road from your gate goes down. The avenue and the trains are at the bottom, where it is level. You will have to walk back up.
+- It is the middle of the afternoon there now. The sun has moved a little, and then it has stopped again.
+- So there is shade. The trees had been keeping it to themselves. It lies across the road, with holes in it.
+- The trees are leaves all the way through now. There was something dark and round inside them before. It has been taken out.
+- You can see the hills from the top. Nobody has asked you to go there.
+- Some grass has come up along the kerb. That is what happens.
+
+## 1 January 2027, still life
+
+This applies to every dream, including the one you are in.
+
+- Some of the apples are apples now. So are some of the lemons, though those are lemons.
+- Three vases, a wooden bowl and a flask have been replaced by the ones they were copied from. The originals were glad to be asked.
+- The duck in the bath is the real duck.
+
+## 1 January 2027, where the light comes from
+
+This applies to every dream, including the one you are in.
+
+- The lamps have begun to throw shadows. A chair's reaches right across the floor now. It is longer than the chair. That is how you can tell them apart.
+- The shadows are sharp where a thing stands and soft where they end. None of them starts anywhere. We looked.
+- The side of a wardrobe that faces away from the lamp is dark. It always was, but we had been polite about it.
+- On a phone there are no such shadows, unless you ask. They are under *graphics*, as *lamp shadows*. Ask nicely, and only for one.
+
+## 1 January 2027, plastered
+
+This applies to every dream, including the one you are in.
+
+- The plaster is real now. Somebody put it on by hand, and you can see where they stopped. They were not seen stopping.
+- The concrete has its pores back, and the small holes where it was held while it set.
+- The carpets have loops. The chairs have threads. The partitions in the offices have been wrapped again, in something you could count.
+- There was a hall with a floor like spilled milk. It has been swept. It was pebbles all along.
+- The rust has been left out a little longer.
+
+## 1 January 2027, the line
+
+This applies to dreams of the Drift begun from now on.
+
+- There is a railway through your streets. It goes from one end of them to the other, and there is only the one. You may cross it. You will hear it if it comes.
+- You may also walk along it. We used to chain the tunnel shut. In most dreams now, somebody has left it open.
+- It is a proper line, with a station on it. The lamps are on. The benches are clean.
+- The doors on the platform come out in the city. It is further than you have walked.
+
+## 1 January 2027, open to the public
+
+This applies to dreams of the Drift begun from now on. In older ones there are only houses there.
+
+- Not everything on your streets is a house. A few of the doors are open, and you are welcome to go in.
+- There is a garage. You will have noticed there are no cars.
+- There is a bar. The tables are out. It has more machines in it than it had from the street.
+- There is a shop that sells furniture. It has put a chair out for you.
+- There are some doors with a little stair drawn over them, in light. It is an accurate drawing.
+- Each of them has another door at the back, onto a different street. We would not want you to think you had been anywhere.
+
+## 1 January 2027, the rooms are ready sooner
+
+This applies to every dream, including the one you are in. It matters most on a phone.
+
+- The room behind the next door is ready about a fifth sooner. The builders had been writing every stone down on a slip of paper and throwing the paper away. They have been asked to remember.
+- The largest caves, the wolves' tunnel and the face at the night fair took longest of all. They take a good deal less now. The face is sorry to have kept you.
+- Nothing has been moved. We went through two thousand rooms with the old drawings, and every stone was where it had been.
+
+## 1 January 2027, the wave
+
+This applies to every dream it has not come in over yet, including the one you are in.
+
+- The wave used to arrive as a very large curtain. It has been to see somebody, and is now a wave. You will be able to see the top of it. There is sky up there, for a while.
+- It is wet. This was an oversight.
+- It takes its time. Things that large do. Please do not mistake this for hesitation.
+- Once it is over you it is quicker than it was. We felt that the last part had been dragging.
+- The white water in front of it was wool. It has been replaced with water.
+- If you got away, you may turn round and look. It is the same water. It just has less to say.
+
+## 1 January 2027, thinking ahead
+
+This applies to every dream, including the one you are in. It is for phones, mostly.
+
+- Each time you went through a few rooms, everything stopped while we decided what came next. You may have thought that was part of it.
+- Somebody else decides now, in another room. They started before you did.
+- The rooms are the same ones you would have been given. We have compared.
+- Instructions for the light are read out a little at a time. Before, nobody was allowed to move until they were finished.
+- A shadow may now arrive slightly after the thing it belongs to. Please wait for it.
+
 ## 1 January 2027, the room answers
 
 This applies to every dream, including the one you are in.

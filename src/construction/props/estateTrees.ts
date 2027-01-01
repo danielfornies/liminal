@@ -2,7 +2,8 @@ import { clamp, lerp } from '../../shared/math';
 import { onCircle, times } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addLeafClump, addLimb, type Foliage } from '../elements/nature';
+import { addCrownShade, addLeafClump, addLimb, type Foliage } from '../elements/nature';
+import { addLeafMass } from '../elements/vines';
 
 /** What has outgrown the gardens of the estate on the hill: pines as wide as a house, yuccas, and whatever hangs over a wall. */
 
@@ -37,9 +38,10 @@ export const addAleppoPine = (context: ChunkContext, placement: PropPlacement, h
                         sides: 5,
                     });
                 const wide = height * random.range(0.11, 0.14);
-                addLeafClump(context, 'leafPine', tip, { radii: [wide, wide * 0.8, wide], cover: 1.5 }, heart);
+                addLeafMass(context, 'pine', tip, { radii: [wide, wide * 0.72, wide], sprays: 26, heart });
             }
         }
+        addCrownShade(context, heart, [height * 0.34, height * 0.34, height * 0.34]);
         context.addCircleCollider([0, 0], 0.36);
     });
 
@@ -127,16 +129,16 @@ export const addAvenuePlane = (context: ChunkContext, placement: PropPlacement, 
                 [0.45, -0.04, 1],
             ]) {
                 const swing = angle + random.range(-0.3, 0.3);
-                addLeafClump(
+                addLeafMass(
                     context,
-                    'leaf',
+                    'plane',
                     [Math.cos(swing) * out * reach, top + up * height, Math.sin(swing) * out * reach],
-                    { radii: [wide, wide * 0.66, wide], cover: 1.45 },
-                    heart,
+                    { radii: [wide, wide * 0.66, wide], sprays: 24, heart },
                 );
             }
         }
-        addLeafClump(context, 'leaf', [0, height * 0.92, 0], { radii: [1.3, 0.8, 1.3], cover: 1.3 }, heart);
+        addLeafMass(context, 'plane', [0, height * 0.92, 0], { radii: [1.3, 0.8, 1.3], sprays: 26, heart });
+        addCrownShade(context, [0, height * 0.79, 0], [3.5, height * 0.17, 3.5]);
         context.addCircleCollider([0, 0], 0.36);
     });
 
@@ -167,24 +169,18 @@ export const drapeOver = (
 ): void => {
     const { random } = context;
     const heart: Vec3 = [(from + to) / 2, top - 0.6, -0.7];
-    for (let x = from; x < to; x += 0.55) {
+    const creeper = { leaf: 'shrub', foliageDark: 'ivy', bougainvillea: 'bougainvillea' } as const;
+    addCrownShade(context, [(from + to) / 2, top, 0], [(to - from) / 2, 0.3, 0.4], 0.8);
+    for (let x = from; x < to; x += 0.5) {
         // Thickest in the middle, trailing off to either end.
         const share = Math.sin(Math.PI * clamp((x - from) / (to - from), 0, 1));
-        const wide = 0.3 + 0.25 * share;
-        addLeafClump(
-            context,
-            leaves,
-            [x, top + 0.12 * share, random.range(-0.15, 0.05)],
-            { radii: [wide, wide * 0.7, wide], cover: 0.8 },
-            heart,
-        );
-        if (random.chance(0.35 + 0.45 * share))
-            addLeafClump(
-                context,
-                leaves,
-                [x + random.range(-0.2, 0.2), top - random.range(0.25, 0.3 + 0.4 * share), 0.16],
-                { radii: [wide * 0.75, wide * 0.85, 0.16], cover: 0.6 },
-                heart,
-            );
+        const wide = 0.32 + 0.26 * share;
+        const heap: Vec3 = [x, top + 0.12 * share, random.range(-0.15, 0.05)];
+        addLeafMass(context, creeper[leaves], heap, { radii: [wide, wide * 0.7, wide], sprays: 22, heart, leaf: 0.24 });
+        if (!random.chance(0.35 + 0.45 * share)) continue;
+
+        const hangs: Vec3 = [x + random.range(-0.2, 0.2), top - random.range(0.25, 0.3 + 0.4 * share), 0.16];
+        const radii: Vec3 = [wide * 0.75, wide * 0.85, 0.16];
+        addLeafMass(context, creeper[leaves], hangs, { radii, sprays: 14, heart, leaf: 0.2 });
     }
 };

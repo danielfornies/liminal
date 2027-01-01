@@ -24,7 +24,7 @@ import { flameCard } from '../shared/flameCard';
 import { cornersRound, distanceBetween } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import { swellAt, swellSlope } from '../shared/swell';
-import { dot, minus } from '../shared/vectors';
+import { dot, length3, minus } from '../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Hang, LightBehavior } from '../types/lights';
 import type { Drive } from '../types/machinery';
@@ -255,10 +255,12 @@ const latheShape = (profile: readonly Vec2[], around: number) =>
 const sculptureCache = new Map<string, BufferGeometry>();
 const sculptureCacheLimit = 160;
 
-const geometryOf = ({ positions, normals }: SculptedMesh): BufferGeometry =>
-    new BufferGeometry()
+const geometryOf = ({ positions, normals, uvs }: SculptedMesh): BufferGeometry => {
+    const geometry = new BufferGeometry()
         .setAttribute('position', new BufferAttribute(positions, 3))
         .setAttribute('normal', new BufferAttribute(normals, 3));
+    return uvs ? geometry.setAttribute('uv', new BufferAttribute(uvs, 2)) : geometry;
+};
 
 /** The geometry remembered under `key`, made from `mesh` the first time it is asked for. */
 const sculptedGeometry = (key: string, mesh: () => SculptedMesh): BufferGeometry => {
@@ -320,7 +322,7 @@ const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
  */
 const soundTriangles = ({ positions, normals, uvs, hangs, drives, covers }: Bucket) => {
     const sound = (i: number) => {
-        const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+        const length = length3(normals[i], normals[i + 1], normals[i + 2]);
         return length > 0.5 && Number.isFinite(length);
     };
     let broken = false;
@@ -585,6 +587,14 @@ export class MeshBatcher {
         this.seenAt({ kind: 'within', metres }, draw);
     }
 
+    /**
+     * Draws `draw` as what nobody ever sees but for the shade it throws: the patches a crown of leaves keeps the sun off, which
+     * cost the shadows next to nothing where the leaves themselves, thousands of cards with holes in them, would cost a great deal.
+     */
+    shading(draw: () => void): void {
+        this.seenAt({ kind: 'beyond', metres: Number.POSITIVE_INFINITY }, draw);
+    }
+
     private seenAt(seen: SeenAt, draw: () => void): void {
         const previous = this.seen;
         this.seen = seen;
@@ -603,6 +613,15 @@ export class MeshBatcher {
             const [from, to] = [starts.get(bucket) ?? 0, bucket.positions.length / 3];
             if (to > from) this.steady.set(bucket, [...(this.steady.get(bucket) ?? []), [from, to]]);
         }
+    }
+
+    /** Draws `draw` `height` metres higher, in chunk coordinates. */
+    raised(height: number, draw: () => void): void {
+        const starts = new Map([...this.buckets.values()].map((bucket) => [bucket, bucket.positions.length]));
+        draw();
+        for (const bucket of this.buckets.values())
+            for (let at = (starts.get(bucket) ?? 0) + 1; at < bucket.positions.length; at += 3)
+                bucket.positions[at] += height;
     }
 
     private carried({ pivot, length }: Hang, draw: () => void): void {
@@ -1147,7 +1166,8 @@ export class MeshBatcher {
     ): void {
         const append = (fine: boolean) => {
             const geometry = sculptedGeometry(`${name}:${fine}`, () => make(fine));
-            this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
+            const laid = geometry.hasAttribute('uv') ? undefined : 'planar';
+            this.withoutHolding(() => this.appendShape(input, geometry, identity, laid));
         };
         const { metres, tallest } = scanFineness;
         const fine = !coarse && this.detail >= 1;
@@ -1551,7 +1571,9 @@ export class MeshBatcher {
         const { still, moved } = this.partedBySwell(bucket);
         const { hangs, drives } = moved;
         // What hangs or is driven keeps its corners as they are, each with the pivot that carries it.
-        const { positions, normals, uvs } = hangs || drives ? moved : cutAlongCreases(moved, swell);
+        // Nor does what only throws a shade need to follow the slope between its corners.
+        const isWhole = hangs || drives || bucket.slot.seen?.metres === Number.POSITIVE_INFINITY;
+        const { positions, normals, uvs } = isWhole ? moved : cutAlongCreases(moved, swell);
         for (let corner = 0; corner < positions.length / 3; corner++) {
             const at = corner * 3;
             const point: Vec2 = [positions[at], positions[at + 2]];
@@ -1567,6 +1589,9 @@ export class MeshBatcher {
             if (hangs) hangs[corner * 4 + 1] += swellAt(swell, [hangs[corner * 4], hangs[corner * 4 + 2]]);
             if (drives) liftDrive(drives, corner, (pivot) => swellAt(swell, pivot));
         }
+        if (!still.positions.length)
+            return { slot: bucket.slot, positions, normals, uvs, ...(hangs && { hangs }), ...(drives && { drives }) };
+
         return {
             slot: bucket.slot,
             positions: still.positions.concat(positions),
@@ -1587,7 +1612,9 @@ export class MeshBatcher {
         for (let index = 0; index < edges.length; index += 2) between.push([edges[index], edges[index + 1]]);
         const taken = (ranges: readonly Vec2[]): Bucket => {
             const from = (values: readonly number[], stride: number) =>
-                ranges.flatMap(([first, last]) => values.slice(first * stride, last * stride));
+                ranges.length === 1
+                    ? values.slice(ranges[0][0] * stride, ranges[0][1] * stride)
+                    : ranges.flatMap(([first, last]) => values.slice(first * stride, last * stride));
             return {
                 slot,
                 positions: from(positions, 3),
@@ -1671,7 +1698,9 @@ export class MeshBatcher {
         const bucket = this.bucketOf(slot);
         this.hold(positions.length / 3);
         for (let i = 0; i < positions.length; i++) {
-            const [p, n, uv] = [positions[i], normals[i], uvs[i]];
+            const p = positions[i];
+            const n = normals[i];
+            const uv = uvs[i];
             bucket.positions.push(p[0], p[1], p[2]);
             bucket.normals.push(n[0], n[1], n[2]);
             bucket.uvs.push(uv[0], uv[1]);
@@ -1706,18 +1735,20 @@ export class MeshBatcher {
         const [offsetX, offsetZ] = this.frame ? [0, 0] : this.origin;
         const count = shape.attributes.position.count;
         for (let i = 0; i < count; i++) {
-            const [x, y, z] = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]];
-            const [nx, ny, nz] = [normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]];
+            const x = position[i * 3];
+            const y = position[i * 3 + 1];
+            const z = position[i * 3 + 2];
+            const nx = normal[i * 3];
+            const ny = normal[i * 3 + 1];
+            const nz = normal[i * 3 + 2];
             bucket.positions.push(
                 t[0] * x + t[4] * y + t[8] * z + t[12],
                 t[1] * x + t[5] * y + t[9] * z + t[13],
                 t[2] * x + t[6] * y + t[10] * z + t[14],
             );
-            const [cx, cy, cz] = [
-                n[0] * nx + n[3] * ny + n[6] * nz,
-                n[1] * nx + n[4] * ny + n[7] * nz,
-                n[2] * nx + n[5] * ny + n[8] * nz,
-            ];
+            const cx = n[0] * nx + n[3] * ny + n[6] * nz;
+            const cy = n[1] * nx + n[4] * ny + n[7] * nz;
+            const cz = n[2] * nx + n[5] * ny + n[8] * nz;
             const length = Math.hypot(cx, cy, cz) || 1;
             bucket.normals.push(cx / length, cy / length, cz / length);
             if (uvFactor !== 'planar') {

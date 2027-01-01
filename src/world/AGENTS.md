@@ -9,6 +9,7 @@ number to tune goes in `design/`, and what remembers, waits or moves goes here.
 | --- | --- |
 | `WorldLayout.ts` | What each chunk is and what each edge between two is, worked out from the save, the fixed chunks, the curated plan and the seeded rules, in that order |
 | `worldSave.ts`, `WorldShelf.ts`, `shelfDatabase.ts` | A world's save and how it is read back, and the shelf of every world walked |
+| `PlanAhead.ts`, `planMirror.ts`, `airPlan.ts` | The plan worked out off the page by a worker that keeps a mirror of it (§ The plan ahead) |
 | `chunkKeys.ts`, `zoneMap.ts` | The keys chunks and edges are kept by, and where the zones lie |
 | `curatedPlan.ts`, `curatedMap.ts` | The curated world laid from its plan, frozen and patched, and drawn as a map |
 | `onlyWay.ts`, `pockets.ts`, `roomBlocks.ts`, `tunnelRuns.ts`, `skyWalk.ts` | What the layout asks of many rooms at once: the one way left over a line across the walk, which rooms hang by one way in, which make one hall, and how tunnels and the ways over the clouds run on |
@@ -38,6 +39,19 @@ number to tune goes in `design/`, and what remembers, waits or moves goes here.
 - **Nothing is seen to come, go or move that should not.** The statue, the pieces and the beasts change only out of view
   (`statuePlaces.ts`, `sightLines.ts`).
 - **`Math.random` belongs to passing moments alone** (§ Unease). Anything the save or a chunk keeps is seeded.
+
+## The plan ahead
+
+Settling a room goes through hundreds of others, and choosing the way on through thousands, which froze a phone for up to a
+second every few rooms. So a worker does it (`PlanAhead.ts`), with a `WorldLayout` of its own over a copy of the save:
+
+- it settles the rooms to be built, the stretch the dreamer chooses and the far view's plans, and bakes the air round the
+  player (`rendering/atmosphere/AirBake.ts`);
+- the page takes over only what each answer changed (`WorldLayout.adopt`), so the save is written as if the page had settled it.
+  `tests/planMirror.test.ts` holds the two to the same rooms;
+- **whatever changes the plan sets `dirty`**, which counts up `revision`: an answer the page's own changes have overtaken is
+  let go, and the worker is told the world again;
+- the page still plans for itself where there is no worker, as the world opens, and for a room the player is about to step into.
 
 ## Where worlds are kept
 

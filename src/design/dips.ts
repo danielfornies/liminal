@@ -3,6 +3,7 @@ import { hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Dip, type EdgeShape, type Side, type Swell } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { railTunnelAt } from './homeRailway';
 import { metroFinishAt, metroLineConfig, metroPlaceAt } from './metroLines';
 import { worldConfig } from './worldConfig';
 
@@ -28,6 +29,7 @@ export const dipConfig = {
 
 /** Whether the tunnels of a given-up line of the metro go down under water on the stretch a chunk lies on. */
 export const metroDips = (seed: number, coordinates: ChunkCoordinates): boolean =>
+    !railTunnelAt(seed, coordinates) &&
     metroFinishAt(seed, coordinates) === metroLineConfig.finishes.dark &&
     hashUnit(seed, 'metro dip', metroPlaceAt(seed, coordinates).stretch) < dipConfig.odds;
 

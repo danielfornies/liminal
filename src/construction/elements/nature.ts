@@ -365,6 +365,55 @@ export const addLeafClump = (
         }
     });
 
+/** How much of the sun a crown keeps off what is under it: how many times over its patches cover the ground, and how wide each is. */
+const crownShadeConfig = { cover: 1.35, patch: [0.42, 1.05], lean: 0.62 } as const;
+
+/**
+ * The shade of a crown of leaves about `at`, `radii` across: patches strewn through it that only the sun's shadows see
+ * (`MeshBatcher.shading`), with gaps between them for the light to fall through. Its leaves throw none of their own. Each patch
+ * is as good as a dozen leaves, so the road under a tree is dappled as far off as there are shadows, and the crown darkens
+ * towards its heart.
+ */
+export const addCrownShade = (context: ChunkContext, at: Vec3, radii: Vec3, cover = 1): void =>
+    context.mesh.withoutRefinement(() =>
+        context.mesh.shading(() => {
+            const random = streamAt(context, at, 'shade');
+            const { cover: usual, patch, lean } = crownShadeConfig;
+            const [rx, ry, rz] = radii;
+            const most = Math.min(patch[1], Math.max(rx, rz) * 0.6);
+            const least = Math.min(patch[0], most * 0.6);
+            const area = 0.5 * ((least + most) / 2) ** 2 * lean;
+            const patches = Math.ceil((usual * cover * Math.PI * rx * rz) / area);
+            const facing = new Vector3();
+            for (let index = 0; index < patches; index++) {
+                // By the golden angle, so that the gaps lie all over it, and smaller towards the rim, which frays.
+                const out = Math.sqrt((index + random.next()) / patches);
+                const angle = index * 2.39996 + random.range(-0.4, 0.4);
+                const high = Math.sqrt(Math.max(0, 1 - out * out)) * random.range(-0.75, 0.8);
+                const centre: Vec3 = [
+                    at[0] + Math.cos(angle) * out * rx * 0.97,
+                    at[1] + high * ry,
+                    at[2] + Math.sin(angle) * out * rz * 0.97,
+                ];
+                const wide = lerp(most, least, out) * random.range(0.8, 1.2);
+                facing.set(random.range(-0.8, 0.8), 1, random.range(-0.8, 0.8)).normalize();
+                const turn = random.range(0, Math.PI * 2);
+                const corners = [0, 1, 2].map((corner): Vec3 => {
+                    const round = turn + ((corner + random.range(-0.25, 0.25)) / 3) * Math.PI * 2;
+                    const [x, z] = [Math.cos(round) * wide * 0.72, Math.sin(round) * wide * 0.72];
+                    return [centre[0] + x, centre[1] - (facing.x * x + facing.z * z) / facing.y, centre[2] + z];
+                });
+                // The shadows are drawn by the backs of faces, and the sun may stand on either side of these.
+                for (const side of [1, -1])
+                    context.mesh.triangle(
+                        'deadwood',
+                        [corners[0], corners[1], corners[2]],
+                        times(facing.toArray(), side),
+                    );
+            }
+        }),
+    );
+
 /**
  * Fronds of needles hung round a spruce's tier, `radius` out from `apex` and `drop` below it: an inner ring
  * over the skirt and an outer one drooping past its rim, so the tier feathers out instead of ending in a
