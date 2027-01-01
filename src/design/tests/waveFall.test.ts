@@ -1,3 +1,4 @@
+import { greatWaveConfig } from '../greatWave';
 import {
     advanceWaveFall,
     crestThrown,
@@ -7,6 +8,7 @@ import {
     type UnderTheWave,
     type WaveFall,
     waveFallConfig,
+    waveFills,
     waveHanging,
     whiteWaterAt,
 } from '../waveFall';
@@ -122,4 +124,12 @@ test('under it the water spends all its way, hangs still, and draws back slower 
     expect(currentUnder(spent)).toBeCloseTo(0);
     expect(currentUnder(held)).toBeCloseTo(-back);
     expect(spent).toBeLessThan(held);
+});
+
+test('it fills more of the view all the way in, and its crest never leaves the sight of someone who looks up at it a little', () => {
+    const { height, away } = greatWaveConfig.stances[greatWaveConfig.stances.length - 1];
+    const fills = Array.from({ length: 21 }, (_, index) => Math.atan(waveFills(height / away, index / 20)));
+    for (const [index, filled] of fills.slice(1).entries()) expect(filled).toBeGreaterThan(fills[index]);
+    expect(fills[20] - fills[0]).toBeGreaterThan(Math.PI / 10);
+    expect(fills[20]).toBeLessThan(Math.PI / 3);
 });
