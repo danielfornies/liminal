@@ -16,8 +16,8 @@ import { fetchScans, MissingScan } from './sculpt/scans';
 /**
  * What a worker is asked for: a chunk to lay out, with the rules its world is laid by and what {@link drawChunk} takes
  * besides, the statue of the dreamer in a pose, a beast that hunts, in pieces, or an answer of the plan ahead. Planning takes
- * the same rules and recipes as drawing, so it shares the script rather than have a phone fetch and hold another, but a
- * worker of its own (`world/PlanAhead.ts`).
+ * the same rules and recipes as drawing, so it shares the script rather than have a phone fetch and hold another, and on
+ * a phone the worker too (`world/PlanAhead.ts`).
  */
 export type DrawRequest =
     | { kind: 'chunk'; info: ChunkInfo; rules: WorldRules; oddities: OddityOptions; detail: number }

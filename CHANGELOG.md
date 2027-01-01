@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, travelling light
+
+This is for dreams on a phone, including the one you are in.
+
+- The phone had been carrying every room twice: once to look at, and once in case anybody asked. Nobody asked. It has put the second one down.
+- It had also unpacked seventy statues on the chance of meeting one. They are back in their crates until you do.
+- Two people were employed, one to think of the rooms and one to build them. They turn out to be the same person. They need less space now.
+- The far-off sirens and the whispers are kept smaller. They are just as far off.
+- You should be able to walk out of the streets and into the baths without waking.
+
 ## 1 January 2027, the same film
 
 The colours and the hours are for every dream, including the one you are in. What stands between places is for dreams begun from now on.

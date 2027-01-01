@@ -121,6 +121,10 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - **Whatever outlives a chunk holds nothing of it.** One leaf of a door, by its parents, keeps every mesh of its chunk, and a
   phone closes the page after minutes of rooms kept so. Remember a chunk or its parts by key, or weakly (`WeakMap`), or
   forget them as it is taken down (`LightField.letGo`). `holds` in `shared/tests/` tells whether something is still held.
+- **On a phone the page keeps no copy of what the graphics card has.** Safari counts both, with every worker, and closes the
+  page for too much. Textures let go of their images once drawn (`toTexture`), and a chunk of its triangles (`letGoOnceDrawn` in
+  `construction/buildChunk.ts`), all but its doors' and its beasts', which move. Where mirrors or lamps' shadows look for them they
+  stay, as `keepsTriangles` says. Chrome shows little of this: weigh a change in WebKit.
 - **Never mark an attribute `DynamicDrawUsage`.** three.js sends such an attribute to the GPU again at every draw,
   changed or not: the doors of a school came to 3.6 MB a frame. `needsUpdate`, with `addUpdateRange` where only
   a part changed, sends it once.

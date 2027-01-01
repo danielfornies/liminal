@@ -9,7 +9,7 @@ import {
     drawStatue,
     materialsOf,
 } from '../construction/buildChunk';
-import type { Drawing, DrawRequest } from '../construction/chunkWorker';
+import type { Drawers } from '../construction/drawers';
 import type { DrawnMesh } from '../construction/merge';
 import type { BeastDraw } from '../construction/props/beastPieces';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
@@ -20,7 +20,6 @@ import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
-import { spareCores, type Tenure, WorkerPool } from '../shared/WorkerPool';
 import type { BeastCut, ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, type Holding, sides } from '../types/world';
@@ -80,7 +79,6 @@ export class ChunkStreamer {
     private readonly warming = new Map<string, LoadedChunk>();
     /** Chunks a worker is drawing, by chunk key, with the request whose answer is still wanted. */
     private readonly drawing = new Map<string, number>();
-    private readonly drawers: WorkerPool<DrawRequest, Drawing>;
     private requests = 0;
     private pending: ChunkCoordinates[] = [];
     /** Where the player was at the last update. */
@@ -94,8 +92,8 @@ export class ChunkStreamer {
         private readonly library: MaterialLibrary,
         /** Geometry detail for curved surfaces, from the quality preset. */
         private readonly detail: number,
-        /** The most workers that draw chunks at once, where there are cores to spare, and how long each stays. */
-        { chunks, tenure }: { chunks: number; tenure?: Tenure },
+        /** The workers that draw chunks. */
+        private readonly drawers: Drawers,
         /** An oddity to let into every room, to look at it; otherwise they come by chance. */
         private readonly oddity?: OddityId,
         /**
@@ -107,13 +105,9 @@ export class ChunkStreamer {
         private readonly onStroke?: (metres: number) => void,
         /** Plans the chunks the workers draw, where there is a worker for that too. */
         private readonly plans?: PlanAhead,
-    ) {
-        this.drawers = new WorkerPool(
-            () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
-            spareCores(chunks),
-            tenure,
-        );
-    }
+        /** Whether anything looks at the chunks' triangles on the page, or only the graphics card does. */
+        private readonly keepsTriangles = true,
+    ) {}
 
     /** Stops the workers drawing chunks, for a world left behind. */
     dispose(): void {
@@ -389,13 +383,18 @@ export class ChunkStreamer {
         this.drawing.set(key, request);
         const current = () => this.drawing.get(key) === request;
         const draw = (info: ChunkInfo) =>
-            this.drawers.run({
-                kind: 'chunk',
-                info,
-                rules: worldRulesOf(info.worldSeed),
-                detail: this.detail,
-                oddities: this.oddities,
-            });
+            this.drawers.run(
+                {
+                    kind: 'chunk',
+                    info,
+                    rules: worldRulesOf(info.worldSeed),
+                    detail: this.detail,
+                    oddities: this.oddities,
+                },
+                [],
+                // A plan goes first where the same worker does both, since the next chunk waits on it.
+                () => false,
+            );
         const drawn = this.plans?.isThere
             ? this.plans.room(coordinates).then((info) => (info && current() ? draw(info) : undefined))
             : draw(this.layout.commitInfo(coordinates));
@@ -425,7 +424,7 @@ export class ChunkStreamer {
     private load(coordinates: ChunkCoordinates, drawn: DrawnChunk, warmFirst = false): LoadedChunk {
         const key = chunkKey(coordinates);
         this.held.delete(key);
-        const chunk = { ...buildChunk(drawn, this.library), coordinates };
+        const chunk = { ...buildChunk(drawn, this.library, this.keepsTriangles), coordinates };
         if (!warmFirst || !this.warm) return this.show(key, chunk);
 
         this.warming.set(key, chunk);

@@ -51,6 +51,9 @@ second every few rooms. So a worker does it (`PlanAhead.ts`), with a `WorldLayou
   `tests/planMirror.test.ts` holds the two to the same rooms;
 - **whatever changes the plan sets `dirty`**, which counts up `revision`: an answer the page's own changes have overtaken is
   let go, and the worker is told the world again;
+- a phone has one worker to plan and to draw the chunks (`plansApart` in `rendering/quality.ts`), since in Safari each takes near
+  a hundred megabytes before it has done anything. A room's plan goes first, then the chunks, and what lies far off with them in turn.
+  The worker is let go of after so many answers, and the next is told the world whole;
 - the page still plans for itself where there is no worker, as the world opens, and for a room the player is about to step into.
 
 ## Where worlds are kept

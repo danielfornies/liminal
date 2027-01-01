@@ -24,6 +24,7 @@ import {
     standInLayer,
     weatherLayer,
 } from './construction/buildChunk';
+import { hireDrawers } from './construction/drawers';
 import { openSpanOf, wallFacePoint } from './construction/edgeFrame';
 import { shadowsBegin } from './construction/lampSight';
 import { vigilChairSize } from './construction/props/vigilChair';
@@ -761,7 +762,9 @@ export class App {
                       : loadSave(options.seed, options.dream),
             options.overrides,
         );
-        this.plans = new PlanAhead(this.layout, options.overrides);
+        const { workers } = preset;
+        const drawers = hireDrawers(workers.chunks, workers.tenure?.chunks);
+        this.plans = new PlanAhead(this.layout, options.overrides, workers.plansApart ? hireDrawers(1) : drawers);
         this.layout.save.doors ??= {};
         this.dreamer = this.startingDreamer(options.dreamer);
         // Sleep tried out leaves what the world remembers alone.
@@ -782,11 +785,13 @@ export class App {
             this.layout,
             this.library,
             preset.geometryDetail,
-            preset.workers,
+            drawers,
             options.oddity,
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
             (metres) => this.strokes.note(metres),
             this.plans,
+            // Mirrors and the lamps' shadows look for them.
+            preset.mirrorTexels > 0 || lampShadowsFor(preset, options.picture.lampShadows) > 0,
         );
         this.standIns = this.createStandIns(preset.standInRadius);
         this.farWays = this.createFarWays(preset.farWayRadius);

@@ -241,6 +241,10 @@ export class LightField {
         }
         const texture = new Data3DTexture(data, width, textureLayers, width);
         Object.assign(texture, { format: RGBAFormat, type: UnsignedByteType, unpackAlignment: 1, needsUpdate: true });
+        // Every bake writes straight to the graphics card, so the page need not keep what it began as.
+        texture.onUpdate = () => {
+            texture.image.data = null;
+        };
         return texture;
     }
 
