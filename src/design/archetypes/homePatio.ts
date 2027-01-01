@@ -28,7 +28,7 @@ export const layPatio = (context: ChunkContext, frame: AxisFrame, { door, wall, 
     const strip: Vec2 = [Math.min(house, wall), Math.max(house, wall)];
     const along: Vec2 = [middle - patioReach, middle + patioReach];
 
-    mesh.level('terracotta', frame.rect(along, strip), 0.012);
+    mesh.level('patioClay', frame.rect(along, strip), 0.012);
     mesh.box('fabricDark', atHeight(at(-0.42, 0.12), 0.012), atHeight(at(0.42, 0.62), 0.03), ['bottom']);
     const facing = frame.facingAcross(towards);
     addTerraceBench(context, { position: at(-2.15, 0.52), turns: facing, elevation: 0.012 }, 1.5);

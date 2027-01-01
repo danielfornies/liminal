@@ -5,7 +5,7 @@ import { deepPlaces } from '../../design/seaLock';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { type ChunkCoordinates, sides } from '../../types/world';
-import { neighborOf } from '../chunkKeys';
+import { chunkKey, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
@@ -36,12 +36,18 @@ const locksOf = ({ save }: WorldLayout) =>
         return { sea: { x, z }, ...lock };
     });
 
+/** The locks deep places have of their own, but for the way out of a cove, which may let out beside any room under a roof. */
+const deepLocksOf = (layout: WorldLayout) => {
+    const beds = Object.values(layout.save.waysOut ?? {}).flatMap((way) => (way ? [chunkKey(way.bed)] : []));
+    return locksOf(layout).filter(({ sea }) => !beds.includes(chunkKey(sea)));
+};
+
 describe('locks between the sea and the dry', () => {
-    const dreams = [5, 11].map((seed) => walked(seed, (layout) => locksOf(layout).length > 0));
+    const dreams = [5, 11].map((seed) => walked(seed, (layout) => deepLocksOf(layout).length > 0));
 
     it('stand beside deep places, and let out on the bed off the shore of somewhere else', () => {
         for (const layout of dreams) {
-            const locks = locksOf(layout);
+            const locks = deepLocksOf(layout);
             expect(locks.length).toBeGreaterThan(0);
             for (const { sea, room, opens } of locks) {
                 const beside = neighborOf(room, opens);

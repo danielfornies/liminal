@@ -430,6 +430,7 @@ export const meanColors: Partial<Record<MaterialKey, string>> = {
     paintingLongNeck: '5a4730',
     paintingLongNeck1: '5d472d',
     paintingLongNeck2: '5d472d',
+    patioClay: 'b16f52',
     floorboards: '8c6541',
     bedroomWallpaper: 'a5af9a',
     bedroomCeiling: 'ece7dc',

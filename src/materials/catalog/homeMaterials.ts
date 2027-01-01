@@ -2,12 +2,31 @@ import { type MaterialSpec, recipe } from '../materialSpec';
 import { corkTexture, kilimTexture, tartanTexture, tickingTexture } from '../textures/homeTextures';
 import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
 import { fabricTexture, plasterTexture, wallpaperTexture } from '../textures/surfaceTextures';
+import { tileTexture } from '../textures/tileTexture';
 import { plankTexture, woodTexture } from '../textures/woodTextures';
 import { hex, laidAt, plain } from './helpers';
 
 const textures = {
     floorboards: laidAt([2.4, 0.9], (meters) =>
         plankTexture({ seed: 101, color: hex('#8a6440'), boards: 6, gap: 0.025, contrast: 0.2, length: 1.2, meters }),
+    ),
+    patioClay: recipe(() =>
+        tileTexture({
+            seed: 117,
+            columns: 4,
+            swatches: [
+                { color: hex('#b0684a'), weight: 3 },
+                { color: hex('#a65c40'), weight: 2 },
+                { color: hex('#bd7a59'), weight: 1.4 },
+            ],
+            groutWidth: 0.035,
+            bevelWidth: 0.03,
+            grout: { color: hex('#b9ab97'), roughness: 0.95 },
+            roughnessRange: [0.72, 0.9],
+            brightnessJitter: 0.07,
+            grime: 0.35,
+            normalStrength: 0.8,
+        }),
     ),
     bedroomWallpaper: recipe(() => wallpaperTexture({ seed: 102, color: hex('#a7b29c') })),
     bedroomCeiling: recipe(() => plasterTexture({ seed: 103, color: hex('#ece7dc') })),
@@ -45,6 +64,8 @@ const textures = {
 
 /** The bedroom every game starts in: worn floorboards, faded wallpaper, a rug and a quilt; and what other houses hold. */
 export const homeMaterials = {
+    /** The patio before the front door: square tiles of clay, a hand and a half across, no two of one fire. */
+    patioClay: { kind: 'standard', textures: textures.patioClay, repeatMeters: [1.24, 1.24], footstep: 'tile' },
     /** The panes of a home on a street: clear straight on, and full of the sky at a glance. */
     homePane: { kind: 'glass', color: '#bcd2e4', opacity: 0.09, glances: 0.62 },
     /** The exit's doorway: daylight from across a room, and near by the real bedroom beyond it. */
