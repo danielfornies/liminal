@@ -97,36 +97,14 @@ const controlsList = (className: string, list: readonly (readonly [string, strin
         ),
     );
 
-/**
- * The orange date a film camera burns into the corner of a print: today's month and day, in a year of the
- * nineties that belongs to this world, so every world was photographed in its own year.
- */
-const dateStamp = (seed: number, today = new Date()): string => {
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return `'${90 + (Math.abs(Math.trunc(seed)) % 10)} ${pad(today.getMonth() + 1)} ${pad(today.getDate())}`;
-};
-
-/**
- * What the title and end screens share: whatever is `behind` them, haze, grain, a light leak, and the camera's date,
- * `stamp`, in the corner.
- */
-export const dreamOverlay = (
-    className: string,
-    stamp: HTMLElement,
-    behind: Node[],
-    children: (Node | string)[],
-): HTMLDivElement =>
+/** What the title and end screens share: whatever is `behind` them, haze, grain and a light leak. */
+export const dreamOverlay = (className: string, behind: Node[], children: (Node | string)[]): HTMLDivElement =>
     element('div', { className: `title-screen ${className}` }, [
         ...behind,
         element('div', { className: 'light-leak' }),
         element('div', { className: 'grain' }),
         ...children,
-        stamp,
     ]);
-
-/** The camera's date in the corner of a card, for the world of `seed`. */
-export const dateStampElement = (seed: number): HTMLDivElement =>
-    element('div', { className: 'date-stamp', text: dateStamp(seed) });
 
 /** Shows a new line of the dreamer's voice, surfacing slowly. */
 const murmur = (line: HTMLElement, text: string): void => {
@@ -165,7 +143,6 @@ const worldLine = ({ dream, walkedSeconds, sunken }: WorldOnCard): string => {
  */
 export class TitleScreen {
     private readonly root: HTMLDivElement;
-    private readonly stamp = dateStampElement(0);
     private readonly backdrop = new Backdrop();
     private readonly worldText = element('p', { className: 'world' });
     private readonly progress = element('div', { className: 'progress', attributes: { 'aria-hidden': 'true' } });
@@ -270,7 +247,6 @@ export class TitleScreen {
         this.bindSettings(actions.settings);
         this.root = dreamOverlay(
             '',
-            this.stamp,
             [this.backdrop.element],
             [
                 element('div', { className: 'card' }, [
@@ -307,7 +283,6 @@ export class TitleScreen {
      */
     choose(last: WorldOnCard | undefined, dream: Dream, trouble?: string): void {
         this.setDream(dream);
-        this.showStamp(last?.seed ?? randomSeed());
         this.lastPicture = last?.left?.picture;
         if (!last) {
             this.chooseNewWorld(undefined);
@@ -322,7 +297,6 @@ export class TitleScreen {
     /** Shows the world now loading, new or taken up again, and its progress from nothing. */
     load(world: WorldOnCard): void {
         this.setDream(world.dream);
-        this.showStamp(world.seed);
         this.lookBack(world.left?.picture);
         murmur(this.worldText, worldLine(world));
         this.showProgress(0, 'Falling asleep…');
@@ -494,10 +468,6 @@ export class TitleScreen {
         this.fullScreenButton.textContent = isFullScreen() ? 'leave full screen' : 'full screen';
         this.installButton.hidden = !installWay();
         this.installButton.textContent = 'install as an app';
-    }
-
-    private showStamp(seed: number): void {
-        this.stamp.textContent = dateStamp(seed);
     }
 
     /** Sets the dial and a custom dream's places to `dream`, for the next new world. */

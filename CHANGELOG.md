@@ -11,6 +11,10 @@ This applies to every dream, including the one you are in.
 - The plates are round. They had corners.
 - The fruit in the bowls used to lie inside other fruit. It lies on it now. There are limes, and pomegranates. You know about pomegranates.
 
+## 1 January 2027, undated
+
+- The orange date has gone from the corner of the menus, and from the last card. It said it was the nineties. It was never sure which year.
+
 ## 1 January 2027, the wolves
 
 This applies to every dream, including the one you are in. The wolves you have already walked past have been looked at as well.
