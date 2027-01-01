@@ -139,7 +139,7 @@ const lightFieldOff = 0.6;
 const lightFieldLean = 2.6;
 
 /** How bright a room mirrors against the light that falls on the surface, whose lamps' own light it leaves out. */
-const roomSheenStrength = 1.5;
+const roomSheenStrength = 1.25;
 
 /**
  * Where a surface takes its air and its lamps from, read once for all its lights: `point`, a little off it towards

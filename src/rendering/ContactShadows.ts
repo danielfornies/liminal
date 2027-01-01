@@ -49,7 +49,7 @@ const contactConfig = {
     thickness: 0.35,
     strength: 1,
     lookAhead: 3,
-    fill: 0.85,
+    fill: 0.55,
     fadeFrom: 14,
     fadeTo: 22,
 };
