@@ -10,6 +10,8 @@ This applies to every dream, including the one you are in.
 - What you see by now is the lamps, and whatever they have bounced off. In the bright places it goes round the room a few times. In the others it does not come back.
 - So it is darker between two lamps than it was. It was always that dark. You were being helped.
 - The chairs have shadows. There is one each. We counted.
+- Some rooms turned out to have been lit by nothing at all. We have hung a lamp in those, or found a window. It was behind the wall.
+- We left some of the corners.
 - Out of doors you are lit by the sky. It is the sky's own colour, and that is not always the one you would expect.
 
 ## 1 January 2027, what the floor remembers

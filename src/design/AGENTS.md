@@ -81,7 +81,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
 | `leadingLight.ts` | The lamp over the way on burning brighter for someone who has walked a while and got no further |
 | `sensing.ts` | What shows the way on to someone who sits down or crouches and keeps still, by the mood of the place and how they have walked |
-| `wayLights.ts` | The small lights put up in a dark room wherever a player could stand and see none |
+| `wayLights.ts`, `dayGlass.ts` | The windows and lamps a room mostly in gloom is given, and the small lights put up in a dark one wherever a player could stand and see none |
 | `openingLooks.ts` | How each zone cases its doorways and frames its windows |
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
@@ -1111,6 +1111,18 @@ shows a plain mark in its place.
   place's manner: brass plates in the hotel, white paint in the car park.
 
 ### A light in the dark
+
+**A room has light to see it by, and the light has a source.** Nothing fills a room but its lamps and windows
+(`rendering/AGENTS.md`), so one whose lamps have nearly all failed, or that was given too few, would be gloom from wall to
+wall. Once a room is finished, `liftTheGloom` (`wayLights.ts`) judges how much light somebody standing anywhere in it gets:
+
+- **How much is enough** goes by the `darkness` of the zone (`gloomConfig.enough`): an office needs a good deal, and a club or
+  a cave next to none. A pool, a sunbeam or any other shape of light nearby is always enough;
+- **a room mostly in gloom first has the day let in** through glass of its own kind (`dayGlass.ts`), on a wall with nothing on it.
+  Places below ground or shut away have none;
+- **then the zone's own lamps go up** (`lampLooks.ts`), on a wall or hung from the roof, until no more than
+  `gloomConfig.share.to` of the floor is in gloom. The corners that are left stay dark;
+- glasshouses and the like, with the day all through them, and the halls kept dark (`darkHalls.ts`), are left alone.
 
 **Nobody is ever left in the pitch dark.** Lamps fail at random, and in a wing whose power is failing nearly all of
 them do. So once a dark room is finished, its shell up, `lightTheDark` (`wayLights.ts`) walks every floor in reach

@@ -166,7 +166,7 @@ export const defaultDarkness = (outdoor: boolean): number => (outdoor ? 0 : 0.6)
 /** The weights of linear red, green and blue in how bright a light looks. */
 export const luminanceWeights = [0.2126, 0.7152, 0.0722] as const;
 
-const luminanceOf = (r: number, g: number, b: number): number =>
+export const luminanceOf = (r: number, g: number, b: number): number =>
     luminanceWeights[0] * r + luminanceWeights[1] * g + luminanceWeights[2] * b;
 
 /** What the bounced light of a place this dark is multiplied by: a cave's goes no further than its first wall. */
@@ -272,7 +272,7 @@ export const sendingKey = (y: number, nx: number, ny: number, nz: number): numbe
 const lobe = (cosine: number): number => Math.max(0, (cosine + bounceConfig.wrap) / (1 + bounceConfig.wrap));
 
 /** How much of a light's power reaches `distanceSquared` metres² from it, out to `reach`. */
-const falloff = (distanceSquared: number, reach: number): number => {
+export const falloff = (distanceSquared: number, reach: number): number => {
     const ratio = distanceSquared / (reach * reach);
     return ratio >= 1 ? 0 : (1 - ratio * ratio) ** 2 / (distanceSquared + 1);
 };

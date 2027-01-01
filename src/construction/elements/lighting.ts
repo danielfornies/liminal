@@ -432,6 +432,8 @@ export type BulbOptions = {
      * it is.
      */
     cableTop?: number;
+    /** How big its fitting is, about its radius in metres. */
+    size?: number;
 };
 
 /**
@@ -443,7 +445,7 @@ export const addBulb = (context: ChunkContext, [x, y, z]: Vec3, options: BulbOpt
     const look = lampsOf(context.info.record.zone).bulb;
     const material = options.material ?? look.glow ?? 'bulbWarm';
     const draw = (lit: SlotInput) => {
-        const reach = addFitting(context, look, [x, y, z], 0.09, lit);
+        const reach = addFitting(context, look, [x, y, z], options.size ?? 0.09, lit);
         if (options.cableTop !== undefined && options.cableTop > reach)
             context.mesh.tube('metalDark', [x, reach, z], [x, options.cableTop, z], 0.008, 4);
     };

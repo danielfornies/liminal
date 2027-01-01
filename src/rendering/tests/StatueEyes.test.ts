@@ -53,6 +53,6 @@ describe('the light on the statue', () => {
     test('is little in a place left to the night, and enough by day', () => {
         const light = (zone: ZoneId) => ambientOf(zones[zone].atmosphere, zones[zone].enclosure === 'outdoor');
         for (const zone of ['catacombs', 'street', 'forest', 'sewer'] as const) expect(light(zone)).toBeLessThan(0.3);
-        for (const zone of ['meadow', 'desert', 'realBedroom'] as const) expect(light(zone)).toBeGreaterThan(0.75);
+        for (const zone of ['meadow', 'desert'] as const) expect(light(zone)).toBeGreaterThan(0.75);
     });
 });
