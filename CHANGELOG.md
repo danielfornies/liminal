@@ -2,10 +2,6 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 1 January 2027, 02:40
-
-- Walk the rooms that places leak into half a walk at a time, so that a slow machine finishes them in time
-
 ## 1 January 2027, over and over
 
 This applies to the gallery, in all your dreams, wherever you have not been yet.
