@@ -7,6 +7,7 @@
  * Each model is downloaded once from Poly Haven into a cache, stood on its feet at the height the table gives, and simplified
  * to a fine and a coarse level with its photograph still in place. `scripts/photos/import.ts` fetches the photographs.
  */
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root, runner, server } from '../gameModules.ts';
@@ -17,6 +18,8 @@ const { likenesses } = await runner.import('/src/materials/textures/likenesses.t
 const { encodeLikeness } = await runner.import('/src/construction/props/likenessShape.ts');
 
 type Likeness = { asset: string; height: number; triangles: number };
+
+const shapesFile = join(root, 'src/construction/props/likenessShapes.ts');
 
 /** A coarse level's share of the fine one's triangles. */
 const coarseShare = 0.3;
@@ -55,7 +58,7 @@ try {
         console.log(`${id}: ${(bytes.length / 1024).toFixed(1)} KB`);
     }
     writeFileSync(
-        join(root, 'src/construction/props/likenessShapes.ts'),
+        shapesFile,
         `import type { Likeness } from '../../materials/textures/likenesses';
 
 /** The shape of each likeness (\`likenessShape.ts\`), in base 64. \`scripts/likenesses/import.ts\` writes it. */
@@ -64,6 +67,7 @@ ${lines.join('\n')}
 };
 `,
     );
+    execFileSync(join(root, 'node_modules/.bin/biome'), ['format', '--write', shapesFile]);
 } finally {
     await runner.close();
     await server.close();
