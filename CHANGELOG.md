@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, over and over
+
+This applies to the gallery, in all your dreams, wherever you have not been yet.
+
+- Somebody was asked to stop, and has not. There is a wing now where each room is one thing, over and over.
+- One of the rooms has no furniture in it. This is true from the white spot. Please do not ask the furniture.
+- There is a line. It goes over the floor and up the walls and across the ceiling. We followed it for some time and met it coming back.
+- The mercury has come up. So has something else, in the next room, in spots. They breathe out together. We have asked them not to do it while you are looking.
+- There are tunnels of light, and they have been put inside the other light, as there was nowhere else. You may walk through. The light will be going the same way, rather faster.
+- The museum's statues were being moved and there was a mix-up. Nothing is missing. One of them has ten arms, so somebody must be short.
+- The gentleman is a shark from the neck up. He has been told he may keep his hand raised.
+- Where the tunnels meet, something is turning round. It will have its back to you for about half a minute.
+- The statue in the mirror has had its face seen to. So has the one in front of it. It is still not saying which is which.
+
 ## 31 December 2026, light and looking-glass
 
 This applies to the gallery, in all your dreams, wherever you have not been yet.
@@ -15,6 +29,28 @@ This applies to the gallery, in all your dreams, wherever you have not been yet.
 - The empty chair is empty. Its shadow is taken.
 - Some of the columns are only light. The roof has not noticed, and we would like to keep it that way.
 - You may walk on the well. Somebody else already is, from the other side.
+
+## 1 January 2027, what it had with it
+
+This applies to every dream that has not met its wave yet. If it has already been for you, your beach is as you left it.
+
+- The beach is not tidy afterwards. The wave had been through a number of houses on its way to you, and it put them down when it had finished.
+- Somebody has been along since and stood some of the doors up in a row. They are shut. In other places it is chairs, and they face the sea. We asked. Nobody was asked to do that.
+- If you set off this evening down a certain street, with the blinds down and nobody in it, you may find you know the bottom of the sea. The lamp is on. The bins have been put out. One of the blinds has stuck.
+- If you walk down to the water to meet the wave, it is not used to that. It puts you down very gently, next to a light.
+- If you sit down and let it come, it carries you half of the way back. It says you looked tired.
+- If you have slept in every bed you were offered, you will wake up in yours. That is somebody knocking. We would not worry about where.
+- If you have been going down the ways that go nowhere, there is a door for you. It also goes somewhere else.
+- Whatever you looked at for longest is down there with you. It was looking for you as well.
+
+## 31 December 2026, lamp oil
+
+This applies to the old town and the back alleys, in all your dreams.
+
+- It is night in the old town. It had been about to be for some time.
+- The only light in the lanes is from oil lamps, and each of them lights its own door and a few of the steps. The rest of the steps are there too.
+- Most of the lamps have run dry. Nobody has been round to fill them. The ones that are burning have been filled by somebody.
+- If a window is lit, there is a candle behind it, and it shines on you as well.
 
 ## 31 December 2026, its age
 

@@ -34,8 +34,8 @@ export class WaveFalling {
     hungAway: number = greatWaveConfig.stances[2].away;
     /** Whether its crest will come down on them, from 0 where they are out of its reach to 1: it lands short of whoever gets away. */
     private within = 1;
-    /** How long they have watched it come, in seconds, and how far inland they stood as it set out and stand now, in metres. */
-    private met = { watched: 0, from: 0, to: 0 };
+    /** How long they have watched it come and how long they sat, in seconds, and how far inland they stood as it set out and stand now, in metres. */
+    private met: MetTheWave = { watched: 0, seated: 0, from: 0, to: 0 };
 
     constructor(
         isOver: boolean,
@@ -240,17 +240,24 @@ export class WaveFalling {
         if (state === 'comes')
             this.within += ((under.isExposed ? 1 : 0) - this.within) * dampFactor(1.6, under.deltaSeconds);
         const now = this.fall.state;
-        if (state === 'comes') this.met.watched += under.isFaced ? under.deltaSeconds : 0;
+        if (state === 'comes') {
+            this.met.watched += under.isFaced ? under.deltaSeconds : 0;
+            this.met.seated += under.isSeated ? under.deltaSeconds : 0;
+        }
         if (state === 'comes' || state === 'breaks') this.met.to = under.inland;
         if (now === state) return;
 
-        if (now === 'comes') this.met = { watched: 0, from: under.inland, to: under.inland };
+        if (now === 'comes') this.met = { watched: 0, seated: 0, from: under.inland, to: under.inland };
 
         if (now === 'breaks') this.hooks.breaks();
         if (now === 'passes') this.hooks.pass(waveFallConfig.passes);
         if (now === 'under') this.hooks.strikes();
         if (now === 'over' && state === 'under')
-            this.hooks.take({ ...this.met, watched: this.met.watched / waveFallConfig.comes });
+            this.hooks.take({
+                ...this.met,
+                watched: this.met.watched / waveFallConfig.comes,
+                seated: this.met.seated / waveFallConfig.comes,
+            });
         else if (now === 'over') this.hooks.gone();
     }
 }

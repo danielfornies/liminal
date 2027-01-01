@@ -2,7 +2,7 @@ import type { MaterialSpec } from '../materialSpec';
 import { carvedRockTexture, flakingPaintTexture, oldBrickTexture, roundStoneTexture } from '../textures/agedTextures';
 import { hoardingTexture } from '../textures/fairTextures';
 import { woodTexture } from '../textures/woodTextures';
-import { hex, laidAt } from './helpers';
+import { glow, hex, laidAt } from './helpers';
 
 /** The grey of old lime, and the damp earth between stones. */
 const lime = hex('#948a78');
@@ -126,6 +126,8 @@ export const agedMaterials = {
     oldEnamelBlue: { kind: 'standard', ...textures.oldEnamelBlue },
     oldEnamelRed: { kind: 'standard', ...textures.oldEnamelRed },
     oldEnamelGrey: { kind: 'standard', ...textures.oldEnamelGrey },
+    /** A window with one candle behind it and curtains the smoke has browned. */
+    candleWindow: glow('#ff9a48', 0.5),
     /** River stones set on end, wet and worn to a shine. */
     riverCobble: {
         kind: 'standard',

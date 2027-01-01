@@ -72,6 +72,7 @@ const mannerOf = ({ info }: ChunkContext): TownManner => {
         timber: random.pick(['oldBeam', 'plankOld'] as const),
         paints: warmth > 0.3 ? ['boardsTeal', 'boardsRose', 'boardsGreen'] : ['oldBeam', 'plankOld'],
         warmth,
+        burnsBehind: candlesFor(warmth),
         fittings: { kind: 'timber' },
     };
 };
@@ -227,13 +228,34 @@ const houseAt = (
 const lampConfig = { most: 7, apart: 4.2 } as const;
 
 /**
- * Deals out the lamps over the doors, none near another: all of them warm where the town is lived in, and hardly one whole
- * where it is not. The first few are `kept` going whoever lives there.
+ * How many of them have oil in them, from where nobody lives to where everybody does, and how many windows a candle behind them, and how
+ * far apart either stand. **Nothing else lights a lane**, so most of it lies in the dark, and one goes from lamp to lamp.
  */
-const lampsFor = (context: ChunkContext, warmth: number, kept: number): ((at: Vec2) => FixtureState | undefined) => {
+const burning = {
+    lamps: { most: [3, 4], apart: 5 },
+    windows: { most: [0, 3], apart: 3.4 },
+} as const;
+
+/** Whether one more light may burn at a place, told of each in turn: so many of them at the most, and none near another. */
+const spacedOut = (warmth: number, { most, apart }: { most: readonly [number, number]; apart: number }) => {
+    const lights: Vec3[] = [];
+    return (at: Vec3): boolean => {
+        if (lights.length >= Math.round(lerp(most[0], most[1], warmth))) return false;
+        if (lights.some((light) => Math.hypot(light[0] - at[0], light[1] - at[1], light[2] - at[2]) < apart))
+            return false;
+
+        lights.push(at);
+        return true;
+    };
+};
+
+/** Which windows a candle burns behind, in a room as lived in as `warmth`. */
+export const candlesFor = (warmth: number): ((at: Vec3) => boolean) => spacedOut(warmth, burning.windows);
+
+/** Hangs the lamps over the doors, none near another, the first few `kept` whole, and tells the state each has come to. */
+const hangLamps = (context: ChunkContext, warmth: number, kept: number): ((at: Vec2) => FixtureState | undefined) => {
     const hung: Vec2[] = [];
-    return (at) => {
-        const [x, , z] = context.mesh.toChunk([at[0], 0, at[1]]);
+    return ([x, z]) => {
         if (hung.length >= lampConfig.most) return undefined;
         if (hung.some((lamp) => Math.hypot(lamp[0] - x, lamp[1] - z) < lampConfig.apart)) return undefined;
         if (hung.length < kept) {
@@ -249,6 +271,24 @@ const lampsFor = (context: ChunkContext, warmth: number, kept: number): ((at: Ve
             dead: 1.6 * (1 - warmth),
         };
         return context.random.weighted(odds);
+    };
+};
+
+/**
+ * Deals out the oil among the lamps that hang over the doors. Most of them are dry, the more the fewer live there, but the first
+ * two are always found burning, however low, so that nobody comes into a lane with no light in it at all.
+ */
+const lampsFor = (context: ChunkContext, warmth: number, kept: number): ((at: Vec2) => FixtureState | undefined) => {
+    const hang = hangLamps(context, warmth, kept);
+    const mayBurn = spacedOut(warmth, burning.lamps);
+    let found = 0;
+    return (at) => {
+        const [x, , z] = context.mesh.toChunk([at[0], 0, at[1]]);
+        const state = hang([x, z]);
+        if (!state || (state === 'dead' && found > 1) || !mayBurn([x, 0, z])) return state && 'dead';
+
+        found++;
+        return state === 'dead' ? 'flickering' : state;
     };
 };
 
@@ -357,7 +397,7 @@ export type TownRecipe = TownStyle & {
     storeys: Vec2;
     /** How many arches are thrown over them. */
     arches: number;
-    /** How many of its lamps burn whatever its mood, where no light comes down from the sky. */
+    /** How many of its lamps are hung whole whatever its mood. */
     lampsKept?: number;
     /** Whether the bell tower stands by its yard, in place of a house. */
     hasTower?: true;

@@ -38,11 +38,15 @@ export type EstateLampExtra = 'bin' | 'signBack' | 'noEntry';
 /** The lamps of the estate come on among the first, when the sun is on the horizon. */
 const lampBehavior = { kind: 'dusk', after: 0.1 } as const satisfies LightBehavior;
 
-/** A slim street lamp, a flat head on one plain tapering post, reaching out over +z. It comes on at dusk. */
+/** A slim street lamp, a flat head on one plain tapering post, reaching out over +z. It comes on at dusk, or as `behavior` has it. */
 export const addEstateLamp = (
     context: ChunkContext,
     placement: PropPlacement,
-    { height, extras }: { height: number; extras: readonly EstateLampExtra[] },
+    {
+        height,
+        extras,
+        behavior = lampBehavior,
+    }: { height: number; extras: readonly EstateLampExtra[]; behavior?: LightBehavior },
 ): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh } = context;
@@ -54,13 +58,13 @@ export const addEstateLamp = (
             mesh.roundedBox('metalPaint', [-0.13, height + 0.03, -0.04], [0.13, height + 0.1, 0.56], 0.03);
             mesh.box('frostedGlass', [-0.09, height + 0.022, 0.14], [0.09, height + 0.032, 0.5], ['top']);
             mesh.box(
-                { material: 'estateLampLight', animation: lampBehavior },
+                { material: 'estateLampLight', animation: behavior },
                 [-0.075, height + 0.018, 0.18],
                 [0.075, height + 0.021, 0.46],
                 ['top'],
             );
         });
-        context.addLight([0, height - 0.12, 0.45], { color: 0xffdcae, candela: 46, behavior: lampBehavior });
+        context.addLight([0, height - 0.12, 0.45], { color: 0xffdcae, candela: 46, behavior });
         if (extras.includes('bin')) drawLitterBin(mesh);
         if (extras.includes('signBack')) {
             extrudeOutline(mesh, 'metalPaint', plateOutline([0, 2.55], 0.3, 24), [0.07, 0.085]);

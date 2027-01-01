@@ -635,10 +635,18 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Whoever does not is taken, and comes round in the same dream** where the wave has left them (`washedUp.ts`, `App.washUp`). It
     never comes again there (`save.waveOver`). How they met it says where, and then how they have walked (`washedUpAt`):
     - someone who ran and all but got away is thrown `inland`, into a flooded room a few chunks past the shore;
+    - someone who went down to the water to meet it is set down by the `bell`, a diving bell with its lamp lit, and is not hurt;
+    - someone who sat and let it come opens their eyes on the open `slope`, half the climb behind them, not hurt either;
     - someone who stared at it until it struck is left at the `lip` of the abyss, looking over it;
     - someone the shore answered as having fled comes round in the `descent`, among the people of stone who go down into the dark;
-    - anyone else in what this `shore` has on its bed (`ownRooms`): the nave off the graves, the hotel's corridor off the resort,
-      and off a shore with nothing of the kind the sleeper's own bedroom, in whose bed they wake.
+    - someone who has slept in one bed of the dream after another is woken by a knock, in their own `bed` on the bottom of the sea;
+    - someone who has gone down its dead ends comes round before a `door` with the light on behind it, which comes out off another shore;
+    - anyone else in what this `shore` has on its bed (`roomOff`): the nave off the graves, the hotel's corridor off the resort,
+      and off a shore with nothing of the kind the sleeper's own bedroom, in whose bed they wake. **Whoever set off down the streets of
+      the estate on the hill, or comes to the sea from them, comes round in one of those streets** (`drownedStreet`), whatever the shore.
+  - **What held their eye longest in the dream lies by them there** (`returns` in the record of the room, `returning.ts`).
+  - **The beach it came in over is a wreck from then on** (`save.struck`, `isStruck` in `ChunkInfo`), whoever it took and whoever it
+    went over: `construction/props/shoreWreck.ts` lays what it had with it over each room of it once that is built.
   - **From the bed they climb**: up the slope, onto the beach and into the rooms the wave has been through (`drowned.ts`). Whatever takes
     them by the lip before they are ashore brings them back to where the wave left them (`save.washedUp`), never to the beach.
   - **The mood of the shore is in the climb** (`climbOf`). Off a creepy one lamps are lit up the slope, one after another, as if somebody
