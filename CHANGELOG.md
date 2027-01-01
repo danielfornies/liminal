@@ -9,6 +9,7 @@ This is for dreams of the Drift begun from now on. The front of your house is fo
 - The hill is there at the end as well. You come to it from the bottom.
 - Your front door is at the top. It has been able to see you for some time.
 - The front of your own house had sunk a little while nobody was looking at it. It has been asked to stand up straight.
+
 ## 1 January 2027, the dancers and the face
 
 This applies to every dream, including the one you are in.
