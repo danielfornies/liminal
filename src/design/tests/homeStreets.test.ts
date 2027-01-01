@@ -1,10 +1,11 @@
-import { sides } from '../../types/world';
+import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkKey, edgeKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { proceduralZone } from '../../world/zoneMap';
 import type { ArchetypeId } from '../archetypes';
 import { estatePlaceAt, hillEstateConfig, isEstateRoom, opensHomeOn, streetArmsAt, streetTwin } from '../hillEstate';
+import { railTunnelAt } from '../homeRailway';
 import { homeStreetsAt, journeyPlan, placeOf } from '../journey';
 import { moodConfig } from '../moods';
 import { chunkStrangeness, strangenessConfig } from '../strangeness';
@@ -22,12 +23,16 @@ const worlds = seeds.map((seed) => {
     return { seed, layout, exit: layout.exit, plan: journeyPlan(seed) };
 });
 
-/** The rooms of a world's band on the streets of home, on the way out or on the way back, but for those of the buildings among its villas. */
+/** Whether a building among the villas, or the tunnel of the railway, takes the place of a room of the estate. */
+const isBuiltOver = (seed: number, chunk: ChunkCoordinates): boolean =>
+    !!villaBuildingAt(seed, chunk) || !!railTunnelAt(seed, chunk);
+
+/** The rooms of a world's band on the streets of home, on the way out or on the way back, but for those built over. */
 const streetsOf = ({ seed, plan }: (typeof worlds)[number], way: 'leaving' | 'returning') =>
     [...plan.places].flatMap(([key, place]) => {
         const [x, z] = key.split(',').map(Number);
         const isHome = Math.abs(x) + Math.abs(z) <= 1;
-        const isStreets = homeStreetsAt(seed, { x, z }) === way && !villaBuildingAt(seed, { x, z });
+        const isStreets = homeStreetsAt(seed, { x, z }) === way && !isBuiltOver(seed, { x, z });
         return place.deadEnd === undefined && !isHome && isStreets ? [{ x, z }] : [];
     });
 

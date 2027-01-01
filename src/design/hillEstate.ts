@@ -6,7 +6,7 @@ import type { ZoneDefinition } from '../types/zones';
 import { chunkKey, neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId, RoomOdds } from './archetypes';
-import { homeRailway, railwayEdge } from './homeRailway';
+import { homeRailway, railTunnelAt, railwayEdge } from './homeRailway';
 import {
     alongAt,
     hasHomeStreets,
@@ -320,7 +320,8 @@ const networkOf = (seed: number): StreetNetwork | undefined => {
     for (const [key, place] of plan.places) {
         const [x, z] = key.split(',').map(Number);
         const chunk = { x, z };
-        if (place.deadEnd !== undefined || isHomeChunk(chunk)) continue;
+        // No street crosses over where the railway has gone into the ground.
+        if (place.deadEnd !== undefined || isHomeChunk(chunk) || railTunnelAt(seed, chunk)) continue;
 
         const at = onStreetGrid(seed, chunk);
         const runs = {

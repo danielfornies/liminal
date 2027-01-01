@@ -1,6 +1,6 @@
 import { floorMod } from '../shared/math';
 import type { Axis } from '../types/geometry';
-import type { ChunkCoordinates, Side } from '../types/world';
+import { type ChunkCoordinates, oppositeSide, type Side } from '../types/world';
 import { chunkKey, neighborOf } from '../world/chunkKeys';
 import {
     hasHomeStreets,
@@ -21,8 +21,11 @@ import { bedroomConfig } from './worldConfig';
 export const homeRailwayConfig = {
     /** How many rows from the front door of home it keeps, so that nobody wakes up beside it. */
     fromHome: 3,
-    /** How far it goes on under the ground, at the most and the least, and the most of that it may lie `under` the streets. */
-    tunnel: { most: 7, least: 4, under: 5 },
+    /**
+     * How far it goes on under the ground, at the most and the least, the most of that it may lie `under` the streets,
+     * and the least it lies `beyond` them, where its ways out are.
+     */
+    tunnel: { most: 7, least: 4, under: 5, beyond: 1 },
     /** How far into the tunnel its station begins, and how far it runs straight before that. */
     station: 2,
 } as const;
@@ -89,23 +92,36 @@ const runOn = (
 
 type Line = readonly { along: number; chunk: ChunkCoordinates }[];
 
-/** The places along a line where a side street could cross it: one of its own rooms there, with a street to come from on either side. */
-const crossingsOn = (seed: number, plan: JourneyPlan, line: Line): number =>
-    line.filter(
+/**
+ * How many places along a line a side street could cross it at: where the street on either side of it goes on from there to the next
+ * of them, so that both join up with the rest (`streetNetwork.ts`).
+ */
+const crossingsOn = (seed: number, plan: JourneyPlan, line: Line): number => {
+    const every = streetPlan.blocks.along;
+    const isStreet = (chunk: ChunkCoordinates) => isOnBand(plan, chunk) && homeStreetsAt(seed, chunk) === 'leaving';
+    const goesOn = (from: ChunkCoordinates, side: Side): boolean => {
+        let at = from;
+        for (let step = 0; step <= every; step++, at = neighborOf(at, side)) if (!isStreet(at)) return false;
+        return true;
+    };
+    const meets = new Set(line.filter(({ along }) => floorMod(along, every) === 0).map(({ along }) => along));
+    return line.filter(
         ({ along, chunk }) =>
-            floorMod(along, streetPlan.blocks.along) === 0 &&
-            besideHome.every((side) => {
-                const beside = neighborOf(chunk, side);
-                return isOnBand(plan, beside) && homeStreetsAt(seed, beside) === 'leaving';
-            }),
+            meets.has(along) &&
+            besideHome.every((side) =>
+                alongHome.some(
+                    (way, index) => meets.has(along + (index ? every : -every)) && goesOn(neighborOf(chunk, side), way),
+                ),
+            ),
     ).length;
+};
 
 /**
  * The tunnel a line could go on into, from whichever end of it there is more ground past. Where there is too little past either, it
  * goes under the ground a little before the streets end.
  */
 const tunnelFrom = (seed: number, plan: JourneyPlan, line: Line): HomeRailway['tunnel'] => {
-    const { least, under: deepest } = homeRailwayConfig.tunnel;
+    const { least, beyond, under: deepest } = homeRailwayConfig.tunnel;
     for (let under = 0; under <= deepest; under++) {
         const left = [line.slice(under), line.slice(0, line.length - under)];
         const [{ run, side }] = [
@@ -124,14 +140,16 @@ const tunnelFrom = (seed: number, plan: JourneyPlan, line: Line): HomeRailway['t
             .map(({ from, side }) => ({ run: runOn(seed, plan, { from, side, under }), side }))
             .sort((a, b) => b.run.length - a.run.length)
             .concat({ run: [], side: alongHome[0] });
-        if (run.length < least) continue;
+        if (run.length < least || run.filter((chunk) => !homeStreetsAt(seed, chunk)).length < beyond) continue;
 
         const rooms = new Map(run.map((chunk, index) => [chunkKey(chunk), { index, isBehind: false }]));
         const [behind] = besideHome
             .map((aside) =>
                 run.flatMap((chunk, index) => {
                     const room = neighborOf(chunk, aside);
-                    return index && isOnBand(plan, room) && !homeStreetsAt(seed, room) ? [{ room, index }] : [];
+                    // The street beside it has to come out past the end of the estate first.
+                    const isClear = !homeStreetsAt(seed, neighborOf(room, oppositeSide[side]));
+                    return isClear && isOnBand(plan, room) && !homeStreetsAt(seed, room) ? [{ room, index }] : [];
                 }),
             )
             .sort((a, b) => b.length - a.length);
@@ -164,7 +182,7 @@ export const homeRailway = (seed: number): HomeRailway | undefined => {
 
         lines.set(across, [...(lines.get(across) ?? []), { along, chunk }]);
     }
-    // A line nobody could come to is none at all.
+    // Where no side street is sure to cross one, there is still a line to be looked at over the fence.
     const [best] = [...lines]
         .map(([row, rooms]) => {
             const line = rooms.sort((a, b) => a.along - b.along);
@@ -172,7 +190,6 @@ export const homeRailway = (seed: number): HomeRailway | undefined => {
             const tunnel = tunnelFrom(seed, plan, line);
             return { row, tunnel, crossings, worth: (tunnel ? 100 : 0) + crossings * 10 + line.length };
         })
-        .filter(({ crossings }) => crossings > 0)
         .sort((a, b) => b.worth - a.worth || a.row - b.row);
     const railway: HomeRailway = best ? { row: best.row, ...(best.tunnel ? { tunnel: best.tunnel } : {}) } : {};
     railways.set(plan.places, railway);

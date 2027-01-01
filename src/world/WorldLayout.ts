@@ -4082,7 +4082,7 @@ export class WorldLayout {
                     settle(out.edge, this.openedEdge(out.edge));
                     continue;
                 }
-                if (this.isStreetEnd(way)) continue;
+                if (this.isStreetEnd(way) || this.isWayOutOfStreets(way)) continue;
 
                 const built = [...inside].some((key) => this.isBuilt(rooms.get(key) as ChunkCoordinates));
                 const holdsDoor = [...inside].some((key) => doorsFrom.has(key));
@@ -4093,6 +4093,12 @@ export class WorldLayout {
                 for (const key of inside) rooms.delete(key);
             }
         }
+    }
+
+    /** Whether a street that never just ends, or the railway, leaves the estate over an edge, if only for one room. */
+    private isWayOutOfStreets(key: string): boolean {
+        const estate = joinsStreets(this.journeyEdition) ? this.estateEdge(key) : undefined;
+        return estate === 'road' || estate === 'rails';
     }
 
     /** Whether the rules let the places of two neighbouring chunks open onto each other at all. */

@@ -1,6 +1,7 @@
 import { typedEntries } from '../../shared/objects';
-import { zoneIds } from '../../types/world';
+import { type ChunkCoordinates, zoneIds } from '../../types/world';
 import { proceduralZone } from '../../world/zoneMap';
+import { railTunnelAt } from '../homeRailway';
 import { latestJourney, useJourneyEdition } from '../journey';
 import { chunkStrangeness } from '../strangeness';
 import { bandOdds, kinship, transitionConfig, yieldsTo } from '../transitions';
@@ -41,14 +42,15 @@ describe('borders between unrelated places', () => {
             for (let x = -40; x < 40; x++) {
                 for (let z = -40; z < 40; z++) {
                     const a = proceduralZone(seed, { x, z });
-                    // A building among the villas is the way in to whatever lies past it, kin or not.
-                    const isVilla = !!villaBuildingAt(seed, { x, z });
+                    // A building among the villas, or the tunnel of the railway there, is the way in to whatever lies past it, kin or not.
+                    const isWayIn = (chunk: ChunkCoordinates) =>
+                        !!villaBuildingAt(seed, chunk) || !!railTunnelAt(seed, chunk);
                     for (const [nx, nz] of [
                         [x + 1, z],
                         [x, z + 1],
                     ]) {
                         const b = proceduralZone(seed, { x: nx, z: nz });
-                        if (isVilla || villaBuildingAt(seed, { x: nx, z: nz })) continue;
+                        if (isWayIn({ x, z }) || isWayIn({ x: nx, z: nz })) continue;
                         if (!indoor(a) || !indoor(b) || kinship(a, b) !== 'foreign') continue;
 
                         touching++;
