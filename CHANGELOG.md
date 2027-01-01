@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, where the light comes from
+
+This applies to every dream, including the one you are in.
+
+- The lamps have begun to throw shadows. A chair's reaches right across the floor now. It is longer than the chair. That is how you can tell them apart.
+- The shadows are sharp where a thing stands and soft where they end. None of them starts anywhere. We looked.
+- The side of a wardrobe that faces away from the lamp is dark. It always was, but we had been polite about it.
+- On a phone there are no such shadows, unless you ask. They are under *graphics*, as *lamp shadows*. Ask nicely, and only for one.
+
 ## 1 January 2027, plastered
 
 This applies to every dream, including the one you are in.

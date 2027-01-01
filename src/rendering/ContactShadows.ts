@@ -62,8 +62,8 @@ export type ShadowFrame = Omit<LampShadowFrame, 'lamps' | 'channelOf'> & { camer
 
 /**
  * The small shadows the lamps that light the view throw past what stands near a surface: under a chair,
- * along the foot of a partition, beside a bed. The lamps cast no shadows of their own, and the light field
- * lets furniture pass, so without these furniture would stand in its lamps' light as if it were not there.
+ * along the foot of a partition, beside a bed. Only the strongest lamps throw any further (`LampShadows.ts`), and the
+ * light field lets furniture pass, so without these most of it would stand in its lamps' light as if it were not there.
  *
  * Each frame, after the view is drawn, a ray from every pixel walks towards each lamp through that frame's
  * depth, and whatever it passes behind shades it. The surfaces of the next frame look their shadows up where
