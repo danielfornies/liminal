@@ -279,19 +279,21 @@ export class Breaker {
                 .add(fizzOf(1.7, 1.6).mul(0.34))
                 .add(fizzOf(0.47, 1.8).mul(0.26))
                 .toVar();
+            /** From 0 where it has sunk too low for anything of it to stand in the shade of the rest. */
+            const tall = smoothstep(3, 20, high).toVar();
             const shone = over
                 .mul(1.25)
                 .add(smoothstep(0.05, 0.75, thick).mul(0.66))
-                .add(fizz.sub(0.5).mul(1.5))
+                .add(fizz.sub(0.5).mul(1.05))
                 // Some of it stands in the shade of the rest, in masses far larger than its heads.
-                .add(fizzOf(61, 0.7).add(fizzOf(23, 0.9)).sub(1).mul(0.6))
+                .add(fizzOf(61, 0.7).add(fizzOf(23, 0.9)).sub(1).mul(0.6).mul(tall))
                 .add(upon.mul(0.34))
                 // Where it meets the sea it boils.
                 .add(smoothstep(0.3, 0, upon).mul(fizz.mul(0.5).add(0.12)))
-                .sub(0.08)
+                .add(mix(0.3, -0.08, tall))
                 .toVar();
-            // Its hollows darken by degrees and never end in one flat shade, for even those are full of bubbles.
-            const white = shone.add(shone.mul(shone).add(0.05).sqrt()).mul(0.5).min(1.3).toVar();
+            // Its hollows darken by degrees and never end in one flat shade: even those are full of bubbles, and light goes all through it.
+            const white = mix(mix(0.62, 0.24, tall), 1.05, smoothstep(-0.5, 1.15, shone)).toVar();
             // Towards its top it comes apart, and what is flung over that is rags of it.
             const holds = smoothstep(
                 0,
