@@ -83,11 +83,11 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 - **Its region is limited to five.** Static Web Apps runs only in `westeurope`, `eastasia`, `centralus`,
   `eastus2` and `westus2`. `westeurope` has refused new apps with `RequestDisallowedByAzure`, so the default
   is `eastus2`. The region places only the unused functions backend, since files are served from the edge.
-- **The Free plan holds 250 MB, and the build nearly fills it**: 262,144,000 bytes by plain file size, of
-  which about 255 million are used. A larger build is refused with `BadRequest`, and the site stays as it was. It is
-  mostly music, 176.8 MiB of clips as AAC at 112 kbps, about 0.8 MiB a minute. Measure `dist/`
-  after an import, before uploading the music: more of it needs other clips shortened or left out, or a lower
-  bit rate.
+- **The Free plan holds 250 MB, and the build nearly fills it**: 262,144,000 bytes by plain file size. A larger build is
+  refused with `BadRequest`, and the site stays as it was, so `room.ts` measures every build before it is uploaded, and each
+  deploy's log says how much is left. Look there before adding anything of a megabyte or more.
+- **Most of the site is music**, AAC at 112 kbps, about 0.84 MB a minute. More of it needs other clips shortened or left out,
+  or a lower bit rate. Measure `dist/` after an import, before uploading the music: `node infra/room.ts dist`.
 
 ## The music store
 
@@ -95,6 +95,8 @@ The music is not in the repository. It lives in a private blob container, `music
 `main.bicep` creates beside the site, found by its tag `purpose: liminal-music`. Nothing in it can be read
 anonymously. Built into the site, the music is as public as the game.
 
+- `fetch-music.sh` brings a build only the clips that `src/design/musicLibrary.ts` names, so one taken out of the library
+  leaves the site with the next deploy, whether or not the container still holds it.
 - `upload-music.sh` mirrors `public/music/` into the container, sending only what changed. It puts a
   read-only key, valid two years, in the `MUSIC_CONTAINER_URL` secret. Run it after every import, and again
   within two years to renew the key.

@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, luggage
+
+This applies to the building, not to any dream.
+
+- The drone that left earlier had forgotten its luggage. It has been collected. Nothing sounds any different, and there is room in the corridor again.
+
 ## 1 January 2027, the shore
 
 This applies to every dream the wave has not come in over yet, including the one you are in.
