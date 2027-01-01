@@ -73,8 +73,12 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
 - **In a creepy dream it comes in** (`fall`, from `design/waveFall.ts`): it stands nearer and steeper, its crest out over the beach, with
   only so much of the air before it as there is way left (`whole` in `waveAir`). It is the one thing that may be seen to come.
-  - As it runs in it darkens, is drawn up into `fluted` black water with torrents of froth between, which pour up it (`pours`),
-    and ploughs the sea up white at its foot (`boils`).
+  - As it runs in it darkens, is drawn up into `fluted` water with froth on it, which pours up it (`pours`), and ploughs the sea
+    up white at its foot (`boils`).
+  - **It must look wet.** Its flutes are relief: they take the light on one side and mirror the sky, and light comes green through the
+    thin of it under the crest. Without those it is black cloth with a pattern printed on it.
+  - **Its froth is lace on lace**, drawn out by the climb and thin at its edges (`froths`), thickest at the foot and the crest (`cover`).
+    Bend it by a few metres only: any more, and it is marbled paper.
   - **Never let a pattern on it be read at a size that goes by how far off it is.** It is watched as it comes, and all of the
     pattern would slide along the face. Read each at its own size, and let one give way to the other.
   - **Its crest comes down in a barrel** (`closes`), one curve from its foot up its face, over the eye and down to the ground
@@ -83,9 +87,12 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   - **White water runs in before it** (`Breaker.ts`): fronts of foam with rags of spray torn off the top. The wave lies behind
     everything, but these stand in the place, and go over the rocks and houses one after another.
     - They write no depth, or the lens takes them to be out of focus. So their rows are drawn with the nearest last.
+    - Their hollows darken by degrees and never to one flat shade, they have hardly a colour, and their upper half comes apart into spray. Flat
+      shades and firm tops make snow on a rock of them, and even round heads make cotton wool.
     - Their foam is cut from noise in three dimensions that moves with the front. Laid along their faces it smears at every fold.
   - **What falls off it round the player** is `Deluge.ts`: sheets of white water, the nearest in front of the eyes. Each is
     two falls, one through the other, in heads hardly longer than they are wide: drawn out any longer, it hangs like a curtain.
+    It is all there is to see for half a second at the most, and darkens as it thickens: any longer, and it is noise on a screen.
   - **The tide turns** (`Tide.surge`): the level of the sea itself comes up the beach, so it is waded in and sounds like any water.
   - **Nothing far off comes in slowly while its crest comes down** (`isAtOnce` in `rendering/Arrivals.ts`). The view kept as a room is
     built would lie over the moving water, as it was a second ago, with a bright line round it.

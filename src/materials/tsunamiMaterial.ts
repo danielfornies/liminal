@@ -35,6 +35,7 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { WaveManner } from '../design/greatWave';
+import { waveFallConfig } from '../design/waveFall';
 import { clearThrough, horizonAir, horizonReach, skyAir } from '../rendering/skyAir';
 import { clearOfSmog } from './nodes/smog';
 import { skyIn } from './oceanMaterial';
@@ -60,7 +61,7 @@ export const waveShape = { aside: 1.5, widest: 900, crestAt: 0.76, lipAt: 0.84, 
  * - Between the two distances of `fluted`, in metres, once it has set out, it is seen to be drawn up into flutes from foot to crest, black between
  *   and torn white along their edges. That pours up it `pours` times as fast again, for this near its speed is seen.
  */
-const waveLook = { rush: 24, swell: 19, fineFrom: 2600, fluted: [1050, 230], pours: 2.6 } as const;
+const waveLook = { rush: 24, swell: 19, fineFrom: 2600, fluted: [1050, 230], pours: 0.7 } as const;
 
 /**
  * How the weather takes it, by the depth of the haze and the smog as far as `horizonReach`, over 1 of which a roof on land is
@@ -259,34 +260,40 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(boils)
         .toVar();
     // Drawn up so fast, what is on it runs out into lines. They bend a little with the broad water.
-    const bend = broad.y.sub(0.5).mul(6).toVar();
+    const bend = broad.y.sub(0.5).mul(13).add(waves.y.sub(0.5).mul(6)).toVar();
+    const stray = chop.y.sub(0.5).mul(3.6).add(grain.y.sub(0.5).mul(2.6)).toVar();
     const poured = climbed.sub(time.mul(rush * waveLook.pours)).toVar();
-    const drawn = (across: number, high: number, pace: number) =>
-        u_seaPattern.sample(vec2(flow.add(bend).div(across), poured.mul(pace).div(high))).y;
-    // What lies between them is froth, not paint: full of holes, down to the size of a hand. None of it is read far off.
-    const [flutes, holed, streams, ropes] = [0, 1, 2, 3].map(() => float(0).toVar());
+    const drawn = (across: number, high: number, pace: number, strays = 0) =>
+        u_seaPattern
+            .sample(
+                vec2(
+                    flow.add(bend).add(stray.mul(strays)).div(across),
+                    poured
+                        .mul(pace)
+                        .add(stray.mul(strays * 2))
+                        .div(high),
+                ),
+            )
+            .toVar();
+    // It stands in ribs that take the light on one side. What lies on them is froth, not paint: lace on lace, thin at its edges. None of it
+    // is read far off.
+    const [flutes, ribs, froths, streams, ropes] = [0, 1, 2, 3, 4].map(() => float(0).toVar());
     If(upon.greaterThan(0), () => {
-        flutes.assign(
-            drawn(211, 2300, 1)
-                .mul(0.36)
-                .add(drawn(79, 910, 1.07).mul(0.3))
-                .add(drawn(31, 370, 1.15).mul(0.2))
-                .add(drawn(9, 83, 1.2).mul(0.14)),
+        const [great, middling, small] = [drawn(263, 1500, 1), drawn(101, 540, 1.07), drawn(39, 190, 1.15, 0.5)];
+        flutes.assign(great.y.mul(0.45).add(middling.y.mul(0.33)).add(small.y.mul(0.22)));
+        ribs.assign(great.z.mul(1.3).add(middling.z.mul(1.1)).add(small.z.mul(0.8)).sub(1.6));
+        froths.assign(
+            drawn(73, 250, 1.1, 1)
+                .x.mul(0.4)
+                .add(drawn(31, 88, 1.2, 1.3).x.mul(0.33))
+                .add(drawn(12.7, 31, 1.3, 1.6).x.mul(0.27)),
         );
-        // Read askew, each its own way, or their repeat shows as a weave.
-        const askew = (meters: number, turn: number) => {
-            const [across, high] = [Math.cos(turn) / meters, Math.sin(turn) / meters];
-            const [x, y] = [flow.add(bend), poured];
-            return u_seaPattern.sample(vec2(x.mul(across).sub(y.mul(high * 0.6)), x.mul(high).add(y.mul(across * 0.6))))
-                .y;
-        };
-        holed.assign(askew(43, 0.5).mul(0.34).add(askew(19, -0.77).mul(0.36)).add(askew(7.3, 1.13).mul(0.3)));
-        streams.assign(smoothstep(0.34, 0.62, drawn(347, 2900, 0.9)));
+        streams.assign(smoothstep(0.34, 0.66, drawn(431, 2600, 0.9).y));
         ropes.assign(
             drawn(149, 230, -0.8)
-                .mul(0.36)
-                .add(drawn(47, 92, -0.9).mul(0.34))
-                .add(drawn(13, 29, -1).mul(0.3)),
+                .y.mul(0.36)
+                .add(drawn(47, 92, -0.9).y.mul(0.34))
+                .add(drawn(13, 29, -1).y.mul(0.3)),
         );
     });
     const swell = swellAt(along.add(broad.y.sub(0.5).mul(160)), travelled, time).toVar();
@@ -299,7 +306,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .add(grain.zw.sub(0.5).mul(0.6))
         .add(fine.zw.sub(0.5).mul(near.mul(0.6)))
         .mul(manner.rough)
-        .add(vec2(0, swellSlope))
+        .add(vec2(ribs.mul(1.7), swellSlope.add(chop.w.sub(0.5).mul(upon.mul(0.9)))))
         .toVar();
 
     const beside = vec3(way.y.negate(), 0, way.x);
@@ -310,7 +317,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         ashore.mul(turned.x).add(skyward.mul(turned.y)).sub(beside.mul(slope.x)).sub(uphill.mul(slope.y)),
     ).toVar();
     const facing = clamp(dot(normal, look.negate()), 0.04, 1).toVar();
-    const mirrored = pow(facing.oneMinus(), 5).mul(0.9).add(0.03).mul(upon.mul(0.97).oneMinus()).toVar();
+    const mirrored = pow(facing.oneMinus(), 5).mul(0.9).add(0.03).toVar();
     const bounce = reflect(look, normal).toVar();
     // What leans out over the sea mirrors the sea, and not the sky.
     const sky = skyIn(shared, normalize(vec3(bounce.x, abs(bounce.y).add(0.05), bounce.z)), float(0.12), haze.rgb)
@@ -320,8 +327,10 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
     const zenith = skyAir(shared, cameraPosition.xz, 1).rgb.toVar();
     const day = u_hourSun.mul(clamp(u_sunDirection.y.mul(3), 0.15, 1)).toVar();
     // Light falls on it from over the crest and from the open sky before it, so what leans back is the brighter.
-    const lit = normal.y.mul(0.55).add(0.5).max(0.12);
-    const through = smoothstep(0.6, 1, face)
+    // Near, one side of each rib and swell takes the light and the other lies in its own shade.
+    const raked = clamp(dot(normal, normalize(ashore.mul(0.5).add(skyward.mul(0.62)).add(beside.mul(0.6)))), 0, 1);
+    const lit = mix(normal.y.mul(0.55).add(0.5).max(0.12), raked.pow(1.5).mul(1.25).add(0.08), upon).toVar();
+    const through = smoothstep(mix(0.6, 0.35, upon), 1, face)
         .pow(2)
         .mul(behindLip.oneMinus().pow(2.2))
         .mul(slope.y.mul(0.8).add(0.8).max(0.2));
@@ -330,21 +339,22 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(day)
         .mul(smoothstep(0.22, 0.95, face).pow(1.4))
         .mul(slope.y.mul(0.5).add(broad.y.mul(0.6)).add(0.5).max(0.15))
-        .mul(manner.sun.mul(0.4));
+        .mul(manner.sun.mul(0.4))
+        // Near, light comes green through the thin of it under its crest, whatever the day, and less as that comes down.
+        .add(
+            vec3(0.1, 0.34, 0.31)
+                .mul(haze.rgb.add(zenith).mul(0.5))
+                .mul(smoothstep(0.35, 0.95, face).pow(1.5))
+                .mul(flutes.mul(1.3).add(0.2))
+                .mul(closes.oneMinus().pow(2))
+                .mul(upon.mul(1.5)),
+        );
     const body = u_seaLight
         .mul(lit.mul(0.42).add(through.mul(manner.glow.mul(0.75))))
         .add(zenith.add(haze.rgb).mul(lit.mul(0.05)))
         .add(sunlit)
         .mul(manner.shade)
-        .mul(
-            mix(
-                1,
-                smoothstep(0.34, 0.74, flutes.mul(0.75).add(holed.mul(0.25)))
-                    .mul(1.9)
-                    .add(0.14),
-                upon,
-            ),
-        )
+        .mul(mix(1, smoothstep(0.3, 0.72, flutes).mul(1.3).add(0.35), upon))
         .toVar();
     const water = mix(body, sky, mirrored).toVar();
     // What swims in it is behind the water: its foam lies over it, and its ripples bend it.
@@ -380,13 +390,12 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(patches.mul(0.75).add(0.1))
         .mul(manner.foam.mul(0.42))
         .mul(upon.mul(0.8).oneMinus());
-    const torrents = smoothstep(
-        closes.mul(-0.14).add(0.44),
-        closes.mul(-0.2).add(0.8),
-        flutes.add(lace.sub(0.5).mul(0.3)),
-    )
-        .mul(smoothstep(0.34, 0.66, holed).mul(0.85).add(0.15))
-        .mul(streams.mul(0.85).add(0.15))
+    /** How thick the foam lies on it: in streams, along its ribs, and the thicker towards the foot it was ploughed up at and the crest it falls from. */
+    const cover = smoothstep(0.38, 0.72, flutes.mul(0.72).add(streams.mul(0.28)))
+        .mul(mix(0.62, 1, smoothstep(0.25, 0, face).max(smoothstep(0.7, 1, face))))
+        .toVar();
+    const torrents = smoothstep(cover.mul(-0.44).add(0.7), cover.mul(-0.36).add(1.12), froths)
+        .mul(cover.mul(0.8).add(0.2))
         .mul(upon)
         .mul(behindLip.mul(0.35).oneMinus())
         .toVar();
@@ -422,7 +431,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .add(day.mul(0.05))
         .mul(mix(slope.y.mul(0.35).add(shred.y.mul(0.3)), rags.mul(0.25).add(0.2), curled).add(0.82))
         // In its own shadow it has only the light that comes through water.
-        .mul(mix(vec3(1), vec3(0.95, 1.32, 1.34), upon))
+        .mul(mix(vec3(1), vec3(0.95, 1.22, 1.26).mul(lit.mul(1.15).add(0.45)), upon))
         .mul(behindLip.mul(0.5).oneMinus())
         .toVar();
 
@@ -455,10 +464,15 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(smoothstep(0.5, 0.97, face))
         .mul(spray.oneMinus())
         .mul(manner.ragged.min(1));
-    const left = smoothstep(0, 0.2, holed.mul(0.5).add(0.45).sub(spills.mul(1.2))).toVar();
-    const shows = mix(1, mix(smoke, curtain, smoothstep(0.02, 0.25, closes)), spray).mul(
-        mix(1, left, step(0.001, spills)),
-    );
+    const left = smoothstep(0, 0.2, froths.mul(0.5).add(0.45).sub(spills.mul(1.2))).toVar();
+    const shows = mix(
+        1,
+        // The smoke is gone before the crest it stood over goes down, or it would be drawn out from there to the ground.
+        smoke
+            .mul(smoothstep(waveFallConfig.begins.closed * 0.3, 0, closes))
+            .add(curtain.mul(smoothstep(0.3, 0.6, closes))),
+        spray,
+    ).mul(mix(1, left, step(0.001, spills)));
     return { color, shows, face, heads, falls };
 };
 
@@ -486,7 +500,7 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
      * Coming down, it stands in a barrel: one curve from its foot up its face, over the eye and down to the ground inland,
      * as a breaking wave throws itself over. `round` is how far round that a point is, in radians, from straight out to sea.
      */
-    const barrelled = smoothstep(0, 0.3, closes);
+    const barrelled = smoothstep(0, waveFallConfig.begins.closed, closes);
     const footRound = -Math.asin(waveShape.sunk);
     const crestRound = 1.2;
     const raggedLip = sin(line.mul(0.031))
@@ -499,7 +513,11 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         lipRound,
         overCrest,
     );
-    const travelled = profile.z.add(overCrest.mul(closes)).mul(height).div(climbs).toVarying('v_waveTravelled');
+    const travelled = profile.z
+        .add(overCrest.mul(closes.max(hangs)))
+        .mul(height)
+        .div(climbs)
+        .toVarying('v_waveTravelled');
     /** A point `out` metres off and `beside` metres along, on the floor plane about the eye. */
     const laid = (out: Node<'float'>, beside: Node<'float'>) =>
         vec2(way.x.mul(out).sub(way.y.mul(beside)), way.y.mul(out).add(way.x.mul(beside)));
@@ -534,7 +552,7 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
             );
         const { sunk } = waveShape;
         const out = away.sub(forward.mul(tall)).toVar();
-        const roof = mix(tall, least, closes.pow(0.5));
+        const roof = mix(tall, least, smoothstep(waveFallConfig.begins.closed, 1, closes).pow(0.7));
         const [reaches, stands] = [away.add(lands).mul(0.5).toVar(), roof.div(1 + sunk).toVar()];
         const barrelOut = away
             .sub(lands)
