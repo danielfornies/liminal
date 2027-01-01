@@ -1,3 +1,4 @@
+import type { Tenure } from '../shared/WorkerPool';
 import type { Drawing } from './OpeningWatch';
 
 /** Render settings traded against frame rate. */
@@ -57,9 +58,10 @@ export type QualityPreset = {
     sheenTexels: number;
     /**
      * The most workers that bake textures, and that draw chunks, at once. Each holds the code and what it works on, tens
-     * of megabytes and more, so fewer take longer to open a dream and leave it more room. Applies after a reload.
+     * of megabytes and more, so fewer take longer to open a dream and leave it more room. They stay as long as the
+     * dream unless they have a `tenure`. Applies after a reload.
      */
-    workers: { textures: number; chunks: number };
+    workers: { textures: number; chunks: number; tenure?: Tenure };
 };
 
 export const qualityPresets = {
@@ -184,8 +186,15 @@ const handheldPixelRatios = {
     full: Number.POSITIVE_INFINITY,
 } as const satisfies Record<ResolutionLevel, number>;
 
-/** A phone's browser closes a page whose workers hold too much together, which happens as a dream opens. */
-const handheldWorkers = { textures: 1, chunks: 1 } as const satisfies QualityPreset['workers'];
+/**
+ * A phone's browser closes a page whose workers hold too much together, which happens as a dream opens. In Safari one that
+ * bakes all a dream opens with is left holding up to 200 MB.
+ */
+const handheldWorkers = {
+    textures: 1,
+    chunks: 1,
+    tenure: { answers: 8, idleSeconds: 5 },
+} as const satisfies QualityPreset['workers'];
 
 /** For a phone that cannot hold even the lowest level: a quarter of the texels along each side, and as little else as goes. */
 const plain: QualityPreset = {
