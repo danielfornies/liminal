@@ -1,0 +1,28 @@
+# Only on this branch, which never reaches main: times every picture of a walk on a Mac's graphics card.
+name: Pace
+on:
+  push:
+    branches: ['measure-*']
+permissions:
+  contents: read
+jobs:
+  pace:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: |
+          pnpm install --frozen-lockfile && pnpm exec vite build --minify false --outDir /tmp/new
+          (pnpm exec vite preview --outDir /tmp/new --port 5201 --strictPort --bypass-lock &)
+          sleep 8
+          bash pace.sh
+        env:
+          CHROME_FLAGS: --use-angle=metal --enable-unsafe-webgpu --ignore-gpu-blocklist
+      - if: ${{ !cancelled() }}
+        run: for f in pace/*.webp; do base64 -i $f | tr -d '\n' | fold -w 50000 | sed "s/^/PICTURE $(basename $f .webp) /"; echo; done

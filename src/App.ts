@@ -408,6 +408,7 @@ export type AppHost = {
 type LeftBySea = { place: PlaceToWake; yaw: number };
 
 /** Milliseconds of a frame laid out for each kind of work that can wait, on a machine that has them to spare. */
+const pacing = location.search.includes('pacing');
 const waitingWork = { rooms: 6, standIns: 1.5, farWays: 1, skyline: 1, light: 2.5, air: 3 } as const;
 
 /** What the prompt calls taking each kind of seat. */
@@ -802,6 +803,7 @@ export class App {
             this.unveiler,
         );
         this.selfWalk = this.createSelfWalk();
+        (globalThis as any).app = this;
         this.input = new PlayerInput(this.renderer.domElement, this.selfWalk && (() => this.selfWalkIntent()));
         this.player = this.createPlayer();
         this.listenToFeet();
@@ -2416,9 +2418,9 @@ export class App {
         const gap = milliseconds - this.lastFrameMilliseconds;
         this.waitingWork = 0;
         this.lastFrameMilliseconds = milliseconds;
-        if (this.selfWalk) this.walkItself(this.selfWalk.record);
+        if (this.selfWalk && !pacing) this.walkItself(this.selfWalk.record);
         else this.keepTime(gap / 1000);
-        if (!this.selfWalk || this.selfWalk.record.drawsNext()) {
+        if (!this.selfWalk || pacing || this.selfWalk.record.drawsNext()) {
             this.updatePrompt();
             this.draw();
             this.updateOverlays();
@@ -2430,7 +2432,7 @@ export class App {
             });
         }
         this.noteFrame();
-        if (this.input.locked && !this.selfWalk) this.pace.note(gap, performance.now() - began, this.waitingWork);
+        if (this.input.locked && (!this.selfWalk || pacing)) this.pace.note(gap, performance.now() - began, this.waitingWork);
         requestAnimationFrame(this.frame);
     };
 
@@ -2690,7 +2692,7 @@ export class App {
         const planned = Object.values(waitingWork).reduce((sum, each) => sum + each, 0);
         const share = this.options.debugView
             ? Number.POSITIVE_INFINITY
-            : this.input.locked && !this.selfWalk
+            : this.input.locked && (!this.selfWalk || pacing)
               ? this.pace.share(planned) / this.stepsInFrame
               : 1;
         return recordOf(typedKeys(waitingWork), (kind) => waitingWork[kind] * share);
