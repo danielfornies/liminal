@@ -21,7 +21,8 @@ const borders = (seed: number, count: number): ChunkInfo[] => {
     );
 };
 
-const infos = [11, 4242].flatMap((seed) => borders(seed, 60));
+const walks = [11, 4242];
+const infos = walks.flatMap((seed) => borders(seed, 60));
 
 const furnished = (info: ChunkInfo): ChunkContext => {
     const context = new ChunkContext(info);
@@ -79,8 +80,18 @@ describe('places leaking into one another', () => {
         }
     });
 
-    test('what comes in never cuts a way through the room off', () => {
-        for (const { info, context } of mingled) {
+    // Every room is built twice and walked through, so each half of a walk has a test of its own, none near the time limit.
+    test.each(
+        walks.flatMap((seed) => [
+            { seed, half: 'first' },
+            { seed, half: 'second' },
+        ]),
+    )('what comes in never cuts a way through the room off, in the $half half of walk $seed', ({ seed, half }) => {
+        const rooms = mingled.filter(({ info }) => info.worldSeed === seed);
+        const middle = Math.ceil(rooms.length / 2);
+        const walked = half === 'first' ? rooms.slice(0, middle) : rooms.slice(middle);
+        expect(walked.length).toBeGreaterThan(0);
+        for (const { info, context } of walked) {
             const plain = furnished(info);
             for (const each of [plain, context]) buildShell(each);
             const reached = (each: ChunkContext): Side[] => {
@@ -102,7 +113,7 @@ describe('lines running on through the wall', () => {
     test('either both rooms lay their half, of one kind and at one point, or the edge carries none', () => {
         let met = 0;
         const kinds = new Set<string>();
-        for (const seed of [11, 4242]) {
+        for (const seed of walks) {
             const layout = new WorldLayout(seed, emptySave());
             for (const { info, crossings } of mingled.filter(({ info }) => info.worldSeed === seed))
                 for (const { side, kind, along } of crossings) {

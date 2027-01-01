@@ -2,6 +2,34 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, over and over
+
+This applies to the gallery, in all your dreams, wherever you have not been yet.
+
+- Somebody was asked to stop, and has not. There is a wing now where each room is one thing, over and over.
+- One of the rooms has no furniture in it. This is true from the white spot. Please do not ask the furniture.
+- There is a line. It goes over the floor and up the walls and across the ceiling. We followed it for some time and met it coming back.
+- The mercury has come up. So has something else, in the next room, in spots. They breathe out together. We have asked them not to do it while you are looking.
+- There are tunnels of light, and they have been put inside the other light, as there was nowhere else. You may walk through. The light will be going the same way, rather faster.
+- The museum's statues were being moved and there was a mix-up. Nothing is missing. One of them has ten arms, so somebody must be short.
+- The gentleman is a shark from the neck up. He has been told he may keep his hand raised.
+- Where the tunnels meet, something is turning round. It will have its back to you for about half a minute.
+- The statue in the mirror has had its face seen to. So has the one in front of it. It is still not saying which is which.
+
+## 31 December 2026, light and looking-glass
+
+This applies to the gallery, in all your dreams, wherever you have not been yet.
+
+- The wing where nobody stopped anybody has been extended. There are ten more rooms. The electrician has asked not to be named.
+- There is a mirror with no glass in it. Everything in the room is in the mirror as well, except for one mistake. We are not going to say which side you are on.
+- A chandelier has gone out. Its reflection has not been told.
+- A mirror broke, and then thought better of it. Please do not touch the pieces. They are busy.
+- There is a door made of light. It is only there if you stand in the right shoes. They have been left out for you.
+- One of the lamps shines dark. It is not faulty. You may step in, and you may step out again. Those are separate decisions.
+- The empty chair is empty. Its shadow is taken.
+- Some of the columns are only light. The roof has not noticed, and we would like to keep it that way.
+- You may walk on the well. Somebody else already is, from the other side.
+
 ## 1 January 2027, what the floor remembers
 
 This applies to every dream, including the one you are in. The first time you wake up after this may take a little longer.

@@ -1111,11 +1111,40 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       corner of the walls of all of them (`drawModel`); columns that stand aside from a way winding between them; the
       upholstered room, padded and buttoned to the ceiling, its only cushions of marble; and the wall that came undone, with a
       zip, a day inside it and the night round the back.
-    - Four of them no gallery could have made (`impossibleGalleries` in `index.ts`): the leaving pictures, the room on its side,
+    - Four of this wing no gallery could have made (`impossibleGalleries` in `index.ts`): the leaving pictures, the room on its side,
       the columns and the undone wall. They come up only where the world has grown strange, as the surreal rooms do, and at the
       end of a dead end. The rest may be met anywhere.
     - They do their walls out with `context.wallIn`, not `dressWalls`, so that no seam shows beside a tall opening, and are built
       `undisturbed` (`galleryKit.ts`): nothing is dressed, left lying or painted on the walls beside the one idea.
+  - **Light and looking-glass**, the wing beside it, by the same rules: one idea a room, no wink, no work that exists.
+    - In `galleryMirrors.ts` the mirror is wrong about one thing: a great frame with no glass, everything before it set up again
+      behind it the wrong way round, and one mistake among it; a dead chandelier that burns in the black pool under it; a
+      looking-glass stopped as it burst into the room; the well with no end, walked over on a pane; and cabinets that go on for
+      ever in forty centimetres (`addEndlessCabinet`, a new shape is an entry in `endlessFigures`).
+    - In `galleryLights.ts` the light does what light does not: it stands for the shafts of columns; it hangs in lengths of neon
+      that are a door from one pair of shoes and nowhere else (`addScatteredDoor`); it comes out of one lamp dark; it throws
+      the shadows of other things (a new one is an entry in `mismatches`); and it turns overhead as a kaleidoscope.
+    - **A real mirror is soft and never shows another mirror**, so a reflection that has to be sharp, endless or mistaken is
+      built (`elements/mirrorImages.ts`). A room of neon lies on `galleryBlackGlass`, which hangs all of it under the floor again.
+    - The pool, the burst, the columns, the dark lamp and the shadows are among the `impossibleGalleries`.
+  - **One thing over and over**, a third wing by the same rules (`galleryPatterns.ts`): something repeated until it is a place,
+    in light of its own. No work that exists, here least of all: spots go on what we have made up.
+    - The room that is flat from here throws one slide over furnished walls, floor and ceiling (`drawProjected`), so that from a
+      white spot on the floor the furniture cannot be seen. A new slide is an emissive `thrown…` material
+      (`textures/thrownTextures.ts`) and an entry in `slides`.
+    - The mercury garden and the colony grow the same `swellings` (`props/patternPieces.ts`): of looking-glass in a papered room,
+      and of black lacquer come out in spots that breathe (`drawSpotted`). Both are among the `impossibleGalleries`.
+    - The rest are the gullet, neon ribs down the length of the hall; the tide that stopped, lanterns hung to the shape of a
+      sea; the picture that will not keep still, two wheels of bent spokes, one of them hardly turning; the lantern with holes in it,
+      whose light goes round floor and ceiling with it; and the line that would not stop, over every surface there is.
+  - **Tunnels and chimeras**, a fourth wing (`galleryTunnels.ts`): tunnels of light, each inside a room of light that has
+    nothing to do with it (`props/tunnelPieces.ts`). Their light runs, and the lamps that go with it run too, over glass, floor
+    and bronze: a throat of bent looking-glass under a tide of lanterns, frames of light whirling about the way through, and
+    two tunnels that cross where a chimera goes round.
+    - **A chimera is made of scans** (`props/chimeras.ts`): cut clean, turned, joined, gilded at the seams, and thinned to about
+      the triangles of one scan, with a coarse one far off, so it costs what a statue does. A new one is an entry in
+      `chimeras`. Thin first and cut after, or the edges come out ragged.
+    - A tunnel deals its ribs into `groups` that light together, since every group is a drawing of its own.
   - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
     and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own

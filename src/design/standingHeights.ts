@@ -224,6 +224,7 @@ const raisedRooms: RoomOdds = {
     endlessPiano: 10,
     roomToScale: 13,
     politeColumns: 6.5,
+    columnsOfLight: 6.4,
     // works
     machineShaft: 28,
     smelter: 16,

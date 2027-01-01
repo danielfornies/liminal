@@ -1126,18 +1126,37 @@ export class MeshBatcher {
      * sun. It counts in {@link layoutTriangles} as its fine surface, whichever is drawn.
      */
     scan(input: SlotInput, id: ScanId, coarse = false): void {
+        const [, [, tall]] = scanBounds(id);
+        const make = (fine: boolean) => scanMesh(id, fine);
+        this.carved(input, { name: `scan:${id}`, tall, triangles: scanTriangles(id), make }, coarse);
+    }
+
+    /**
+     * A sculpture `tall` metres tall that `make` has both fine, in `triangles`, and coarse, remembered under `name` and
+     * drawn the one way near by and the other far off, as {@link scan} says.
+     */
+    carved(
+        input: SlotInput,
+        {
+            name,
+            tall,
+            triangles,
+            make,
+        }: { name: string; tall: number; triangles: number; make: (fine: boolean) => SculptedMesh },
+        coarse = false,
+    ): void {
         const append = (fine: boolean) => {
-            const geometry = sculptedGeometry(`scan:${id}:${fine}`, () => scanMesh(id, fine));
+            const geometry = sculptedGeometry(`${name}:${fine}`, () => make(fine));
             this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
         };
         const { metres, tallest } = scanFineness;
         const fine = !coarse && this.detail >= 1;
-        if (!fine || this.seen || scanBounds(id)[1][1] * this.frameScale > tallest) append(fine);
+        if (!fine || this.seen || tall * this.frameScale > tallest) append(fine);
         else {
             this.seenAt({ kind: 'within', metres }, () => append(true));
             this.seenAt({ kind: 'beyond', metres }, () => append(false));
         }
-        this.hold(scanTriangles(id));
+        this.hold(triangles);
     }
 
     /**

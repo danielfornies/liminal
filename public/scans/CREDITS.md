@@ -73,3 +73,9 @@ Thorvaldsens Museum of its own sculptures, given away under CC0. `scripts/scans/
 | `minerva.scan` | Minerva of Arezzo | Unknown, 3rd century BC | Museo Archeologico Nazionale, Florence | https://threedscans.com/museo-archeologico-nazionale/athena/ |
 | `marblePlayer.scan` | The Marble Player | Ella Rose Curtois, 19th century | Usher Gallery, Lincoln | https://threedscans.com/lincoln/marble-player/ |
 | `recumbentLion.scan` | Recumbent Lion | Bertel Thorvaldsen, 19th century | Thorvaldsens Museum, Copenhagen | https://www.myminifactory.com/object/3d-print-recumbent-lion-107911 |
+| `artemisionBronze.scan` | God from the Sea off Artemision | Unknown, c. 460 BC | National Archaeological Museum, Athens; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS2100 |
+| `barberiniFaun.scan` | Barberini Faun | Unknown, c. 220 BC | Glyptothek, Munich; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS208 |
+| `crouchingVenus.scan` | Crouching Venus | Unknown, after a work of the 3rd century BC | Louvre; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS357 |
+| `wrestlers.scan` | The Wrestlers | Unknown, after a work of the 3rd century BC | Uffizi, Florence; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS403 |
+| `venusDeMilo.scan` | Venus de Milo | Alexandros of Antioch, c. 150–125 BC | Louvre; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS434 |
+| `dancingFaun.scan` | Dancing Faun | Unknown, after a work of the 3rd century BC | Uffizi, Florence; cast in Statens Museum for Kunst | https://open.smk.dk/artwork/image/KAS460 |

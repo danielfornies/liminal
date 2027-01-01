@@ -278,6 +278,11 @@ levels:
   along any edge, sloping with stairs. A slab and a lip of rock may be hewn (see Caves).
 - `bentShafts.ts`: a bar bent through any points with no joint in it (`windThrough`), and columns with manners
   (`addMannerlyColumn`): plain, leaning aside, tied in a knot or lifting a foot.
+- `patterning.ts`: patterns that take no notice of what they are on: a slide thrown over everything drawn, flat from the lens
+  and bent from anywhere else (`drawProjected`), and spots of light come out all over a thing (`drawSpotted`).
+- `mirrorImages.ts`: illusions built rather than rendered: a thing drawn left for right as a glass would show it
+  (`drawMirrored`), the shadow a lamp would throw of it on a wall (`drawShadowOf`), and a shape repeated smaller and
+  further off, as between two facing mirrors (`drawReceding`).
 - `tailoredWalls.ts`: an edge wall padded and buttoned like an old sofa (`padWall`), and a free-standing wall that does up
   with a zip and has come undone on a sky (`addZippedWall`).
 - `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water),
