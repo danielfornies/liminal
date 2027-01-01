@@ -18,7 +18,13 @@ const sideOf = (texture: Texture) => (texture.image as { width: number }).width;
 
 describe('the textures of places left behind', () => {
     test('are put away once nothing has drawn them for a while, and those still drawn are kept', async () => {
-        const { library, maps } = await libraryWith('bedroomWallpaper', 'bedroomRug', 'slate', 'galleryWhite', 'saltBrick');
+        const { library, maps } = await libraryWith(
+            'bedroomWallpaper',
+            'bedroomRug',
+            'slate',
+            'galleryWhite',
+            'saltBrick',
+        );
         const [paper, ...rest] = maps.map((map) => map());
         const full = sideOf(paper);
         library.tidy(new Set([paper, ...rest]), 0);
@@ -30,7 +36,13 @@ describe('the textures of places left behind', () => {
     });
 
     test('are put away sooner where they take much beside what is drawn, the longest unused first', async () => {
-        const { library, maps } = await libraryWith('bedroomWallpaper', 'bedroomRug', 'slate', 'galleryWhite', 'saltBrick');
+        const { library, maps } = await libraryWith(
+            'bedroomWallpaper',
+            'bedroomRug',
+            'slate',
+            'galleryWhite',
+            'saltBrick',
+        );
         const [paper, rug, ...rest] = maps.map((map) => map());
         library.tidy(new Set([paper, rug, ...rest]), 0);
         library.tidy(new Set([paper]), 10);
