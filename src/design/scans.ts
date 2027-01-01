@@ -47,7 +47,7 @@ export type Scan = {
     slight?: true;
     /** The carved animal it may stand in for (`construction/props/animals.ts`). */
     carves?: { species: AnimalSpecies; poses: readonly AnimalPose[] };
-    /** Whether one room keeps it to itself, so that it stands nowhere else in the world. */
+    /** Whether one room keeps it to itself, or the chimeras do (`construction/props/chimeras.ts`), so that it stands nowhere else. */
     apart?: true;
     /** Its triangles where it is drawn finest, at the default quality. */
     triangles: number;
@@ -811,6 +811,73 @@ export const scans = {
         looksAhead: true,
         apart: true,
         triangles: 30000,
+    },
+    artemisionBronze: {
+        title: 'God from the Sea off Artemision',
+        made: 'c. 460 BC',
+        museum: 'National Archaeological Museum, Athens; cast in Statens Museum for Kunst',
+        page: smkPage('KAS2100'),
+        archive: smkArchive('artemision-bronze'),
+        kind: 'standing',
+        height: 2.1,
+        apart: true,
+        triangles: 12000,
+    },
+    barberiniFaun: {
+        title: 'Barberini Faun',
+        made: 'c. 220 BC',
+        museum: 'Glyptothek, Munich; cast in Statens Museum for Kunst',
+        page: smkPage('KAS208'),
+        archive: smkArchive('barberini-faun'),
+        kind: 'seated',
+        height: 2.0,
+        apart: true,
+        triangles: 12000,
+    },
+    crouchingVenus: {
+        title: 'Crouching Venus',
+        made: 'after a work of the 3rd century BC',
+        museum: 'Louvre; cast in Statens Museum for Kunst',
+        page: smkPage('KAS357'),
+        archive: smkArchive('crouching-venus'),
+        kind: 'seated',
+        height: 0.98,
+        apart: true,
+        triangles: 12000,
+    },
+    wrestlers: {
+        title: 'The Wrestlers',
+        made: 'after a work of the 3rd century BC',
+        museum: 'Uffizi, Florence; cast in Statens Museum for Kunst',
+        page: smkPage('KAS403'),
+        archive: smkArchive('the-wrestlers'),
+        kind: 'group',
+        height: 0.95,
+        apart: true,
+        triangles: 12000,
+    },
+    venusDeMilo: {
+        title: 'Venus de Milo',
+        artist: 'Alexandros of Antioch',
+        made: 'c. 150–125 BC',
+        museum: 'Louvre; cast in Statens Museum for Kunst',
+        page: smkPage('KAS434'),
+        archive: smkArchive('venus-de-milo'),
+        kind: 'standing',
+        height: 2.04,
+        apart: true,
+        triangles: 12000,
+    },
+    dancingFaun: {
+        title: 'Dancing Faun',
+        made: 'after a work of the 3rd century BC',
+        museum: 'Uffizi, Florence; cast in Statens Museum for Kunst',
+        page: smkPage('KAS460'),
+        archive: smkArchive('dancing-faun'),
+        kind: 'standing',
+        height: 1.6,
+        apart: true,
+        triangles: 12000,
     },
 } as const satisfies Record<string, Scan>;
 

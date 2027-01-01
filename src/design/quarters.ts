@@ -131,6 +131,32 @@ export const quarterConfig = {
                 'upholsteredRoom',
                 'undoneWall',
             ],
+            // The wing of light and looking-glass.
+            [
+                'emptyMirror',
+                'litReflection',
+                'heldBreak',
+                'endlessWell',
+                'shallowForever',
+                'columnsOfLight',
+                'doorFromOnePlace',
+                'lampThatShinesDark',
+                'otherShadows',
+                'kaleidoscopeRoom',
+            ],
+            // The wing of one thing over and over.
+            [
+                'flatFromHere',
+                'mercuryGarden',
+                'lightGullet',
+                'lanternTide',
+                'restlessEye',
+                'piercedLantern',
+                'endlessLine',
+                'colony',
+            ],
+            // The wing of tunnels, and of what the light runs over in them.
+            ['chimeraHall', 'mirrorThroat', 'lightWhirl', 'tunnelCrossing', 'otherShadows', 'lightGullet'],
         ],
         school: [
             ['lockerCorridor', 'scienceLab', 'infantsClassroom', 'artRoom'],
