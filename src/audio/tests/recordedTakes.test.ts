@@ -42,6 +42,21 @@ describe('the recordings a dream unpacks as it is entered', () => {
         expect(seen.most).toBe(1);
     });
 
+    it('come in turn when all are wanted some time, but for one asked for at once', async () => {
+        vi.useFakeTimers();
+        const { seen, context } = unpacking();
+        const takes = new RecordedTakes(context, 'player', sets);
+        takes.readyInTurn(2);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(seen.files).toBe(1);
+        takes.pick('hasp');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(seen.files).toBe(2);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(seen.files).toBe(3);
+        vi.useRealTimers();
+    });
+
     it('leave the thunder out until there is a strike to hear', async () => {
         const { seen, context } = unpacking();
         const thunder = new Thunder(context, () => undefined, {} as never);

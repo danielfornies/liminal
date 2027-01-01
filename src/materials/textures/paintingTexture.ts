@@ -567,7 +567,7 @@ const finishOf = (subject: PaintingSubject): PaintingFinish =>
 const paintScene = (subject: PaintingSubject, seed: number): { context: Canvas2D; columns: number; rows: number } => {
     const rows = paintingRows[subject] ?? defaultRows;
     const columns = Math.round((rows * paintingAspect[subject]) / 32) * 32;
-    const composed = new OffscreenCanvas(columns, rows).getContext('2d');
+    const composed = new OffscreenCanvas(columns, rows).getContext('2d', { willReadFrequently: true });
     if (!composed) throw new Error('2D canvas unavailable');
 
     const random = new SeededRandom(seed);

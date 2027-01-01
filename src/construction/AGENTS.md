@@ -40,9 +40,10 @@ directory holds the pieces it is made from.
 | `BoxedMesh.ts` | A mesh of a room, left out of a view by its box rather than by the sphere round it |
 | `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer and the beasts that hunt, on a `shared/WorkerPool.ts` pool |
 
-**Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
-`public/scans/` (`sculpt/scans.ts`). The page and each worker fetch them first, and the tests read them from
-disk (`scripts/tests/loadScans.ts`). Building without them throws. A scan is drawn whole from its own
+**No room is drawn without the scans it has.** What a room draws depends on the scanned sculptures in
+`public/scans/` (`sculpt/scans.ts`). The page fetches them first, and the tests read them from disk
+(`scripts/tests/loadScans.ts`). Building without them throws `MissingScan`. A worker fetches them only then, and draws the
+room again from the beginning, so **drawing a room must leave nothing behind when it breaks off**. A scan is drawn whole from its own
 surface (`MeshBatcher.scan`), its coarse one standing in for it from far off and in the sun's shadows, and dreamt from its distance field like any sculpted solid. Its file is unpacked
 only when first drawn. A dreamt animal is meshed by how much surface it has (`cellOf` in `sculpt/scanVisions.ts`),
 and no finer than detail 1, so it comes to 20,000 triangles or so at most.

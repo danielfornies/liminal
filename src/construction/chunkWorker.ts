@@ -8,7 +8,7 @@ import type { BeastDraw } from './props/beastPieces';
 import type { DreamerPose } from './props/dreamer/poses';
 import type { DreamerState } from './props/dreamer/slips';
 import { drawHuntingBeast } from './props/huntingBeast';
-import { fetchScans } from './sculpt/scans';
+import { fetchScans, MissingScan } from './sculpt/scans';
 
 /**
  * What a worker is asked to draw: a chunk to lay out, with what {@link drawChunk} takes besides, the statue of
@@ -37,15 +37,32 @@ const buffersIn = (drawing: Drawing): ArrayBuffer[] => {
     }
 };
 
-/** What a chunk draws depends on the scanned sculptures, so a worker draws nothing until they are loaded. */
-const scansLoaded = fetchScans();
+type ChunkRequest = Extract<DrawRequest, { kind: 'chunk' }>;
+
+const drawn = ({ info, detail, oddities }: ChunkRequest): DrawnChunk => {
+    useLandForm(info.worldSeed, info.landForm);
+    return drawChunk(info, detail, oddities);
+};
+
+/**
+ * The chunk drawn. Most places have none of the scanned sculptures, which take some thirty megabytes, so a worker loads them
+ * for the first chunk that has one, and draws it again from the beginning.
+ */
+const drawnWithScans = async (request: ChunkRequest): Promise<DrawnChunk> => {
+    try {
+        return drawn(structuredClone(request));
+    } catch (error) {
+        if (!(error instanceof MissingScan)) throw error;
+
+        await fetchScans();
+        return drawn(request);
+    }
+};
 
 servePool(async (request: DrawRequest): Promise<Drawing> => {
     if (request.kind === 'statue')
         return { kind: 'statue', statue: drawStatue(request.pose, request.detail, request.state) };
     if (request.kind === 'beast') return { kind: 'beast', beast: drawHuntingBeast(request.stone) };
 
-    await scansLoaded;
-    useLandForm(request.info.worldSeed, request.info.landForm);
-    return { kind: 'chunk', chunk: drawChunk(request.info, request.detail, request.oddities) };
+    return { kind: 'chunk', chunk: await drawnWithScans(request) };
 }, buffersIn);
