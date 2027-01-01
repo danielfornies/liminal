@@ -15,6 +15,8 @@ const likeness = (id: Likeness): StandardSpec => {
 export const likenessMaterials = {
     redApple: likeness('redApple'),
     lemon: likeness('lemon'),
+    greenLime: likeness('greenLime'),
+    pomegranate: likeness('pomegranate'),
     glazedVase: likeness('glazedVase'),
     chalkVase: likeness('chalkVase'),
     paleVase: likeness('paleVase'),
