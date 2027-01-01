@@ -109,6 +109,7 @@ import {
     hallwaysFrom,
     hasHomeStreets,
     hasOneSea,
+    hasTurned,
     headingAt,
     homeStreetsAt,
     type JourneyEdition,
@@ -1708,12 +1709,12 @@ export class WorldLayout {
             next.border - ahead < from
                 ? { family: ruled }
                 : dreamtStretch(this.seed, next.index, kept, ruled, leaningOf(this.save.dreamer ?? freshDreamer()));
+        // Once the walk has turned, no more of it is laid than as far as was looked ahead then.
+        const isLaidOn = joinsStreets(this.journeyEdition) && hasTurned(this.seed);
         this.save.stretches = [...(this.save.stretches ?? []), choice];
         useDreamtStretches(this.seed, this.save.stretches);
         this.dirty = true;
-        // Once a way out of the streets of home has turned the walk, no more of it is laid than as far as was looked ahead then.
-        const isTurned = joinsStreets(this.journeyEdition) && hasHomeStreets(this.seed) && next.index > 2;
-        if (choice.family === own && !choice.themes && !isTurned) return false;
+        if (choice.family === own && !choice.themes && !isLaidOn) return false;
 
         this.layAhead(here, next.border);
         return true;

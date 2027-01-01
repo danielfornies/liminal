@@ -284,7 +284,7 @@ describe('the bedroom', () => {
     });
 
     // Setting off from a home no street runs by, by night, and from one on a street, by day.
-    test.each([48, latestJourney])('is the same room for real, by day with the lamp off (journey %i)', (journey) => {
+    test.each([48, latestJourney] as const)('is the same room for real, by day with the lamp off (journey %i)', (journey) => {
         const layout = new WorldLayout(3, { ...emptySave(), journey });
         const dream = build(layout.commitInfo({ x: 0, z: 0 }));
         layout.wakeHome();

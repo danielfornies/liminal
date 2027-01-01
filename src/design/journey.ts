@@ -2457,6 +2457,16 @@ export const nextStretch = (seed: number): { index: number; border: number } | u
     return { index, border: from + index * segment };
 };
 
+/** Whether the dreamer has turned the walk yet: chosen a stretch of a world's band that is not as the rules laid it. */
+export const hasTurned = (seed: number): boolean => {
+    const dream = dreamOf(seed);
+    const chosen = dreamtOf(seed);
+    if (dream.kind !== 'preset' || !chosen.length) return false;
+
+    const ruled = chooseFamilies(seed, worldPreset(dream.preset), familyCount(seed, journeyEditionOf(seed)));
+    return chosen.some(({ family, themes }, index) => !!themes || family !== ruled[index + 1]);
+};
+
 /**
  * The odds the rules give each family of coming at stretch `index` of a world's band, after those before it. Where
  * the walk `cameBy` one of the ways out of the streets of home, kin of that come the more readily.
