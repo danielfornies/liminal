@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, what the floor remembers
+
+This applies to every dream, including the one you are in. The first time you wake up after this may take a little longer.
+
+- The floors have been polished. What stands on them is now also standing under them. It is quite sharp at the feet, and less sure of itself further up.
+- Things have started to rub off on one another. If you put a red chair by a white wall, the wall will know about it.
+- There is something in all the gaps now, between the tiles and the boards. It is only the dark. It was there before. You can see it better.
+- Walls, cloth and wood have noticed which side the lamp is on.
+
 ## 1 January 2027, what it had with it
 
 This applies to every dream that has not met its wave yet. If it has already been for you, your beach is as you left it.
