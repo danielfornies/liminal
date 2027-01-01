@@ -22,6 +22,15 @@ This applies to dreams of the Drift begun from now on. In older ones there are o
 - There are some doors with a little stair drawn over them, in light. It is an accurate drawing.
 - Each of them has another door at the back, onto a different street. We would not want you to think you had been anywhere.
 
+## 1 January 2027, the room answers
+
+This applies to every dream, including the one you are in.
+
+- Every room used to have the same echo. It was the echo of a large tiled hall, and nobody knew where the hall was. It has been given back.
+- Each room now answers in its own voice. Churches take their time. Carpets would rather not.
+- Your steps in the metro come back to you sooner than they do in the cathedral. They are your steps. We checked.
+- Out in the fields, nothing answers. This is normal.
+
 ## 1 January 2027, folded
 
 This applies to every dream, including the one you are in.

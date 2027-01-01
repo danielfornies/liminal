@@ -151,7 +151,7 @@ export type Atmosphere = {
 export type Weather = { wind?: number; heat?: number; mist?: number };
 
 /**
- * What a zone sounds like: ambience levels from 0 to 1, reverb wetness, and how often something stirs. The
+ * What a zone sounds like: ambience levels from 0 to 1, how loud its rooms' echo is, and how often something stirs. The
  * `rain` bed is its level in a downpour, heard only as hard as the weather rains.
  */
 export type Soundscape = {
