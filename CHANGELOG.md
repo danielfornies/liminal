@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, a smoother walk
+
+This applies to every dream, including the one you are in.
+
+- The places far off used to be put out again, all of them, whenever one of them changed. You may have felt it as a step that took longer than the others. Now only the one that changed is put out again.
+- The light in a room you have not reached yet arrives over several moments instead of one. You are not meant to notice. Please walk on.
+- The plates are round. They had corners.
+- The fruit in the bowls used to lie inside other fruit. It lies on it now. There are limes, and pomegranates. You know about pomegranates.
+
+## 1 January 2027, undated
+
+- The orange date has gone from the corner of the menus, and from the last card. It said it was the nineties. It was never sure which year.
+
 ## 1 January 2027, the wolves
 
 This applies to every dream, including the one you are in. The wolves you have already walked past have been looked at as well.
