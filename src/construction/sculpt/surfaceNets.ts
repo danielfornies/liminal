@@ -1,5 +1,5 @@
 import { lerp } from '../../shared/math';
-import { type Field, padded, type Solid } from './sdf';
+import { type Field, type Focus, padded, type Solid } from './sdf';
 
 /**
  * Triangles with smooth normals: three vertices each, not shared. `uvs` says where each lies in a picture wrapped round the
@@ -38,6 +38,8 @@ const edges = [
 /** A grid of field samples: `n` points each way from `origin`, `cell` apart. */
 type Grid = { values: Float32Array; origin: readonly number[]; n: readonly number[]; cell: number };
 
+type Meshed = Pick<Solid, 'field' | 'focus'>;
+
 /** The lattice a field is meshed on: `counts` points each way from `origin`, `cell` apart. */
 export type Lattice = {
     origin: readonly [number, number, number];
@@ -58,14 +60,20 @@ export type Lattice = {
 export const meshSolid = (solid: Solid, cell: number): SculptedMesh => {
     const [min, max] = padded(solid, cell * 2);
     const counts = [0, 1, 2].map((axis) => Math.max(2, Math.ceil((max[axis] - min[axis]) / cell) + 1));
-    return meshField(solid.field, { origin: min, counts: [counts[0], counts[1], counts[2]], cell });
+    return meshOn(solid, { origin: min, counts: [counts[0], counts[1], counts[2]], cell });
 };
 
 /** Meshes the surface of `field` on `lattice`, as {@link meshSolid} does on a lattice round a solid. */
-export const meshField = (field: Field, { origin, counts, cell, keeps }: Lattice): SculptedMesh => {
-    const grid: Grid = { values: sampleGrid(field, origin, counts, cell), origin, n: counts, cell };
+export const meshField = (field: Field, lattice: Lattice): SculptedMesh => meshOn({ field }, lattice);
+
+/** A number for each narrowing of a solid (see {@link Focus}). */
+let turns = 0;
+
+const meshOn = (solid: Meshed, { origin, counts, cell, keeps }: Lattice): SculptedMesh => {
+    const grid: Grid = { values: sampleGrid(solid, origin, counts, cell), origin, n: counts, cell };
     const { vertices, vertexOf } = placeVertices(grid);
-    const normals = gradientNormals(field, vertices, cell * 0.5);
+    const normals = gradientNormals(solid, vertices, grid);
+    solid.focus?.widen();
     const quads = joinedQuads(grid, vertexOf, keeps);
     // Two triangles a quad, of three corners of three numbers.
     const mesh = { positions: new Float32Array(quads.length * 4.5), normals: new Float32Array(quads.length * 4.5) };
@@ -126,20 +134,55 @@ const meanCrossing = (cornerValues: Float32Array): number[] => {
     return [sx / count, sy / count, sz / count];
 };
 
-/** The field's unit gradient at every vertex, by central differences `step` apart. */
-const gradientNormals = (field: Field, vertices: number[], step: number): Float32Array => {
+/** How many cells a block spans each way when the slopes of the surface are taken, one narrowed block at a time. */
+const slopeBlock = 2;
+
+/** The field's unit gradient at every vertex, by central differences half a cell apart. */
+const gradientNormals = (solid: Meshed, vertices: readonly number[], { origin, n, cell }: Grid): Float32Array => {
     const normals = new Float32Array(vertices.length);
+    const step = cell * 0.5;
+    if (!solid.focus) {
+        for (let v = 0; v < vertices.length; v += 3) putNormal(normals, solid.field, vertices, v, step);
+        return normals;
+    }
+    const blocks = new Map<number, number[]>();
     for (let v = 0; v < vertices.length; v += 3) {
-        const [x, y, z] = [vertices[v], vertices[v + 1], vertices[v + 2]];
-        const gx = field(x + step, y, z) - field(x - step, y, z);
-        const gy = field(x, y + step, z) - field(x, y - step, z);
-        const gz = field(x, y, z + step) - field(x, y, z - step);
-        const length = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
-        normals[v] = gx / length;
-        normals[v + 1] = gy / length;
-        normals[v + 2] = gz / length;
+        const [i, j, k] = [0, 1, 2].map((axis) =>
+            Math.floor((vertices[v + axis] - origin[axis]) / (cell * slopeBlock)),
+        );
+        const block = i + n[0] * (j + n[1] * k);
+        const own = blocks.get(block);
+        if (own) own.push(v);
+        else blocks.set(block, [v]);
+    }
+    for (const own of blocks.values()) {
+        narrowTo(solid.focus, vertices, own, step);
+        for (const v of own) putNormal(normals, solid.field, vertices, v, step);
     }
     return normals;
+};
+
+/** Narrows a solid to the middle of the vertices that begin at `own`, and `margin` round them. */
+const narrowTo = (focus: Focus, vertices: readonly number[], own: readonly number[], margin: number): void => {
+    const low = [0, 1, 2].map((axis) =>
+        own.reduce((least, v) => Math.min(least, vertices[v + axis]), Number.POSITIVE_INFINITY),
+    );
+    const high = [0, 1, 2].map((axis) =>
+        own.reduce((most, v) => Math.max(most, vertices[v + axis]), Number.NEGATIVE_INFINITY),
+    );
+    const [x, y, z] = low.map((value, axis) => (value + high[axis]) / 2);
+    focus.narrow(x, y, z, Math.hypot(high[0] - x, high[1] - y, high[2] - z) + margin * 1.01, ++turns);
+};
+
+const putNormal = (normals: Float32Array, field: Field, vertices: readonly number[], v: number, step: number): void => {
+    const [x, y, z] = [vertices[v], vertices[v + 1], vertices[v + 2]];
+    const gx = field(x + step, y, z) - field(x - step, y, z);
+    const gy = field(x, y + step, z) - field(x, y - step, z);
+    const gz = field(x, y, z + step) - field(x, y, z - step);
+    const length = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
+    normals[v] = gx / length;
+    normals[v + 1] = gy / length;
+    normals[v + 2] = gz / length;
 };
 
 /**
@@ -230,24 +273,26 @@ const blockSize = 4;
  * clear of the surface take the value at their middle, which has the right sign, without sampling each
  * point: only points near the surface need their true distance, and most of a figure's box is empty air.
  */
-const sampleGrid = (field: Field, origin: readonly number[], n: readonly number[], cell: number): Float32Array => {
+const sampleGrid = (solid: Meshed, origin: readonly number[], n: readonly number[], cell: number): Float32Array => {
     const grid: Grid = { values: new Float32Array(n[0] * n[1] * n[2]), origin, n, cell };
     for (let k0 = 0; k0 < n[2]; k0 += blockSize)
         for (let j0 = 0; j0 < n[1]; j0 += blockSize)
-            for (let i0 = 0; i0 < n[0]; i0 += blockSize) sampleBlock(field, grid, [i0, j0, k0]);
+            for (let i0 = 0; i0 < n[0]; i0 += blockSize) sampleBlock(solid, grid, [i0, j0, k0]);
     return grid.values;
 };
 
 /** Fills the block of `grid` whose lowest point is `start`, sampling each point only near the surface. */
-const sampleBlock = (field: Field, { values, origin, n, cell }: Grid, start: readonly number[]) => {
+const sampleBlock = ({ field, focus }: Meshed, { values, origin, n, cell }: Grid, start: readonly number[]) => {
     const [nx, ny] = n;
     const [ox, oy, oz] = origin;
     const [i0, j0, k0] = start;
     const [i1, j1, k1] = start.map((first, axis) => Math.min(first + blockSize, n[axis]));
     const half = [i1 - 1 - i0, j1 - 1 - j0, k1 - 1 - k0].map((count) => (count * cell) / 2);
-    const middle = field(ox + i0 * cell + half[0], oy + j0 * cell + half[1], oz + k0 * cell + half[2]);
+    const radius = Math.hypot(half[0], half[1], half[2]);
+    const at = [ox + i0 * cell + half[0], oy + j0 * cell + half[1], oz + k0 * cell + half[2]] as const;
+    const middle = focus ? focus.narrow(...at, radius * 1.01, ++turns) : field(...at);
     // Generous, since blended and warped fields only roughly bound the true distance.
-    const clear = Math.abs(middle) > Math.hypot(half[0], half[1], half[2]) * 1.6 + cell * 2;
+    const clear = Math.abs(middle) > radius * 1.6 + cell * 2;
     for (let k = k0; k < k1; k++)
         for (let j = j0; j < j1; j++)
             for (let i = i0; i < i1; i++)

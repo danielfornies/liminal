@@ -238,25 +238,6 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['spa', 'hotel', 'field', 'downs', 'celestial', 'meadow', 'skyway', 'bedroom', 'realBedroom', 'house'],
         moods: ['serene', 'hopeful'],
     },
-    'first-drone': {
-        zones: [
-            'megastructure',
-            'brutalist',
-            'service',
-            'nightPools',
-            'sewer',
-            'metro',
-            'cave',
-            'fairHall',
-            'catacombs',
-            'hell',
-            'fallenSky',
-            'alley',
-            'works',
-            'gasworks',
-        ],
-        moods: ['menacing', 'eerie', 'creepy'],
-    },
     reflect: {
         zones: [
             'sea',

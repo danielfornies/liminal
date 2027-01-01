@@ -145,7 +145,12 @@ const greasepaint = ([x, y, z]: Vec3): 'clownRed' | 'fairSoot' | 'clownWhite' =>
 /** The painted face, its paint in patches with ragged edges, over the doorway of its mouth. */
 const drawPaintedFace = ({ mesh }: ChunkContext): void => {
     const { giant, up, back } = painted;
-    const face = (): SculptedMesh => inPlanes(meshSolid(screamingFace(), 0.004), planeSize);
+    // Sculpted for the first of its paints, and parted again for each.
+    let sculpted: SculptedMesh | undefined;
+    const face = (): SculptedMesh => {
+        sculpted ??= inPlanes(meshSolid(screamingFace(), 0.004), planeSize);
+        return sculpted;
+    };
     mesh.withFrame(
         { position: [0, back], turns: 0, pose: { scale: giant } },
         () => {
