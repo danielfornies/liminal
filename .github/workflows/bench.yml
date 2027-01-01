@@ -1,0 +1,31 @@
+name: Bench
+on:
+  push:
+    branches: [bench-phones]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 12.26.0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vite build
+      - run: |
+          git fetch --depth 1 origin main && git worktree add ../main FETCH_HEAD
+          cd ../main && pnpm install --frozen-lockfile && pnpm exec vite build && cp -R dist "$GITHUB_WORKSPACE/dist-main"
+      - run: |
+          pnpm preview --port 5173 --strictPort > /dev/null &
+          until curl -sf localhost:5173 > /dev/null; do sleep 1; done
+          (cd ../main && pnpm exec vite preview --outDir "$GITHUB_WORKSPACE/dist-main" --port 5174 --strictPort > /dev/null) &
+          until curl -sf localhost:5174 > /dev/null; do sleep 1; done
+          sleep 5
+          bash scripts/bench/safari.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: bench-safari, path: bench }
