@@ -616,8 +616,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     the seed gave that bay. All the walk it came nearer only while nobody looked, so by now they know to look.
   - **Then it sets out before their eyes** (`grace`, or `patience` for someone who never looks), from far off and in one run.
     Nothing they do holds it. It never sets out in a fog, for nobody could have looked at it.
-  - **It is one run, never a jerk** (`waveRun`): it gathers way, slows where the sea shoals and rears up there (`rears`), and all
-    the way in its water climbs the faster (`hastens`).
+  - **It is one run, never a jerk** (`waveRun`): it gathers way, and all the way in its water climbs a little faster (`hastens`).
+    Keep that slow: water that races up it makes it small.
+  - **It fills more of the view all the way in** (`waveFills`), and its crest stays in sight with the sky over it until it is thrown.
+    Taller than that, it is a curtain, and nobody can tell what it is.
   - **There is time to get away for someone who goes at once** (`comes`). Whoever is off the shore as it lands, or shut in a lock
     on the bed of the sea, hears it go over. The lamps fail, the ground shakes, and from then on there is only the sea (`save.waveOver`).
   - **They see what becomes of it if they look back** (`spentWaterAt`). It lands `short` of them, and the splash of that stands up
@@ -626,7 +628,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **It never halts as it breaks.** Its face runs on at the pace it came in at, while its crest is thrown ahead, falls ever faster
     and lands inland of them (`throws`, `crestThrown`). From there the sea comes back at them as the white water at its foot
     comes up behind, and the two meet where they are as it strikes (`whiteWaterAt`).
-  - **Its crest comes down over them** (`begins`, `shut`), over the beach and the houses, until the last of the sky is shut out
+  - **Its crest comes down over them** (`begins`, `shut`) in little over five seconds (`breaks`), over the beach and the houses, until the last of the sky is shut out
     ahead of whoever runs from it. The lamps fail. What falls off it lands on them, more and more, until it is all there is
     (`pours`). All of it goes `quiet` for a breath, just before it strikes.
   - **The sea it drew out comes back before it** (`floods`), up the beach and round whoever runs, `deep` enough to have to wade.

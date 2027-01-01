@@ -10,6 +10,8 @@ export type QualityPreset = {
     ambientOcclusion: boolean;
     /** Whether the strongest lamps throw small shadows past furniture (see `ContactShadows`). */
     contactShadows: boolean;
+    /** How many of the strongest lamps throw soft shadows across their room (see `LampShadows`). Applies after a reload. */
+    lampShadows: 0 | 1 | 2;
     /**
      * The samples each pixel of the scene is drawn in, or 0 for one and no more (see {@link EdgeLevel}). WebGPU knows only
      * four. Applies after a reload.
@@ -71,6 +73,7 @@ export const qualityPresets = {
         shadowMapSize: 4096,
         ambientOcclusion: true,
         contactShadows: true,
+        lampShadows: 2,
         msaaSamples: 4,
         reflectionScale: 0.5,
         pointLights: 8,
@@ -92,6 +95,7 @@ export const qualityPresets = {
         shadowMapSize: 2048,
         ambientOcclusion: true,
         contactShadows: true,
+        lampShadows: 2,
         msaaSamples: 2,
         reflectionScale: 0.4,
         pointLights: 6,
@@ -113,6 +117,7 @@ export const qualityPresets = {
         shadowMapSize: 1024,
         ambientOcclusion: false,
         contactShadows: false,
+        lampShadows: 0,
         msaaSamples: 0,
         reflectionScale: 0.3,
         pointLights: 4,
@@ -232,8 +237,30 @@ export const inHand = (
                 : Math.max(preset.maxPixels, resolutionBudgets[resolution]),
         msaaSamples: drawing === 'webgpu' ? 4 : preset.msaaSamples,
         textureDetail: level === 'low' ? 0.5 : preset.textureDetail,
+        // What they cost a phone is not known yet, so they wait to be asked for.
+        lampShadows: 0,
         workers: handheldWorkers,
     };
+};
+
+/** Whether the strongest lamps throw soft shadows across their room: as the quality has it, always or never. */
+export const lampShadowLevels = ['auto', 'on', 'off'] as const;
+
+export type LampShadowLevel = (typeof lampShadowLevels)[number];
+
+export const defaultLampShadows = 'auto' satisfies LampShadowLevel;
+
+export const isLampShadowLevel = (value: string | null): value is LampShadowLevel =>
+    lampShadowLevels.some((level) => level === value);
+
+/** How many lamps throw such shadows, for someone who wants them so: one at least where they are asked for. */
+export const lampShadowsFor = (
+    { lampShadows }: Pick<QualityPreset, 'lampShadows'>,
+    chosen: LampShadowLevel,
+): QualityPreset['lampShadows'] => {
+    if (chosen === 'auto') return lampShadows;
+
+    return chosen === 'off' ? 0 : lampShadows || 1;
 };
 
 /** The vertical fields of view to choose from, in degrees. On a wide screen 72 takes in about 104 from side to side. */

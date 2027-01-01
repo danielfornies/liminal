@@ -157,7 +157,7 @@ export class WaveFalling {
 
         return state === 'comes'
             ? lerp(1, over, smoothstep(0.25, 0.95, this.fall.come))
-            : lerp(over, shut, this.broken ** 1.5);
+            : lerp(over, shut, this.broken ** 5);
     }
 
     /** How well the lamps round them burn, from 0 to 1: they fail as it goes over, and come back by fits. */
@@ -175,8 +175,8 @@ export class WaveFalling {
     /** How far the dark closes in from the edges of the view, from 0 to 1. */
     get dread(): number {
         const { state, come } = this.fall;
-        if (state === 'comes') return 0.42 * come;
-        if (state === 'breaks') return lerp(0.42, 1, this.broken);
+        if (state === 'comes') return 0.26 * come;
+        if (state === 'breaks') return lerp(0.26, 1, this.broken ** 3);
 
         return state === 'passes' ? 0.45 * this.weight : 0;
     }

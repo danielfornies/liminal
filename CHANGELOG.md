@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, where the light comes from
+
+This applies to every dream, including the one you are in.
+
+- The lamps have begun to throw shadows. A chair's reaches right across the floor now. It is longer than the chair. That is how you can tell them apart.
+- The shadows are sharp where a thing stands and soft where they end. None of them starts anywhere. We looked.
+- The side of a wardrobe that faces away from the lamp is dark. It always was, but we had been polite about it.
+- On a phone there are no such shadows, unless you ask. They are under *graphics*, as *lamp shadows*. Ask nicely, and only for one.
+
 ## 1 January 2027, plastered
 
 This applies to every dream, including the one you are in.
@@ -11,6 +20,17 @@ This applies to every dream, including the one you are in.
 - The carpets have loops. The chairs have threads. The partitions in the offices have been wrapped again, in something you could count.
 - There was a hall with a floor like spilled milk. It has been swept. It was pebbles all along.
 - The rust has been left out a little longer.
+
+## 1 January 2027, the wave
+
+This applies to every dream it has not come in over yet, including the one you are in.
+
+- The wave used to arrive as a very large curtain. It has been to see somebody, and is now a wave. You will be able to see the top of it. There is sky up there, for a while.
+- It is wet. This was an oversight.
+- It takes its time. Things that large do. Please do not mistake this for hesitation.
+- Once it is over you it is quicker than it was. We felt that the last part had been dragging.
+- The white water in front of it was wool. It has been replaced with water.
+- If you got away, you may turn round and look. It is the same water. It just has less to say.
 
 ## 1 January 2027, thinking ahead
 

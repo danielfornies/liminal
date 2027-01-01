@@ -1,6 +1,13 @@
 import { isHandheld } from '../player/touch';
 import { type Engine, engines, type PictureSettings } from '../rendering/picture';
-import { edgeLevels, fieldsOfView, qualityLevels, type ResolutionLevel, resolutionLevels } from '../rendering/quality';
+import {
+    edgeLevels,
+    fieldsOfView,
+    lampShadowLevels,
+    qualityLevels,
+    type ResolutionLevel,
+    resolutionLevels,
+} from '../rendering/quality';
 import { typedKeys } from '../shared/objects';
 import { element } from './dom';
 import { GalleryFrame } from './GalleryFrame';
@@ -43,6 +50,14 @@ const settings: { [Key in keyof PictureSettings]: Setting<PictureSettings[Key]> 
         say: (level) => level,
         note: 'How the steps along edges are smoothed. Fine is the heaviest, and the best for branches and wires. Auto goes by the quality.',
     },
+    lampShadows: {
+        label: 'lamp shadows',
+        choices: lampShadowLevels,
+        say: (level) => level,
+        note: isHandheld
+            ? 'Whether the strongest lamp throws soft shadows across the room. Auto is off on a phone, for now. On may warm it.'
+            : 'Whether the strongest lamps throw soft shadows across the room. Auto goes by the quality, and low has none.',
+    },
     engine: {
         label: 'engine',
         choices: typedKeys(engines).filter((engine) => engine !== 'fast' || 'gpu' in navigator),
@@ -69,6 +84,7 @@ const shown = [
     'quality',
     'resolution',
     'edges',
+    'lampShadows',
     'blur',
     'fieldOfView',
 ] as const satisfies readonly (keyof PictureSettings)[];
@@ -118,13 +134,15 @@ export class GraphicsMenu {
     }
 
     private apply(): void {
-        const { quality, edges, engine } = this.actions.picture();
+        const { quality, edges, engine, lampShadows } = this.actions.picture();
         this.actions.applyPicture(this.chosen);
         this.frame.hint.textContent =
             this.chosen.quality !== quality
                 ? 'Applied. Shadows, lights and textures follow the next time a dream is opened.'
-                : this.chosen.edges !== edges || this.chosen.engine !== engine
-                  ? 'Applied. Fine edges and the engine follow the next time a dream is opened.'
+                : this.chosen.edges !== edges ||
+                    this.chosen.engine !== engine ||
+                    this.chosen.lampShadows !== lampShadows
+                  ? 'Applied. Fine edges, lamp shadows and the engine follow the next time a dream is opened.'
                   : 'Applied.';
     }
 

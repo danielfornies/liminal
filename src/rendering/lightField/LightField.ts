@@ -26,6 +26,7 @@ import {
     bakeSteps,
     blockIndex,
     blockLength,
+    cellBytes,
     fillNeutral,
     lightFieldConfig,
     lowestLayer,
@@ -105,16 +106,33 @@ function* darknessAround(
     return darkness;
 }
 
-/** A chunk's block of cells with its layers moved round to where the texture holds them, the lowest at `first`. */
-const turnedLayers = (block: Uint8Array, first: number): Uint8Array => {
-    const { cellsPerChunk, layers } = lightFieldConfig;
-    const out = new Uint8Array(block.length);
+/** The texture's layers from top to bottom: those of the light, then those of the way it comes from. */
+const textureLayers = lightFieldConfig.heldLayers * 2;
+
+/**
+ * A chunk's block of cells as the texture holds it, its layers moved round so that the lowest lies at `first`: the light in
+ * the lower half, and the way it comes from in the upper (see `sampleLightField`).
+ */
+const asHeld = (block: Uint8Array, first: number): Uint8Array => {
+    const { cellsPerChunk, layers, heldLayers } = lightFieldConfig;
+    const out = new Uint8Array(cellsPerChunk ** 2 * textureLayers * 4);
     for (let z = 0; z < cellsPerChunk; z++)
-        for (let layer = 0; layer < layers; layer++) {
-            const from = blockIndex(0, layer, z);
-            out.set(block.subarray(from, from + cellsPerChunk * 4), blockIndex(0, (layer + first) % layers, z));
+        for (let held = 0; held < heldLayers; held++) {
+            const layer = (held - first + 2 * layers) % layers;
+            for (let x = 0; x < cellsPerChunk; x++) {
+                const from = blockIndex(x, layer, z);
+                const to = (x + cellsPerChunk * (held + textureLayers * z)) * 4;
+                out.set(block.subarray(from, from + 4), to);
+                out.set(block.subarray(from + 4, from + cellBytes), to + cellsPerChunk * heldLayers * 4);
+            }
         }
     return out;
+};
+
+const neutralBlock = (): Uint8Array => {
+    const block = new Uint8Array(blockLength());
+    fillNeutral(block);
+    return asHeld(block, 0);
 };
 
 const sameNeighbors = (a: BakedAmong, b: Neighborhood): boolean => a.every((chunk, index) => chunk === b[index]);
@@ -144,7 +162,7 @@ export class LightField {
     private lastSeconds?: number;
     /** Each chunk's surface patches, worked out once (see `surfaces.ts`). */
     private readonly surfaces = new WeakMap<LoadedChunk, Float32Array>();
-    private readonly neutral = new Uint8Array(blockLength());
+    private readonly neutral = neutralBlock();
     private job?: Job;
     private readonly levels: unknown[];
     private readonly occlusion: DataTexture;
@@ -160,9 +178,8 @@ export class LightField {
         private readonly seed: number,
         private readonly world: LightFieldWorld,
     ) {
-        const { slots, cellsPerChunk, layers, lightRange, bottom } = lightFieldConfig;
+        const { slots, cellsPerChunk, lightRange, bottom } = lightFieldConfig;
         const width = slots * cellsPerChunk;
-        fillNeutral(this.neutral);
         this.compute = computeBakeFor(renderer);
         this.texture = this.compute?.field ?? this.neutralTexture(width);
         Object.assign(this.texture, {
@@ -173,7 +190,7 @@ export class LightField {
             wrapR: RepeatWrapping,
             generateMipmaps: false,
         });
-        this.block = new Data3DTexture(this.neutral, cellsPerChunk, layers, cellsPerChunk);
+        this.block = new Data3DTexture(this.neutral, cellsPerChunk, textureLayers, cellsPerChunk);
         this.block.format = RGBAFormat;
         this.block.type = UnsignedByteType;
         renderer.initTexture(this.texture);
@@ -181,7 +198,7 @@ export class LightField {
         if (this.compute) for (let slot = 0; slot < slots * slots; slot++) this.uploadTo(slot, this.neutral);
         shared.u_lightField.value = this.texture;
         this.levels = valuesOf(shared.u_lightFieldLevels);
-        shared.u_lightFieldSpan.value.set(width, bottom, layers, lightRange);
+        shared.u_lightFieldSpan.value.set(width, bottom, lightFieldConfig.layers, lightRange);
 
         const occlusionSide = worldConfig.chunkSize * occlusionConfig.cellsPerMetre;
         this.openOcclusion = new Uint8Array(occlusionSide * occlusionSide);
@@ -211,10 +228,15 @@ export class LightField {
     }
 
     private neutralTexture(width: number): Data3DTexture {
-        const { layers } = lightFieldConfig;
-        const data = new Uint8Array(width * width * layers * 4);
-        fillNeutral(data);
-        const texture = new Data3DTexture(data, width, layers, width);
+        const data = new Uint8Array(width * width * textureLayers * 4);
+        // The neutral block is the same in every column, so its rows lie one after another over the whole.
+        const { cellsPerChunk } = lightFieldConfig;
+        for (let layer = 0; layer < textureLayers; layer++) {
+            const texel = this.neutral.subarray(layer * cellsPerChunk * 4, layer * cellsPerChunk * 4 + 4);
+            for (let z = 0; z < width; z++)
+                for (let x = 0; x < width; x++) data.set(texel, (x + width * (layer + textureLayers * z)) * 4);
+        }
+        const texture = new Data3DTexture(data, width, textureLayers, width);
         Object.assign(texture, { format: RGBAFormat, type: UnsignedByteType, unpackAlignment: 1, needsUpdate: true });
         return texture;
     }
@@ -258,7 +280,7 @@ export class LightField {
         yield;
         if (!this.bakeOnCard(chunk, source)) {
             const data = yield* bakeSteps(source);
-            this.upload(chunk.coordinates, turnedLayers(data, lowestLayer(source.floor)));
+            this.upload(chunk.coordinates, asHeld(data, lowestLayer(source.floor)));
             this.eased.delete(chunk);
             this.world.onStroke(chunk);
             yield;

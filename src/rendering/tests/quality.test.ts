@@ -6,6 +6,7 @@ import {
     fieldsOfView,
     inHand,
     isResolutionLevel,
+    lampShadowsFor,
     qualityPresets,
     type ResolutionLevel,
     renderPixelRatio,
@@ -109,5 +110,18 @@ describe('resolution levels', () => {
     it('are told apart from anything else a URL may say', () => {
         expect(isResolutionLevel('1440p')).toBe(true);
         expect(isResolutionLevel('4k')).toBe(false);
+    });
+});
+
+describe('lampShadowsFor', () => {
+    it('follows the quality unless somebody has chosen, and gives one lamp at least to whoever asks', () => {
+        expect(lampShadowsFor(qualityPresets.high, 'auto')).toBe(2);
+        expect(lampShadowsFor(qualityPresets.high, 'off')).toBe(0);
+        expect(lampShadowsFor(qualityPresets.low, 'auto')).toBe(0);
+        expect(lampShadowsFor(qualityPresets.low, 'on')).toBe(1);
+    });
+
+    it('leaves a phone without them until somebody asks', () => {
+        for (const level of ['high', 'medium', 'low'] as const) expect(inHand(level).lampShadows).toBe(0);
     });
 });
