@@ -1265,6 +1265,14 @@ export class ChunkContext {
         this.floorRegions.push(this.floorOf(corners, water));
     }
 
+    /** Draws `draw`, and has whatever it gives someone to stand on or walk into hold for `seconds` once the great wave has set out. */
+    holding(seconds: number, draw: () => void): void {
+        const before = [this.colliders.length, this.floorRegions.length];
+        draw();
+        for (const each of [...this.colliders.slice(before[0]), ...this.floorRegions.slice(before[1])])
+            each.holds = seconds;
+    }
+
     /** The bed of a crack in the ground, along `corners`, whose water stands at `surface`, too far down to climb out of. */
     addSunkenBed(corners: readonly Vec3[], surface: number): void {
         const [[x, , z]] = corners;

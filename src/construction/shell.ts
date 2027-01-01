@@ -486,9 +486,10 @@ const buildCreep = (context: ChunkContext): void => {
     }
 };
 
-/** How high the building beyond `side` stands over the floor its street is planned on, where the street lies on a slope (`design/hillGround.ts`). */
-const standsOver = ({ swell, villaBuildings }: ChunkInfo, side: Side): number => {
-    if (!swell || !villaBuildings?.[side]) return 0;
+/** How high the building or the home beyond `side` stands over the floor its street is planned on, where the street lies on a slope (`design/hillGround.ts`). */
+const standsOver = ({ swell, villaBuildings, edges }: ChunkInfo, side: Side): number => {
+    const isHome = ['bedroom', 'house'].includes(edges[side].neighbor.zone);
+    if (!swell || (!villaBuildings?.[side] && !isHome)) return 0;
 
     const [x, , z] = wallFacePoint(side, worldConfig.chunkSize / 2, 0, 0);
     return swellAt(swell, [x, z]);

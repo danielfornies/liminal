@@ -96,8 +96,8 @@ import {
     streetAxisAt,
     streetTwin,
 } from '../design/hillEstate';
-import { buildingFloorOn, homeHillSwell } from '../design/hillGround';
-import { homeFloorOf, isHomeRoom } from '../design/homeHill';
+import { buildingFloorOn, hillBetween, homeHillSwell, type LevelRooms } from '../design/hillGround';
+import { climbsHome, homeFloorOf, homeHillConfig, isHomeRoom, isOnHomeHill } from '../design/homeHill';
 import { railTunnelAt, railwayEdge, tunnelMouthHalf } from '../design/homeRailway';
 import { streetHome } from '../design/homeWindows';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
@@ -2358,23 +2358,26 @@ export class WorldLayout {
      * What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere, the lamps that lead to one, and
      * whether the great wave has come in over it.
      */
-    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto' | 'lampsOut' | 'isStruck'> {
+    private lockInfo(
+        coordinates: ChunkCoordinates,
+    ): Pick<ChunkInfo, 'letsInto' | 'lampsOut' | 'isStruck' | 'isTornDown'> {
         const lock = this.save.locks?.[chunkKey(coordinates)];
         const lamps = this.lampsIn(coordinates);
         return {
             ...(lock ? { letsInto: this.zoneOf(neighborOf(lock.room, lock.opens)) } : {}),
             ...(lamps ? { lampsOut: lamps } : {}),
             ...(this.isStruck(coordinates) ? { isStruck: true as const } : {}),
+            ...(this.isStruck(coordinates, washedUpConfig.torn) ? { isTornDown: true as const } : {}),
         };
     }
 
-    /** Whether a chunk is of the beach of the last bay, once the great wave has come down on it. */
-    isStruck(coordinates: ChunkCoordinates): boolean {
+    /** Whether a chunk is of the beach of the last bay, or lies within so many metres `out` of it, once the great wave has come down on it. */
+    isStruck(coordinates: ChunkCoordinates, out: number = washedUpConfig.strewn): boolean {
         if (!this.save.struck || !this.isSea(coordinates) || this.landsEndBy(coordinates) !== 'beach') return false;
 
         const last = this.journey?.bays?.bays.length;
         const isLast = last === undefined || this.coast?.bayOf(coordinates) === last - 1;
-        return isLast && this.offshoreIn(coordinates) < washedUpConfig.strewn;
+        return isLast && this.offshoreIn(coordinates) < out;
     }
 
     /** The slides out of the sky across a room over the clouds, and how deep a crater it lies in, where the ways come to the ground. */
@@ -3979,7 +3982,14 @@ export class WorldLayout {
         const pool =
             (random.chance(comesHome ? 1 : farEndOdds) && farEnd.length) || !elsewhere.length ? farEnd : elsewhere;
         const grounded = pool.filter(({ beyond }) => !isSkyway(this.zoneOf(beyond)));
-        return pool.length ? random.pick(grounded.length ? grounded : pool) : undefined;
+        const fit = grounded.length ? grounded : pool;
+        if (!fit.length) return undefined;
+        if (!climbsHome(this.seed)) return random.pick(fit);
+
+        // It is off one of the highest of the streets.
+        const heights = fit.map((hallway) => hillBetween(this.seed, hallway.beyond, thresholdOf(hallway)));
+        const least = Math.max(...heights) - homeHillConfig.nearTop;
+        return random.pick(fit.filter((_, index) => heights[index] >= least));
     }
 
     /**
@@ -5541,10 +5551,21 @@ export class WorldLayout {
     }
 
     /** How far over its plan the floor of a room stands that lies level on the hill of home: of the house, or of a building among the others. */
-    private standsOnHill(coordinates: ChunkCoordinates): number {
+    standsOnHill(coordinates: ChunkCoordinates): number {
         if (!this.homeFloor) return 0;
         if (isHomeRoom(coordinates)) return this.homeFloor;
+
+        const end = this.homeAtEnd;
+        if (end?.rooms.some((room) => room.x === coordinates.x && room.z === coordinates.z)) return end.height;
         return this.isHillBuilding(coordinates) ? buildingFloorOn(this.seed, coordinates) : 0;
+    }
+
+    /** The rooms at the end of the dream, from the gate of the patio to the front door, and how high on the hill they stand. */
+    private get homeAtEnd(): LevelRooms | undefined {
+        const { exit, exitFrom } = this.save;
+        const home = this.homeFloor && exit && exitFrom && hallwayBetween(exitFrom, exit);
+        if (!home) return undefined;
+        return { rooms: home.rooms, height: hillBetween(this.seed, home.beyond, thresholdOf(home)) };
     }
 
     /** Whether a room is of a building among the villas, and no house or street. */
@@ -5554,13 +5575,13 @@ export class WorldLayout {
 
     /** The slope of the hill of home across one of its streets, or a plot between them. */
     private hillInfo(coordinates: ChunkCoordinates, { archetype }: ChunkRecord): Pick<ChunkInfo, 'swell'> {
-        if (!this.homeFloor || homeStreetsAt(this.seed, coordinates) !== 'leaving' || isHomeRoom(coordinates))
-            return {};
-        if (this.isHillBuilding(coordinates)) return {};
+        if (!this.homeFloor || !isOnHomeHill(this.seed, coordinates) || this.isHome(coordinates)) return {};
+        if (isHomeRoom(coordinates) || this.isHillBuilding(coordinates)) return {};
 
         const swell = homeHillSwell(this.seed, coordinates, {
             edition: this.journeyEdition,
             isTerraced: isHousePlot(archetype),
+            home: this.homeAtEnd,
         });
         return swell ? { swell } : {};
     }

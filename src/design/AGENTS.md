@@ -640,6 +640,13 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **The sea it drew out comes back before it** (`floods`), up the beach and round whoever runs, `deep` enough to have to wade.
   - **The ground goes under them** (`quake.ts`) from when it sets out (`quakes`): a tremble, long heaves, and blows at no beat
     anybody could learn, which throw the head aside and take some of their pace. None of it for someone who asked for less motion.
+  - **Everything is drawn out to it first** (`shoreGives.ts`). The wind gets up and blows towards the wave, a boat moored by a jetty is
+    drawn out with nobody near it, and the jetty goes board by board, from its far end in to the shore.
+    - Its last bay holds until it is struck, the lamp lit and the chair on it, for someone may be sitting there.
+    - Whoever stands on the rest of it has the boards go from under them. What they stood on and what stopped them goes with what was
+      seen there (`holds` on a floor or a collider, `ChunkStreamer.giveWay`).
+    - The wind drops some seconds before it strikes, and nothing moves then but the wave.
+    - Nobody builds that again: a jetty by that beach is a few posts from then on (`isTornDown` in `ChunkInfo`).
   - **Then they are `under` it** with their eyes open, rolled over in black water full of what was in people's houses,
     some of which runs into them (`knocks`), the light less each time and their heart slowing until it stops
     (`heartbeatsUnder`). The water runs until its way is spent, hangs still, and draws back (`currentUnder`). Nothing they do helps.
@@ -1762,7 +1769,7 @@ a few metres (`archetypes/homePatio.ts`), and the gate of the patio on the middl
   there, their strangeness is 0 and their mood `serene`, and nothing the dreamer does turns them. The sky stays clear
   (`isStill` in `weather.ts`) and the hour stands still in the middle of the afternoon (`homeSecond` in `hours.ts`, `DayClock.stands`) for as long as anyone
   stays: the light still white, and the sun far enough down that every tree, pole and wall lays its shade across the road.
-- **From edition 52 on they lie on a big gentle hill** (`homeHill.ts`), on the way out. The house stands near the top, 7.5 m over its foot,
+- **From edition 52 on they lie on a big gentle hill** (`homeHill.ts`). The house stands near the top, 7.5 m over its foot,
   and the long streets go down at about one in fifteen, the side streets a little steeper between one street and the next.
   - **The avenue and the railway lie on the flat at the foot**, seven and eight streets and plots out, and so does everything the streets
     lead on to. The avenue is on both sides of the hill, the one railway (`homeRailway.ts`) past it on either.
@@ -1772,7 +1779,9 @@ a few metres (`archetypes/homePatio.ts`), and the gate of the patio on the middl
     house there stands on a level cut into it (`terrace`).
   - **A building anyone may walk into is level all through** (`hillGround.ts`), as high as the hill in the middle of its plot, and the
     `forecourt` before its walls goes up or down to its doors. On the slope it is one plot long, and none stands right over the avenue.
-  - On the way back they are flat.
+  - **From edition 53 on the same hill is there on the way back** (`climbsHome`). The walk comes onto it at the foot, and climbs to the
+    front door it ends at, which is off one of the highest streets (`nearTop`). The top lies where the walk ends, and `wayBackFrom` lays the
+    streets there so that this is beside the street it began on. Before, those streets are flat.
 - **On the way back they are the same streets, gone wrong.** They come last, and the exit is always off the far end of them: from edition 49 on it is your own front door, past a patio and a
   gate, on one of the last of the streets. A
   room is drawn as the one that stands in its place on the way out (`streetTwin`), so the same houses come in the same

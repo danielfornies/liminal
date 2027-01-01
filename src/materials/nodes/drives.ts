@@ -1,7 +1,6 @@
 import {
     attribute,
     cos,
-    cross,
     dot,
     exp,
     Fn,
@@ -41,22 +40,12 @@ import type { DriveKind } from '../../types/machinery';
 import type { SharedUniforms } from '../sharedUniforms';
 import { airChannel } from './air';
 import { seaDrawAt } from './seaRooms';
+import { giveWay } from './shoreGives';
+import { turnedRound } from './turnedRound';
 import { waterHeightAt } from './waterDisturbance';
 
 /** The vertex attributes that hold what `encodedDrive` packs: the pivot, kind and phase, and the axis and rate. */
 export const driveAttributes = { pivot: 'drivePivot', along: 'driveAlong' } as const;
-
-/** `offset` turned by `angle` round the unit `axis` (Rodrigues' rotation). */
-const turnedRound = Fn(
-    ([offset, axis, angle]: [Node<'vec3'>, Node<'vec3'>, Node<'float'>]) => {
-        const cosine = cos(angle).toVar();
-        return offset
-            .mul(cosine)
-            .add(cross(axis, offset).mul(sin(angle)))
-            .add(axis.mul(dot(axis, offset)).mul(cosine.oneMinus()));
-    },
-    { offset: 'vec3', axis: 'vec3', angle: 'float', return: 'vec3' },
-);
 
 /** A number from 0 to 1 for joint `joint` of the robot `seed` in its `pose`. */
 const poseHash = Fn(
@@ -258,6 +247,9 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                 const lies = first.y.sub(sunk).add(wake).add(offset.y);
                 moved.y.assign(isFlat.select(max(moved.y, lies), moved.y));
                 facing.assign(turnedRound(turnedRound(facing, up, turned), across, tipped));
+            })
+            .ElseIf(is('torn').or(is('felled')).or(is('adrift')), () => {
+                giveWay(shared, { is, pivot: first.xyz, holds: second.w, luck: phase, offset, moved, facing });
             })
             .ElseIf(is('convey'), () => {
                 moved.addAssign(along.mul(turn));

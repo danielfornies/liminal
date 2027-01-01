@@ -39,16 +39,64 @@ const polygonWithin = (polygon: readonly Corner[], { along, from }: Cut): readon
     });
 };
 
+/** Whether a triangle, whose corners begin at `start`, lies wholly within `cuts`, wholly outside one of them, or is cut by them. */
+const sideOf = (positions: Float32Array, start: number, cuts: readonly Cut[]): 'within' | 'outside' | 'cut' => {
+    let isWithin = true;
+    for (const { along, from } of cuts) {
+        let kept = 0;
+        for (let at = start; at < start + 9; at += 3) {
+            const reach = positions[at] * along[0] + positions[at + 1] * along[1] + positions[at + 2] * along[2];
+            if (reach - from >= 0) kept++;
+        }
+        if (!kept) return 'outside';
+        if (kept < 3) isWithin = false;
+    }
+    return isWithin ? 'within' : 'cut';
+};
+
+/** What `cuts` leave of a triangle whose corners begin at `start`, as a flat polygon. */
+const polygonAt = ({ positions, normals }: SculptedMesh, start: number, cuts: readonly Cut[]): readonly Corner[] =>
+    cuts.reduce<readonly Corner[]>(
+        polygonWithin,
+        [start, start + 3, start + 6].map((at) => ({
+            at: [positions[at], positions[at + 1], positions[at + 2]],
+            normal: [normals[at], normals[at + 1], normals[at + 2]],
+        })),
+    );
+
 /** What is left of `mesh` once cut clean along each of `cuts`. Its cut sides stay open. */
 export const cutTo = (mesh: SculptedMesh, cuts: readonly Cut[]): SculptedMesh => {
-    const corners = cornersOf(mesh);
-    const kept: Corner[] = [];
-    for (let index = 0; index < corners.length; index += 3) {
-        const polygon = cuts.reduce<readonly Corner[]>(polygonWithin, corners.slice(index, index + 3));
+    const kept = { positions: [] as number[], normals: [] as number[] };
+    for (let start = 0; start < mesh.positions.length; start += 9) {
+        const side = sideOf(mesh.positions, start, cuts);
+        if (side === 'outside') continue;
+
+        if (side === 'within') {
+            for (let at = start; at < start + 9; at++) {
+                kept.positions.push(mesh.positions[at]);
+                kept.normals.push(mesh.normals[at]);
+            }
+            continue;
+        }
+        const polygon = polygonAt(mesh, start, cuts);
         for (let corner = 2; corner < polygon.length; corner++)
-            kept.push(polygon[0], polygon[corner - 1], polygon[corner]);
+            for (const { at, normal } of [polygon[0], polygon[corner - 1], polygon[corner]]) {
+                kept.positions.push(...at);
+                kept.normals.push(...normal);
+            }
     }
-    return meshOf(kept);
+    return { positions: new Float32Array(kept.positions), normals: new Float32Array(kept.normals) };
+};
+
+/** How many triangles {@link cutTo} would leave of `mesh`. */
+export const trianglesWithin = (mesh: SculptedMesh, cuts: readonly Cut[]): number => {
+    let count = 0;
+    for (let start = 0; start < mesh.positions.length; start += 9) {
+        const side = sideOf(mesh.positions, start, cuts);
+        if (side === 'within') count++;
+        else if (side === 'cut') count += Math.max(0, polygonAt(mesh, start, cuts).length - 2);
+    }
+    return count;
 };
 
 /** All of `meshes` as one. */

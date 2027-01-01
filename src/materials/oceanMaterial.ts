@@ -36,6 +36,7 @@ import { throughHaze } from '../rendering/weather/weatherAir';
 import { atmosphereLayer, lampsInSea, sampleLightField } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { isEyeUnderSea, seaWithoutEnd, throughSea } from './nodes/sea';
+import { chartAt } from './nodes/seaChart';
 import type { SharedUniforms } from './sharedUniforms';
 
 /**
@@ -72,18 +73,6 @@ const nearHaze = { within: 40, mist: 0.05 } as const;
 export const nearVeil = (shared: SharedUniforms, distance: Node<'float'>, thick: Node<'float'>): Node<'float'> => {
     const density = thick.add(shared.u_groundMist.mul(nearHaze.mist));
     return throughHaze(shared, min(distance, nearHaze.within).mul(density)).oneMinus();
-};
-
-/** What the chart says of the sea at a world point, as the tide has it. */
-export const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
-    const { u_seaWindow, u_seaChart, u_seaTide } = shared;
-    const texel = u_seaChart.sample(at.sub(u_seaWindow.xy).mul(u_seaWindow.z)).level(float(0)).toVar();
-    return {
-        depth: texel.x.sub(u_seaTide.x),
-        out: texel.y.sub(u_seaTide.y),
-        atRest: texel.y,
-        outward: texel.zw,
-    };
 };
 
 /** The sky one way from the sea, plainly: its haze low down, its zenith overhead, its cloud over both, and its sun. */
