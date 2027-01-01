@@ -15,7 +15,7 @@ const firstOfEach = (): MaterialKey[] => {
 
 /** Bakes every recipe at its own size and tells the mean colour of each, as an sRGB hex, by its first material. */
 export const bakeMeans = async (onProgress: (done: number, of: number) => void): Promise<Record<string, string>> => {
-    const baker = new TextureBaker(1, 6);
+    const baker = new TextureBaker(1, { textures: 6 });
     const keys = firstOfEach();
     let done = 0;
     const means = await Promise.all(

@@ -19,7 +19,7 @@ import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
-import { spareCores, WorkerPool } from '../shared/WorkerPool';
+import { spareCores, type Tenure, WorkerPool } from '../shared/WorkerPool';
 import type { BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
@@ -92,8 +92,8 @@ export class ChunkStreamer {
         private readonly library: MaterialLibrary,
         /** Geometry detail for curved surfaces, from the quality preset. */
         private readonly detail: number,
-        /** The most workers that draw chunks at once, where there are cores to spare. */
-        mostWorkers: number,
+        /** The most workers that draw chunks at once, where there are cores to spare, and how long each stays. */
+        { chunks, tenure }: { chunks: number; tenure?: Tenure },
         /** An oddity to let into every room, to look at it; otherwise they come by chance. */
         private readonly oddity?: OddityId,
         /**
@@ -106,7 +106,8 @@ export class ChunkStreamer {
     ) {
         this.drawers = new WorkerPool(
             () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
-            spareCores(mostWorkers),
+            spareCores(chunks),
+            tenure,
         );
     }
 
