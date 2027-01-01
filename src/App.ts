@@ -155,7 +155,7 @@ import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
 import { WaterSurface, waterSurfaceConfig } from './rendering/WaterSurface';
 import type { Strike } from './rendering/weather/Lightning';
-import type { SteamingPool } from './rendering/weather/PoolMist';
+import type { SteamSource } from './rendering/weather/PoolMist';
 import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
 import { WindTurner, windTurning } from './rendering/weather/WindTurner';
@@ -2800,7 +2800,7 @@ export class App {
             sky,
             wind: this.wind,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
-            pools: () => this.steamingPools(focus),
+            steaming: () => this.steamSources(focus),
             renderer: this.renderer,
             covers: () => Array.from(this.streamer.chunks, (chunk) => chunk.group),
             coversVersion: this.streamer.version,
@@ -2961,9 +2961,9 @@ export class App {
         this.shared.u_followingDark.value.w = dark;
     }
 
-    /** The pools near `focus` whose places steam, and how thickly, nearest first. */
-    private steamingPools(focus: Vec2): SteamingPool[] {
-        const gap = ({ rect }: SteamingPool) =>
+    /** The pools near `focus` whose places steam, and the hot stones, nearest first. */
+    private steamSources(focus: Vec2): SteamSource[] {
+        const gap = ({ rect }: SteamSource) =>
             Math.hypot(
                 Math.max(rect.x0 - focus[0], 0, focus[0] - rect.x1),
                 Math.max(rect.z0 - focus[1], 0, focus[1] - rect.z1),
@@ -2972,10 +2972,15 @@ export class App {
             .around(focus)
             .flatMap((chunk) => {
                 const mist = zones[this.layout.chunk(chunk.coordinates).zone].atmosphere.weather?.mist ?? 0;
-                if (mist <= 0) return [];
-                return chunk.spots.flatMap((spot) =>
-                    spot.kind === 'pool' ? [{ rect: spot.rect, water: spot.water, mist }] : [],
+                const pools = chunk.spots.flatMap((spot): SteamSource[] =>
+                    spot.kind === 'pool' && mist > 0
+                        ? [{ kind: 'pool', rect: spot.rect, top: spot.water, steam: mist }]
+                        : [],
                 );
+                return [
+                    ...pools,
+                    ...(chunk.steaming ?? []).map((stones): SteamSource => ({ kind: 'stones', ...stones })),
+                ];
             })
             .sort((a, b) => gap(a) - gap(b));
     }

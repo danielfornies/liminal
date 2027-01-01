@@ -3,6 +3,7 @@ import { addNatural } from '../../design/overgrowth';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { cornersByRow, groundDistance, polarOffset } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
+import { rectAround } from '../../shared/rect';
 import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { flickeringLight } from '../../types/lights';
@@ -1465,6 +1466,7 @@ export const addMarbleSlab = (context: ChunkContext, placement: PropPlacement, r
             for (const [x, z] of outline) mesh.sphere('coping', [x * 1.02, 0.54, z * 1.02], 0.03, 6);
         });
         context.addPolygonCollider(outline);
+        context.addSteam(rectAround([0, 0], radius * 0.7), 0.54, 0.25);
         context.addSurface({ x0: -radius * 0.8, z0: -radius * 0.8, x1: radius * 0.8, z1: radius * 0.8 }, 0.54, 'seat');
         context.addSeat([radius * 0.5, 0.54, 0], { backless: true, span: 0.4 });
         context.addSeat([-radius * 0.5, 0.54, 0], { backless: true, span: 0.4 });

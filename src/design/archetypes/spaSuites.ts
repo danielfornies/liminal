@@ -125,9 +125,10 @@ const whirlpoolRoom = (context: ChunkContext, room: PlanRoom): boolean => {
     return true;
 };
 
-/** Benches round the walls of a steam room, facing in. */
+/** Benches round the walls of a steam room, facing in, and the steam coming up through its floor. */
 const steamRoom = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
+    context.addSteam(expandRect(room.rect, -0.6), 0, 0.12);
     const back = backWallOf(room);
     const walls = [back, ...roomSides(room).long.filter((side) => side !== back)];
     for (const side of walls) {

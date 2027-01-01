@@ -85,7 +85,7 @@ import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { namedLoop } from './nodes/namedLoop';
 import { nodeOf } from './nodes/nodeOf';
-import { roomSheenAt } from './nodes/roomSheen';
+import { hasRoomSheens, roomSheenAt } from './nodes/roomSheen';
 import { daylightLeft, dryOver, seaSoaked, surgeUnder } from './nodes/sea';
 import { lightOffSea, seaOnSurface } from './nodes/seaRooms';
 import { snowOn } from './nodes/snowCover';
@@ -319,8 +319,10 @@ class SurfaceLightingModel extends PhysicalLightingModel {
                 .transformDirection(cameraWorldMatrix)
                 .toVar();
             const roughness = finish.roughness;
-            const sheen = roomSheenAt(shared, positionWorld, finish.surfaceNormal, ray, roughness).toVar();
-            radiance.assign(mix(radiance, sheen.rgb.mul(light), sheen.a));
+            if (hasRoomSheens(shared)) {
+                const sheen = roomSheenAt(shared, positionWorld, finish.surfaceNormal, ray, roughness).toVar();
+                radiance.assign(mix(radiance, sheen.rgb.mul(light), sheen.a));
+            }
             // Where a bump turns the look back into the surface, the surface itself is in the way of what it would mirror.
             const clear = clamp(dot(ray, finish.surfaceNormal).add(1), 0, 1).toVar();
             radiance.mulAssign(clear.mul(clear));
@@ -703,7 +705,9 @@ class Surface {
     output(outputNode: Node<'vec4'>, isSolid: boolean): Node<'vec4'> {
         const { shared } = this;
         const finish = this.finished();
-        let color: Node<'vec3'> = outputNode.rgb;
+        // Kept here: three.js would write all of the lighting out again in every branch below that first reads it.
+        const lit = outputNode.toVar();
+        let color: Node<'vec3'> = lit.rgb;
         if (this.caustics) color = withCaustics(shared, this.caustics, color);
         const thrown = lightOffSea(shared, positionWorld, finish.surfaceNormal).toVar();
         // Where the water clings to a wall it turns up to the light, and shows a hair of it.
@@ -715,7 +719,7 @@ class Surface {
         if (this.mirror) color = withMirror(shared, this.mirror, finish.surfaceNormal, color);
         this.finish = null;
         this.solidMix = null;
-        const alpha = isSolid ? mirroredAlpha(shared, outputNode.a) : outputNode.a;
+        const alpha = isSolid ? mirroredAlpha(shared, lit.a) : lit.a;
         return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: this.bySea }), alpha);
     }
 

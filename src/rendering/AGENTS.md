@@ -100,6 +100,9 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - loading compiles all that is built by then that way, then draws one frame behind the title, which compiles the
   shadows, the mirror and the passes after the scene, and keeps the title up until the GPU is through with them
   (`caughtUp`), or a busy machine freezes for seconds as the player sets off;
+- three.js throws a shader away with the last mesh drawn with it, and the next one compiles mid-frame. What is made over and
+  over by itself fills its mesh again instead of making another, as the squares of `world/StandInRing.ts` do;
+- the passes of the pools' water run once behind the title (`WaterSurface.warm`), not at the first pool;
 - a chunk is shown before its shaders are ready only once the player is about to step into it (`urgentMeters` in
   `world/ChunkStreamer.ts`). Until then its stand-in shows, however late it is, so a stand-in must bear being seen from near;
 - what comes and goes with the weather is hidden then, so it is compiled apart (`WeatherRig.meshes`), and the cover map is

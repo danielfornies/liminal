@@ -11,7 +11,7 @@ import { AirParticles } from './AirParticles';
 import { CoverMap } from './CoverMap';
 import { CrowFlight } from './CrowFlight';
 import { Lightning, type Strike } from './Lightning';
-import { PoolMist, type SteamingPool } from './PoolMist';
+import { PoolMist, type SteamSource } from './PoolMist';
 import { particleLooks } from './particleLooks';
 import { RainSplashes } from './RainSplashes';
 import { sunBreakAt } from './sunBreaks';
@@ -40,7 +40,7 @@ export type WeatherWorld = {
     wind: WindNow;
     densityNear: (kind: ParticleKind) => number;
     /** The pools near the player that steam. */
-    pools: () => SteamingPool[];
+    steaming: () => SteamSource[];
     renderer: WebGPURenderer;
     /** What keeps the rain off: the chunks' groups, and a number that changes whenever they do. */
     covers: () => Iterable<Object3D>;
@@ -186,7 +186,7 @@ export class WeatherRig {
         });
         if (seconds - this.lastPools > poolSeconds || seconds < this.lastPools) {
             this.lastPools = seconds;
-            this.mist.show(world.pools());
+            this.mist.show(world.steaming());
         }
         return { gust, windHere: world.windHere, wind: traits.wind, rain, ...(strike ? { strike } : {}) };
     }
