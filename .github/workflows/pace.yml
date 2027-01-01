@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
         with:
           version: 12.26.0
@@ -19,7 +21,9 @@ jobs:
           node-version: 26
       - run: |
           pnpm install --frozen-lockfile && pnpm exec vite build --minify false --outDir /tmp/new
-          (pnpm exec vite preview --outDir /tmp/new --port 5201 --strictPort --bypass-lock &)
+          cp scripts/_walk.ts pace.sh /tmp/
+          git checkout -q "$(cat base.txt)" && pnpm exec vite build --minify false --outDir /tmp/old && git checkout -q "$GITHUB_SHA"
+          (pnpm exec vite preview --outDir /tmp/new --port 5201 --strictPort --bypass-lock &) ; (pnpm exec vite preview --outDir /tmp/old --port 5202 --strictPort --bypass-lock &)
           sleep 8
           bash pace.sh
         env:

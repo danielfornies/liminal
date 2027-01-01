@@ -8,9 +8,9 @@ const size = { width: Number(process.env.WALK_WIDTH ?? 1600), height: Number(pro
 const piece = 20;
 mkdirSync('pace', { recursive: true });
 const install = `(() => {
-  const app = globalThis.app, log = globalThis.walkLog = []; let now = {}; const events = [];
+  const app = globalThis.app, log = globalThis.walkLog = []; let now = {}; const stack = []; const big = globalThis.bigJobs = []; const card = globalThis.cardBy = {}; let lastDone = 0;
   const time = (owner, method, name) => { const was = owner?.[method]; if (!was) return 'no ' + name;
-    owner[method] = function (...a) { const t = performance.now(); try { return was.apply(this, a); } finally { now[name] = (now[name] ?? 0) + performance.now() - t; } }; };
+    owner[method] = function (...a) { const t = performance.now(); stack.push(name === 'tryOut' ? 'tryOut ' + a[0].map((m) => [m.material].flat().map((x) => x.name || x.type).join('+')).join(',') : name); try { return was.apply(this, a); } finally { stack.pop(); now[name] = (now[name] ?? 0) + performance.now() - t; } }; };
   const missing = [
     [app.selfWalk?.pilot, 'update', 'pilot'], [app.streamer, 'update', 'rooms'], [app.streamer, 'load', 'load'], [app.streamer, 'drawNow', 'drawNow'], [app.streamer, 'show', 'show'], [app.streamer, 'unload', 'unload'],
     [app.standIns, 'update', 'standIns'], [app.farWays, 'update', 'farWays'], [app.skyline, 'update', 'skyline'], [app.lightField, 'update', 'light'], [app.atmosphere, 'update', 'air'],
@@ -18,6 +18,9 @@ const install = `(() => {
     [app.shaders, 'compile', 'compile'], [app.shaders, 'drawOnly', 'tryOut'], [app, 'simulate', 'simulate'], [app, 'enterChunk', 'enterChunk'], [app, 'draw', 'draw'], [app.minimap, 'draw', 'minimap'], [app.hud, 'update', 'hud'],
     [app.library, 'prepare', 'prepare'], [app.physics, 'update', 'physics'], [app.audio, 'update', 'audio'],
   ].map((each) => time(...each)).filter(Boolean);
+  const q = app.renderer.backend.device?.queue; if (q) { const was = q.submit; let labelled = new Map();
+    q.submit = function (cb) { const label = stack.filter((n) => n !== 'simulate' && n !== 'draw').slice(-2).join('>') || 'outside'; was.call(this, cb); const s = performance.now();
+      q.onSubmittedWorkDone().then(() => { const d = performance.now(); const busy = d - Math.max(s, lastDone); lastDone = d; const k = label.split(' ')[0]; card[k] = (card[k] ?? 0) + busy; if (busy > 70) big.push([Math.round(busy), label.slice(0, 120), Math.round(d)]); }); }; }
   const frame = app.frame; let last; let outside = {};
   app.frame = (ms) => { const began = performance.now(); const between = now; now = {}; frame(ms); const spent = performance.now() - began;
     const entry = { at: ms, began, gap: last === undefined ? 0 : ms - last, spent, waiting: app.waitingWork, parts: now, between, x: app.player.position.x, z: app.player.position.z, zone: app.zone, calls: app.renderer.info.render.drawCalls, triangles: app.renderer.info.render.triangles, steps: app.stepsInFrame, sharp: app.pace.sharpness };
@@ -77,6 +80,8 @@ try {
         }
         all.push(...frames.slice(2));
       }
+      console.log(`CARD ${name} ${tag}`, await evaluate(tab, 'JSON.stringify(Object.entries(cardBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + "=" + Math.round(v)))'));
+      console.log(`BIG ${name} ${tag}`, await evaluate(tab, 'JSON.stringify(bigJobs.sort((a, b) => b[0] - a[0]).slice(0, 60))'));
       writeFileSync(`pace/${name}-${tag}.webp`, Buffer.from(await screenshot(tab), 'base64'));
       const gaps = all.map(({ gap }) => gap).sort((a, b) => a - b); const q = (share: number) => gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * share))].toFixed(1);
       let metres = 0; for (let f = 1; f < all.length; f++) metres += Math.min(1, Math.hypot(all[f].x - all[f - 1].x, all[f].z - all[f - 1].z));
@@ -92,4 +97,4 @@ try {
 } finally { browser.kill(); }
 console.log(rows.join('\n'));
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join('\n'));
-process.exit(0);
+process.stdout.write('\n', () => process.exit(0));
