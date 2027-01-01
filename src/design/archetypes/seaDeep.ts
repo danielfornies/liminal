@@ -19,6 +19,7 @@ import { hash, hashUnit, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import { standsBack } from '../washedUp';
 import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
 import { anywhere, askew } from './recipes';
@@ -84,9 +85,20 @@ const layDeepBed = (context: ChunkContext): void => {
     growGlow(context);
 };
 
-/** Where something `radius` metres across may stand near the middle of a room. */
+/**
+ * Where something `radius` metres across may stand near the middle of a room. In one the great wave leaves someone in (`variant` 1,
+ * `design/washedUp.ts`) it stands in the very middle, the bed level and bare from there to where they come round.
+ */
 const nearMiddle = (context: ChunkContext, radius: number): Vec2 => {
-    const { random, size } = context;
+    const { random, size, info } = context;
+    if (info.record.variant === 1) {
+        const [middle, down] = [size / 2, headingDown(context)];
+        const up = -(standsBack[info.record.archetype] ?? 0) / 2;
+        const level = rectAround([middle - Math.sin(down) * up, middle - Math.cos(down) * up], up + radius);
+        context.flatten(level);
+        context.placement.reserve(level);
+        return [middle, middle];
+    }
     const stray = Math.max(0, size / 2 - radius - 0.6);
     const at: Vec2 = [size / 2 + random.range(-1, 1) * stray, size / 2 + random.range(-1, 1) * stray];
     context.placement.claim(rectAround(at, radius));

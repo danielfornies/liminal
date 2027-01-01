@@ -32,6 +32,8 @@ export type UnderTheWave = {
     isExposed: boolean;
     /** Whether they look out to sea. */
     isFaced: boolean;
+    /** Whether they sit, or lie, as it comes. */
+    isSeated: boolean;
     /** How far inland of the waterline they stand, in metres; below 0 out in the sea. */
     inland: number;
 };
@@ -124,7 +126,7 @@ export const waveRun = (come: number): number => {
 /** The wave as it goes on over a shore. Once it has set out it neither waits nor draws back. */
 export const advanceWaveFall = (
     before: WaveFall,
-    { deltaSeconds, isDue, isExposed, isFaced }: Omit<UnderTheWave, 'inland'>,
+    { deltaSeconds, isDue, isExposed, isFaced }: Omit<UnderTheWave, 'inland' | 'isSeated'>,
 ): WaveFall => {
     const { grace, patience, comes, passes, breaks, under } = waveFallConfig;
     const { state, come, seconds } = before;

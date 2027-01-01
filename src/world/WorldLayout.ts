@@ -182,7 +182,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
-import { climbOf, ownRooms, type WashedUp, washedUpConfig } from '../design/washedUp';
+import { climbOf, roomOff, roomsLeftIn, standsBack, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { waveFallConfig } from '../design/waveFall';
 import { windingOdds } from '../design/winding';
@@ -2259,14 +2259,27 @@ export class WorldLayout {
         };
     }
 
-    /** What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere, and the lamps that lead to one. */
-    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto' | 'lampsOut'> {
+    /**
+     * What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere, the lamps that lead to one, and
+     * whether the great wave has come in over it.
+     */
+    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto' | 'lampsOut' | 'isStruck'> {
         const lock = this.save.locks?.[chunkKey(coordinates)];
         const lamps = this.lampsIn(coordinates);
         return {
             ...(lock ? { letsInto: this.zoneOf(neighborOf(lock.room, lock.opens)) } : {}),
             ...(lamps ? { lampsOut: lamps } : {}),
+            ...(this.isStruck(coordinates) ? { isStruck: true as const } : {}),
         };
+    }
+
+    /** Whether a chunk is of the beach of the last bay, once the great wave has come down on it. */
+    isStruck(coordinates: ChunkCoordinates): boolean {
+        if (!this.save.struck || !this.isSea(coordinates) || this.landsEndBy(coordinates) !== 'beach') return false;
+
+        const last = this.journey?.bays?.bays.length;
+        const isLast = last === undefined || this.coast?.bayOf(coordinates) === last - 1;
+        return isLast && this.offshoreIn(coordinates) < washedUpConfig.strewn;
     }
 
     /** The slides out of the sky across a room over the clouds, and how deep a crater it lies in, where the ways come to the ground. */
@@ -2929,21 +2942,52 @@ export class WorldLayout {
             if (position) this.lightTheWay(position, outward);
             return position && { position, outward };
         }
-        const room =
-            place === 'descent'
-                ? 'seaProcession'
-                : ownRooms[this.shoreBy(chunkAt(...beach.position, worldConfig.chunkSize))];
+        if (place === 'slope') {
+            const position = this.bedStraightOut(beach, washedUpConfig.halfway);
+            if (position) this.layOnBed(chunkAt(...position, worldConfig.chunkSize));
+            return position && { position, outward };
+        }
+        const own = this.roomOff(chunkAt(...beach.position, worldConfig.chunkSize));
+        const wanted = place === 'shore' ? own : roomsLeftIn[place];
+        // A sea with no deep to it has no room for what lies there.
+        const room = archetypes[wanted].offshore?.[this.seaProfile] ? wanted : own;
         const chunk = this.bedToLay(beach, room);
         if (!chunk) return undefined;
 
-        const key = chunkKey(chunk);
+        this.layOnBed(chunk, { archetype: room, variant: room === own || place === 'bed' ? 0 : 1 });
+        this.lightTheWay(middleOf(chunk), outward);
+        const [x, z] = middleOf(chunk);
+        const further = standsBack[room] ?? 0;
+        return { position: [x + outward[0] * further, z + outward[1] * further], outward, room };
+    }
+
+    /** Settles a chunk of the bed for someone to come round in, as `laid`, with what held their eye longest in the dream lying there. */
+    private layOnBed(chunk: ChunkCoordinates, laid?: Pick<ChunkRecord, 'archetype' | 'variant'>): void {
+        if (!laid && this.isBuilt(chunk)) return;
+
         this.settleSea(chunk);
         this.settleBayMood(chunk);
-        const variant = place === 'descent' ? 1 : 0;
-        this.save.chunks[key] = { ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)), archetype: room, variant };
+        const [longest] = this.save.dreamer?.stared ?? [];
+        const returns = longest?.seconds >= washedUpConfig.remembered ? longest.motif : undefined;
+        const key = chunkKey(chunk);
+        const isLaid = this.isBuilt(chunk);
+        this.save.chunks[key] = {
+            ...(this.save.chunks[key] ?? this.proceduralChunk(chunk)),
+            ...laid,
+            ...(returns && !isLaid ? { returns } : {}),
+        };
         this.dirty = true;
-        this.lightTheWay(middleOf(chunk), outward);
-        return { position: middleOf(chunk), outward, room };
+    }
+
+    /** What stands off the beach in a chunk for someone to come round in (`roomOff` in `design/washedUp.ts`). */
+    private roomOff(shore: ChunkCoordinates): ArchetypeId {
+        const { journey, save } = this;
+        const inland = this.coast?.inlandOf(shore);
+        const knowsTheStreets =
+            !!journey?.homeStreets ||
+            save.steps?.[0].zone === hillEstateConfig.zone ||
+            (!!inland && this.zoneOf(inland) === hillEstateConfig.zone);
+        return roomOff(this.shoreBy(shore), knowsTheStreets);
     }
 
     /**

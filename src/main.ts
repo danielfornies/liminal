@@ -164,7 +164,9 @@ export const openGame = (installOffer?: Event): void => {
             falls: fallsParameter,
             drained: drainedParameter,
             abyss: parameters.has('abyss'),
-            washed: [...washedUpPlaces, ...shoreStyles].find((place) => place === parameters.get('washed')),
+            washed: [...washedUpPlaces, ...shoreStyles, 'beach' as const].find(
+                (place) => place === parameters.get('washed'),
+            ),
             wonder: waveWonders.find((wonder) => wonder === parameters.get('wonder')),
             hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),
             playthrough: playthroughParameter,

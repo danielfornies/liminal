@@ -159,6 +159,8 @@ export type ChunkInfo = {
     letsInto?: ZoneId;
     /** The row of lamps from a cove to the lock out of it (`design/lampsOut.ts`), where it goes through or beside the chunk. */
     lampsOut?: LampRow;
+    /** Whether it is of the beach the great wave has come in over, and holds what that left (`construction/props/shoreWreck.ts`). */
+    isStruck?: true;
     /** True where the sea can wet or cover what stands here, or be looked out of at it: its own chunks and all those round them. */
     bySea?: true;
     worldSeed: number;

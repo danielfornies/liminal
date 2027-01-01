@@ -1,4 +1,5 @@
 import type { Vec2 } from '../types/geometry';
+import { agedMaterials } from './catalog/agedMaterials';
 import { amberMaterials } from './catalog/amberMaterials';
 import { artMaterials } from './catalog/artMaterials';
 import { backlitMaterials } from './catalog/backlitMaterials';
@@ -71,6 +72,7 @@ export const materialCatalog = {
     ...mainframeMaterials,
     ...metroMaterials,
     ...conventMaterials,
+    ...agedMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;

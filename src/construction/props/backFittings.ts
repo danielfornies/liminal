@@ -1,8 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
+import { fireLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addNeonTube } from '../elements/fittings';
+import { addGlow } from '../elements/lighting';
 import { neonColors } from './cityProps';
 
 /**
@@ -13,28 +15,50 @@ import { neonColors } from './cityProps';
 /** A place on the face of a house: the middle of it, how wide it is, its foot, and how far the wall there stands out. */
 type Place = { middle: number; wide: number; bottom: number; out: number };
 
+/** The panes of a window, dark, or with a candle burning somewhere behind them, which throws as much light into the lane as it shows. */
+export const addPane = (
+    context: ChunkContext,
+    { middle, wide, bottom, high, out }: Place & { high: number },
+    burns: boolean,
+): void => {
+    const [from, to]: [Vec3, Vec3] = [
+        [middle - wide / 2, bottom, out],
+        [middle + wide / 2, bottom + high, out + 0.015],
+    ];
+    if (!burns) {
+        context.mesh.box('darkWindow', from, to, ['n']);
+        return;
+    }
+    addGlow(
+        context,
+        'candleWindow',
+        { behavior: fireLight, lightPosition: [middle, bottom + high / 2, out + 0.25], candela: 0.7 },
+        (slot) => context.mesh.box(slot, from, to, ['n']),
+    );
+};
+
 /** A small sash window under a concrete lintel, and under some the box of a machine that cools whoever is behind it. */
 export const addBackWindow = (
     context: ChunkContext,
     { middle, wide, bottom, high, out }: Place & { high: number },
-    warmth: number,
+    { warmth, burnsBehind }: { warmth: number; burnsBehind: (at: Vec3) => boolean },
 ): void => {
     const { mesh, random } = context;
     const [left, right, top] = [middle - wide / 2, middle + wide / 2, bottom + high];
     const isLit = random.chance(0.05 + warmth * 0.4);
-    mesh.box(isLit ? 'litWindow' : 'darkWindow', [left, bottom, out], [right, top, out + 0.015], ['n']);
-    mesh.box('grimeConcrete', [left - 0.1, top, out], [right + 0.1, top + 0.13, out + 0.05], ['n']);
-    mesh.box('grimeConcrete', [left - 0.08, bottom - 0.08, out], [right + 0.08, bottom, out + 0.1], ['n']);
+    addPane(context, { middle, wide, bottom, high, out }, isLit && burnsBehind(mesh.toChunk([middle, bottom, out])));
+    mesh.box('flakedConcrete', [left - 0.1, top, out], [right + 0.1, top + 0.13, out + 0.05], ['n']);
+    mesh.box('flakedConcrete', [left - 0.08, bottom - 0.08, out], [right + 0.08, bottom, out + 0.1], ['n']);
     context.withDetail('backSashes', () => {
         for (const x of [left, right - 0.035])
-            mesh.box('metalPaint', [x, bottom, out + 0.015], [x + 0.035, top, out + 0.04], ['n']);
+            mesh.box('oldEnamelGrey', [x, bottom, out + 0.015], [x + 0.035, top, out + 0.04], ['n']);
         const middleRail = bottom + high * 0.5;
-        mesh.box('metalPaint', [left, middleRail, out + 0.015], [right, middleRail + 0.035, out + 0.045], ['n']);
+        mesh.box('oldEnamelGrey', [left, middleRail, out + 0.015], [right, middleRail + 0.035, out + 0.045], ['n']);
     });
     if (!random.chance(0.32)) return;
 
     const [foot, deep] = [bottom - 0.6, 0.3];
-    mesh.box('metalPaint', [middle - 0.32, foot, out + 0.05], [middle + 0.32, foot + 0.46, out + deep]);
+    mesh.box('oldEnamelGrey', [middle - 0.32, foot, out + 0.05], [middle + 0.32, foot + 0.46, out + deep]);
     context.withDetail('backCoolers', () => {
         mesh.box(
             'darkPaint',
@@ -56,9 +80,9 @@ export const addBackDoor = (context: ChunkContext, { middle, wide, bottom, out }
         [right, bottom, right + 0.1, top + 0.12],
         [left, top, right, top + 0.12],
     ])
-        mesh.box('grimeConcrete', [x0, y0, out], [x1, y1, out + 0.08], ['n']);
+        mesh.box('flakedConcrete', [x0, y0, out], [x1, y1, out + 0.08], ['n']);
     mesh.box(paint, [left, bottom, out], [right, top, out + 0.03], ['n']);
-    mesh.box('metalPaint', [left + 0.05, bottom + 0.04, out + 0.03], [right - 0.05, bottom + 0.3, out + 0.036], ['n']);
+    mesh.box('metalRust', [left + 0.05, bottom + 0.04, out + 0.03], [right - 0.05, bottom + 0.3, out + 0.036], ['n']);
     mesh.box('metalDark', [right - 0.16, bottom + 0.92, out + 0.03], [right - 0.1, bottom + 1.12, out + 0.075], ['n']);
 };
 

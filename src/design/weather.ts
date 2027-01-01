@@ -473,7 +473,7 @@ export const weatherConfig = {
             thunderhead: 0.6,
         },
         street: { rain: 4, drizzle: 3, overcast: 1.5, fog: 1, distantStorm: 1, storm: 1, thunderhead: 0.4 },
-        // Clear at the hour the lamps are lit, or fog that has come up the lanes from below.
+        // A clear night, or fog that has come up the lanes from below.
         oldTown: { clear: 4, fog: 2.4, overcast: 1.6, drizzle: 1.4, rain: 0.8, distantStorm: 0.8 },
         alley: { rain: 4, drizzle: 3, fog: 1.2, overcast: 0.8, storm: 1 },
         // It always rains on the megablocks; only how hard changes.

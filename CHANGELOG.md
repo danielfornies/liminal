@@ -2,6 +2,46 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, what the floor remembers
+
+This applies to every dream, including the one you are in. The first time you wake up after this may take a little longer.
+
+- The floors have been polished. What stands on them is now also standing under them. It is quite sharp at the feet, and less sure of itself further up.
+- Things have started to rub off on one another. If you put a red chair by a white wall, the wall will know about it.
+- There is something in all the gaps now, between the tiles and the boards. It is only the dark. It was there before. You can see it better.
+- Walls, cloth and wood have noticed which side the lamp is on.
+
+## 1 January 2027, what it had with it
+
+This applies to every dream that has not met its wave yet. If it has already been for you, your beach is as you left it.
+
+- The beach is not tidy afterwards. The wave had been through a number of houses on its way to you, and it put them down when it had finished.
+- Somebody has been along since and stood some of the doors up in a row. They are shut. In other places it is chairs, and they face the sea. We asked. Nobody was asked to do that.
+- If you set off this evening down a certain street, with the blinds down and nobody in it, you may find you know the bottom of the sea. The lamp is on. The bins have been put out. One of the blinds has stuck.
+- If you walk down to the water to meet the wave, it is not used to that. It puts you down very gently, next to a light.
+- If you sit down and let it come, it carries you half of the way back. It says you looked tired.
+- If you have slept in every bed you were offered, you will wake up in yours. That is somebody knocking. We would not worry about where.
+- If you have been going down the ways that go nowhere, there is a door for you. It also goes somewhere else.
+- Whatever you looked at for longest is down there with you. It was looking for you as well.
+
+## 31 December 2026, lamp oil
+
+This applies to the old town and the back alleys, in all your dreams.
+
+- It is night in the old town. It had been about to be for some time.
+- The only light in the lanes is from oil lamps, and each of them lights its own door and a few of the steps. The rest of the steps are there too.
+- Most of the lamps have run dry. Nobody has been round to fill them. The ones that are burning have been filled by somebody.
+- If a window is lit, there is a candle behind it, and it shines on you as well.
+
+## 31 December 2026, its age
+
+This applies to the old town and the back alleys, in all your dreams.
+
+- Everything in the old town is now as old as it says it is. The steps have been cut out of the hill, by somebody with a chisel and a great deal of time.
+- The paint is coming off the doors. There is other paint under it.
+- The bricks of the back alleys have gone round at the corners. Some of the mortar has left.
+- There are cobbles. They have been polished by feet, though we have never seen whose.
+
 ## 31 December 2026, letting go
 
 This applies to every dream, including the one you are in. It matters most on a phone or a tablet.
