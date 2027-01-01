@@ -165,11 +165,15 @@ const layForm = (seed: number, { bays, climbs }: LandForm, key: string, reliefAt
 /** The land as it lies of itself, which one sea and the streets of home then shape: its hills, its small swells, and a `storey`. */
 export type Lie = { relief: (point: Vec2) => number; ripples: (point: Vec2) => number; storey: number };
 
+/** How much of its small swells the land keeps where it is laid level. */
+const swellsLeft = 0.5;
+
 /** Lays the land level round the streets of home: on the way out with the floor of home, and on the way back with the storey nearest it. */
 const layStreets = (laid: LaidForm, streets: readonly Vec2[], { relief, ripples, storey }: Lie): void => {
     const levels = streets.map((middle, index) => {
         const height = formedLand(laid, middle, relief(middle), ripples(middle));
-        return { middle, level: index ? Math.round(height / storey) * storey : 0 };
+        // At the front door the land meets the floor of home, whichever way its small swells go there.
+        return { middle, level: index ? Math.round(height / storey) * storey : -ripples(homeMiddle) * swellsLeft };
     });
     laid.streets.push(...levels);
 };
@@ -213,7 +217,7 @@ export const formedLand = (laid: LaidForm, point: Vec2, relief: number, ripples:
         (land, { middle, level }) =>
             lerp(
                 land,
-                level + ripples,
+                level + ripples * swellsLeft,
                 smoothstep(...shore, off) * (1 - smoothstep(levelWithin, released, distanceBetween(middle, point))),
             ),
         height,

@@ -2273,15 +2273,10 @@ export class WorldLayout {
             zone: zoneUnderSky(finishedZone(zones[record.zone], record.finish), record.archetype),
             edges: this.edgesOf(coordinates),
             ...(isStreetRoom(record.archetype) ? { streetAxis: streetAxisAt(this.seed, coordinates) } : {}),
-            ...(isStreetRoom(record.archetype) && streetArmsAt(this.seed, coordinates)?.length
-                ? { streetArms: streetArmsAt(this.seed, coordinates) }
-                : {}),
             ...(shutsGardens(this.journeyEdition) && !this.plan && !this.overrides.archetype
                 ? { shutsGardens: true as const }
                 : {}),
-            ...(joinsStreets(this.journeyEdition) && !this.plan && !this.overrides.archetype
-                ? { joinsStreets: true as const }
-                : {}),
+            ...this.streetsInfo(coordinates, record),
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             ...(zones[record.zone].enclosure === 'outdoor' ? { soils: this.soilsAround(coordinates) } : {}),
@@ -2355,6 +2350,17 @@ export class WorldLayout {
         );
         this.underSky.set(key, isUnder);
         return isUnder;
+    }
+
+    /** What a builder is told of the streets of its world's estates, where those all join up: that they do, and by which sides the ones here go on. */
+    private streetsInfo(
+        coordinates: ChunkCoordinates,
+        { archetype }: ChunkRecord,
+    ): Pick<ChunkInfo, 'joinsStreets' | 'streetArms'> {
+        if (!joinsStreets(this.journeyEdition) || this.plan || this.overrides.archetype) return {};
+
+        const streetArms = isStreetRoom(archetype) ? streetArmsAt(this.seed, coordinates) : undefined;
+        return { joinsStreets: true, ...(streetArms?.length ? { streetArms } : {}) };
     }
 
     /** What the builder of a room of a hallway needs besides: which hallway it is, and where it crosses its edges. */

@@ -727,7 +727,8 @@ export const wallShutSide = (context: ChunkContext, side: Side, [start, end]: Ve
     }
     const kind = drawKind(context);
     const door = doorBeside(context, side);
-    const middle = door ? middleOfSpan(door) - gateWidth / 2 : random.range(start + 1, end - 1 - gateWidth);
+    // Between the lamps and the signs on the corners of the pavement before it.
+    const middle = door ? middleOfSpan(door) - gateWidth / 2 : random.range(road[0] + 0.9, road[1] - 0.9 - gateWidth);
     if (door && isDeep) layBeforeDoor(context, frame, side, door, isFar ? -1 : 1);
     wallAlong(
         context,
