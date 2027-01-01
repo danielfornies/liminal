@@ -32,7 +32,7 @@ const steamAir = {
     /** How much thicker it stands than the haze of a place already as thick. */
     thicker: 1.15,
     /** Banks drifting through the room, and drops falling from its roof. */
-    particles: { steam: 0.8, vapour: 0.6, drips: 0.5 },
+    particles: { steam: 0.35, vapour: 0.45, drips: 0.5 },
 } as const;
 
 /** The steam in a room of `archetype`; none where the air is dry. */

@@ -292,8 +292,8 @@ export type ChunkContents = {
     jolts: Jolt[];
     /** What crows wheel over, high up: something dead, or something that kills (`rendering/weather/CrowFlight.ts`). */
     crowSigns: Vec3[];
-    /** What is hot and wet enough to steam in the chunk: stones on a stove, a marble slab. */
-    steaming: HotStones[];
+    /** What is hot and wet enough to steam in the chunk, where anything is: stones on a stove, a marble slab. */
+    steaming?: HotStones[];
     /** Small shelters to walk into in open country, where the weather stays outside. */
     refuges: Refuge[];
     /** The stone beasts that may wake and leave their places. */

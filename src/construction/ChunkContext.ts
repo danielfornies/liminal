@@ -2030,11 +2030,15 @@ export class ChunkContext {
                 ),
             })),
             jolts: this.jolts.map((jolt) => ({ ...jolt, position: liftPoint(jolt.position, origin, elevation) })),
-            steaming: this.steaming.map((stones) => ({
-                ...stones,
-                rect: offsetRect(stones.rect, origin),
-                top: stones.top + elevation + this.liftOf(stones, rectCenter(stones.rect)),
-            })),
+            ...(this.steaming.length
+                ? {
+                      steaming: this.steaming.map((stones) => ({
+                          ...stones,
+                          rect: offsetRect(stones.rect, origin),
+                          top: stones.top + elevation + this.liftOf(stones, rectCenter(stones.rect)),
+                      })),
+                  }
+                : {}),
             crowSigns: this.crowSigns.map(([x, y, z]) => [x + ox, y + elevation, z + oz]),
             refuges: this.refuges.map(({ rect, heights, ...refuge }) => ({
                 ...refuge,

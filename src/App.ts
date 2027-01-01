@@ -2977,7 +2977,10 @@ export class App {
                         ? [{ kind: 'pool', rect: spot.rect, top: spot.water, steam: mist }]
                         : [],
                 );
-                return [...pools, ...chunk.steaming.map((stones): SteamSource => ({ kind: 'stones', ...stones }))];
+                return [
+                    ...pools,
+                    ...(chunk.steaming ?? []).map((stones): SteamSource => ({ kind: 'stones', ...stones })),
+                ];
             })
             .sort((a, b) => gap(a) - gap(b));
     }
