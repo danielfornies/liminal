@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the dancers and the face
+
+This applies to every dream, including the one you are in.
+
+- In the club, some of the dancers have run together. The rooms they stand in are ready sooner now. They used to be asked about all of themselves at once, and it took them some time to agree.
+- The painted face at the night fair is ready in half the time. It had been carved three times over, once for each colour. Once was enough.
+- They look as they did. They would like you to know that nobody has come apart.
+
+## 1 January 2027, one drone fewer
+
+This applies to every dream, including the one you are in.
+
+- One of the pieces of music has stopped, a long low drone. It used to come to the caves, the tunnels and the darker halls. Other pieces play there now.
+
 ## 1 January 2027, the hill
 
 The hill is for dreams of the Drift begun from now on. The light and the trees are for every dream, including the one you are in.
