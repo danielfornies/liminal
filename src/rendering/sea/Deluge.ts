@@ -126,7 +126,9 @@ export class Deluge {
                 1.3,
             )
                 .mul(mix(slow.froth, fast.froth, isFast).mul(0.7).add(0.62))
-                .mul(share.pow(4).mul(0.7).add(1));
+
+                // By the end there is so much of it that no light comes through.
+                .mul(share.pow(3).mul(0.8).oneMinus());
             const lit = air.mul(vec3(0.7, 0.88, 0.9)).mul(white.mul(1.05).add(0.06));
             return vec4(lit, covers.mul(0.93));
         })();

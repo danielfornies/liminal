@@ -56,19 +56,19 @@ export const buildWalkGraph = (context: ChunkContext, bodyHeight: number = world
     const { colliders, floorRegions, ground } = context.contents();
     const [ox, oz] = context.origin;
     const count = Math.round(context.size / cellMeters);
-    const world = (index: number): Vec2 => [
-        ((index % count) + 0.5) * cellMeters + ox + seamMeters,
-        (Math.floor(index / count) + 0.5) * cellMeters + oz + seamMeters,
-    ];
+    const points = Array.from(
+        { length: count * count },
+        (_, index): Vec2 => [
+            ((index % count) + 0.5) * cellMeters + ox + seamMeters,
+            (Math.floor(index / count) + 0.5) * cellMeters + oz + seamMeters,
+        ],
+    );
     const holes = context.floorHoles;
     const onGround = ([x, z]: Vec2) =>
         !holes.some((hole) => x - ox > hole.x0 && x - ox < hole.x1 && z - oz > hole.z0 && z - oz < hole.z1);
-    const coverings = Array.from({ length: count * count }, (_, index) =>
-        floorRegions.filter((region) => regionContains(region, world(index))),
-    );
-    const grounds = Array.from({ length: count * count }, (_, index) => ground(world(index)));
-    const surfaces: Surface[][] = Array.from({ length: count * count }, (_, index) => {
-        const point = world(index);
+    const coverings = points.map((point) => floorRegions.filter((region) => regionContains(region, point)));
+    const grounds = points.map((point) => ground(point));
+    const surfaces = points.map((point, index): Surface[] => {
         const regionSurfaces = coverings[index].map((region) => ({
             height: regionHeight(region, point),
             water: region.water,
@@ -88,7 +88,7 @@ export const buildWalkGraph = (context: ChunkContext, bodyHeight: number = world
         for (let i = cell(x0 - ox); i <= cell(x1 - ox); i++) {
             for (let j = cell(z0 - oz); j <= cell(z1 - oz); j++) {
                 const index = j * count + i;
-                if (!pushOut(world(index), playerRadius, collider)) continue;
+                if (!pushOut(points[index], playerRadius, collider)) continue;
                 // A ceiling counts only where it stops a body that tall, and the player can crouch.
                 for (const surface of surfaces[index])
                     if (blocksBodyAt(collider, surface.height, bodyHeight)) surface.free = false;
@@ -98,7 +98,7 @@ export const buildWalkGraph = (context: ChunkContext, bodyHeight: number = world
     for (const collider of colliders) block(collider);
     /** The surface the player lands on stepping into cell `index` with feet at `feet`, as physics decides. */
     const landing = (index: number, feet: number): Surface => {
-        const point = world(index);
+        const point = points[index];
         const region = chooseFloorRegion(coverings[index], point, feet, grounds[index]);
         if (!region) return surfaces[index][0];
         const height = regionHeight(region, point);

@@ -14,6 +14,25 @@ The hill is for dreams of the Drift begun from now on. The light and the trees a
 - You can see the hills from the top. Nobody has asked you to go there.
 - Some grass has come up along the kerb. That is what happens.
 
+## 1 January 2027, the rooms are ready sooner
+
+This applies to every dream, including the one you are in. It matters most on a phone.
+
+- The room behind the next door is ready about a fifth sooner. The builders had been writing every stone down on a slip of paper and throwing the paper away. They have been asked to remember.
+- The largest caves, the wolves' tunnel and the face at the night fair took longest of all. They take a good deal less now. The face is sorry to have kept you.
+- Nothing has been moved. We went through two thousand rooms with the old drawings, and every stone was where it had been.
+
+## 1 January 2027, the wave
+
+This applies to every dream it has not come in over yet, including the one you are in.
+
+- The wave used to arrive as a very large curtain. It has been to see somebody, and is now a wave. You will be able to see the top of it. There is sky up there, for a while.
+- It is wet. This was an oversight.
+- It takes its time. Things that large do. Please do not mistake this for hesitation.
+- Once it is over you it is quicker than it was. We felt that the last part had been dragging.
+- The white water in front of it was wool. It has been replaced with water.
+- If you got away, you may turn round and look. It is the same water. It just has less to say.
+
 ## 1 January 2027, thinking ahead
 
 This applies to every dream, including the one you are in. It is for phones, mostly.

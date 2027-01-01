@@ -440,32 +440,48 @@ const jointMeters = 0.42;
 /** How near two blocks must be to a point, in blocks, for their faces to run into one another there. */
 const jointWidth = 0.35;
 
+/** A throw from -0.5 to 0.5 out of six of a block's own `bits`. */
+const rollOf = (bits: number, shift: number): number => ((bits >>> shift) & 63) / 63 - 0.5;
+
 /**
  * How far the face of the block a point belongs to stands forward or back: each is a plane of its own, tilted its
  * own way, so the rock breaks in facets with joints between them.
  */
 export const splitAt = (x: number, y: number, z: number): number => {
-    const at: Vec3 = [x / block[0], y / block[1], z / block[2]];
-    const cell = at.map((value) => Math.floor(value - 0.5));
-    let [nearest, second] = [9, 9];
-    let [face, beside] = [0, 0];
+    const ax = x / block[0];
+    const ay = y / block[1];
+    const az = z / block[2];
+    const i0 = Math.floor(ax - 0.5);
+    const j0 = Math.floor(ay - 0.5);
+    const k0 = Math.floor(az - 0.5);
+    let nearest = 9;
+    let second = 9;
+    let face = 0;
+    let beside = 0;
     for (let corner = 0; corner < 8; corner++) {
-        const [i, j, k] = [cell[0] + (corner & 1), cell[1] + ((corner >> 1) & 1), cell[2] + (corner >> 2)];
+        const i = i0 + (corner & 1);
+        const j = j0 + ((corner >> 1) & 1);
+        const k = k0 + (corner >> 2);
         let bits = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1274126177);
         bits = Math.imul(bits ^ (bits >>> 13), 1274126177);
         bits ^= bits >>> 16;
-        const roll = (shift: number) => ((bits >>> shift) & 63) / 63 - 0.5;
-        const [dx, dy, dz] = [
-            at[0] - i - 0.5 - roll(0) * 0.8,
-            at[1] - j - 0.5 - roll(6) * 0.8,
-            at[2] - k - 0.5 - roll(12) * 0.8,
-        ];
+        const dx = ax - i - 0.5 - rollOf(bits, 0) * 0.8;
+        const dy = ay - j - 0.5 - rollOf(bits, 6) * 0.8;
+        const dz = az - k - 0.5 - rollOf(bits, 12) * 0.8;
         const away = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (away >= second) continue;
 
-        const own = roll(18) * 1.1 + (dx * roll(3) + dy * roll(9) + dz * roll(15)) * 1.6;
-        if (away < nearest) [second, beside, nearest, face] = [nearest, face, away, own];
-        else [second, beside] = [away, own];
+        const own =
+            rollOf(bits, 18) * 1.1 + (dx * rollOf(bits, 3) + dy * rollOf(bits, 9) + dz * rollOf(bits, 15)) * 1.6;
+        if (away < nearest) {
+            second = nearest;
+            beside = face;
+            nearest = away;
+            face = own;
+        } else {
+            second = away;
+            beside = own;
+        }
     }
     return lerp((face + beside) / 2, face, smoothstep(0, jointWidth, second - nearest)) * jointMeters;
 };
