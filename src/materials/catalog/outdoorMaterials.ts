@@ -67,7 +67,7 @@ const textures = {
     brookBed: laidAt([2, 2], (meters) =>
         photoGroundTexture({ seed: 8245, color: hex('#2c5f3c'), meters, ground: 'gravel', contrast: 0.7 }),
     ),
-    windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#46692a'), tip: hex('#74924a'), foot: 1 })),
+    windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#39541f'), tip: hex('#5a7533'), foot: 1 })),
     corn: recipe(() => cornLeafTexture({ seed: 8242, tones: cornTones })),
     cornStand: recipe(() => cornStandTexture({ seed: 8246, tones: cornTones })),
     giantReeds: recipe(() =>
@@ -313,6 +313,8 @@ export const outdoorMaterials = {
         kind: 'standard',
         textures: textures.windGrass,
         repeatMeters: [1, 1],
+        // Quite dull, or a low moon ahead turns every blade of a whole hillside white.
+        roughness: 1.33,
         cutout: true,
         litFromAbove: true,
         wave: 0.3,
