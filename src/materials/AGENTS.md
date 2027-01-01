@@ -320,6 +320,13 @@ steps three.js builds a material in:
   a stand-in.
 - **A layout `Fn` must not read a uniform**: three.js caches it as one WGSL function, so pass the time and
   the like in as parameters. Helpers that read shared uniforms are plain functions, inlined.
+- **Keep with `toVar` what more than one branch reads.** three.js writes a value out wherever a branch first reads it, so the
+  lit colour, read on either side of an `If` or a `select`, brings all of the lighting along each time. The shaders are most
+  of what a phone runs out of memory for.
+- **Look the walls up once for every kind of spot**: a kind in `nodes/spots.ts` writes where its light comes from on its
+  `SpotWay`, and gives the light as it falls in the open.
+- **Leave out what a preset never shows**, as `hasRoomSheens` does for the rooms' sheen on a phone, rather than compile it
+  and multiply it by nothing.
 - **Name every loop's index with `namedLoop`**: three.js calls every index `i`, so a loop inside another,
   or a helper with a loop called from one, would hide the outer index. WGSL keeps some words for itself,
   such as `patch`, and a loop of that name fails only in the browser's console.

@@ -54,12 +54,14 @@ type StandIn = {
     grain: StandInGrain;
 };
 
+type SectorMesh = Mesh<BufferGeometry, MeshBasicNodeMaterial>;
+
 /** The stand-ins in one square of the world, drawn as one mesh. */
 type Sector = {
     key: string;
     origin: Vec2;
     members: Set<StandIn>;
-    mesh?: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
+    mesh?: SectorMesh;
     /** Whether a stand-in came or went, so the mesh is merged again. */
     changed: boolean;
     /** Whether the change is near enough to be missed, and cannot wait for the rest of the square. */
@@ -113,6 +115,11 @@ type HeldStandIn = { info: ChunkInfo; grain: StandInGrain; batches?: BatchedGeom
 export class StandInRing {
     private readonly standIns = new Map<string, StandIn>();
     private readonly sectors = new Map<string, Sector>();
+    /**
+     * Meshes whose square emptied, for the next squares. three.js throws a shader away with the last mesh it drew, and would
+     * hold up a frame to make it again, so a mesh once made is filled again and never let go of.
+     */
+    private readonly spares: SectorMesh[] = [];
     /** Stand-ins planned or drawn that do not stand yet, by chunk key. */
     private readonly held = new Map<string, HeldStandIn>();
     /** What the ring last came to rest round, and how many seconds ago, while nothing in it comes or goes. */
@@ -343,19 +350,22 @@ export class StandInRing {
 
     private merge(sector: Sector): void {
         this.strokes++;
-        if (sector.mesh) {
-            this.scene.remove(sector.mesh);
-            sector.mesh.geometry.dispose();
-            // Its material is the ring's, so the mesh frees what the renderer keeps for it (see `disposeChunk`).
-            sector.mesh.dispatchEvent({ type: 'dispose' });
-            sector.mesh = undefined;
-        }
+        sector.mesh?.geometry.dispose();
         if (!sector.members.size) {
+            if (sector.mesh) this.putBy(sector.mesh);
             this.sectors.delete(sector.key);
             return;
         }
+        const mesh = sector.mesh ?? this.meshFor(sector);
+        mesh.geometry = mergedGeometry(sector);
+        sector.mesh = mesh;
+        this.show(mesh);
+    }
+
+    /** A mesh standing where the sector does, one put by where there is one. */
+    private meshFor(sector: Sector): SectorMesh {
         const { material, isPastFarPlane, renderOrder } = this.kind;
-        const mesh = new Mesh(mergedGeometry(sector), material);
+        const mesh = this.spares.pop() ?? new Mesh(new BufferGeometry(), material);
         mesh.position.set(sector.origin[0], 0, sector.origin[1]);
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
@@ -363,8 +373,13 @@ export class StandInRing {
         mesh.frustumCulled = !isPastFarPlane;
         mesh.renderOrder = renderOrder ?? 0;
         this.scene.add(mesh);
-        sector.mesh = mesh;
-        this.show(mesh);
+        return mesh;
+    }
+
+    private putBy(mesh: SectorMesh): void {
+        this.scene.remove(mesh);
+        mesh.geometry = new BufferGeometry();
+        this.spares.push(mesh);
     }
 
     /** Shows a mesh once what draws the ring is compiled. */

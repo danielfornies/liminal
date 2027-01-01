@@ -123,4 +123,17 @@ describe('the ring of stand-ins', () => {
         // Seventeen or so come in along the rim and as many go, in a handful of squares.
         expect(ring.version - before).toBeLessThanOrEqual(12);
     });
+
+    test('a mesh is filled again rather than thrown away, and its shader with it', () => {
+        const { ring, scene, settle } = ringOver();
+        ring.surround([8, 8]);
+        settle([8, 8]);
+        const first = new Set(scene.children);
+        let thrownAway = 0;
+        for (const mesh of first) mesh.addEventListener('dispose' as never, () => thrownAway++);
+        settle([8 + 16 * 40, 8]);
+        expect(thrownAway).toBe(0);
+        expect(scene.children.filter((mesh) => first.has(mesh)).length).toBeGreaterThan(0);
+        expect(cornersIn(scene)).toBeGreaterThan(0);
+    });
 });

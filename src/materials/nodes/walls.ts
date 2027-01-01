@@ -17,13 +17,13 @@ export const wallsBetween = (
     shared: SharedUniforms,
     from: Node<'vec2'>,
     to: Node<'vec2'>,
-    margin: number,
+    margin: Node<'float'> | number,
     maxSteps: number,
 ): Node<'float'> =>
     Fn(() => {
         const delta = to.sub(from).toVar();
         const range = length(delta).toVar();
-        const span = range.sub(margin + 0.3).toVar();
+        const span = range.sub(margin).sub(0.3).toVar();
         const blocked = float(0).toVar();
         If(span.greaterThan(0), () => {
             const direction = delta.div(range);

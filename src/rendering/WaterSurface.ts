@@ -274,6 +274,7 @@ export class WaterSurface {
     private maskSeconds = Number.NEGATIVE_INFINITY;
     private hasWater = false;
     private settled = true;
+    private isWarm = false;
     private carried = 0;
     /** Impulses waiting for the next step, and when the water was last struck or waded through. */
     private queued: WaterImpulse[] = [];
@@ -342,6 +343,7 @@ export class WaterSurface {
         version: number,
     ): void {
         const { stepSeconds, maxSteps, quietSeconds } = waterSurfaceConfig;
+        this.warm();
         const shift = this.follow(eye, seconds, chunks, version);
         if (!this.hasWater) {
             this.queued = [];
@@ -421,6 +423,21 @@ export class WaterSurface {
         const [x, z] = this.origin.value.toArray();
         this.shared.u_waterWindow.value.set(x, z, 1 / (this.texels * texelMeters), texelMeters);
         this.settled = false;
+    }
+
+    /** Runs each pass once on still water, behind the title, or the first pool the player comes to would hold up the walk. */
+    private warm(): void {
+        if (this.isWarm) return;
+
+        this.isWarm = true;
+        const previous = this.renderer.getRenderTarget();
+        for (const from of [0, 1] as const) {
+            this.renderer.setRenderTarget(this.states[1 - from]);
+            this.stepQuads[from].render(this.renderer);
+            this.renderer.setRenderTarget(this.surface);
+            this.surfaceQuads[from].render(this.renderer);
+        }
+        this.renderer.setRenderTarget(previous);
     }
 
     /** Until the water is stepped it reaches nowhere, so every surface keeps its own swell alone. */

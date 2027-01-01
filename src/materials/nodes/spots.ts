@@ -61,23 +61,26 @@ const withinStorey = (level: Node<'float'>, from: Node<'vec3'>, to: Node<'vec3'>
     smoothstep(level.add(2.2), level.add(3.4), min(from.y, to.y)).oneMinus();
 
 /**
- * How much of a spot's light, leaving `from`, reaches the surface at `position` (facing `normal`) past the
- * walls between them (see `wallsBetween`): 1 in the open, 0 behind a wall.
+ * The way a spot's light comes: where it left, `from`, and the point it is bound for, `to`. Each kind of spot writes its
+ * own here, and gives its light as it would fall in the open. The walls are then looked up once for whichever kind it was:
+ * a look for each would be written out eight times over in every surface's shader, which a phone has no memory for.
  */
-const spotReach = (
-    shared: SharedUniforms,
-    from: Node<'vec3'>,
-    position: Node<'vec3'>,
-    normal: Node<'vec3'>,
-    margin: number,
-    maxSteps: number,
-): Node<'float'> =>
+type SpotWay = {
+    from: Node<'vec3'>;
+    to: Node<'vec3'>;
+    /** Metres from `from` over which walls are not looked for, so a lamp against one still shines: 0.2 unless written. */
+    margin: Node<'float'>;
+};
+
+/** How much of a spot's light gets past the walls on its `way` (see `wallsBetween`): 1 in the open, 0 behind a wall. */
+const spotReach = (shared: SharedUniforms, way: SpotWay, normal: Node<'vec3'>): Node<'float'> =>
     Fn(() => {
-        const to = position.add(normal.mul(offSurface)).toVar();
+        const { from, margin } = way;
+        const to = way.to.add(normal.mul(offSurface)).toVar();
         const low = withinStorey(lightFieldLevel(shared, to.xz), from, to).toVar();
         const reach = float(1).toVar();
         If(low.greaterThan(0), () => {
-            reach.assign(low.mul(wallsBetween(shared, from.xz, to.xz, margin, maxSteps)).oneMinus());
+            reach.assign(low.mul(wallsBetween(shared, from.xz, to.xz, margin, 40)).oneMinus());
         });
         return reach;
     })();
@@ -121,7 +124,7 @@ const fanShadow = 0.62;
 /**
  * A lamp `axis.w` behind a fan of radius `center.w` at `center.xyz`, shining along `axis.xyz` for `extra.x`
  * metres through blades turned by `extra.y`, their shadows sharp near it and blurring further off. Returns the
- * light, and multiplies `shade` by what the blades leave of the rest of the light.
+ * light, and writes to `taken` what the blades take of the rest of the light.
  */
 const spotFan = (
     shared: SharedUniforms,
@@ -130,7 +133,8 @@ const spotFan = (
     extra: Node<'vec4'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
-    shade: Node<'float'>,
+    way: SpotWay,
+    taken: Node<'float'>,
 ): Node<'float'> =>
     Fn(() => {
         const lit = float(0).toVar();
@@ -160,26 +164,18 @@ const spotFan = (
                 ).toVar();
                 const facing = max(dot(normal, offset.negate().mul(inverseSqrt(rangeSquared))), 0).toVar();
                 const window = rangeSquared.div(reach.mul(reach)).oneMinus().toVar();
-                const reached = spotReach(
-                    shared,
-                    center.xyz.add(axis.xyz.mul(0.25)),
-                    position,
-                    normal,
-                    0.1,
-                    40,
-                ).toVar();
                 const edge = smoothstep(0.86, 1, radius).oneMinus();
-                shade.mulAssign(
+                way.from.assign(center.xyz.add(axis.xyz.mul(0.25)));
+                way.margin.assign(0.1);
+                taken.assign(
                     open
                         .oneMinus()
                         .mul(edge)
                         .mul(smoothstep(0, 0.2, facing))
                         .mul(window)
-                        .mul(reached)
-                        .mul(fanShadow)
-                        .oneMinus(),
+                        .mul(fanShadow),
                 );
-                lit.assign(open.mul(facing).mul(window).mul(window).div(rangeSquared.add(0.5)).mul(reached));
+                lit.assign(open.mul(facing).mul(window).mul(window).div(rangeSquared.add(0.5)));
             });
         });
         return lit;
@@ -197,6 +193,7 @@ const spotShaft = (
     glazing: Node<'vec4'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
+    way: SpotWay,
 ): Node<'float'> =>
     Fn(() => {
         const result = float(0).toVar();
@@ -224,12 +221,9 @@ const spotShaft = (
                     smoothstep(vec2(barBlur.negate().add(0.035)), vec2(barBlur.add(0.035)), offBar),
                     step(vec2(1.5), glazing.xy),
                 ).toVar();
-                const shaded = lit.mul(clear.x).mul(clear.y).mul(facing).toVar();
-                If(shaded.greaterThan(0), () => {
-                    result.assign(
-                        shaded.mul(spotReach(shared, vec3(through.x, top, through.y), position, normal, 0.35, 40)),
-                    );
-                });
+                way.from.assign(vec3(through.x, top, through.y));
+                way.margin.assign(0.35);
+                result.assign(lit.mul(clear.x).mul(clear.y).mul(facing));
             });
         });
         return result;
@@ -245,6 +239,7 @@ const spotCone = (
     shape: Node<'vec4'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
+    way: SpotWay,
 ): Node<'float'> =>
     Fn(() => {
         const result = float(0).toVar();
@@ -258,10 +253,8 @@ const spotCone = (
             const cone = smoothstep(shape.y, shape.x, slope).oneMinus();
             const facing = max(dot(normal, offset.negate().mul(inverseSqrt(rangeSquared))), 0);
             const window = rangeSquared.div(reachSquared).oneMinus().toVar();
-            const lit = cone.mul(facing).mul(window).mul(window).div(rangeSquared.add(0.3)).toVar();
-            If(lit.greaterThan(0), () => {
-                result.assign(lit.mul(spotReach(shared, apex.xyz, position, normal, 0.2, 40)));
-            });
+            way.from.assign(apex.xyz);
+            result.assign(cone.mul(facing).mul(window).mul(window).div(rangeSquared.add(0.3)));
         });
         return result;
     })();
@@ -279,6 +272,7 @@ const spotFlood = (
     shape: Node<'vec4'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
+    way: SpotWay,
 ): Node<'float'> =>
     Fn(() => {
         const result = float(0).toVar();
@@ -295,18 +289,9 @@ const spotFlood = (
             const spill = smoothstep(0, 0.6, along.mul(inverseSqrt(rangeSquared))).mul(shape.z);
             const facing = max(dot(normal, offset.negate().mul(inverseSqrt(rangeSquared))), 0);
             const window = rangeSquared.div(reachSquared).oneMinus().toVar();
-            const lit = beam
-                .add(heart)
-                .add(spill)
-                .mul(facing)
-                .mul(window)
-                .mul(window)
-                .div(rangeSquared.add(0.3))
-                .toVar();
-            If(lit.greaterThan(0), () => {
-                const short = position.sub(axis.xyz.mul(min(0.8, along.mul(0.5))));
-                result.assign(lit.mul(spotReach(shared, apex.xyz, short, normal, 0.2, 40)));
-            });
+            way.from.assign(apex.xyz);
+            way.to.assign(position.sub(axis.xyz.mul(min(0.8, along.mul(0.5)))));
+            result.assign(beam.add(heart).add(spill).mul(facing).mul(window).mul(window).div(rangeSquared.add(0.3)));
         });
         return result;
     })();
@@ -325,6 +310,7 @@ const spotWindow = (
     packed: Node<'vec4'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
+    way: SpotWay,
 ): Node<'vec3'> =>
     Fn(() => {
         const result = vec3(0).toVar();
@@ -338,9 +324,9 @@ const spotWindow = (
                 const start = first.xz
                     .add(vec2(second.y, second.x.negate()).mul(at.x.add(second.z.mul(0.5))))
                     .add(second.xy.mul(0.5));
-                const from = vec3(start.x, first.y.add(at.y), start.y);
-                const reached = spotReach(shared, from, position, normal, 0.35, 40);
-                result.assign(glassPanes(shared, packed, at, blur).mul(open.mul(facing).mul(reached)));
+                way.from.assign(vec3(start.x, first.y.add(at.y), start.y));
+                way.margin.assign(0.35);
+                result.assign(glassPanes(shared, packed, at, blur).mul(open.mul(facing)));
             });
         });
         return result;
@@ -414,6 +400,7 @@ const spotPool = (
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
     surfaceNormal: Node<'vec3'>,
+    way: SpotWay,
 ): Node<'vec3'> =>
     Fn(() => {
         const result = vec3(0).toVar();
@@ -440,10 +427,9 @@ const spotPool = (
                 .mul(smoothstep(0, 0.6, position.y.sub(water).div(range)))
                 .toVar();
             If(range.lessThanEqual(poolThrow).and(facing.greaterThan(0)), () => {
-                // The water glows like a panel: its lamps' light spread over its area, and the room's light
-                // given back. A surface sees that panel through its view factor, area / (area + pi range^2)
-                // for a disc, so a big pool lights the ceiling over it no brighter than a small one does,
-                // and the light falls away with height.
+                // The water glows like a panel, its lamps' light and the room's spread over its area. A surface sees it
+                // through its view factor, area / (area + pi range^2) for a disc, so a big pool lights the ceiling over
+                // it no brighter than a small one does, and the light falls away with height.
                 const lampCount = floor(size.x.div(3))
                     .add(floor(size.y.div(3)))
                     .mul(2);
@@ -457,7 +443,7 @@ const spotPool = (
                     .toVar();
                 If(max(incoming.r, max(incoming.g, incoming.b)).mul(facing).greaterThan(leastThrown), () => {
                     // The water throws its light only into its own room, never through a wall.
-                    facing.mulAssign(spotReach(shared, surface, position, normal, 0.2, 40));
+                    way.from.assign(surface);
                     // On a wall the network lies along the wall and up it, stretching with height as it does
                     // where light strikes at a slant. Overhead it lies on the floor plane.
                     const facingOut = surfaceNormal.xz.div(max(length(surfaceNormal.xz), 1e-4)).toVar();
@@ -473,8 +459,7 @@ const spotPool = (
                         caustic.addAssign(causticPattern(at.mul(layer.x).add(layer.y), drifted));
                     });
                     const sharpness = smoothstep(4, 18, range).oneMinus();
-                    // The network carries on average as much light as the blur far off; its brightest threads
-                    // about twice that.
+                    // The network carries on average as much light as the blur far off, its brightest threads twice that.
                     const shimmer = mix(0.7, caustic.mul(1.4).add(0.25), sharpness);
                     const fade = smoothstep(9, poolThrow, range).oneMinus();
                     result.assign(incoming.mul(shimmer).mul(facing).mul(fade));
@@ -496,6 +481,7 @@ const spotLava = (
     light: Node<'vec3'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
+    way: SpotWay,
 ): Node<'vec3'> =>
     Fn(() => {
         const result = vec3(0).toVar();
@@ -516,7 +502,7 @@ const spotLava = (
             const fade = smoothstep(8, poolThrow, range).oneMinus();
             const level = facing.mul(view).mul(fade).toVar();
             If(max(light.r, max(light.g, light.b)).mul(level).greaterThan(leastThrown), () => {
-                level.mulAssign(spotReach(shared, from, position, normal, 0.2, 40));
+                way.from.assign(from);
                 // The higher up a wall, the further out over the lava the light on it comes from.
                 const away = nearest.sub(position.xz);
                 const out = away.div(max(length(away), 0.3)).mul(lift.mul(0.55));
@@ -640,6 +626,7 @@ const spotLustre = (
     within: Node<'vec4'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
+    way: SpotWay,
 ): Node<'vec3'> =>
     Fn(() => {
         const result = vec3(0).toVar();
@@ -676,7 +663,9 @@ const spotLustre = (
                 .Else(() => {
                     thrown.assign(candleFigure(around, up, figure.y, shared.u_time));
                 });
-            result.assign(thrown.mul(level).mul(spotReach(shared, apex.xyz, position, normal, 0.35, 40)));
+            way.from.assign(apex.xyz);
+            way.margin.assign(0.35);
+            result.assign(thrown.mul(level));
         });
         return result;
     })();
@@ -714,6 +703,71 @@ const spotsOver = (shared: SharedUniforms, position: Node<'vec2'>): Node<'uint'>
         return spots;
     })();
 
+/** The surface the spots light: see {@link gatherSpots}. */
+type LitSurface = Record<'position' | 'normal' | 'surfaceNormal', Node<'vec3'>> & { rainGloss: Node<'float'> };
+
+/** The four vectors of a spot, as `SpotLights` packs them. */
+type SpotVectors = Record<'first' | 'second' | 'third' | 'light', Node<'vec4'>>;
+
+/** What a spot would give a surface were there no walls. */
+type SpotInTheOpen = {
+    light: Node<'vec3'>;
+    throughFan: Node<'vec3'>;
+    /** What a fan's blades take of every other light, from 0 to 1. */
+    taken: Node<'float'>;
+    glinting: Node<'vec3'>;
+};
+
+/** What one spot, of whichever kind, would give a surface were there no walls, and the `way` its light comes. */
+const spotInTheOpen = (
+    shared: SharedUniforms,
+    { first, second, third, light }: SpotVectors,
+    way: SpotWay,
+    { position, normal, surfaceNormal, rainGloss }: LitSurface,
+): SpotInTheOpen => {
+    const coming = vec3(0).toVar();
+    const throughFan = vec3(0).toVar();
+    const taken = float(0).toVar();
+    const glinting = vec3(0).toVar();
+    If(light.w.lessThan(0.5), () => {
+        coming.assign(light.rgb.mul(spotShaft(shared, first, second, third, position, normal, way)));
+    })
+        .ElseIf(light.w.lessThan(1.5), () => {
+            const lit = spotCone(shared, first, second, position, normal, way).toVar();
+            coming.assign(light.rgb.mul(lit));
+            // Wet with rain, the surface mirrors the lamp: a glint, drawn out into a shimmer by the rings.
+            If(rainGloss.greaterThan(0).and(lit.greaterThan(0)), () => {
+                const toLamp = worldToView(first.xyz.sub(position));
+                const specular = BRDF_GGX({
+                    lightDirection: toLamp,
+                    f0: specularColorBlended,
+                    f90: specularF90,
+                    roughness,
+                });
+                glinting.assign(light.rgb.mul(rainGloss.mul(lit)).mul(nodeOf<'vec3'>(specular, 'The glint')));
+            });
+        })
+        .ElseIf(light.w.lessThan(2.5), () => {
+            coming.assign(spotPool(shared, first, second, light.rgb, position, normal, surfaceNormal, way));
+        })
+        .ElseIf(light.w.lessThan(3.5), () => {
+            throughFan.assign(light.rgb.mul(spotFan(shared, first, second, third, position, normal, way, taken)));
+        })
+        .ElseIf(light.w.lessThan(4.5), () => {
+            coming.assign(light.rgb.mul(spotFlood(shared, first, second, third, position, normal, way)));
+        })
+        .ElseIf(light.w.greaterThan(6.5), () => {
+            coming.assign(light.rgb.mul(spotLustre(shared, first, second, third, position, normal, way)));
+        })
+        .ElseIf(light.w.greaterThan(5.5), () => {
+            coming.assign(spotLava(shared, first, second.x, light.rgb, position, normal, way));
+        })
+        .Else(() => {
+            coming.assign(light.rgb.mul(spotWindow(shared, first, second, third, position, normal, way)));
+        });
+    return { light: coming, throughFan, taken, glinting };
+};
+
 /**
  * The light of the spots near the player on a surface at world `position` facing world `normal`
  * (`surfaceNormal` without its bumps), four vectors a spot as `SpotLights` packs them: the third holds its
@@ -740,46 +794,27 @@ export const gatherSpots = (
             .mul(4)
             .toVar();
         left.bitAndAssign(left.sub(uint(1)));
-        const light = shared.u_spots.element(base.add(2)).toVar();
-        const first = shared.u_spots.element(base).toVar();
-        const second = shared.u_spots.element(base.add(1)).toVar();
-        const third = shared.u_spots.element(base.add(3)).toVar();
-        If(light.w.lessThan(0.5), () => {
-            irradiance.addAssign(light.rgb.mul(spotShaft(shared, first, second, third, position, normal)));
-        })
-            .ElseIf(light.w.lessThan(1.5), () => {
-                const lit = spotCone(shared, first, second, position, normal).toVar();
-                irradiance.addAssign(light.rgb.mul(lit));
-                // Wet with rain, the surface mirrors the lamp: a glint, drawn out into a shimmer by the rings.
-                If(rainGloss.greaterThan(0).and(lit.greaterThan(0)), () => {
-                    const toLamp = worldToView(first.xyz.sub(position));
-                    const specular = BRDF_GGX({
-                        lightDirection: toLamp,
-                        f0: specularColorBlended,
-                        f90: specularF90,
-                        roughness,
-                    });
-                    glint.addAssign(light.rgb.mul(rainGloss.mul(lit)).mul(nodeOf<'vec3'>(specular, 'The glint')));
-                });
-            })
-            .ElseIf(light.w.lessThan(2.5), () => {
-                irradiance.addAssign(spotPool(shared, first, second, light.rgb, position, normal, surfaceNormal));
-            })
-            .ElseIf(light.w.lessThan(3.5), () => {
-                fanLight.addAssign(light.rgb.mul(spotFan(shared, first, second, third, position, normal, fanShade)));
-            })
-            .ElseIf(light.w.lessThan(4.5), () => {
-                irradiance.addAssign(light.rgb.mul(spotFlood(shared, first, second, third, position, normal)));
-            })
-            .ElseIf(light.w.greaterThan(6.5), () => {
-                irradiance.addAssign(light.rgb.mul(spotLustre(shared, first, second, third, position, normal)));
-            })
-            .ElseIf(light.w.greaterThan(5.5), () => {
-                irradiance.addAssign(spotLava(shared, first, second.x, light.rgb, position, normal));
-            })
-            .Else(() => {
-                irradiance.addAssign(light.rgb.mul(spotWindow(shared, first, second, third, position, normal)));
-            });
+        const spot: SpotVectors = {
+            first: shared.u_spots.element(base).toVar(),
+            second: shared.u_spots.element(base.add(1)).toVar(),
+            light: shared.u_spots.element(base.add(2)).toVar(),
+            third: shared.u_spots.element(base.add(3)).toVar(),
+        };
+        // Light that says nothing of its way, as under a pool's own water, crosses no wall.
+        const way: SpotWay = { from: position.toVar(), to: position.toVar(), margin: float(0.2).toVar() };
+        const { light, throughFan, taken, glinting } = spotInTheOpen(shared, spot, way, {
+            position,
+            normal,
+            surfaceNormal,
+            rainGloss,
+        });
+        If(dot(light.add(throughFan), vec3(1)).add(taken).greaterThan(0), () => {
+            const reached = spotReach(shared, way, normal).toVar();
+            irradiance.addAssign(light.mul(reached));
+            fanLight.addAssign(throughFan.mul(reached));
+            fanShade.mulAssign(taken.mul(reached).oneMinus());
+            glint.addAssign(glinting.mul(reached));
+        });
     });
     return { irradiance, fanLight, fanShade, glint };
 };

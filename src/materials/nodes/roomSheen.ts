@@ -56,6 +56,12 @@ export const foldedAt = (at: Node<'vec2'>): Node<'vec3'> => {
     return normalize(vec3(flat.x, height, flat.y));
 };
 
+/**
+ * Whether rooms are captured for their sheen in this world at all, which `RoomSheens` settles before any shader is made. Where
+ * they are not, as on a phone, a surface's shader leaves the whole of it out.
+ */
+export const hasRoomSheens = (shared: SharedUniforms): boolean => shared.u_roomTexels.value > 1;
+
 /** Copy `level` of strip `slot`, looked up along `direction`. Strips are twice as wide as they are tall. */
 const sampleCopy = (
     shared: SharedUniforms,

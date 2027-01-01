@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, a lighter load
+
+This applies to every dream, including the one you are in. It is for phones, mostly.
+
+- The instructions for the light had been written out three times over. It is the same light. We have kept one copy, and the phone may put the others down.
+- The baths ought to last longer for it. They have been ending before people were ready.
+- Everything far away was being forgotten each time you took a few steps, and then thought of again. You may have felt the floor wait. It is now remembered.
+- The first pool you come to has been told about water beforehand.
+
 ## 1 January 2027, steam
 
 This applies to every dream, including the one you are in.
