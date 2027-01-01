@@ -23,7 +23,7 @@ import { standsBack } from '../washedUp';
 import type { Archetype } from './archetype';
 import { layLion } from './lionHall';
 import { freeSpot } from './openLand';
-import { anywhere, askew, turnsToward } from './recipes';
+import { anywhere, askew, forwardOf, turnsToward } from './recipes';
 import { addSeaRock, depthAt, headingDown, layRockFalls, smallThingsWithin } from './seaGround';
 import { growSeaLife, hangStoppedShoal } from './seaLife';
 import { layLampsDown, layLampsOut } from './seaTales';
@@ -331,10 +331,16 @@ const seaLion: Archetype = {
         const level = rectAround(middle, (out + 0.5) * square);
         context.flatten(level);
         context.placement.reserve(level);
+        const down = headingDown(context);
+        const turns = turnsToward([Math.sin(down), Math.cos(down)]);
+        const ahead = forwardOf(turns);
         for (let x = -out; x <= out; x++)
             for (let z = -out; z <= out; z++) {
                 const edge = Math.max(Math.abs(x), Math.abs(z)) / out;
-                if (random.chance(edge > 0.9 ? gone * 5 : gone)) continue;
+                const isGone = random.chance(edge > 0.9 ? gone * 5 : gone);
+                // Those under whoever lies before it are whole.
+                const [before, aside] = [x * ahead[0] + z * ahead[1], x * ahead[1] - z * ahead[0]];
+                if (isGone && (before < 2 || Math.abs(aside) > 1)) continue;
 
                 const tilt = edge ** 3 * 0.07;
                 mesh.orientedBox(
@@ -344,8 +350,6 @@ const seaLion: Archetype = {
                     [random.range(-tilt, tilt), 0, random.range(-tilt, tilt)],
                 );
             }
-        const down = headingDown(context);
-        const turns = turnsToward([Math.sin(down), Math.cos(down)]);
         // The water takes much of what shines on it.
         layLion(context, { middle, turns, brighter: 3.5, glinting: 2.2, sunk: 1.45 });
         layDeepBed(context);
