@@ -113,7 +113,7 @@ export const galleryMaterials = {
     padRose: { ...plain('#d79aa0', 0.5), clearcoat: { amount: 0.25, roughness: 0.4 } },
     padRoseButton: plain('#b56f78', 0.5),
     /** The matt black of a room built to show a film. */
-    galleryBlack: plain('#141414', 0.95),
+    galleryBlack: { ...plain('#141414', 0.95), footstep: 'concrete' },
     /** Black glass laid as a floor, for a room of lights: every one of them hangs under it too. */
     galleryBlackGlass: { ...plain('#08090b', 0.12), footstep: 'tile', reflection: { intensity: 1 } },
     /** Patterns thrown by a projector: flat light of their own, with no shade in them for a shape to show by. */
