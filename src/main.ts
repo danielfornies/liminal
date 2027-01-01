@@ -23,7 +23,7 @@ import { paceConfig } from './rendering/FramePace';
 import { KeptSharpness } from './rendering/KeptSharpness';
 import { firstDrawingFor, isDrawing, OpeningWatch } from './rendering/OpeningWatch';
 import { engineOf, engines, storedPicture } from './rendering/picture';
-import { isEdgeLevel, isQualityLevel, isResolutionLevel } from './rendering/quality';
+import { isEdgeLevel, isLampShadowLevel, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
 import { highWaters } from './types/highWater';
@@ -74,6 +74,7 @@ const picture = storedPicture(isHandheld ? 'low' : 'high', isHandheld, engineOf(
 const qualityParameter = parameters.get('quality');
 const resolutionParameter = parameters.get('resolution');
 const edgesParameter = parameters.get('edges');
+const lampShadowsParameter = parameters.get('lampShadows');
 const curated = parameters.get('world') === 'curated';
 /** How far nature has turned everywhere, from 0 to 1, to look at it. */
 const overgrowthParameter = parameters.has('overgrowth')
@@ -111,7 +112,7 @@ const dream: Dream = curated
         : (lastWorld?.dream ?? defaultDream);
 /** Whether the game opens on the title card: the URL names no world or way of looking at one, only how the picture is drawn. */
 export const opensOnCard = [...parameters.keys()].every((name) =>
-    ['quality', 'resolution', 'edges', 'blur', 'drawing'].includes(name),
+    ['quality', 'resolution', 'edges', 'lampShadows', 'blur', 'drawing'].includes(name),
 );
 const drawingParameter = parameters.get('drawing');
 const firstDrawing = isHandheld ? engines[picture.engine] : usualDrawing;
@@ -140,6 +141,7 @@ export const openGame = (installOffer?: Event): void => {
                 quality: isQualityLevel(qualityParameter) ? qualityParameter : picture.quality,
                 resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : picture.resolution,
                 edges: isEdgeLevel(edgesParameter) ? edgesParameter : picture.edges,
+                lampShadows: isLampShadowLevel(lampShadowsParameter) ? lampShadowsParameter : picture.lampShadows,
                 blur: parameters.has('blur') ? parameters.get('blur') !== 'off' : picture.blur,
             },
             debugView: parseView(parameters.get('view')),

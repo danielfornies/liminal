@@ -33,6 +33,7 @@ describe('storedPicture', () => {
             quality: 'medium',
             resolution: 'full',
             edges: 'fine',
+        lampShadows: 'on',
             engine: 'fast',
             blur: false,
             fieldOfView: 84,

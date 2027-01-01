@@ -161,6 +161,7 @@ These leave the choice on the card.
 | `?quality=high\|medium\|low` | `high` unless you have chosen another, and `low` on a phone or a tablet |
 | `?resolution=1080p\|1440p\|full` | The most pixels drawn a frame, apart from the quality |
 | `?edges=auto\|off\|light\|fine` | How the steps along edges are smoothed: `light` in the finished picture, `fine` by drawing the scene in four samples a pixel, and `auto` is `light` at low quality, but by samples at the others and on a phone on WebGPU |
+| `?lampShadows=auto\|on\|off` | Whether the strongest lamps throw soft shadows across their room: `auto` is two lamps at high and medium quality, and none at low or on a phone |
 | `?blur=on\|off` | Whether what is out of focus, and the edges of the view, go soft: `on` unless you have chosen otherwise |
 | `?drawing=webgpu\|webgl\|plain` | On WebGPU, on WebGL 2, or on WebGL 2 with everything as small as it goes |
 

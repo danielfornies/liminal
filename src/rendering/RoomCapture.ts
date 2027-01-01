@@ -1,11 +1,9 @@
 import {
     Box3,
-    CubeCamera,
     HalfFloatType,
     LinearFilter,
     LinearMipmapLinearFilter,
     NearestFilter,
-    type PerspectiveCamera,
     RenderTarget,
     type Scene,
     Texture,
@@ -18,6 +16,7 @@ import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { colliderBounds } from '../shared/geometry';
 
+import { CubeEye } from './CubeEye';
 import type { Haze } from './HazeGrid';
 import type { ScenePass } from './ShaderWarmer';
 import { SmallerCopies } from './SmallerCopies';
@@ -61,7 +60,7 @@ export const roomBoxFrom = (start: Vector3, floor: number, ceiling: number, chun
 export class RoomCapture {
     readonly target: CubeRenderTarget;
     private readonly copies: SmallerCopies;
-    private readonly cubeCamera: CubeCamera;
+    private readonly eye: CubeEye;
     /** One view as it is drawn, before it is copied into its face of the cube (see {@link relink}). */
     private view: RenderTarget;
     private readonly viewed = texture(new Texture());
@@ -91,8 +90,7 @@ export class RoomCapture {
             renderer.clear();
         }
         renderer.setRenderTarget(null);
-        this.cubeCamera = new CubeCamera(0.05, far, this.target);
-        for (const layer of layers) this.cubeCamera.layers.enable(layer);
+        this.eye = new CubeEye(renderer, this.target, layers, 0.05, far);
         this.view = this.emptyView();
         this.viewed.value = this.view.texture;
         const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
@@ -121,12 +119,11 @@ export class RoomCapture {
 
     /** The capture's pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
     get pass(): ScenePass {
-        return { target: this.view, camera: this.faceCamera(0) };
+        return { target: this.view, camera: this.eye.view(0) };
     }
 
     standAt(position: Vector3): void {
-        this.cubeCamera.position.copy(position);
-        this.cubeCamera.updateMatrixWorld();
+        this.eye.standAt(position);
     }
 
     /**
@@ -136,26 +133,18 @@ export class RoomCapture {
      */
     drawFace(scene: Scene, chunks: readonly BuiltChunk[], face: number): void {
         const { renderer, shared, target } = this;
-        const hidden = chunks.filter((chunk) => chunk.group.visible && chunkBeyond(chunk, this.cubeCamera.position, 1));
+        const hidden = chunks.filter((chunk) => chunk.group.visible && chunkBeyond(chunk, this.eye.position, 1));
         for (const chunk of hidden) chunk.group.visible = false;
         const reflection = shared.u_reflectionIntensity.value;
         shared.u_reflectionIntensity.value = 0;
         const previous = renderer.getRenderTarget();
         renderer.setRenderTarget(this.view);
-        const camera = this.faceCamera(face);
+        const camera = this.eye.view(face);
         withoutSunShadows(scene, () => this.haze.during(camera, () => renderer.render(scene, camera)));
         renderer.setRenderTarget(target, face);
         this.copies.after(() => this.quad.render(renderer), face === 5);
         renderer.setRenderTarget(previous);
         shared.u_reflectionIntensity.value = reflection;
         for (const chunk of hidden) chunk.group.visible = true;
-    }
-
-    private faceCamera(face: number): PerspectiveCamera {
-        if (this.cubeCamera.coordinateSystem !== this.renderer.coordinateSystem) {
-            this.cubeCamera.coordinateSystem = this.renderer.coordinateSystem;
-            this.cubeCamera.updateCoordinateSystem();
-        }
-        return this.cubeCamera.children[face] as PerspectiveCamera;
     }
 }
