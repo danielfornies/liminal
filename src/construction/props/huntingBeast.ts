@@ -1,6 +1,6 @@
 import { beastOf } from '../../design/huntingBeasts';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { BeastStone, WreckPlate } from '../../types/chunk';
+import type { BeastCut, BeastStone, WreckPlate } from '../../types/chunk';
 import type { BeastDraw } from './beastPieces';
 import { wreckPatches } from './brokenMachine';
 import { drawHuntingGoat } from './huntingGoat';
@@ -9,11 +9,11 @@ import { drawHuntingWolf } from './huntingWolf';
 
 const isWreckPlate = (stone: BeastStone): stone is WreckPlate => stone in wreckPatches;
 
-/** The beast cut from `stone` in pieces, as plain data, so a worker can make it and hand it over. */
-export const drawHuntingBeast = (stone: BeastStone): BeastDraw[] => {
-    if (isWreckPlate(stone)) return drawHuntingMachine(stone);
+/** The beast cut so in pieces, as plain data, so a worker can make it and hand it over. */
+export const drawHuntingBeast = (cut: BeastCut): BeastDraw[] => {
+    if ('breed' in cut) return drawHuntingWolf(cut.stone, cut.breed);
 
-    return beastOf(stone) === 'goat' ? drawHuntingGoat() : drawHuntingWolf(stone);
+    return isWreckPlate(cut.stone) ? drawHuntingMachine(cut.stone) : drawHuntingGoat();
 };
 
 /** What the beast cut from `stone` is drawn in: the teeth of one of stone are bone, and a machine is patched. */

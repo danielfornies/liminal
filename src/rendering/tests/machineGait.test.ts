@@ -66,7 +66,7 @@ describe('the gait of a machine that gets up', () => {
     });
 
     test('says where every piece that is drawn stands, and burns in its head and its chest', () => {
-        const draws = drawHuntingBeast('rustDeep');
+        const draws = drawHuntingBeast({ stone: 'rustDeep' });
         const pieces = new Set<string>(machineStanceIn(pose()).keys());
         for (const { piece } of draws) expect(pieces.has(piece)).toBe(true);
         expect(draws.flatMap(({ piece, burns }) => (burns ? [piece] : [])).sort()).toEqual(['head', 'trunk']);

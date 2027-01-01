@@ -1,17 +1,12 @@
 import { Euler, Matrix4, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import {
-    drawHuntingWolf,
-    pieceJoints,
-    restingLegs,
-    type WolfPiece,
-    wolfLegs,
-} from '../../construction/props/huntingWolf';
+import { drawHuntingWolf, huntingWolves, type WolfPiece, wolfLegs } from '../../construction/props/huntingWolf';
+import { wolfBreeds } from '../../design/wolfBreeds';
+import { typedKeys } from '../../shared/objects';
 import type { BeastPose } from '../beastPose';
 import { type PieceStance, wolfGait, wolfStance } from '../wolfGait';
 import { pose } from './beastPoses';
 
-const stand = (changes: Partial<BeastPose> = {}) => wolfStance(pose(changes), pieceJoints.head, pieceJoints.jaw);
 const placed = ({ at, pitch, yaw = 0, roll = 0 }: PieceStance): Matrix4 =>
     new Matrix4().makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ')).setPosition(...at);
 const stanceOf = (pieces: Map<WolfPiece, PieceStance>, piece: WolfPiece): PieceStance => {
@@ -19,16 +14,25 @@ const stanceOf = (pieces: Map<WolfPiece, PieceStance>, piece: WolfPiece): PieceS
     if (!stance) throw new Error(`The wolf has no ${piece}`);
     return stance;
 };
-/** Where the end of a leg's last bone is, from the ground under the wolf. */
-const ankle = (pieces: Map<WolfPiece, PieceStance>, leg: (typeof wolfLegs)[number]): Vector3 => {
-    const { lower, lift } = restingLegs[leg];
+/** Where the end of the last bone of one of its `legs` is, from the ground under the wolf. */
+const ankleOf = (
+    legs: (typeof huntingWolves)['old']['legs'],
+    pieces: Map<WolfPiece, PieceStance>,
+    leg: (typeof wolfLegs)[number],
+): Vector3 => {
+    const { lower, lift } = legs[leg];
     return new Vector3(lift[0] - lower[0], lift[1] - lower[1], lift[2] - lower[2]).applyMatrix4(
         placed(stanceOf(pieces, `shank:${leg}`)),
     );
 };
 const strides = Array.from({ length: 200 }, (_, index) => (index / 200) * wolfGait.stride);
 
-describe('the gait of the wolf that hunts', () => {
+describe.each(typedKeys(wolfBreeds))('the gait of the %s wolf that hunts', (breed) => {
+    const { legs: restingLegs } = huntingWolves[breed];
+    const stand = (changes: Partial<BeastPose> = {}) => wolfStance(pose(changes), breed);
+    const ankle = (pieces: Map<WolfPiece, PieceStance>, leg: (typeof wolfLegs)[number]) =>
+        ankleOf(restingLegs, pieces, leg);
+
     test('a paw on the ground stays where it came down', () => {
         for (const leg of wolfLegs) {
             const rest = restingLegs[leg].lift[1];
@@ -71,7 +75,7 @@ describe('the gait of the wolf that hunts', () => {
     });
 
     test('says where every piece that is drawn stands', () => {
-        const draws = drawHuntingWolf('honedSlate');
+        const draws = drawHuntingWolf('honedSlate', breed);
         const pieces = new Set<string>(stand().keys());
         for (const { piece } of draws) expect(pieces.has(piece)).toBe(true);
         expect(structuredClone(draws)).toStrictEqual(draws);

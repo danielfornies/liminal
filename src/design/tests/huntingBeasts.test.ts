@@ -8,7 +8,7 @@ import {
     type HuntMeeting,
     huntBegun,
     huntConfig,
-    wakingStone,
+    wakingCut,
 } from '../huntingBeasts';
 
 const frame = 1 / 60;
@@ -138,7 +138,7 @@ describe('the goat that hunts', () => {
     });
 
     test('wakes from no statue', () => {
-        expect(wakingStone('hellStatue', 'hell')).toBeUndefined();
-        expect(wakingStone('basalt', 'winter')).toBe('basalt');
+        expect(wakingCut('hellStatue', 'hell')).toBeUndefined();
+        expect(wakingCut('basalt', 'winter')).toEqual({ stone: 'basalt', breed: 'watchful' });
     });
 });
