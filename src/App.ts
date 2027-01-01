@@ -1478,7 +1478,9 @@ export class App {
         const { slept, ways } = this.dreamer;
         const strayed = ways.filter(({ answer }) => answer === 'strayed').length;
         const fled = this.layout.save.waveAnswer === 'fled';
-        return { fled, beds: slept?.beds.length ?? 0, strayed, kept: ways.length - strayed };
+        const { x, z } = this.player.position;
+        const awaited = this.layout.awaitsLion(chunkAt(x, z, worldConfig.chunkSize));
+        return { fled, beds: slept?.beds.length ?? 0, strayed, kept: ways.length - strayed, awaited };
     }
 
     /** The beach it came in over lies strewn with what it had with it from now on: what is built of that and `mayChange` is built again. */

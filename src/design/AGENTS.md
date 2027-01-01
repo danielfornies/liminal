@@ -641,6 +641,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     - someone the shore answered as having fled comes round in the `descent`, among the people of stone who go down into the dark;
     - someone who has slept in one bed of the dream after another is woken by a knock, in their own `bed` on the bottom of the sea;
     - someone who has gone down its dead ends comes round before a `door` with the light on behind it, which comes out off another shore;
+    - of the rest, in some dreams (`washedUpConfig.lion`), someone who never came to the hall of the lion, and has none ahead of them, comes
+      round under the `lion` itself, its hall gone from round it (`seaLion`, `awaitsLion`): the dream then lays no hall of it;
     - anyone else in what this `shore` has on its bed (`roomOff`): the nave off the graves, the hotel's corridor off the resort,
       and off a shore with nothing of the kind the sleeper's own bedroom, in whose bed they wake. **Whoever set off down the streets of
       the estate on the hill, or comes to the sea from them, comes round in one of those streets** (`drownedStreet`), whatever the shore.
@@ -1538,6 +1540,8 @@ wolf's tunnel at the end of the swamp (`world/AGENTS.md` § The wolf in the tunn
   - Else **four in a square or two in a row** that share a floor as they are (`levelHall`), and one room only where not even two will do.
 - **It goes only where it fits** (`mayHoldOnceOnly`): a room nobody has been near, with no stair to climb, and for the lion
   no side thrown open already. Where a place has none yet, it is looked for again as each new room is built.
+- **In some dreams the lion lies under the sea instead** (`seaLion`), for someone the great wave takes who never came to its hall:
+  `once` then holds that chunk of the bed, and no hall is laid any more (§ The sea, `washedUp.ts`).
 - **The curated world pins its own.** Previews have none, but for `?archetype=`.
 
 **A hall kept in the dark** (`darkHalls.ts`) has an air of its own, in which hardly anything shows but what a lamp falls on.

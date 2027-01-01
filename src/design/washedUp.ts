@@ -14,11 +14,12 @@ import type { ShoreStyle } from './shores';
  * - `descent`: among the people of stone going down into the dark, who come towards them. For someone who fled the dream.
  * - `bed`: in their own bedroom, woken by a knock. For someone who has slept in one bed of the dream after another.
  * - `door`: before a door with the light on behind it, that comes out off another shore. For someone who has gone down its dead ends.
+ * - `lion`: under the lion of black marble, its hall gone from round it. For some of those left who never came to that hall.
  * - `shore`: in what this shore has on its bed (`roomOff`). For anyone else.
  * - `inland`: in a flooded room further along the walk, or on the ground of a place no sea stands in. For someone who ran, and
  *   all but got away.
  */
-export const washedUpPlaces = ['bell', 'slope', 'lip', 'descent', 'bed', 'door', 'shore', 'inland'] as const;
+export const washedUpPlaces = ['bell', 'slope', 'lip', 'descent', 'bed', 'door', 'lion', 'shore', 'inland'] as const;
 export type WashedUp = (typeof washedUpPlaces)[number];
 
 /**
@@ -27,8 +28,11 @@ export type WashedUp = (typeof washedUpPlaces)[number];
  */
 export type MetTheWave = { watched: number; seated: number; from: number; to: number };
 
-/** How someone had walked until then: whether the shore answered them as having `fled`, in how many beds they slept, and how many dead ends they went down and passed. */
-export type WalkedSoFar = { fled: boolean; beds: number; strayed: number; kept: number };
+/**
+ * How someone had walked until then: whether the shore answered them as having `fled`, in how many beds they slept, how many dead ends they went down and passed,
+ * and whether the lion is `awaited` by them on the bed of the sea (`WorldLayout.awaitsLion`).
+ */
+export type WalkedSoFar = { fled: boolean; beds: number; strayed: number; kept: number; awaited: boolean };
 
 export const washedUpConfig = {
     /** Someone who ran got so many metres inland of where they stood, and so far from the waterline. */
@@ -40,6 +44,8 @@ export const washedUpConfig = {
     /** Someone who sleeps has done so in so many beds, and someone who strays has gone down so many dead ends, and more than they passed. */
     beds: 3,
     strayed: 3,
+    /** The odds, for a dream in which nobody has met the lion or will, that it lies on the bed of the sea. */
+    lion: 0.35,
     /** Someone who stared had their eyes on it for so much of its way in. */
     stared: 0.75,
     /** How far short of the lip they come round there, in metres: in sight of what lies past it, and in its reach. */
@@ -113,10 +119,16 @@ export const roomsLeftIn = {
     descent: 'seaProcession',
     bed: 'seaBedroom',
     door: 'seaDoor',
+    lion: 'seaLion',
 } as const satisfies Partial<Record<WashedUp, ArchetypeId>>;
 
 /** How many metres further out than its middle, or further in below 0, someone comes round in a room that has to be seen from there. */
-export const standsBack: Partial<Record<ArchetypeId, number>> = { drownedStreet: 4, seaBell: -5, seaDoor: -4.4 };
+export const standsBack: Partial<Record<ArchetypeId, number>> = {
+    drownedStreet: 4,
+    seaBell: -5,
+    seaDoor: -4.4,
+    seaLion: 6.2,
+};
 
 /** Where the sea has set them down so gently that nothing hurts. */
 export const isGentle = (place: WashedUp): boolean => place === 'bell' || place === 'slope';
@@ -131,7 +143,7 @@ export const looksOut = (place: WashedUp, room: ArchetypeId | undefined): boolea
 /** Where the wave leaves someone who met it so, after walking so. */
 export const washedUpAt = (
     { watched, seated, from, to }: MetTheWave,
-    { fled, beds, strayed, kept }: WalkedSoFar,
+    { fled, beds, strayed, kept, awaited }: WalkedSoFar,
 ): WashedUp => {
     const { ran, wentOut, sat, stared, ...often } = washedUpConfig;
     if (to - from >= ran.gained && to >= ran.inland) return 'inland';
@@ -141,5 +153,7 @@ export const washedUpAt = (
     if (fled) return 'descent';
     if (beds >= often.beds) return 'bed';
 
-    return strayed >= often.strayed && strayed > kept ? 'door' : 'shore';
+    if (strayed >= often.strayed && strayed > kept) return 'door';
+
+    return awaited ? 'lion' : 'shore';
 };

@@ -1248,7 +1248,7 @@ export class WorldLayout {
             const { zone } = archetypes[room];
             const at = this.save.once?.[room];
             // A place chosen before the walk turned another way may be one no longer.
-            if (at && this.zoneOf(at) === zone) continue;
+            if (at && (this.zoneOf(at) === zone || this.isLionsBed(at))) continue;
 
             const isNear = decidedAround.some(([dx, dz]) => {
                 const chunk = { x: here.x + dx, z: here.z + dz };
@@ -2955,10 +2955,34 @@ export class WorldLayout {
         if (!chunk) return undefined;
 
         this.layOnBed(chunk, { archetype: room, variant: room === own || place === 'bed' ? 0 : 1 });
+        if (room === 'seaLion') this.save.once = { ...this.save.once, lionHall: chunk };
         this.lightTheWay(middleOf(chunk), outward);
         const [x, z] = middleOf(chunk);
         const further = standsBack[room] ?? 0;
         return { position: [x + outward[0] * further, z + outward[1] * further], outward, room };
+    }
+
+    /** Whether the lion a world holds but once lies in a chunk of the bed of the sea, and so has no hall. */
+    private isLionsBed(chunk: ChunkCoordinates): boolean {
+        return this.save.chunks[chunkKey(chunk)]?.archetype === 'seaLion';
+    }
+
+    /**
+     * Whether the lion waits on the bed of the sea for someone the great wave takes at `here`: in some dreams, where they never came to its
+     * hall and it does not stand further along their walk.
+     */
+    awaitsLion(here: ChunkCoordinates): boolean {
+        const { journey, save } = this;
+        // The curated world has its hall where its plan puts it.
+        if (save.curated !== undefined || hashUnit(this.seed, 'lion under the sea') >= washedUpConfig.lion)
+            return false;
+        if (save.discovered?.some((key) => save.chunks[key]?.archetype === 'lionHall')) return false;
+
+        const hall = save.once?.lionHall;
+        const at = journey && hall && placeOf(journey, hall)?.along;
+        const inland = this.coast?.inlandOf(here) ?? here;
+        const along = journey && placeOf(journey, inland)?.along;
+        return at === undefined || (along !== undefined && at < along);
     }
 
     /** Settles a chunk of the bed for someone to come round in, as `laid`, with what held their eye longest in the dream lying there. */

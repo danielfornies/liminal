@@ -22,7 +22,14 @@ const met = (how: Partial<MetTheWave> = {}): MetTheWave => ({
     to: 2,
     ...how,
 });
-const walked = (how: Partial<WalkedSoFar> = {}): WalkedSoFar => ({ fled: false, beds: 1, strayed: 0, kept: 0, ...how });
+const walked = (how: Partial<WalkedSoFar> = {}): WalkedSoFar => ({
+    fled: false,
+    beds: 1,
+    strayed: 0,
+    kept: 0,
+    awaited: false,
+    ...how,
+});
 
 test('someone who stared at it until it struck is left at the edge of the abyss, however they had walked', () => {
     for (const fled of [true, false]) expect(washedUpAt(met({ watched: 1 }), walked({ fled }))).toBe('lip');
@@ -50,6 +57,12 @@ test('someone who has slept through the dream wakes in their own bed, and someon
     expect(washedUpAt(met(), walked({ beds: 3, strayed: 9 }))).toBe('bed');
     expect(washedUpAt(met(), walked({ strayed: 4, kept: 1 }))).toBe('door');
     expect(washedUpAt(met(), walked({ strayed: 4, kept: 6 }))).toBe('shore');
+});
+
+test('the lion waits only for someone who would be left in what the shore has', () => {
+    expect(washedUpAt(met(), walked({ awaited: true }))).toBe('lion');
+    expect(washedUpAt(met({ watched: 1 }), walked({ awaited: true }))).toBe('lip');
+    expect(washedUpAt(met(), walked({ awaited: true, beds: 4 }))).toBe('bed');
 });
 
 test('there is a room of the deep sea for every place that has one', () => {

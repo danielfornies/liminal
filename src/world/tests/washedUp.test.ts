@@ -8,6 +8,7 @@ import type { Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { chunkAt, edgeKey, neighborOf, sideFacing } from '../chunkKeys';
 import { bedToComeRoundOn, bedToWakeIn, floorToWakeOn } from '../placesToWake';
+import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 import { builtDream } from './builtDream';
 
@@ -186,8 +187,8 @@ test('a walk that set off down the streets of the estate comes round in one of t
 });
 
 test('it leaves someone by the bell, by a door, in their own bed or halfway up, with floor to stand on and what held their eye beside them', () => {
-    for (const [index, place] of (['bell', 'door', 'bed', 'slope'] as const).entries()) {
-        const { layout, physics, from, enter, chunkOf, wayFrom } = walkedAshore(bySea[index]);
+    for (const [index, place] of (['bell', 'door', 'bed', 'slope', 'lion'] as const).entries()) {
+        const { layout, physics, from, enter, chunkOf, wayFrom } = walkedAshore(bySea[index % bySea.length]);
         layout.save.dreamer = {
             knocks: [],
             ways: [],
@@ -214,4 +215,37 @@ test('it leaves someone by the bell, by a door, in their own bed or halfway up, 
         const settled = Object.values(layout.save.chunks).filter(({ returns }) => returns?.kind === 'animal');
         expect(settled.length).toBeGreaterThan(0);
     }
+});
+
+test('the lion waits under the sea only in a dream whose hall nobody came to or will, and then it has no hall', () => {
+    const { layout, from, rooms, journey } = walkedAshore(bySea[1]);
+    const { save } = layout;
+    const awaiting = Array.from(
+        { length: 60 },
+        (_, seed) => new WorldLayout(seed, emptySave(), { zone: 'sea' }),
+    ).filter((sea) => sea.awaitsLion({ x: 0, z: 0 }));
+    expect(awaiting.length).toBeGreaterThan(8);
+    expect(awaiting.length).toBeLessThan(35);
+
+    const [sea] = awaiting;
+    sea.save.chunks['4,4'] = { ...sea.chunk({ x: 4, z: 4 }), archetype: 'lionHall' };
+    expect(sea.awaitsLion({ x: 0, z: 0 })).toBe(true);
+    sea.save.discovered = ['4,4'];
+    expect(sea.awaitsLion({ x: 0, z: 0 })).toBe(false);
+
+    const along = (room: { x: number; z: number }) => placeOf(journey, room)?.along ?? 0;
+    const further = [...rooms].sort((a, b) => along(b) - along(a))[0];
+    save.once = { lionHall: further };
+    expect(along(further)).toBeGreaterThan(along(from));
+    expect(layout.awaitsLion(from)).toBe(false);
+
+    save.once = undefined;
+    const left = layout.leftOnBed(from, 'lion');
+    expect(left?.room).toBe('seaLion');
+    if (!left) return;
+
+    const chunk = chunkAt(...left.position, worldConfig.chunkSize);
+    expect(save.once).toEqual({ lionHall: chunk });
+    for (const room of rooms.slice(-12)) layout.commitInfo(room);
+    expect(layout.save.once?.lionHall).toEqual(chunk);
 });

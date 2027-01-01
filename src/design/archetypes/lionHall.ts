@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { scanBounds } from '../../construction/sculpt/scans';
 import { expandRect, rectAround } from '../../shared/rect';
-import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { greatHallRooms, hallPlaceOf } from '../greatHall';
@@ -94,6 +94,74 @@ const hallFrom = (context: ChunkContext): { middle: Vec2; looks: Side; hall: (ty
 };
 
 /**
+ * The lion on its block, the middle of it at `middle` in chunk coordinates, which may lie past the chunk, looking along `turns`, and
+ * its lamps, `brighter` times as strong as the least of them, and what lies on its polish `glinting` times as strong. The block has `sunk` so
+ * many metres into the floor.
+ */
+export const layLion = (
+    context: ChunkContext,
+    {
+        middle,
+        turns,
+        brighter,
+        glinting = 1,
+        sunk = 0,
+    }: { middle: Vec2; turns: QuarterTurns; brighter: number; glinting?: number; sunk?: number },
+): void => {
+    const { size, mesh } = context;
+    const stone = 'marbleNoir';
+    const top = block.height - sunk;
+    const [, [halfAcross, , halfAlong]] = scanBounds(lion.scan);
+    const [along, across] = [halfAlong, halfAcross].map((half) => half * lion.scale + block.past);
+    const foot = rectAround(middle, ...(turns % 2 ? ([along, across] as const) : ([across, along] as const)));
+    // Where the lion lies between chunks, each has its own part of the block to walk into, and the first draws it in one piece.
+    const isOurs = ([x, , z]: Vec3) => x >= 0 && x < size && z >= 0 && z < size;
+    const whole = expandRect(foot, block.foot);
+    const ownPart: Rect = {
+        x0: Math.max(whole.x0, 0),
+        z0: Math.max(whole.z0, 0),
+        x1: Math.min(whole.x1, size),
+        z1: Math.min(whole.z1, size),
+    };
+    context.placement.reserve(ownPart);
+    context.addBoxCollider(ownPart);
+    const course = (past: number, from: number, to: number) =>
+        mesh.roundedBox(stone, [foot.x0 - past, from, foot.z0 - past], [foot.x1 + past, to, foot.z1 + past], 0.015, 1);
+    const placement = {
+        position: middle,
+        turns,
+        elevation: top,
+        decay: 'whole',
+    } as const;
+    const inHall = (point: Vec3): Vec3 => {
+        let placed = point;
+        context.withFrame(placement, () => {
+            placed = mesh.toChunk(point);
+        });
+        return placed;
+    };
+    // Lit in chunk coordinates: a floodlight's spill goes astray in a turned frame.
+    for (const { from, at, light } of lamps)
+        if (isOurs(inHall(at)))
+            context.addFloodlight(inHall(from), inHall(at), {
+                ...light,
+                candela: light.candela * brighter,
+                behavior: steadyLight,
+                hooded: true,
+            });
+    for (const { at, color, candela } of glints)
+        if (isOurs(inHall(at)))
+            context.addLight(inHall(at), { color, candela: candela * glinting, behavior: steadyLight });
+    if (whole.x0 < 0 || whole.z0 < 0) return;
+
+    course(block.foot, -sunk, 0.18 - sunk);
+    course(0, 0.18 - sunk, top - 0.13);
+    course(0.07, top - 0.13, top);
+    context.withFrame({ ...placement, pose: { scale: lion.scale } }, () => mesh.scan('marbleJet', lion.scan));
+    context.addSight(middle, along, 'wondrous', { kind: 'animal', species: 'lion' });
+};
+
+/**
  * The hall of the lion: a floor of black and white squares under a roof too dark to see, and in the middle of it, raised over
  * your head on a block of black stone, a lion of marble as black as pitch, half as large again as life, lying with its
  * forepaws over the edge of its slab and looking straight at whoever comes in. The only light is on it, and is faint.
@@ -117,69 +185,12 @@ const lionHall: Archetype = {
             wallUpper: 'clubBlack',
         });
         lightDoors(context);
-        const { size, mesh } = context;
-        const stone = 'marbleNoir';
+        const { size } = context;
         const { middle, looks, hall } = hallFrom(context);
         context.raiseCeiling(hall.height);
         if (middle.some((at) => at < 0 || at > size)) return;
 
-        const frame = axisFrameTowards(looks);
-        const [, [halfAcross, , halfAlong]] = scanBounds(lion.scan);
-        const [along, across] = [halfAlong, halfAcross].map((half) => half * lion.scale + block.past);
-        const foot = rectAround(
-            middle,
-            ...(frame.axis === 'x' ? ([along, across] as const) : ([across, along] as const)),
-        );
-        // Where the lion lies between chunks, each has its own part of the block to walk into, and the first draws it in one piece.
-        const isOurs = ([x, , z]: Vec3) => x >= 0 && x < size && z >= 0 && z < size;
-        const whole = expandRect(foot, block.foot);
-        const ownPart: Rect = {
-            x0: Math.max(whole.x0, 0),
-            z0: Math.max(whole.z0, 0),
-            x1: Math.min(whole.x1, size),
-            z1: Math.min(whole.z1, size),
-        };
-        context.placement.reserve(ownPart);
-        context.addBoxCollider(ownPart);
-        const course = (past: number, from: number, to: number) =>
-            mesh.roundedBox(
-                stone,
-                [foot.x0 - past, from, foot.z0 - past],
-                [foot.x1 + past, to, foot.z1 + past],
-                0.015,
-                1,
-            );
-        const placement = {
-            position: middle,
-            turns: frame.facingAlong(1),
-            elevation: block.height,
-            decay: 'whole',
-        } as const;
-        const inHall = (point: Vec3): Vec3 => {
-            let placed = point;
-            context.withFrame(placement, () => {
-                placed = mesh.toChunk(point);
-            });
-            return placed;
-        };
-        // Lit in chunk coordinates: a floodlight's spill goes astray in a turned frame.
-        for (const { from, at, light } of lamps)
-            if (isOurs(inHall(at)))
-                context.addFloodlight(inHall(from), inHall(at), {
-                    ...light,
-                    candela: light.candela * hall.brighter,
-                    behavior: steadyLight,
-                    hooded: true,
-                });
-        for (const { at, ...glint } of glints)
-            if (isOurs(inHall(at))) context.addLight(inHall(at), { ...glint, behavior: steadyLight });
-        if (whole.x0 < 0 || whole.z0 < 0) return;
-
-        course(block.foot, 0, 0.18);
-        course(0, 0.18, block.height - 0.13);
-        course(0.07, block.height - 0.13, block.height);
-        context.withFrame({ ...placement, pose: { scale: lion.scale } }, () => mesh.scan('marbleJet', lion.scan));
-        context.addSight(middle, along, 'wondrous', { kind: 'animal', species: 'lion' });
+        layLion(context, { middle, turns: axisFrameTowards(looks).facingAlong(1), brighter: hall.brighter });
     },
 };
 
