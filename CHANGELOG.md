@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the ground
+
+This applies to every dream, including the one you are in. Rooms you have already walked through are put right as well.
+
+- When your street was put back on its hill, the lawns were not told. Neither were some of the houses. They stayed where they were, several metres down, and the trees stood over them on nothing.
+- They have come up. You may step off the end of the road again. There is something there.
+- In older dreams the open ground was sometimes laid by people who had been given another dream's drawings. They have been given yours.
+
 ## 1 January 2027, luggage
 
 This applies to the building, not to any dream.
