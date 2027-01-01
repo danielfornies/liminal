@@ -1,3 +1,4 @@
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import {
     convertToTexture,
     ivec2,
@@ -37,13 +38,13 @@ import { createGradeUniforms, filmGrade } from './filmGrade';
 import type { Haze } from './HazeGrid';
 import { lensBlur, sharpLens } from './LensBlur';
 import type { PictureSettings } from './picture';
-import type { QualityPreset } from './quality';
+import { type QualityPreset, samplesFor } from './quality';
 import type { ScenePass } from './ShaderWarmer';
 import { SunShafts } from './SunShafts';
 import { openWaterIn } from './sea/openWater';
 
 /** The passes that can be left out while the game goes on. */
-type ChosenPasses = Pick<QualityPreset, 'ambientOcclusion'> & Pick<PictureSettings, 'blur'>;
+type ChosenPasses = Pick<QualityPreset, 'ambientOcclusion'> & Pick<PictureSettings, 'blur' | 'edges'>;
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 /** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
@@ -80,8 +81,8 @@ const firstSampleOf = (depth: TextureNode): TextureNode =>
     });
 
 /**
- * HDR scene → ambient occlusion → the sea of cloud (`CloudSea`) → shafts of sun (`SunShafts`) → the eye stopping down against glare → bloom → tone mapping → the
- * lens blurring what is out of focus → film grade (soft focus, fringes, glow, fade, grain, dither).
+ * HDR scene → ambient occlusion → the sea of cloud (`CloudSea`) → shafts of sun (`SunShafts`) → the eye stopping down against glare → bloom → tone mapping →
+ * smoother edges, where the scene is drawn in one sample a pixel → the lens blurring what is out of focus → film grade (soft focus, fringes, glow, fade, grain, dither).
  *
  * The scene is drawn once, multisampled as the quality asks, and every pass after it reads its colour
  * and depth. Ambient occlusion is ground-truth occlusion at half resolution, from normals found from that
@@ -95,6 +96,8 @@ export class PostProcessing {
     private readonly arrivals: Arrivals;
     private readonly under = new BeneathWave();
     private readonly scenePass: ReturnType<typeof pass>;
+    /** The samples the scene is drawn in, which stay as they were when the dream opened. */
+    private readonly samples: number;
     private readonly seenDepth: TextureNode;
     private passes: ChosenPasses;
     private readonly clouds: CloudSea;
@@ -106,18 +109,19 @@ export class PostProcessing {
         scene: Scene,
         private readonly camera: PerspectiveCamera,
         quality: QualityPreset,
-        { blur }: Pick<PictureSettings, 'blur'>,
+        { blur, edges }: Pick<PictureSettings, 'blur' | 'edges'>,
         private readonly shared: SharedUniforms,
         noise: CloudNoise,
         private readonly haze: Haze,
     ) {
         watchWaterFrom(camera);
-        this.scenePass = pass(scene, camera, { samples: quality.msaaSamples, type: HalfFloatType });
+        this.samples = samplesFor(quality, edges);
+        this.scenePass = pass(scene, camera, { samples: this.samples, type: HalfFloatType });
         const depth = this.scenePass.getTextureNode('depth');
         // WebGL hands the depth over with one sample a pixel already.
-        const isSampledOften = quality.msaaSamples > 1 && 'isWebGPUBackend' in renderer.backend;
+        const isSampledOften = this.samples > 1 && 'isWebGPUBackend' in renderer.backend;
         this.seenDepth = isSampledOften ? firstSampleOf(depth) : depth;
-        this.passes = { ambientOcclusion: quality.ambientOcclusion, blur };
+        this.passes = { ambientOcclusion: quality.ambientOcclusion, blur, edges };
         this.arrivals = new Arrivals(renderer, camera);
         this.clouds = new CloudSea(shared, quality.cloudSteps, noise);
         this.shafts = new SunShafts(shared, quality.shaftSteps);
@@ -136,13 +140,15 @@ export class PostProcessing {
         const clouded = this.clouds.over(drawn, shaded, depth, this.camera);
         const lit = this.shafts.over(clouded, depth, this.camera);
         const adapted = vec4(lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'))), 1);
-        const display = convertToTexture(
+        const toned = convertToTexture(
             renderOutput(
                 vec4(adapted.rgb.add(glareRound(adapted, this.renderer).rgb), 1),
                 this.renderer.toneMapping,
                 SRGBColorSpace,
             ),
         );
+        const isStepped = this.samples < 2 && this.passes.edges !== 'off';
+        const display = isStepped ? convertToTexture(fxaa(toned)) : toned;
         const { arrivals, grade } = this;
         const waterIn = openWaterIn(this.shared, this.camera);
         const focus = this.passes.blur ? this.eye.nearness : undefined;
@@ -174,8 +180,8 @@ export class PostProcessing {
 
     /** Draws with these passes from the next frame on. */
     choose(passes: ChosenPasses): void {
-        const { ambientOcclusion, blur } = this.passes;
-        if (passes.ambientOcclusion === ambientOcclusion && passes.blur === blur) return;
+        const { ambientOcclusion, blur, edges } = this.passes;
+        if (passes.ambientOcclusion === ambientOcclusion && passes.blur === blur && passes.edges === edges) return;
 
         this.passes = passes;
         this.pipeline.outputNode = this.chain();

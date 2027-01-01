@@ -1,3 +1,5 @@
+import type { Drawing } from './OpeningWatch';
+
 /** Render settings traded against frame rate. */
 export type QualityPreset = {
     pixelRatioMax: number;
@@ -7,6 +9,10 @@ export type QualityPreset = {
     ambientOcclusion: boolean;
     /** Whether the strongest lamps throw small shadows past furniture (see `ContactShadows`). */
     contactShadows: boolean;
+    /**
+     * The samples each pixel of the scene is drawn in, or 0 for one and no more (see {@link EdgeLevel}). WebGPU knows only
+     * four. Applies after a reload.
+     */
     msaaSamples: number;
     /** Reflection resolution as a fraction of the screen's. */
     reflectionScale: number;
@@ -152,8 +158,31 @@ export const isResolutionLevel = (value: string | null): value is ResolutionLeve
 /** No coarser than this, however big the window: below it the picture breaks into blocks. */
 const minimumPixelRatio = 0.5;
 
-/** The least pixel ratio a phone or a tablet is drawn at: its screen is dense, and a pixel for each CSS pixel is a blur. */
-const handheldPixelRatio = 1.5;
+/**
+ * How the stair-steps along edges are smoothed: as the quality has it, not at all, in the finished picture (`light`), or by
+ * drawing the scene in four samples a pixel (`fine`), which alone keeps what is thinner than a pixel whole.
+ */
+export const edgeLevels = ['auto', 'off', 'light', 'fine'] as const;
+
+export type EdgeLevel = (typeof edgeLevels)[number];
+
+export const defaultEdges = 'auto' satisfies EdgeLevel;
+
+export const isEdgeLevel = (value: string | null): value is EdgeLevel => edgeLevels.some((level) => level === value);
+
+/** The samples a pixel the scene is drawn in, for someone who wants edges so. */
+export const samplesFor = ({ msaaSamples }: Pick<QualityPreset, 'msaaSamples'>, edges: EdgeLevel): number =>
+    ({ auto: msaaSamples, off: 0, light: 0, fine: 4 })[edges];
+
+/**
+ * The pixel ratio a phone or a tablet is drawn at, at most, at each resolution: its screen is dense, and a pixel for each CSS
+ * pixel is a blur.
+ */
+const handheldPixelRatios = {
+    '1080p': 1.5,
+    '1440p': 2,
+    full: Number.POSITIVE_INFINITY,
+} as const satisfies Record<ResolutionLevel, number>;
 
 /** A phone's browser closes a page whose workers hold too much together, which happens as a dream opens. */
 const handheldWorkers = { textures: 1, chunks: 1 } as const satisfies QualityPreset['workers'];
@@ -161,6 +190,7 @@ const handheldWorkers = { textures: 1, chunks: 1 } as const satisfies QualityPre
 /** For a phone that cannot hold even the lowest level: a quarter of the texels along each side, and as little else as goes. */
 const plain: QualityPreset = {
     ...qualityPresets.low,
+    pixelRatioMax: handheldPixelRatios[defaultResolution],
     maxPixels: 640 * 1000,
     shadowMapSize: 512,
     textureDetail: 0.25,
@@ -170,17 +200,28 @@ const plain: QualityPreset = {
 };
 
 /**
- * The preset of a level on a phone or a tablet. Its `maxPixels` still holds, so a large tablet draws no more than a desktop
- * does. At the lowest, textures are halved, since a phone's browser closes a page that holds as many as a desktop's may.
- * One that lost its dreams all the same is drawn to `isPlain`, whatever the level (`OpeningWatch.ts`).
+ * The preset of a level on a phone or a tablet. Its `maxPixels` still holds unless the player asks for a finer `resolution`, so
+ * a large tablet draws no more than a desktop does. At the lowest, textures are halved, since a phone's browser closes a page that holds as many as a desktop's may.
+ * One that lost its dreams all the same is drawn to `plain`, whatever the level (`OpeningWatch.ts`).
+ *
+ * On WebGPU four samples a pixel cost a phone next to no time, so it has them even at the lowest.
  */
-export const inHand = (level: QualityLevel, isPlain = false): QualityPreset => {
-    if (isPlain) return plain;
+export const inHand = (
+    level: QualityLevel,
+    drawing: Drawing = 'webgpu',
+    resolution: ResolutionLevel = defaultResolution,
+): QualityPreset => {
+    if (drawing === 'plain') return plain;
 
     const preset = qualityPresets[level];
     return {
         ...preset,
-        pixelRatioMax: Math.max(preset.pixelRatioMax, handheldPixelRatio),
+        pixelRatioMax: Math.max(preset.pixelRatioMax, handheldPixelRatios[resolution]),
+        maxPixels:
+            resolution === defaultResolution
+                ? preset.maxPixels
+                : Math.max(preset.maxPixels, resolutionBudgets[resolution]),
+        msaaSamples: drawing === 'webgpu' ? 4 : preset.msaaSamples,
         textureDetail: level === 'low' ? 0.5 : preset.textureDetail,
         workers: handheldWorkers,
     };

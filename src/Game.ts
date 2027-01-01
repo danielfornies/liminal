@@ -3,7 +3,7 @@ import { TitleMusic } from './audio/TitleMusic';
 import { type Dream, defaultDream } from './design/presets';
 import type { KeptSharpness } from './rendering/KeptSharpness';
 import type { OpeningWatch } from './rendering/OpeningWatch';
-import { keepPicture, type PictureSettings } from './rendering/picture';
+import { engineOf, engines, keepPicture, type PictureSettings } from './rendering/picture';
 import { element } from './ui/dom';
 import { PadControls } from './ui/PadControls';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
@@ -73,6 +73,7 @@ export class Game {
                 toggleMusic: () => this.app?.toggleMusic(),
                 picture: () => this.picture,
                 applyPicture: (picture) => {
+                    if (picture.engine !== this.picture.engine) opening.choose(engines[picture.engine]);
                     this.picture = picture;
                     keepPicture(picture);
                     this.app?.drawAs(picture);
@@ -97,7 +98,11 @@ export class Game {
         new PadControls(() => this.app?.hands);
         const { lost, drawing } = opening;
         if (lost) {
-            sharpness.fallBack();
+            sharpness.fallBack(lost.drawing !== engines.light);
+            if (engineOf(drawing) !== this.picture.engine) {
+                this.picture = { ...this.picture, engine: engineOf(drawing) };
+                keepPicture(this.picture);
+            }
             const now = lost.drawing === drawing ? '' : ` This one is ${drawing}.`;
             this.title.note(`This machine let go of the last dream (${lost.drawing}: ${lost.stage}).${now}`);
         }
@@ -153,7 +158,7 @@ export class Game {
                     picture: this.picture,
                     seed,
                     dream,
-                    drawing: this.opening.drawing,
+                    drawing: this.opening.begin(),
                     sharpness: this.sharpness.value,
                 },
                 {

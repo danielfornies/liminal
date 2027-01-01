@@ -44,9 +44,12 @@ export class KeptSharpness {
         if (sharper > sharpness && !(isCautious && sharper > most)) this.keep({ sharpness: sharper });
     }
 
-    /** Gives up every step up, since the machine let go of a dream: a larger picture takes more memory. */
-    fallBack(): void {
-        const sharpness = Math.min(this.value, 1);
+    /**
+     * Gives up every step up, since the machine let go of a dream: a larger picture takes more memory. Where no
+     * lighter way to draw is left, the picture is as small as it goes.
+     */
+    fallBack(hasLighter: boolean): void {
+        const sharpness = hasLighter ? Math.min(this.value, 1) : Math.min(...paceConfig.sharpness);
         this.keep({ sharpness, most: sharpness, until: this.now() + cautiousFor });
     }
 

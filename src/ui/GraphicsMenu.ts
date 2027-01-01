@@ -1,5 +1,7 @@
-import type { PictureSettings } from '../rendering/picture';
-import { fieldsOfView, qualityLevels, resolutionLevels } from '../rendering/quality';
+import { isHandheld } from '../player/touch';
+import { type Engine, engines, type PictureSettings } from '../rendering/picture';
+import { edgeLevels, fieldsOfView, qualityLevels, type ResolutionLevel, resolutionLevels } from '../rendering/quality';
+import { typedKeys } from '../shared/objects';
 import { element } from './dom';
 import { GalleryFrame } from './GalleryFrame';
 
@@ -13,6 +15,13 @@ export type GraphicsMenuActions = {
 /** A line of the menu: what it sets, what can be chosen and how each choice reads, and a word on it. */
 type Setting<Value> = { label: string; choices: readonly Value[]; say: (value: Value) => string; note: string };
 
+/** What each resolution is called on a phone or a tablet, whose screen has no name for its size. */
+const handheldResolutions = {
+    '1080p': 'usual',
+    '1440p': 'sharp',
+    full: 'sharpest',
+} as const satisfies Record<ResolutionLevel, string>;
+
 const settings: { [Key in keyof PictureSettings]: Setting<PictureSettings[Key]> } = {
     quality: {
         label: 'quality',
@@ -23,8 +32,22 @@ const settings: { [Key in keyof PictureSettings]: Setting<PictureSettings[Key]> 
     resolution: {
         label: 'resolution',
         choices: resolutionLevels,
+        say: (level) => (isHandheld ? handheldResolutions[level] : level),
+        note: isHandheld
+            ? 'The most the picture is drawn at. Sharper is heavier, and warms the phone.'
+            : 'The most the picture is drawn at. It is 1080p again on your next visit.',
+    },
+    edges: {
+        label: 'smooth edges',
+        choices: edgeLevels,
         say: (level) => level,
-        note: 'The most the picture is drawn at. It is 1080p again on your next visit.',
+        note: 'How the steps along edges are smoothed. Fine is the heaviest, and the best for branches and wires. Auto goes by the quality.',
+    },
+    engine: {
+        label: 'engine',
+        choices: typedKeys(engines).filter((engine) => engine !== 'fast' || 'gpu' in navigator),
+        say: (engine: Engine) => engine,
+        note: 'Light holds the least, and sees to quality and resolution itself. Steady takes more memory, and fast the most, but draws in about half the time. If the phone lets go of a dream, the next is lighter.',
     },
     blur: {
         label: 'blur',
@@ -39,6 +62,16 @@ const settings: { [Key in keyof PictureSettings]: Setting<PictureSettings[Key]> 
         note: 'From top to bottom: 72° is about 104° across on a wide screen.',
     },
 };
+
+/** The lines of the menu. Only a phone or a tablet has engines to choose from. */
+const shown = [
+    ...(isHandheld ? (['engine'] as const) : []),
+    'quality',
+    'resolution',
+    'edges',
+    'blur',
+    'fieldOfView',
+] as const satisfies readonly (keyof PictureSettings)[];
 
 /**
  * The graphics menu, laid over the card with the dream showing through. What is chosen in it changes nothing until
@@ -60,7 +93,7 @@ export class GraphicsMenu {
         this.frame.element.classList.add('graphics');
         this.frame.title.textContent = 'Graphics';
         this.applyButton.addEventListener('click', () => this.apply());
-        this.lines = [this.line('quality'), this.line('resolution'), this.line('blur'), this.line('fieldOfView')];
+        this.lines = [...shown].map((key) => this.line(key));
     }
 
     get element(): HTMLDivElement {
@@ -85,12 +118,14 @@ export class GraphicsMenu {
     }
 
     private apply(): void {
-        const { quality } = this.actions.picture();
+        const { quality, edges, engine } = this.actions.picture();
         this.actions.applyPicture(this.chosen);
         this.frame.hint.textContent =
-            this.chosen.quality === quality
-                ? 'Applied.'
-                : 'Applied. Shadows, lights and textures follow the next time a dream is opened.';
+            this.chosen.quality !== quality
+                ? 'Applied. Shadows, lights and textures follow the next time a dream is opened.'
+                : this.chosen.edges !== edges || this.chosen.engine !== engine
+                  ? 'Applied. Fine edges and the engine follow the next time a dream is opened.'
+                  : 'Applied.';
     }
 
     private line<Key extends keyof PictureSettings>(key: Key): GraphicsMenu['lines'][number] {
