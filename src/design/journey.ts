@@ -9,7 +9,7 @@ import { type Arrival, arrivalIn } from './arrivals';
 import { type Bays, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
 import { homeRailway } from './homeRailway';
-import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
+import { type DreamStep, dreamKey, dreamOf, type RuledDream, useDream, type WorldPreset, worldPreset } from './presets';
 import { deepPlaces } from './seaLock';
 import { transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, type HomeDoor, regionConfig, type ZoneOdds } from './worldConfig';
@@ -2120,6 +2120,26 @@ export const useDreamtStretches = (seed: number, stretches: readonly DreamtStret
 const dreamtOf = (seed: number): DreamtStretch[] => dreamtStretches.get(seed)?.stretches ?? [];
 
 /**
+ * The rules a world is laid by besides its seed. Each thread keeps its own, so a worker has to be told them before it draws
+ * anything of that world, or it lays its streets and its land by those of a new Drift.
+ */
+export type WorldRules = { edition: JourneyEdition; dream: RuledDream; isWalk: boolean; stretches: DreamtStretch[] };
+
+export const worldRulesOf = (seed: number): WorldRules => ({
+    edition: journeyEditionOf(seed),
+    dream: dreamOf(seed),
+    isWalk: !streetless.has(seed),
+    stretches: dreamtOf(seed),
+});
+
+export const useWorldRules = (seed: number, { edition, dream, isWalk, stretches }: WorldRules): void => {
+    useJourneyEdition(seed, edition);
+    useDream(seed, dream);
+    useHomeStreets(seed, isWalk);
+    useDreamtStretches(seed, stretches);
+};
+
+/**
  * A key for caches of anything worked out from a world's seed and its journey: the seed, with the edition
  * of its journey, its dream and the stretches its dreamer chose, so worlds of one seed laid by different
  * rules, or walked differently, never share what they work out.
@@ -2652,6 +2672,10 @@ const layJourney = (seed: number, edition: JourneyEdition, shape: JourneyShapeLa
 const plans = new Map<string, JourneyPlan>();
 const shapes = new Map<string, JourneyShapeLaid>();
 
+/** A key for caches of whatever the shape of a world's journey decides, whichever stretches its dreamer chooses. */
+export const shapeKeyOf = (seed: number): string =>
+    `${seed}/${journeyEditionOf(seed)}/${dreamKey(dreamOf(seed))}/${hasHomeStreets(seed)}`;
+
 /** The shape of a world's journey: pure, from the seed, the edition of the rules it is laid by and what its dreamer chose. */
 export const journeyPlan = (seed: number): JourneyPlan => {
     const key = worldKey(seed);
@@ -2660,7 +2684,7 @@ export const journeyPlan = (seed: number): JourneyPlan => {
         if (plans.size > 16) plans.clear();
         if (shapes.size > 16) shapes.clear();
         const edition = journeyEditionOf(seed);
-        const shapeKey = `${seed}/${edition}/${dreamKey(dreamOf(seed))}/${hasHomeStreets(seed)}`;
+        const shapeKey = shapeKeyOf(seed);
         const shape = shapes.get(shapeKey) ?? layShape(seed, edition);
         shapes.set(shapeKey, shape);
         plan = layJourney(seed, edition, shape);

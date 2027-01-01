@@ -579,8 +579,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **Built rooms come to the shore** (`shorePull` in `world/WorldLayout.ts`): beside it they stand level with the back of
     the beach or a storey over it, and rooms further in step down to them a climb at a time.
   - **A deep place comes out on a beach**, as a sea cave does, and nowhere else on the level.
-  - The land is worked out from the walk's line and its bays alone. `ChunkInfo.landForm` takes them to the workers, so anything
-    that keeps what it worked out from the land keys it by `landKey`.
+  - The land is worked out from the walk's line and its bays alone. `ChunkInfo.landForm` takes the bays to the workers and
+    `WorldRules` the rest, so anything that keeps what it worked out from the land keys it by `landKey`.
   - Before that edition the level belongs to each bay: where it meets the most of the floors along it. The first chunk built
     there saves it (`save.seas`), and a reef stands between two bays' waters.
 - **A great wave comes nearer the further the dream is walked** (`greatWave.ts`, `rendering/sea/Tsunami.ts`), and in most

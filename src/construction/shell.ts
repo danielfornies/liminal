@@ -495,6 +495,13 @@ const standsOver = ({ swell, villaBuildings, edges }: ChunkInfo, side: Side): nu
     return swellAt(swell, [x, z]);
 };
 
+/** Builds on the edge towards `side`, level with the building beyond it where one stands among the villas. */
+const onEdge = (context: ChunkContext, side: Side, draw: () => void): void => {
+    const height = standsOver(context.info, side);
+    if (height) context.steadily(() => context.raised(height, draw));
+    else draw();
+};
+
 const shapeShell = (context: ChunkContext): void => {
     const { size, ceilingHeight, mesh } = context;
     const { floor, ceiling } = context.info.zone.materials;
@@ -522,7 +529,7 @@ const shapeShell = (context: ChunkContext): void => {
         if (context.cragged.has(side) || context.hollowThrough.has(side)) continue;
         if (context.bordered(side)) buildLandBorder(context, side);
         else
-            context.raised(standsOver(context.info, side), () => {
+            onEdge(context, side, () => {
                 buildEdgeWall(context, side);
                 mesh.withoutHolding(() => drawLandFace(context, side));
             });
@@ -532,7 +539,7 @@ const shapeShell = (context: ChunkContext): void => {
         mesh.withoutHolding(() => sweepRound(context, corners, blocked, material, profile));
     runWallMouldings(context, corners, head);
     for (const side of sides)
-        context.raised(standsOver(context.info, side), () => {
+        onEdge(context, side, () => {
             addEdgeDoor(context, side, {
                 level: edgeOpeningLevel(context, side),
                 opening: edgeOpeningHeight(context, side),
@@ -540,7 +547,7 @@ const shapeShell = (context: ChunkContext): void => {
             });
         });
     for (const side of sides)
-        context.raised(standsOver(context.info, side), () => {
+        onEdge(context, side, () => {
             buildFacade(context, side, corners);
             hangEntranceSign(context, side);
         });
@@ -556,7 +563,9 @@ const shapeShell = (context: ChunkContext): void => {
 export const buildShell = (context: ChunkContext): void => {
     const { info, mesh, terrain } = context;
     if (info.waterline === undefined) {
-        context.steadily(() => shapeShell(context));
+        // Over the clouds the shell is the land far below, which the slope of the ways is not to lift.
+        if (info.zone.aloft) context.steadily(() => shapeShell(context));
+        else shapeShell(context);
         if (info.record.drowned) standSea(context);
         if (info.isStruck) strewWreck(context);
         return;

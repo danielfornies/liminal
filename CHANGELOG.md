@@ -11,6 +11,14 @@ This applies to every dream. Where a lift has already been promised, in the drea
 - You come out of a brick hut a long way from where you went in. It is best not to work out how far that was in steps.
 - In some places there is a flight too many. If you think you have passed a landing before, you have.
 
+## 1 January 2027, the ground
+
+This applies to every dream, including the one you are in. Rooms you have already walked through are put right as well.
+
+- When your street was put back on its hill, the lawns were not told. Neither were some of the houses. They stayed where they were, several metres down, and the trees stood over them on nothing.
+- They have come up. You may step off the end of the road again. There is something there.
+- In older dreams the open ground was sometimes laid by people who had been given another dream's drawings. They have been given yours.
+
 ## 1 January 2027, put together
 
 This applies to every dream, including the one you are in.
