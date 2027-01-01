@@ -4,6 +4,7 @@ import { proceduralZone } from '../../world/zoneMap';
 import { latestJourney, useJourneyEdition } from '../journey';
 import { chunkStrangeness } from '../strangeness';
 import { bandOdds, kinship, transitionConfig, yieldsTo } from '../transitions';
+import { villaBuildingAt } from '../villaBuildings';
 import { zones } from '../zones';
 
 describe('kinship', () => {
@@ -40,11 +41,14 @@ describe('borders between unrelated places', () => {
             for (let x = -40; x < 40; x++) {
                 for (let z = -40; z < 40; z++) {
                     const a = proceduralZone(seed, { x, z });
+                    // A building among the villas is the way in to whatever lies past it, kin or not.
+                    const isVilla = !!villaBuildingAt(seed, { x, z });
                     for (const [nx, nz] of [
                         [x + 1, z],
                         [x, z + 1],
                     ]) {
                         const b = proceduralZone(seed, { x: nx, z: nz });
+                        if (isVilla || villaBuildingAt(seed, { x: nx, z: nz })) continue;
                         if (!indoor(a) || !indoor(b) || kinship(a, b) !== 'foreign') continue;
 
                         touching++;
