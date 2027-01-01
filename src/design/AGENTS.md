@@ -639,6 +639,13 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **The sea it drew out comes back before it** (`floods`), up the beach and round whoever runs, `deep` enough to have to wade.
   - **The ground goes under them** (`quake.ts`) from when it sets out (`quakes`): a tremble, long heaves, and blows at no beat
     anybody could learn, which throw the head aside and take some of their pace. None of it for someone who asked for less motion.
+  - **Everything is drawn out to it first** (`shoreGives.ts`). The wind gets up and blows towards the wave, a boat moored by a jetty is
+    drawn out with nobody near it, and the jetty goes board by board, from its far end in to the shore.
+    - Its last bay holds until it is struck, the lamp lit and the chair on it, for someone may be sitting there.
+    - Whoever stands on the rest of it has the boards go from under them. What they stood on and what stopped them goes with what was
+      seen there (`holds` on a floor or a collider, `ChunkStreamer.giveWay`).
+    - The wind drops some seconds before it strikes, and nothing moves then but the wave.
+    - Nobody builds that again: a jetty by that beach is a few posts from then on (`isTornDown` in `ChunkInfo`).
   - **Then they are `under` it** with their eyes open, rolled over in black water full of what was in people's houses,
     some of which runs into them (`knocks`), the light less each time and their heart slowing until it stops
     (`heartbeatsUnder`). The water runs until its way is spent, hangs still, and draws back (`currentUnder`). Nothing they do helps.

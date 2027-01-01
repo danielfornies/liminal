@@ -62,6 +62,16 @@ export class WaveFalling {
         return this.fall.come === 0 ? 0 : clamp(Math.log(nearest / this.away) / Math.log(nearest / over.away), 0, 1);
     }
 
+    /** How long ago it set out, in seconds; 0 while it hangs there. */
+    get since(): number {
+        const { comes, breaks } = waveFallConfig;
+        const { state, come, seconds } = this.fall;
+        if (state === 'hangs') return 0;
+        if (state === 'comes') return come * comes;
+
+        return comes + seconds + (state === 'under' || state === 'over' ? breaks : 0);
+    }
+
     get isOver(): boolean {
         return this.fall.state === 'over';
     }
@@ -219,19 +229,24 @@ export class WaveFalling {
         return this.fall.state === 'breaks' ? smoothstep(...waveFallConfig.pours, this.broken) : 0;
     }
 
-    /** What it does to the ground, `seconds` into the dream. */
-    shakes(seconds: number): Quake {
+    /** How hard the ground shakes, from 0 to 1. */
+    get shaking(): number {
         const { throws, breaks, quakes } = waveFallConfig;
         const { from, over, lands } = quakes;
         const { state, come } = this.fall;
         if (state === 'breaks') {
             const since = (this.broken - throws.at) * breaks;
             const landing = since < 0 ? 0 : Math.exp(-since * 1.1);
-            return quakeAt(seconds, lerp(lerp(over, lands, this.broken ** 2), lands, landing));
+            return lerp(lerp(over, lands, this.broken ** 2), lands, landing);
         }
 
         const passing = state === 'passes' ? this.weight * lands : 0;
-        return quakeAt(seconds, state === 'comes' ? over * smoothstep(from, 1, come) ** 1.5 : passing);
+        return state === 'comes' ? over * smoothstep(from, 1, come) ** 1.5 : passing;
+    }
+
+    /** What it does to the ground, `seconds` into the dream. */
+    shakes(seconds: number): Quake {
+        return quakeAt(seconds, this.shaking);
     }
 
     update(under: UnderTheWave): void {

@@ -163,6 +163,8 @@ export type ChunkInfo = {
     seaLevel?: number;
     /** The kind of place the lock on the bed here lets out into, where it stands in a world that has one for it. */
     letsInto?: ZoneId;
+    /** Whether the great wave has gone through what stood out in its water, off the beach it came in over (`design/shoreGives.ts`). */
+    isTornDown?: true;
     /** The row of lamps from a cove to the lock out of it (`design/lampsOut.ts`), where it goes through or beside the chunk. */
     lampsOut?: LampRow;
     /** Whether it is of the beach the great wave has come in over, and holds what that left (`construction/props/shoreWreck.ts`). */

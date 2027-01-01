@@ -124,6 +124,16 @@ const seaUniforms = () => ({
     u_seaOutward: sharedVector4(new Vector4()),
     /** The way out to the great wave, along `x` and `z`, and how far it has come into view, from 0 where there is none to 1. */
     u_greatWave: sharedVector3(new Vector3()),
+    /**
+     * How the shore gives before the great wave (`design/shoreGives.ts`): the way out to it along `x` and `z`, the seconds since it set
+     * out, 0 while it has not, and how hard the ground shakes, from 0 to 1.
+     */
+    u_shoreGives: sharedVector4(new Vector4(0, 1, 0, 0)),
+    /**
+     * How far out it has drawn a boat, in metres; where the white water before it stands, in metres from the world's origin that same way,
+     * and how high.
+     */
+    u_shoreDrawn: sharedVector3(new Vector3()),
     /** The light its water scatters just under the surface, in the water's own colour. */
     u_seaLight: sharedVector3(new Vector3()),
     /**

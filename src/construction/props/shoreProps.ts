@@ -1,7 +1,9 @@
+import { boardHolds, holdsOut } from '../../design/shoreGives';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp2 } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
-import { onCircle } from '../../shared/vectors';
+import { hashUnit } from '../../shared/random';
+import { lerp3, onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -479,64 +481,162 @@ export const addSeaCave = (
         context.addSight([0, 0], 4, 'dreadful');
     });
 
-/**
- * A jetty `long` metres out to sea along +z, its deck at `height` over the frame's floor: boards on posts, a ramp up to
- * it from the shore, a rail down one side, and its far end gone, all but the posts and one lamp.
- */
-export const addJetty = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    { long, height, foot }: { long: number; height: number; foot: number },
-): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const [half, ramp, lost] = [1.15, 3.6, 2.2];
-        const [near, far] = [-long / 2, long / 2];
-        const deck = near + ramp;
-        const at = (z: number): number => (z < deck ? foot + ((height - foot) * (z - near)) / ramp : height);
-        const railed = random.pick([-1, 1]);
-        for (let z = near + 0.1; z < far; z += 0.235) {
-            const past = z - (far - lost);
-            // Towards the end more of the boards have gone, and those that are left have worked loose.
-            if (random.chance(past > 0 ? 0.35 + past * 0.28 : 0.025)) continue;
+/** How a jetty is built, in metres: half its width, its ramp, how much of its far end is gone, and from one pair of posts to the next. */
+const jettyBuilt = { half: 1.15, ramp: 3.6, lost: 2.2, bay: 2.1 } as const;
 
-            const loose = past > 0 ? 0.12 : 0.015;
+/** How high the bed lies under a point of a frame on the chunk's own floor plane. */
+const bedUnder = (context: ChunkContext, [x, z]: Vec2): number => {
+    const [cx, , cz] = context.mesh.toChunk([x, 0, z]);
+    return context.groundHeight([cx, cz]);
+};
+
+type JettySize = { long: number; height: number; foot: number };
+
+/** A jetty as it is drawn in its own frame: where along z it starts, its deck begins, its last good bay begins and ends and it ends, and how high it is there. */
+type Jetty = {
+    near: number;
+    deck: number;
+    lastBay: number;
+    last: number;
+    far: number;
+    at: (z: number) => number;
+    /** When what lies at `z` goes before the great wave, by a `luck` of its own. */
+    holdsAt: (z: number, luck: number) => number;
+    /** The luck of one part of it, drawn from no stream of the room's. */
+    luckOf: (...part: (string | number)[]) => number;
+};
+
+const measureJetty = (context: ChunkContext, { long, height, foot }: JettySize): Jetty => {
+    const { ramp, lost, bay } = jettyBuilt;
+    const [near, far] = [-long / 2, long / 2];
+    const [deck, last] = [near + ramp, far - lost];
+    const lastBay = last - bay * 1.45;
+    const place = context.mesh.toChunk([0, 0, 0]).map(Math.round);
+    return {
+        near,
+        deck,
+        lastBay,
+        last,
+        far,
+        at: (z) => (z < deck ? foot + ((height - foot) * (z - near)) / ramp : height),
+        holdsAt: (z, luck) =>
+            z > lastBay && z < last ? holdsOut : boardHolds(z < last ? (z - near) / (lastBay - near) : 2, luck),
+        luckOf: (...part) => hashUnit(context.info.worldSeed, ...place, ...part),
+    };
+};
+
+const layBoards = (context: ChunkContext, { near, deck, last, far, at, holdsAt, luckOf }: Jetty): void => {
+    const { mesh, random } = context;
+    const { half, ramp } = jettyBuilt;
+    for (let z = near + 0.1, board = 0; z < far; z += 0.235, board++) {
+        const past = z - last;
+        // Towards the end more of the boards have gone, and those that are left have worked loose.
+        if (random.chance(past > 0 ? 0.35 + past * 0.28 : 0.025)) continue;
+
+        const loose = past > 0 ? 0.12 : 0.015;
+        const wood = random.chance(0.3) ? 'deadwood' : 'bleachedWood';
+        const pivot: Vec3 = [random.range(-0.05, 0.05), at(z) - 0.03, z];
+        const phase = luckOf('board', board);
+        mesh.driven({ kind: 'torn', pivot, holds: holdsAt(z, phase), phase }, () =>
             mesh.orientedBox(
-                random.chance(0.3) ? 'deadwood' : 'bleachedWood',
-                [random.range(-0.05, 0.05), at(z) - 0.03, z],
+                wood,
+                pivot,
                 [half * 2 + random.range(-0.06, 0.14), 0.05, 0.205],
                 [
-                    z < deck ? -Math.atan2(height - foot, ramp) : 0,
+                    z < deck ? -Math.atan2(at(deck) - at(near), ramp) : 0,
                     random.range(-loose, loose),
                     random.range(-loose, loose) * 0.4,
                 ],
+            ),
+        );
+    }
+};
+
+/** The two beams its boards lie on, a length from each pair of posts to the next. */
+const layBearers = ({ mesh }: ChunkContext, { near, deck, last, at, holdsAt, luckOf }: Jetty): void => {
+    const { half, bay } = jettyBuilt;
+    const ends = [near];
+    for (let z = deck; z < last; z += bay) ends.push(z);
+    ends.push(last);
+    for (const x of [-half + 0.15, half - 0.15])
+        for (const [index, to] of ends.slice(1).entries()) {
+            const [a, b] = [ends[index], to].map((z): Vec3 => [x, at(z) - 0.15, z]);
+            const pivot = lerp3(a, b, 0.5);
+            const phase = luckOf('bearer', x < 0 ? 0 : 1, index);
+            mesh.driven({ kind: 'torn', pivot, holds: holdsAt(pivot[2], phase), phase }, () =>
+                mesh.tube('deadwood', a, b, 0.08, 6),
             );
         }
-        for (const x of [-half + 0.15, half - 0.15]) {
-            mesh.tube('deadwood', [x, foot - 0.15, near], [x, height - 0.15, deck], 0.08, 6);
-            mesh.tube('deadwood', [x, height - 0.15, deck], [x, height - 0.15, far - lost], 0.08, 6);
-        }
-        for (let z = deck; z <= far; z += 2.1)
-            for (const side of [-1, 1]) {
-                const x = side * (half + 0.12);
-                const tall = side === railed || z > far - lost ? 1.05 : random.range(0.15, 0.5);
+};
+
+/** Its posts, and the rope along the side that is `railed`. The one its lamp is on, at `lampAt` on the other side, holds. */
+const standPosts = (context: ChunkContext, jetty: Jetty, railed: number, lampAt: number): void => {
+    const { mesh, random } = context;
+    const { half, bay } = jettyBuilt;
+    const { deck, last, far, at, holdsAt, luckOf } = jetty;
+    const height = at(deck);
+    for (let z = deck; z <= far; z += bay)
+        for (const side of [-1, 1]) {
+            const x = side * (half + 0.12);
+            const tall = side === railed || z > last ? 1.05 : random.range(0.15, 0.5);
+            const phase = luckOf('post', side, Math.round(z * 10));
+            const isLamp = side !== railed && z > lampAt - 0.1;
+            // A post outlasts the boards on it, and some outlast all of them.
+            const holds = isLamp || phase > 0.7 ? holdsOut : holdsAt(z, phase) + 1.2;
+            mesh.driven({ kind: 'felled', pivot: [x, bedUnder(context, [x, z]), z], holds, phase }, () => {
                 mesh.taperedTube('tideFur', [x, height - 6, z], [x, height - 0.55, z], [0.15, 0.13], 8);
                 mesh.taperedTube('bleachedWood', [x, height - 0.55, z], [x, height + tall, z], [0.13, 0.11], 8);
-                context.addCircleCollider([x, z], 0.15);
-                if (side === railed && z + 2.1 <= far - lost) {
-                    mesh.tube('rope', [x, height + 0.95, z], [x, height + 0.78, z + 1.05], 0.018, 5);
-                    mesh.tube('rope', [x, height + 0.78, z + 1.05], [x, height + 0.95, z + 2.1], 0.018, 5);
-                }
-            }
+            });
+            context.holding(holds, () => context.addCircleCollider([x, z], 0.15));
+            if (side !== railed || z + bay > last) continue;
+
+            const middle = z + bay / 2;
+            const parts = Math.min(holds, holdsAt(z + bay, phase));
+            mesh.driven({ kind: 'torn', pivot: [x, height + 0.85, middle], holds: parts, phase }, () => {
+                mesh.tube('rope', [x, height + 0.95, z], [x, height + 0.78, middle], 0.018, 5);
+                mesh.tube('rope', [x, height + 0.78, middle], [x, height + 0.95, z + bay], 0.018, 5);
+            });
+        }
+};
+
+/** What is walked on of it, in lengths that go from under whoever is there, one after another. */
+const layJettyFloor = (context: ChunkContext, { near, deck, lastBay, far, at, holdsAt }: Jetty): void => {
+    const { half, lost } = jettyBuilt;
+    context.holding(holdsAt((near + deck) / 2, 0.5), () =>
         context.addFloorPolygon([
-            [-half, foot, near],
-            [half, foot, near],
-            [half, height, deck],
-            [-half, height, deck],
-        ]);
-        context.addFloorRegion({ x0: -half, z0: deck, x1: half, z1: far - lost * 0.7 }, height);
-        const lamp: Vec3 = [-railed * (half + 0.12), height + 1.75, deck + Math.floor((far - deck) / 2.1) * 2.1];
-        mesh.tube('seaRust', [lamp[0], height + 0.9, lamp[2]], [lamp[0], lamp[1] + 0.2, lamp[2]], 0.03, 6);
+            [-half, at(near), near],
+            [half, at(near), near],
+            [half, at(deck), deck],
+            [-half, at(deck), deck],
+        ]),
+    );
+    const lengths = 4;
+    const ends = Array.from({ length: lengths + 1 }, (_, index) => lerp(deck, lastBay, index / lengths));
+    for (const [index, z1] of [...ends.slice(1), far - lost * 0.7].entries())
+        context.holding(index === lengths ? holdsOut : holdsAt((ends[index] + z1) / 2, 0.5), () =>
+            context.addFloorRegion({ x0: -half, z0: ends[index], x1: half, z1 }, at(deck)),
+        );
+};
+
+/**
+ * A jetty `long` metres out to sea along +z, its deck at `height` over the frame's floor: boards on posts, a ramp up to
+ * it from the shore, a rail down one side, and its far end gone, all but the posts and one lamp. As the great wave comes in it goes
+ * board by board, all but its last bay (`design/shoreGives.ts`).
+ */
+export const addJetty = (context: ChunkContext, placement: PropPlacement, size: JettySize): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const { half, bay } = jettyBuilt;
+        const jetty = measureJetty(context, size);
+        const { deck, far } = jetty;
+        const railed = random.pick([-1, 1]);
+        const lampAt = deck + Math.floor((far - deck) / bay) * bay;
+        layBoards(context, jetty);
+        layBearers(context, jetty);
+        standPosts(context, jetty, railed, lampAt);
+        layJettyFloor(context, jetty);
+        const lamp: Vec3 = [-railed * (half + 0.12), size.height + 1.75, lampAt];
+        mesh.tube('seaRust', [lamp[0], size.height + 0.9, lamp[2]], [lamp[0], lamp[1] + 0.2, lamp[2]], 0.03, 6);
         addGlow(context, 'lanternGlow', { lightPosition: lamp, candela: 9 }, (slot) =>
             mesh.sphere(slot, lamp, 0.09, 10),
         );
@@ -544,6 +644,39 @@ export const addJetty = (
             segments: 10,
             topRadius: 0.03,
         });
+    });
+
+/** What the great wave has left of a jetty: its posts, snapped off or laid over in the bed, and a few of its boards among them. */
+export const addBrokenJetty = (context: ChunkContext, placement: PropPlacement, { long, height }: JettySize): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const { half, ramp, bay } = jettyBuilt;
+        for (let z = ramp - long / 2; z <= long / 2; z += bay)
+            for (const side of [-1, 1]) {
+                const x = side * (half + 0.12);
+                const ground = bedUnder(context, [x, z]);
+                const isLaid = random.chance(0.35);
+                const lean = isLaid ? random.range(1.38, 1.5) : random.range(0.02, 0.22);
+                const way = random.range(-0.5, 0.5);
+                const tall = (height - ground) * (isLaid ? random.range(0.6, 1) : random.range(0.25, 0.95));
+                const point = (along: number): Vec3 => [
+                    x + Math.sin(lean) * Math.sin(way) * along,
+                    ground + Math.cos(lean) * along + (isLaid ? 0.1 : 0),
+                    z + Math.sin(lean) * Math.cos(way) * along,
+                ];
+                mesh.taperedTube('tideFur', point(-0.5), point(tall * 0.8), [0.15, 0.13], 8);
+                mesh.taperedTube('bleachedWood', point(tall * 0.8), point(tall), [0.13, 0.05], 8);
+                if (!isLaid) context.addCircleCollider([x, z], 0.15);
+            }
+        for (let board = random.integer(3, 6); board > 0; board--) {
+            const at: Vec2 = [random.range(-2.4, 2.4), random.range(-long / 2, long / 2)];
+            mesh.orientedBox(
+                random.chance(0.3) ? 'deadwood' : 'bleachedWood',
+                [at[0], bedUnder(context, at) + 0.04, at[1]],
+                [half * random.range(0.8, 2), 0.05, 0.205],
+                [random.range(-0.06, 0.06), random.range(0, Math.PI), random.range(-0.06, 0.06)],
+            );
+        }
     });
 
 /** Half the width of a hotel's corridor, how high it is, how far apart its doors are, and how high its dado comes. */
