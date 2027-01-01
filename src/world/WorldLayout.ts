@@ -1711,7 +1711,9 @@ export class WorldLayout {
         this.save.stretches = [...(this.save.stretches ?? []), choice];
         useDreamtStretches(this.seed, this.save.stretches);
         this.dirty = true;
-        if (choice.family === own && !choice.themes) return false;
+        // Once a way out of the streets of home has turned the walk, no more of it is laid than as far as was looked ahead then.
+        const isTurned = joinsStreets(this.journeyEdition) && hasHomeStreets(this.seed) && next.index > 2;
+        if (choice.family === own && !choice.themes && !isTurned) return false;
 
         this.layAhead(here, next.border);
         return true;
@@ -2718,7 +2720,7 @@ export class WorldLayout {
         if (isAwake && this.chunk(house).zone === 'house') return false;
 
         this.save.awake = true;
-        this.update(chunk, { zone: 'realBedroom' });
+        this.update(chunk, { zone: 'realBedroom', finish: undefined });
         if (this.chunk(house).zone !== 'house') {
             this.layHouse({ zone: 'house', archetype: 'house', variant: this.chunk(chunk).variant, elevation: 0 });
             const { dreamer = freshDreamer(), statue, wave, waveAnswer } = this.save;

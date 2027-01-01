@@ -1,3 +1,4 @@
+import { streetHome } from '../../design/homeWindows';
 import { journeyConfig, journeyPlan, placeOf } from '../../design/journey';
 import { moodConfig } from '../../design/moods';
 import { bedroomConfig } from '../../design/worldConfig';
@@ -34,7 +35,8 @@ describe('WorldLayout', () => {
             expect(layout.chunk({ x: 0, z: 0 })).toEqual({
                 zone: 'bedroom',
                 archetype: 'bedroom',
-                variant: 0,
+                variant: streetHome.variant,
+                finish: streetHome.daylight,
                 elevation: 0,
             });
             const edges = layout.edgesOf({ x: 0, z: 0 });
@@ -54,7 +56,7 @@ describe('WorldLayout', () => {
         expect(layout.chunk({ x: 0, z: 0 })).toEqual({
             zone: 'realBedroom',
             archetype: 'bedroom',
-            variant: 0,
+            variant: streetHome.variant,
             elevation: 0,
         });
         expect(shapes()).toEqual(edges);
@@ -68,7 +70,12 @@ describe('WorldLayout', () => {
             // The dream beyond the door was walked through first, and saved as it was.
             layout.commitInfo(house);
             layout.wakeHome();
-            expect(layout.chunk(house)).toEqual({ zone: 'house', archetype: 'house', variant: 0, elevation: 0 });
+            expect(layout.chunk(house)).toEqual({
+                zone: 'house',
+                archetype: 'house',
+                variant: streetHome.variant,
+                elevation: 0,
+            });
             const edges = layout.edgesOf(house);
             for (const side of sides) {
                 const toBedroom = edgeKey(house, side) === edgeKey(bedroomConfig.chunk, door.side);
@@ -136,6 +143,7 @@ describe('WorldLayout', () => {
     test('keeps the hall a world started in before there was a bedroom, never walled in', () => {
         const save = emptySave();
         save.chunks['0,0'] = { zone: 'spa', archetype: 'grandPool', variant: 0 };
+        save.journey = 1;
         const edges = new WorldLayout(7, save).edgesOf({ x: 0, z: 0 });
         for (const side of sides) expect(edges[side].shape.kind).not.toBe('wall');
     });
@@ -310,7 +318,8 @@ describe('the exit', () => {
         const plan = journeyPlan(7);
         const [blind] = plan.deadEnds[0].chunks;
         expect(layout.commitInfo(blind).onward).toBeUndefined();
-        expect(new WorldLayout(7, emptySave(), { zone: 'spa' }).commitInfo({ x: 1, z: 1 }).onward).toBeUndefined();
+        // Of another seed, which is what says what world is walked.
+        expect(new WorldLayout(8, emptySave(), { zone: 'spa' }).commitInfo({ x: 1, z: 1 }).onward).toBeUndefined();
 
         const { onward } = layout.commitInfo(bedroomConfig.house);
         const kept = parseSave(JSON.parse(JSON.stringify(save)));
