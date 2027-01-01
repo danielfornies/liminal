@@ -6,17 +6,22 @@ import { clamp } from './math';
  * How far a swell lifts a point, in the coordinates its corner is given in: nothing without one, and at its edge past it.
  * Each of its squares is two flat triangles, so whatever is cut along its {@link swellCreases} lies flush on it.
  */
-export const swellAt = (swell: Swell | undefined, [x, z]: Vec2): number => {
-    if (!swell) return 0;
+export const swellAt = (swell: Swell | undefined, [x, z]: Vec2): number => (swell ? heightOn(swell, x, z) : 0);
 
-    const { corner, cell, cells, heights } = swell;
-    const [across, down] = [x - corner[0], z - corner[1]].map((metres) => clamp(metres / cell, 0, cells));
-    const [i, j] = [across, down].map((at) => Math.min(Math.floor(at), cells - 1));
+/** The same by numbers alone: it is asked for several times at every corner of a room. */
+const heightOn = ({ corner, cell, cells, heights }: Swell, x: number, z: number): number => {
+    const across = clamp((x - corner[0]) / cell, 0, cells);
+    const down = clamp((z - corner[1]) / cell, 0, cells);
+    const i = Math.min(Math.floor(across), cells - 1);
+    const j = Math.min(Math.floor(down), cells - 1);
     const [u, v] = [across - i, down - j];
-    const at = (column: number, line: number) => heights[(j + line) * (cells + 1) + i + column];
-    if (u + v <= 1) return at(0, 0) + u * (at(1, 0) - at(0, 0)) + v * (at(0, 1) - at(0, 0));
+    const first = j * (cells + 1) + i;
+    const beside = heights[first + 1];
+    const below = heights[first + cells + 1];
+    if (u + v <= 1) return heights[first] + u * (beside - heights[first]) + v * (below - heights[first]);
 
-    return at(1, 1) + (1 - u) * (at(0, 1) - at(1, 1)) + (1 - v) * (at(1, 0) - at(1, 1));
+    const last = heights[first + cells + 2];
+    return last + (1 - u) * (below - last) + (1 - v) * (beside - last);
 };
 
 /** Which lines a swell bends along: a point lies on one wherever any of these is a whole number. */
@@ -29,8 +34,8 @@ export const swellCreases = ({ corner, cell }: Swell, [x, z]: Vec2): readonly [n
 export const swellSlope = (swell: Swell, [x, z]: Vec2): Vec2 => {
     const half = swell.cell / 2;
     return [
-        (swellAt(swell, [x + half, z]) - swellAt(swell, [x - half, z])) / swell.cell,
-        (swellAt(swell, [x, z + half]) - swellAt(swell, [x, z - half])) / swell.cell,
+        (heightOn(swell, x + half, z) - heightOn(swell, x - half, z)) / swell.cell,
+        (heightOn(swell, x, z + half) - heightOn(swell, x, z - half)) / swell.cell,
     ];
 };
 

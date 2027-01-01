@@ -172,9 +172,8 @@ describe('the house come back to at night', () => {
         layout.returnHome();
         const { spawn, fixtures } = build(layout.commitInfo(chunk)).contents();
         expect(spawn?.bed).toBeDefined();
-        expect(fixtures.some(({ position, candela }) => candela > 0 && position[1] > 1 && position[1] < 1.1)).toBe(
-            true,
-        );
+        const lit = fixtures.filter(({ candela }) => candela > 0).map(({ position }) => position[1] - layout.homeFloor);
+        expect(lit.some((height) => height > 1 && height < 1.1)).toBe(true);
     });
 });
 

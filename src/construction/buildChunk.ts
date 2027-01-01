@@ -326,7 +326,8 @@ const addMeshes = (
     making: MeshMaking,
     castsAsOne: boolean,
 ): { animated: AnimatedGlow[] } & Pick<BuiltChunk, 'indoors' | 'nearby' | 'nearCasters'> => {
-    const built = [...meshes]
+    const built = meshes
+        .filter(({ parts: [{ slot }] }) => slot.seen?.metres !== Number.POSITIVE_INFINITY)
         .sort((a, b) => laidOver(b) - laidOver(a))
         .map((drawn) => ({ drawn, ...meshFrom(drawn, making) }));
     for (const { drawn, mesh } of built) {

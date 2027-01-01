@@ -21,9 +21,13 @@ export const creepers = {
     bougainvillea: { lit: 'bracts', shade: 'vineShade', flower: 'vineLeaf', share: 0.22 },
     flowering: { lit: 'vineLeaf', shade: 'vineShade', flower: 'bracts', share: 0.3 },
     olive: { lit: 'leafOlive', shade: 'leafDark' },
-    pine: { lit: 'leafPine', shade: 'leafDark' },
+    pine: { lit: 'leafPine', shade: 'needleOlive' },
+    plane: { lit: 'planeLeaf', shade: 'leafDark' },
+    shrub: { lit: 'leafGreen', shade: 'leafDark' },
+    ivy: { lit: 'leafDark', shade: 'leafDark' },
+    oleander: { lit: 'azalea', shade: 'leafDark', flower: 'leafGreen', share: 0.5 },
     lemon: { lit: 'vineLeaf', shade: 'leafDark' },
-    cypress: { lit: 'leafDark', shade: 'leafDark' },
+    cypress: { lit: 'cypressLeaf', shade: 'cypressLeaf' },
 } as const satisfies Record<string, Creeper>;
 
 export type CreeperId = keyof typeof creepers;
@@ -42,6 +46,7 @@ const creeperFor: Partial<Record<Foliage, CreeperId>> = {
     foliageDark: 'cypress',
     blossom: 'flowering',
     leafPine: 'pine',
+    leaf: 'shrub',
 };
 
 const up = new Vector3(0, 1, 0);

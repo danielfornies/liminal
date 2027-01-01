@@ -37,7 +37,9 @@ import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, f
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
 import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
-import { type HourName, hourNames } from './design/hours';
+import { isEstateRoom } from './design/hillEstate';
+import { isHomeRoom } from './design/homeHill';
+import { type HourName, homeSecond, hourNames } from './design/hours';
 import {
     type BeastCry,
     beasts,
@@ -50,7 +52,7 @@ import {
     springOf,
     struckAfter,
 } from './design/huntingBeasts';
-import { homeStreetsAt, placeOf } from './design/journey';
+import { hasHomeStreets, homeStreetsAt, placeOf } from './design/journey';
 import { knockConfig } from './design/knocking';
 import { leadingLightConfig } from './design/leadingLight';
 import { rememberStared } from './design/lookedAt';
@@ -125,6 +127,7 @@ import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { FramePace, screenPeriod } from './rendering/FramePace';
+import { summerRate } from './rendering/farHills';
 import { farPlane } from './rendering/farPlane';
 import { farWayLook } from './rendering/farWayLook';
 import { Glimpse } from './rendering/Glimpse';
@@ -187,10 +190,10 @@ import {
     type FootstepSurface,
     type LightFixture,
     outwardOf,
+    type PlacedSpawn,
     type Seat,
     type SeatPosture,
     type Side,
-    type Spawn,
     sides,
     type ZoneId,
 } from './types/world';
@@ -448,7 +451,7 @@ const mirrorFollows = 0.01;
 
 /** What pressing E would do: lie down in the bed, work a door, sit down, lean on a rail, take a hand, or get up. */
 type Action =
-    | { kind: 'bed'; home: Spawn & { bed: Bed } }
+    | { kind: 'bed'; home: PlacedSpawn & { bed: Bed } }
     | { kind: 'door'; door: Door }
     | { kind: 'seat'; aimed: AimedSeat }
     | { kind: 'rail'; ahead: RailAhead }
@@ -1966,6 +1969,7 @@ export class App {
                 this.layout.seed,
                 this.layout.sunsetWay,
                 this.options.hour && hourNames[this.options.hour],
+                hasHomeStreets(this.layout.seed) ? homeSecond : undefined,
             ),
             this.plans.isThere ? (center) => this.plans.air(center) : undefined,
         );
@@ -2257,7 +2261,7 @@ export class App {
 
     /** Hands the player the eye's pose, standing on the floor beneath it. */
     private standUp({ position, yaw, pitch }: EyePose): void {
-        this.player.teleport([position[0], 0, position[2]], yaw, pitch);
+        this.player.teleport([position[0], this.layout.homeFloor, position[2]], yaw, pitch);
     }
 
     private showEye({ position, yaw, pitch, roll = 0 }: EyePose): void {
@@ -2734,6 +2738,9 @@ export class App {
         const airs = performance.now();
         this.atmosphere.update(deltaSeconds, this.camera, air, castersMoved, sky.traits);
         this.waitingWork += performance.now() - airs;
+        const { u_summer } = this.shared;
+        const inSummer = Number(this.isSettingOff || isEstateRoom(record.archetype));
+        u_summer.value += (inSummer - u_summer.value) * (this.hazeSettled ? dampFactor(summerRate, deltaSeconds) : 1);
         this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);
         this.rollSea(deltaSeconds, sky.traits.wind);
         this.lightDoorways(focus, sky);
@@ -2895,8 +2902,9 @@ export class App {
         const inwards: Vec2 = [room.x - beyond.x, room.z - beyond.z];
         const middle = (axis: 'x' | 'z') => ((room[axis] + beyond[axis] + 1) / 2) * chunkSize;
         const [alongX, alongZ] = inwards[0] === 0 ? [along, 0] : [0, along];
+        const floor = isHomeRoom(room) ? this.layout.homeFloor : 0;
         return {
-            sill: [middle('x') + alongX, this.layout.elevation(room), middle('z') + alongZ],
+            sill: [middle('x') + alongX, this.layout.elevation(room) + floor, middle('z') + alongZ],
             inwards,
         };
     }
@@ -3161,7 +3169,7 @@ export class App {
     }
 
     /** The bed the player looks at within reach, home through the exit and yet to sleep: where to lie down. */
-    private aimedBed(): (Spawn & { bed: Bed }) | undefined {
+    private aimedBed(): (PlacedSpawn & { bed: Bed }) | undefined {
         if (!this.canUse || this.homecoming !== 'home') return undefined;
 
         const eye = this.camera.position;
@@ -3169,7 +3177,11 @@ export class App {
         if (!spawn?.bed) return undefined;
 
         const { pillow, facing } = spawn.bed;
-        const middle: Vec3 = [pillow[0] - Math.sin(facing) * 0.8, 0.5, pillow[2] - Math.cos(facing) * 0.8];
+        const middle: Vec3 = [
+            pillow[0] - Math.sin(facing) * 0.8,
+            spawn.height + 0.5,
+            pillow[2] - Math.cos(facing) * 0.8,
+        ];
         const to: Vec3 = [middle[0] - eye.x, middle[1] - eye.y, middle[2] - eye.z];
         const distance = Math.hypot(...to);
         const direction = this.camera.getWorldDirection(this.lookDirection);
@@ -3406,11 +3418,12 @@ export class App {
     /** Stands the player just inside the front door, which shuts behind them in the dark. */
     private comeIn(): void {
         const { position, yaw } = bedroomConfig.comesIn;
-        this.player.teleport([position[0], 0, position[1]], yaw, 0);
+        const floor = this.layout.homeFloor;
+        this.player.teleport([position[0], floor, position[1]], yaw, 0);
         this.drowsiness.reset();
         this.atmosphere.invalidate();
         this.ocean.invalidate();
-        this.playScene(comingIn({ position: [...position], yaw }), (stood) => this.standUp(stood));
+        this.playScene(comingIn({ position: [...position], yaw }, floor), (stood) => this.standUp(stood));
         this.save();
     }
 
@@ -3428,7 +3441,7 @@ export class App {
         if (!this.drowsiness.isAsleep || !bed) return;
 
         this.repose = undefined;
-        this.playScene(noddingOff(this.eyePose), () => this.sleepUntilMorning(bed));
+        this.playScene(noddingOff(this.eyePose, this.layout.homeFloor), () => this.sleepUntilMorning(bed));
     }
 
     private get eyePose(): EyePose {
@@ -3438,7 +3451,7 @@ export class App {
     }
 
     /** Back to bed: the player lies down and sleeps. */
-    private goToSleep(home: Spawn & { bed: Bed }): void {
+    private goToSleep(home: PlacedSpawn & { bed: Bed }): void {
         this.playScene(fallingAsleep(home.bed, home, this.eyePose), () => this.sleepUntilMorning(home.bed));
     }
 
@@ -3451,7 +3464,7 @@ export class App {
         const morning = this.streamer.ensure(bedroomConfig.chunk).spawn;
         if (!morning) return;
 
-        this.player.teleport([morning.position[0], 0, morning.position[1]], morning.yaw);
+        this.player.teleport([morning.position[0], morning.height, morning.position[1]], morning.yaw);
         this.atmosphere.invalidate();
         this.save();
         this.playScene(asleep(bed), () => {
@@ -3497,7 +3510,7 @@ export class App {
 
         this.repose = undefined;
         const out: Vec2 = [-door.normal[0], -door.normal[1]];
-        const scene = goingOut(this.eyePose, { position: frontDoor, yaw: yawAlong(out) });
+        const scene = goingOut(this.eyePose, { position: frontDoor, yaw: yawAlong(out) }, this.layout.homeFloor);
         this.eyes.fillWithDay(scene.length);
         this.audio.hush(0, scene.length + 1);
         this.playScene(scene, () => this.endGame());

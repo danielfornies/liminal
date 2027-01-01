@@ -6,7 +6,7 @@ import { bractSprayTexture, vineSprayTexture } from '../textures/gardenTextures'
 import { courseStoneTexture } from '../textures/grandTextures';
 import { cragRockTexture } from '../textures/rockTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { leafClusterTexture } from '../textures/wildTextures';
+import { pineTuftTexture } from '../textures/wildTextures';
 import { houseLeaf } from './gardenMaterials';
 import { hex, laidAt, plain, swatches, tiles } from './helpers';
 
@@ -55,9 +55,7 @@ const textures = {
     naveStone: laidAt([4.2, 3.2], (meters) =>
         courseStoneTexture({ seed: 13018, color: hex('#cdbd9a'), mortar: hex('#b5a684'), courses: 7, meters }),
     ),
-    pineRoof: recipe(() =>
-        leafClusterTexture({ seed: 13017, color: hex('#26331a'), tip: hex('#7a8a3a'), size: 512, leaf: 'needles' }),
-    ),
+    pineRoof: recipe(() => pineTuftTexture({ seed: 13017, color: hex('#26331a'), tip: hex('#7a8a3a') })),
     /** Doors and shutters of the houses on the cliff: boards, and the blue-green they have been painted every spring. */
     doorTeal: recipe(() => hoardingTexture({ seed: 13019, color: hex('#23757a'), size: 256, boards: 5, holds: 0.8 })),
     bracts: recipe(() => bractSprayTexture({ seed: 13015, color: hex('#8c1c70'), tip: hex('#e56ac0') })),

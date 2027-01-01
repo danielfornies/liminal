@@ -456,6 +456,10 @@ Natural things are never boxes or plain uprights. `nature.ts` builds these kinds
   (`addLeafMass`), a roof over the poles of a pergola (`layVineRoof`), a curtain down a face of rock (`hangCurtain`) and a
   strand (`addStrand`). What each is of is an entry in `creepers`. Prefer them wherever a plant is seen from close by or from
   under it, since a clump's dark core shows there;
+- **A tree of the streets of home throws its shade by patches nobody sees** (`addCrownShade` in `nature.ts`, `MeshBatcher.shading`): a few
+  hundred plain triangles strewn through its crown, in the one draw that throws the rest of the chunk's shadows. Its leaves throw
+  none. So the road is dappled as far off as there are shadows, and a crown is dark at its heart. A new tree there gets one.
+  **Its crown is `addLeafMass`, never `addLeafClump`**, whose solid cores show between the leaves in full sun.
 - drooping, ragged tiers of spruce boughs (`addSkirt`), feathered with fronds of needles hanging past their
   rims (`addBoughSprays`).
 

@@ -84,6 +84,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
 - `setLock` marks a chamber between the sea and the dry, and its two doors (`props/lockProps.ts`).
+- **What only throws a shadow is drawn by `mesh.shading(draw)`**: plain triangles that go into the chunk's one caster and are never
+  seen, for what would cost too much to throw its own.
 - **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
   further off (`world/nearby.ts`), and out of the sun's shadows. Stand something behind them that carries their look on,
   unless each is less than a pixel across from there, as a door's screws are.

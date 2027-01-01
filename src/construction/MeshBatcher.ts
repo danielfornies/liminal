@@ -585,6 +585,14 @@ export class MeshBatcher {
         this.seenAt({ kind: 'within', metres }, draw);
     }
 
+    /**
+     * Draws `draw` as what nobody ever sees but for the shade it throws: the patches a crown of leaves keeps the sun off, which
+     * cost the shadows next to nothing where the leaves themselves, thousands of cards with holes in them, would cost a great deal.
+     */
+    shading(draw: () => void): void {
+        this.seenAt({ kind: 'beyond', metres: Number.POSITIVE_INFINITY }, draw);
+    }
+
     private seenAt(seen: SeenAt, draw: () => void): void {
         const previous = this.seen;
         this.seen = seen;
@@ -1551,7 +1559,9 @@ export class MeshBatcher {
         const { still, moved } = this.partedBySwell(bucket);
         const { hangs, drives } = moved;
         // What hangs or is driven keeps its corners as they are, each with the pivot that carries it.
-        const { positions, normals, uvs } = hangs || drives ? moved : cutAlongCreases(moved, swell);
+        // Nor does what only throws a shade need to follow the slope between its corners.
+        const isWhole = hangs || drives || bucket.slot.seen?.metres === Number.POSITIVE_INFINITY;
+        const { positions, normals, uvs } = isWhole ? moved : cutAlongCreases(moved, swell);
         for (let corner = 0; corner < positions.length / 3; corner++) {
             const at = corner * 3;
             const point: Vec2 = [positions[at], positions[at + 2]];
@@ -1567,6 +1577,9 @@ export class MeshBatcher {
             if (hangs) hangs[corner * 4 + 1] += swellAt(swell, [hangs[corner * 4], hangs[corner * 4 + 2]]);
             if (drives) liftDrive(drives, corner, (pivot) => swellAt(swell, pivot));
         }
+        if (!still.positions.length)
+            return { slot: bucket.slot, positions, normals, uvs, ...(hangs && { hangs }), ...(drives && { drives }) };
+
         return {
             slot: bucket.slot,
             positions: still.positions.concat(positions),
@@ -1587,7 +1600,9 @@ export class MeshBatcher {
         for (let index = 0; index < edges.length; index += 2) between.push([edges[index], edges[index + 1]]);
         const taken = (ranges: readonly Vec2[]): Bucket => {
             const from = (values: readonly number[], stride: number) =>
-                ranges.flatMap(([first, last]) => values.slice(first * stride, last * stride));
+                ranges.length === 1
+                    ? values.slice(ranges[0][0] * stride, ranges[0][1] * stride)
+                    : ranges.flatMap(([first, last]) => values.slice(first * stride, last * stride));
             return {
                 slot,
                 positions: from(positions, 3),

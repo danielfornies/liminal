@@ -63,7 +63,7 @@ import {
 } from '../hillEstate';
 import { isStreetHome } from '../homeWindows';
 import type { Archetype } from './archetype';
-import { layVerge } from './estateVerge';
+import { growInCracks, layVerge } from './estateVerge';
 import { layPatio, patioReach } from './homePatio';
 import { buildTerraces } from './levels';
 import { type AxisFrame, axisFrame, axisFrameTowards, randomTurns, turnsToward } from './recipes';
@@ -507,6 +507,11 @@ const villaStreet: Archetype = {
         layGutter(context, frame, whole, road[0], 1);
         layGutter(context, frame, whole, road[1], -1);
         mendRoad(context, frame);
+        growInCracks(context, frame, {
+            walls: [pavementEdges[0] - wallInset + 0.14, pavementEdges[1] + wallInset - 0.14],
+            kerbs: [road[0] + 0.03, road[1] - 0.03],
+            raised: kerb,
+        });
     },
 };
 
