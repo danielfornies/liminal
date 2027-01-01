@@ -142,6 +142,10 @@ export class CoverMap {
         layers: number[],
     ) {
         this.camera.up.set(0, 0, -1);
+        // What is new to the map is drawn once its shader is compiled, rather than hold up the frame (`patches/`).
+        this.camera.userData.whenCompiled = () => {
+            this.drawnVersion = -1;
+        };
         this.camera.layers.disableAll();
         for (const layer of layers) this.camera.layers.enable(layer);
         this.sieve.depthNode = withoutSlender(this.drawn.depthTexture);

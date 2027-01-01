@@ -27,8 +27,18 @@ export const photoCatalog = {
     cliff: { asset: 'dark_rock', meters: 2.42 },
     /** Thin stones laid dry, one course on another. */
     dryStone: { asset: 'stacked_stone_wall', meters: 2 },
+    /** Plaster trowelled by hand and painted over, its strokes showing. */
+    plaster: { asset: 'painted_plaster_wall', meters: 2 },
+    /** Loop-pile carpet, trodden and grubby. */
+    carpet: { asset: 'dirty_carpet', meters: 0.6 },
+    /** Coarse cloth, its threads over and under one another. */
+    hessian: { asset: 'hessian_230', meters: 0.27 },
+    /** Steel rusted right over, in scales and runs. */
+    rust: { asset: 'rust_coarse_01', meters: 2.2 },
     /** Smooth cast concrete, its pores and blowholes open. */
     concrete: { asset: 'concrete_wall_008', meters: 2.71 },
+    /** Concrete washed while it set, so its pebbles stand out of it. */
+    pebbledConcrete: { asset: 'gravel_embedded_concrete', meters: 2 },
     /** Worn asphalt, its stones showing. */
     asphalt: { asset: 'asphalt_01', meters: 2.08 },
     /** Wet brown mud, churned into lumps. */

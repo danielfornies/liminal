@@ -240,7 +240,7 @@ and `never` keeps it off, as on snow itself.
 
 ## Photographs
 
-Wood, grounds, bark, stone, concrete and asphalt look real because they are: their grain, needles, pebbles
+Wood, grounds, bark, stone, concrete, asphalt, plaster, carpet, cloth and rust look real because they are: their grain, needles, pebbles
 and pores come from CC0 photographs of real surfaces from Poly Haven, each listed in
 `textures/photoCatalog.ts` with the metres it covers. The generator still draws the layout, so seeded variety stays:
 
@@ -252,6 +252,12 @@ and pores come from CC0 photographs of real surfaces from Poly Haven, each liste
   too unless it has a grain (bark), and blended into the next, so the photograph's own repeat never shows;
 - rock, bedded strata, cut stone, setts, concrete, asphalt and soil keep their own generators' stains,
   joints and cracks, and `overlayPhoto` lays a photograph's pores and fissures over them;
+- plaster and old paint (`plasterTexture`) keep only their soft mottling and take every stroke and pit from the photograph, `plaster`
+  unless another is named, as smooth concrete names `concrete`. Given no `meters` it lays none, for the white walls of a
+  gallery and for what is no plaster at all;
+- carpet takes the relief of its loops from the photograph and next to none of its dye (`pileContrast`), since yellow threads
+  run through the one there is;
+- cloth (`fabricTexture`, `fabricPanelTexture`) repeats its photograph edge to edge (`tiledPhoto`), so its threads run on unbroken;
 - crag rock (`cragRockTexture`) lays the photograph of a cliff in patches that are never turned, their borders along
   its own joints, so its ledges and cracks run on level;
 - a photograph is read as the texture's texels see it (`photo(name, texelMeters)`): it is halved until

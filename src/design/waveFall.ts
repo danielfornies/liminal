@@ -51,16 +51,15 @@ export const waveFallConfig = {
     comes: 27,
     /**
      * How fast it sets out, and how fast it still runs as it comes over the beach, to its speed over all of the way. It gathers
-     * way between, slows where the sea shoals, and there rears up so many times as high.
+     * way between, slows a little where the sea shoals, and goes on at that pace as it breaks.
      */
-    runs: { first: 0.22, last: 0.36 },
-    rears: 1.24,
+    runs: { first: 0.22, last: 0.66 },
     /** How many times as fast its water climbs by then. */
-    hastens: 3,
+    hastens: 1.4,
     /** How long it is about it before the shore of someone who is out of its reach as it lands. */
     passes: 15,
     /** How long its crest takes to come down over them, and for how much of the end of that it is quiet. */
-    breaks: 8,
+    breaks: 5.6,
     quiet: 0.5,
     /** How long they are under it with their eyes open, and how long in the dark after that. */
     under: 12,
@@ -69,10 +68,13 @@ export const waveFallConfig = {
     heart: { from: 152, to: 40, stops: 1.9 },
     /** When something it took with it runs into them there, in seconds from when it struck. */
     knocks: [0.55, 1.2, 1.75, 2.9, 3.7, 5.4, 7.6],
-    /** How it stands once it is over the beach: how far off, how far its crest hangs out, to its height, and how much of the haze is left on it. */
-    over: { away: 170, leans: 0.42, veiled: 0.02 },
+    /**
+     * How it stands once it is over the beach: how far off, how `steep` its crest then lies over them, as its height to how far off it is,
+     * how far that hangs out, to its height, and how much of the haze is left on it.
+     */
+    over: { away: 230, steep: 1.25, leans: 0.42, veiled: 0.02 },
     /** From how far over the shore it is its crest begins to come down, and how far down it is as it breaks, from 0 to 1. */
-    begins: { from: 0.42, closed: 0.46 },
+    begins: { from: 0.4, closed: 0.1 },
     /** Its crest come down: how low it hangs over them in metres, and how near its face has run by then. */
     shut: { hangs: 26, away: 16 },
     /**
@@ -80,7 +82,7 @@ export const waveFallConfig = {
      * lands. Before someone out of its reach it lands `short`, that share of the way from them to its face, and is spent in so
      * many seconds.
      */
-    throws: { ahead: 276, at: 0.44, short: 0.42, spent: 4 },
+    throws: { ahead: 215, at: 0.6, short: 0.42, spent: 4 },
     /**
      * The white water, in metres. `foot` is what it ploughs up before its face, from that share of the way to it, and how high by the
      * time it reaches them; `burst` is the sea stood up where its crest lands, at its highest and as it comes back at them.
@@ -90,24 +92,24 @@ export const waveFallConfig = {
      */
     white: {
         splash: { off: 0.6, from: 1.5, lasts: 5, stands: 185 },
-        foot: { off: 0.8, from: 9, to: 26 },
+        foot: { off: 0.8, from: 12, to: 34 },
         burst: { stands: 88, returns: 34 },
         reaches: { short: 13, within: 8.5, stands: 1.1, high: 30, last: 0.8, back: 2.1, sinks: 3.2 },
     },
     /** How dark its water is by the time it is over the beach, to what it was, and how much of its own light is in its crest. */
-    look: { shade: 0.4, glow: 0.55 },
+    look: { shade: 0.95, glow: 1.6 },
     /** What is left of the day under it by then, and what is left to see by, there and as its crest shuts. */
-    light: 0.3,
-    gloom: [0.72, 0.6],
+    light: 0.5,
+    gloom: [0.88, 0.3],
     /** From how far in what falls from its crest falls on them, and until when all of it does. */
     rains: [0.45, 0.85],
     /** From how far through its breaking the water off its crest falls on them, and by when it is all there is. */
-    pours: [0.5, 0.99],
+    pours: [0.76, 0.99],
     /**
      * The sea it drew out comes back up the beach before it: from how far in, by how far through its breaking all of it is
      * there, and how deep it then stands round them, in metres, or round someone it only just does not reach.
      */
-    floods: { from: 0.8, until: 0.62, deep: 1.05, spent: 0.16 },
+    floods: { from: 0.84, until: 0.62, deep: 1.05, spent: 0.16 },
     /** Under it, the water has spent its way after so many seconds, and then draws back so fast, to what it was, within so many more. */
     currents: { spent: 6.4, back: 0.42, draws: 2.2 },
     /** How hard the ground shakes (`quake.ts`) from when it sets out, as it stands over the beach, and as its crest lands. */
@@ -122,6 +124,13 @@ export const waveRun = (come: number): number => {
     const [square, cube] = [come ** 2, come ** 3];
     return 3 * square - 2 * cube + first * (cube - 2 * square + come) + last * (cube - square);
 };
+
+/**
+ * How much of the view it fills, as its height to how far off it is, from `hung` as it hangs to where it stands over the beach, `fall`
+ * of the way there. That goes up all the way in, and no further than leaves its crest in sight, with the sky over it.
+ */
+export const waveFills = (hung: number, fall: number): number =>
+    lerp(hung, waveFallConfig.over.steep, clamp(fall, 0, 1) ** 1.3);
 
 /** The wave as it goes on over a shore. Once it has set out it neither waits nor draws back. */
 export const advanceWaveFall = (
@@ -174,7 +183,7 @@ export const whiteWaterAt = (broken: number): { foot: WhiteWater; burst: WhiteWa
     // It lands as far ahead of the face as it was thrown.
     const lands = throws.ahead - lerp(over.away, shut.away, throws.at);
     return {
-        foot: { away: lerp(over.away * foot.off, 0, broken), high: lerp(foot.from, foot.to, broken) },
+        foot: { away: over.away * foot.off * (1 - broken ** 1.25), high: lerp(foot.from, foot.to, broken) },
         burst: {
             away: -lerp(lands, 0, since ** 1.6),
             high:

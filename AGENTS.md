@@ -75,6 +75,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `src/ui/` | The cards, the galleries, the map, prompts, touch and gamepad controls, architect mode | [`src/ui/AGENTS.md`](src/ui/AGENTS.md) |
 | `index.html`, `src/boot.ts` | The signature, DAFO, shown while the game downloads, and the way from it to the title card | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
+| `patches/` | What `pnpm install` changes in three.js ([`src/rendering/AGENTS.md`](src/rendering/AGENTS.md)) | |
 | `scripts/` | Tools: imports, photographs, playthroughs, the tests' helpers | [`scripts/AGENTS.md`](scripts/AGENTS.md) |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `desktop/` | The game as a program for Windows, Mac and Linux | [`desktop/AGENTS.md`](desktop/AGENTS.md) |

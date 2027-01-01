@@ -7,7 +7,7 @@ import {
     waveManners,
     waveStance,
 } from '../../design/greatWave';
-import { waveFallConfig } from '../../design/waveFall';
+import { waveFallConfig, waveFills } from '../../design/waveFall';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { createTsunamiMaterial, createTsunamiState, waveAir, waveShape } from '../../materials/tsunamiMaterial';
 import { clamp, lerp, smoothstep } from '../../shared/math';
@@ -268,12 +268,14 @@ export class Tsunami {
         if (!stance) return;
 
         const { height, away, apron, leans, veiled, look, closes, thrown, lands, least, spills, boils } = this.state;
-        const { over, shut, look: near, rears } = waveFallConfig;
+        const { over, shut, look: near } = waveFallConfig;
         const { fall, breaking } = this;
         const { broken, isPassing } = breaking;
         // As it is seen, twice as near is as big a step from far off as from close by.
-        const comesTo = lerp(stance.away * (over.away / stance.away) ** fall, shut.away, isPassing ? 0 : broken);
-        const tall = stance.height * this.manner.tall * lerp(1, rears, smoothstep(0.1, 1, this.comes));
+        const cameTo = stance.away * (over.away / stance.away) ** fall;
+        const comesTo = lerp(cameTo, shut.away, isPassing ? 0 : broken);
+        // It fills more and more of the view, and its crest stays in sight over it until that is thrown.
+        const tall = cameTo * waveFills((stance.height * this.manner.tall) / stance.away, fall);
         boils.value = smoothstep(0, 0.45, this.comes);
         for (const [name, uniform] of typedEntries(look)) if (uniform) uniform.value = this.manner.look[name];
         // It darkens, and comes out of the haze, all the way in.
