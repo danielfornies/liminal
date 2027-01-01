@@ -13,6 +13,7 @@ import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
 import type { LockHeard } from './audio/lockSound';
 import type { HeardEmitter } from './audio/RecordedSounds';
+import { acousticsOf } from './audio/roomAcoustics';
 import type { Heard } from './audio/soundEvents';
 import type { TitleMusic } from './audio/TitleMusic';
 import {
@@ -663,6 +664,8 @@ export class App {
     private alongBand?: number;
     /** The chunk the player stood in last frame: the dreamer chooses the way ahead on stepping into another. */
     private lastChunk?: ChunkCoordinates;
+    /** The chunk whose echo is heard, by its key. */
+    private heardRoom?: string;
     /** Whether the exit is a few rooms off on foot, worked out only for someone due a last meeting with the statue. */
     private nearExit = false;
     /** Whether the walk is still on the streets of home, on the way out, where nobody and nothing is met. */
@@ -2640,6 +2643,16 @@ export class App {
         return recordOf(typedKeys(waitingWork), (kind) => waitingWork[kind] * share);
     }
 
+    /** Has the room the player steps into answer what is heard there from now on. */
+    private hearRoom(here: ChunkCoordinates): void {
+        const key = chunkKey(here);
+        const room = key === this.heardRoom ? undefined : this.streamer.chunk(here);
+        if (!room) return;
+
+        this.heardRoom = key;
+        this.audio.enterRoom(acousticsOf(room.surfaces));
+    }
+
     private simulate(deltaSeconds: number): void {
         const focus: Vec2 = [this.player.position.x, this.player.position.z];
         const here = chunkAt(focus[0], focus[1], worldConfig.chunkSize);
@@ -2659,6 +2672,7 @@ export class App {
             this.zone = zone;
             this.audio.setZone(zone, this.layout.chunk(here).finish);
         }
+        this.hearRoom(here);
         if (zone === 'realBedroom') {
             this.audio.hearFrom('outdoors', this.placeSound(bedroomWindow));
             this.audio.hearFrom('clock', this.placeSound(bedroomClock));
