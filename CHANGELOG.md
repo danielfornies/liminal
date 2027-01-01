@@ -2,6 +2,23 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, a smoother walk
+
+This applies to every dream, including the one you are in.
+
+- The places far off used to be put out again, all of them, whenever one of them changed. You may have felt it as a step that took longer than the others. Now only the one that changed is put out again.
+- The light in a room you have not reached yet arrives over several moments instead of one. You are not meant to notice. Please walk on.
+- The plates are round. They had sixteen corners, or ten.
+- The fruit in the bowls used to lie inside other fruit. It lies on it now. There are limes, and pomegranates. You know about pomegranates.
+
+## 1 January 2027, a blink
+
+This applies to every dream, including the one you are in. It is for slower machines, and phones.
+
+- When your machine fell behind, we made the picture a little smaller to help it along. Everything went black for an instant while we did.
+- You may have thought that you had blinked. That was us.
+- The picture is still made smaller. It is done between one moment and the next now, and nobody sees.
+
 ## 1 January 2027, chair legs
 
 This applies to every dream, including the one you are in.

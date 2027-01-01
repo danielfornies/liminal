@@ -7,7 +7,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import { facing, normalOf } from '../elements/ramps';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Quad } from '../quads';
-import { drawFruit, drawLikeness, inPlaceOf } from './drawLikeness';
+import { drawFruit, drawLikeness, heapedFruit, inPlaceOf } from './drawLikeness';
 
 /**
  * More small things for the tops of a room: letters and telephones, teapots and flowers, shoes, toys,
@@ -836,20 +836,21 @@ const draws: Record<Curio, Draw> = {
         cyl(mesh, bowl, [0, 0], 0.02, [0.01, 0.03], 0.03);
         mesh.torus(bowl, [0, 0.07, 0], 0.14, 0.005, { axis: 'y' });
         const count = random.integer(3, 6);
-        for (let fruit = 0; fruit < count; fruit++)
-            drawFruit(
-                mesh,
-                pick(random, [
-                    'leaf',
-                    'plasticRed',
-                    'signOrange',
-                    'plasticYellow',
-                    'carMustard',
-                    'plumVelvet',
-                ] as const),
-                [random.range(-0.07, 0.07), 0.08 + random.range(0, 0.04), random.range(-0.07, 0.07)],
-                { radius: random.range(0.026, 0.036), segments: 7 },
-            );
+        for (const [x, y, z] of heapedFruit(count, 0.033, 0.062, count)) {
+            const fruit = pick(random, [
+                'leaf',
+                'plasticRed',
+                'signOrange',
+                'plasticYellow',
+                'carMustard',
+                'plumVelvet',
+            ] as const);
+            const nudged = (): number => random.range(-0.002, 0.002);
+            drawFruit(mesh, fruit, [x + nudged(), y + nudged(), z + nudged()], {
+                radius: random.range(0.029, 0.034),
+                segments: 7,
+            });
+        }
     },
     cakeStand: (mesh, random) => {
         const plate = pick(random, ['porcelain', 'celadon', 'glass', 'pewter'] as const);

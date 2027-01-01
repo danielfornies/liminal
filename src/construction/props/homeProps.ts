@@ -9,7 +9,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { drawCushion } from '../elements/soft';
 import { addPlainChair } from '../elements/surreal';
-import { drawFruit } from './drawLikeness';
+import { drawFruit, heapedFruit } from './drawLikeness';
 import { drawHangingCoat, dreamerCloth } from './dreamer/hangingCoat';
 import { drawFigure } from './figures';
 import { corners } from './homeFurniture';
@@ -1282,14 +1282,10 @@ const drawDiningTableFittings = (
         mesh.cylinder(holder, [middle, 0], 0.012, [base + 0.3, base + 0.4], { segments: 6 });
         mesh.cylinder(holder, [middle, 0], 0.03, [base + 0.3, base + 0.31], { segments: 8 });
     } else if (centre === 'bowl')
-        for (let fruit = 0; fruit < 5; fruit++) {
-            const angle = context.random.range(0, Math.PI * 2);
-            drawFruit(
-                mesh,
-                context.random.pick(['signOrange', 'leaf', 'signalRed'] as const),
-                [middle + Math.cos(angle) * 0.05, base + 0.08 + (fruit > 2 ? 0.03 : 0), Math.sin(angle) * 0.05],
-                { radius: 0.032, segments: 6 },
-            );
+        for (const [x, y, z] of heapedFruit(5, 0.032, base + 0.088, middle * 20)) {
+            const nudged = context.random.range(-0.002, 0.002);
+            const fruit = context.random.pick(['signOrange', 'leaf', 'signalRed'] as const);
+            drawFruit(mesh, fruit, [middle + x + nudged, y, z], { radius: 0.032, segments: 6 });
         }
 };
 
@@ -1318,7 +1314,7 @@ export const addDiningTable = (
         for (let seat = 0; seat < perSide * 2; seat++) {
             const side = seat < perSide ? -1 : 1;
             const x = -half + 0.32 + (seat % perSide) * 0.64;
-            if (!empty || seat % 2 === 0) layPlace(context, [x, side], china, glass, base);
+            if (!empty || seat % 2 === 0) mesh.closely(() => layPlace(context, [x, side], china, glass, base));
             if (options.chairs !== false && random.chance(filled))
                 addPlainChair(
                     context,
@@ -1332,35 +1328,39 @@ export const addDiningTable = (
         }
         const centre = random.pick(['candle', 'candle', 'bowl', 'none'] as const);
         const middle = random.range(-0.15, 0.1);
-        if (centre === 'candle')
-            mesh.lathe(
-                material === 'plasterCast' ? material : 'brass',
-                [middle, base, 0],
-                [
-                    [0, 0],
-                    [0.06, 0],
-                    [0.02, 0.05],
-                    [0.015, 0.28],
-                    [0.03, 0.3],
-                    [0, 0.3],
-                ],
-                10,
-            );
-        else if (centre === 'bowl')
-            mesh.lathe(
-                material === 'plasterCast' ? material : random.pick(['glass', 'plasticWhite', 'brass'] as const),
-                [middle, base, 0],
-                [
-                    [0, 0],
-                    [0.07, 0],
-                    [0.14, 0.08],
-                    [0.13, 0.085],
-                    [0, 0.03],
-                ],
-                10,
-            );
+        mesh.closely(() => {
+            if (centre === 'candle')
+                mesh.lathe(
+                    material === 'plasterCast' ? material : 'brass',
+                    [middle, base, 0],
+                    [
+                        [0, 0],
+                        [0.06, 0],
+                        [0.02, 0.05],
+                        [0.015, 0.28],
+                        [0.03, 0.3],
+                        [0, 0.3],
+                    ],
+                    10,
+                );
+            else if (centre === 'bowl')
+                mesh.lathe(
+                    material === 'plasterCast' ? material : random.pick(['glass', 'plasticWhite', 'brass'] as const),
+                    [middle, base, 0],
+                    [
+                        [0, 0],
+                        [0.07, 0],
+                        [0.14, 0.08],
+                        [0.13, 0.085],
+                        [0, 0.03],
+                    ],
+                    10,
+                );
+        });
         context.withDetail('diningTableFittings', () => {
-            drawDiningTableFittings(context, material, legs, half, thick, cloth, centre, middle, base);
+            mesh.closely(() =>
+                drawDiningTableFittings(context, material, legs, half, thick, cloth, centre, middle, base),
+            );
         });
         if (centre === 'none') context.addSurface(rectOf(-half + 0.2, -0.12, half - 0.2, 0.12), base, 'table');
         else context.addSurface(rectOf(middle + 0.16, -0.12, half - 0.1, 0.12), base, 'table');

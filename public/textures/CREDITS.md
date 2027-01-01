@@ -6,6 +6,8 @@ list.
 
 - `redApple/`: "Food Apple 01" by Oliver Harries, https://polyhaven.com/a/food_apple_01, wrapped round its model
 - `lemon/`: "Lemon" by Kuutti Siitonen, https://polyhaven.com/a/lemon, wrapped round its model
+- `greenLime/`: "Food Lime 01" by Oliver Harries, https://polyhaven.com/a/food_lime_01, wrapped round its model
+- `pomegranate/`: "Food Pomegranate 01" by Oliver Harries, https://polyhaven.com/a/food_pomegranate_01, wrapped round its model
 - `glazedVase/`: "Ceramic Vase 02" by James Ray Cock, https://polyhaven.com/a/ceramic_vase_02, wrapped round its model
 - `chalkVase/`: "Ceramic Vase 03" by James Ray Cock, https://polyhaven.com/a/ceramic_vase_03, wrapped round its model
 - `paleVase/`: "Ceramic Vase 01" by James Ray Cock, https://polyhaven.com/a/ceramic_vase_01, wrapped round its model

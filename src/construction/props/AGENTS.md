@@ -12,8 +12,8 @@ such as `car.ts` or `airliner.ts`. The statue of the dreamer has a folder (`drea
 
 ## Likenesses
 
-A few of the small things on tops are scanned whole, with their photographs still wrapped round them: an apple, a lemon, three
-vases, a turned bowl, a bath duck and a flask (`materials/textures/likenesses.ts`), all CC0 models from Poly Haven.
+A few of the small things on tops are scanned whole, with their photographs still wrapped round them: an apple, a lemon, a lime, a
+pomegranate, three vases, a turned bowl, a bath duck and a flask (`materials/textures/likenesses.ts`), all CC0 models from Poly Haven.
 
 - `drawLikeness` draws one at its own size, finely near by and coarsely from far off, as `MeshBatcher.carved` has it. Their shapes
   are a few kilobytes each and go with the code (`likenessShapes.ts`), so no room waits for them.
@@ -21,7 +21,16 @@ vases, a turned bowl, a bath duck and a flask (`materials/textures/likenesses.ts
   after it and what it weighs in the room stay the same, and nothing moves in a room somebody has seen.
 - To add one, give it a row in `likenesses.ts` and a material in `catalog/likenessMaterials.ts`, then run
   `node scripts/likenesses/import.ts`, `node scripts/photos/import.ts` and `pnpm surfaces:means`. Its model must be one piece, in
-  one material whose picture never repeats. With its coarse level it stays within the 700 triangles a small thing may have.
+  one material whose picture never repeats.
+- **Fruit in a bowl is heaped** (`heapedFruit`): a ring of it, each against the next, and one on top. Each is tipped and turned its
+  own way, so no two look alike.
+
+## Seen from a hand's breadth away
+
+Somebody may crouch before a table and look. What stands on tops is drawn inside `MeshBatcher.closely`, which gives every round thing
+sides enough that none shows, less than a millimetre off a true circle. `addSmallThing` does so for all of them, and a dining table
+for its plates, glasses and bowl. It weighs in its room what it would without, so nothing moves. Use it for what is small and few:
+a thing has at most 2,200 triangles near by, and a bowl heaped with fruit 3,500 (`tests/smallThings.test.ts`).
 
 ## The club's lights and crowds
 
