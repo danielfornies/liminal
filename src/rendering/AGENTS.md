@@ -101,6 +101,10 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - loading compiles all that is built by then that way, then draws one frame behind the title, which compiles the
   shadows, the mirror and the passes after the scene, and keeps the title up until the GPU is through with them
   (`caughtUp`), or a busy machine freezes for seconds as the player sets off;
+- three.js writes one shader out in a single go, which takes a phone several frames, so a patch of it (`patches/`) lets frames be
+  drawn between the stages. **A new release of three.js needs the patch made again** (`pnpm patch`), or dropped once it no longer helps;
+- by the same patch, a camera with `userData.whenCompiled` leaves out what is new to it until its shader is ready, and is told
+  then: the sun's shadows and the map of what keeps the rain off, which are drawn again a moment later;
 - three.js throws a shader away with the last mesh drawn with it, and the next one compiles mid-frame. What is made over and
   over by itself fills its mesh again instead of making another, as the squares of `world/StandInRing.ts` do;
 - the passes of the pools' water run once behind the title (`WaterSurface.warm`), not at the first pool;

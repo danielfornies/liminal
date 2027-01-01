@@ -13,6 +13,16 @@ This applies to every dream it has not come in over yet, including the one you a
 - The white water in front of it was wool. It has been replaced with water.
 - If you got away, you may turn round and look. It is the same water. It just has less to say.
 
+## 1 January 2027, thinking ahead
+
+This applies to every dream, including the one you are in. It is for phones, mostly.
+
+- Each time you went through a few rooms, everything stopped while we decided what came next. You may have thought that was part of it.
+- Somebody else decides now, in another room. They started before you did.
+- The rooms are the same ones you would have been given. We have compared.
+- Instructions for the light are read out a little at a time. Before, nobody was allowed to move until they were finished.
+- A shadow may now arrive slightly after the thing it belongs to. Please wait for it.
+
 ## 1 January 2027, the room answers
 
 This applies to every dream, including the one you are in.
