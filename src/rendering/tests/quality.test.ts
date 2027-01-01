@@ -76,7 +76,7 @@ describe('inHand', () => {
 
     it('keeps to a worker of each kind at every level, since a phone closes a page that takes too much memory', () => {
         for (const level of ['high', 'medium', 'low'] as const)
-            expect(inHand(level).workers).toEqual({ textures: 1, chunks: 1 });
+            expect(inHand(level).workers).toMatchObject({ textures: 1, chunks: 1 });
     });
 });
 

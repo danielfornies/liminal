@@ -263,9 +263,16 @@ export const fetchScans = (): Promise<void> =>
         return response.arrayBuffer();
     });
 
+/** Thrown where a room draws a scan before the scans are loaded. */
+export class MissingScan extends Error {
+    constructor(id: ScanId) {
+        super(`Scan ${id} is not loaded: call loadScans before building`);
+    }
+}
+
 export const scanOf = (id: ScanId): ScanData => {
     const scan = library.get(id);
-    if (!scan) throw new Error(`Scan ${id} is not loaded: call loadScans before building`);
+    if (!scan) throw new MissingScan(id);
     if (!(scan instanceof ArrayBuffer)) return scan;
 
     const decoded = decodeScan(scan);

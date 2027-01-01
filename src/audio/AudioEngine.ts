@@ -30,6 +30,8 @@ import { MusicDirector } from './MusicDirector';
 import { type PlayerSounds, playerRecordings } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
 import { RecordedTakes } from './recordedTakes';
+import type { RoomAcoustics } from './roomAcoustics';
+import { echoTail, RoomEcho } from './roomEcho';
 import { bedVoices, filter, gain, type MadeBed, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
     aroundTheHead,
@@ -152,50 +154,14 @@ export type { StepEcho } from './footsteps';
 const anyDistantEvent: Voice = (context, output, noise, places) =>
     distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, places);
 
-/**
- * A decaying noise tail, standing in for a large tiled hall's impulse response: different in each ear, and
- * swelling in over its first moments so the early reflections are heard before it.
- */
-const impulseResponse = (context: AudioContext, seconds: number): AudioBuffer => {
-    const buffer = context.createBuffer(2, Math.floor(context.sampleRate * seconds), context.sampleRate);
-    const swell = context.sampleRate * 0.025;
-    for (let channel = 0; channel < 2; channel++) {
-        const samples = buffer.getChannelData(channel);
-        for (let i = 0; i < samples.length; i++) {
-            samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 3 * Math.min(1, i / swell);
-        }
-    }
-    return buffer;
-};
-
-/**
- * The first echoes off the nearest walls and floor, arriving at each ear at different moments and a little
- * dulled: what makes a sound seem to stand in a room around the listener rather than inside the head.
- */
-const earlyReflections = (context: AudioContext, input: AudioNode, output: AudioNode): void => {
-    const dull = filter(context, 'lowpass', 5000);
-    const merger = context.createChannelMerger(2);
-    const taps = [
-        { seconds: 0.011, level: 0.32, ear: 0 },
-        { seconds: 0.017, level: 0.3, ear: 1 },
-        { seconds: 0.023, level: 0.24, ear: 1 },
-        { seconds: 0.029, level: 0.22, ear: 0 },
-        { seconds: 0.041, level: 0.16, ear: 0 },
-        { seconds: 0.053, level: 0.14, ear: 1 },
-    ];
-    for (const tap of taps) {
-        const delay = context.createDelay(0.1);
-        delay.delayTime.value = tap.seconds;
-        input.connect(delay).connect(gain(context, tap.level)).connect(merger, 0, tap.ear);
-    }
-    merger.connect(dull).connect(output);
-};
+/** Seconds between two sets of recorded steps and breaths loaded ahead: all at once, a phone runs out of memory as it enters. */
+const stepSetsEvery = 2;
 
 /**
  * Procedural sound. Each zone mixes its own soundscape from thirteen looping beds (water, hum, buzz,
  * rain, wind, steam, drone, city, fire, birds, clock, techno) with the accents that come with them (drips, rain ticks, crackles,
  * birdsong),
- * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
+ * distant unexplained events, room tone and footsteps, all through the echo of the room (`RoomEcho`), as loud as the zone has it.
  * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`), and the
  * recorded sounds the place's mood lets be heard: sets left playing, statues murmuring, things in the room
  * running on their own, whispers, and what the zone hears far off (`RecordedSounds`). The music gives way to
@@ -219,7 +185,9 @@ export class AudioEngine {
     private recorded?: RecordedSounds;
     private beasts?: Record<Beast, BeastVoice>;
     private musicOn = true;
-    private reverbSend?: GainNode;
+    /** The echo of the room the player is in, which everything heard there is sent to. */
+    private echo?: RoomEcho;
+    private acoustics?: RoomAcoustics;
     private beds?: Map<SoundBed, GainNode>;
     /** What has a bed that takes working out begin, before it is first heard. */
     private readonly begins = new Map<SoundBed, () => void>();
@@ -302,12 +270,8 @@ export class AudioEngine {
         muffle.type = 'lowpass';
         muffle.frequency.value = 20000;
         this.master.connect(muffle).connect(context.destination);
-        const reverb = context.createConvolver();
-        reverb.buffer = impulseResponse(context, 3.5);
-        this.reverbSend = context.createGain();
-        this.reverbSend.gain.value = 0;
-        this.reverbSend.connect(reverb).connect(this.master);
-        earlyReflections(context, this.reverbSend, this.master);
+        this.echo = new RoomEcho(context, this.master);
+        if (this.acoustics) this.echo.answerAs(this.acoustics);
         const noise = { white: noiseBuffer(context, 2, 'white'), brown: noiseBuffer(context, 6, 'brown') };
         this.noise = noise;
         this.passing = new PassingSounds(context);
@@ -330,8 +294,8 @@ export class AudioEngine {
         this.wave = new FarWave(context, noise, this.output);
         const playerSounds = new RecordedTakes(context, 'player', playerRecordings);
         this.playerSounds = playerSounds;
-        // Any floor may be a step away.
-        for (const id of typedKeys(playerRecordings)) playerSounds.ready(id);
+        // Any floor may be a step away, and the first step on one asks for it at once.
+        playerSounds.readyInTurn(stepSetsEvery);
         this.doors = new DoorSounds(context, noise, (bearing) => this.around(false, 0, bearing));
         this.breathing = new Breathing(context, this.output, this.playerSounds);
         const musicHush = gain(context, 1);
@@ -346,7 +310,7 @@ export class AudioEngine {
         this.beasts = { wolf: beast('wolf'), goat: beast('goat'), wreck: beast('wreck') };
         const deepEcho = () => {
             const echo = context.createConvolver();
-            echo.buffer = impulseResponse(context, 6.5);
+            echo.buffer = echoTail(context, 6.5);
             echo.connect(filter(context, 'lowpass', 700)).connect(context.destination);
             return echo;
         };
@@ -412,6 +376,12 @@ export class AudioEngine {
         this.zone = zone;
         this.finish = finish;
         this.mix(zone, finish);
+    }
+
+    /** Has all that is heard from now on answered by a room of these `acoustics`. */
+    enterRoom(acoustics: RoomAcoustics): void {
+        this.acoustics = acoustics;
+        this.echo?.answerAs(acoustics);
     }
 
     /**
@@ -732,11 +702,11 @@ export class AudioEngine {
      */
     private around(behind: boolean, elevation: number, bearing?: number): Output {
         return (node, reverbFactor, pan = 0) => {
-            if (!this.master || !this.reverbSend || !this.context || !this.passing) return;
+            if (!this.master || !this.echo || !this.context || !this.passing) return;
 
             const from = bearing ?? bearingOf(pan, behind);
             node.connect(this.passing.place(from, elevation, passingSeconds)).connect(this.master);
-            node.connect(gain(this.context, reverbFactor)).connect(this.reverbSend);
+            node.connect(gain(this.context, reverbFactor)).connect(this.echo.input);
         };
     }
 
@@ -792,7 +762,7 @@ export class AudioEngine {
     }
 
     private mix(zone: ZoneId, finish: number): void {
-        if (!this.context || !this.beds || !this.reverbSend) return;
+        if (!this.context || !this.beds || !this.echo) return;
 
         this.mixedZone = zone;
         this.mixedFinish = finish;
@@ -804,7 +774,7 @@ export class AudioEngine {
             if (bed !== 'surf' && share > 0) this.begins.get(bed)?.();
             level.gain.setTargetAtTime(share, now, 1.2);
         }
-        this.reverbSend.gain.setTargetAtTime(reverb, now, 1.2);
+        this.echo.input.gain.setTargetAtTime(reverb, now, 1.2);
     }
 
     /** The clubs' beat: its tracks, the walls between, and how far off it is, silent until `hearBeat` has said. */
@@ -865,7 +835,7 @@ export class AudioEngine {
 
     /** Sends `node` dry to the master and `reverbFactor` times as loud into the reverb, panned by `pan`. */
     private readonly output: Output = (node, reverbFactor, pan) => {
-        if (!this.master || !this.reverbSend || !this.context) return;
+        if (!this.master || !this.echo || !this.context) return;
 
         let out = node;
         if (pan !== undefined) {
@@ -876,7 +846,7 @@ export class AudioEngine {
         out.connect(this.master);
         const send = this.context.createGain();
         send.gain.value = reverbFactor;
-        out.connect(send).connect(this.reverbSend);
+        out.connect(send).connect(this.echo.input);
     };
 
     /**

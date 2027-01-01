@@ -7,7 +7,9 @@ photographs of the real thing, laid by the generators at their real size (see Ph
 
 Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
 stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the world. The preset's
-`workers` caps how many, one on a phone or a tablet, since each takes tens of megabytes while the dream opens:
+`workers` caps how many, one on a phone or a tablet, since each takes tens of megabytes while the dream opens. There each is
+let go of after a few textures, or once idle (`Tenure` in `shared/WorkerPool.ts`), since Safari gives back what the baking left
+behind, up to 200 MB, only with the worker:
 
 - the streamer holds a drawn chunk back, its stand-in showing, until its textures are baked; only the
   chunks round the player's own are built at once, drawn plain until their textures arrive;
@@ -53,6 +55,22 @@ what is round it, such as a grout, a joint or a pore, goes darker and duller, an
 same slopes as the normal map. So give a joint its `relief`, and paint it only as dark as its stuff is. The whole is then
 lightened to keep the mean colour it was painted in.
 
+**What is baked is packed for the graphics card** (`textures/packedImage.ts`), in blocks of four texels by four that it reads
+as they are. Each image takes a byte a texel, so a surface takes under a third of what it would as it was painted:
+
+- a computer's card reads BC7 and BC5 (`bcBlocks.ts`), and a phone's ASTC (`astcBlocks.ts`). `blockFamilyOf` asks the card
+  which. One that reads neither is given the images as they were painted;
+- a colour is laid on the one line that runs through a block's colours best (`blockLine.ts`). Three unrelated colours within
+  four texels come out a little mixed, so keep a hard pattern a few texels wide;
+- a normal map keeps its two slopes alone, and the shader works out the rest. Phones have them in the colours and the alpha,
+  which `nodes/pairedNormal.ts` reads;
+- the card cannot make the smaller sizes of a packed image, so the worker packs each of them too;
+- the grain and the wear are never packed, since their four channels have nothing to do with each other;
+- a browser without a graphics card unpacks them for every pixel it draws, and is slower for it. `?textures=plain` packs nothing.
+
+**Paint on a canvas that is read back with `willReadFrequently`**, as `paintedCanvas` does. Safari keeps any other on the
+graphics card, and in a worker it failed to give murals and paintings back.
+
 The page lets go of its copy of an image as soon as the graphics card has its own (`textures/gpuTextures.ts`), so
 **nothing can read a texture's pixels after it is drawn**: work out what is needed of them first, as its mean is.
 
@@ -68,7 +86,7 @@ generator or helper they use empties it on the next load, in development too.
 | `wallSheets.ts` | Where each band, poster, picture and flat colour lies on the sheets that walls are worked from |
 | `meanColors.ts` | The mean colour of every texture, written by `pnpm surfaces:means` |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
-| `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
+| `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`), the worker that bakes them and what packs them for the graphics card (`packedImage.ts`); a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
 | `paints.ts`, `PaintTable.ts` | Which materials are a few numbers alone, and the table those numbers lie in (see Paints) |
 | `flameMaterial.ts` | Fire: see Fire |

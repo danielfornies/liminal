@@ -8,7 +8,8 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 
 | File | What it plays |
 | --- | --- |
-| `AudioEngine.ts` | The mix: beds crossfading between zones, reverb, footsteps, weather |
+| `AudioEngine.ts` | The mix: beds crossfading between zones, footsteps, weather |
+| `roomAcoustics.ts`, `roomEcho.ts` | How each room answers a sound, from its size and what it is made of, and the echo that plays it (§ Echoes) |
 | `thunder.ts`, `thunderRecordings.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
@@ -109,7 +110,7 @@ The `techno` bed is the clubs' beat, played by a DJ of its own (`ClubBeat.ts`). 
 The levels, spells and cutoffs are in `beatConfig`. A new style is an entry in `technoStyles.ts`.
 
 Distant unexplained thuds, creaks, knocks and clanks (`soundEvents.ts`) come at the zone's
-`eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Indoors a wind bed is
+`eventsPerMinute`. Everything is answered by the room it is heard in (§ Echoes). Indoors a wind bed is
 a dull draught that rises now and then and mostly rests (`draughtAt` in `draught.ts`), whatever blows outside. Outdoors the wind and rain beds follow the weather
 (`weather` in `AudioEngine.ts`), muffled in a refuge:
 
@@ -162,6 +163,21 @@ then, and closes the page if every recording is unpacked at once. Unpack a new r
 once something near could make it heard. A sound worked out here is a `Round`, begun at the first place that sounds so and
 worked out by a worker (`roundBed.ts`): the surf's took a phone seconds, and stopped the picture as the dreamer woke.
 
+## Echoes
+
+**Every room has the echo it would have** (`acousticsOf` in `roomAcoustics.ts`). A step in the nave goes on for over four seconds,
+in the baths for two or three, and in a flat for less than one:
+
+- it is worked out as Sabine did, from the room's volume and how much sound each thing in it keeps. The faces are those the worker
+  sums for the light to bounce off (`SurfaceSums`), so a room that is changed sounds changed;
+- a material keeps sound as the steps on it say (`footstepOf`): carpet swallows the high notes, boards the low. A wall counts
+  as hard. So **give cloth a footstep** even where nobody stands on it, or a room hung with it rings like a bath;
+- what reaches the open sky never comes back, so an alley answers and a meadow does not;
+- the larger the room, the later its first echoes come off the walls.
+
+`RoomEcho` holds a few tails of noise and plays the two a room's echo lies between. Each is made the first time a room needs it.
+A zone's `reverb` says how loud the echo is, not how long: raise it for a place that should feel emptier than it is.
+
 ## The player's body
 
 Each step is a recorded step on that kind of floor (`footsteps.ts`), none of the half of its takes heard most
@@ -174,6 +190,8 @@ lately:
 - the feet follow the body (`PlayerController`): a wall stops them, a foot in the air is set down when the
   player stops, and a step lands harder going down than climbing;
 - a puddle splashes with a wading foot's recorded splash, small and quick (`puddleSplash`);
+- the floors' sets load one every few seconds from the start, and the one underfoot at the first step on it
+  (`readyInTurn`): all at once as the dream is entered, a phone runs out of memory;
 - each foot is heard a little to its own side, the left to the left (`side`);
 - a wet foot dulls it, and adds its slaps, squelches and drips (`wetStep` in `water.ts`);
 - someone else's echoing step plays lower and further off, more of it heard through the hall;
