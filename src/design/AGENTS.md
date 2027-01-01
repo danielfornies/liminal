@@ -1243,6 +1243,8 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 
   Whole scans may still come apart as any prop does (see above). A scan with parts too thin for its distance
   field, such as a crab's legs, is marked `slight` and stays whole.
+- **Chimeras** (`construction/props/chimeras.ts`) are put together out of cut scans, as they were carved rather than from their
+  fields. The casts marked `apart` for them stand nowhere else.
 - **In open country they were never put there.** In the wild zones (`wildCountry` in `artworks.ts`) no piece stands on
   a plinth or a dais. Each is sunk a little into the ground and leans, as if it had stopped there long ago, and
   what comes up is a creature, a body half buried or a head in the earth, seldom an abstract form.

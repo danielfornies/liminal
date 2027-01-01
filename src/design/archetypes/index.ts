@@ -96,7 +96,11 @@ import { galleryExtraArchetypes } from './galleryExtra';
 import { galleryFrameArchetypes } from './galleryFrames';
 import { galleryHallArchetypes } from './galleryHalls';
 import { galleryIndustrialArchetypes } from './galleryIndustrial';
+import { galleryLightArchetypes } from './galleryLights';
+import { galleryMirrorArchetypes } from './galleryMirrors';
 import { galleryModernArchetypes } from './galleryModern';
+import { galleryPatternArchetypes } from './galleryPatterns';
+import { galleryTunnelArchetypes } from './galleryTunnels';
 import { galleryTurbineArchetypes } from './galleryTurbine';
 import { galleryUpendedArchetypes } from './galleryUpended';
 import { galleryVaultArchetypes } from './galleryVaults';
@@ -506,6 +510,10 @@ export const archetypes = dressed({
     ...seaWindingArchetypes,
     ...galleryAbsurdArchetypes,
     ...galleryUpendedArchetypes,
+    ...galleryLightArchetypes,
+    ...galleryMirrorArchetypes,
+    ...galleryPatternArchetypes,
+    ...galleryTunnelArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
@@ -543,6 +551,15 @@ const impossibleGalleries = [
     'roomOnItsSide',
     'politeColumns',
     'undoneWall',
+    'litReflection',
+    'heldBreak',
+    'columnsOfLight',
+    'lampThatShinesDark',
+    'otherShadows',
+    'mercuryGarden',
+    'colony',
+    'tunnelCrossing',
+    'chimeraHall',
 ] as const satisfies readonly ArchetypeId[];
 
 /** Rooms built to be strange, which come up only as the world frays. */

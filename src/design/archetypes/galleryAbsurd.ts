@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addFoam } from '../../construction/elements/fallingWater';
 import { stud } from '../../construction/elements/fixings';
 import { addPodium } from '../../construction/elements/podium';
@@ -26,13 +25,13 @@ import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { pacedAlong } from '../../shared/geometry';
 import { middleOfSpan } from '../../shared/math';
 import { typedKeys } from '../../shared/objects';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { absurdSubjects, hangPaintings } from '../artworks';
 import type { Archetype } from './archetype';
-import { dressFloor, solidSpans, undisturbed } from './galleryKit';
+import { dressFloor, evenLight, longestWall, solidSpans, undisturbed } from './galleryKit';
 import {
     type AxisFrame,
     axisFrame,
@@ -51,19 +50,6 @@ import {
  * The gallery's conceptual rooms. Each is one idea nobody stopped, shown with all the care a museum has: ropes, benches,
  * labels, good light. The joke is never winked at.
  */
-
-/** The even light of a museum's laylight over the whole room. */
-const evenLight = (context: ChunkContext, strength: number, frame: MaterialKey = 'galleryWhite', inset = 1.2): void =>
-    addBacklitCeiling(
-        context,
-        rectOf(inset, inset, context.size - inset, context.size - inset),
-        context.ceilingHeight,
-        {
-            glass: 'backlitLaylight',
-            frame,
-            strength,
-        },
-    );
 
 const monument = { top: 2.5, steps: 5, rise: 0.17, tread: 0.32, canopy: 6.6 };
 
@@ -279,13 +265,6 @@ const addPaperBoat = (context: ChunkContext, placement: PropPlacement): void =>
             }
         }
     });
-
-/** The longest bare stretch of any edge wall, at least `length` metres of it. */
-const longestWall = (context: ChunkContext, length: number): { side: Side; span: Vec2 } | undefined =>
-    sides
-        .flatMap((side) => solidSpans(context, side, 0.5).map((span) => ({ side, span })))
-        .filter(({ span }) => span[1] - span[0] >= length)
-        .sort((a, b) => b.span[1] - b.span[0] - (a.span[1] - a.span[0]))[0];
 
 /** The storm, the frame it is in, and what it has done to the floor, drawn before a wall at the frame's back. */
 const drawLeak = (context: ChunkContext, width: number): void => {
