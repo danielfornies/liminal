@@ -55,9 +55,9 @@ const textures = {
     ),
     brownPly: recipe(() => groovedPlyTexture({ seed: 8313, color: hex('#7a5432') })),
     darkPly: recipe(() => groovedPlyTexture({ seed: 8314, color: hex('#4d3a29') })),
-    rustPile: recipe(() => mattedCarpetTexture({ seed: 8315, color: hex('#6d3f22') })),
-    mudPile: recipe(() => mattedCarpetTexture({ seed: 8316, color: hex('#51452f') })),
-    greenPile: recipe(() => mattedCarpetTexture({ seed: 8317, color: hex('#3c4636') })),
+    rustPile: laidAt([2.2, 2.2], (meters) => mattedCarpetTexture({ seed: 8315, color: hex('#6d3f22'), meters })),
+    mudPile: laidAt([2.2, 2.2], (meters) => mattedCarpetTexture({ seed: 8316, color: hex('#51452f'), meters })),
+    greenPile: laidAt([2.2, 2.2], (meters) => mattedCarpetTexture({ seed: 8317, color: hex('#3c4636'), meters })),
     yellowedPaper: laidAt([2.12, 2.1], (meters) =>
         fadedPaperTexture({ seed: 8318, ground: hex('#b3a06f'), sprig: hex('#7a5a3a'), meters }),
     ),
@@ -66,8 +66,8 @@ const textures = {
     ),
     dadoGloss: recipe(() => plasterTexture({ seed: 8320, color: hex('#56614f') })),
     ceilingTiles: recipe(() => ceilingTileTexture(8321)),
-    rawPile: recipe(() => mattedCarpetTexture({ seed: 8322, color: hex('#46251d') })),
-    charredPile: recipe(() => mattedCarpetTexture({ seed: 8323, color: hex('#26211d') })),
+    rawPile: laidAt([2.2, 2.2], (meters) => mattedCarpetTexture({ seed: 8322, color: hex('#46251d'), meters })),
+    charredPile: laidAt([2.2, 2.2], (meters) => mattedCarpetTexture({ seed: 8323, color: hex('#26211d'), meters })),
     flayedFlock: recipe(() => ogeeDamaskTexture({ seed: 8324, ground: hex('#58221f'), ink: hex('#3a1414') })),
     scorchedPaper: laidAt([2.12, 2.1], (meters) =>
         fadedPaperTexture({ seed: 8325, ground: hex('#857a66'), sprig: hex('#4a3a2c'), meters }),
@@ -166,23 +166,20 @@ export const hotelMaterials = {
     },
     hotelRustPile: {
         kind: 'standard',
-        textures: textures.rustPile,
+        ...textures.rustPile,
         patches: { cover: 0.1, meters: 1.1, amount: 0.35 },
-        repeatMeters: [2.2, 2.2],
         footstep: 'carpet',
     },
     hotelMudPile: {
         kind: 'standard',
-        textures: textures.mudPile,
+        ...textures.mudPile,
         patches: { cover: 0.32, meters: 1.3, amount: 0.6, color: '#1a140c' },
-        repeatMeters: [2.2, 2.2],
         footstep: 'carpet',
     },
     hotelGreenPile: {
         kind: 'standard',
-        textures: textures.greenPile,
+        ...textures.greenPile,
         patches: { cover: 0.32, meters: 1.3, amount: 0.6, color: '#12140e' },
-        repeatMeters: [2.2, 2.2],
         footstep: 'carpet',
     },
     /** Paper that has soaked up what came through the wall behind it. */
@@ -205,9 +202,8 @@ export const hotelMaterials = {
     },
     hotelRawPile: {
         kind: 'standard',
-        textures: textures.rawPile,
+        ...textures.rawPile,
         patches: { cover: 0.4, meters: 1.4, amount: 0.75, color: '#100907' },
-        repeatMeters: [2.2, 2.2],
         footstep: 'carpet',
     },
     hotelDoorScabbed: {
@@ -238,9 +234,8 @@ export const hotelMaterials = {
     },
     hotelCharredPile: {
         kind: 'standard',
-        textures: textures.charredPile,
+        ...textures.charredPile,
         patches: { cover: 0.4, meters: 1.2, amount: 0.8, color: '#080706', roughness: -0.25 },
-        repeatMeters: [2.2, 2.2],
         footstep: 'carpet',
     },
     hotelDoorScorched: {

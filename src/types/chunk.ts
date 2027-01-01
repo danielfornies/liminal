@@ -148,6 +148,8 @@ export type ChunkInfo = {
     shutsGardens?: true;
     /** Whether the streets of its world's estates all join up, and lead on into whatever lies past them (`design/streetNetwork.ts`). */
     joinsStreets?: true;
+    /** The sides beyond which a building stands among the villas (`design/villaBuildings.ts`), and those its front runs on by, past this chunk. */
+    villaBuildings?: Partial<Record<Side, { runsOn: readonly Side[] }>>;
     /** World height of the chunk's floor plane: everything it builds stands this far up. */
     elevation: number;
     /** Open ground, for zones whose floor is the land itself; built floors have none. */

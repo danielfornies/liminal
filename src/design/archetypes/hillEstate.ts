@@ -64,6 +64,7 @@ import {
 import { isStreetHome } from '../homeWindows';
 import type { Archetype } from './archetype';
 import { growInCracks, layVerge } from './estateVerge';
+import { layForecourt } from './forecourt';
 import { layPatio, patioReach } from './homePatio';
 import { buildTerraces } from './levels';
 import { type AxisFrame, axisFrame, axisFrameTowards, randomTurns, turnsToward } from './recipes';
@@ -344,6 +345,34 @@ const layBeforeDoor = (context: ChunkContext, frame: AxisFrame, side: Side, door
     context.mesh.level('estatePaving', rect, 0.012);
 };
 
+/**
+ * Opens one side of a street onto the building that stands there among the villas, `wall` across it where its garden wall would
+ * be: nothing but paving up to the door, walled off from the gardens at either end of it. Says whether there is one.
+ */
+export const openOntoBuilding = (context: ChunkContext, frame: AxisFrame, towards: 1 | -1, wall: number): boolean => {
+    const { info, size } = context;
+    const side = frame.acrossSides[towards === 1 ? 0 : 1];
+    const building = info.villaBuildings?.[side];
+    if (!building) return false;
+
+    const door = doorBeside(context, side);
+    const strip: Vec2 = towards === 1 ? [0, wall + wallInset] : [wall - wallInset, size];
+    layForecourt(context, frame, { side, along: [0, size], across: strip, towards, ...(door ? { door } : {}) });
+    const over = axisFrame(frame.axis === 'x' ? 'z' : 'x');
+    for (const [end, across, facing] of [
+        [frame.startSide, 0.24, 1],
+        [frame.endSide, size - 0.24, -1],
+    ] as const)
+        if (!building.runsOn.includes(end))
+            wallAlong(
+                context,
+                over,
+                { across, along: towards === 1 ? [0, wall] : [wall, size], towards: facing },
+                { kind: 'slats', gates: [], isEntered: false, isParted: false },
+            );
+    return true;
+};
+
 /** A gate standing open in line with a door. */
 const gateBefore = (door: Vec2): GardenGate => ({
     span: [middleOfSpan(door) - gateWidth / 2, middleOfSpan(door) + gateWidth / 2],
@@ -472,6 +501,8 @@ const villaStreet: Archetype = {
                 continue;
             }
             const across = towards === 1 ? pavementEdges[0] - wallInset : pavementEdges[1] + wallInset;
+            if (openOntoBuilding(context, frame, towards, across)) continue;
+
             const post = towards === 1 ? pole[0] : lamp[0];
             const gates: [GardenGate, ...GardenGate[]] = door ? [gateBefore(door)] : drawGates(context, post);
             const kind = drawKind(context);

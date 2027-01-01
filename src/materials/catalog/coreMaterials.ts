@@ -5,13 +5,15 @@ import { woodTexture } from '../textures/woodTextures';
 import { glow, hex, laidAt, plain } from './helpers';
 
 const textures = {
-    plaster: recipe(() => plasterTexture({ seed: 21, color: hex('#e6e2d8') })),
-    concrete: recipe(() => plasterTexture({ seed: 23, color: hex('#a9a69e') })),
-    darkPaint: recipe(() => plasterTexture({ seed: 33, color: hex('#2a2c30') })),
+    plaster: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 21, color: hex('#e6e2d8'), meters })),
+    concrete: laidAt([2, 2], (meters) =>
+        plasterTexture({ seed: 23, color: hex('#a9a69e'), meters, photo: 'concrete' }),
+    ),
+    darkPaint: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 33, color: hex('#2a2c30'), meters })),
     teak: laidAt([1.5, 1.5], (meters) => woodTexture({ seed: 27, color: hex('#8a5a33'), contrast: 0.25, meters })),
     laminate: laidAt([1.6, 1.6], (meters) => woodTexture({ seed: 28, color: hex('#c7a77d'), contrast: 0.1, meters })),
-    fabric: recipe(() => fabricTexture({ seed: 29, color: hex('#7c838c') })),
-    fabricDark: recipe(() => fabricTexture({ seed: 30, color: hex('#3c3f46') })),
+    fabric: laidAt([0.6, 0.6], (meters) => fabricTexture({ seed: 29, color: hex('#7c838c'), meters })),
+    fabricDark: laidAt([0.4, 0.4], (meters) => fabricTexture({ seed: 30, color: hex('#3c3f46'), meters })),
     windowPanes: recipe(() => windowPaneTexture(2, 4)),
     diffuser: recipe(() => diffuserTexture()),
 };
@@ -20,34 +22,31 @@ const textures = {
 export const coreMaterials = {
     plasterWall: {
         kind: 'standard',
-        textures: textures.plaster,
+        ...textures.plaster,
         patches: { cover: 0.07, meters: 0.8, amount: 0.21 },
-        repeatMeters: [2.5, 2.5],
     },
     plaster: {
         kind: 'standard',
-        textures: textures.plaster,
+        ...textures.plaster,
         patches: { cover: 0.07, meters: 0.9, amount: 0.21 },
         repeatMeters: [3, 3],
     },
     concrete: {
         kind: 'standard',
-        textures: textures.concrete,
+        ...textures.concrete,
         patches: { cover: 0.07, meters: 0.8, amount: 0.39 },
-        repeatMeters: [2, 2],
         puddles: true,
     },
     darkPaint: {
         kind: 'standard',
-        textures: textures.darkPaint,
+        ...textures.darkPaint,
         patches: { cover: 0.07, meters: 0.8, amount: 0.54 },
-        repeatMeters: [2.5, 2.5],
     },
     doorFrame: plain('#d9d3c2', 0.5),
     teak: { kind: 'standard', ...textures.teak },
     laminate: { kind: 'standard', ...textures.laminate },
-    fabric: { kind: 'standard', textures: textures.fabric, repeatMeters: [0.6, 0.6] },
-    fabricDark: { kind: 'standard', textures: textures.fabricDark, repeatMeters: [0.4, 0.4] },
+    fabric: { kind: 'standard', ...textures.fabric },
+    fabricDark: { kind: 'standard', ...textures.fabricDark },
     frame: plain('#2a2e2f', 0.5, 0.6),
     metalPaint: plain('#8d9592', 0.45, 0.3),
     metalDark: plain('#2b2d30', 0.4, 0.7),

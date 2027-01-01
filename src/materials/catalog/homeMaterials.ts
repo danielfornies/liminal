@@ -1,7 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { corkTexture, kilimTexture, tartanTexture, tickingTexture } from '../textures/homeTextures';
 import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
-import { fabricTexture, plasterTexture, wallpaperTexture } from '../textures/surfaceTextures';
+import { feltTexture, plasterTexture, wallpaperTexture } from '../textures/surfaceTextures';
 import { tileTexture } from '../textures/tileTexture';
 import { plankTexture, woodTexture } from '../textures/woodTextures';
 import { hex, laidAt, plain } from './helpers';
@@ -29,7 +29,7 @@ const textures = {
         }),
     ),
     bedroomWallpaper: recipe(() => wallpaperTexture({ seed: 102, color: hex('#a7b29c') })),
-    bedroomCeiling: recipe(() => plasterTexture({ seed: 103, color: hex('#ece7dc') })),
+    bedroomCeiling: laidAt([3, 3], (meters) => plasterTexture({ seed: 103, color: hex('#ece7dc'), meters })),
     bedroomRug: recipe(() =>
         patternCarpetTexture({ seed: 104, ground: hex('#6e3d34'), inks: [hex('#d1b27a'), hex('#33485c')] }),
     ),
@@ -45,8 +45,8 @@ const textures = {
     ),
     ticking: recipe(() => tickingTexture({ seed: 217, ground: hex('#e4dccb'), stripe: hex('#3d5878') })),
     tickingRed: recipe(() => tickingTexture({ seed: 218, ground: hex('#e8e0d0'), stripe: hex('#9b3a34') })),
-    feltGreen: recipe(() => fabricTexture({ seed: 219, color: hex('#2f5a3c') })),
-    feltRed: recipe(() => fabricTexture({ seed: 220, color: hex('#7a2a2a') })),
+    feltGreen: recipe(() => feltTexture({ seed: 219, color: hex('#2f5a3c') })),
+    feltRed: recipe(() => feltTexture({ seed: 220, color: hex('#7a2a2a') })),
     persianRug: recipe(() =>
         patternCarpetTexture({ seed: 221, ground: hex('#7a2e2a'), inks: [hex('#d8c28a'), hex('#1f3a52')] }),
     ),
@@ -91,7 +91,7 @@ export const homeMaterials = {
         patches: { cover: 0.4, meters: 1.3, amount: 0.75, color: '#6b5530' },
         repeatMeters: [1.1, 1.1],
     },
-    bedroomCeiling: { kind: 'standard', textures: textures.bedroomCeiling, repeatMeters: [3, 3] },
+    bedroomCeiling: { kind: 'standard', ...textures.bedroomCeiling },
     bedroomRug: { kind: 'standard', textures: textures.bedroomRug, repeatMeters: [1.4, 1.4] },
     quilt: plain('#6f8197', 0.92),
     // Woods and lacquers for the furniture of other rooms.

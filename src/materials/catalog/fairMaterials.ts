@@ -39,9 +39,9 @@ const textures = {
     fairCanvasRed: recipe(() => canvasTexture({ seed: 8105, color: hex('#8a352e') })),
     fairCanvasBlue: recipe(() => canvasTexture({ seed: 8106, color: hex('#2f4468') })),
     fairLacquer: recipe(() => blackLacquerTexture({ seed: 8107, color: hex('#1a1517') })),
-    renderRose: recipe(() => plasterTexture({ seed: 8304, color: hex('#ad8276') })),
-    renderOchre: recipe(() => plasterTexture({ seed: 8305, color: hex('#b38f55') })),
-    renderSage: recipe(() => plasterTexture({ seed: 8306, color: hex('#87927a') })),
+    renderRose: laidAt([3, 3], (meters) => plasterTexture({ seed: 8304, color: hex('#ad8276'), meters })),
+    renderOchre: laidAt([3, 3], (meters) => plasterTexture({ seed: 8305, color: hex('#b38f55'), meters })),
+    renderSage: laidAt([3, 3], (meters) => plasterTexture({ seed: 8306, color: hex('#87927a'), meters })),
     weatherboard: laidAt([2.4, 2.4], (meters) =>
         plankTexture({
             seed: 8307,
@@ -94,21 +94,18 @@ export const fairMaterials = {
     fairFence: { kind: 'standard', ...textures.fairFence },
     renderRose: {
         kind: 'standard',
-        textures: textures.renderRose,
+        ...textures.renderRose,
         patches: { cover: 0.07, meters: 0.9, amount: 0.73 },
-        repeatMeters: [3, 3],
     },
     renderOchre: {
         kind: 'standard',
-        textures: textures.renderOchre,
+        ...textures.renderOchre,
         patches: { cover: 0.07, meters: 0.9, amount: 0.73 },
-        repeatMeters: [3, 3],
     },
     renderSage: {
         kind: 'standard',
-        textures: textures.renderSage,
+        ...textures.renderSage,
         patches: { cover: 0.07, meters: 0.9, amount: 0.73 },
-        repeatMeters: [3, 3],
     },
     weatherboard: { kind: 'standard', ...textures.weatherboard },
     slate: { kind: 'standard', textures: textures.slate, repeatMeters: [1.2, 1.2] },

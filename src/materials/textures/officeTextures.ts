@@ -1,8 +1,11 @@
 import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas, type TextureSet } from './TexelCanvas';
+import { overlayPhoto, tiledPhoto } from './surfacePhotos';
+import { weaveContrast } from './surfaceTextures';
+import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /**
  * Floors, walls and ceilings of the offices in their other finishes: lino, carpet tiles that never quite
@@ -73,18 +76,24 @@ export const paintedBlockTexture = (seed: number, paint: Rgb, size = 512): Textu
 };
 
 /** Wall panels wrapped in coarse fabric with a slim seam round each and a pinned note or two faded on. */
-export const fabricPanelTexture = (seed: number, color: Rgb, size = 512): TextureSet => {
+export const fabricPanelTexture = ({
+    seed,
+    color,
+    meters,
+    size = 768,
+}: TextureOptions & { meters: Vec2 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
+    const canvas = new TexelCanvas(size);
+    const threads = tiledPhoto({ meters, photo: 'hessian', canvas });
+    return canvas
+        .paint((texel, { u, v }) => {
             const [lu, lv] = [(u * 2) % 1, (v * 2) % 1];
             const seam = Math.min(lu, 1 - lu, lv, 1 - lv) < 0.014;
-            const weave = ((x >> 1) + (y >> 1)) % 2;
-            const fuzz = hashUnit(seed, x, y);
             const sun = noise.fractal(u, v, 2, 3);
-            writeRgb(texel.color, color, (seam ? 0.6 : 0.88 + weave * 0.06 + fuzz * 0.07) * (0.94 + sun * 0.1));
-            texel.relief = seam ? 0 : weave * 0.5 + fuzz * 0.3 + 0.2;
+            writeRgb(texel.color, color, (seam ? 0.6 : 0.95) * (0.94 + sun * 0.1));
+            texel.relief = seam ? 0 : 0.6;
             texel.roughness = 1;
+            if (!seam) overlayPhoto(texel, threads, u, v, weaveContrast);
         })
         .toTextureSet(1.4);
 };

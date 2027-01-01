@@ -27,6 +27,7 @@ import {
     drawKind,
     kerb,
     layGutter,
+    openOntoBuilding,
     paint,
     paintKerb,
     pavementEdges,
@@ -123,12 +124,13 @@ const wallAvenue = (
         const kind = drawKind(context);
         const gates = gatesOf().map((gate) => (gate.isOpen ? foldedGate(gate.span[0]) : gate));
         const isWhole = along[1] - along[0] === context.size;
-        wallAlong(
-            context,
-            frame,
-            { across: walls[side], along, towards },
-            { kind, gates, ...(isWhole ? drawDrape(context, kind, gates) : {}) },
-        );
+        if (!isWhole || !openOntoBuilding(context, frame, towards, walls[side]))
+            wallAlong(
+                context,
+                frame,
+                { across: walls[side], along, towards },
+                { kind, gates, ...(isWhole ? drawDrape(context, kind, gates) : {}) },
+            );
         layRaised(context, frame, along, pavements[side], 'estatePaving');
         layTarmac(context, frame, along, roads[side]);
         layGutter(context, frame, along, roads[side][side ? 1 : 0], towards);

@@ -22,6 +22,7 @@ import { homeFacade } from './homeFacade';
 import { cabinFacade, lodgeFacade } from './lodgeFacades';
 import { drawMinster } from './minster';
 import { plantFacade } from './plantFacades';
+import { premisesFacade } from './premisesFacades';
 import { drawRooftops } from './rooftops';
 import { drawSeawall } from './seawall';
 import { slabFacade } from './slabFacades';
@@ -44,6 +45,7 @@ const facadeBuilders = {
     plant: plantFacade,
     suburb: suburbFacade,
     home: homeFacade,
+    premises: premisesFacade,
     farm: farmFacade,
     garden: gardenFacade,
     gable: gableFacade,

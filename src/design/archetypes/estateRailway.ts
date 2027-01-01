@@ -36,12 +36,16 @@ const { bed, masts } = estateRailwayConfig;
 /** How far a tunnel's bank reaches into a room; how deep it is, and how much is left behind and beside it, where somebody has to get by. */
 const bank = { deep: 3.4, short: 2, passage: 1.7 } as const;
 
-/** What the track does at one end of a room: runs on into the next, goes into the bank, or does so short of a way out that lies there. */
-type TrackEnd = 'runs' | 'mouth' | 'mouthShort';
+/**
+ * What the track does at one end of a room: runs on into the next, goes into the bank, does so short of a way out that lies there,
+ * or goes under the ground into a line of the metro, where anyone may follow it (`design/homeRailway.ts`).
+ */
+type TrackEnd = 'runs' | 'mouth' | 'mouthShort' | 'goesUnder';
 
 const trackEndAt = ({ info }: ChunkContext, side: Side): TrackEnd => {
     const { shape, neighbor, rise } = info.edges[side];
     if (shape.kind === 'wall') return 'mouth';
+    if (shape.kind === 'wide' && neighbor.zone === 'metro') return 'goesUnder';
     return shape.kind === 'open' && isRailRoom(neighbor.archetype) && Math.abs(rise) < 0.05 ? 'runs' : 'mouthShort';
 };
 
@@ -124,7 +128,7 @@ const digMouth = (
     context: ChunkContext,
     { frame, middleAt }: Pick<Track, 'frame' | 'middleAt'>,
     isStart: boolean,
-    end: 'mouth' | 'mouthShort',
+    end: Exclude<TrackEnd, 'runs'>,
 ): number => {
     const { size } = context;
     const isShort = end === 'mouthShort';
@@ -140,7 +144,11 @@ const digMouth = (
     addTunnelMouth(
         context,
         { position: frame.point(along, middle), turns },
-        { across: isForward ? [-near, far] : [-far, near], deep: thick, dark: isShort ? thick - 0.05 : thick - 1 },
+        {
+            across: isForward ? [-near, far] : [-far, near],
+            deep: thick,
+            dark: end === 'goesUnder' ? 'open' : isShort ? thick - 0.05 : thick - 1,
+        },
     );
     context.placement.reserve(frame.rect(isStart ? [back, deep] : [size - deep, size - back], [beside, size - beside]));
     context.placement.reserve(

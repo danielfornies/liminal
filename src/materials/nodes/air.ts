@@ -27,7 +27,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { channels, gpuChannel, particleChannels } from '../../rendering/atmosphere/atmosphereBlend';
 import { afterglow, glowInHaze } from '../../rendering/eveningSky';
-import { lightFieldConfig } from '../../rendering/lightField/bake';
+import { lightFieldConfig, wayBytes } from '../../rendering/lightField/bake';
 import { fogLyingAt, groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rendering/weather/weatherAir';
 import type { SharedUniforms } from '../sharedUniforms';
 import { clearedByLair, leftByDark, leftInLair } from './followingDark';
@@ -50,15 +50,40 @@ export const chunkSlot = (shared: SharedUniforms, position: Node<'vec2'>): Node<
 export const lightFieldLevel = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
     shared.u_lightFieldLevels.element(chunkSlot(shared, position));
 
-/** The light field at a world position: fixture light in rgb, the factor on the ambient fill in a. */
-export const sampleLightField = (shared: SharedUniforms, position: Node<'vec3'>): Node<'vec4'> => {
+/** Where a world position lies in the lower half of the light field's texture, which holds the light. */
+const lightFieldPlace = (shared: SharedUniforms, position: Node<'vec3'>): Node<'vec3'> => {
     const span = shared.u_lightFieldSpan;
     // Layers lie by the height of the world and wrap round, so those of chunks on different levels blend height for height.
     const lowest = floor(lightFieldLevel(shared, position.xz)).add(span.y).toVar();
     const height = clamp(position.y, lowest.add(0.5), lowest.add(span.z).sub(0.5));
-    const coordinates = vec3(position.x.div(span.x), height.div(span.z), position.z.div(span.x));
-    const texel = shared.u_lightField.sample(coordinates).level(float(0)).toVar();
-    return vec4(texel.rgb.mul(texel.rgb).mul(span.w).mul(shared.u_lightFieldStrength), texel.a.mul(2));
+    const held = mod(height.sub(0.5), span.z).add(0.5);
+    return vec3(position.x.div(span.x), held.div(lightFieldConfig.heldLayers * 2), position.z.div(span.x));
+};
+
+/** What the texture holds of the light at a place: fixture light in rgb, the factor on the ambient fill in a. */
+const lightHeldAt = (shared: SharedUniforms, place: Node<'vec3'>): Node<'vec4'> => {
+    const texel = shared.u_lightField.sample(place).level(float(0)).toVar();
+    const light = texel.rgb.mul(texel.rgb).mul(shared.u_lightFieldSpan.w).mul(shared.u_lightFieldStrength);
+    return vec4(light, texel.a.mul(2));
+};
+
+/** The light field at a world position: fixture light in rgb, the factor on the ambient fill in a. */
+export const sampleLightField = (shared: SharedUniforms, position: Node<'vec3'>): Node<'vec4'> =>
+    lightHeldAt(shared, lightFieldPlace(shared, position));
+
+/** How much more of the lamps' light a surface takes that faces the way all of it comes from, and how much less one turned away. */
+const facingShare = 0.8;
+
+/**
+ * The light field as a surface facing `normal` takes it at a world position: more of it the more it faces where the lamps and
+ * the lit walls are. Light that comes from all round is the same to every side.
+ */
+export const lightFieldOn = (shared: SharedUniforms, position: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec4'> => {
+    const place = lightFieldPlace(shared, position).toVar();
+    const field = lightHeldAt(shared, place).toVar();
+    const held = shared.u_lightField.sample(place.add(vec3(0, 0.5, 0))).level(float(0)).rgb;
+    const way = held.mul(255).sub(wayBytes.middle).div(wayBytes.span);
+    return vec4(field.rgb.mul(dot(way, normal).mul(facingShare).add(1)), field.a);
 };
 
 /** Where a world point falls in the atmosphere map. */

@@ -190,6 +190,9 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`props/plantMountain.ts`). Round an open yard it stands no higher than the roof behind it (`plantLimitOf`).
   Where the works come down to the sea, they show this face to the beach in place of the shore's own wall (`design/fronts.ts`).
 
+- `premises` (the buildings among the villas, `premisesFacades.ts`): render under a flat roof, with the shutters of a garage, the lit
+  windows and the striped awning of a bar, the windows of a shop, or glass bricks over a cellar. Where its wall is tall enough it
+  has a floor over that, its blinds down. Only the sides on a street are dressed.
 - `home` (the player's own house on a street, `homeFacade.ts`): cream render over a stone plinth, shutters beside the real
   windows of their rooms, a floor over it with its blinds down, a porch and a roof of tiles.
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
@@ -236,6 +239,7 @@ never in words (`entranceSigns.ts`): a hotel's canopy of bulbs, one red tube rou
 running round an arcade's, a height bar and an arrow down at a car park's, a chair drawn in one line at a furniture
 store's, a lit fanlight over the door of the flats, by night and in the waste ground, two white globes and a
 lozenge at the way down to the metro. A new kind of building among them (`design/precincts.ts`) gets one sign of its own there, with one lamp.
+Among the villas (`signsAmongVillas`) a bar has a glass drawn in light over its door, and whatever lies under the street a stair going down.
 
 The player's home has an outside only over the clouds, and draws it itself (`skyGallery.ts`): a long low white
 gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on

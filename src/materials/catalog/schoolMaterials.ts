@@ -3,7 +3,7 @@ import { terrazzoTexture } from '../textures/bathTextures';
 import { linoleumTexture, paintedBlockTexture } from '../textures/officeTextures';
 import { honoursBoardTexture } from '../textures/schoolTextures';
 import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
-import { grout, hex, plain, swatches, tiles } from './helpers';
+import { grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     vinylTiles: tiles({
@@ -58,10 +58,10 @@ const textures = {
         roughnessRange: [0.08, 0.25],
         grime: 0.5,
     }),
-    distemper: recipe(() => plasterTexture({ seed: 12007, color: hex('#e8e2cc') })),
-    plasterWhite: recipe(() => plasterTexture({ seed: 12020, color: hex('#f1eee6') })),
-    carpetPurple: recipe(() => carpetTexture({ seed: 12021, color: hex('#6a4c84') })),
-    carpetGrey: recipe(() => carpetTexture({ seed: 12022, color: hex('#7d8088') })),
+    distemper: laidAt([2.2, 2.2], (meters) => plasterTexture({ seed: 12007, color: hex('#e8e2cc'), meters })),
+    plasterWhite: laidAt([2.2, 2.2], (meters) => plasterTexture({ seed: 12020, color: hex('#f1eee6'), meters })),
+    carpetPurple: laidAt([1.5, 1.5], (meters) => carpetTexture({ seed: 12021, color: hex('#6a4c84'), meters })),
+    carpetGrey: laidAt([1.5, 1.5], (meters) => carpetTexture({ seed: 12022, color: hex('#7d8088'), meters })),
     linoOrange: recipe(() => linoleumTexture(12023, hex('#d9833c'), hex('#e6a05e'))),
     honoursBoard: recipe(() => honoursBoardTexture(12024)),
     terrazzo: recipe(() =>
@@ -94,9 +94,8 @@ export const schoolMaterials = {
     /** Plaster under distemper gone the colour of weak tea, over an old school's panelling. */
     schoolDistemper: {
         kind: 'standard',
-        textures: textures.distemper,
+        ...textures.distemper,
         patches: { cover: 0.07, meters: 0.8, amount: 0.42 },
-        repeatMeters: [2.2, 2.2],
     },
     /** Grey terrazzo flecked with black, white and brick: the floor of a university's halls. */
     schoolTerrazzo: {
@@ -109,19 +108,18 @@ export const schoolMaterials = {
         wear: 0.7,
     },
     /** A new primary school's smooth white plaster over a dado of one bright paint, its floor a purple or grey carpet or orange lino. */
-    schoolPlasterWhite: { kind: 'standard', textures: textures.plasterWhite, repeatMeters: [2.2, 2.2] },
+    schoolPlasterWhite: { kind: 'standard', ...textures.plasterWhite },
     schoolDadoOrange: plain('#e0742c', 0.55),
     schoolDadoBlue: plain('#2f78c4', 0.55),
     schoolDadoYellow: plain('#f0b92a', 0.55),
     schoolCarpetPurple: {
         kind: 'standard',
-        textures: textures.carpetPurple,
-        repeatMeters: [1.5, 1.5],
+        ...textures.carpetPurple,
         footstep: 'carpet',
     },
     /** The flame of a gas burner with its collar open. */
     gasFlame: { kind: 'emissive', color: '#2a6bff', luminance: 5 },
-    schoolCarpetGrey: { kind: 'standard', textures: textures.carpetGrey, repeatMeters: [1.5, 1.5], footstep: 'carpet' },
+    schoolCarpetGrey: { kind: 'standard', ...textures.carpetGrey, footstep: 'carpet' },
     schoolLinoOrange: { kind: 'standard', textures: textures.linoOrange, repeatMeters: [1.5, 1.5], footstep: 'tile' },
     /** Green chalkboard, and the white of a classroom's ceiling. */
     schoolChalkboard: plain('#2c3f33', 0.85),

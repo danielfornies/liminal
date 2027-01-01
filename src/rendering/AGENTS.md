@@ -27,6 +27,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `spotGround.ts` | Where on the ground each spot's light may fall, so a surface goes only through those that may reach it |
 | `PointReach.ts` | The point lights as the surfaces read them, and how far each gets past the walls, drawn into a tile around the lamp whenever a lamp or the walls change |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
+| `LampShadows.ts` | The soft shadows the strongest lamps throw across their room |
+| `CubeEye.ts` | The eye that looks out of a point six ways, for those and the captures of rooms |
 | `PlanarReflection.ts` | The floor's one shared reflection |
 | `MirrorProbe.ts` | The room the looking-glasses show |
 | `RoomSheens.ts` | How each room looks to its own glossy surfaces, seen once from a fixed point in it |
@@ -394,6 +396,16 @@ casting their shadows. It then lets the light bounce once off whatever it falls 
 - a burgundy carpet warms the walls above it, and green tiles tint the ceiling of a white-lit corridor;
 - pale walls throw the light round a room, and bare concrete swallows most of it.
 
+**A cell also knows which way its light comes from** (`way` in `bake.ts`), each lamp and each lit surface pulling as hard as it
+is bright, and a surface takes more of the light the more it faces that way (`lightFieldOn` in `materials/nodes/air.ts`). So the
+side of a wardrobe turned from the lamp falls into shade, and the relief of a wall shows:
+
+- lamps on every side pull against one another, so light from all round is the same to every side;
+- `facingShare` says how much more a surface takes that faces all of it, and how much less one turned away;
+- the way lies in the upper half of the light's own texture, since a surface may read only 16 of them. Each half holds one
+  layer more than it needs, a copy of the first, where the layers wrap round (`heldLayers`);
+- the haze and everything else with no side to it reads the light alone (`sampleLightField`).
+
 Its cells run on from chunk to chunk however far apart their floors lie, or a lamp's glow ends along a line, on the ground
 and in the open water alike:
 
@@ -548,7 +560,7 @@ Lamps light only their own rooms. A top-down map of the walls around the player 
 every spot at the walls between it and the surface it would light. So the pool in the hall next door never
 ripples on the bedroom ceiling. Walls (`Collider.wall`) and solids known to stand above head height, such as
 columns, stop the light, in the light field's bake as well (`castsLightShadow`). Furniture lets it past, so a
-bed or a desk never casts a room-sized shadow.
+bed or a desk never casts a room-sized shadow in the map. The two strongest lamps throw theirs themselves (`LampShadows.ts`, below).
 
 Point lights read that map once a texel, not once a pixel. `PointReach.ts` marches it outward from each
 lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every surface looks its
@@ -567,6 +579,22 @@ about a metre towards each of the three lamps that light the view most, through 
 - a surface turned from a lamp, or hidden a frame ago, takes no shadow from it;
 - they fade as they pass from one lamp to another, by the same `lampHandover` as the point lights;
 - the shadows fade out between 14 and 22 m, and the `contactShadows` quality setting turns them off.
+
+**The strongest of those lamps throw soft shadows right across their room** (`LampShadows.ts`), two of them at high and medium
+quality: a chair's legs reach over the floor, and a door frame cuts the light of the hall:
+
+- each has a cube of the distances to what stands round it, 512 texels a side, drawn from where it burns. A surface looks back
+  through a disc as wide as the light in the lamp (`bulb`), so a shadow is sharp at the foot of a chair and melts as it falls;
+- a cube is drawn two views a frame, and **only for a new lamp, or once something that throws a shadow came, went or moved**
+  (`App.haveCastersMoved`). In a still room it costs only the looks;
+- they are found in the same half-size pass as the small shadows, into the same mask, and the darker of the two counts. So
+  nothing is darkened twice, and no surface's shader knows of them;
+- they pass from lamp to lamp by `lampHandover`, and a lamp shows none before its cube is whole;
+- a lamp hangs in a shade that would shut it in, so each cube begins past it, as far out as the chunk's triangles say
+  (`shadowsBegin` in `construction/lampSight.ts`). A lamp shut in all the way to the furniture throws none;
+- what has holes cut in it, such as leaves and grilles, throws none, or its cards would stand there as boards;
+- a phone draws none until somebody asks for them in the graphics menu (`lampShadowsFor` in `quality.ts`), and then only one
+  lamp's. They need the contact shadows' pass, so they bring it with them.
 
 A pixel a lamp does not reach, because it is out, out of its range or behind a wall, skips that lamp's shading altogether
 (`SurfaceLightingModel.shineLamps` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.

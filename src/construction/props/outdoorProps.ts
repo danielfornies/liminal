@@ -834,6 +834,18 @@ export const addWhiteChair = (context: ChunkContext, placement: PropPlacement): 
         context.addCircleCollider([0, 0], 0.3);
     });
 
+/** The round white table that goes with them, its top no thicker than a plate, on four splayed legs. */
+export const addPlasticTable = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.cylinder('plasticWhite', [0, 0], 0.43, [0.69, 0.725], { segments: 20 });
+        for (const x of [-1, 1])
+            for (const z of [-1, 1])
+                mesh.taperedTube('plasticWhite', [x * 0.29, 0, z * 0.29], [x * 0.2, 0.7, z * 0.2], [0.018, 0.028], 6);
+        context.addSurface({ x0: -0.28, z0: -0.28, x1: 0.28, z1: 0.28 }, 0.725, 'table');
+        context.addCircleCollider([0, 0], 0.43, { top: 0.72 });
+    });
+
 /** An oil drum: upright with its lid on or off, a burnt-out fire in it, rolled on its side, or a short barrel. */
 export const addDrum = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {

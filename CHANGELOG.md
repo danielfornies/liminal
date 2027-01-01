@@ -14,6 +14,53 @@ The hill is for dreams of the Drift begun from now on. The light and the trees a
 - You can see the hills from the top. Nobody has asked you to go there.
 - Some grass has come up along the kerb. That is what happens.
 
+## 1 January 2027, still life
+
+This applies to every dream, including the one you are in.
+
+- Some of the apples are apples now. So are some of the lemons, though those are lemons.
+- Three vases, a wooden bowl and a flask have been replaced by the ones they were copied from. The originals were glad to be asked.
+- The duck in the bath is the real duck.
+
+## 1 January 2027, where the light comes from
+
+This applies to every dream, including the one you are in.
+
+- The lamps have begun to throw shadows. A chair's reaches right across the floor now. It is longer than the chair. That is how you can tell them apart.
+- The shadows are sharp where a thing stands and soft where they end. None of them starts anywhere. We looked.
+- The side of a wardrobe that faces away from the lamp is dark. It always was, but we had been polite about it.
+- On a phone there are no such shadows, unless you ask. They are under *graphics*, as *lamp shadows*. Ask nicely, and only for one.
+
+## 1 January 2027, plastered
+
+This applies to every dream, including the one you are in.
+
+- The plaster is real now. Somebody put it on by hand, and you can see where they stopped. They were not seen stopping.
+- The concrete has its pores back, and the small holes where it was held while it set.
+- The carpets have loops. The chairs have threads. The partitions in the offices have been wrapped again, in something you could count.
+- There was a hall with a floor like spilled milk. It has been swept. It was pebbles all along.
+- The rust has been left out a little longer.
+
+## 1 January 2027, the line
+
+This applies to dreams of the Drift begun from now on.
+
+- There is a railway through your streets. It goes from one end of them to the other, and there is only the one. You may cross it. You will hear it if it comes.
+- You may also walk along it. We used to chain the tunnel shut. In most dreams now, somebody has left it open.
+- It is a proper line, with a station on it. The lamps are on. The benches are clean.
+- The doors on the platform come out in the city. It is further than you have walked.
+
+## 1 January 2027, open to the public
+
+This applies to dreams of the Drift begun from now on. In older ones there are only houses there.
+
+- Not everything on your streets is a house. A few of the doors are open, and you are welcome to go in.
+- There is a garage. You will have noticed there are no cars.
+- There is a bar. The tables are out. It has more machines in it than it had from the street.
+- There is a shop that sells furniture. It has put a chair out for you.
+- There are some doors with a little stair drawn over them, in light. It is an accurate drawing.
+- Each of them has another door at the back, onto a different street. We would not want you to think you had been anywhere.
+
 ## 1 January 2027, the rooms are ready sooner
 
 This applies to every dream, including the one you are in. It matters most on a phone.

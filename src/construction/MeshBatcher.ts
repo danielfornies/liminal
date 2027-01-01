@@ -255,10 +255,12 @@ const latheShape = (profile: readonly Vec2[], around: number) =>
 const sculptureCache = new Map<string, BufferGeometry>();
 const sculptureCacheLimit = 160;
 
-const geometryOf = ({ positions, normals }: SculptedMesh): BufferGeometry =>
-    new BufferGeometry()
+const geometryOf = ({ positions, normals, uvs }: SculptedMesh): BufferGeometry => {
+    const geometry = new BufferGeometry()
         .setAttribute('position', new BufferAttribute(positions, 3))
         .setAttribute('normal', new BufferAttribute(normals, 3));
+    return uvs ? geometry.setAttribute('uv', new BufferAttribute(uvs, 2)) : geometry;
+};
 
 /** The geometry remembered under `key`, made from `mesh` the first time it is asked for. */
 const sculptedGeometry = (key: string, mesh: () => SculptedMesh): BufferGeometry => {
@@ -1155,7 +1157,8 @@ export class MeshBatcher {
     ): void {
         const append = (fine: boolean) => {
             const geometry = sculptedGeometry(`${name}:${fine}`, () => make(fine));
-            this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
+            const laid = geometry.hasAttribute('uv') ? undefined : 'planar';
+            this.withoutHolding(() => this.appendShape(input, geometry, identity, laid));
         };
         const { metres, tallest } = scanFineness;
         const fine = !coarse && this.detail >= 1;

@@ -1,8 +1,9 @@
-import { clamp, lerp, smoothstep } from '../shared/math';
+import { clamp, smoothstep } from '../shared/math';
 import { distanceToRect } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
-import type { ChunkCoordinates, Swell } from '../types/world';
+import type { ChunkCoordinates } from '../types/world';
 import { hasHomeStreets, homeStreetsAt, journeyEditionOf, laysHomeHill } from './journey';
+import { streetPlan } from './streetPlan';
 import { bedroomConfig, worldConfig } from './worldConfig';
 
 /**
@@ -29,7 +30,9 @@ export const homeHillConfig = {
     settles: 26,
     /** A house stands on a level of its own, cut into the slope: how far in from the edge of its plot, across the streets, that is. */
     terrace: 4.2,
-    /** The avenue and the railway, each on the first row of its kind past the foot of the hill: so many chunks from the house. */
+    /** How far out from the walls of a building that is walked through the ground goes to its floor: to the pavement. */
+    forecourt: 4,
+    /** The avenue, which there is on either side, and the railway, on one of them: on the first rows past the foot, so many chunks from the house. */
     foot: { avenue: 7, railway: 8 },
     /** How many squares across a room its slope is laid out in. */
     cells: 8,
@@ -40,6 +43,9 @@ export const hasHomeHill = (seed: number): boolean => hasHomeStreets(seed) && la
 
 export const isHomeRoom = ({ x, z }: ChunkCoordinates): boolean =>
     [bedroomConfig.chunk, bedroomConfig.house].some((room) => room.x === x && room.z === z);
+
+/** How many chunks out from the house a row of the grid of streets lies, counted across them, on either side of it. */
+export const outOnHill = (row: number): number => Math.abs(row + streetPlan.shift.across - bedroomConfig.house.x);
 
 /** How high the floor of the player's home stands over the level it is planned on. */
 export const homeFloorOf = (seed: number): number => (hasHomeHill(seed) ? homeHillConfig.high : 0);
@@ -92,38 +98,4 @@ export const homeHillAt = (seed: number, point: Vec2): number => {
         return Math.min(nearest, distanceToRect(point, { x0, z0, x1: x0 + size, z1: z0 + size }));
     }, Number.POSITIVE_INFINITY);
     return high * left * smoothstep(0, settles, off);
-};
-
-const laid = new Map<string, Swell | undefined>();
-
-/**
- * The slope of the hill across a room of the streets of home, in the room's own coordinates; none where it lies level. Where a
- * house stands, `isTerraced`, the middle of its plot is level, and the banks round it make up the difference.
- */
-export const homeHillSwell = (
-    seed: number,
-    { x, z }: ChunkCoordinates,
-    { edition, isTerraced }: { edition: number; isTerraced: boolean },
-): Swell | undefined => {
-    const key = `${seed}/${edition}/${x},${z}/${isTerraced}`;
-    if (laid.has(key)) return laid.get(key);
-
-    const { chunkSize: size } = worldConfig;
-    const { cells, terrace } = homeHillConfig;
-    const cell = size / cells;
-    const middle = homeHillAt(seed, [(x + 0.5) * size, (z + 0.5) * size]);
-    const heights = Array.from({ length: (cells + 1) ** 2 }, (_, index) => {
-        const at: Vec2 = [(index % (cells + 1)) * cell, Math.floor(index / (cells + 1)) * cell];
-        const height = homeHillAt(seed, [x * size + at[0], z * size + at[1]]);
-        if (!isTerraced) return height;
-
-        const [inX, inZ] = at.map((metres) => Math.min(metres, size - metres));
-        return lerp(height, middle, smoothstep(0, terrace, inX) * smoothstep(0, cell, inZ));
-    });
-    const swell = heights.some((height) => height > 1e-3)
-        ? { corner: [0, 0] as Vec2, cell, cells, heights }
-        : undefined;
-    if (laid.size > 2000) laid.clear();
-    laid.set(key, swell);
-    return swell;
 };

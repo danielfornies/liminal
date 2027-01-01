@@ -77,6 +77,7 @@ const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
         storey: { ground: 2.9, upper: 2.6 },
         window: { wide: 1.3, high: 1.2, sill: 0.8, every: 3.6 },
     },
+    premises: { house: [16, 16], storey: { ground: 9, upper: 9 } },
     souk: {
         facings: ['adobeWhite', 'sandstone', 'adobe', 'adobeWhite'],
         house: [3.4, 6],

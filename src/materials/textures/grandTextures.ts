@@ -95,32 +95,6 @@ export const lozengeTileTexture = ({
         .toTextureSet(1);
 };
 
-/** Concrete with its pebbles showing: a washed surface of rounded stones in a grey matrix. */
-export const aggregateTexture = ({
-    seed,
-    matrix,
-    stones,
-    size = 512,
-}: {
-    seed: number;
-    matrix: Rgb;
-    stones: Rgb[];
-    size?: number;
-}): TextureSet => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const cell = noise.sample(u, v, 72);
-            const pebble = smoothstep(0.52, 0.6, noise.sample(u, v, 56));
-            const choice = stones[Math.floor(hashUnit(seed, Math.floor(cell * 60)) * stones.length)];
-            const colour = pebble > 0.5 ? choice : matrix;
-            writeRgb(texel.color, colour, 0.86 + noise.sample(u, v, 200) * 0.2);
-            texel.relief = pebble > 0.5 ? 0.9 : 0.35;
-            texel.roughness = pebble > 0.5 ? 0.35 : 0.85;
-        })
-        .toTextureSet(2);
-};
-
 /** Concrete cast in vertical ribs, each a hand wide, their crowns worn pale and their valleys stained. */
 export const ribbedConcreteTexture = ({
     seed,

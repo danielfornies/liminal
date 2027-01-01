@@ -2000,7 +2000,10 @@ export class ChunkContext {
             ...(this.lock ? { lock: { ...this.lock, middle: liftPoint(this.lock.middle, origin, elevation) } } : {}),
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             ...(this.lair ? { lair: liftLair(this.lair, origin, elevation) } : {}),
-            doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
+            doors: this.doors.map((door) => ({
+                ...offsetDoor(door, origin),
+                bottom: door.bottom + elevation + this.liftOf(door, door.center),
+            })),
             seats: this.seats
                 .filter((seat) => !this.taken.some((point) => takes(point, seat)) && !this.liesUnderWater(seat))
                 .map((seat) => {

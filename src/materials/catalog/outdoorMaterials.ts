@@ -138,8 +138,8 @@ const textures = {
     estatePatch: laidAt([3.1, 3.1], (meters) =>
         photoGroundTexture({ seed: 8244, color: hex('#4b4a47'), meters, ground: 'asphalt', contrast: 1 }),
     ),
-    estateCream: recipe(() => plasterTexture({ seed: 8249, color: hex('#e6dcc2') })),
-    estateRose: recipe(() => plasterTexture({ seed: 8248, color: hex('#d9a090') })),
+    estateCream: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 8249, color: hex('#e6dcc2'), meters })),
+    estateRose: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 8248, color: hex('#d9a090'), meters })),
     estateRoughcast: recipe(() => pebbledashTexture({ seed: 8250, color: hex('#b7a78f') })),
     estateGranite: recipe(() => pebbledashTexture({ seed: 8251, color: hex('#ad8578'), size: 256 })),
     crazyPaving: recipe(() =>
@@ -396,15 +396,13 @@ export const outdoorMaterials = {
     /** The cream and the pink the houses of the estate are washed with, bleached on their sunny side. */
     estateCream: {
         kind: 'standard',
-        textures: textures.estateCream,
+        ...textures.estateCream,
         patches: { cover: 0.05, meters: 1.2, amount: 0.14 },
-        repeatMeters: [2.5, 2.5],
     },
     estateRose: {
         kind: 'standard',
-        textures: textures.estateRose,
+        ...textures.estateRose,
         patches: { cover: 0.05, meters: 1.2, amount: 0.16 },
-        repeatMeters: [2.5, 2.5],
     },
     /** Pebbles thrown at a wall while its render was wet, and the pink granite some of the garden posts are cased in. */
     estateRoughcast: { kind: 'standard', textures: textures.estateRoughcast, repeatMeters: [1.6, 1.6] },

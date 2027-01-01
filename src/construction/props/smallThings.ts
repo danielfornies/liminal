@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { type Likeness, likenesses } from '../../materials/textures/likenesses';
 import { cornersByRow, polar, turnedOffset } from '../../shared/geometry';
 import { toCentimetres } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
@@ -7,6 +8,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Curio, curioReach, curios, type Draw, drawCurio, pick } from './curios';
+import { drawFruit, drawLikeness, inPlaceOf, likenessReach, scannedFruit } from './drawLikeness';
 
 /**
  * The small things people leave on tops: cups and bottles, books and papers, bags and coats, towels,
@@ -319,6 +321,13 @@ const vaseProfile = (belly: number, height: number): Vec2[] => [
 /** What a vase holds: nothing, fresh flowers or dead ones. */
 type Flowering = 'none' | 'fresh' | 'dead';
 
+/** The vases that are scanned rather than turned, by what those would have been made of. */
+const scannedVases: Partial<Record<MaterialKey, Likeness>> = {
+    celadon: 'glazedVase',
+    porcelain: 'paleVase',
+    terracotta: 'chalkVase',
+};
+
 /** A vase on its foot, of `random`'s make, holding flowers as `flowering` says, or as `random` has it. */
 const drawVase = (mesh: MeshBatcher, random: SeededRandom, flowering?: Flowering): void => {
     const material = pick(random, [
@@ -333,8 +342,14 @@ const drawVase = (mesh: MeshBatcher, random: SeededRandom, flowering?: Flowering
     ] as const);
     const height = toCentimetres(random.range(0.16, 0.34));
     const belly = toCentimetres(random.range(0.05, 0.08));
-    mesh.lathe(material, [0, 0, 0], vaseProfile(belly, height), 10);
-    mesh.cylinder('gold', [0, 0], belly * 1.012, [height * 0.31, height * 0.34], { segments: 10 });
+    const plain = () => {
+        mesh.lathe(material, [0, 0, 0], vaseProfile(belly, height), 10);
+        mesh.cylinder('gold', [0, 0], belly * 1.012, [height * 0.31, height * 0.34], { segments: 10 });
+    };
+    const scanned = scannedVases[material];
+    if (scanned)
+        inPlaceOf(mesh, plain, () => drawLikeness(mesh, scanned, { scale: height / likenesses[scanned].height }));
+    else plain();
     const flowers = flowering ?? random.weighted({ none: 1.5, fresh: 2, dead: 1.5 });
     if (flowers === 'none') return;
     const bloom =
@@ -526,34 +541,39 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     bowl: (mesh, random) => {
         const material = pick(random, [...ceramics, 'teak', 'glass'] as const);
         const radius = toCentimetres(random.range(0.08, 0.12));
-        mesh.lathe(
-            material,
-            [0, 0, 0],
-            [
-                [0, 0],
-                [radius * 0.5, 0],
-                [radius, radius * 0.6],
-                [radius * 0.94, radius * 0.62],
-                [radius * 0.45, 0.01],
-                [0, 0.01],
-            ],
-            10,
-        );
-        mesh.cylinder(material, [0, 0], radius * 0.5, [0, 0.006], { segments: 10 });
-        mesh.cylinder(material, [0, 0], radius * 1.005, [radius * 0.57, radius * 0.62], { segments: 10 });
+        const plain = () => {
+            mesh.lathe(
+                material,
+                [0, 0, 0],
+                [
+                    [0, 0],
+                    [radius * 0.5, 0],
+                    [radius, radius * 0.6],
+                    [radius * 0.94, radius * 0.62],
+                    [radius * 0.45, 0.01],
+                    [0, 0.01],
+                ],
+                10,
+            );
+            mesh.cylinder(material, [0, 0], radius * 0.5, [0, 0.006], { segments: 10 });
+            mesh.cylinder(material, [0, 0], radius * 1.005, [radius * 0.57, radius * 0.62], { segments: 10 });
+        };
+        if (material === 'teak')
+            inPlaceOf(mesh, plain, () => drawLikeness(mesh, 'burrBowl', { scale: radius / likenessReach('burrBowl') }));
+        else plain();
         if (random.chance(0.6)) {
             const fruit = pick(random, ['plasticRed', 'plasticYellow', 'leaf', 'signOrange', 'carOxblood'] as const);
             for (let piece = 0; piece < random.integer(2, 5); piece++) {
                 const angle = piece * 2.1;
-                mesh.sphere(
+                drawFruit(
+                    mesh,
                     piece % 2 ? fruit : pick(random, ['plasticYellow', 'leaf', 'signOrange'] as const),
                     [
                         Math.cos(angle) * radius * 0.4,
                         radius * 0.5 + (piece > 2 ? 0.04 : 0),
                         Math.sin(angle) * radius * 0.4,
                     ],
-                    0.035,
-                    6,
+                    { radius: 0.035, segments: 6 },
                 );
             }
         }
@@ -567,10 +587,15 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             mesh.ellipsoid(material, [0, 0.062, 0], [0.025, 0.012, 0.025], [0, 1, 0], 0, 6);
             return;
         }
-        mesh.ellipsoid(material, [0, 0.037, 0], [0.038, 0.035, 0.038], [0, 1, 0], 0, 8);
-        mesh.tube('carBrown', [0, 0.068, 0], [0.004, 0.085, 0], 0.003, 4);
-        mesh.ellipsoid('leaf', [0.014, 0.08, 0], [0.015, 0.002, 0.007], [0, 1, 0.15], 0.3, 5);
-        mesh.sphere('carBrown', [0, 0.0025, 0], 0.005, 4);
+        const plain = () => {
+            mesh.ellipsoid(material, [0, 0.037, 0], [0.038, 0.035, 0.038], [0, 1, 0], 0, 8);
+            mesh.tube('carBrown', [0, 0.068, 0], [0.004, 0.085, 0], 0.003, 4);
+            mesh.ellipsoid('leaf', [0.014, 0.08, 0], [0.015, 0.002, 0.007], [0, 1, 0.15], 0.3, 5);
+            mesh.sphere('carBrown', [0, 0.0025, 0], 0.005, 4);
+        };
+        const scanned = scannedFruit[material];
+        if (scanned) inPlaceOf(mesh, plain, () => drawLikeness(mesh, scanned));
+        else plain();
     },
     book: (mesh, random) => {
         const size: Vec3 = [random.range(0.14, 0.22), random.range(0.02, 0.05), random.range(0.2, 0.28)];
@@ -1645,12 +1670,16 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             });
             return;
         }
-        mesh.cylinder(shell, [0, 0], 0.04, [0, 0.27], { segments: 8 });
-        mesh.cylinder('rubber', [0, 0], 0.043, [0.27, 0.33], { segments: 8 });
-        mesh.cylinder('rubber', [0, 0], 0.0415, [0, 0.014], { segments: 8 });
-        mesh.cylinder('chrome', [0, 0], 0.0407, [0.255, 0.265], { segments: 8 });
-        mesh.cylinder('chrome', [0, 0], 0.0407, [0.05, 0.058], { segments: 8 });
-        mesh.cylinder('chrome', [0, 0], 0.016, [0.33, 0.34], { segments: 6 });
+        const plain = () => {
+            mesh.cylinder(shell, [0, 0], 0.04, [0, 0.27], { segments: 8 });
+            mesh.cylinder('rubber', [0, 0], 0.043, [0.27, 0.33], { segments: 8 });
+            mesh.cylinder('rubber', [0, 0], 0.0415, [0, 0.014], { segments: 8 });
+            mesh.cylinder('chrome', [0, 0], 0.0407, [0.255, 0.265], { segments: 8 });
+            mesh.cylinder('chrome', [0, 0], 0.0407, [0.05, 0.058], { segments: 8 });
+            mesh.cylinder('chrome', [0, 0], 0.016, [0.33, 0.34], { segments: 6 });
+        };
+        if (shell === 'leaf') inPlaceOf(mesh, plain, () => drawLikeness(mesh, 'armyFlask'));
+        else plain();
     },
     popcorn: (mesh, random) => {
         const box = pick(random, ['fairRed', 'fairBlue', 'plasticWhite', 'fairYellow'] as const);

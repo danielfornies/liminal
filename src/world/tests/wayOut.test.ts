@@ -67,8 +67,8 @@ describe('the way out of a cove along the bed', () => {
     });
 
     it('can be walked along the lamps, with nothing standing across the way', () => {
-        // The road of seed 4's cove has a railing, and the row goes through it.
-        for (const { layout, bay } of [walkedToCove(2), walkedToCove(4)]) {
+        // The road along a cove may have a railing, and the row goes through that.
+        for (const { layout, bay } of [walkedToCove(2), walkedToCove(9), walkedToCove(13)]) {
             const way = layout.save.waysOut?.[bay];
             expect(way).toBeTruthy();
             if (!way) continue;
