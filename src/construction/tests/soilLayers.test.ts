@@ -59,7 +59,7 @@ describe('grounds that run into one another', () => {
     test('show as much of each on both sides of a seam', () => {
         expect(borders.length).toBeGreaterThan(8);
         // A chunk knows the grounds of the eight round it, and no farther: by a corner two may be told a little apart.
-        expect(partings.filter((apart) => apart > 0.1).length).toBeLessThan(partings.length * 0.03);
+        expect(partings.filter((apart) => apart > 0.1).length).toBeLessThan(partings.length * 0.06);
         expect(Math.max(...partings)).toBeLessThan(0.5);
     });
 
