@@ -1,5 +1,5 @@
 import type { Vec2, Vec3 } from '../types/geometry';
-import type { Drive, DriveKind } from '../types/machinery';
+import type { Drive, DriveKind, GivesWay } from '../types/machinery';
 import { times } from './vectors';
 
 /** The order the shaders know the drives by. */
@@ -16,6 +16,9 @@ export const driveKinds = [
     'strung',
     'hawser',
     'float',
+    'torn',
+    'felled',
+    'adrift',
 ] as const satisfies readonly DriveKind[];
 
 /** Numbers a corner carries to be driven: the pivot, the kind and phase, then the axis or the travel, and the rate. */
@@ -86,6 +89,9 @@ export const floatConfig = {
     thin: 0.02,
 } as const;
 
+/** How far what gives way before the great wave goes while anyone can see it, in metres (`design/shoreGives.ts`). */
+const givesReach = { torn: 90, felled: 0, adrift: 170 } as const satisfies Record<GivesWay['kind'], number>;
+
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
 const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
     switch (drive.kind) {
@@ -102,6 +108,10 @@ const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
             return [drive.pivot, times(drive.axis, drive.sag)];
         case 'float':
             return [drive.pivot, [drive.travel[0], drive.draught, drive.travel[2]]];
+        case 'torn':
+        case 'felled':
+        case 'adrift':
+            return [drive.pivot, [0, 0, 0]];
         case 'arm':
             return [drive.pivot, [drive.scale, yaw, drive.link]];
         default:
@@ -113,10 +123,27 @@ const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
 export const encodedDrive = (drive: Drive, yaw: number): number[] => {
     const [pivot, along] = vectorsOf(drive, yaw);
     const phase = drive.phase - Math.floor(drive.phase);
-    return [...pivot, driveKinds.indexOf(drive.kind) + Math.min(phase, 0.999), ...along, drive.rate];
+    return [
+        ...pivot,
+        driveKinds.indexOf(drive.kind) + Math.min(phase, 0.999),
+        ...along,
+        'holds' in drive ? drive.holds : drive.rate,
+    ];
 };
 
-const swingsRound: ReadonlySet<DriveKind> = new Set<DriveKind>(['turn', 'rock', 'rod', 'arm', 'float']);
+const swingsRound: ReadonlySet<DriveKind> = new Set<DriveKind>([
+    'turn',
+    'rock',
+    'rod',
+    'arm',
+    'float',
+    'torn',
+    'felled',
+    'adrift',
+]);
+
+/** Whether what these corners belong to gives way before the great wave, and so cannot be taken to stay near where it was built. */
+export const areGiven = (drives: Float32Array): boolean => driveKinds[Math.floor(drives[3])] in givesReach;
 
 /** Moves the pivot a driven corner turns about up by what `liftAt` says of where it stands. */
 export const liftDrive = (drives: number[], corner: number, liftAt: (pivot: Vec2) => number): void => {
@@ -137,7 +164,8 @@ export const drivenRadius = (positions: Float32Array, drives: Float32Array, cent
             const out = Math.hypot(drive[0] - center[0], drive[1] - center[1], drive[2] - center[2]);
             const { lift, drawn } = floatConfig;
             const goes = kind === 'rod' ? travel * 2 : kind === 'float' ? travel + lift + drawn + drive[1] : 0;
-            radius = Math.max(radius, out + arm + goes);
+            const given = kind === 'torn' || kind === 'adrift' ? givesReach[kind] : 0;
+            radius = Math.max(radius, out + arm + goes + given);
         } else {
             const reach = kind === 'piston' ? travel * 2 : travel;
             radius = Math.max(radius, Math.hypot(x - center[0], y - center[1], z - center[2]) + reach);

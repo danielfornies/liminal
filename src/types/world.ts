@@ -211,6 +211,9 @@ export type FootstepSurface = (typeof footstepSurfaces)[number];
  */
 export type ColliderSpan = { bottom?: number; top?: number };
 
+/** How many seconds something holds once the great wave has set out (`design/shoreGives.ts`); what says nothing of it is never torn down. */
+export type Holding = { holds?: number };
+
 /**
  * Something the player cannot walk through: a box, a post, a thick line (a wall or railing) or an outline.
  * A `wall` is part of a room's walls, standing floor to ceiling: lamps do not shine through it. One that
@@ -223,6 +226,7 @@ export type Collider = (
     | { shape: 'polygon'; points: Vec2[] }
 ) &
     ColliderSpan &
+    Holding &
     ({ wall?: undefined } | { wall: true; showsBeyond?: true });
 
 /**
@@ -231,17 +235,18 @@ export type Collider = (
  * `(x, z)` is `plane[0] + plane[1] * x + plane[2] * z`, and `height` is then only its lowest point. A
  * `slide` is a ramp too slick to stand on: whoever steps onto it slides down it, and cannot walk back up.
  */
-export type FloorRegion = Rect & {
-    height: number;
-    water: boolean;
-    polygon?: Vec2[];
-    plane?: Vec3;
-    slide?: true;
-    /** The height of the water over it, where that lies too far below its rim for anyone to climb out. */
-    surface?: number;
-    /** What lifts it from place to place, besides. */
-    swell?: Swell;
-};
+export type FloorRegion = Rect &
+    Holding & {
+        height: number;
+        water: boolean;
+        polygon?: Vec2[];
+        plane?: Vec3;
+        slide?: true;
+        /** The height of the water over it, where that lies too far below its rim for anyone to climb out. */
+        surface?: number;
+        /** What lifts it from place to place, besides. */
+        swell?: Swell;
+    };
 
 /**
  * A long gentle slope laid over everything a room holds: how far each corner of a square grid is lifted, in metres, `cells`

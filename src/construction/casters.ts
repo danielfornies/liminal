@@ -1,5 +1,6 @@
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
+import { areGiven } from '../shared/drives';
 import { length3 } from '../shared/vectors';
 import type { DrawnMesh } from './merge';
 import { keptPoints, weldedPoints } from './weld';
@@ -25,10 +26,16 @@ const castsItsShape = (key: MaterialKey): boolean => {
 
 /**
  * Whether a draw throws its shadow as part of its chunk's {@link Casters}. What swings throws its own, as does what is not
- * always shown, but for what stands in far off for something finer. What a machine drives throws the shadow it does at rest, where its corners are told.
+ * always shown, but for what stands in far off for something finer. What a machine drives throws the shadow it does at rest, where its corners are told,
+ * but for what gives way before the great wave.
  */
-export const castsTogether = ({ corners: { hangs }, parts: [{ slot }] }: DrawnMesh): boolean =>
-    castsItsShape(slot.material) && !hangs && !slot.laid && !slot.indoors && slot.seen?.kind !== 'within';
+export const castsTogether = ({ corners: { hangs, drives }, parts: [{ slot }] }: DrawnMesh): boolean =>
+    castsItsShape(slot.material) &&
+    !hangs &&
+    !(drives && areGiven(drives)) &&
+    !slot.laid &&
+    !slot.indoors &&
+    slot.seen?.kind !== 'within';
 
 /**
  * What of a shape the sun's shadows can show. Points closer together than `finest`, a little under the finest texel of the

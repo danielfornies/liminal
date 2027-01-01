@@ -28,7 +28,9 @@ export type Beat = { rate: number; phase: number };
  * - `arm`: a `link` of a robot's arm standing at `pivot`, drawn straight up, `scale` times the size `armJoints` gives.
  *   Links of one `phase` belong to one robot, which snatches from pose to pose.
  */
-export type Drive = Beat &
+export type Drive = MachineDrive | GivesWay;
+
+type MachineDrive = Beat &
     (
         | { kind: 'turn'; pivot: Vec3; axis: Vec3 }
         | { kind: 'rock'; pivot: Vec3; axis: Vec3; angle: number }
@@ -39,6 +41,16 @@ export type Drive = Beat &
         | { kind: 'float'; pivot: Vec3; travel: Vec3; draught: number }
         | { kind: 'arm'; pivot: Vec3; link: ArmLink; scale: number }
     );
+
+/**
+ * How what stands or lies on a shore gives way as the great wave comes in (`design/shoreGives.ts`): it `holds` until so many
+ * seconds after the wave has set out. Its `phase`, from 0 to 1, is its luck: how it goes, to those beside it.
+ *
+ * - `torn`: a board about its middle, `pivot`. It works loose, is thrown up, and is drawn out over the bed.
+ * - `felled`: a post with its foot in the bed at `pivot`: it goes over towards the sea and lies there.
+ * - `adrift`: a boat, its waterline at `pivot`. It lies on the water, or on the bed once the tide has bared it, and is drawn out.
+ */
+export type GivesWay = { kind: 'torn' | 'felled' | 'adrift'; pivot: Vec3; holds: number; phase: number };
 
 /** The parts of a robot's arm, each carrying the next: the turntable, the upper arm, the forearm and the tool. */
 export type ArmLink = 0 | 1 | 2 | 3;

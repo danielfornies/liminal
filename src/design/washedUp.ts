@@ -71,6 +71,8 @@ export const washedUpConfig = {
     lampsReach: 250,
     /** What the wave had with it lies on its beach up to so far out from the waterline to the middle of a room, in metres. */
     strewn: 7,
+    /** It has torn down what people built in the water so far out. */
+    torn: 20,
     /** How many times as slowly the sea drains from the rooms past the shore for someone it took. */
     drains: 2,
     /** How far nature has turned in those rooms for them, from 0 to 1 (`overgrowth.ts`). */

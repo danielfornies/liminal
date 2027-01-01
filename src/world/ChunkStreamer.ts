@@ -22,7 +22,7 @@ import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { spareCores, type Tenure, WorkerPool } from '../shared/WorkerPool';
 import type { BeastStone, ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
-import { type ChunkCoordinates, sides } from '../types/world';
+import { type ChunkCoordinates, type Holding, sides } from '../types/world';
 import { chunkAt, chunkKey, chunksBetween, metersToChunk, neighborOf } from './chunkKeys';
 import type { HungDoor } from './DoorSystem';
 import type { PlanAhead } from './PlanAhead';
@@ -323,6 +323,19 @@ export class ChunkStreamer {
             this.dropWarming(key);
             this.unload(key);
         }
+    }
+
+    /** Lets go of whatever held for less than `seconds` once the great wave had set out (`design/shoreGives.ts`): true if anything went. */
+    giveWay(seconds: number): boolean {
+        const stands = ({ holds }: Holding) => holds === undefined || holds > seconds;
+        const giving = [...this.loaded.values()].filter(
+            ({ colliders, floorRegions }) => !colliders.every(stands) || !floorRegions.every(stands),
+        );
+        for (const chunk of giving) {
+            chunk.colliders = chunk.colliders.filter(stands);
+            chunk.floorRegions = chunk.floorRegions.filter(stands);
+        }
+        return giving.length > 0;
     }
 
     /** Steps every animated light surface to `seconds`, in step with the point lights of its fixture. */

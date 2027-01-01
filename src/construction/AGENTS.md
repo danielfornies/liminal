@@ -105,6 +105,11 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
     going up and down reads as a toy. `rock` with a fast, small angle is a shudder.
   - Say where it lands with `context.addBeat(position, beat, weight)`; `addStriker` does it itself. The ground shakes the
     eye there (`player/tremor.ts`, not for whoever asks their system for less motion), and the cables near it jolt.
+- **Have what stands on a shore give way** with the drives of `GivesWay` (`types/machinery.ts`): `torn` boards, `felled` posts and boats
+  `adrift`. They go so many seconds after the great wave has set out (`design/shoreGives.ts`), and stand as built until then, but for a
+  boat, which rides the swell and lies on the bed once the tide has bared it. Shaders move them (`materials/nodes/shoreGives.ts`).
+  - Draw what stops a body or bears it inside `context.holding(seconds, draw)`, so that goes when they do.
+  - Place it with `decay: 'whole'`. Its luck is hashed, never drawn from `context.random`, or the rest of the room moves.
 - **Let every line move.** A cable, wire, festoon or washing line is drawn inside `slung` or `dangling`
   (`elements/cables.ts`), with whatever hangs along it. It swings in the wind about its own ends, stirs in still air, and
   jolts with the beat it is given (`context.beatFelt` finds the one nearest). It costs no draw beyond the machines' own.
