@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, undated
+
+- The orange date has gone from the corner of the menus, and from the last card. It said it was the nineties. It was never sure which year.
+
 ## 1 January 2027, a blink
 
 This applies to every dream, including the one you are in. It is for slower machines, and phones.

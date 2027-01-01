@@ -926,7 +926,7 @@ export class App {
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
         this.title = host.title;
-        this.ending = new EndScreen(root, options.seed, {
+        this.ending = new EndScreen(root, {
             newWorld: () => {
                 const { dream } = this.layout;
                 host.openWorld(randomSeed(), dream.kind === 'curated' ? defaultDream : dream);
