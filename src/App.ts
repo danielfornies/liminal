@@ -2422,12 +2422,8 @@ export class App {
         const gap = milliseconds - this.lastFrameMilliseconds;
         this.waitingWork = 0;
         this.lastFrameMilliseconds = milliseconds;
-<<<<<<< HEAD
-        if (this.selfWalk && !pacing) this.walkItself(this.selfWalk.record);
-=======
         if (this.isResharpened) this.resize();
-        if (this.selfWalk) this.walkItself(this.selfWalk.record);
->>>>>>> walking-pace
+        if (this.selfWalk && !pacing) this.walkItself(this.selfWalk.record);
         else this.keepTime(gap / 1000);
         if (!this.selfWalk || pacing || this.selfWalk.record.drawsNext()) {
             this.updatePrompt();
