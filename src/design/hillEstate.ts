@@ -6,7 +6,7 @@ import type { ZoneDefinition } from '../types/zones';
 import { chunkKey, neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId, RoomOdds } from './archetypes';
-import { hasHomeHill, homeHillConfig, outOnHill } from './homeHill';
+import { hasHomeHill, homeHeart, homeHillConfig, outOnHill, wayBackFrom } from './homeHill';
 import { homeRailway, railTunnelAt, railwayEdge } from './homeRailway';
 import {
     alongAt,
@@ -17,7 +17,6 @@ import {
     journeyEditionOf,
     journeyPlan,
     laysRailways,
-    middleAt,
     shutsGardens,
 } from './journey';
 import { type Ground, joinStreets, type StreetNetwork } from './streetNetwork';
@@ -80,7 +79,7 @@ export const hillEstateConfig = {
         crossing: ['villaCrossing'],
         avenue: ['planeAvenue'],
         avenueCrossing: ['avenueCrossing', 'estateRoundabout', 'roundSquare'],
-        railway: ['estateRailway', 'railwayLiftHead'],
+        railway: ['estateRailway', 'railwayLiftHead', 'railwayStairHead'],
         levelCrossing: ['levelCrossing'],
         plot: [
             'villaPlot',
@@ -234,14 +233,6 @@ export const estateAxis = (seed: number): Axis => {
 /** How deep the open ground is that the walk comes back to the streets of home over, in chunks. */
 const wayHome = 1.5;
 
-/** The middle of the streets of home, on the way out or on the way back. */
-export const homeHeart = (seed: number, streets: 'leaving' | 'returning'): ChunkCoordinates => {
-    const { length, homeStreets } = journeyPlan(seed);
-    const { leavesAt, returnsFrom } = homeStreets ?? { leavesAt: 0, returnsFrom: length };
-    const { x, z } = middleAt(seed, streets === 'leaving' ? leavesAt / 2 : (returnsFrom + length) / 2);
-    return { x: Math.floor(x), z: Math.floor(z) };
-};
-
 /**
  * The chunk an estate is planned and drawn by: its own, but on the way back down the streets of home the one that lies there
  * on the way out. So the whole of them comes again as it was, street for street and house for house.
@@ -249,8 +240,8 @@ export const homeHeart = (seed: number, streets: 'leaving' | 'returning'): Chunk
 export const streetTwin = (seed: number, chunk: ChunkCoordinates): ChunkCoordinates => {
     if (homeStreetsAt(seed, chunk) !== 'returning') return chunk;
 
-    const [out, back] = [homeHeart(seed, 'leaving'), homeHeart(seed, 'returning')];
-    return { x: chunk.x - back.x + out.x, z: chunk.z - back.z + out.z };
+    const from = wayBackFrom(seed);
+    return { x: chunk.x - from.x, z: chunk.z - from.z };
 };
 
 /**

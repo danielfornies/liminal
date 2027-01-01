@@ -4,10 +4,11 @@ import type { MaterialSpec } from '../materials/materialSpec';
 import type { WeldedGeometry } from './weld';
 
 /**
- * How a lamp is told from what it hangs in. Of the `looks` it takes out into the room, at most `mostShut` may end at something
- * between where its shadows begin and `within` metres. They begin at the first of `begins` for which that is so.
+ * How a lamp is told from what it hangs in, which is never wider than `within` metres: a wall or a table is further off. Of the
+ * `looks` it takes out into the room, at most `mostShut` may end at something between where its shadows begin and there. They
+ * begin at the first of `begins` for which that is so, or at the last.
  */
-export const lampSightConfig = { looks: 40, mostShut: 0.4, within: 1.6, begins: [0.3, 0.6, 1, 1.5] } as const;
+export const lampSightConfig = { looks: 40, mostShut: 0.4, within: 0.8, begins: [0.25, 0.5, 0.8] } as const;
 
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
@@ -51,9 +52,9 @@ const trianglesNear = (lamp: Vector3, batches: readonly WeldedGeometry[], reach:
 
 /**
  * How many metres from a lamp at `lamp`, in the coordinates of its chunk, its shadows begin: past its own shade, which would
- * shut it in, and short of the furniture. Nothing where whatever stands round it lets too little out.
+ * shut it in, and short of the furniture.
  */
-export const shadowsBegin = (lamp: Vector3, batches: readonly WeldedGeometry[]): number | undefined => {
+export const shadowsBegin = (lamp: Vector3, batches: readonly WeldedGeometry[]): number => {
     const { within, begins, mostShut } = lampSightConfig;
     // For each beginning, which looks meet something past it.
     const shut = begins.map(() => new Uint8Array(looks.length));
@@ -68,5 +69,8 @@ export const shadowsBegin = (lamp: Vector3, batches: readonly WeldedGeometry[]):
             for (const [place, begin] of begins.entries()) if (distance > begin) shut[place][index] = 1;
         }
     });
-    return begins.find((_, place) => shut[place].reduce((sum, each) => sum + each, 0) <= mostShut * looks.length);
+    const first = begins.find(
+        (_, place) => shut[place].reduce((sum, each) => sum + each, 0) <= mostShut * looks.length,
+    );
+    return first ?? within;
 };

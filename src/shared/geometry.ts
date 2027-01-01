@@ -265,3 +265,9 @@ export const colliderWithin = (collider: Collider, floor: Rect): Collider[] => {
     };
     return kept.x1 > kept.x0 && kept.z1 > kept.z0 ? [{ ...collider, ...kept }] : [];
 };
+
+/** A vector over the floor turned `turns` quarter turns about the vertical, as a frame of the chunk's is. */
+export const inTurnedFrame = ([x, z]: Vec2, turns: number): Vec2 => {
+    const [cos, sin] = [Math.round(Math.cos((turns * Math.PI) / 2)), Math.round(Math.sin((turns * Math.PI) / 2))];
+    return [x * cos + z * sin, z * cos - x * sin];
+};

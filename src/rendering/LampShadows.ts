@@ -53,7 +53,7 @@ export const lampShadowConfig = {
     reach: 16,
     fades: 0.2,
     /** How wide the light in a lamp is, from its middle, in metres: what makes a shadow soft the further it falls. */
-    bulb: 0.11,
+    bulb: 0.045,
     /** How far round from a point the lamp is looked towards for what stands between, as a tangent. */
     widest: 0.16,
     /** The least a shadow's edge is softened, as a tangent: about a texel and a half. */
@@ -65,6 +65,8 @@ export const lampShadowConfig = {
     bias: { least: 0.03, perMeter: 0.006 },
     /** Views drawn a frame, of the six round each lamp, once the first lamps have theirs. */
     viewsPerFrame: 2,
+    /** How often a view is drawn again at most while something in it is left out, its shader not ready yet. */
+    mostTries: 240,
 } as const;
 
 /** The cube round one lamp: how far off the first thing each way stands. */
@@ -73,10 +75,11 @@ type LampMap = {
     /** Where the lamp was as its views were drawn, and how far they reach; `isWhole` once all six are of there. */
     at: Vector3;
     isWhole: boolean;
-    /** The views still to draw. */
+    /** The views still to draw, and how often one has been drawn with something left out since all of them last were due. */
     due: number[];
-    /** Where its shadows begin; none for a lamp too shut in to throw any. */
-    begins: number | undefined;
+    tries: number;
+    /** Where its shadows begin. */
+    begins: number;
 };
 
 const allViews = [0, 1, 2, 3, 4, 5] as const;
@@ -129,7 +132,7 @@ export class LampShadows {
     constructor(
         private readonly renderer: WebGPURenderer,
         count: number,
-        private readonly beginAt: (lamp: Vector3) => number | undefined,
+        private readonly beginAt: (lamp: Vector3) => number,
     ) {
         const { texels, reach } = lampShadowConfig;
         this.maps = Array.from({ length: count }, (): LampMap => {
@@ -146,7 +149,7 @@ export class LampShadows {
                 renderer.setRenderTarget(target, face);
                 renderer.clear();
             }
-            return { target, at: new Vector3(), isWhole: false, due: [], begins: undefined };
+            return { target, at: new Vector3(), isWhole: false, due: [], tries: 0, begins: 0 };
         });
         renderer.setRenderTarget(null);
         this.slots = new HeldSlots(count, lampHandover);
@@ -181,7 +184,7 @@ export class LampShadows {
         this.drawDue(scene, chunks, slots);
         for (const [index, map] of this.maps.entries()) {
             const slot = slots[index];
-            const isThrown = !!slot && map.isWhole && map.begins !== undefined;
+            const isThrown = !!slot && map.isWhole;
             this.given.value[index].set(slot ? channelOf(slot.key) : -1, isThrown ? slot.presence : 0, 0, 0);
         }
         this.hasBegun ||= slots.some(Boolean);
@@ -198,43 +201,58 @@ export class LampShadows {
             map.at.copy(position);
             map.isWhole = false;
             map.begins = this.beginAt(position);
-            map.due = map.begins === undefined ? [] : [...allViews];
-        } else if (haveCastersMoved) map.due = [...new Set([...map.due, ...allViews])];
+            map.due = [...allViews];
+            map.tries = 0;
+        } else if (haveCastersMoved) {
+            map.due = [...new Set([...map.due, ...allViews])];
+            map.tries = 0;
+        }
     }
 
     private drawDue(scene: Scene, chunks: readonly BuiltChunk[], slots: readonly (HeldSlot<Lamp> | undefined)[]): void {
         let left: number = this.hasBegun ? lampShadowConfig.viewsPerFrame : Number.POSITIVE_INFINITY;
         for (const [index, map] of this.maps.entries()) {
-            if (!slots[index] || map.begins === undefined) continue;
+            if (!slots[index]) continue;
 
-            while (map.due.length > 0 && left > 0) {
-                this.drawView(scene, chunks, map, map.begins, map.due[0]);
+            for (const face of map.due.slice(0, left)) {
                 map.due.shift();
                 left--;
+                const isComplete = this.drawView(scene, chunks, map, face);
+                // What was left out is drawn once its shader is ready, or a room where nothing moves would never have its shadow.
+                if (!isComplete && map.tries++ < lampShadowConfig.mostTries) map.due.push(face);
             }
             if (map.due.length === 0) map.isWhole = true;
         }
     }
 
-    private drawView(scene: Scene, chunks: readonly BuiltChunk[], map: LampMap, begins: number, face: number): void {
+    /** Draws one view from a lamp into its cube. Answers whether everything in it was drawn. */
+    private drawView(scene: Scene, chunks: readonly BuiltChunk[], map: LampMap, face: number): boolean {
         const { renderer, eye } = this;
         const { reach } = lampShadowConfig;
         eye.standAt(map.at);
-        eye.reach(begins, reach);
-        this.lens.value.set(begins, reach, 0, 0);
+        eye.reach(map.begins, reach);
+        this.lens.value.set(map.begins, reach, 0, 0);
         const hidden = chunks.filter((chunk) => chunk.group.visible && chunkBeyond(chunk, map.at, 1));
         for (const chunk of hidden) chunk.group.visible = false;
         const { overrideMaterial, background } = scene;
         const previous = renderer.getRenderTarget();
         const drawObject = renderer.getRenderObjectFunction();
+        const { render } = renderer.info;
+        let asked = 0;
+        let drawn = 0;
         scene.overrideMaterial = this.solid;
         scene.background = null;
         renderer.setRenderObjectFunction((object: Object3D, ...rest) => {
-            if (throwsShadow(object)) renderer.renderObject(object, ...rest);
+            if (!throwsShadow(object)) return;
+
+            asked++;
+            renderer.renderObject(object, ...rest);
         });
         try {
             renderer.setRenderTarget(this.view);
+            const before = render.drawCalls;
             withoutSunShadows(scene, () => renderer.render(scene, eye.view(face)));
+            drawn = render.drawCalls - before;
         } finally {
             renderer.setRenderObjectFunction(drawObject);
             scene.overrideMaterial = overrideMaterial;
@@ -244,6 +262,7 @@ export class LampShadows {
         renderer.setRenderTarget(map.target, face);
         this.quad.render(renderer);
         renderer.setRenderTarget(previous);
+        return drawn >= asked;
     }
 
     /**

@@ -134,11 +134,14 @@ const averageLevel = (behavior: LightBehavior): number => {
 
 const scratchColor = new Color();
 
+/** How far a fixture's light spreads through the field, in metres. */
+export const spreadOf = ({ candela }: Pick<LightFixture, 'candela'>): number => clamp(Math.sqrt(candela) * 4.2, 7, 18);
+
 export const toFieldFixture = (fixture: LightFixture): FieldFixture => {
     const color = scratchColor.setHex(fixture.color);
     const power = fixture.candela * averageLevel(fixture.behavior) * lightFieldConfig.gain;
     const [x, y, z] = fixture.position;
-    const reach = clamp(Math.sqrt(fixture.candela) * 4.2, 7, 18);
+    const reach = spreadOf(fixture);
     return { x, y, z, r: color.r * power, g: color.g * power, b: color.b * power, reach };
 };
 

@@ -4,7 +4,7 @@ import { hash } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { type Bays, landsEndOf, seawardWidthAt, standoffAt } from './coastBays';
 import { backshoreOf, coastConfig } from './coastLand';
-import { bandHalfWidthAt, bandHeading, bandOffsetAt } from './journey';
+import { bandHalfWidthAt, bandHeading, bandOffsetAt, shapeKeyOf } from './journey';
 import { bedroomConfig, worldConfig } from './worldConfig';
 
 /**
@@ -188,7 +188,7 @@ export const layLandForm = (seed: number, form: LandForm | undefined, lie: Lie):
         forms.delete(seed);
         return;
     }
-    const key = `${seed}/${hash(JSON.stringify(form.bays))}${form.climbs ? '/climbs' : ''}${form.streets ? '/streets' : ''}`;
+    const key = `${shapeKeyOf(seed)}/${hash(JSON.stringify(form.bays))}${form.climbs ? '/climbs' : ''}${form.streets ? '/streets' : ''}`;
     if (forms.get(seed)?.key === key) return;
 
     const laid = layForm(seed, form, key, lie.relief(homeMiddle));

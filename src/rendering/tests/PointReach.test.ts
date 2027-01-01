@@ -14,6 +14,7 @@ const burning = () => {
             color: new Color(1, 0.9, 0.8),
             intensity: index < 2 ? 5 : 0,
             distance: 11,
+            spread: 9,
         }),
     );
     const drawn = { times: 0 };

@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { addPlatform } from '../../construction/elements/platforms';
+import { addStairHut, stairHutSize } from '../../construction/props/escapeStairProps';
 import { addEstateLamp, addWireCabinet } from '../../construction/props/estateStreetProps';
 import { addLiftHut, liftHutSize } from '../../construction/props/liftProps';
 import { addTrack } from '../../construction/props/metroProps';
@@ -16,7 +17,7 @@ import {
 } from '../../construction/props/railwayProps';
 import { clamp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
-import type { Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { estateRailwayConfig, holdsMast, messengerHeight, overgrownSide, railwayMiddle } from '../estateRailway';
 import { estateAxis, isRailRoom, streetSections } from '../hillEstate';
@@ -244,28 +245,42 @@ const estateRailway: Archetype = {
     },
 };
 
+/** The line beside a crossing with room by it for a hut of `size`, clear of a mast, and of a tunnel at either end. */
+const byTheLine = (
+    context: ChunkContext,
+    size: Vec2,
+    { isAlong, addHut }: { isAlong: boolean; addHut: (context: ChunkContext, placement: PropPlacement) => void },
+): void => {
+    const { info, placement } = context;
+    const track = layRailway(context);
+    const { frame } = track;
+    const side = overgrownSide(info.worldSeed, info.coordinates);
+    const across = side === 1 ? 2.1 : context.size - 2.1;
+    const turns = isAlong ? frame.facingAlong(side) : frame.facingAcross(side);
+    const placed = { position: frame.point(context.size / 2, across), turns };
+    const hut = footprintOf(placed, size);
+    placement.reserve(expandRect(hut, 0.4));
+    context.keptClear.push(expandRect(hut, 0.4));
+    addHut(context, placed);
+    overgrow(context, track);
+};
+
+// Both are laid by name, where a way up out of the metro comes out (`WorldLayout.settleLifts`).
+const besideTheLine = { zone: 'backyards', weight: 0, takesStairs: false, holdsOddities: false } as const;
+
 /** The line beside a crossing with a hut of brick by it, a green lamp over its door: the head of a lift, and what it goes down to. */
 const railwayLiftHead: Archetype = {
-    zone: 'backyards',
+    ...besideTheLine,
     label: 'Lift head by the railway',
-    // Laid by name, where a lift of the metro comes up (`design/deepLift.ts`).
-    weight: 0,
-    takesStairs: false,
-    holdsOddities: false,
-    build: (context) => {
-        const { info, size, placement } = context;
-        const track = layRailway(context);
-        const { frame } = track;
-        const side = overgrownSide(info.worldSeed, info.coordinates);
-        const across = side === 1 ? 2.1 : size - 2.1;
-        // Clear of a mast, and of a tunnel at either end.
-        const placed = { position: frame.point(size / 2, across), turns: frame.facingAcross(side) };
-        const hut = footprintOf(placed, liftHutSize);
-        placement.reserve(expandRect(hut, 0.4));
-        context.keptClear.push(expandRect(hut, 0.4));
-        addLiftHut(context, placed);
-        overgrow(context, track);
-    },
+    isRetired: true,
+    build: (context) => byTheLine(context, liftHutSize, { isAlong: false, addHut: addLiftHut }),
+};
+
+/** The same hut, longer, its door looking along the line: the head of the emergency stair. */
+const railwayStairHead: Archetype = {
+    ...besideTheLine,
+    label: 'Stair head by the railway',
+    build: (context) => byTheLine(context, stairHutSize, { isAlong: true, addHut: addStairHut }),
 };
 
 /** How a crossing on foot lies along its road: where the road stops, how far its pavement goes on, and where the way over is level. */
@@ -407,7 +422,9 @@ const levelCrossing: Archetype = {
     },
 };
 
-export const estateRailwayArchetypes = { estateRailway, railwayLiftHead, levelCrossing } satisfies Record<
-    string,
-    Archetype
->;
+export const estateRailwayArchetypes = {
+    estateRailway,
+    railwayLiftHead,
+    railwayStairHead,
+    levelCrossing,
+} satisfies Record<string, Archetype>;

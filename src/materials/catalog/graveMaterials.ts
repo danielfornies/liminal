@@ -49,7 +49,9 @@ const textures = {
         brightnessJitter: 0.18,
         grime: 0.9,
     }),
-    graveStone: recipe(() => plasterTexture({ seed: 9521, color: hex('#8a8c86') })),
+    graveStone: laidAt([1.4, 1.4], (meters) =>
+        plasterTexture({ seed: 9521, color: hex('#8a8c86'), meters, photo: 'rock' }),
+    ),
     abbeyStone: tiles({
         seed: 9522,
         size: 512,
@@ -119,9 +121,8 @@ export const graveMaterials = {
     /** Headstones: grey stone gone green and black with weather. */
     graveStone: {
         kind: 'standard',
-        textures: textures.graveStone,
+        ...textures.graveStone,
         patches: { cover: 0.07, meters: 0.8, amount: 0.83 },
-        repeatMeters: [1.4, 1.4],
         normalScale: 1.1,
     },
     /** White marble gone grey: angels, urns and the plinths under them. */

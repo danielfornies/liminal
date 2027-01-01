@@ -7,7 +7,7 @@ import { overlayPhoto, scatteredPhoto, tiledPhoto } from './surfacePhotos';
 import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 type PlasterOptions = TextureOptions & {
-    /** The metres the texture covers along `u` and `v`. Without them it is painted alone, with no photograph. */
+    /** The metres the texture covers along `u` and `v`. Without them it is painted alone and smooth, with no photograph. */
     meters?: Vec2;
     /** The photograph laid over it. */
     photo?: PhotoName;
@@ -27,7 +27,7 @@ export const plasterTexture = ({ seed, color, size = 512, meters, photo = 'plast
             const mottle = noise.fractal(u, v, 4, 5);
             const grit = noise.sample(u, v, 256);
             writeRgb(texel.color, color, 1 + (mottle - 0.5) * 0.12 + (grit - 0.5) * 0.02);
-            texel.relief = laid ? noise.fractal(u, v, 6, 2) : noise.fractal(u, v, 32, 3) * 0.6 + grit * 0.4;
+            texel.relief = noise.fractal(u, v, 6, 2);
             texel.roughness = 0.78 + mottle * 0.18;
             if (laid) overlayPhoto(texel, laid, u, v);
         })

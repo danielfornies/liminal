@@ -1,10 +1,10 @@
-import { Euler, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import type { ScanId } from '../../design/scans';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { type Cut, cutTo, joined } from '../sculpt/cuts';
+import { type Cut, cutTo, joined, trianglesWithin } from '../sculpt/cuts';
 import { scanMesh } from '../sculpt/scans';
 import { simplified } from '../sculpt/simplify';
 import type { SculptedMesh } from '../sculpt/surfaceNets';
@@ -241,16 +241,16 @@ const fineness = { fine: 12_000, coarse: 4_000 } as const;
 /** `mesh` moved, turned and scaled as its piece says. */
 const set = ({ positions, normals }: SculptedMesh, { from, at, turn, scale }: Piece): SculptedMesh => {
     const [origin, place] = [new Vector3(...(from ?? [0, 0, 0])), new Vector3(...(at ?? from ?? [0, 0, 0]))];
-    const euler = new Euler(...(turn ?? [0, 0, 0]), 'YXZ');
+    const turned = new Quaternion().setFromEuler(new Euler(...(turn ?? [0, 0, 0]), 'YXZ'));
     const point = new Vector3();
     const [moved, faced] = [new Float32Array(positions.length), new Float32Array(normals.length)];
     for (let index = 0; index < positions.length; index += 3) {
-        point.fromArray(positions, index).sub(origin).applyEuler(euler);
+        point.fromArray(positions, index).sub(origin).applyQuaternion(turned);
         point
             .multiplyScalar(scale ?? 1)
             .add(place)
             .toArray(moved, index);
-        point.fromArray(normals, index).applyEuler(euler).toArray(faced, index);
+        point.fromArray(normals, index).applyQuaternion(turned).toArray(faced, index);
     }
     return { positions: moved, normals: faced };
 };
@@ -258,8 +258,16 @@ const set = ({ positions, normals }: SculptedMesh, { from, at, turn, scale }: Pi
 /** A chimera's stone in one piece, near by or far off. */
 export const chimeraMesh = (kind: Chimera, fine: boolean): SculptedMesh => {
     const { pieces }: Recipe = chimeras[kind];
-    const whole = pieces.map(({ scan }) => scanMesh(scan, fine));
-    const kept = pieces.map(({ cuts = [] }, index) => cutTo(whole[index], cuts).positions.length / 9);
+    // Most are made of one scan or two, many times over.
+    const loose = new Map<string, SculptedMesh>();
+    const looseOf = (scan: ScanId, isFine: boolean): SculptedMesh => {
+        const name = `${scan}:${isFine}`;
+        const known = loose.get(name) ?? scanMesh(scan, isFine);
+        loose.set(name, known);
+        return known;
+    };
+    const whole = pieces.map(({ scan }) => looseOf(scan, fine));
+    const kept = pieces.map(({ cuts = [] }, index) => trianglesWithin(whole[index], cuts));
     // A large piece keeps more of its triangles than a small one, and all of them together as many as they may.
     const weighed = pieces.reduce((sum, { scale = 1 }, index) => sum + kept[index] * scale, 0);
     const share = fineness[fine ? 'fine' : 'coarse'] / weighed;
@@ -271,7 +279,7 @@ export const chimeraMesh = (kind: Chimera, fine: boolean): SculptedMesh => {
 
         // What is to be thinned a good deal is thinned from its coarse surface, which is far quicker.
         const wanted = share * scale * whole[index].positions.length;
-        const coarse = scanMesh(scan, false);
+        const coarse = looseOf(scan, false);
         const base = coarse.positions.length > wanted * 0.95 ? coarse : whole[index];
         const left = wanted / base.positions.length;
         const mesh = left < 0.95 ? simplified(base, left) : base;

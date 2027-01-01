@@ -72,7 +72,7 @@ export const sampleLightField = (shared: SharedUniforms, position: Node<'vec3'>)
     lightHeldAt(shared, lightFieldPlace(shared, position));
 
 /** How much more of the lamps' light a surface takes that faces the way all of it comes from, and how much less one turned away. */
-const facingShare = 0.8;
+export const facingShare = 0.8;
 
 /**
  * The light field as a surface facing `normal` takes it at a world position: more of it the more it faces where the lamps and

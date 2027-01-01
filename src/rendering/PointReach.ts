@@ -67,11 +67,11 @@ export class PointReach {
     update(walls: number): void {
         let isStale = false;
         this.lit.value = 0;
-        this.lamps.forEach(({ position, color, intensity, distance }, index) => {
+        this.lamps.forEach(({ position, color, intensity, distance, spread }, index) => {
             const burns = intensity > 0 && distance > 0;
             if (burns) this.lit.value = index + 1;
             const lamp = this.packed[index * 2].set(position.x, position.y, position.z, burns ? distance : 0);
-            this.packed[index * 2 + 1].set(color.r * intensity, color.g * intensity, color.b * intensity, 0);
+            this.packed[index * 2 + 1].set(color.r * intensity, color.g * intensity, color.b * intensity, spread);
             // How high it hangs makes no difference to its tile, and nobody reads the tile of one that is out.
             const { x, z, w } = this.drawn[index];
             isStale ||= burns && (walls !== this.drawnWalls || lamp.x !== x || lamp.z !== z || lamp.w !== w);

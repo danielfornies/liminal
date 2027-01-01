@@ -6,7 +6,7 @@ import { chunkKey, neighborOf } from '../world/chunkKeys';
 import type { ArchetypeId, RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
 import { estateAxis, estateBlocksOf, estatePlaceAt, liesOnEstate, onStreetGrid } from './hillEstate';
-import { hasHomeHill, homeHillAt } from './homeHill';
+import { homeHillAt, isOnHomeHill } from './homeHill';
 import { homeStreetsAt, type JourneyPlan, journeyEditionOf, journeyPlan, laysVillaBuildings } from './journey';
 import { raisedHeightOf } from './standingHeights';
 import { bedroomConfig, worldConfig } from './worldConfig';
@@ -111,7 +111,7 @@ const layBuilding = (
 
 /** Whether a plot lies on the slope of the hill of home (`homeHill.ts`). */
 const isOnSlope = (seed: number, plot: ChunkCoordinates): boolean => {
-    if (!hasHomeHill(seed) || homeStreetsAt(seed, plot) !== 'leaving') return false;
+    if (!isOnHomeHill(seed, plot)) return false;
 
     const { chunkSize: size } = worldConfig;
     return homeHillAt(seed, [(plot.x + 0.5) * size, (plot.z + 0.5) * size]) > 0;

@@ -27,7 +27,7 @@ const textures = {
     doorOak: veneer(8332, '#94693b'),
     doorBlack: veneer(8333, '#2c2320'),
     doorTeak: veneer(8334, '#8a5228'),
-    doorPaint: recipe(() => plasterTexture({ seed: 8335, color: hex('#76765c') })),
+    doorPaint: laidAt([2, 2], (meters) => plasterTexture({ seed: 8335, color: hex('#76765c'), meters })),
     walnut: laidAt([0.8, dado], (meters) => raisedPanelTexture({ seed: 8301, color: hex('#5b3a22'), meters })),
     mahogany: laidAt([0.8, dado], (meters) => raisedPanelTexture({ seed: 8302, color: hex('#5a2418'), meters })),
     honeyOak: laidAt([0.8, dado], (meters) => raisedPanelTexture({ seed: 8303, color: hex('#8f6638'), meters })),
@@ -64,7 +64,7 @@ const textures = {
     ashenPaper: laidAt([2.12, 2.1], (meters) =>
         fadedPaperTexture({ seed: 8319, ground: hex('#8f9c86'), sprig: hex('#5b5348'), meters }),
     ),
-    dadoGloss: recipe(() => plasterTexture({ seed: 8320, color: hex('#56614f') })),
+    dadoGloss: laidAt([2, 2], (meters) => plasterTexture({ seed: 8320, color: hex('#56614f'), meters })),
     ceilingTiles: recipe(() => ceilingTileTexture(8321)),
     rawPile: laidAt([2.2, 2.2], (meters) => mattedCarpetTexture({ seed: 8322, color: hex('#46251d'), meters })),
     charredPile: laidAt([2.2, 2.2], (meters) => mattedCarpetTexture({ seed: 8323, color: hex('#26211d'), meters })),
@@ -73,7 +73,7 @@ const textures = {
         fadedPaperTexture({ seed: 8325, ground: hex('#857a66'), sprig: hex('#4a3a2c'), meters }),
     ),
     scorchedPly: recipe(() => groovedPlyTexture({ seed: 8326, color: hex('#2b2019') })),
-    scabbedPaint: recipe(() => plasterTexture({ seed: 8336, color: hex('#5a2f28') })),
+    scabbedPaint: laidAt([2, 2], (meters) => plasterTexture({ seed: 8336, color: hex('#5a2f28'), meters })),
     grimyTile: tiles({
         seed: 8340,
         columns: 8,
@@ -127,9 +127,8 @@ export const hotelMaterials = {
     hotelDoorTeak: { kind: 'standard', ...textures.doorTeak },
     hotelDoorChipped: {
         kind: 'standard',
-        textures: textures.doorPaint,
+        ...textures.doorPaint,
         patches: { cover: 0.2, meters: 0.3, amount: 0.8, color: '#2f2417' },
-        repeatMeters: [2, 2],
         roughness: 0.5,
     },
     hotelIvoryDado: { kind: 'standard', ...textures.ivoryDado },
@@ -208,9 +207,8 @@ export const hotelMaterials = {
     },
     hotelDoorScabbed: {
         kind: 'standard',
-        textures: textures.scabbedPaint,
+        ...textures.scabbedPaint,
         patches: { cover: 0.16, meters: 0.12, amount: 0.7, color: '#1c120e' },
-        repeatMeters: [2, 2],
         roughness: 0.55,
     },
     /** What a fire left of a storey: soot up the paper, the ply charred, the pile melted flat. */
@@ -240,9 +238,8 @@ export const hotelMaterials = {
     },
     hotelDoorScorched: {
         kind: 'standard',
-        textures: textures.doorPaint,
+        ...textures.doorPaint,
         patches: { cover: 0.7, meters: 1.1, amount: 0.88, color: '#14100d' },
-        repeatMeters: [2, 2],
         roughness: 0.75,
     },
     /** Shop dummies out of a store room: the paint crazed all over, bare plaster or what was once the colour of skin. */
@@ -259,9 +256,8 @@ export const hotelMaterials = {
     /** Institution green to elbow height, chipped. */
     hotelDadoGloss: {
         kind: 'standard',
-        textures: textures.dadoGloss,
+        ...textures.dadoGloss,
         patches: { cover: 0.16, meters: 0.35, amount: 0.75, color: '#8a8470' },
-        repeatMeters: [2, 2],
         roughness: 0.45,
     },
     /** Lay-in tiles that have had a bath leak through them more than once. */

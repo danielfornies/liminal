@@ -1,5 +1,6 @@
-import type { ChunkCoordinates } from '../../types/world';
-import { chunkOfKey, neighborOf } from '../../world/chunkKeys';
+import { swellAt } from '../../shared/swell';
+import { type ChunkCoordinates, sides } from '../../types/world';
+import { chunkKey, chunkOfKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { isAvenueRoom, isRailRoom } from '../hillEstate';
@@ -55,6 +56,59 @@ describe('the hill of home', () => {
                 expect(steep).toBeLessThan(0.3);
             }
         }
+    });
+
+    test.each(seeds)('comes again on the way back, up to the front door the dream ends at, in world %i', (seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        const { exit } = layout;
+        const { exitFrom } = layout.save;
+        if (!exit || !exitFrom) throw new Error('no front door at the end');
+        const { high, nearTop } = homeHillConfig;
+        const stands = layout.plannedInfo(exit).elevation - layout.elevation(exit);
+        expect(stands).toBeGreaterThan(high - nearTop - 1);
+        expect(stands).toBeLessThanOrEqual(high);
+
+        const back = [...journeyPlan(seed).places.keys()]
+            .map(chunkOfKey)
+            .filter((chunk) => homeStreetsAt(seed, chunk) === 'returning');
+        for (const chunk of back) {
+            const { archetype } = layout.chunk(chunk);
+            if (isAvenueRoom(archetype) || isRailRoom(archetype))
+                expect(layout.plannedInfo(chunk).swell, chunkKey(chunk)).toBeUndefined();
+        }
+    });
+
+    test.each(seeds)('has the floors either side of every way meet, wherever it leads, in world %i', (seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        const { exit } = layout;
+        const streets = [...journeyPlan(seed).places.keys()]
+            .map(chunkOfKey)
+            .filter((chunk) => homeStreetsAt(seed, chunk) !== undefined);
+        for (const chunk of [...streets, bedroomConfig.house, ...(exit ? [exit] : [])]) {
+            const own = layout.plannedInfo(chunk);
+            for (const side of sides) {
+                const { shape, rise } = own.edges[side];
+                if (shape.kind === 'wall') continue;
+
+                const beyond = layout.plannedInfo(neighborOf(chunk, side));
+                const middle = shape.kind === 'open' ? chunkSize / 2 : (shape.start + shape.end) / 2;
+                const at = (inset: number): [number, number] =>
+                    side === 'n' || side === 's' ? [middle, inset] : [inset, middle];
+                const isNear = side === 'n' || side === 'w';
+                const here = own.elevation + swellAt(own.swell, at(isNear ? 0 : chunkSize));
+                const there = beyond.elevation + swellAt(beyond.swell, at(isNear ? chunkSize : 0));
+                expect(Math.abs(there - here - rise), `${chunkKey(chunk)} ${side}`).toBeLessThan(0.06);
+            }
+        }
+    });
+
+    test('is not on the way back in a dream begun before it was', () => {
+        useJourneyEdition(7, 52);
+        const layout = new WorldLayout(7, { ...emptySave(), journey: 52 });
+        const { exit } = layout;
+        if (!exit) throw new Error('no exit');
+        expect(homeFloorOf(7)).toBe(homeHillConfig.high);
+        expect(layout.plannedInfo(exit).elevation).toBe(layout.elevation(exit));
     });
 
     test('is in no dream begun before it', () => {

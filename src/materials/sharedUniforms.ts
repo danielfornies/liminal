@@ -266,7 +266,7 @@ export const createSharedUniforms = () => ({
     u_lightOcclusion: texture(placeholder([0, 0, 0, 0])),
     /**
      * The lamps nearest the player, two vectors each: where one burns and how far it shines in metres, 0 while it is
-     * out, then its colour times its strength.
+     * out, then its colour times its strength and how far it spreads through the light field.
      */
     u_lamps: sharedArray(Array.from({ length: lampCount * 2 }, () => new Vector4())),
     /** How many of `u_lamps` to go through: no lamp past these burns. */
@@ -280,8 +280,8 @@ export const createSharedUniforms = () => ({
     u_contactMask: texture(placeholder([0, 0, 0, 0])),
     /** Which channel of `u_contactMask` holds each lamp's shadows, by its place in `u_lamps`; -1 for none. */
     u_contactChannels: uniformArray<'float'>(new Array<number>(lampCount).fill(-1), 'float').setGroup(renderGroup),
-    /** How much of the light field's fill each channel of `u_contactMask` takes away where it shadows. */
-    u_contactFill: sharedVector3(new Vector3()),
+    /** Whose shadows each channel of `u_contactMask` holds, by its place in `u_lamps`; -1 for nobody's. */
+    u_contactOwners: sharedVector3(new Vector3(-1, -1, -1)),
     /** World position to the last frame's clip space, which `u_contactMask` covers. */
     u_contactViewProjection: sharedMatrix(new Matrix4()),
     /** How dark those shadows fall, from 0 to 1; 0 until the first is found, and while they are off. */
