@@ -5,6 +5,7 @@ import { steadyLight } from '../../types/lights';
 import type { Side, ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
+import type { SlotInput } from '../MeshBatcher';
 import { edgeDoorway, edgeOpeningLevel, edgeOpeningTop, edgeWallHeight } from '../walls';
 import { casingExtent } from './casings';
 import { alongToFaceX, drawInWallFrame, extrudeOutline } from './facadeSite';
@@ -231,7 +232,7 @@ const lightGlobes = (entrance: Entrance): void => {
 };
 
 /** The buildings that say what they are to the street, and how each does. None of them says it in words. */
-const entranceSigns: Partial<Record<ZoneId, { hang: (entrance: Entrance) => void; rise: number; also?: ZoneId }>> = {
+const entranceSigns: Partial<Record<ZoneId, EntranceSign>> = {
     hotel: { hang: hangCanopy, rise: 1.5 },
     club: { hang: traceDoor, rise: 0.2 },
     arcade: { hang: runBulbs, rise: 0.3 },
@@ -242,15 +243,83 @@ const entranceSigns: Partial<Record<ZoneId, { hang: (entrance: Entrance) => void
     flats: { hang: lightFan, rise: 0.75, also: 'field' },
 };
 
+/** A bar's: a glass drawn in light, filled nearly to the top. */
+const pourGlass = (entrance: Entrance): void => {
+    const { context, span, head } = entrance;
+    const { mesh } = context;
+    const [middle, low, out] = [middleOfSpan(span), head + 0.12, front + 0.02];
+    const line = (slot: SlotInput, points: readonly Vec2[]) => {
+        for (let index = 0; index + 1 < points.length; index++)
+            mesh.tube(
+                slot,
+                [middle + points[index][0], low + points[index][1], out],
+                [middle + points[index + 1][0], low + points[index + 1][1], out],
+                0.02,
+                5,
+            );
+    };
+    addGlow(context, 'neonWhite', lightOf(entrance, 0.9, 5), (slot) => {
+        line(slot, [
+            [-0.17, 0.62],
+            [-0.12, 0.02],
+            [0.12, 0.02],
+            [0.17, 0.62],
+        ]);
+        line(slot, [
+            [-0.16, 0.52],
+            [-0.08, 0.57],
+            [0, 0.51],
+            [0.08, 0.57],
+            [0.16, 0.52],
+        ]);
+    });
+    addGlow(context, 'neonAmber', {}, (slot) => {
+        for (const y of [0.12, 0.24, 0.36])
+            line(slot, [
+                [-0.11 - y / 14, y],
+                [0.11 + y / 14, y],
+            ]);
+    });
+};
+
+/** What lies down a stair: four steps going down, drawn in one line on a dark plate. */
+const drawStepsDown = (entrance: Entrance): void => {
+    const { context, span, head } = entrance;
+    const { mesh } = context;
+    const [middle, low] = [middleOfSpan(span), head + 0.12];
+    mesh.box('metalDark', [middle - 0.44, low, 0], [middle + 0.44, low + 0.66, front]);
+    addGlow(context, 'neonWhite', lightOf(entrance, 0.9, 5), (slot) => {
+        const [wide, high] = [0.17, 0.12];
+        for (let step = 0; step < 4; step++) {
+            const [x, y] = [middle - 0.34 + step * wide, low + 0.56 - step * high];
+            mesh.tube(slot, [x, y, front + 0.02], [x + wide, y, front + 0.02], 0.018, 4);
+            mesh.tube(slot, [x + wide, y, front + 0.02], [x + wide, y - high, front + 0.02], 0.018, 4);
+        }
+    });
+};
+
+type EntranceSign = { hang: (entrance: Entrance) => void; rise: number; also?: ZoneId };
+
+const stepsDown: EntranceSign = { hang: drawStepsDown, rise: 0.8 };
+
+/** The signs of the buildings among the villas (`design/villaBuildings.ts`), where they are not those the same places have in town. */
+const signsAmongVillas: Partial<Record<ZoneId, EntranceSign>> = {
+    arcade: { hang: pourGlass, rise: 0.8 },
+    club: stepsDown,
+    service: stepsDown,
+    poolrooms: stepsDown,
+};
+
 /** The outdoor places whose blocks hold buildings to walk through. */
 const streets: ReadonlySet<ZoneId> = new Set(['street', 'alley', 'megablock']);
 
 /** Hangs the sign of the building beyond `side` over the way into it, where the street has room for one. */
 export const hangEntranceSign = (context: ChunkContext, side: Side): void => {
     const { shape, neighbor } = context.info.edges[side];
-    const sign = entranceSigns[neighbor.zone];
+    const isAmongVillas = !!context.info.villaBuildings?.[side];
+    const sign = (isAmongVillas && signsAmongVillas[neighbor.zone]) || entranceSigns[neighbor.zone];
     const { zone } = context.info.record;
-    if (!sign || !(streets.has(zone) || sign.also === zone) || shape.kind === 'open') return;
+    if (!sign || !(streets.has(zone) || isAmongVillas || sign.also === zone) || shape.kind === 'open') return;
 
     const open = openSpanOf(shape);
     if (!open || context.builtOver.has(side)) return;

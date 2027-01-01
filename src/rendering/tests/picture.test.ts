@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubStorage } from '../../world/tests/fakeStorage';
 import { keepPicture, type PictureSettings, storedPicture } from '../picture';
-import { defaultEdges, defaultFieldOfView, defaultResolution } from '../quality';
+import { defaultEdges, defaultFieldOfView, defaultLampShadows, defaultResolution } from '../quality';
 
 describe('storedPicture', () => {
     afterEach(() => {
@@ -14,6 +14,7 @@ describe('storedPicture', () => {
             quality: 'low',
             resolution: defaultResolution,
             edges: defaultEdges,
+            lampShadows: defaultLampShadows,
             engine: 'steady',
             blur: true,
             fieldOfView: defaultFieldOfView,
@@ -22,6 +23,7 @@ describe('storedPicture', () => {
         items.set('liminal.quality', 'splendid');
         items.set('liminal.resolution', '4k');
         items.set('liminal.edges', 'jagged');
+        items.set('liminal.lampShadows', 'perhaps');
         items.set('liminal.engine', 'steam');
         items.set('liminal.fieldOfView', '170');
         expect(storedPicture('low', true, 'steady')).toEqual(usual);
@@ -33,6 +35,7 @@ describe('storedPicture', () => {
             quality: 'medium',
             resolution: 'full',
             edges: 'fine',
+            lampShadows: 'on',
             engine: 'fast',
             blur: false,
             fieldOfView: 84,

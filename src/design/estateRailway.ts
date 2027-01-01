@@ -1,7 +1,10 @@
 import { floorMod, sagAt } from '../shared/math';
 import { hash, hashUnit } from '../shared/random';
-import type { ChunkCoordinates } from '../types/world';
+import { type ChunkCoordinates, oppositeSide } from '../types/world';
+import { neighborOf } from '../world/chunkKeys';
 import { estateBlocksOf, onStreetGrid } from './hillEstate';
+import { homeRailway } from './homeRailway';
+import { homeStreetsAt } from './journey';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -25,6 +28,17 @@ const placeAlong = (seed: number, chunk: ChunkCoordinates) => {
     return { at, past, every: along, stretch: hash(seed, 'railway', row, Math.floor(at / along)) };
 };
 
+/** Whether the track of a stretch of the streets of home lies straight, as it does on the way into the ground, and back. */
+const liesStraight = (seed: number, chunk: ChunkCoordinates): boolean => {
+    const tunnel = homeRailway(seed)?.tunnel;
+    if (!tunnel || !homeStreetsAt(seed, chunk)) return false;
+
+    const every = estateBlocksOf(seed).along;
+    const stretchOf = (each: ChunkCoordinates) => Math.floor(onStreetGrid(seed, each).along / every);
+    const { first, onward } = tunnel;
+    return stretchOf(chunk) === stretchOf(neighborOf(first, oppositeSide[onward]));
+};
+
 /** Where the middle of the track lies across a room, `along` metres into it. */
 export const railwayMiddle = (seed: number, chunk: ChunkCoordinates, along: number): number => {
     const { past, every, stretch } = placeAlong(seed, chunk);
@@ -32,7 +46,7 @@ export const railwayMiddle = (seed: number, chunk: ChunkCoordinates, along: numb
     if (past === 0) return size / 2;
 
     const share = (past - 1 + along / size) / (every - 1);
-    const most = (hashUnit(stretch, 'swing') * 2 - 1) * estateRailwayConfig.swings;
+    const most = liesStraight(seed, chunk) ? 0 : (hashUnit(stretch, 'swing') * 2 - 1) * estateRailwayConfig.swings;
     return size / 2 + most * Math.sin(Math.PI * share) ** 2;
 };
 

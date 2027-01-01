@@ -50,11 +50,11 @@ const textures = {
         roughnessRange: [0.7, 0.95],
         grime: 0.95,
     }),
-    robotEnamel: recipe(() => peelingPaintTexture({ seed: 9416, paint: hex('#666a66') })),
-    wreckTeal: recipe(() => peelingPaintTexture({ seed: 9411, paint: hex('#3f5b56') })),
-    wreckOchre: recipe(() => peelingPaintTexture({ seed: 9412, paint: hex('#5f543a') })),
-    wreckBone: recipe(() => peelingPaintTexture({ seed: 9413, paint: hex('#75736a') })),
-    wreckOxblood: recipe(() => peelingPaintTexture({ seed: 9414, paint: hex('#4d2a25') })),
+    robotEnamel: laidAt(wreckMeters, (meters) => peelingPaintTexture({ seed: 9416, paint: hex('#666a66'), meters })),
+    wreckTeal: laidAt(wreckMeters, (meters) => peelingPaintTexture({ seed: 9411, paint: hex('#3f5b56'), meters })),
+    wreckOchre: laidAt(wreckMeters, (meters) => peelingPaintTexture({ seed: 9412, paint: hex('#5f543a'), meters })),
+    wreckBone: laidAt(wreckMeters, (meters) => peelingPaintTexture({ seed: 9413, paint: hex('#75736a'), meters })),
+    wreckOxblood: laidAt(wreckMeters, (meters) => peelingPaintTexture({ seed: 9414, paint: hex('#4d2a25'), meters })),
     worksSheeting: recipe(() => corrugatedTexture({ seed: 9407, color: hex('#484a49'), rust: 0.7, ridges: 12 })),
 };
 
@@ -95,29 +95,25 @@ export const industryMaterials = {
     /** What cars, drums and torn plates still wear of their paint, the rust come through most of it. */
     wreckTeal: {
         kind: 'standard',
-        textures: textures.wreckTeal,
-        repeatMeters: wreckMeters,
+        ...textures.wreckTeal,
         metalness: 0.15,
         grime: 0.5,
     },
     wreckOchre: {
         kind: 'standard',
-        textures: textures.wreckOchre,
-        repeatMeters: wreckMeters,
+        ...textures.wreckOchre,
         metalness: 0.15,
         grime: 0.5,
     },
     wreckBone: {
         kind: 'standard',
-        textures: textures.wreckBone,
-        repeatMeters: wreckMeters,
+        ...textures.wreckBone,
         metalness: 0.15,
         grime: 0.5,
     },
     wreckOxblood: {
         kind: 'standard',
-        textures: textures.wreckOxblood,
-        repeatMeters: wreckMeters,
+        ...textures.wreckOxblood,
         metalness: 0.15,
         grime: 0.45,
     },
@@ -136,8 +132,7 @@ export const industryMaterials = {
     /** What the robots were enamelled in, the grey of a hospital's machines, peeling off their great panels. */
     robotEnamel: {
         kind: 'standard',
-        textures: textures.robotEnamel,
-        repeatMeters: wreckMeters,
+        ...textures.robotEnamel,
         metalness: 0.15,
         grime: 0.4,
     },

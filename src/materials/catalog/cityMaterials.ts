@@ -69,7 +69,9 @@ const textures = {
     garageConcrete: laidAt([3, 3], (meters) =>
         boardFormedConcreteTexture({ seed: 58, color: hex('#8e8b84'), boards: 4, meters }),
     ),
-    grimeConcrete: recipe(() => plasterTexture({ seed: 59, color: hex('#55534f') })),
+    grimeConcrete: laidAt([2.5, 2.5], (meters) =>
+        plasterTexture({ seed: 59, color: hex('#55534f'), meters, photo: 'concrete' }),
+    ),
     cobbleStreet: laidAt([3, 3], (meters) =>
         cobbleTexture({ seed: 7101, color: hex('#5b5d62'), wetness: 0.75, moss: 0.3, meters }),
     ),
@@ -252,16 +254,15 @@ export const cityMaterials = {
     },
     grimeConcrete: {
         kind: 'standard',
-        textures: textures.grimeConcrete,
+        ...textures.grimeConcrete,
         patches: { cover: 0.07, meters: 0.8, amount: 0.73 },
-        repeatMeters: [2.5, 2.5],
     },
     roadPaint: { ...plain('#d9d6cc', 0.55), puddles: true },
     darkWindow: plain('#14171c', 0.08, 0.3),
     /** What buildings are faced with where they stand over the roof beside them (`construction/elements/outerWalls.ts`). */
     outerBrick: { kind: 'standard', textures: textures.brickDark, repeatMeters: [1, 1.2], outside: true },
     outerRedBrick: { kind: 'standard', textures: textures.brickRed, repeatMeters: [1, 1.2], outside: true },
-    outerConcrete: { kind: 'standard', textures: textures.grimeConcrete, repeatMeters: [2.5, 2.5], outside: true },
+    outerConcrete: { kind: 'standard', ...textures.grimeConcrete, outside: true },
     outerStone: { ...plain('#b7ac96', 0.9), outside: true },
     outerRoof: { ...plain('#54524e', 0.97), outside: true },
     outerWindow: { ...plain('#171b21', 0.1, 0.3), outside: true },

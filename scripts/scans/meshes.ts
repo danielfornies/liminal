@@ -10,6 +10,7 @@ import {
     BufferGeometry,
     DoubleSide,
     Euler,
+    Matrix3,
     Matrix4,
     type Mesh as MeshObject,
     type Object3D,
@@ -82,19 +83,26 @@ type GltfNode = {
     scale?: Vec3;
 };
 
+type GltfPrimitive = { attributes: { POSITION: number; NORMAL: number; TEXCOORD_0: number }; indices: number };
+
 /** As much of a glTF file as says where its triangles are. Component types: 5123 and 5125 whole numbers, 5126 a float. */
 type Gltf = {
     accessors: { bufferView: number; byteOffset?: number; componentType: 5123 | 5125 | 5126; count: number }[];
     bufferViews: { buffer: number; byteOffset?: number; byteStride?: number }[];
     buffers: { uri: string }[];
-    meshes: { primitives: { attributes: { POSITION: number }; indices: number }[] }[];
+    meshes: { primitives: GltfPrimitive[] }[];
     nodes: GltfNode[];
     scenes: { nodes: number[] }[];
     scene?: number;
 };
 
 /** The numbers a glTF accessor points at, `width` to an element: vertices' places, or triangles' corners. */
-const readAccessor = ({ accessors, bufferViews }: Gltf, buffers: Buffer[], index: number, width: 1 | 3): number[] => {
+const readAccessor = (
+    { accessors, bufferViews }: Gltf,
+    buffers: Buffer[],
+    index: number,
+    width: 1 | 2 | 3,
+): number[] => {
     const { bufferView, byteOffset = 0, componentType, count } = accessors[index];
     const view = bufferViews[bufferView];
     const buffer = buffers[view.buffer];
@@ -119,27 +127,93 @@ const matrixOf = ({ matrix, translation, rotation, scale }: GltfNode): Matrix4 =
               new Vector3(...(scale ?? [1, 1, 1])),
           );
 
-/** Reads every mesh of a glTF file's scene, each set where its node puts it, from the buffers beside it. */
-const readGltf = (file: string): Mesh => {
+/** A piece of a glTF file's scene: where its node puts it, and the numbers of any of its parts. */
+type GltfPiece = {
+    primitive: GltfPrimitive;
+    world: Matrix4;
+    numbers: (accessor: number, width: 1 | 2 | 3) => number[];
+};
+
+/** Every piece of a glTF file's scene, read from the buffers beside it. */
+const gltfPieces = (file: string): GltfPiece[] => {
     const gltf = JSON.parse(readFileSync(file, 'utf8')) as Gltf;
     const buffers = gltf.buffers.map(({ uri }) => readFileSync(join(dirname(file), basename(uri))));
+    const numbers: GltfPiece['numbers'] = (accessor, width) => readAccessor(gltf, buffers, accessor, width);
+    const piecesUnder = (id: number, parent: Matrix4): GltfPiece[] => {
+        const node = gltf.nodes[id];
+        const world = parent.clone().multiply(matrixOf(node));
+        const own = node.mesh === undefined ? [] : gltf.meshes[node.mesh].primitives;
+        return [
+            ...own.map((primitive) => ({ primitive, world, numbers })),
+            ...(node.children ?? []).flatMap((child) => piecesUnder(child, world)),
+        ];
+    };
+    return gltf.scenes[gltf.scene ?? 0].nodes.flatMap((root) => piecesUnder(root, new Matrix4()));
+};
+
+/** Reads every mesh of a glTF file's scene, each set where its node puts it. */
+const readGltf = (file: string): Mesh => {
     const positions: number[] = [];
     const indices: number[] = [];
     const point = new Vector3();
-    const visit = (id: number, parent: Matrix4): void => {
-        const node = gltf.nodes[id];
-        const world = parent.clone().multiply(matrixOf(node));
-        for (const primitive of node.mesh === undefined ? [] : gltf.meshes[node.mesh].primitives) {
-            const start = positions.length / 3;
-            const places = readAccessor(gltf, buffers, primitive.attributes.POSITION, 3);
-            for (let i = 0; i < places.length; i += 3)
-                positions.push(...point.fromArray(places, i).applyMatrix4(world).toArray());
-            for (const corner of readAccessor(gltf, buffers, primitive.indices, 1)) indices.push(start + corner);
-        }
-        for (const child of node.children ?? []) visit(child, world);
-    };
-    for (const root of gltf.scenes[gltf.scene ?? 0].nodes) visit(root, new Matrix4());
+    for (const { primitive, world, numbers } of gltfPieces(file)) {
+        const start = positions.length / 3;
+        const places = numbers(primitive.attributes.POSITION, 3);
+        for (let i = 0; i < places.length; i += 3)
+            positions.push(...point.fromArray(places, i).applyMatrix4(world).toArray());
+        for (const corner of numbers(primitive.indices, 1)) indices.push(start + corner);
+    }
     return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+};
+
+/** A mesh with the normals it was modelled with and where each vertex lies in its photograph, `v` running up it. */
+export type WrappedMesh = Mesh & { normals: Float32Array; uvs: Float32Array };
+
+/** Reads a glTF file's scene with what wraps its photograph round it. */
+export const readWrapped = (file: string): WrappedMesh => {
+    const { positions, indices } = readGltf(file);
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const normal = new Vector3();
+    for (const { primitive, world, numbers } of gltfPieces(file)) {
+        const turn = new Matrix3().getNormalMatrix(world);
+        const ways = numbers(primitive.attributes.NORMAL, 3);
+        for (let i = 0; i < ways.length; i += 3)
+            normals.push(...normal.fromArray(ways, i).applyNormalMatrix(turn).toArray());
+        const places = numbers(primitive.attributes.TEXCOORD_0, 2);
+        for (let i = 0; i < places.length; i += 2) uvs.push(places[i], 1 - places[i + 1]);
+    }
+    return { positions, indices, normals: Float32Array.from(normals), uvs: Float32Array.from(uvs) };
+};
+
+/** Triangles of a wrapped mesh simplified to about `triangles`, its edges, its shading and its photograph kept in place. */
+export const wrappedLevel = async (
+    { positions, normals, uvs, indices }: WrappedMesh,
+    triangles: number,
+): Promise<Uint32Array> => {
+    await MeshoptSimplifier.ready;
+    if (indices.length <= triangles * 3) return indices;
+
+    const attributes = new Float32Array((positions.length / 3) * 5);
+    for (let vertex = 0; vertex < positions.length / 3; vertex++) {
+        attributes.set(normals.subarray(vertex * 3, vertex * 3 + 3), vertex * 5);
+        attributes.set(uvs.subarray(vertex * 2, vertex * 2 + 2), vertex * 5 + 3);
+    }
+    const weights = [0.5, 0.5, 0.5, 1, 1];
+    const [result] = MeshoptSimplifier.simplifyWithAttributes(
+        indices,
+        positions,
+        3,
+        attributes,
+        5,
+        weights,
+        null,
+        triangles * 3,
+        1,
+        // Seams in the picture may close up too, or a thing unwrapped in many pieces keeps nearly all of its triangles.
+        ['Permissive'],
+    );
+    return result;
 };
 
 /** Every triangle under `root`, a model three.js has read, set where its parents put it. */

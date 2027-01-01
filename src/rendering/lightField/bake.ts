@@ -23,6 +23,8 @@ export const lightFieldConfig = {
     lightRange: 4,
     /** Ambient factors are stored as their fraction of this. */
     ambientRange: 2,
+    /** Layers the texture keeps for each of its two halves: one more than it has, the lowest again over the highest, as it wraps. */
+    heldLayers: 37,
     /** Share of a fixture's direct light that reaches a cell as soft fill. */
     gain: 0.28,
     /** Ends of a ray to a fixture that walls do not block, so lights on walls and cells inside walls still count. */
@@ -230,25 +232,43 @@ export const lowestLayer = (floor: number): number => {
     return (((lowestCell(floor) - 0.5) % layers) + layers) % layers;
 };
 
+/**
+ * Bytes of a cell in a chunk's block: its light in red, green and blue, the factor on the ambient fill, then the way the
+ * light comes from (see {@link encodeWay}) and a byte to spare.
+ */
+export const cellBytes = 8;
+
 /** Index of a cell's first byte in a chunk's block, `x` fastest, then the layer, then `z`. */
 export const blockIndex = (x: number, layer: number, z: number): number =>
-    (x + lightFieldConfig.cellsPerChunk * (layer + lightFieldConfig.layers * z)) * 4;
+    (x + lightFieldConfig.cellsPerChunk * (layer + lightFieldConfig.layers * z)) * cellBytes;
 
-export const blockLength = () => lightFieldConfig.cellsPerChunk ** 2 * lightFieldConfig.layers * 4;
+export const blockLength = () => lightFieldConfig.cellsPerChunk ** 2 * lightFieldConfig.layers * cellBytes;
 
 const encodeLight = (value: number): number =>
     Math.round(Math.sqrt(clamp(value / lightFieldConfig.lightRange, 0, 1)) * 255);
 
-const writeCell = (out: Uint8Array, index: number, r: number, g: number, b: number, ambient: number): void => {
-    out[index] = encodeLight(r);
-    out[index + 1] = encodeLight(g);
-    out[index + 2] = encodeLight(b);
+/**
+ * How the way light comes from is stored along an axis: from -1, all from that side of the cell, over 0, as much from either,
+ * to 1. 0 is a byte of its own, or a cell in the dark would lean one way.
+ */
+export const wayBytes = { middle: 128, span: 127 } as const;
+const encodeWay = (value: number): number => Math.round(clamp(value, -1, 1) * wayBytes.span) + wayBytes.middle;
+
+/** A cell's light, the factor on its ambient fill, and the way its light comes from, each way as long as the light agrees on it. */
+type Cell = { light: Vec3; ambient: number; way: Vec3 };
+
+const writeCell = (out: Uint8Array, index: number, { light, ambient, way }: Cell): void => {
+    for (let axis = 0; axis < 3; axis++) {
+        out[index + axis] = encodeLight(light[axis]);
+        out[index + 4 + axis] = encodeWay(way[axis]);
+    }
     out[index + 3] = Math.round(clamp(ambient / lightFieldConfig.ambientRange, 0, 1) * 255);
 };
 
 /** Fills a block with no fixture light and the plain ambient fill, for a chunk not baked yet. */
 export const fillNeutral = (out: Uint8Array): void => {
-    for (let index = 0; index < out.length; index += 4) writeCell(out, index, 0, 0, 0, 1);
+    const neutral: Cell = { light: [0, 0, 0], ambient: 1, way: [0, 0, 0] };
+    for (let index = 0; index < out.length; index += cellBytes) writeCell(out, index, neutral);
 };
 
 /** The lights of `lights` that reach `(x, z)` with no wall in the way, added to `into`. */
@@ -389,8 +409,10 @@ export const patchesNear = (patches: Float32Array, origin: Vec2, floor: number):
 };
 
 const scratchVisible: FieldFixture[] = [];
-const scratchLight = new Float32Array(lightFieldConfig.layers * 3);
-const scratchBounced = new Float32Array(lightFieldConfig.layers * 3);
+/** Floats of a cell as its light is gathered: red, green and blue, then the way it comes from, as long as it is bright. */
+const gathered = 6;
+const scratchLight = new Float32Array(lightFieldConfig.layers * gathered);
+const scratchBounced = new Float32Array(lightFieldConfig.layers * gathered);
 
 /**
  * Adds a light's share to every layer of a column of cells at `(x, z)` that it reaches, the column's
@@ -415,11 +437,19 @@ const addToColumn = (light: FieldFixture, x: number, z: number, base: number, ou
         }
         if (weight === 0) continue;
 
-        out[layer * 3] += light.r * weight;
-        out[layer * 3 + 1] += light.g * weight;
-        out[layer * 3 + 2] += light.b * weight;
+        const at = layer * gathered;
+        out[at] += light.r * weight;
+        out[at + 1] += light.g * weight;
+        out[at + 2] += light.b * weight;
+        const pull = (luminanceOf(light.r, light.g, light.b) * weight) / Math.sqrt(distanceSquared + 1e-6);
+        out[at + 3] += (light.x - x) * pull;
+        out[at + 4] -= dy * pull;
+        out[at + 5] += (light.z - z) * pull;
     }
 };
+
+/** Light fainter than this comes from nowhere in particular. */
+export const leastLight = 1e-3;
 
 /** Bakes the column of cells, a metre square, at `column` along x and `row` along z of the chunk, into `out`. */
 const bakeColumn = (
@@ -455,10 +485,16 @@ const bakeColumn = (
     const shade = shadeAt(source.seed, x, z);
     const mood = moodAt(source.seed, x, z);
     for (let layer = 0; layer < lightFieldConfig.layers; layer++) {
-        const [r, g, b] = [light[layer * 3], light[layer * 3 + 1], light[layer * 3 + 2]];
-        const ambient = ambientFactor(source.outdoor, shade, luminanceOf(r, g, b), mood, darkness);
+        const [r, g, b, wayX, wayY, wayZ] = light.subarray(layer * gathered, (layer + 1) * gathered);
+        const luminance = luminanceOf(r, g, b);
+        const ambient = ambientFactor(source.outdoor, shade, luminance, mood, darkness);
         const sky = skyShare(source.skyRim, base + layer - source.floor);
-        writeCell(out, blockIndex(column, layer, row), r, g, b, ambient * sky);
+        const agreed = 1 / Math.max(luminance, leastLight);
+        writeCell(out, blockIndex(column, layer, row), {
+            light: [r, g, b],
+            ambient: ambient * sky,
+            way: [wayX * agreed, wayY * agreed, wayZ * agreed],
+        });
     }
 };
 

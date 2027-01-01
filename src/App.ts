@@ -25,6 +25,7 @@ import {
     weatherLayer,
 } from './construction/buildChunk';
 import { openSpanOf, wallFacePoint } from './construction/edgeFrame';
+import { shadowsBegin } from './construction/lampSight';
 import { vigilChairSize } from './construction/props/vigilChair';
 import { fetchScans } from './construction/sculpt/scans';
 import { farWaysOf, standInOf } from './construction/standIn';
@@ -130,6 +131,7 @@ import { farPlane } from './rendering/farPlane';
 import { farWayLook } from './rendering/farWayLook';
 import { Glimpse } from './rendering/Glimpse';
 import { hazeGridLimits, hazeOf } from './rendering/HazeGrid';
+import { LampShadows } from './rendering/LampShadows';
 import { LightField } from './rendering/lightField/LightField';
 import { MirrorProbe } from './rendering/MirrorProbe';
 import type { Drawing } from './rendering/OpeningWatch';
@@ -137,7 +139,14 @@ import { PlanarReflection } from './rendering/PlanarReflection';
 import { PointReach } from './rendering/PointReach';
 import { type GradeSettings, PostProcessing } from './rendering/PostProcessing';
 import type { PictureSettings } from './rendering/picture';
-import { fieldOfViewAt, inHand, type QualityPreset, qualityPresets, renderPixelRatio } from './rendering/quality';
+import {
+    fieldOfViewAt,
+    inHand,
+    lampShadowsFor,
+    type QualityPreset,
+    qualityPresets,
+    renderPixelRatio,
+} from './rendering/quality';
 import { RoomSheens } from './rendering/RoomSheens';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { Skyline } from './rendering/Skyline';
@@ -690,6 +699,8 @@ export class App {
     private hasLostPicture = false;
     /** The versions of the streamer and the statue when the sun's shadows last heard of them. */
     private castersVersion = '';
+    /** Whether anything that throws a shadow came, went or moved since the lamps' shadows last heard. */
+    private haveCastersMoved = false;
     /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
     private exitArmed = false;
     /** Whether the haze has found the player's level once; until then it jumps there. */
@@ -837,8 +848,13 @@ export class App {
                 this.strokes.note(metersToChunk([this.player.position.x, this.player.position.z], coordinates)),
         });
         this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lamps);
-        this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lamps);
-        this.contactShadows.enabled = preset.contactShadows;
+        this.contactShadows = new ContactShadows(
+            this.renderer,
+            this.shared,
+            this.fixtureLights.lamps,
+            this.castLampShadows(lampShadowsFor(preset, options.picture.lampShadows)),
+        );
+        this.contactShadows.enabled = preset.contactShadows || this.contactShadows.reachesFar;
         const haze = hazeOf(this.renderer, this.shared);
         this.reflection = new PlanarReflection(
             this.renderer,
@@ -2375,7 +2391,7 @@ export class App {
         this.picture = picture;
         const { ambientOcclusion, contactShadows } = this.preset;
         this.post.choose({ ambientOcclusion, blur: picture.blur, edges: picture.edges });
-        this.contactShadows.enabled = contactShadows;
+        this.contactShadows.enabled = contactShadows || this.contactShadows.reachesFar;
         this.resize();
     }
 
@@ -2754,6 +2770,7 @@ export class App {
             yields: (step) => this.input.locked && !this.bedScene && !this.repose && this.player.giveWay(step),
         });
         const castersMoved = this.haveCastersChanged() || doorsTurned;
+        this.haveCastersMoved ||= castersMoved;
         const airs = performance.now();
         this.atmosphere.update(deltaSeconds, this.camera, air, castersMoved, sky.traits);
         this.waitingWork += performance.now() - airs;
@@ -2784,6 +2801,16 @@ export class App {
                 if ('map' in each && each.map instanceof Texture) inScene.add(each.map);
         });
         this.library.tidy(inScene, this.seconds);
+    }
+
+    /** The soft shadows of the `count` strongest lamps, which begin past whatever each hangs in. */
+    private castLampShadows(count: QualityPreset['lampShadows']): LampShadows | undefined {
+        if (count === 0) return undefined;
+
+        return new LampShadows(this.renderer, count, (lamp) => {
+            const chunk = this.streamer.chunkAt([lamp.x, lamp.z]);
+            return chunk && shadowsBegin(lamp.clone().sub(chunk.group.position), chunk.batches);
+        });
     }
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
@@ -3122,7 +3149,14 @@ export class App {
         // The sun's shadows are drawn along with the view when they are due.
         const seen = this.streamer.inSight(this.camera.position.toArray());
         this.streamer.drawOnly(seen, this.atmosphere.areShadowsDue, drawView);
-        this.contactShadows.update(this.post.depth, this.camera, this.seconds);
+        this.contactShadows.update(this.post.depth, {
+            camera: this.camera,
+            scene: this.scene,
+            chunks: Array.from(this.streamer.chunks),
+            haveCastersMoved: this.haveCastersMoved,
+            seconds: this.seconds,
+        });
+        this.haveCastersMoved = false;
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }
 

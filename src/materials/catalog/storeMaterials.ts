@@ -40,7 +40,7 @@ const textures = {
     whiteBrick: recipe(() => paintedBrickTexture(7105, hex('#ebe6da'))),
     sageTile: recipe(() => kitchenTileTexture(7106, hex('#9fb5a4'))),
     mustardTile: recipe(() => kitchenTileTexture(7107, hex('#d2a844'), 6)),
-    ceilingBoard: recipe(() => plasterTexture({ seed: 7108, color: hex('#cfcdc6') })),
+    ceilingBoard: laidAt([3, 3], (meters) => plasterTexture({ seed: 7108, color: hex('#cfcdc6'), meters })),
     carpetWine: recipe(() =>
         knottedCarpetTexture(7121, { field: hex('#6e1f1e'), figure: hex('#1f2b44'), line: hex('#cdb68a') }),
     ),
@@ -95,9 +95,8 @@ export const storeMaterials = {
     storeMustardTile: { kind: 'standard', textures: textures.mustardTile, repeatMeters: [1.2, 1.2] },
     storeCeilingBoard: {
         kind: 'standard',
-        textures: textures.ceilingBoard,
+        ...textures.ceilingBoard,
         patches: { cover: 0.07, meters: 0.9, amount: 0.17 },
-        repeatMeters: [3, 3],
     },
     storeSkirtOak: plain('#8a6a45', 0.5),
     storeSkirtGrey: plain('#55575a', 0.5),

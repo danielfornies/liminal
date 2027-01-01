@@ -305,6 +305,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     (`wallShutSide`).
   - Before the **front door of the player's home** on a street lies its patio (`homePatio.ts`): clay tiles, a bench, an olive in
     a pot, and a gate in line with the door. Before a door of any other building it is a path of slabs.
+  - Before a **building among the villas** there is no garden wall (`openOntoBuilding`): a forecourt is paved up to its door
+    (`forecourt.ts`), with the tables of a bar, a chair out of a shop, or two pots and a bicycle at the head of a stair.
   - Between the streets stand **villas** (`villaPlot`, `elements/villas.ts`), the **ochre house** that was there first
     (`ochreVilla`), the **white wall** with planes cut to their knuckles (`whiteWallGarden`), and a **lot of umbrella pines**
     nobody built on (`pineLot`).
@@ -325,7 +327,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - Where a side street comes to it there is a **level crossing** (`levelCrossing`), on foot only: whoever goes over may walk
       along the line too. **No sign says a word.**
     - **The track never stops short.** Where it does not run on into the next room it goes into a bank, by a tunnel with a chained
-      gate and the dark behind it (`trackEndAt`), and where a way out lies behind that bank there is a way round it.
+      gate and the dark behind it (`trackEndAt`), and where a way out lies behind that bank there is a way round it. The railway of the
+      streets of home goes on through an open one (`goesUnder`), onto the track of a `metroTunnel`.
     - Beside a crossing a lift of the metro may come up in a hut (`railwayLiftHead`), never on a stretch no crossing leads to.
   - Where the hill rises a level, the **climbing street** goes up it in one steep ramp, the walls stepping up beside it. It is
     laid by name, and falls back on the terraces wherever more than its own next stretch lies higher.

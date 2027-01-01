@@ -1,8 +1,11 @@
 import { lerp } from '../../shared/math';
 import { type Field, padded, type Solid } from './sdf';
 
-/** Triangles with smooth normals: three vertices each, not shared. */
-export type SculptedMesh = { positions: Float32Array; normals: Float32Array };
+/**
+ * Triangles with smooth normals: three vertices each, not shared. `uvs` says where each lies in a picture wrapped round the
+ * whole; without them it is laid flat from the side each faces.
+ */
+export type SculptedMesh = { positions: Float32Array; normals: Float32Array; uvs?: Float32Array };
 
 /** The eight corners of a grid cube, as offsets from its lowest corner. */
 const corners = [

@@ -12,10 +12,11 @@
  * A look is a picture of the front, the right side and the top, in the cache's `looks` folder.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { root, runner, server } from '../gameModules.ts';
+import { downloaded, gltfFileOf } from './download.ts';
 import { lookingAhead } from './lookingAhead.ts';
 import { boundsOf, distanceGrid, drawLook, facingOut, levels, readMesh, reduced, stoodUp, welded } from './meshes.ts';
 
@@ -34,25 +35,6 @@ const { encodeScan, scanFile } = await runner.import('/src/construction/sculpt/s
 type Vec3 = [number, number, number];
 type Scan = { title: string; artist?: string; made: string; museum: string; page: string; archive: string };
 type Imported = Scan & { height: number; upright?: Vec3; looksAhead?: true; triangles: number };
-
-/** Fetches `url` into `file`, unless an earlier run left it there. */
-const downloaded = (url: string, file: string): void => {
-    if (existsSync(file)) return;
-
-    console.log(`Downloading ${url}`);
-    mkdirSync(dirname(file), { recursive: true });
-    execFileSync('curl', ['-sSfL', '-A', 'Mozilla/5.0', '-o', file, url]);
-};
-
-/** A glTF model and the buffers it names beside it, downloaded into `folder`. */
-const gltfFileOf = (url: string, folder: string): string => {
-    mkdirSync(folder, { recursive: true });
-    const file = join(folder, basename(url));
-    downloaded(url, file);
-    const { buffers } = JSON.parse(readFileSync(file, 'utf8')) as { buffers: { uri: string }[] };
-    for (const { uri } of buffers) downloaded(new URL(uri, url).href, join(folder, basename(uri)));
-    return file;
-};
 
 /** The scan's mesh file, downloaded and unpacked into the cache if it is not there yet. */
 const meshFileOf = (id: string, { archive, page }: Scan): string => {

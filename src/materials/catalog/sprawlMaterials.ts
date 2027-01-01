@@ -55,7 +55,9 @@ const textures = {
         roughnessRange: [0.15, 0.55],
         grime: 1,
     }),
-    sewerConcrete: recipe(() => plasterTexture({ seed: 146, color: hex('#4d4f45') })),
+    sewerConcrete: laidAt([2.5, 2.5], (meters) =>
+        plasterTexture({ seed: 146, color: hex('#4d4f45'), meters, photo: 'concrete' }),
+    ),
     blockHerringbone: recipe(() =>
         herringboneTexture({
             seed: 7131,
@@ -163,9 +165,8 @@ export const sprawlMaterials = {
     },
     sewerConcrete: {
         kind: 'standard',
-        textures: textures.sewerConcrete,
+        ...textures.sewerConcrete,
         patches: { cover: 0.07, meters: 0.8, amount: 0.93 },
-        repeatMeters: [2.5, 2.5],
         reflection: { intensity: 0.45 },
     },
     blockHerringbone: {

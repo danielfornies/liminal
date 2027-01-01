@@ -17,6 +17,7 @@ import {
     getNormalFromDepth,
     getViewPosition,
     If,
+    int,
     interleavedGradientNoise,
     length,
     max,
@@ -28,6 +29,7 @@ import {
     uniformArray,
     uv,
     vec2,
+    vec3,
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
@@ -35,6 +37,7 @@ import { namedLoop } from '../materials/nodes/namedLoop';
 import { contactShadowLights, type SharedUniforms, valuesOf, vectorsOf } from '../materials/sharedUniforms';
 import { HeldSlots } from '../shared/heldSlots';
 import { type Lamp, lampHandover } from './FixtureLights';
+import type { LampShadowFrame, LampShadows } from './LampShadows';
 
 /**
  * How the small shadows things cast under the lamps are found. `reach` is how far, in metres, a ray
@@ -54,10 +57,13 @@ const contactConfig = {
     fadeTo: 22,
 };
 
+/** What the lamps' shadows are found for: the eye, the time, and all that throws one (see `LampShadows`). */
+export type ShadowFrame = Omit<LampShadowFrame, 'lamps' | 'channelOf'> & { camera: PerspectiveCamera };
+
 /**
  * The small shadows the lamps that light the view throw past what stands near a surface: under a chair,
- * along the foot of a partition, beside a bed. The lamps cast no shadows of their own, and the light field
- * lets furniture pass, so without these furniture would stand in its lamps' light as if it were not there.
+ * along the foot of a partition, beside a bed. Only the strongest lamps throw any further (`LampShadows.ts`), and the
+ * light field lets furniture pass, so without these most of it would stand in its lamps' light as if it were not there.
  *
  * Each frame, after the view is drawn, a ray from every pixel walks towards each lamp through that frame's
  * depth, and whatever it passes behind shades it. The surfaces of the next frame look their shadows up where
@@ -98,10 +104,17 @@ export class ContactShadows {
         private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
         private readonly lights: readonly Lamp[],
+        /** The soft shadows the strongest of them throw further than these reach, if the picture has them. */
+        private readonly lampShadows?: LampShadows,
     ) {
         this.material.colorNode = this.shade();
         this.quad = new QuadMesh(this.material);
         shared.u_contactMask.value = this.target.texture;
+    }
+
+    /** Whether the strongest lamps throw shadows across their room too. */
+    get reachesFar(): boolean {
+        return !!this.lampShadows;
     }
 
     /** Whether the lamps throw these shadows at all, as the quality asks. */
@@ -122,6 +135,7 @@ export class ContactShadows {
             const depth = this.depth.sample(at).level(float(0)).r.toVar();
             const shadows = [float(0).toVar(), float(0).toVar(), float(0).toVar()];
             const distance = float(0).toVar();
+            const hidden = this.lampShadows && vec3(0).toVar();
             If(depth.lessThan(1), () => {
                 const view = getViewPosition(at, depth, this.projectionInverse).toVar();
                 distance.assign(view.z.negate());
@@ -131,6 +145,9 @@ export class ContactShadows {
                 const lift = distance.mul(0.004).add(0.02);
                 const surface = this.cameraWorld.mul(vec4(view, 1)).xyz.add(normal.mul(lift)).toVar();
                 const from = this.shared.u_contactViewProjection.mul(vec4(surface, 1)).toVar();
+                const lampAt = (channel: Node<'float'>) => this.lamps.element(int(channel)).xyz;
+                if (this.lampShadows && hidden)
+                    hidden.assign(this.lampShadows.hiddenFrom({ position: surface, normal }, lampAt));
                 const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar();
                 const start = distance.mul(0.002).add(0.02).toVar();
                 const faded = distance.sub(contactConfig.fadeFrom).div(contactConfig.fadeTo - contactConfig.fadeFrom);
@@ -170,7 +187,9 @@ export class ContactShadows {
                     });
                 });
             });
-            return vec4(shadows[0], shadows[1], shadows[2], distance);
+            const small = vec3(shadows[0], shadows[1], shadows[2]);
+            // What is hidden from a lamp is hidden once, whichever way it was found.
+            return vec4(hidden ? max(small, hidden) : small, distance);
         })();
     }
 
@@ -184,7 +203,7 @@ export class ContactShadows {
      * eye, wherever they rank among those round the player. They fade as they pass from lamp to lamp.
      * Returns whether any lamp has them.
      */
-    private chooseLamps(camera: PerspectiveCamera, seconds: number): boolean {
+    private chooseLamps({ camera, seconds, ...casting }: ShadowFrame): boolean {
         camera.getWorldDirection(this.ahead).multiplyScalar(contactConfig.lookAhead).add(camera.position);
         const lightAhead = new Map(
             this.lights
@@ -208,15 +227,23 @@ export class ContactShadows {
                 channels[this.lights.indexOf(slot.key)] = channel;
             } else lamp.set(0, 0, 0, 0);
         });
+        const held = slots.flatMap((slot) => (slot ? [slot.key] : []));
+        this.lampShadows?.update({
+            ...casting,
+            seconds,
+            lamps: new Map(held.map((lamp) => [lamp, lightAhead.get(lamp) ?? 0])),
+            channelOf: (lamp) => slots.findIndex((slot) => slot?.key === lamp),
+        });
         return slots.some((slot) => slot && slot.presence > 0);
     }
 
-    /** Finds the shadows in the frame just drawn into `depth` by `camera`, for the next frame's surfaces to read. */
-    update(depth: Texture, camera: PerspectiveCamera, seconds: number): void {
+    /** Finds the shadows in the frame just drawn into `depth`, for the next frame's surfaces to read. */
+    update(depth: Texture, frame: ShadowFrame): void {
         if (!this.visible) return;
 
+        const { camera } = frame;
         // By daylight, or away from every lamp, there is nothing to find.
-        if (!this.chooseLamps(camera, seconds)) {
+        if (!this.chooseLamps(frame)) {
             this.shared.u_contactStrength.value = 0;
             return;
         }
@@ -234,6 +261,7 @@ export class ContactShadows {
     }
 
     dispose(): void {
+        this.lampShadows?.dispose();
         this.target.dispose();
         this.material.dispose();
     }

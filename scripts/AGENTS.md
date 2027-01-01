@@ -12,6 +12,7 @@ Each folder holds one tool, and the top of its main file says how to run it and 
 | `looks/` | Opens a few places that use most of what the game draws with, and fails if one does not open, complains or stays blank |
 | `curated/` | The curated world's map, freeze and patch ([`src/design/AGENTS.md`](../src/design/AGENTS.md) § The curated world) |
 | `surfaces/` | Bakes every texture and writes its mean colour into `src/materials/meanColors.ts` |
+| `likenesses/` | Imports the shapes of small things scanned with their photographs ([`src/construction/props/AGENTS.md`](../src/construction/props/AGENTS.md) § Likenesses) |
 | `photos/` | Imports the photographs of real surfaces some textures lay ([`src/materials/AGENTS.md`](../src/materials/AGENTS.md) § Photographs) |
 | `scans/` | Imports sculptures scanned in museums into `public/scans/` ([`src/design/AGENTS.md`](../src/design/AGENTS.md) § Scanned sculptures) |
 | `music/` | Imports the music ([`README.md`](../README.md) § Music) |

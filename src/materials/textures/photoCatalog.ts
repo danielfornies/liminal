@@ -1,10 +1,13 @@
+import { likenesses } from './likenesses';
+
 /**
  * The photographs of real surfaces the generators lay at their real size, each a CC0 texture from Poly Haven:
  * its `asset` id there and the metres one image covers. Wood is photographed with its `grain` running down
- * the image. `scripts/photos/import.ts` fetches each into `public/textures/<name>/`; `surfacePhotos.ts` reads
+ * the image. Those of the {@link likenesses} are wrapped round a thing rather than laid. `scripts/photos/import.ts` fetches each into `public/textures/<name>/`; `surfacePhotos.ts` reads
  * them.
  */
 export const photoCatalog = {
+    ...likenesses,
     /** A worn concrete floor, lending only its scuffs to the `wear` option. */
     wear: { asset: 'concrete_floor_worn_001', meters: 3 },
     /** Flat-sawn oak. */
@@ -27,8 +30,18 @@ export const photoCatalog = {
     cliff: { asset: 'dark_rock', meters: 2.42 },
     /** Thin stones laid dry, one course on another. */
     dryStone: { asset: 'stacked_stone_wall', meters: 2 },
+    /** Plaster trowelled by hand and painted over, its strokes showing. */
+    plaster: { asset: 'painted_plaster_wall', meters: 2 },
+    /** Loop-pile carpet, trodden and grubby. */
+    carpet: { asset: 'dirty_carpet', meters: 0.6 },
+    /** Coarse cloth, its threads over and under one another. */
+    hessian: { asset: 'hessian_230', meters: 0.27 },
+    /** Steel rusted right over, in scales and runs. */
+    rust: { asset: 'rust_coarse_01', meters: 2.2 },
     /** Smooth cast concrete, its pores and blowholes open. */
     concrete: { asset: 'concrete_wall_008', meters: 2.71 },
+    /** Concrete washed while it set, so its pebbles stand out of it. */
+    pebbledConcrete: { asset: 'gravel_embedded_concrete', meters: 2 },
     /** Worn asphalt, its stones showing. */
     asphalt: { asset: 'asphalt_01', meters: 2.08 },
     /** Wet brown mud, churned into lumps. */

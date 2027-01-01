@@ -11,9 +11,9 @@ import { houseLeaf } from './gardenMaterials';
 import { hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    conventWhite: recipe(() => plasterTexture({ seed: 13001, color: hex('#ece7da') })),
-    conventPlaster: recipe(() => plasterTexture({ seed: 13002, color: hex('#dccdac') })),
-    conventOchre: recipe(() => plasterTexture({ seed: 13003, color: hex('#dcb878') })),
+    conventWhite: laidAt([2, 2], (meters) => plasterTexture({ seed: 13001, color: hex('#ece7da'), meters })),
+    conventPlaster: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 13002, color: hex('#dccdac'), meters })),
+    conventOchre: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 13003, color: hex('#dcb878'), meters })),
     conventStone: recipe(() => plasterTexture({ seed: 13004, color: hex('#d8cbad') })),
     conventPaving: recipe(() =>
         crazyPavingTexture({
@@ -96,23 +96,20 @@ export const conventMaterials = {
     /** The white of its columns and its church. */
     conventWhite: {
         kind: 'standard',
-        textures: textures.conventWhite,
+        ...textures.conventWhite,
         patches: { cover: 0.1, meters: 0.9, amount: 0.16, color: '#a8987a' },
-        repeatMeters: [2, 2],
         normalScale: 1.5,
     },
     conventPlaster: {
         kind: 'standard',
-        textures: textures.conventPlaster,
+        ...textures.conventPlaster,
         patches: { cover: 0.2, meters: 1.4, amount: 0.3, color: '#8d7c5e' },
-        repeatMeters: [2.5, 2.5],
         normalScale: 1.3,
     },
     conventOchre: {
         kind: 'standard',
-        textures: textures.conventOchre,
+        ...textures.conventOchre,
         patches: { cover: 0.1, meters: 1.6, amount: 0.2, color: '#8a6f45' },
-        repeatMeters: [2.5, 2.5],
     },
     /** What stands out in the rain: the cloister's arches and the ruin, with the black the wet has left down them. */
     conventStone: {
