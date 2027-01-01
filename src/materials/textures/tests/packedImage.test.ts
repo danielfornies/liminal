@@ -113,7 +113,7 @@ describe('a block as a phone reads it', () => {
         const packed = packedSet({ map: blank, [use]: image }, 'astc')[use];
         if (!packed || !isPacked(packed)) throw new Error('The image was not packed');
 
-        return Buffer.from(packed.levels[0].data).toString('hex');
+        return [...packed.levels[0].data].map((byte) => byte.toString(16).padStart(2, '0')).join('');
     };
 
     test.each([
