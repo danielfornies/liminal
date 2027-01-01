@@ -1,3 +1,4 @@
+import { typedKeys } from '../shared/objects';
 import { hashUnit } from '../shared/random';
 import { servedUrl } from '../shared/served';
 import type { Output } from './soundEvents';
@@ -91,6 +92,15 @@ export class RecordedTakes<Id extends string> {
 
         this.asked.add(id);
         void this.load(id);
+    }
+
+    /** Has every set loaded in turn, one every `seconds`, so that what each leaves behind is given back before the next. */
+    readyInTurn(seconds: number): void {
+        const waiting = typedKeys(this.sets).filter((id) => !this.asked.has(id));
+        if (!waiting.length || this.context.state === 'closed') return;
+
+        this.ready(waiting[0]);
+        setTimeout(() => this.readyInTurn(seconds), seconds * 1000);
     }
 
     /** A take of `id` at random, none of the half heard most lately; nothing while the set is still loading. */

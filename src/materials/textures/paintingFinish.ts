@@ -36,7 +36,7 @@ export const painterlyFinish = (
     light: [number, number] = [0.45, 0.35],
 ): Canvas2D => {
     const brush = brushes[finish];
-    const destination = new OffscreenCanvas(width, height).getContext('2d');
+    const destination = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
     if (!destination) throw new Error('2D canvas unavailable');
 
     const { data } = source.getImageData(0, 0, width, height);

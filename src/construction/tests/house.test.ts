@@ -284,28 +284,31 @@ describe('the bedroom', () => {
     });
 
     // Setting off from a home no street runs by, by night, and from one on a street, by day.
-    test.each([48, latestJourney] as const)('is the same room for real, by day with the lamp off (journey %i)', (journey) => {
-        const layout = new WorldLayout(3, { ...emptySave(), journey });
-        const dream = build(layout.commitInfo({ x: 0, z: 0 }));
-        layout.wakeHome();
-        const real = build(layout.commitInfo({ x: 0, z: 0 }));
-        // But for the wall with the window in it, a hole onto the street on the day the dream sets off.
-        const standing = (context: ChunkContext) =>
-            context
-                .contents()
-                .colliders.filter(
-                    (collider) => collider.shape !== 'box' || collider.x1 > worldConfig.wallHalfThickness,
-                );
-        expect(standing(real)).toEqual(standing(dream));
-        const isNight = journey !== latestJourney;
-        const warmLamps = (context: ChunkContext) =>
-            context.contents().fixtures.filter((fixture) => fixture.position[1] > 1 && fixture.position[1] < 1.1);
-        expect(warmLamps(dream)).toHaveLength(isNight ? 1 : 0);
-        expect(warmLamps(real)).toHaveLength(0);
-        const light = (context: ChunkContext) =>
-            context.contents().fixtures.reduce((sum, fixture) => sum + fixture.candela, 0);
-        if (isNight) expect(light(real)).toBeGreaterThan(light(dream) * 2);
-    });
+    test.each([48, latestJourney] as const)(
+        'is the same room for real, by day with the lamp off (journey %i)',
+        (journey) => {
+            const layout = new WorldLayout(3, { ...emptySave(), journey });
+            const dream = build(layout.commitInfo({ x: 0, z: 0 }));
+            layout.wakeHome();
+            const real = build(layout.commitInfo({ x: 0, z: 0 }));
+            // But for the wall with the window in it, a hole onto the street on the day the dream sets off.
+            const standing = (context: ChunkContext) =>
+                context
+                    .contents()
+                    .colliders.filter(
+                        (collider) => collider.shape !== 'box' || collider.x1 > worldConfig.wallHalfThickness,
+                    );
+            expect(standing(real)).toEqual(standing(dream));
+            const isNight = journey !== latestJourney;
+            const warmLamps = (context: ChunkContext) =>
+                context.contents().fixtures.filter((fixture) => fixture.position[1] > 1 && fixture.position[1] < 1.1);
+            expect(warmLamps(dream)).toHaveLength(isNight ? 1 : 0);
+            expect(warmLamps(real)).toHaveLength(0);
+            const light = (context: ChunkContext) =>
+                context.contents().fixtures.reduce((sum, fixture) => sum + fixture.candela, 0);
+            if (isNight) expect(light(real)).toBeGreaterThan(light(dream) * 2);
+        },
+    );
 
     test('keeps, for real, what the dreamer could not stop looking at, and is otherwise as it was', () => {
         const realFor = (stared: Dreamer['stared']) => {

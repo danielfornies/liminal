@@ -7,7 +7,9 @@ photographs of the real thing, laid by the generators at their real size (see Ph
 
 Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
 stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the world. The preset's
-`workers` caps how many, one on a phone or a tablet, since each takes tens of megabytes while the dream opens:
+`workers` caps how many, one on a phone or a tablet, since each takes tens of megabytes while the dream opens. There each is
+let go of after a few textures, or once idle (`Tenure` in `shared/WorkerPool.ts`), since Safari gives back what the baking left
+behind, up to 200 MB, only with the worker:
 
 - the streamer holds a drawn chunk back, its stand-in showing, until its textures are baked; only the
   chunks round the player's own are built at once, drawn plain until their textures arrive;
@@ -65,6 +67,9 @@ as they are. Each image takes a byte a texel, so a surface takes under a third o
 - the card cannot make the smaller sizes of a packed image, so the worker packs each of them too;
 - the grain and the wear are never packed, since their four channels have nothing to do with each other;
 - a browser without a graphics card unpacks them for every pixel it draws, and is slower for it. `?textures=plain` packs nothing.
+
+**Paint on a canvas that is read back with `willReadFrequently`**, as `paintedCanvas` does. Safari keeps any other on the
+graphics card, and in a worker it failed to give murals and paintings back.
 
 The page lets go of its copy of an image as soon as the graphics card has its own (`textures/gpuTextures.ts`), so
 **nothing can read a texture's pixels after it is drawn**: work out what is needed of them first, as its mean is.
