@@ -8,7 +8,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Curio, curioReach, curios, type Draw, drawCurio, pick } from './curios';
-import { drawFruit, drawLikeness, inPlaceOf, likenessReach, scannedFruit } from './drawLikeness';
+import { drawFruit, drawLikeness, drawLoneFruit, inPlaceOf, likenessReach, scannedFruit } from './drawLikeness';
 
 /**
  * The small things people leave on tops: cups and bottles, books and papers, bags and coats, towels,
@@ -594,7 +594,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             mesh.sphere('carBrown', [0, 0.0025, 0], 0.005, 4);
         };
         const scanned = scannedFruit[material];
-        if (scanned) inPlaceOf(mesh, plain, () => drawLikeness(mesh, scanned));
+        if (scanned) inPlaceOf(mesh, plain, () => drawLoneFruit(mesh, scanned));
         else plain();
     },
     book: (mesh, random) => {
@@ -1822,7 +1822,7 @@ export const addVase = (
     placement: PropPlacement,
     flowering: Flowering,
     random: SeededRandom,
-): void => context.withFrame(placement, () => drawVase(context.mesh, random, flowering));
+): void => context.withFrame(placement, () => context.mesh.closely(() => drawVase(context.mesh, random, flowering)));
 
 /** Leaves `thing` at `placement`, in a make and colour of `random`'s choosing. No collider: it is too small to stop anyone. */
 export const addSmallThing = (
@@ -1832,7 +1832,9 @@ export const addSmallThing = (
     random: SeededRandom,
 ): void =>
     context.withFrame(placement, () => {
-        if ((curios as readonly string[]).includes(thing)) drawCurio(context.mesh, thing as Curio, random);
-        else draws[thing as Exclude<SmallThing, Curio>](context.mesh, random);
+        context.mesh.closely(() => {
+            if ((curios as readonly string[]).includes(thing)) drawCurio(context.mesh, thing as Curio, random);
+            else draws[thing as Exclude<SmallThing, Curio>](context.mesh, random);
+        });
         if (thing === 'radio') context.addEmitter('radio', [0, 0.08, 0]);
     });

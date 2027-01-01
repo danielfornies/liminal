@@ -5,8 +5,10 @@
  * fetches their photographs with the rest.
  */
 export const likenesses = {
-    redApple: { asset: 'food_apple_01', meters: 1, height: 0.082, triangles: 200 },
-    lemon: { asset: 'lemon', meters: 1, height: 0.056, triangles: 180 },
+    redApple: { asset: 'food_apple_01', meters: 1, height: 0.082, triangles: 460 },
+    lemon: { asset: 'lemon', meters: 1, height: 0.095, triangles: 360 },
+    greenLime: { asset: 'food_lime_01', meters: 1, height: 0.075, triangles: 360 },
+    pomegranate: { asset: 'food_pomegranate_01', meters: 1, height: 0.1, triangles: 460 },
     /** Crackled white, its foot and lip left bare. */
     glazedVase: { asset: 'ceramic_vase_02', meters: 1, height: 0.28, triangles: 270 },
     /** Tall and narrow, its white rubbed back to the red clay. */
