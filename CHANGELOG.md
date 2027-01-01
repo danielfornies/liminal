@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, smoother edges
+
+This applies to every dream, including the one you are in. It matters most on a phone or a tablet.
+
+- On a phone, everything used to have small steps along its edges, arches and branches above all. They have been sanded down.
+- An iPhone is now shown a picture with nearly twice as much in it. If yours finds that hard, the picture shrinks a little until it does not.
+- There is more to choose from under *graphics*. How smooth the edges are, on any machine. How sharp the picture is, on a phone, which now remembers it.
+- A phone may also choose its engine: light, steady or fast. It begins on light, if it is an iPhone. The other two show more and hold more. Fast is faster.
+- If the phone lets go of a dream because of it, the next one is lighter again, and nobody will mention it but the card.
+
 ## 1 January 2027, a lighter load
 
 This applies to every dream, including the one you are in. It is for phones, mostly.
