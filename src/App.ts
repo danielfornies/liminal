@@ -674,6 +674,8 @@ export class App {
     /** Milliseconds this frame has spent on what can wait. */
     private waitingWork = 0;
     private sharpness: number;
+    /** Whether the picture is to be another size from the next frame on. Made so once one is drawn, that one would be shown blank. */
+    private isResharpened = false;
     private seconds = 0;
     private readonly wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
     private lastFrameMilliseconds = performance.now();
@@ -736,7 +738,7 @@ export class App {
         this.pace = new FramePace(period, options.sharpness, {
             resharpen: (sharpness) => {
                 this.sharpness = sharpness;
-                this.resize();
+                this.isResharpened = true;
                 host.keepsUp(sharpness, false);
             },
             trusted: (sharpness) => host.keepsUp(sharpness, true),
@@ -2366,6 +2368,7 @@ export class App {
     }
 
     private resize(): void {
+        this.isResharpened = false;
         const [width, height] = [window.innerWidth, window.innerHeight];
         const { preset } = this;
         const { resolution, fieldOfView } = this.picture;
@@ -2417,6 +2420,7 @@ export class App {
         const gap = milliseconds - this.lastFrameMilliseconds;
         this.waitingWork = 0;
         this.lastFrameMilliseconds = milliseconds;
+        if (this.isResharpened) this.resize();
         if (this.selfWalk) this.walkItself(this.selfWalk.record);
         else this.keepTime(gap / 1000);
         if (!this.selfWalk || this.selfWalk.record.drawsNext()) {
