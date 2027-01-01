@@ -1,0 +1,36 @@
+# Only on this branch, which never reaches main: times the picture of one commit against another on a Mac's graphics card.
+name: Pace
+on:
+  push:
+    branches: ['measure-*']
+permissions:
+  contents: read
+jobs:
+  pace:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: |
+          cp scripts/_pace.ts pace.sh /tmp/
+          pnpm install --frozen-lockfile && pnpm exec vite build --outDir /tmp/new
+          git checkout -q "$(cat base.txt)" && pnpm install --frozen-lockfile && pnpm exec vite build --outDir /tmp/old
+          git checkout -q "$GITHUB_SHA" && pnpm install --frozen-lockfile
+          (pnpm exec vite preview --outDir /tmp/new --port 5201 --strictPort &) ; (pnpm exec vite preview --outDir /tmp/old --port 5202 --strictPort &)
+          sleep 6
+          bash pace.sh
+        env:
+          CHROME_FLAGS: --use-angle=metal --enable-unsafe-webgpu --ignore-gpu-blocklist --disable-gpu-vsync --disable-frame-rate-limit
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: pace
+          path: pace
