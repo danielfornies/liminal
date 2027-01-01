@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import { clamp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
 import { type Rgb } from './colors';
@@ -16,7 +17,7 @@ export const channelsOf = ({ columns, rows, pixels }: Omit<PixelImage, 'isColor'
  * The images one procedural surface contributes to a material. Plain data, so it can be generated in a
  * worker and sent to the main thread, where it becomes GPU textures.
  */
-export type TextureSet = { map: PixelImage; normalMap?: PixelImage; roughnessMap?: PixelImage };
+export type TextureSet<Image = PixelImage> = { map: Image; normalMap?: Image; roughnessMap?: Image };
 
 /** What a texture of one colour is painted from, `size` texels a side. */
 export type TextureOptions = { seed: number; color: Rgb; size?: number };
@@ -62,26 +63,53 @@ export const withTextureScale = <Result>(scale: number, bake: () => Result): Res
     }
 };
 
-/** An image with half the texels along each side, each the mean of the four it stands for. */
-const halved = (image: PixelImage): PixelImage => {
-    const { columns, rows, pixels, isColor } = image;
-    const channels = channelsOf(image);
-    const half: PixelImage = {
-        columns: columns / 2,
-        rows: rows / 2,
-        pixels: new Uint8Array(pixels.length / 4),
-        isColor,
-    };
-    const rowBytes = columns * channels;
-    for (let y = 0; y < half.rows; y++)
-        for (let x = 0; x < half.columns; x++)
-            for (let channel = 0; channel < channels; channel++) {
-                const from = y * 2 * rowBytes + x * 2 * channels + channel;
-                const below = from + rowBytes;
-                const sum = pixels[from] + pixels[from + channels] + pixels[below] + pixels[below + channels];
-                half.pixels[(y * half.columns + x) * channels + channel] = Math.round(sum / 4);
+/** How finely light is told when it is turned back into a byte of an sRGB colour: finer than the darkest two are apart. */
+const lightSteps = 8192;
+/** The light each byte of an sRGB colour stands for, and the byte nearest to each step of light. */
+const lightOf = Float32Array.from({ length: 256 }, (_, byte) => new Color(byte / 255, 0, 0).convertSRGBToLinear().r);
+const byteOfLight = Uint8Array.from({ length: lightSteps + 1 }, (_, step) =>
+    Math.round(new Color(step / lightSteps, 0, 0).convertLinearToSRGB().r * 255),
+);
+
+/** The texels from one side of a rectangle of an image to the other, the last of each left out. */
+type TexelSpan = { left: number; right: number; top: number; bottom: number };
+
+/** Writes the mean of the texels in a span of `image` into `target` at `to`, a byte a channel. */
+const writeMean = (image: PixelImage, channels: number, span: TexelSpan, target: Uint8Array, to: number): void => {
+    const { columns, pixels, isColor } = image;
+    const count = (span.bottom - span.top) * (span.right - span.left);
+    for (let channel = 0; channel < channels; channel++) {
+        const isLight = isColor && channel < 3;
+        let sum = 0;
+        for (let row = span.top; row < span.bottom; row++)
+            for (let column = span.left; column < span.right; column++) {
+                const byte = pixels[(row * columns + column) * channels + channel];
+                sum += isLight ? lightOf[byte] : byte;
             }
-    return half;
+        target[to + channel] = isLight ? byteOfLight[Math.round((sum / count) * lightSteps)] : Math.round(sum / count);
+    }
+};
+
+/**
+ * An image with half the texels along each side, a side of one left as it is, each the mean of those it stands for. Colours
+ * are averaged as the light they give, as a graphics card averages them, so that a fine pattern keeps its brightness.
+ */
+export const halved = (image: PixelImage): PixelImage => {
+    const { columns, rows, isColor } = image;
+    const channels = channelsOf(image);
+    const [across, down] = [columns, rows].map((side) => Math.max(1, Math.floor(side / 2)));
+    const pixels = new Uint8Array(across * down * channels);
+    const span: TexelSpan = { left: 0, right: 0, top: 0, bottom: 0 };
+    for (let y = 0; y < down; y++) {
+        span.top = Math.floor((y * rows) / down);
+        span.bottom = Math.ceil(((y + 1) * rows) / down);
+        for (let x = 0; x < across; x++) {
+            span.left = Math.floor((x * columns) / across);
+            span.right = Math.ceil(((x + 1) * columns) / across);
+            writeMean(image, channels, span, pixels, (y * across + x) * channels);
+        }
+    }
+    return { columns: across, rows: down, pixels, isColor };
 };
 
 /** The images of a set halved, for a screen too small to show them whole. */

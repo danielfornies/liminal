@@ -4,7 +4,8 @@
 oddities slip in, then `shell.ts` puts up the floor, ceiling and edge walls around whatever holes the room cut.
 A worker does all that (`chunkWorker.ts`), so a heavy room never stalls a frame, and hands back the drawing
 as plain data; the page only turns it into meshes. `world/ChunkStreamer.ts` asks for chunks nearest first,
-and draws in place only the chunk the player may step into before a worker is done.
+and draws in place only the chunk the player may step into before a worker is done. What each chunk is, the same script works
+out in a worker of its own (`world/AGENTS.md` § The plan ahead).
 
 The worker also sums the drawing's faces for the light that bounces off them (`surfaceSums` in
 `rendering/lightField/surfaces.ts`). A built chunk stays out of the scene, its stand-in showing, until its

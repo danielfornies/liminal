@@ -7,7 +7,7 @@ import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { WeatherTraits } from '../types/weather';
 import { type ParticleKind, particleKinds } from '../types/zones';
-import { AtmosphereMap } from './atmosphere/AtmosphereMap';
+import { AtmosphereMap, type BakeAfar } from './atmosphere/AtmosphereMap';
 import { type AtmosphereWorld, channels, particleChannels, vectorLength } from './atmosphere/atmosphereBlend';
 import type { DayClock, HoursKept } from './DayClock';
 import { SkyDome } from './SkyDome';
@@ -93,8 +93,10 @@ export class AtmosphereRig {
         /** The world height of the land at a world point, which a sea of cloud floats over. */
         private readonly landAt: (point: Vec2) => number,
         private readonly clock: DayClock,
+        /** Bakes the air off the page, where something can. */
+        bakeAfar?: BakeAfar,
     ) {
-        this.map = new AtmosphereMap(shared, world, landAt);
+        this.map = new AtmosphereMap(shared, world, landAt, bakeAfar);
         this.sky = new SkyDome(scene, shared, skyLayer).mesh;
         scene.background = null;
         scene.environmentIntensity = 1;
@@ -102,6 +104,10 @@ export class AtmosphereRig {
         const shadow = this.sun.shadow;
         // Drawn on demand: see `update`.
         shadow.autoUpdate = false;
+        // What is new to the sun throws its shadow once its shader is compiled, rather than hold up the frame (`patches/`).
+        shadow.camera.userData.whenCompiled = () => {
+            this.shadowStale = true;
+        };
         shadow.mapSize.set(shadowMapSize, shadowMapSize);
         Object.assign(shadow.camera, {
             left: -shadowBox.halfExtent,

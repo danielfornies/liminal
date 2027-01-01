@@ -19,7 +19,7 @@ describe('textures put away', () => {
         shelve(textures);
         expect(texturesOf(textures)[0]).toBe(map);
         expect(map.image).toMatchObject({ width: 1, height: 1 });
-        expect([...(map.image.data ?? [])]).toEqual([200, 100, 50, 255]);
+        expect(map.image).toMatchObject({ data: new Uint8Array([200, 100, 50, 255]) });
         expect(letGo).toBe(1);
         expect(map.version).toBeGreaterThan(version);
     });

@@ -36,6 +36,20 @@ export type SurfaceSums = { materials: MaterialKey[]; records: Float64Array };
 
 const sumStride = 9;
 
+/** The area of one material within a patch, which way it faces (see {@link facingOf}) and how high it lies over the chunk's floor. */
+export type SummedFace = { patch: number; facing: number; material: MaterialKey; area: number; height: number };
+
+/** The records of `sums`, one after another. */
+export function* summedFaces({ materials, records }: SurfaceSums): Generator<SummedFace> {
+    for (let index = 0; index < records.length; index += sumStride) {
+        const [patch, material, area, , heights] = records.subarray(index, index + sumStride);
+        yield { patch, facing: patch % 6, material: materials[material], area, height: heights / area };
+    }
+}
+
+/** The column of cells a patch stands in, the same for all over and under it. */
+export const columnOf = ({ patch }: Pick<SummedFace, 'patch'>): number => Math.floor(patch / 6) % (64 * 64);
+
 /** Records summed up as faces land in them, by patch key and material index. */
 type Sums = Map<number, Map<number, Float64Array>>;
 
