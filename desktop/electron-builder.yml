@@ -21,6 +21,11 @@ mac:
   target: [{ target: zip, arch: universal }]
   icon: ../public/icons/icon-512.png
   category: public.app-category.adventure-games
+  # In full screen a Mac may then give the game the processor and the graphics card before anything else. The second name
+  # is the one macOS went by before version 26.
+  extendInfo:
+    LSSupportsGameMode: true
+    GCSupportsGameMode: true
   # Signed for this machine alone: a Mac runs nothing unsigned, and warns of what Apple has not checked.
   identity: '-'
   hardenedRuntime: false
