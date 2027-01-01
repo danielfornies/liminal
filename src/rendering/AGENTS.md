@@ -54,7 +54,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `picture.ts` | How the player has the picture drawn, as the graphics menu sets it, and what of it is remembered |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest; how a phone or a tablet draws them, and how wide the view is on a narrow screen |
 | `OpeningWatch.ts` | Remembers the dream open, so one the browser closed or whose picture was lost is noticed and told of on the card. On a phone the next is drawn a lighter way |
-| `FramePace.ts` | Fits each frame to the machine by how long its frames take: how much of the work that can wait it has time for, and how sharp a picture it keeps up with |
+| `FramePace.ts` | Fits each frame to the machine by how long its frames take: how much of the work that can wait it has time for, and how sharp a picture it keeps up with. The picture takes its new size before the next frame is drawn: after one, that one is shown black |
 | `KeptSharpness.ts` | Remembers that sharpness from one dream to the next |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
