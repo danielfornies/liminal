@@ -1133,6 +1133,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - The rest are the gullet, neon ribs down the length of the hall; the tide that stopped, lanterns hung to the shape of a
       sea; the picture that will not keep still, two wheels of bent spokes, one of them hardly turning; the lantern with holes in it,
       whose light goes round floor and ceiling with it; and the line that would not stop, over every surface there is.
+  - **Tunnels and chimeras**, a fourth wing (`galleryTunnels.ts`): tunnels of light, each inside a room of light that has
+    nothing to do with it (`props/tunnelPieces.ts`). Their light runs, and the lamps that go with it run too, over glass, floor
+    and bronze: a throat of bent looking-glass under a tide of lanterns, frames of light whirling about the way through, and
+    two tunnels that cross where a chimera goes round.
+    - **A chimera is made of scans** (`props/chimeras.ts`): cut clean, turned, joined, gilded at the seams, and thinned to about
+      the triangles of one scan, with a coarse one far off, so it costs what a statue does. A new one is an entry in
+      `chimeras`. Thin first and cut after, or the edges come out ragged.
+    - A tunnel deals its ribs into `groups` that light together, since every group is a drawing of its own.
   - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
     and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own

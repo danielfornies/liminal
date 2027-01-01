@@ -174,6 +174,35 @@ export const wallPieces = (
     return pieces;
 };
 
+/** Black all round, on a floor of black glass, for a room that brings its own light. */
+export const blackOut = (context: ChunkContext): void =>
+    context.finishIn({
+        floor: 'galleryBlackGlass',
+        wallLower: 'galleryBlack',
+        wallUpper: 'galleryBlack',
+        ceiling: 'galleryBlack',
+    });
+
+/** Covers the bare walls of the room in `material`, a hair off them, up to `top`, its picture coming round every 5 m. */
+export const paperWalls = (context: ChunkContext, material: MaterialKey, top: number): void => {
+    const repeat = 5;
+    for (const side of sides)
+        for (const { span, heights } of wallPieces(context, side, top)) {
+            const at = (along: number, height: number) => wallFacePoint(side, along, height, 0.004);
+            context.mesh.quad(
+                material,
+                [at(span[0], heights[0]), at(span[1], heights[0]), at(span[1], heights[1]), at(span[0], heights[1])],
+                wallFaceNormal(side),
+                [
+                    [span[0] / repeat, heights[0] / repeat],
+                    [span[1] / repeat, heights[0] / repeat],
+                    [span[1] / repeat, heights[1] / repeat],
+                    [span[0] / repeat, heights[1] / repeat],
+                ],
+            );
+        }
+};
+
 /** Lays `material` over the floor of `rect` (the whole chunk by default), a hair above the boards. */
 export const dressFloor = (
     context: ChunkContext,

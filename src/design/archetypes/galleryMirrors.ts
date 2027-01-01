@@ -2,7 +2,6 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { drawMirrored } from '../../construction/elements/mirrorImages';
 import { signedArea } from '../../construction/MeshBatcher';
-import { addFigure } from '../../construction/props/figures';
 import { addGalleryBench, addStanchionRope, addWallLabel } from '../../construction/props/galleryProps';
 import { addArmchair, addChandelier } from '../../construction/props/grandProps';
 import { addFloorLamp } from '../../construction/props/homeProps';
@@ -98,7 +97,7 @@ const setOutTwice = (context: ChunkContext, frame: AxisFrame): void => {
     const middle = context.size / 2;
     const mistake: Mistake = random.pick(mistakes);
     const wrong = random.pick([-1, 1] as const);
-    const pose = random.pick(['reaching', 'standing', 'pointing'] as const);
+    const sculpture = random.pick(['youth', 'mercury', 'mars', 'minerva'] as const);
     const stone = random.pick(['marbleStatuary', 'bronze'] as const);
     const cover = random.pick(['velvet', 'grandVelvetGreen', 'grandVelvetBlue'] as const);
     const seed = random.integer(1, 1e9);
@@ -112,16 +111,8 @@ const setOutTwice = (context: ChunkContext, frame: AxisFrame): void => {
             context.addBoxCollider(rectAround([0, 0], 0.38));
             if (isWrong && mistake === 'gone') return;
 
-            addFigure(
-                context,
-                {
-                    position: [0, 0],
-                    turns: isWrong && mistake === 'turned' ? 2 : 0,
-                    elevation: plinth,
-                    decay: 'whole',
-                },
-                { pose, material: stone, build: 'average', outfit: {} },
-            );
+            const statue: PropPlacement = { position: [0, 0], turns: isWrong && mistake === 'turned' ? 2 : 0 };
+            mesh.withFrame(statue, () => mesh.scan(stone, sculpture), plinth);
         }
     };
     for (const side of [-1, 1] as const) {

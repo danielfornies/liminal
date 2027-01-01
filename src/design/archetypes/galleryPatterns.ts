@@ -1,7 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { drawProjected } from '../../construction/elements/patterning';
-import { addFigure } from '../../construction/props/figures';
 import { addGalleryBench } from '../../construction/props/galleryProps';
 import { addArmchair } from '../../construction/props/grandProps';
 import { addFloorLamp } from '../../construction/props/homeProps';
@@ -25,42 +24,21 @@ import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { benchBeforeWall, lightFromNowhere, longestWall, undisturbed, wallPieces } from './galleryKit';
+import {
+    benchBeforeWall,
+    blackOut,
+    lightFromNowhere,
+    longestWall,
+    paperWalls,
+    undisturbed,
+    wallPieces,
+} from './galleryKit';
 import { axisFrame, axisFrameTowards, claimFreeSpot, preferredAxis, turnsToward } from './recipes';
 
 /**
  * The gallery's rooms of one thing repeated until it is a place: a pattern thrown over everything, spots, ribs, lanterns, a
  * line. Whoever made each of them began in a corner and saw no reason to leave off.
  */
-
-/** Black all round, on a floor of black glass, for a room that brings its own light. */
-const blackOut = (context: ChunkContext): void =>
-    context.finishIn({
-        floor: 'galleryBlackGlass',
-        wallLower: 'galleryBlack',
-        wallUpper: 'galleryBlack',
-        ceiling: 'galleryBlack',
-    });
-
-/** Covers the bare walls of the room in `material`, a hair off them, up to `top`, its picture coming round every 5 m. */
-const paperWalls = (context: ChunkContext, material: MaterialKey, top: number): void => {
-    const repeat = 5;
-    for (const side of sides)
-        for (const { span, heights } of wallPieces(context, side, top)) {
-            const at = (along: number, height: number) => wallFacePoint(side, along, height, 0.004);
-            context.mesh.quad(
-                material,
-                [at(span[0], heights[0]), at(span[1], heights[0]), at(span[1], heights[1]), at(span[0], heights[1])],
-                wallFaceNormal(side),
-                [
-                    [span[0] / repeat, heights[0] / repeat],
-                    [span[1] / repeat, heights[0] / repeat],
-                    [span[1] / repeat, heights[1] / repeat],
-                    [span[0] / repeat, heights[1] / repeat],
-                ],
-            );
-        }
-};
 
 const slides = ['thrownSpotsBlue', 'thrownSpotsPink', 'thrownBandsBlack', 'thrownBandsFire', 'thrownNet'] as const;
 
@@ -107,15 +85,10 @@ const flatFromHere: Archetype = {
                 context.addBoxCollider(rectAround([0, 0], 0.36));
                 if (thing === 'plinth') mesh.sphere('galleryWhite', [0, top + 0.3, 0], 0.3, 24);
                 else
-                    addFigure(
-                        context,
-                        { position: [0, 0], turns: 0, elevation: top, decay: 'whole' },
-                        {
-                            pose: random.pick(['armsOpen', 'dancingUp', 'reaching'] as const),
-                            material: 'galleryWhite',
-                            build: 'average',
-                            outfit: {},
-                        },
+                    mesh.withFrame(
+                        { position: [0, 0], turns: 0 },
+                        () => mesh.scan('galleryWhite', 'mercury', true),
+                        top,
                     );
             }
         };

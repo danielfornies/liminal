@@ -155,6 +155,8 @@ export const quarterConfig = {
                 'endlessLine',
                 'colony',
             ],
+            // The wing of tunnels, and of what the light runs over in them.
+            ['chimeraHall', 'mirrorThroat', 'lightWhirl', 'tunnelCrossing', 'otherShadows', 'lightGullet'],
         ],
         school: [
             ['lockerCorridor', 'scienceLab', 'infantsClassroom', 'artRoom'],

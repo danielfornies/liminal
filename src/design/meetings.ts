@@ -197,6 +197,10 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     restlessEye: ['fair', 'arcade'],
     piercedLantern: ['palace', 'cathedral', 'fair'],
     endlessLine: ['arcade', 'club', 'mainframe'],
+    mirrorThroat: ['club', 'arcade', 'fair'],
+    lightWhirl: ['club', 'arcade'],
+    tunnelCrossing: ['club', 'metro'],
+    chimeraHall: ['palace', 'cathedral', 'catacombs'],
     exhibitRoom: ['palace', 'amberHalls', 'brutalist', 'school', 'hotel', 'office', 'service', 'poolrooms'],
     // Concrete and what outgrew it
     exhibitionHall: ['gallery', 'office'],

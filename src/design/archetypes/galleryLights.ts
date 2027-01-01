@@ -3,7 +3,7 @@ import { addGlow } from '../../construction/elements/lighting';
 import { drawConeSide } from '../../construction/elements/lightVolumes';
 import { drawShadowOf } from '../../construction/elements/mirrorImages';
 import { addPlainChair, drawPlainChair } from '../../construction/elements/surreal';
-import { drawFigure, type FigurePose } from '../../construction/props/figures';
+import { drawFigure } from '../../construction/props/figures';
 import {
     addConeLamp,
     addDarkLamp,
@@ -19,6 +19,7 @@ import { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { flickeringLight, type LightBehavior, steadyLight } from '../../types/lights';
+import type { ScanId } from '../scans';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { lightFromNowhere, undisturbed } from './galleryKit';
@@ -267,6 +268,15 @@ const lampThatShinesDark: Archetype = {
     }),
 };
 
+const scaled = ({ mesh }: ChunkContext, scale: number, draw: () => void): void =>
+    mesh.withFrame({ position: [0, 0], turns: 0, pose: { scale } }, draw);
+
+/** A museum's sculpture made small enough for a plinth, by its coarse surface, which its shadow is thrown from too. */
+const scanned =
+    (id: ScanId, scale: number) =>
+    (context: ChunkContext): void =>
+        scaled(context, scale, () => context.mesh.scan('bronze', id, true));
+
 /** What stands on a plinth, and what its shadow is of. */
 type Shadowed = { thing: ThingName; shadow: ThingName };
 
@@ -278,33 +288,26 @@ const things = {
     chair: (context: ChunkContext) => scaled(context, 0.8, () => drawPlainChair(context, 'teak')),
     sitter: (context: ChunkContext) => {
         scaled(context, 0.8, () => drawPlainChair(context, 'teak'));
-        figure('seated', 0.8)(context);
+        scaled(context, 0.8, () => drawFigure(context.mesh, 'seated', 'bronze'));
     },
-    standing: (context: ChunkContext) => figure('standing', 0.62)(context),
-    reaching: (context: ChunkContext) => figure('reaching', 0.62)(context),
-    dancing: (context: ChunkContext) => figure('dancingUp', 0.62)(context),
-    mourning: (context: ChunkContext) => figure('mourning', 0.62)(context),
+    /** A youth with his hand up, and a skeleton with its own. */
+    youth: scanned('youth', 0.6),
+    skeleton: scanned('transi', 0.66),
+    /** A god about to throw, a goddess with nothing to do it with, and a boy at marbles. */
+    god: scanned('artemisionBronze', 0.55),
+    goddess: scanned('minerva', 0.66),
+    player: scanned('marblePlayer', 0.95),
 } as const satisfies Record<string, (context: ChunkContext) => void>;
-type ThingName = 'nothing' | 'ball' | 'block' | 'chair' | 'sitter' | 'standing' | 'reaching' | 'dancing' | 'mourning';
-
-const scaled = ({ mesh }: ChunkContext, scale: number, draw: () => void): void =>
-    mesh.withFrame({ position: [0, 0], turns: 0, pose: { scale } }, draw);
-
-const figure =
-    (pose: FigurePose, scale: number) =>
-    (context: ChunkContext): void =>
-        scaled(context, scale, () =>
-            drawFigure(context.mesh, pose, 'bronze', 'classical', undefined, 'average', 'packed'),
-        );
+type ThingName = keyof typeof things;
 
 const mismatches: readonly Shadowed[] = [
     { thing: 'chair', shadow: 'sitter' },
     { thing: 'ball', shadow: 'block' },
-    { thing: 'standing', shadow: 'reaching' },
-    { thing: 'nothing', shadow: 'mourning' },
-    { thing: 'block', shadow: 'ball' },
-    { thing: 'mourning', shadow: 'dancing' },
-    { thing: 'dancing', shadow: 'chair' },
+    { thing: 'youth', shadow: 'skeleton' },
+    { thing: 'nothing', shadow: 'player' },
+    { thing: 'goddess', shadow: 'god' },
+    { thing: 'player', shadow: 'chair' },
+    { thing: 'god', shadow: 'ball' },
 ];
 
 /** The screen the shadows fall on, and how far before it the plinths stand and the lamps beyond them. */
@@ -380,10 +383,10 @@ const otherShadows: Archetype = {
                 const x = (index - (shown.length - 1) / 2) * pitch;
                 context.withFrame({ position: [x, 0], turns: 0 }, () => drawShadowPlay(context, play, seed + index));
             });
-            // Round the back, the shadow of whoever has just come round.
+            // Round the back, the shadow of whoever has just come round. It has the head of a jackal.
             context.withFrame({ position: [random.range(-2, 2), -thick], turns: 2 }, () => {
                 drawShadowOf(mesh, 'paintedShadow', [-1.2, 0.5, 6], () =>
-                    mesh.withFrame({ position: [0, 1.4], turns: 0 }, () => figure('standing', 1)(context)),
+                    mesh.withFrame({ position: [0, 1.4], turns: 0 }, () => scanned('hermanubis', 0.95)(context)),
                 );
                 context.addLight([-1.2, 1.5, 2.2], { color: 0xfff2dc, candela: 14, behavior: steadyLight });
             });

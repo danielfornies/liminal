@@ -93,7 +93,7 @@ export const addSpottedSwelling = (
 };
 
 /** The ring of a gullet `share` of the way along it, as `[across, up]` points: never round, and never the same twice. */
-const ribAt = (share: number, points: number): Vec2[] => {
+export const ribAt = (share: number, points: number): Vec2[] => {
     const sway = Math.sin(share * 7.2) * 0.5;
     const swell = 1 + 0.16 * Math.sin(share * 11.5 + 1);
     return Array.from({ length: points }, (_, point): Vec2 => {
