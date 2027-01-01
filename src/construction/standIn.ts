@@ -1,4 +1,4 @@
-import { frontOn } from '../design/fronts';
+import { frontOf } from '../design/fronts';
 import { heightFromAfar } from '../design/standingHeights';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
@@ -143,7 +143,7 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
     const height = edgeWallHeight(owner, side);
     const depth = -standInConfig.wallInset;
     const normal = wallFaceNormal(side);
-    const facing = ownStoneOn(owner, side) ?? frontOn(owner.info.record.zone, edges[side].neighbor)?.facing;
+    const facing = ownStoneOn(owner, side) ?? frontOf(owner.info, side)?.facing;
     const { wallLower, wallUpper } = facing ? { wallLower: facing, wallUpper: facing } : zone.materials;
     for (const segment of wallSegments([0, owner.size], openings, height, edgeWallBottom(owner, side))) {
         const top = segment.top ?? height;
@@ -181,9 +181,9 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
 
 /** Whether `side` is faced with plant: a closed side of a yard, or of the works seen from the beach. */
 const showsPlant = (owner: EdgeOwner, side: Side): boolean => {
-    const { record, edges, zone } = owner.info;
-    const { shape, neighbor } = edges[side];
-    const style = frontOn(record.zone, neighbor)?.style ?? zone.form?.facade;
+    const { edges, zone } = owner.info;
+    const { shape } = edges[side];
+    const style = frontOf(owner.info, side)?.style ?? zone.form?.facade;
     return style === 'plant' && shape.kind !== 'open' && !borderOf(owner, side);
 };
 
@@ -373,7 +373,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
             if (standsInCrags(info.record) && landWallOn(owner, side)) drawRidge(owner, mesh, side);
         }
         if (showsPlant(owner, side)) drawPlantOutline(owner, mesh, side);
-        if (frontOn(info.record.zone, neighbor)) continue;
+        if (frontOf(info, side)) continue;
 
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
             drawFarmOutline(owner, mesh, side);

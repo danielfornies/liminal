@@ -146,6 +146,8 @@ export type ChunkInfo = {
     streetArms?: readonly Side[];
     /** Whether nobody is let into the gardens of the estate on the hill, in the worlds that shut them (`design/hillEstate.ts`). */
     shutsGardens?: true;
+    /** Whether the streets of its world's estates all join up, and lead on into whatever lies past them (`design/streetNetwork.ts`). */
+    joinsStreets?: true;
     /** World height of the chunk's floor plane: everything it builds stands this far up. */
     elevation: number;
     /** Open ground, for zones whose floor is the land itself; built floors have none. */

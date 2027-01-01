@@ -1,7 +1,7 @@
 import { isDarkHall } from '../design/darkHalls';
 import { isLand } from '../design/elevation';
 import { finishedZone } from '../design/finishes';
-import { frontOn } from '../design/fronts';
+import { frontOf } from '../design/fronts';
 import { windowsThrough } from '../design/homeWindows';
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
@@ -460,7 +460,7 @@ const zoneFinish = (context: ChunkContext): WallFinish => ({
 /** What the building past `side` raises its own wall of there; undefined where the wall is the place's (`Front.wall`). */
 export const ownStoneOn = ({ info }: Pick<EdgeOwner, 'info'>, side: Side): MaterialKey | undefined => {
     const { zone, finish } = info.edges[side].neighbor;
-    const { wall, facing } = frontOn(info.record.zone, info.edges[side].neighbor) ?? {};
+    const { wall, facing } = frontOf(info, side) ?? {};
     return wall === 'ownStone' ? finishedZone(zones[zone], finish).materials.wallUpper : wall && facing;
 };
 
@@ -589,7 +589,7 @@ const leastWallHeight = (context: EdgeOwner, side: Side): number => {
     if (!context.isOutdoor) return Math.max(context.ceilingHeight, openingTop);
 
     const beyond = zones[neighbor.zone];
-    const standing = frontOn(context.info.record.zone, neighbor)?.height;
+    const standing = frontOf(context.info, side)?.height;
     if (standing) return Math.max(rise + standing, openingTop + 0.6);
 
     // Between two gardens the wall is a garden wall, with the trees of the next one standing over it.

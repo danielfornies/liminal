@@ -25,10 +25,10 @@ const askedRound = (layout: WorldLayout) => {
 };
 
 describe('the chunks loading waits for', () => {
-    test('leave out, behind the walls of the bedroom, those further off', () => {
+    test('leave out, behind the walls of the bedroom, those further off than its window shows', () => {
         const { atOnce, later, pending } = askedRound(new WorldLayout(7, emptySave()));
         expect(later).toBeGreaterThan(15);
-        expect(atOnce).toBeLessThanOrEqual(12);
+        expect(atOnce).toBeLessThanOrEqual(14);
         expect(pending).toBeGreaterThanOrEqual(later);
     });
 

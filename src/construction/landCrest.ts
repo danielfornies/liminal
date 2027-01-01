@@ -1,5 +1,5 @@
 import { finishedZone } from '../design/finishes';
-import { frontOn } from '../design/fronts';
+import { frontOf } from '../design/fronts';
 import { worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { clamp, lerp, smoothstep } from '../shared/math';
@@ -40,10 +40,10 @@ const landOf = ({ zone, finish }: ChunkRecord): LandWall | undefined => {
 
 /** What the wall on `side` is of, where it is the land's own, or an outcrop of it, and no building shows a front there. */
 export const landWallOn = ({ info, isOutdoor }: EdgeOwner, side: Side): LandWall | undefined => {
-    const { shape, neighbor } = info.edges[side];
+    const { shape } = info.edges[side];
     if (!isOutdoor || shape.kind === 'open') return undefined;
 
-    const front = frontOn(info.record.zone, neighbor);
+    const front = frontOf(info, side);
     return front ? front.land : landOf(info.record);
 };
 

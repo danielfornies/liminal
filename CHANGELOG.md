@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, out of the front door
+
+This applies to dreams of the Drift begun from now on. Older ones keep the door they left by.
+
+- You wake in the daytime. Somebody has drawn your curtains. They have not drawn them all the way.
+- There are windows in your house now, and there is a street in them. It was there before. There was a wall in front of it.
+- The long hallway outside your front door has been taken away. It was not needed yet. You will find it where you need it.
+- Instead there is a patio, and a bench, and a gate. The gate is open.
+- No street ends at a house any more. Each one goes round a corner and turns into another. You may walk for as long as you like.
+- Some of them do go somewhere. It is not the same place at the end of each. We would not say that it does not matter.
+- There are more parks. Nobody is in them.
+- Your front door will be on one of these streets when you come back. It has its own gate. You will know it.
+
 ## 1 January 2027, a lighter load
 
 This applies to every dream, including the one you are in. It is for phones, mostly.

@@ -1,7 +1,9 @@
 import type { MaterialKey } from '../materials/materialCatalog';
-import type { ChunkRecord, ZoneId } from '../types/world';
+import type { ChunkInfo } from '../types/chunk';
+import type { ChunkRecord, Side, ZoneId } from '../types/world';
 import type { FacadeStyle, LandWall } from '../types/zones';
 import { isStreetHome } from './homeWindows';
+import { zones } from './zones';
 
 /** The front a building shows to the open place it stands in. */
 export type Front = {
@@ -119,6 +121,27 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     },
 };
 
+/** The outdoor places that are built up all round, whose houses may well back onto a garden. */
+const builtUp: ReadonlySet<ZoneId> = new Set([
+    'street',
+    'alley',
+    'megablock',
+    'oldTown',
+    'courtyard',
+    'gasworks',
+    'sea',
+]);
+
+/** Whether a place is open country or a garden, which a street may run out into with nothing across its end. */
+export const isOpenCountry = (zone: ZoneId): boolean =>
+    zones[zone].enclosure === 'outdoor' && !zones[zone].aloft && !builtUp.has(zone);
+
+/** What is seen over the edge of an estate whose streets all join up: a garden wall with the country over it, or that very building. */
+const fromTheStreets = (building: ZoneId): Front | undefined =>
+    isOpenCountry(building) && building !== 'backyards'
+        ? { style: 'garden', height: 2.5 }
+        : (inTheWild[building] ?? outcrops[building] ?? fronts.backyards?.[building]);
+
 /** The player's own home on a street (`homeWindows.ts`): two floors under tiles, the one over theirs with its blinds down. */
 const ownHome: Front = { style: 'home', height: 5.5, facing: 'estateCream', wall: 'facing' };
 
@@ -127,3 +150,13 @@ export const frontOn = (
     ground: ZoneId,
     building: Pick<ChunkRecord, 'zone'> & Partial<Pick<ChunkRecord, 'variant'>>,
 ): Front | undefined => (isStreetHome({ variant: 0, ...building }) ? ownHome : fronts[ground]?.[building.zone]);
+
+/** The front on `side` of a chunk, as {@link frontOn} says, or as the place past it looks from an estate whose streets all join up. */
+export const frontOf = (
+    { record, edges, joinsStreets }: Pick<ChunkInfo, 'record' | 'edges' | 'joinsStreets'>,
+    side: Side,
+): Front | undefined => {
+    const { neighbor } = edges[side];
+    const isFromStreets = joinsStreets && record.zone === 'backyards' && !isStreetHome(neighbor);
+    return isFromStreets ? fromTheStreets(neighbor.zone) : frontOn(record.zone, neighbor);
+};

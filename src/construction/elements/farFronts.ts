@@ -1,4 +1,4 @@
-import { frontOn } from '../../design/fronts';
+import { frontOf } from '../../design/fronts';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
@@ -134,7 +134,7 @@ const proud = { house: 0.05, window: 0.15 } as const;
 
 /** The style of the fronts on `side` of a far chunk, if it has any drawn house by house. */
 const styleOn = ({ info }: EdgeOwner, side: Side): FacadeStyle | undefined => {
-    const front = frontOn(info.record.zone, info.edges[side].neighbor);
+    const front = frontOf(info, side);
     return front ? front.style : info.zone.form?.facade;
 };
 

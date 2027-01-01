@@ -1,4 +1,4 @@
-import { frontOn } from '../../design/fronts';
+import { frontOf } from '../../design/fronts';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
@@ -141,7 +141,7 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         addGlasshouseFront(context, side, edgeWallHeight(context, side));
         return;
     }
-    const front = frontOn(context.info.record.zone, context.info.edges[side].neighbor);
+    const front = frontOf(context.info, side);
     if (front?.land) return;
 
     const style = front?.style ?? context.frontStyle ?? context.info.zone.form?.facade;

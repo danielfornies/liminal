@@ -62,7 +62,7 @@ import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
 import { floodAt } from '../design/floods';
-import { isOutcrop } from '../design/fronts';
+import { isOpenCountry, isOutcrop } from '../design/fronts';
 import { greatHallRooms, hallVariantOf } from '../design/greatHall';
 import { type WaveAshore, waveMannerOf, waveSpan, waveWonder } from '../design/greatWave';
 import { bankBetween, bankCrests } from '../design/groundBanks';
@@ -1780,8 +1780,14 @@ export class WorldLayout {
         return joinsStreets(this.journeyEdition) && this.mayOpen(a, b);
     }
 
-    /** The way out of the estate at the end of one of its streets: as wide as the road, and in line with it. */
-    private roadOut(random: SeededRandom): EdgeShape {
+    /**
+     * The way out of the estate at the end of one of its streets: as wide as the road, and in line with it, or nothing at all across
+     * it where a street that never just ends comes out into the country.
+     */
+    private roadOut(key: string, random: SeededRandom): EdgeShape {
+        const isOpen =
+            joinsStreets(this.journeyEdition) && chunksOfEdge(key).every((chunk) => isOpenCountry(this.zoneOf(chunk)));
+        if (isOpen) return { kind: 'open' };
         return this.shapeEdge('wide', random, hillEstateConfig.roadWidth, worldConfig.chunkSize / 2);
     }
 
@@ -2272,6 +2278,9 @@ export class WorldLayout {
                 : {}),
             ...(shutsGardens(this.journeyEdition) && !this.plan && !this.overrides.archetype
                 ? { shutsGardens: true as const }
+                : {}),
+            ...(joinsStreets(this.journeyEdition) && !this.plan && !this.overrides.archetype
+                ? { joinsStreets: true as const }
                 : {}),
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
@@ -4213,7 +4222,7 @@ export class WorldLayout {
         const [a, b] = chunksOfEdge(key);
         const odds: EdgeOdds = { ...this.edgeOdds(this.zoneOf(a), this.zoneOf(b), [a, b]), wall: 0 };
         const random = new SeededRandom(hash(this.seed, key, 'opened'));
-        if (this.estateEdge(key) === 'road') return this.roadOut(random);
+        if (this.estateEdge(key) === 'road') return this.roadOut(key, random);
         const opens = typedEntries(odds).some(([, weight]) => (weight ?? 0) > 0);
         return this.shapeEdge(opens ? random.weighted(odds) : 'door', random);
     }
@@ -5747,7 +5756,7 @@ export class WorldLayout {
         if (estate === 'shut') return { kind: 'wall' };
         const shore = this.shoreEdge(key);
         if (shore)
-            return estate && shore.kind !== 'wall' ? this.roadOut(new SeededRandom(hash(this.seed, key))) : shore;
+            return estate && shore.kind !== 'wall' ? this.roadOut(key, new SeededRandom(hash(this.seed, key))) : shore;
         if (this.sealed(key)) return { kind: 'wall' };
         const [a, b] = chunksOfEdge(key);
         const crossing = this.crossing(a, b);
@@ -5797,7 +5806,7 @@ export class WorldLayout {
         const kind = isKeptDark && drawn !== 'wall' ? 'door' : drawn;
         if (estate === 'door') return this.shapeEdge('door', random);
         // A street that joins up with the others leads on wherever the walk may.
-        if (estate && (kind !== 'wall' || this.streetLeadsOn(a, b))) return this.roadOut(random);
+        if (estate && (kind !== 'wall' || this.streetLeadsOn(a, b))) return this.roadOut(key, random);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
         const centred = zoneA === zoneB ? zones[zoneA].centredDoorWidth : undefined;
         if (kind === 'door' && centred !== undefined)

@@ -1536,7 +1536,8 @@ side by side belongs together, and another part of the place begins round a corn
     joined up there: wherever the land runs out under one, it turns along the edge into the next street, or stops at the corner
     before. `streetArmsAt` says which sides a street goes on by, and the builders read it as `ChunkInfo.streetArms`: a crossing
     may be a corner or a T, with a garden wall along each side no street leaves by.
-    - Where one runs on into another place it always leads there. A garden wall shared with a building has a door in it now and
+    - Where one runs on into another place it always leads there. Nothing at all stands across the end of it towards open country,
+      and a building there shows its own front (`frontOf` in `fronts.ts`), never the backs of a row of houses. A garden wall shared with a building has a door in it now and
       then (`doors`), and a gate in line with that.
     - Whole blocks are parks (`parks`), and the grid is shifted (`shift`) so that the home stands on a plot between two streets.
   - **It has a summer of its own** (`inSummer`), mostly blue, that keeps the hours and turns sooner than elsewhere, often to a
