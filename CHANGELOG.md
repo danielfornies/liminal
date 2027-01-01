@@ -22,6 +22,14 @@ This applies to dreams of the Drift begun from now on. In older ones there are o
 - There are some doors with a little stair drawn over them, in light. It is an accurate drawing.
 - Each of them has another door at the back, onto a different street. We would not want you to think you had been anywhere.
 
+## 1 January 2027, folded
+
+This applies to every dream, including the one you are in.
+
+- The walls and the floors take up a third of the room they used to. They have been folded. You will not find the creases.
+- On an iPhone, drawn lightly, they are also twice as sharp. They had been kept small so that they would fit.
+- The first time you come to a place, it may take a moment longer to unfold. After that it remembers.
+
 ## 1 January 2027, the painters go home
 
 This applies to every dream, including the one you are in. It is for phones, mostly.
