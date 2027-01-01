@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, one drone fewer
+
+This applies to every dream, including the one you are in.
+
+- One of the pieces of music has stopped, a long low drone. It used to come to the caves, the tunnels and the darker halls. Other pieces play there now.
+
 ## 1 January 2027, the hill
 
 The hill is for dreams of the Drift begun from now on. The light and the trees are for every dream, including the one you are in.
