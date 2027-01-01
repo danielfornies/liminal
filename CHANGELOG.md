@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, put together
+
+This applies to every dream, including the one you are in.
+
+- In the gallery there is a hall of sculptures made out of other sculptures. It is ready in less than half the time. The god with ten arms had been sent for once for every arm.
+- Every one of them is exactly as it was, which is to say, not as it was.
+
 ## 1 January 2027, the way back up
 
 This is for dreams of the Drift begun from now on. The front of your house is for every dream.
