@@ -305,6 +305,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     (`wallShutSide`).
   - Before the **front door of the player's home** on a street lies its patio (`homePatio.ts`): clay tiles, a bench, an olive in
     a pot, and a gate in line with the door. Before a door of any other building it is a path of slabs.
+  - Before a **building among the villas** there is no garden wall (`openOntoBuilding`): a forecourt is paved up to its door
+    (`forecourt.ts`), with the tables of a bar, a chair out of a shop, or two pots and a bicycle at the head of a stair.
   - Between the streets stand **villas** (`villaPlot`, `elements/villas.ts`), the **ochre house** that was there first
     (`ochreVilla`), the **white wall** with planes cut to their knuckles (`whiteWallGarden`), and a **lot of umbrella pines**
     nobody built on (`pineLot`).

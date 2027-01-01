@@ -27,7 +27,7 @@ export const villaBuildingConfig = {
      * rooms that always would.
      */
     roof: 5.2,
-    tooTall: ['grandFlight'],
+    tooTall: ['grandFlight', 'stairHall', 'spiralHall'],
     /** The odds of a door more, in each of its plots that has none yet. */
     moreDoors: 0.25,
     kinds: {

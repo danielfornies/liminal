@@ -58,6 +58,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
 | `streetNetwork.ts` | How the streets of an estate join up, so that none of them just ends |
+| `villaBuildings.ts` | The buildings among the villas of an estate: a garage, a bar, a shop, or something down a stair |
 | `homeWindows.ts` | The windows of the player's home where it stands on a street: where they are, and when they are real |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
@@ -1540,6 +1541,15 @@ side by side belongs together, and another part of the place begins round a corn
       and a building there shows its own front (`frontOf` in `fronts.ts`), never the backs of a row of houses. A garden wall shared with a building has a door in it now and
       then (`doors`), and a gate in line with that.
     - Whole blocks are parks (`parks`), and the grid is shifted (`shift`) so that the home stands on a plot between two streets.
+  - **From edition 50 on some of its plots are buildings anyone may walk into** (`villaBuildings.ts`). Half of the blocks between two
+    side streets hold one, a plot to three long: a garage, a bar or a furniture shop on the street, or a club, service corridors or
+    pools a storey under it, down a stair.
+    - Each is a room or a few of another zone, laid over the plan last of all (`proceduralZone`). Everything else still takes the plot for a
+      plot, so its neighbours' gardens stay shut.
+    - **It is a way on, never a dead end**: in off one street at one end, and out at the other end onto the next street, or into
+      whatever lies past the estate. `villaDoorOn` says which edges have its doors.
+    - No room of one stands out over its roof (`underVillaRoof`). A room that raises its ceiling needs its height in `standingHeights.ts`.
+    - None stands within three chunks of the front door of home, and the ones on the way out come again on the way back.
   - **It has a summer of its own** (`inSummer`), mostly blue, that keeps the hours and turns sooner than elsewhere, often to a
     storm seen from far off (`weather`).
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own

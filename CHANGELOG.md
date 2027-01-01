@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, open to the public
+
+This applies to dreams of the Drift begun from now on. In older ones there are only houses there.
+
+- Not everything on your streets is a house. A few of the doors are open, and you are welcome to go in.
+- There is a garage. You will have noticed there are no cars.
+- There is a bar. The tables are out. It has more machines in it than it had from the street.
+- There is a shop that sells furniture. It has put a chair out for you.
+- There are some doors with a little stair drawn over them, in light. It is an accurate drawing.
+- Each of them has another door at the back, onto a different street. We would not want you to think you had been anywhere.
+
 ## 1 January 2027, out of the front door
 
 This applies to dreams of the Drift begun from now on. Older ones keep the door they left by.

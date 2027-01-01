@@ -11,6 +11,7 @@ import { waysBetween } from '../../design/precincts';
 import { defaultDream, presetDream, presetIds, useDream, worldPreset } from '../../design/presets';
 import { chunkStrangeness } from '../../design/strangeness';
 import { transitionConfig } from '../../design/transitions';
+import { villaBuildingAt } from '../../design/villaBuildings';
 import { regionConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
 import { type ZoneId, zoneIds } from '../../types/world';
@@ -134,6 +135,9 @@ describe('theme areas', () => {
             const zone = (x: number, z: number) => proceduralZone(seed, { x, z });
             for (let x = -30; x < 30; x++) {
                 for (let z = -30; z < 30; z++) {
+                    // A building among the villas stands by itself on purpose.
+                    if (villaBuildingAt(seed, { x, z })) continue;
+
                     const around = [zone(x + 1, z), zone(x - 1, z), zone(x, z + 1), zone(x, z - 1)];
                     if (!around.some((other) => belongs(zone(x, z), other))) lonely++;
                 }

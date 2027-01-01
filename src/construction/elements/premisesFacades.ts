@@ -5,15 +5,20 @@ import type { ZoneId } from '../../types/world';
 import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
 
 /**
- * The buildings among the villas (`design/villaBuildings.ts`) from their streets: one rendered floor under a flat roof, as low
- * as the houses either side. A garage has a row of shutters, a bar its awning, a shop its windows, and whatever lies down a stair
- * only a strip of glass bricks to let some light fall on it.
+ * The buildings among the villas (`design/villaBuildings.ts`) from their streets: rendered, under a flat roof, as low as the
+ * houses either side, some with a floor over them whose blinds are down. A garage has a row of shutters, a bar its awning, a
+ * shop its windows, and whatever lies down a stair only a strip of glass bricks to let some light fall on it.
  */
 
 /** What is let into a stretch of wall either side of the door: how wide each is, how far apart, and how one is drawn. */
 type Bays = { wide: number; every: number; draw: (site: FacadeSite, span: Vec2, street: number) => void };
 
-type Premises = { plinth: MaterialKey; coping: MaterialKey; bays: Bays; over?: (site: FacadeSite, span: Vec2) => void };
+type Premises = {
+    plinth: MaterialKey;
+    coping: MaterialKey;
+    bays: Bays;
+    over?: (site: FacadeSite, span: Vec2, street: number) => void;
+};
 
 /** A frame standing out round a hole `span` wide and `heights` high. */
 const frameRound = (
@@ -61,8 +66,8 @@ const drawGlazing = (
 };
 
 /** The awning of a bar, in broad stripes, wound out over the tables all along its front. */
-const windOutAwning = ({ mesh, top }: FacadeSite, [x0, x1]: Vec2): void => {
-    const [high, low, out] = [top - 0.55, top - 1.02, 1.5];
+const windOutAwning = ({ mesh }: FacadeSite, [x0, x1]: Vec2, street: number): void => {
+    const [high, low, out] = [street + 4.2, street + 3.72, 1.5];
     const count = Math.max(2, Math.round((x1 - x0) / 0.45));
     const steep = Math.hypot(out, high - low);
     for (let stripe = 0; stripe < count; stripe++) {
@@ -87,6 +92,25 @@ const windOutAwning = ({ mesh, top }: FacadeSite, [x0, x1]: Vec2): void => {
     mesh.tube('metalPaint', [x0, high, 0.06], [x1, high, 0.06], 0.045, 6);
     for (const x of [x0 + 0.1, x1 - 0.1])
         mesh.tube('metalPaint', [x, high - 0.5, 0.02], [x, low, out - 0.03], 0.018, 4);
+};
+
+/** The floor over the tall ones, which nobody has been seen at either: its windows over the street, in metres. */
+const upstairs = { band: 4.15, sill: 4.62, high: 1, wide: 1.1, every: 3.9 } as const;
+
+/** The windows of the floor above, every blind let down, over a band along the whole front. */
+const drawUpstairs = (site: FacadeSite, [x0, x1]: Vec2, street: number): void => {
+    const { mesh } = site;
+    const { band, sill, high, wide, every } = upstairs;
+    mesh.box('concrete', [x0, street + band, 0], [x1, street + band + 0.14, 0.06], ['n']);
+    const count = Math.round((x1 - x0) / every);
+    const heights: Vec2 = [street + sill, street + sill + high];
+    for (let index = 0; index < count; index++) {
+        const middle = x0 + ((x1 - x0) * (index + 0.5)) / count;
+        const span: Vec2 = [middle - wide / 2, middle + wide / 2];
+        frameRound(site, 'plasticWhite', span, heights, 0.06);
+        mesh.box('estateBlind', [span[0], heights[0], 0], [span[1], heights[1], 0.03], ['n']);
+        mesh.box('concrete', [span[0] - 0.1, heights[0] - 0.07, 0], [span[1] + 0.1, heights[0], 0.12], ['n']);
+    }
 };
 
 const cellar: Premises = {
@@ -150,6 +174,7 @@ const drawPremises = (site: FacadeSite, { span, base, street, passage }: Bay): n
     const { plinth, coping, bays, over } = premises[neighbor.zone] ?? cellar;
     site.slab(plinth, { span, heights: [base - 0.3, street + 0.4] }, [0, 0.04]);
     mesh.box(coping, [span[0], top - 0.16, 0], [span[1], top + 0.05, 0.1], ['n']);
+    if (top > street + upstairs.sill + upstairs.high) drawUpstairs(site, span, street);
     // It keeps its back and its sides to the gardens of its neighbours.
     if (!context.info.streetAxis) return 0.1;
 
@@ -168,7 +193,7 @@ const drawPremises = (site: FacadeSite, { span, base, street, passage }: Bay): n
             bays.draw(site, [middle - bays.wide / 2, middle + bays.wide / 2], street);
         }
     }
-    over?.(site, [span[0] + 0.4, span[1] - 0.4]);
+    over?.(site, [span[0] + 0.4, span[1] - 0.4], street);
     return 0.1;
 };
 
