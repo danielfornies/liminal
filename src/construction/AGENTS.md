@@ -127,6 +127,9 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   after, even in a room already visited. With `fine`, the smallest are drawn only where
   `mesh.showsFineParts` (from `geometryDetail` 1 up), so the low preset skips them. Inside, call
   `context.random`, never a `random` taken from the context before.
+- **Build a crowd out of solids, not out of fields.** `smoothUnion`, `subtract`, `intersect`, `placed` and `displace` know which
+  of their parts can be met near a point (`Focus` in `sculpt/sdf.ts`), and the mesher narrows them to those, a block of its grid
+  at a time. Bodies run together take half the time for it. A solid with a `field` of its own is asked whole at every point.
 - **Build no arrays in what runs for every triangle or every sample of a field.** A room has a hundred thousand of the one
   and asks a field millions of times, and throwing the arrays away took a sixth of its building. Name each number
   instead, as `splitAt` in `elements/crags.ts` does. Where that changes the order of a sum, rooms come out different in the
