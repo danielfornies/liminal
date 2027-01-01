@@ -180,9 +180,40 @@ type WolfHead = { stones: Stone[]; teeth: Stone[]; jaw: ReadonlySet<Stone> };
 /** `vector` as it is on one `side` of the head or the other. */
 const scaled = ([x, y, z]: Vec3, side: -1 | 1): Vec3 => [x * side, y, z];
 
+/** Where a tooth stands on one `side`, in the frame of the jaw that holds it, and how long and wide it is. */
+type Tooth = [side: number, z: number, x: number, y: number, long: number, wide: number];
+
+const toothAt = (at: AtHead, ...[side, z, x, y, long, wide]: Tooth): Stone =>
+    stoneOf('head', [
+        at(side * (x - wide * 0.5), y, z - wide),
+        at(side * (x + wide * 0.4), y, z - wide),
+        at(side * x, y, z + wide),
+        at(side * (x + 0.002), y + long, z + wide * 0.4),
+    ]);
+
+/** The teeth of both jaws: those of the upper one in the frame `at`, and those of the lower as `inJaw` stands them. */
+const teethStones = (
+    { long, aside, front, lesser, widens }: WolfBuild['fangs'],
+    at: AtHead,
+    inJaw: (...tooth: Tooth) => Stone,
+): Stone[] =>
+    sides.flatMap((side) => [
+        toothAt(at, side, front, aside, -0.022, -long, 0.013),
+        inJaw(side, front - 0.032, aside - 0.003, -0.046, long * 0.8, 0.011),
+        ...Array.from({ length: lesser }, (_, index) => {
+            const z = front - 0.04 - index * (0.15 / lesser);
+            const out = aside + (index * widens) / lesser;
+            const short = (index % 2) * 0.008;
+            return [
+                toothAt(at, side, z, out + 0.006, -0.024, short - 0.034, 0.011),
+                inJaw(side, z - 0.016, out + 0.002, -0.044, 0.028 - short, 0.01),
+            ];
+        }).flat(),
+    ]);
+
 /** A wolf's head, the same on both sides: a long wedge under two brows that meet in a scowl, ears like blades, jaws of splinters. */
 export const wolfHead = (head: HeadTurn, gape: number, breed: WolfBreed): WolfHead => {
-    const { head: shape, headSize, fangs } = wolfBuilds[breed];
+    const { head: shape, headSize } = wolfBuilds[breed];
     const at = headOf(head, headSize);
     const [sine, cosine] = [Math.sin(gape), Math.cos(gape)];
     const [, hingeY, hingeZ] = jawHinge;
@@ -217,28 +248,9 @@ export const wolfHead = (head: HeadTurn, gape: number, breed: WolfBreed): WolfHe
             ];
         }),
     ];
-    const spike = (from: AtHead, side: number, z: number, x: number, y: number, long: number, wide: number): Stone =>
-        stoneOf('head', [
-            from(side * (x - wide * 0.5), y, z - wide),
-            from(side * (x + wide * 0.4), y, z - wide),
-            from(side * x, y, z + wide),
-            from(side * (x + 0.002), y + long, z + wide * 0.4),
-        ]);
-    const { long, aside, front, lesser, widens } = fangs;
-    const teethOn = (side: -1 | 1): Stone[] => [
-        spike(at, side, front, aside, -0.022, -long, 0.013),
-        ofJaw(spike(jaw, side, front - 0.032, aside - 0.003, -0.046, long * 0.8, 0.011)),
-        ...Array.from({ length: lesser }, (_, index) => {
-            const z = front - 0.04 - index * (0.15 / lesser);
-            const out = aside + (index * widens) / lesser;
-            const short = (index % 2) * 0.008;
-            return [
-                spike(at, side, z, out + 0.006, -0.024, short - 0.034, 0.011),
-                ofJaw(spike(jaw, side, z - 0.016, out + 0.002, -0.044, 0.028 - short, 0.01)),
-            ];
-        }).flat(),
-    ];
-    return { stones, teeth: gape < 0.05 ? [] : sides.flatMap(teethOn), jaw: inJaw };
+    const teeth =
+        gape < 0.05 ? [] : teethStones(wolfBuilds[breed].fangs, at, (...spike) => ofJaw(toothAt(jaw, ...spike)));
+    return { stones, teeth, jaw: inJaw };
 };
 
 /** Where both eyes of a wolf are once it is alive, in its `head`. */
