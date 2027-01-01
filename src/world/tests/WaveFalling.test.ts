@@ -20,7 +20,7 @@ const taken = () => {
     const seen: Pick<WaveFalling, 'closes' | 'light' | 'isQuiet' | 'underFor' | 'pours' | 'floods'>[] = [];
     const { grace, comes, breaks, under } = waveFallConfig;
     for (let t = 0; t < grace + comes + breaks + under + 1; t += step) {
-        wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true, inland: 0 });
+        wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true, inland: 0, isSeated: false });
         const { closes, light, isQuiet, underFor, pours, floods } = wave;
         seen.push({ closes, light, isQuiet, underFor, pours, floods });
     }
@@ -62,7 +62,7 @@ test('it remembers how whoever it takes met it: how much of its way in they watc
         for (let t = 0; t < grace + comes + breaks + under + 1; t += step) {
             if (wave.isComing && wave.underFor === undefined) inland += pace * step;
             const looks = wave.isComing ? isFaced : true;
-            wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: looks, inland });
+            wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: looks, inland, isSeated: false });
         }
         return takes;
     };
@@ -86,7 +86,14 @@ test('it comes in one run, never drawing back and never by jerks', () => {
     const off: number[] = [];
     const come = (seconds: number, note: () => void) => {
         for (let t = 0; t < seconds; t += step) {
-            wave.update({ deltaSeconds: step, isDue: true, isExposed: true, isFaced: true, inland: 0 });
+            wave.update({
+                deltaSeconds: step,
+                isDue: true,
+                isExposed: true,
+                isFaced: true,
+                inland: 0,
+                isSeated: false,
+            });
             note();
         }
     };
@@ -124,7 +131,7 @@ test('it comes down short of whoever gets away as it comes, and they see it to t
     const { grace, comes, passes, floods } = waveFallConfig;
     const stand = (seconds: number, isExposed: boolean, note: () => void = () => undefined) => {
         for (let t = 0; t < seconds; t += step) {
-            wave.update({ deltaSeconds: step, isDue: true, isExposed, isFaced: true, inland: 0 });
+            wave.update({ deltaSeconds: step, isDue: true, isExposed, isFaced: true, inland: 0, isSeated: false });
             note();
         }
     };

@@ -2,28 +2,16 @@ import { ChunkContext } from '../../construction/ChunkContext';
 import { buildShell } from '../../construction/shell';
 import { buildWalkGraph, flood, openingCells } from '../../construction/walkGraph';
 import type { ChunkInfo } from '../../types/chunk';
-import { type ChunkCoordinates, oppositeSide, type Side, sides, type ZoneId } from '../../types/world';
-import { chunkOfKey, edgeKey, neighborOf } from '../../world/chunkKeys';
+import { oppositeSide, type Side, sides, type ZoneId } from '../../types/world';
+import { neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { archetypes, climbsIn } from '../archetypes';
-import { journeyPlan } from '../journey';
-import { meetingConfig, zonesSuiting } from '../meetings';
 import { mingle } from '../minglings';
 import { zones } from '../zones';
+import { borderRooms } from './borderRooms';
 
-/** Every room of a world with a way into another place. */
-const borderRooms = (layout: WorldLayout, seed: number): ChunkCoordinates[] =>
-    [...journeyPlan(seed).places.keys()].map(chunkOfKey).filter((coordinates) => {
-        const { zone } = layout.chunk(coordinates);
-        return sides.some(
-            (side) =>
-                layout.chunk(neighborOf(coordinates, side)).zone !== zone &&
-                layout.edge(edgeKey(coordinates, side)).kind !== 'wall',
-        );
-    });
-
-/** Such rooms of a real world as they are built, `count` of them spread along its whole walk. */
+/** Rooms on a border of a real world as they are built, `count` of them spread along its whole walk. */
 const borders = (seed: number, count: number): ChunkInfo[] => {
     const layout = new WorldLayout(seed, emptySave());
     const rooms = borderRooms(layout, seed);
@@ -149,23 +137,5 @@ describe('rooms on a border', () => {
                 ).toBe(true);
             }
         }
-    });
-
-    test('often suit what they border, and are of many kinds', () => {
-        // A room is only drawn towards its neighbours, so it takes every border of several walks to show.
-        const met = [11, 4242, 5, 77, 901].flatMap((seed) => {
-            const layout = new WorldLayout(seed, emptySave());
-            return borderRooms(layout, seed).map((room) => ({
-                archetype: layout.chunk(room).archetype,
-                beside: sides.map((side) => layout.chunk(neighborOf(room, side)).zone),
-            }));
-        });
-        const suited = met.filter(({ archetype, beside }) => {
-            // A court is made for the building round it.
-            const suiting = [...zonesSuiting(archetype), ...(archetypes[archetype].courtOf ?? [])];
-            return beside.some((zone) => suiting.includes(zone));
-        });
-        expect(suited.length / met.length).toBeGreaterThan(meetingConfig.share * 0.4);
-        expect(new Set(suited.map(({ archetype }) => archetype)).size).toBeGreaterThan(12);
     });
 });

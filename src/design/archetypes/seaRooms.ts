@@ -444,7 +444,8 @@ const seaBedroom: Archetype = {
         const middle = levelMiddle(context, [2.6, 2.5]);
         // Whoever lies there looks up the slope, to the light.
         const turns = ((quarterDown(context) + 2) % 4) as QuarterTurns;
-        context.withFrame({ ...middle, turns }, () => {
+        // Nothing here has come apart, or there would be no bed to wake in.
+        context.withFrame({ ...middle, turns, decay: 'whole' }, () => {
             const { mesh } = context;
             const wall = { x0: -2.3, x1: 2.3, z: -1.5, thick: 0.12, height: 2.5 };
             const wainscot = 0.9;

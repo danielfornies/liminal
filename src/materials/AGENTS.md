@@ -120,6 +120,10 @@ shelves to a repeat, since hundreds of small lit things cost far more than a pic
 `stillBlackWater` is a plain, dark, glossy surface to lay level where water is only to be looked at: it mirrors the room
 and costs nothing, where a real pool costs every view of the neighbourhood over a millisecond.
 
+What is centuries old is in `catalog/agedMaterials.ts` (`textures/agedTextures.ts`): brick laid by hand and gone round, limewash and
+enamel flaking off older coats, river cobbles and rock hewn with a chisel. The old town and the back alleys are built of nothing newer. Their
+blots are the material's `patches`, never baked.
+
 Options on a standard material switch on parts of the surface shader. Switch on only what the surface
 needs, since each one costs on every pixel it covers:
 

@@ -187,6 +187,7 @@ import { seafrontArchetypes } from './seafrontRooms';
 import { seaLockArchetypes } from './seaLocks';
 import { seaRoomArchetypes } from './seaRooms';
 import { seaSpurArchetypes } from './seaSpur';
+import { seaStreetArchetypes } from './seaStreet';
 import { seaWindingArchetypes } from './seaWinding';
 import { serviceArchetypes } from './service';
 import { serviceStepArchetypes } from './serviceSteps';
@@ -457,6 +458,7 @@ export const archetypes = dressed({
     ...seaSpurArchetypes,
     ...seaDeepArchetypes,
     ...seaRoomArchetypes,
+    ...seaStreetArchetypes,
     ...seafrontArchetypes,
     ...seaLockArchetypes,
     // A new room of an old zone goes last, so that the rooms before it keep the stairs they have (`stairSeatOf`).

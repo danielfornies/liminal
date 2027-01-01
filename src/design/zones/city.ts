@@ -61,21 +61,21 @@ export const cityZones = {
         ceilingHeight: 12,
         wainscotHeight: 2.2,
         form: { cornerRadius: 0.9, arches: true, facade: 'backs', edgeRadius: 0.04 },
-        materials: { floor: 'alleyAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickRed' },
-        // Whitewash and yellow brick sink into sodium amber, rusted iron into a red like old blood.
+        materials: { floor: 'alleyAsphalt', ceiling: 'plaster', wallLower: 'flakedConcrete', wallUpper: 'wornBrick' },
+        // Old limewash and smoky yellow brick sink into sodium amber, rusted iron into a red like old blood.
         finishes: [
             {
-                floor: 'cobbleAlley',
+                floor: 'riverCobble',
                 ceiling: 'plaster',
-                wallLower: 'whitewash',
-                wallUpper: 'yellowBrick',
+                wallLower: 'washCream',
+                wallUpper: 'stockBrick',
                 grade: { tint: [1.04, 0.97, 0.94], shade: [1.05, 0.86, 0.72] },
             },
             {
-                floor: 'herringboneRed',
+                floor: 'riverCobble',
                 ceiling: 'plaster',
                 wallLower: 'corrugatedRust',
-                wallUpper: 'brickDark',
+                wallUpper: 'sootBrick',
                 grade: { tint: [1.06, 0.94, 0.96], shade: [1.05, 0.8, 0.8] },
             },
         ],
@@ -87,13 +87,13 @@ export const cityZones = {
             eventsPerMinute: 1.5,
         },
         atmosphere: {
-            fog: { color: '#1b1420', densityPerMeter: 0.042 },
+            fog: { color: '#0e0b12', densityPerMeter: 0.036 },
             sky: { zenithColor: '#06040a', stars: 0.1, clouds: 0.8 },
-            hemisphere: { skyColor: '#3a2440', groundColor: '#0a0608', intensity: 0.3 },
-            sun: { intensity: 0.15, color: '#9fb4ff' },
-            environment: { intensity: 0.04 },
+            hemisphere: { skyColor: '#34304c', groundColor: '#18130f', intensity: 0.5 },
+            sun: { intensity: 0.1, color: '#9fb4ff' },
+            environment: { intensity: 0.02 },
             exposure: 1.15,
-            darkness: 0.9,
+            darkness: 0.8,
             reflection: { intensity: 1 },
             grade: {
                 tint: [1.04, 0.94, 1.05],

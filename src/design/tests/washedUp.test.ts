@@ -4,24 +4,60 @@ import { archetypes } from '../archetypes';
 import type { Archetype } from '../archetypes/archetype';
 import { comesIn } from '../drowned';
 import { shoreStyles } from '../shores';
-import { climbOf, type MetTheWave, ownRooms, undertowAt, washedUpAt, washedUpConfig } from '../washedUp';
+import {
+    climbOf,
+    type MetTheWave,
+    ownRooms,
+    roomsLeftIn,
+    undertowAt,
+    type WalkedSoFar,
+    washedUpAt,
+    washedUpConfig,
+} from '../washedUp';
 
-const met = (how: Partial<MetTheWave> = {}): MetTheWave => ({ watched: 0.3, from: 2, to: 2, ...how });
+const met = (how: Partial<MetTheWave> = {}): MetTheWave => ({
+    watched: 0.3,
+    seated: 0,
+    from: 2,
+    to: 2,
+    ...how,
+});
+const walked = (how: Partial<WalkedSoFar> = {}): WalkedSoFar => ({ fled: false, beds: 1, strayed: 0, kept: 0, ...how });
 
 test('someone who stared at it until it struck is left at the edge of the abyss, however they had walked', () => {
-    for (const fled of [true, false]) expect(washedUpAt(met({ watched: 1 }), fled)).toBe('lip');
+    for (const fled of [true, false]) expect(washedUpAt(met({ watched: 1 }), walked({ fled }))).toBe('lip');
 });
 
 test('someone who ran and all but got away is thrown inland, and nobody who only stood far back', () => {
-    expect(washedUpAt(met({ from: 1, to: 32 }), true)).toBe('inland');
-    expect(washedUpAt(met({ from: 30, to: 32 }), false)).toBe('shore');
+    expect(washedUpAt(met({ from: 1, to: 32 }), walked({ fled: true }))).toBe('inland');
+    expect(washedUpAt(met({ from: 30, to: 32 }), walked())).toBe('shore');
     // Running up out of the sea gets nobody far.
-    expect(washedUpAt(met({ from: -30, to: 3 }), false)).toBe('shore');
+    expect(washedUpAt(met({ from: -30, to: 3 }), walked())).toBe('shore');
 });
 
 test('someone who fled the dream comes round among those going down, and anyone else in what the shore has', () => {
-    expect(washedUpAt(met(), true)).toBe('descent');
-    expect(washedUpAt(met(), false)).toBe('shore');
+    expect(washedUpAt(met(), walked({ fled: true }))).toBe('descent');
+    expect(washedUpAt(met(), walked())).toBe('shore');
+});
+
+test('someone who went out to meet it is set down by the bell, and someone who sat through it halfway up, whatever they looked at', () => {
+    expect(washedUpAt(met({ from: 4, to: -9, watched: 1 }), walked({ fled: true }))).toBe('bell');
+    expect(washedUpAt(met({ seated: 0.9, watched: 1 }), walked({ fled: true }))).toBe('slope');
+    expect(washedUpAt(met({ seated: 0.2 }), walked())).toBe('shore');
+});
+
+test('someone who has slept through the dream wakes in their own bed, and someone who went down its dead ends by a door', () => {
+    expect(washedUpAt(met(), walked({ beds: 3, strayed: 9 }))).toBe('bed');
+    expect(washedUpAt(met(), walked({ strayed: 4, kept: 1 }))).toBe('door');
+    expect(washedUpAt(met(), walked({ strayed: 4, kept: 6 }))).toBe('shore');
+});
+
+test('there is a room of the deep sea for every place that has one', () => {
+    for (const room of Object.values(roomsLeftIn)) {
+        const { zone, offshore }: Archetype = archetypes[room];
+        expect(zone).toBe('sea');
+        expect(offshore?.deep).toBeDefined();
+    }
 });
 
 test('every shore has a room of its own on its bed, one that may lie off it', () => {

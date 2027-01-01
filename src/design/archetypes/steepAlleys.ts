@@ -6,7 +6,7 @@ import { lerp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import { buildTown, type TownRecipe, warmthOf } from './oldTown';
+import { buildTown, candlesFor, type TownRecipe, warmthOf } from './oldTown';
 import type { TownPlan } from './oldTownPlan';
 
 /**
@@ -16,27 +16,30 @@ import type { TownPlan } from './oldTownPlan';
 
 /** The brick a wing of them is built of, the pale kind and the dark. */
 const builds = {
-    soot: { stones: ['brickDark', 'grimeConcrete'], plasters: ['brickDark', 'brickRed', 'grimeConcrete'] },
-    rust: { stones: ['brickRed', 'grimeConcrete'], plasters: ['brickRed', 'brickDark', 'yellowBrick'] },
-    lime: { stones: ['grimeConcrete', 'brickDark'], plasters: ['whitewash', 'yellowBrick', 'brickRed'] },
+    soot: { stones: ['sootBrick', 'flakedConcrete'], plasters: ['sootBrick', 'wornBrick', 'flakedConcrete'] },
+    rust: { stones: ['wornBrick', 'carvedRock'], plasters: ['wornBrick', 'sootBrick', 'stockBrick'] },
+    lime: { stones: ['sootBrick', 'carvedRock'], plasters: ['stockBrick', 'washCream', 'wornBrick'] },
 } as const satisfies Record<string, { stones: MaterialKey[]; plasters: MaterialKey[] }>;
 
 /** The most signs over the lanes of one room. */
-const mostSigns = 2;
+const mostSigns = 1;
 
 /** How lived in they are where nobody lives in them, on the scale of `warmthOf`. */
 const leastWarmth = 0.24;
 
 const mannerOf = ({ info, random }: ChunkContext): TownManner => {
     const wing = wingRandom(info, 'steep alleys');
+    // No sky reaches the bottom of these, so somebody always keeps a lamp or two going.
+    const warmth = lerp(leastWarmth, 0.85, info.record.mood ? warmthOf[info.record.mood] : 0.5);
     let hung = 0;
     return {
         ...builds[wing.pick(['soot', 'rust', 'lime'] as const)],
         timber: 'metalDark',
         roof: 'slate',
-        paints: ['metalPaint', 'darkPaint', 'metalRust', 'paintBlue', 'paintRed'],
-        // No sky reaches the bottom of these, so somebody always keeps a lamp or two going.
-        warmth: lerp(leastWarmth, 0.85, info.record.mood ? warmthOf[info.record.mood] : 0.5),
+        paints: ['oldEnamelGrey', 'oldEnamelGreen', 'metalRust', 'oldEnamelBlue', 'oldEnamelRed'],
+        paving: 'riverCobble',
+        warmth,
+        burnsBehind: candlesFor(warmth),
         fittings: {
             kind: 'iron',
             hangsSign: () => {

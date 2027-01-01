@@ -373,12 +373,16 @@ const drawAwning = ({ mesh }: ChunkContext, z: number, [x0, x1]: Vec2, y: number
     mesh.tube('plasticWhite', [x0, y, z + 0.04], [x1, y, z + 0.04], 0.035, 6);
 };
 
-/** A row of three narrow houses under one roof, each a door, a balcony and the colour it was last painted. */
-export const addRowHouses = (context: ChunkContext, placement: PropPlacement): void =>
+/** A row of `count` narrow houses under one roof, each a door, a balcony and the colour it was last painted, every blind down where it `isShut`. */
+export const addRowHouses = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { count = rowCount, isShut = false }: { count?: number; isShut?: boolean } = {},
+): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
         const [wide, deep] = rowHouse;
-        const [whole, z] = [wide * rowCount, deep / 2];
+        const [whole, z] = [wide * count, deep / 2];
         const top = groundFloor + upperFloor;
         mesh.withFrame({ position: [0, 0], turns: 1 }, () =>
             drawGable(context, {
@@ -391,7 +395,7 @@ export const addRowHouses = (context: ChunkContext, placement: PropPlacement): v
                 walls: 'estateRose',
             }),
         );
-        for (let house = 0; house < rowCount; house++) {
+        for (let house = 0; house < count; house++) {
             const walls =
                 house === 1 ? 'estateCream' : random.pick(['estateRose', 'estateRose', 'renderOchre'] as const);
             const start = -whole / 2 + house * wide;
@@ -403,7 +407,7 @@ export const addRowHouses = (context: ChunkContext, placement: PropPlacement): v
             mesh.box('terracotta', [start + 0.42, top + 2.3, -0.98], [start + 1.18, top + 2.38, -0.32]);
             const middle = start + wide / 2;
             drawFrontDoor(context, middle + 1.1, z + 0.03, true);
-            drawWindow(context, z + 0.03, [middle - 1.6, middle - 0.4], [0.95, 2.15]);
+            drawWindow(context, z + 0.03, [middle - 1.6, middle - 0.4], [0.95, 2.15], undefined, isShut);
             if (random.chance(0.5)) drawAwning(context, z + 0.03, [middle - 1.75, middle - 0.15], 2.52);
             const out = z + 0.75;
             mesh.box(
@@ -413,13 +417,27 @@ export const addRowHouses = (context: ChunkContext, placement: PropPlacement): v
                 ['n'],
             );
             drawRailRound(context, [middle - 1.74, z + 0.03], [middle - 0.16, out - 0.05], groundFloor + 0.12, 0.9);
-            drawWindow(context, z, [middle - 1.5, middle - 0.4], [groundFloor + 0.16, groundFloor + 2.2]);
-            drawWindow(context, z, [middle + 0.7, middle + 1.6], [groundFloor + 0.95, groundFloor + 2.2]);
+            drawWindow(
+                context,
+                z,
+                [middle - 1.5, middle - 0.4],
+                [groundFloor + 0.16, groundFloor + 2.2],
+                undefined,
+                isShut,
+            );
+            drawWindow(
+                context,
+                z,
+                [middle + 0.7, middle + 1.6],
+                [groundFloor + 0.95, groundFloor + 2.2],
+                undefined,
+                isShut,
+            );
         }
         mesh.withFrame({ position: [0, 0], turns: 2 }, () => {
             for (let x = -whole / 2 + 1.2; x < whole / 2; x += 2.25)
                 for (const floor of [0, groundFloor])
-                    drawWindow(context, z, [x - 0.45, x + 0.45], [floor + 0.95, floor + 2.15]);
+                    drawWindow(context, z, [x - 0.45, x + 0.45], [floor + 0.95, floor + 2.15], undefined, isShut);
         });
         context.addBoxCollider({ x0: -whole / 2, z0: -z, x1: whole / 2, z1: z });
     });

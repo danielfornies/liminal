@@ -25,6 +25,7 @@ import { standSea } from './elements/standingSea';
 import { runWallMouldings } from './elements/wallOrders';
 import type { MeshBatcher } from './MeshBatcher';
 import { sweepRound } from './perimeter';
+import { strewWreck } from './props/shoreWreck';
 import type { Quad } from './quads';
 import { planCorners, softenRoom, wallHeadOf } from './softening';
 import { creepingSoils, soilLayers } from './soilLayers';
@@ -546,6 +547,7 @@ export const buildShell = (context: ChunkContext): void => {
     if (info.waterline === undefined) {
         context.steadily(() => shapeShell(context));
         if (info.record.drowned) standSea(context);
+        if (info.isStruck) strewWreck(context);
         return;
     }
     // A tunnel that dips takes its shell down with it, and only the water stands level.
