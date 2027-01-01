@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the moon in the canyon
+
+This applies to every dream, including the one you are in.
+
+- It was always noon in the canyons. It is not any more. The beams go out when the sun gets down behind the rock, and for a while there is nothing but the red.
+- Then the moon comes and stands exactly over the gap. The beams come back where they were, and they are blue.
+- The moon does not stand there for anybody else. You may look up.
+- The light between the pines on the terraces used to stay gold all night. It has been told about the moon.
+
 ## 1 January 2027, travelling light
 
 This is for dreams on a phone, including the one you are in.
