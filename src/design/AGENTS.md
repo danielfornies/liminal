@@ -58,6 +58,8 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
 | `streetNetwork.ts` | How the streets of an estate join up, so that none of them just ends |
+| `streetPlan.ts` | The grid the streets of an estate are ruled by, for whatever has to know it before the estate is laid |
+| `homeRailway.ts` | The one long railway of the streets of home, and the tunnel and the station it goes on into |
 | `villaBuildings.ts` | The buildings among the villas of an estate: a garage, a bar, a shop, or something down a stair |
 | `homeWindows.ts` | The windows of the player's home where it stands on a street: where they are, and when they are real |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
@@ -1550,6 +1552,15 @@ side by side belongs together, and another part of the place begins round a corn
       whatever lies past the estate. `villaDoorOn` says which edges have its doors.
     - No room of one stands out over its roof (`underVillaRoof`). A room that raises its ceiling needs its height in `standingHeights.ts`.
     - None stands within three chunks of the front door of home, and the ones on the way out come again on the way back.
+  - **From edition 51 on the streets of home have one long railway** (`homeRailway.ts`), a row of houses wide, from one end of them to the
+    other, with a level crossing wherever a side street comes to it. Anywhere else railways come one row in twelve, as before.
+    - **It leads on.** Where the walk has ground past the end of it, in about three worlds in four, it goes into the ground by a mouth
+      anyone may walk into (`railwayEdge`), and is a line of the metro there: two tunnels, a station, and up to three more, with the
+      rooms behind its doors down one side.
+    - Those rooms are laid over the plan last of all (`proceduralZone`), level with the street, and are a floor of the metro of their
+      own (`floorOf` in `metroLines.ts`), so the metro's rooms need know nothing of it but where the line lies straight.
+    - The city lies where it comes out (`byRail` in `journeyConfig.ways`).
+    - Where there is no ground for a tunnel its end is a mouth with a chained gate, as the ends of any other railway are.
   - **It has a summer of its own** (`inSummer`), mostly blue, that keeps the hours and turns sooner than elsewhere, often to a
     storm seen from far off (`weather`).
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own

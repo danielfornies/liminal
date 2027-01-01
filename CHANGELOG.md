@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the line
+
+This applies to dreams of the Drift begun from now on.
+
+- There is a railway through your streets. It goes from one end of them to the other, and there is only the one. You may cross it. You will hear it if it comes.
+- You may also walk along it. We used to chain the tunnel shut. In most dreams now, somebody has left it open.
+- It is a proper line, with a station on it. The lamps are on. The benches are clean.
+- The doors on the platform come out in the city. It is further than you have walked.
+
 ## 1 January 2027, open to the public
 
 This applies to dreams of the Drift begun from now on. In older ones there are only houses there.
