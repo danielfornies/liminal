@@ -32,6 +32,7 @@ directory holds the pieces it is made from.
 | `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `landCrest.ts` | How high the top of a wall runs that is the land itself, near and far |
+| `lampSight.ts` | How far from a lamp its shadows begin: past its own shade, short of the furniture (`rendering/LampShadows.ts`) |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `casters.ts` | Joins what of a chunk throws a plain shadow into one shape, which only the sun's shadows draw: one draw a chunk, where each material was one. What is finer than the shadow map can show is left out of it |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
