@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the way back up
+
+This is for dreams of the Drift begun from now on. The front of your house is for every dream.
+
+- The hill is there at the end as well. You come to it from the bottom.
+- Your front door is at the top. It has been able to see you for some time.
+- The front of your own house had sunk a little while nobody was looking at it. It has been asked to stand up straight.
+
 ## 1 January 2027, the hill
 
 The hill is for dreams of the Drift begun from now on. The light and the trees are for every dream, including the one you are in.
