@@ -33,7 +33,7 @@ import {
     patchesNear,
     toFieldFixture,
 } from './bake';
-import { ComputeBake } from './ComputeBake';
+import { type CardShare, ComputeBake } from './ComputeBake';
 import { buildOccupancy, castsLightShadow } from './occupancy';
 import { patchesOf } from './surfaces';
 
@@ -58,7 +58,10 @@ type Neighborhood = (LoadedChunk | undefined)[];
 type BakedAmong = (LoadedChunk | 'gone' | undefined)[];
 
 /** A chunk's bake, a step at a time (see {@link LightField.bake}). */
-type Job = { chunk: LoadedChunk; neighbors: Neighborhood; steps: Generator<undefined, void> };
+type Job = { chunk: LoadedChunk; neighbors: Neighborhood; steps: BakeSteps<void> };
+
+/** Work done a step at a time, as many to a frame as there is time for, but for those that are the graphics card's share of one. */
+type BakeSteps<Result> = Generator<CardShare | undefined, Result>;
 
 /**
  * The walls spots are shaded by (see `materials/nodes/walls.ts`): a top-down map of what stops light, finer than
@@ -260,16 +263,18 @@ export class LightField {
             const job = this.job;
             if (!job) return;
 
-            if (job.steps.next().done) this.job = undefined;
+            const step = job.steps.next();
+            if (step.done) this.job = undefined;
+            else if (step.value === 'card' && Number.isFinite(budgetMilliseconds)) return;
         }
     }
 
     /**
      * Bakes `chunk` a step at a time, none of them long enough to hold up a frame: the surfaces of each neighbour not yet
-     * known, then what the bake reads of them. On the GPU the rest is one step. On the CPU it is the light bouncing off
+     * known, then what the bake reads of them. On the GPU the rest is a share a frame. On the CPU it is the light bouncing off
      * the surfaces, then the chunk's own cells.
      */
-    private *bake(chunk: LoadedChunk, neighbors: Neighborhood): Generator<undefined, void> {
+    private *bake(chunk: LoadedChunk, neighbors: Neighborhood): BakeSteps<void> {
         for (const neighbor of neighbors) {
             if (!neighbor || this.surfaces.has(neighbor)) continue;
 
@@ -278,7 +283,7 @@ export class LightField {
         }
         const source = yield* this.sourceOf(chunk, neighbors);
         yield;
-        if (!this.bakeOnCard(chunk, source)) {
+        if (!(yield* this.bakeOnCard(chunk, source))) {
             const data = yield* bakeSteps(source);
             this.upload(chunk.coordinates, asHeld(data, lowestLayer(source.floor)));
             this.eased.delete(chunk);
@@ -290,17 +295,22 @@ export class LightField {
     }
 
     /** Has the GPU bake `chunk`, answering whether it can. */
-    private bakeOnCard(chunk: LoadedChunk, source: BakeSource): boolean {
+    private *bakeOnCard(chunk: LoadedChunk, source: BakeSource): BakeSteps<boolean> {
+        const { compute } = this;
+        if (!compute) return false;
+
         const corner = slotCorner(slotOf(chunk.coordinates));
+        const isBaked = yield* compute.bake(source, corner, () => smoothstep(0, 1, this.eased.get(chunk) ?? 1));
+        if (!isBaked) return false;
+
         // Light worked out on the GPU eases on from there; the first of a chunk is there in full at once.
         const before = this.eased.get(chunk);
-        if (!this.compute?.bake(source, corner, smoothstep(0, 1, before ?? 1))) return false;
-
         this.eased.set(chunk, before === undefined ? 1 : 0);
         if (before === undefined) {
-            this.compute.ease(corner, lowestLayer(source.floor), 1);
+            compute.ease(corner, lowestLayer(source.floor), 1);
             this.world.onStroke(chunk);
         }
+        yield 'card';
         return true;
     }
 

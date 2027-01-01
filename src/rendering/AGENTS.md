@@ -440,6 +440,9 @@ slot that has a new bake into the texture the surfaces sample. The page only pac
 3. which fixtures and squares each metre column of cells sees;
 4. the light of every cell, and its ambient fill.
 
+**A chunk's bake is spread over three frames or more**, the first two passes, the third and the last, and nothing else is handed to the
+card after one of them in the same frame (`CardShare`). The page's budget cannot tell how long the card will be at it.
+
 Under WebGL 2, which has no compute passes that write textures, the CPU bakes the field instead (`bakeChunk`
 in `bake.ts`), a few rows a frame. So does a neighbourhood too full for the GPU's buffers (`packingCapacity`).
 **The two bakes match byte for byte.** A change to one is made to the other, then checked by baking a chunk
