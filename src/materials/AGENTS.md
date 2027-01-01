@@ -48,6 +48,11 @@ paints in its own grid, so it comes out the same, only finer:
   much. `recipe` halves them, so that the whole images never stay behind in the worker;
 - the preset applies after a reload, and the cache keeps each detail apart (`material:key@detail`).
 
+**Relief shades itself as it is baked** (`hollowConfig` in `textures/TexelCanvas.ts`), at no cost to a frame. What lies lower than
+what is round it, such as a grout, a joint or a pore, goes darker and duller, and what stands proud wears a little paler, by the
+same slopes as the normal map. So give a joint its `relief`, and paint it only as dark as its stuff is. The whole is then
+lightened to keep the mean colour it was painted in.
+
 The page lets go of its copy of an image as soon as the graphics card has its own (`textures/gpuTextures.ts`), so
 **nothing can read a texture's pixels after it is drawn**: work out what is needed of them first, as its mean is.
 
@@ -294,7 +299,8 @@ steps three.js builds a material in:
 - the solid pattern, in the colour;
 - the grain, then condensation and the rain on whatever it reaches (soaking, puddles, rings, rivulets), in
   the normal and roughness (`nodes/grain.ts`, `nodes/wetness.ts`);
-- its own lighting model: the sun through the air of the surface's own place, point lights stopped by the
+- its own lighting model, in which a bump leans further than it does to read the light field, so relief shows which side the
+  lamps are on, and mirrors nothing where the surface itself is in the way: the sun through the air of the surface's own place, point lights stopped by the
   walls (`nodes/spots.ts`, `pointReach`) and shaded by what stands near (`nodes/contactShade.ts`), the sky
   and ground fill, the light field, spots and fans;
 - caustics, the smoulder in a solid pattern's cracks, the floor's mirror and the room a looking-glass shows

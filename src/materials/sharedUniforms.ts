@@ -90,6 +90,8 @@ const mirrorUniforms = () => ({
     u_reflectionIntensity: sharedNumber(0),
     /** World height of the mirror plane: floors far above or below it show no reflection. */
     u_reflectionHeight: sharedNumber(0),
+    /** How far under that plane the mirror's camera lies while it draws, in metres; 0 in every other view (see `nodes/floorMirror.ts`). */
+    u_mirrorEyeDepth: sharedNumber(0),
     /** The room round the nearest looking-glass, seen from in front of it: see `MirrorProbe`. */
     u_mirrorMap: cubeTexture(new CubeRenderTarget(1, { type: HalfFloatType }).texture),
     /** World position the room was seen from. */

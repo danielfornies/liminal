@@ -91,6 +91,35 @@ export const halvedSet = ({ map, normalMap, roughnessMap }: TextureSet): Texture
     roughnessMap: roughnessMap && halved(roughnessMap),
 });
 
+/**
+ * How the relief of a surface shades itself, as light from all round would, in its colours alone. `reach` is how far a texel
+ * looks for what rises round it, in texels of the generator's own. What lies in a hollow goes darker by as much as `deepest`
+ * and rougher by as much as `dust`, as dirt gathers there, and what stands proud a little paler, by `worn` as much.
+ *
+ * The whole surface is then lightened so that it keeps its mean colour, by a share of `most` at most: a mosaic is half joints,
+ * and its hollows are shaded less.
+ */
+const hollowConfig = { reach: 3, deepest: 0.5, worn: 0.35, dust: 0.12, most: 0.06 } as const;
+
+/** The mean of `values`, `columns` to a row, over the texels up to `reach` away along one axis, wrapping round its ends. */
+const evenedAlong = (values: Float32Array, columns: number, reach: number, isAcross: boolean): Float32Array => {
+    const rows = values.length / columns;
+    const [lines, length] = isAcross ? [rows, columns] : [columns, rows];
+    const [toNextLine, toNext] = isAcross ? [columns, 1] : [1, columns];
+    const evened = new Float32Array(values.length);
+    for (let line = 0; line < lines; line++) {
+        const start = line * toNextLine;
+        let sum = 0;
+        for (let i = -reach; i <= reach; i++) sum += values[start + ((i + length) % length) * toNext];
+        for (let i = 0; i < length; i++) {
+            evened[start + i * toNext] = sum / (reach * 2 + 1);
+            sum += values[start + ((i + reach + 1) % length) * toNext];
+            sum -= values[start + ((i - reach + length) % length) * toNext];
+        }
+    }
+    return evened;
+};
+
 const toByte = (value: number) => clamp(Math.round(value * 255), 0, 255);
 
 /**
@@ -161,12 +190,42 @@ export class TexelCanvas {
      * for the generator's own texels, and grows with the texture detail to tilt as steeply.
      */
     toTextureSet(normalStrength: number): TextureSet {
+        if (normalStrength > 0) this.shadeHollows(normalStrength);
         return {
             map: this.colorImage(),
             normalMap:
                 normalStrength > 0 ? this.normalImage(normalStrength * Math.max(this.scaleX, this.scaleY)) : undefined,
             roughnessMap: this.roughnessImage(),
         };
+    }
+
+    /** Darkens and roughens what lies lower than the relief round it (see {@link hollowConfig}). */
+    private shadeHollows(normalStrength: number): void {
+        const { columns, rows, relief, color, roughness } = this;
+        const { reach, deepest, worn, dust, most } = hollowConfig;
+        const [across, down] = [Math.round(reach * this.scaleX), Math.round(reach * this.scaleY)];
+        if (across * 2 >= columns || down * 2 >= rows) return;
+
+        const depths = evenedAlong(evenedAlong(relief, columns, across, true), columns, down, false);
+        // The slope up to what lies round a texel, as steep as the normal map has it.
+        const steepness = (normalStrength * 2) / reach;
+        let [light, lost] = [0, 0];
+        for (let i = 0; i < depths.length; i++) {
+            const depth = clamp((depths[i] - relief[i]) * steepness, -1, 1) * deepest;
+            depths[i] = depth > 0 ? depth : depth * worn;
+            const brightness = color[i * 3] + color[i * 3 + 1] + color[i * 3 + 2];
+            light += brightness;
+            lost += brightness * depths[i];
+        }
+        const share = lost / Math.max(light, 1e-6);
+        const held = Math.min(1, most / Math.max(Math.abs(share), 1e-6));
+        const paler = 1 / (1 - share * held);
+        for (let i = 0; i < depths.length; i++) {
+            const depth = depths[i] * held;
+            for (let channel = i * 3; channel < i * 3 + 3; channel++)
+                color[channel] = Math.min(1, color[channel] * (1 - depth) * paler);
+            if (depth > 0) roughness[i] = Math.min(1, roughness[i] + (depth / deepest) * dust);
+        }
     }
 
     colorImage(): PixelImage {

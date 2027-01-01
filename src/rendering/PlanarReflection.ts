@@ -169,7 +169,10 @@ export class PlanarReflection {
         this.leaveOutDistant(scene);
         const { mirrorCamera } = this;
         const draw = () => this.haze.during(mirrorCamera, () => renderer.render(scene, mirrorCamera));
+        const { u_mirrorEyeDepth: eyeDepth } = this.shared;
+        eyeDepth.value = this.height - mirrorCamera.position.y;
         withoutSunShadows(scene, () => this.copies.after(draw));
+        eyeDepth.value = 0;
         for (const object of this.leftOut) object.visible = true;
         this.leftOut.length = 0;
         renderer.setRenderTarget(previousTarget);

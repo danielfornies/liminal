@@ -45,3 +45,28 @@ test('roughness takes two channels, with its values in the green one, and is hal
     expect([...whole.pixels.slice(0, 8)]).toEqual([0, 51, 0, 51, 0, 255, 0, 255]);
     expect([...half.pixels]).toEqual([0, 51, 0, 255]);
 });
+
+/** The reds of a flat grey surface with a groove `depth` deep across it, whose slopes the normals show as steeply as `strength`. */
+const redsAcross = (depth: number, strength: number): number[] => {
+    const { map } = new TexelCanvas(32)
+        .paint((texel, { x }) => {
+            texel.color = [0.5, 0.5, 0.5];
+            texel.relief = x === 16 ? 1 - depth : 1;
+        })
+        .toTextureSet(strength);
+    return Array.from({ length: 32 }, (_, x) => map.pixels[x * 4]);
+};
+
+test('a groove shades itself and wears pale along its edges, and the surface keeps its mean colour', () => {
+    const flat = Math.round(0.5 * 255);
+    const reds = redsAcross(0.4, 2);
+    expect(reds[16]).toBeLessThan(flat * 0.9);
+    expect(reds[15]).toBeGreaterThan(reds[0]);
+    expect(Math.abs(reds.reduce((sum, red) => sum + red, 0) / reds.length - flat)).toBeLessThan(1);
+});
+
+test('only relief shades a surface', () => {
+    const flat = Math.round(0.5 * 255);
+    expect(new Set(redsAcross(0, 2))).toEqual(new Set([flat]));
+    expect(new Set(redsAcross(0.4, 0))).toEqual(new Set([flat]));
+});
