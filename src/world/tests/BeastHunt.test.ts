@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { type BeastCry, beasts, caughtTimes, huntConfig, stalkConfig } from '../../design/huntingBeasts';
-import type { BeastStone, ChunkContents } from '../../types/chunk';
+import { wolfBreeds } from '../../design/wolfBreeds';
+import { typedKeys } from '../../shared/objects';
+import type { BeastCut, ChunkContents } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
 import { BeastHunt, type HeldDoor } from '../BeastHunt';
@@ -14,12 +16,18 @@ const usual = { side: 1 as const, far: 0.5, slow: 1, extra: 0 };
 /** Where the wolf stands, behind the player. */
 const home: Vec3 = [0, 0, 13];
 
+/** Every wolf there is, and the goat. */
+const everyKind: { name: string; cut: BeastCut }[] = [
+    ...typedKeys(wolfBreeds).map((breed) => ({ name: `the ${breed} wolf`, cut: { stone: 'basalt', breed } as const })),
+    { name: 'the goat', cut: { stone: 'hellStatue' } },
+];
+
 /** A level clearing with `colliders` in it, and a player at its middle facing −z, their back to the wolf. */
 const clearing = (
     colliders: Collider[] = [],
     mayGo: (at: Vec3) => boolean = () => true,
     {
-        stone = 'basalt' as BeastStone,
+        cut = { stone: 'basalt', breed: 'watchful' } as BeastCut,
         floorRegions = [] as FloorRegion[],
         drags = false,
         door = undefined as Collider | undefined,
@@ -86,10 +94,10 @@ const clearing = (
             },
         },
         statues: {
-            stoneNearby: stone,
+            cutNearby: cut,
             take: () => {
                 log.place = 'empty';
-                return { feet: home, turn: 0, stone };
+                return { feet: home, turn: 0, cut };
             },
             restore: () => {
                 log.place = 'stands';
@@ -126,7 +134,7 @@ const clearing = (
     };
     const begin = () => hunt.begin(usual, 'wolf', player.feet);
     /** Has the goat come from where the wolf stands, by a way straight to the player. */
-    const come = (way: Vec3[] = [home, player.feet]) => hunt.comeAlong('hellStatue', way);
+    const come = (way: Vec3[] = [home, player.feet]) => hunt.comeAlong({ stone: 'hellStatue' }, way);
     const state = () => hunt.now?.hunt.state;
     return { hunt, player, view, log, run, begin, come, state };
 };
@@ -202,11 +210,11 @@ describe('the wolf in the world', () => {
         for (const [x, z] of log.at) expect(Math.abs(x) < 4 && z < -1 && z > -1.4).toBe(false);
     });
 
-    test.each(['basalt', 'hellStatue'] as const)('cut from %s, reaches someone with their back to a rock', (stone) => {
+    test.each(everyKind)('$name, reaches someone with their back to a rock', ({ cut }) => {
         // As close beside the player as they can stand.
         const rock: Collider = { shape: 'circle', center: [1.3, 0], radius: 1, bottom: 0, top: 3 };
-        const { log, run, begin, come } = clearing([rock], undefined, { stone });
-        if (stone === 'hellStatue') come();
+        const { log, run, begin, come } = clearing([rock], undefined, { cut });
+        if (cut.stone === 'hellStatue') come();
         else begin();
         run(40);
         expect(log.mauled).toBe(1);
@@ -326,7 +334,7 @@ const tunnel: (Collider & { shape: 'box' })[] = [
 ];
 
 describe('the goat in the world', () => {
-    const goat = { stone: 'hellStatue' as const };
+    const goat = { cut: { stone: 'hellStatue' } as BeastCut };
 
     test('comes on all fours with a tread, rears up near them, and has them', () => {
         const { hunt, log, run, come, state } = clearing([], undefined, goat);
@@ -495,13 +503,13 @@ describe('the goat in the world', () => {
     });
 });
 
-describe.each(['basalt', 'hellStatue'] as const)('caught by a beast cut from %s', (stone) => {
+describe.each(everyKind)('caught by $name', ({ cut }) => {
     test('they are dragged off in the dark, and it is gone', () => {
-        const { hunt, log, run, begin, come, state } = clearing([], undefined, { stone, drags: true });
-        if (stone === 'hellStatue') come();
+        const { hunt, log, run, begin, come, state } = clearing([], undefined, { cut, drags: true });
+        if (cut.stone === 'hellStatue') come();
         else begin();
         for (let t = 0; t < 60 && state() !== 'caught'; t++) run(0.1 + 0.4);
-        run(caughtTimes(stone === 'basalt' ? 'wolf' : 'goat').gone + 0.1);
+        run(caughtTimes(cut.stone === 'basalt' ? 'wolf' : 'goat').gone + 0.1);
         expect(log.dragged).toBe(1);
         expect(hunt.now).toBeUndefined();
         expect(log.growling).toBe(false);
@@ -509,7 +517,7 @@ describe.each(['basalt', 'hellStatue'] as const)('caught by a beast cut from %s'
 });
 
 describe('the wreck in the works', () => {
-    const wreck = { stone: 'robotEnamel' as const };
+    const wreck = { cut: { stone: 'robotEnamel' } as BeastCut };
     const { rises = 0, lasts = 0, falls = 0 } = beasts.wreck.wrecked ?? {};
 
     test('gets up from where it lay, and lurches after them with a stamp and a scrape', () => {

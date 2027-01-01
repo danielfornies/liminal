@@ -21,7 +21,7 @@ import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { spareCores, type Tenure, WorkerPool } from '../shared/WorkerPool';
-import type { BeastStone, ChunkInfo } from '../types/chunk';
+import type { BeastCut, ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, type Holding, sides } from '../types/world';
 import { chunkAt, chunkKey, chunksBetween, metersToChunk, neighborOf } from './chunkKeys';
@@ -129,11 +129,11 @@ export class ChunkStreamer {
         return drawing.statue;
     }
 
-    /** Has a worker carve a beast that hunts from `stone`, in pieces, between two chunks. */
-    async carveBeast(stone: BeastStone): Promise<BeastDraw[]> {
-        if (!this.drawers.size) return drawHuntingBeast(stone);
+    /** Has a worker carve a beast that hunts, in pieces, between two chunks. */
+    async carveBeast(cut: BeastCut): Promise<BeastDraw[]> {
+        if (!this.drawers.size) return drawHuntingBeast(cut);
 
-        const drawing = await this.drawers.run({ kind: 'beast', stone });
+        const drawing = await this.drawers.run({ kind: 'beast', cut });
         if (drawing.kind !== 'beast') throw new Error('A worker drew something else where a beast was asked for');
         return drawing.beast;
     }

@@ -1,9 +1,11 @@
 import { clamp, lerp, smoothstep } from '../shared/math';
-import type { Beast, BeastStone } from '../types/chunk';
+import type { Beast, BeastCut, BeastStone, WolfBreed, WolfStone } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import type { Mood } from '../types/moods';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 import { type Quake, stillGround } from './quake';
+import { wolfBreedIn, wolfBreeds } from './wolfBreeds';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -83,9 +85,10 @@ export const beasts: Record<Beast, BeastKind> = {
     wolf: {
         zones: ['forest', 'winter'],
         stones: ['honedSlate', 'basalt', 'mossStone'],
-        body: { radius: 0.32, height: 0.95, long: 0.42 },
+        // Each breed has its own (`bodyOf`).
+        body: wolfBreeds.watchful.body,
         climbs: 0.3,
-        head: 0.6,
+        head: wolfBreeds.watchful.head,
         leap: { stops: 1.18, springs: { gathers: 0.36, flies: 0.3, over: 0.5 } },
         glow: 1,
         wakes: { seen: 9, passed: 9, from: 5, to: 20 },
@@ -135,12 +138,22 @@ export const packSize = 1 + Math.max(...kinds.map((beast) => beasts[beast].joine
 export const beastOf = (stone: BeastStone): Beast =>
     kinds.find((beast) => beasts[beast].stones.includes(stone)) ?? 'wolf';
 
-/** `material` as the stone of a beast that wakes from its place in `zone`, if it is one. */
-export const wakingStone = (material: string, zone: ZoneId): BeastStone | undefined =>
-    kinds
+const isWolfStone = (stone: BeastStone): stone is WolfStone => beastOf(stone) === 'wolf';
+
+/** How a beast of `material` that wakes from its place in `zone`, in such a `mood`, is cut, if it is one. */
+export const wakingCut = (material: string, zone: ZoneId, mood?: Mood): BeastCut | undefined => {
+    const stone = kinds
         .filter((beast) => !isFromAfar(beast) && beasts[beast].zones.includes(zone))
         .flatMap((beast) => beasts[beast].stones)
-        .find((stone) => stone === material);
+        .find((each) => each === material);
+    if (!stone) return undefined;
+
+    return isWolfStone(stone) ? { stone, breed: wolfBreedIn(mood) } : { stone };
+};
+
+/** The body of a beast of `kind` as it finds its way, a wolf's as its `breed` has it, and how high it carries its head. */
+export const bodyOf = (kind: Beast, breed?: WolfBreed): Pick<BeastKind, 'body' | 'head'> =>
+    breed ? wolfBreeds[breed] : beasts[kind];
 
 /**
  * The beasts that hunt: a wolf of stone in the wild, and a goat in hell. A wolf the player has walked past wakes behind
@@ -184,7 +197,7 @@ export const huntConfig = {
     holds: 5,
     holdsWithin: 7,
     forgets: 0.5,
-    /** It leaps at the player from this near, in metres, while it moves. */
+    /** It leaps at the player from this near, in metres, while it moves, and the further the larger it is. */
     reach: 2,
     /** How near a cabin it comes, in metres, and how long it waits where it can come no further before it gives up. */
     fromRefuge: 2.6,
@@ -311,6 +324,8 @@ export type HuntMeeting = {
     /** How fast it loses speed, likewise. */
     slows?: number;
     lasts?: number;
+    /** How many times life size it is, 1 as usual: a larger one leaps from further off. */
+    size?: number;
 };
 
 export const huntBegun = (): Hunt => ({
@@ -351,8 +366,8 @@ export const advanceHunt = (before: Hunt, meeting: HuntMeeting): Hunt => {
     if (meeting.pace) return comeOn(before, meeting, meeting.pace);
 
     const { deltaSeconds, distance, seen, stared, barred, reaches } = meeting;
-    const { fastest, slows, gathers, hesitates, holds, holdsWithin, forgets, reach, patience, longest, lost } =
-        huntConfig;
+    const { fastest, slows, gathers, hesitates, holds, holdsWithin, forgets, patience, longest, lost } = huntConfig;
+    const reach = huntConfig.reach * (meeting.size ?? 1);
     const unwatchedFor = stared ? 0 : before.unwatchedFor + deltaSeconds;
     // Nobody ever sees it hurry.
     const speedBefore = seen ? Math.min(before.speed, fastest) : before.speed;

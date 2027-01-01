@@ -1,6 +1,6 @@
 import { Color, Matrix4, Vector3 } from 'three';
 import { hillEstateConfig, streetTwin } from '../design/hillEstate';
-import { wakingStone } from '../design/huntingBeasts';
+import { wakingCut } from '../design/huntingBeasts';
 import { moodAirs } from '../design/moodAir';
 import { posturesOf } from '../design/moodBends';
 import { type MoodTraits, tintedTraits } from '../design/moods';
@@ -903,8 +903,9 @@ export class ChunkContext {
      */
     standBeast(stone: MaterialKey, draw: () => void): void {
         const { mesh } = this;
-        const known = wakingStone(stone, this.info.record.zone);
-        if (!known || this.comingApart || Math.abs(mesh.frameScale - 1) > 0.1) {
+        const { zone, mood } = this.info.record;
+        const cut = wakingCut(stone, zone, mood);
+        if (!cut || this.comingApart || Math.abs(mesh.frameScale - 1) > 0.1) {
             draw();
             return;
         }
@@ -915,7 +916,7 @@ export class ChunkContext {
             standing: {
                 feet,
                 turn: Math.atan2(ahead.x, ahead.z),
-                stone: known,
+                cut,
                 collider: this.colliders.length - 1,
             },
             drawn: {

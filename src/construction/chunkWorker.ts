@@ -2,7 +2,7 @@ import { useLandForm } from '../design/elevation';
 import { useWorldRules, type WorldRules } from '../design/journey';
 import type { OddityOptions } from '../design/oddities';
 import { servePool } from '../shared/WorkerPool';
-import type { BeastStone, ChunkInfo } from '../types/chunk';
+import type { BeastCut, ChunkInfo } from '../types/chunk';
 import { type PlanAnswer, PlanMirror, type PlanRequest } from '../world/planMirror';
 import { buffersOf, type DrawnChunk, drawChunk, drawStatue, transferablesOf } from './buildChunk';
 import type { DrawnMesh } from './merge';
@@ -21,7 +21,7 @@ import { fetchScans, MissingScan } from './sculpt/scans';
 export type DrawRequest =
     | { kind: 'chunk'; info: ChunkInfo; rules: WorldRules; oddities: OddityOptions; detail: number }
     | { kind: 'statue'; pose: DreamerPose; state?: DreamerState; detail: number }
-    | { kind: 'beast'; stone: BeastStone }
+    | { kind: 'beast'; cut: BeastCut }
     | { kind: 'plan'; request: PlanRequest };
 
 /** What it answers, of the same kind. */
@@ -76,7 +76,7 @@ servePool(async (request: DrawRequest): Promise<Drawing> => {
     if (request.kind === 'statue')
         return { kind: 'statue', statue: drawStatue(request.pose, request.detail, request.state) };
     if (request.kind === 'plan') return { kind: 'plan', answer: mirror.answer(request.request) };
-    if (request.kind === 'beast') return { kind: 'beast', beast: drawHuntingBeast(request.stone) };
+    if (request.kind === 'beast') return { kind: 'beast', beast: drawHuntingBeast(request.cut) };
 
     return { kind: 'chunk', chunk: await drawnWithScans(request) };
 }, buffersIn);

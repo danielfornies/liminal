@@ -181,7 +181,7 @@ import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
 import { minus, plus, toPlan } from './shared/vectors';
 import { WorldClock } from './shared/WorldClock';
-import type { Beast, ChunkContents, Lair } from './types/chunk';
+import type { Beast, BeastCut, ChunkContents, Lair } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -942,7 +942,7 @@ export class App {
                     this.scene,
                     this.library,
                     this.shared,
-                    (stone) => this.streamer.carveBeast(stone),
+                    (cut) => this.streamer.carveBeast(cut),
                     (mesh) => this.shaders.warm(mesh),
                 ),
         );
@@ -1125,8 +1125,8 @@ export class App {
             couldBeSeen: (standing) => this.couldBeSeen(standing),
             offCentre: (standing) => this.offCentre(standing, 0.6, huntConfig.lost),
             figure: {
-                prepare: (stone) => figure.prepare(stone),
-                show: (stone) => figure.show(stone),
+                prepare: (cut) => figure.prepare(cut),
+                show: (cut) => figure.show(cut),
                 hide: () => figure.hide(),
                 pose: (standing, pose, burning, isSeen) =>
                     figure.pose(standing, pose, { burning, isSeen, eye: this.camera.position }),
@@ -1169,13 +1169,14 @@ export class App {
 
     /** The wolf in the tunnel out of the swamp, that comes for whoever looks in. */
     private createLurkingWolf(figure: BeastFigure, memory: { wolfSlain?: true }): LurkingWolf {
-        const { stone, eyes: burnIn } = lurkingConfig;
+        const { stone, breed, eyes: burnIn } = lurkingConfig;
+        const cut: BeastCut = { stone, breed };
         return new LurkingWolf(
             {
                 physics: this.physics,
                 figure: {
-                    prepare: () => figure.prepare(stone),
-                    show: () => figure.show(stone),
+                    prepare: () => figure.prepare(cut),
+                    show: () => figure.show(cut),
                     hide: () => figure.hide(),
                     pose: ({ standing, pose, ...eyes }) =>
                         figure.pose(standing, pose, {
@@ -1223,7 +1224,7 @@ export class App {
 
     /** The goat that sets out from far off in hell, over the plan of the world until it is near. */
     private createStalker(isTrial: boolean): Stalker {
-        const [stone] = beasts.goat.stones;
+        const cut: BeastCut = { stone: 'hellStatue' };
         return new Stalker(
             {
                 sidesOf: (chunk) =>
@@ -1232,7 +1233,7 @@ export class App {
                         .filter((side) => beasts.goat.zones.includes(this.layout.zoneOf(neighborOf(chunk, side)))),
                 wayOn: (from) => this.wayOnFrom(from)?.side,
                 isBuilt: (chunk) => !!this.streamer.chunk(chunk),
-                prepare: () => this.beastFigures[0].prepare(stone),
+                prepare: () => this.beastFigures[0].prepare(cut),
                 findUnseen: (from, chunk) => {
                     const { chunkSize } = worldConfig;
                     const { elevation = from[1] } = this.streamer.chunk(chunk) ?? {};
@@ -1247,7 +1248,7 @@ export class App {
                             !this.couldBeSeen({ feet: at, turn: 0 }),
                     );
                 },
-                comeAlong: (way) => this.beastHunt.comeAlong(stone, way),
+                comeAlong: (way) => this.beastHunt.comeAlong(cut, way),
                 out: () => this.beastHunt.nowOf('goat'),
                 tread: (at, distance, weight) => this.hearTread('goat', at, distance, weight),
                 scream: (at, distance) => this.audio.scream(this.heardOff(at, distance), farness(distance)),

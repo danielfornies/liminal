@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { BuiltBeast } from '../../construction/buildChunk';
 import { beasts } from '../../design/huntingBeasts';
-import type { BeastStone } from '../../types/chunk';
+import type { BeastCut } from '../../types/chunk';
 import type { Vec3 } from '../../types/geometry';
 import type { Collider } from '../../types/world';
 import { StandingBeasts } from '../StandingBeasts';
@@ -14,14 +14,16 @@ if (!wakes || !wreckWakes) throw new Error('Neither wakes from its place');
 const near: Vec3 = [0, 0, wakes.passed - 1];
 const past: Vec3 = [0, 0, wakes.from + 1];
 
-/** One wolf at the origin, or whatever is cut from `stone`, in a chunk that can be built again, and a player who sees it or not. */
-const one = (gone: string[] = [], stone: BeastStone = 'basalt') => {
+const wolfCut: BeastCut = { stone: 'basalt', breed: 'starved' };
+
+/** One wolf at the origin, or whatever is cut so, in a chunk that can be built again, and a player who sees it or not. */
+const one = (gone: string[] = [], cut: BeastCut = wolfCut) => {
     const view = { sees: true, shown: true };
     const built = () => {
         const wolf: BuiltBeast = {
             feet: [0, 0, 0],
             turn: 0,
-            stone,
+            cut,
             collider,
             show: (isThere) => {
                 view.shown = isThere;
@@ -52,7 +54,7 @@ describe('the wolves that stand in the wild', () => {
         wolves.update(past);
         expect(wolves.behind).toEqual([]);
         pass();
-        expect(wolves.behind).toEqual([{ key, beast: 'wolf', stone: 'basalt', distance: past[2] }]);
+        expect(wolves.behind).toEqual([{ key, beast: 'wolf', cut: wolfCut, distance: past[2] }]);
         view.sees = true;
         wolves.update(past);
         expect(wolves.behind).toEqual([]);
@@ -64,7 +66,7 @@ describe('the wolves that stand in the wild', () => {
     test('leave their place empty as they hunt, and are back once nobody sees it', () => {
         const { wolves, view, chunks, rebuild, pass } = one();
         pass();
-        expect(wolves.take(key, past)?.stone).toBe('basalt');
+        expect(wolves.take(key, past)?.cut).toEqual(wolfCut);
         expect(wolves.take(key, past)).toBeUndefined();
         expect(view.shown).toBe(false);
         expect(chunks[0].colliders).toEqual([]);
@@ -114,7 +116,7 @@ describe('the wrecks that lie in the works', () => {
     const { seen, passed, from, level = 0 } = wreckWakes;
     /** Whether one wakes behind someone who saw it from `least` metres at the nearest, `height` over it, and is now `left` metres on. */
     const wakesAfter = (least: number, height = 0, left = from + 1): boolean => {
-        const { wolves, view } = one([], 'rustDeep');
+        const { wolves, view } = one([], { stone: 'rustDeep' });
         wolves.update([0, height, seen - 0.5]);
         wolves.update([0, height, least]);
         view.sees = false;
