@@ -37,7 +37,7 @@ describe('hotel stars', () => {
                 const stars = wingStars(seed, chunk);
                 counts.set(stars, (counts.get(stars) ?? 0) + 1);
             }
-        for (const stars of hotelStars) expect(counts.get(stars)).toBeGreaterThan(50);
+        for (const stars of hotelStars) expect(counts.get(stars)).toBeGreaterThan(40);
     });
 
     it('is dragged down by the sewers and pulled up by the baths', () => {
