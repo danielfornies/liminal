@@ -2793,7 +2793,7 @@ export class App {
 
         return new LampShadows(this.renderer, count, (lamp) => {
             const chunk = this.streamer.chunkAt([lamp.x, lamp.z]);
-            return chunk && shadowsBegin(lamp.clone().sub(chunk.group.position), chunk.batches);
+            return chunk ? shadowsBegin(lamp.clone().sub(chunk.group.position), chunk.batches) : 0.25;
         });
     }
 

@@ -1,4 +1,5 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { fabricTexture, plasterTexture } from '../textures/surfaceTextures';
 import { looseNet, runningBands, swellingSpots } from '../textures/thrownTextures';
 import { plankTexture } from '../textures/woodTextures';
@@ -22,7 +23,9 @@ const textures = {
     charcoalWall: recipe(() => plasterTexture({ seed: 12111, color: hex('#303236') })),
     ochreWall: recipe(() => plasterTexture({ seed: 12112, color: hex('#b98d4a') })),
     lilacWall: recipe(() => plasterTexture({ seed: 12114, color: hex('#a39aa6') })),
-    granite: recipe(() => plasterTexture({ seed: 12115, color: hex('#8e9093') })),
+    granite: laidAt([5, 5], (meters) =>
+        photoGroundTexture({ seed: 12115, color: hex('#8e9093'), meters, ground: 'pebbledConcrete', roughness: 0.3 }),
+    ),
     turbineFloor: laidAt([6, 6], (meters) =>
         plasterTexture({ seed: 12116, color: hex('#9b9da0'), meters, photo: 'concrete' }),
     ),
@@ -80,8 +83,8 @@ export const galleryMaterials = {
     /** Big slabs of polished grey granite, flecked and a little darker here and there. */
     galleryGranite: {
         kind: 'standard',
-        textures: textures.granite,
-        repeatMeters: [5, 5],
+        ...textures.granite,
+        normalScale: 0.12,
         footstep: 'tile',
         roughness: 0.3,
         reflection: { intensity: 0.65 },

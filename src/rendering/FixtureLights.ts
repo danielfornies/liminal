@@ -5,6 +5,7 @@ import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Hang } from '../types/lights';
 import type { LightFixture } from '../types/world';
+import { spreadOf } from './lightField/bake';
 import { swungPoint } from './weather/swing';
 
 /** A fixture and the light seed of the chunk it belongs to. */
@@ -22,8 +23,11 @@ export type LampSway = { power: (position: Vec3) => number; warmth: (position: V
 /** The colour a lamp turns towards as it warms, and how far it goes at most. */
 const warmLight = { color: new Color(0xffb765), most: 0.6 };
 
-/** One of the lamps that light surfaces, `intensity` in candela, shining as far as `distance` metres; out at 0. */
-export type Lamp = { position: Vector3; color: Color; intensity: number; distance: number };
+/**
+ * One of the lamps that light surfaces, `intensity` in candela, shining as far as `distance` metres; out at 0. `spread` is how
+ * far its light goes in the light field (`spreadOf` in `lightField/bake.ts`).
+ */
+export type Lamp = { position: Vector3; color: Color; intensity: number; distance: number; spread: number };
 
 /** A fixture in reach: how much of its light arrives, how far it reaches, and how it ranks for a point light. */
 type Candidate = { seed: number; weight: number; reach: number; score: number };
@@ -62,6 +66,7 @@ export class FixtureLights {
             color: new Color(),
             intensity: 0,
             distance: 0,
+            spread: 0,
         }));
         this.slots = new HeldSlots(count, lampHandover);
     }
@@ -90,6 +95,7 @@ export class FixtureLights {
             const level = lightLevel(fixture.behavior, seconds, candidate.seed);
             lamp.intensity = fixture.candela * level * candidate.weight * slot.presence * supply;
             lamp.distance = candidate.reach * 1.4;
+            lamp.spread = spreadOf(fixture);
         });
     }
 
@@ -109,14 +115,14 @@ export class FixtureLights {
             lamp.position.set(...fixture.position);
             lamp.color.setHex(fixture.color);
             lamp.distance = candidate.reach * 1.4;
+            lamp.spread = spreadOf(fixture);
         });
         draw();
         this.lamps.forEach((lamp, index) => {
-            const { position, color, intensity, distance } = before[index];
+            const { position, color, ...rest } = before[index];
             lamp.position.copy(position);
             lamp.color.copy(color);
-            lamp.intensity = intensity;
-            lamp.distance = distance;
+            Object.assign(lamp, rest);
         });
     }
 }

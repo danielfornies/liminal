@@ -14,7 +14,9 @@ const textures = {
     conventWhite: laidAt([2, 2], (meters) => plasterTexture({ seed: 13001, color: hex('#ece7da'), meters })),
     conventPlaster: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 13002, color: hex('#dccdac'), meters })),
     conventOchre: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 13003, color: hex('#dcb878'), meters })),
-    conventStone: recipe(() => plasterTexture({ seed: 13004, color: hex('#d8cbad') })),
+    conventStone: laidAt([2, 2], (meters) =>
+        plasterTexture({ seed: 13004, color: hex('#d8cbad'), meters, photo: 'rock' }),
+    ),
     conventPaving: recipe(() =>
         crazyPavingTexture({
             seed: 13005,
@@ -112,9 +114,8 @@ export const conventMaterials = {
     /** What stands out in the rain: the cloister's arches and the ruin, with the black the wet has left down them. */
     conventStone: {
         kind: 'standard',
-        textures: textures.conventStone,
+        ...textures.conventStone,
         patches: { cover: 0.3, meters: 1.7, amount: 0.24, color: '#6a5f4c' },
-        repeatMeters: [2, 2],
         normalScale: 1.7,
     },
     /** Warm distemper on the walls indoors, the colour of the end of the day. */

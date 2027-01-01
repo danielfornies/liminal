@@ -84,7 +84,7 @@ import {
 } from './nodes/air';
 import { bedroomBeyond } from './nodes/bedroomBeyond';
 import { causticPattern } from './nodes/caustics';
-import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
+import { contactLightThrough, contactShadowsAt, fillThrough } from './nodes/contactShade';
 import { drivenPosition } from './nodes/drives';
 import { fanOpening } from './nodes/fan';
 import { mirroredAlpha, withReflection } from './nodes/floorMirror';
@@ -307,7 +307,9 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         irradiance.assign(water ? fill.mul(water.daylight).add(litByWater(shared, water)) : fill);
         const field = this.lampsHere().toVar();
         irradiance.assign(
-            irradiance.mul(field.a).add(field.rgb.mul(contactFillThrough(shared, finish.contactShadows))),
+            irradiance
+                .mul(field.a)
+                .add(fillThrough(shared, field.rgb, finish.contactShadows, positionWorld, normalWorld)),
         );
 
         // Fans' light is kept apart: their blades shade everything else that lights the surface, not it.

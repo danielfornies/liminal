@@ -1,6 +1,9 @@
-import { abs, dot, Fn, float, If, select, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, dot, Fn, float, If, int, max, select, sqrt, vec2, vec3, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { lightFieldConfig } from '../../rendering/lightField/bake';
 import type { SharedUniforms } from '../sharedUniforms';
+import { facingShare } from './air';
+import { fieldFalloff } from './fieldFalloff';
 
 /**
  * How deep the shadows of the lamps chosen for them lie at `position`, from 0 to 1, one channel a lamp: as
@@ -36,9 +39,41 @@ export const contactLightThrough = (
     return select(channel.lessThan(0), 1, shadow.oneMinus());
 };
 
+/** The least of the light field's fill that is left in any shadow: what has bounced there, and what a field of metre cells blurs. */
+const leastFill = 0.12;
+
 /**
- * How much of the light field's fill gets past what stands near a point with `shadows` on it: that fill is
- * mostly the same lamps' light, spread through a room that lets furniture pass (see `ContactShadows`).
+ * The light of the field, `light`, left on a surface at `position` facing `normal` with `shadows` on it. The field spreads each
+ * lamp's light through the room past any furniture (see `ContactShadows`). So whatever hides a lamp from the surface takes away
+ * what that lamp gave the field there, and leaves what others gave and what bounced.
  */
-export const contactFillThrough = (shared: SharedUniforms, shadows: Node<'vec3'>): Node<'float'> =>
-    dot(shadows, shared.u_contactFill).oneMinus();
+export const fillThrough = (
+    shared: SharedUniforms,
+    light: Node<'vec3'>,
+    shadows: Node<'vec3'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'vec3'> =>
+    Fn(() => {
+        const taken = vec3(0).toVar();
+        const { u_contactOwners: owners, u_lamps: lamps } = shared;
+        for (const [shadow, owner] of [
+            [shadows.x, owners.x],
+            [shadows.y, owners.y],
+            [shadows.z, owners.z],
+        ])
+            If(shadow.greaterThan(0.004).and(owner.greaterThanEqual(0)), () => {
+                const place = int(owner).mul(2).toVar();
+                const power = lamps.element(place.add(1)).toVar();
+                const toLamp = lamps.element(place).xyz.sub(position).toVar();
+                const distanceSquared = dot(toLamp, toLamp).toVar();
+                // As much more as the field gives a side turned to where its light comes from (`lightFieldOn`).
+                const facing = dot(toLamp, normal)
+                    .div(sqrt(distanceSquared.add(1e-6)))
+                    .mul(facingShare)
+                    .add(1);
+                const given = fieldFalloff(distanceSquared, power.w).mul(facing).mul(lightFieldConfig.gain);
+                taken.addAssign(power.rgb.mul(given).mul(shared.u_lightFieldStrength).mul(shadow));
+            });
+        return max(light.sub(taken), light.mul(leastFill));
+    })();

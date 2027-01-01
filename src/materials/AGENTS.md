@@ -253,8 +253,8 @@ and pores come from CC0 photographs of real surfaces from Poly Haven, each liste
 - rock, bedded strata, cut stone, setts, concrete, asphalt and soil keep their own generators' stains,
   joints and cracks, and `overlayPhoto` lays a photograph's pores and fissures over them;
 - plaster and old paint (`plasterTexture`) keep only their soft mottling and take every stroke and pit from the photograph, `plaster`
-  unless another is named, as smooth concrete names `concrete`. Given no `meters` it lays none, for the white walls of a
-  gallery and for what is no plaster at all;
+  unless another is named, as smooth concrete names `concrete`. Weathered stone names `rock`. Given no `meters` it lays none and is quite
+  smooth, for the white walls of a gallery and a polished floor;
 - carpet takes the relief of its loops from the photograph and next to none of its dye (`pileContrast`), since yellow threads
   run through the one there is;
 - cloth (`fabricTexture`, `fabricPanelTexture`) repeats its photograph edge to edge (`tiledPhoto`), so its threads run on unbroken;

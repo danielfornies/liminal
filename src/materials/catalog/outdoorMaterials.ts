@@ -94,7 +94,7 @@ const textures = {
     railwayStone: laidAt([2.4, 2], (meters) =>
         courseStoneTexture({ seed: 8263, color: hex('#b39169'), courses: 5, meters }),
     ),
-    sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72') })),
+    sandstone: laidAt([3, 3], (meters) => plasterTexture({ seed: 74, color: hex('#c79f72'), meters, photo: 'rock' })),
     panelConcrete: laidAt([3.2, 2.8], (meters) =>
         boardFormedConcreteTexture({ seed: 75, color: hex('#a7a49b'), boards: 2, meters }),
     ),
@@ -116,7 +116,9 @@ const textures = {
         brightnessJitter: 0.2,
         grime: 0.85,
     }),
-    forestThicket: recipe(() => plasterTexture({ seed: 79, color: hex('#2a3322') })),
+    forestThicket: laidAt([4, 4], (meters) =>
+        photoGroundTexture({ seed: 79, color: hex('#2a3322'), meters, ground: 'grass' }),
+    ),
     fieldRender: recipe(() => pebbledashTexture({ seed: 8201, color: hex('#b3ab98') })),
     fieldBrick: tiles({
         seed: 8202,
@@ -369,9 +371,8 @@ export const outdoorMaterials = {
     gravel: { kind: 'standard', ...textures.gravel },
     sandstone: {
         kind: 'standard',
-        textures: textures.sandstone,
+        ...textures.sandstone,
         patches: { cover: 0.07, meters: 0.9, amount: 0.42 },
-        repeatMeters: [3, 3],
     },
     panelConcrete: {
         kind: 'standard',
@@ -442,9 +443,8 @@ export const outdoorMaterials = {
     /** Undergrowth too dense to see into, where a wall of the woods rises. */
     forestThicket: {
         kind: 'standard',
-        textures: textures.forestThicket,
+        ...textures.forestThicket,
         patches: { cover: 0.07, meters: 1.2, amount: 0.87 },
-        repeatMeters: [4, 4],
     },
     /** Needles and leaves high in the dark canopy, and the ferns under it. */
     foliageDark: { ...plain('#1e2a19', 0.85), sway: 0.22 },

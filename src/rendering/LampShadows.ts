@@ -53,7 +53,7 @@ export const lampShadowConfig = {
     reach: 16,
     fades: 0.2,
     /** How wide the light in a lamp is, from its middle, in metres: what makes a shadow soft the further it falls. */
-    bulb: 0.11,
+    bulb: 0.045,
     /** How far round from a point the lamp is looked towards for what stands between, as a tangent. */
     widest: 0.16,
     /** The least a shadow's edge is softened, as a tangent: about a texel and a half. */
@@ -75,8 +75,8 @@ type LampMap = {
     isWhole: boolean;
     /** The views still to draw. */
     due: number[];
-    /** Where its shadows begin; none for a lamp too shut in to throw any. */
-    begins: number | undefined;
+    /** Where its shadows begin. */
+    begins: number;
 };
 
 const allViews = [0, 1, 2, 3, 4, 5] as const;
@@ -129,7 +129,7 @@ export class LampShadows {
     constructor(
         private readonly renderer: WebGPURenderer,
         count: number,
-        private readonly beginAt: (lamp: Vector3) => number | undefined,
+        private readonly beginAt: (lamp: Vector3) => number,
     ) {
         const { texels, reach } = lampShadowConfig;
         this.maps = Array.from({ length: count }, (): LampMap => {
@@ -146,7 +146,7 @@ export class LampShadows {
                 renderer.setRenderTarget(target, face);
                 renderer.clear();
             }
-            return { target, at: new Vector3(), isWhole: false, due: [], begins: undefined };
+            return { target, at: new Vector3(), isWhole: false, due: [], begins: 0 };
         });
         renderer.setRenderTarget(null);
         this.slots = new HeldSlots(count, lampHandover);
@@ -181,7 +181,7 @@ export class LampShadows {
         this.drawDue(scene, chunks, slots);
         for (const [index, map] of this.maps.entries()) {
             const slot = slots[index];
-            const isThrown = !!slot && map.isWhole && map.begins !== undefined;
+            const isThrown = !!slot && map.isWhole;
             this.given.value[index].set(slot ? channelOf(slot.key) : -1, isThrown ? slot.presence : 0, 0, 0);
         }
         this.hasBegun ||= slots.some(Boolean);
@@ -198,14 +198,14 @@ export class LampShadows {
             map.at.copy(position);
             map.isWhole = false;
             map.begins = this.beginAt(position);
-            map.due = map.begins === undefined ? [] : [...allViews];
+            map.due = [...allViews];
         } else if (haveCastersMoved) map.due = [...new Set([...map.due, ...allViews])];
     }
 
     private drawDue(scene: Scene, chunks: readonly BuiltChunk[], slots: readonly (HeldSlot<Lamp> | undefined)[]): void {
         let left: number = this.hasBegun ? lampShadowConfig.viewsPerFrame : Number.POSITIVE_INFINITY;
         for (const [index, map] of this.maps.entries()) {
-            if (!slots[index] || map.begins === undefined) continue;
+            if (!slots[index]) continue;
 
             while (map.due.length > 0 && left > 0) {
                 this.drawView(scene, chunks, map, map.begins, map.due[0]);

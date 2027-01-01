@@ -574,8 +574,11 @@ floor along the foot of a partition, under a chair, beside a bed. Each frame a r
 about a metre towards each of the three lamps that light the view most, through that frame's depth:
 
 - whatever it passes behind shades the pixel, fully right against the surface and less further along;
-- the next frame's surfaces read the shadow where they stood in this one, and dim both that lamp's light and
-  part of the light field's fill (`contactConfig.fill`), which lets furniture pass;
+- the next frame's surfaces read the shadow where they stood in this one, and dim that lamp's light;
+- **they take as much from the light field as that lamp gave it there** (`fillThrough` in `materials/nodes/contactShade.ts`), since
+  the field lets furniture pass. What other lamps gave, and what bounced, stays. So a shadow is deep in a room with one lamp and
+  faint under a ceiling full of them. It works the lamp's share out as the bake does (`fieldFalloff`, `spreadOf`, `gain`), so **a
+  change to how the field spreads a lamp's light is made there too**;
 - a surface turned from a lamp, or hidden a frame ago, takes no shadow from it;
 - they fade as they pass from one lamp to another, by the same `lampHandover` as the point lights;
 - the shadows fade out between 14 and 22 m, and the `contactShadows` quality setting turns them off.
@@ -584,14 +587,16 @@ about a metre towards each of the three lamps that light the view most, through 
 quality: a chair's legs reach over the floor, and a door frame cuts the light of the hall:
 
 - each has a cube of the distances to what stands round it, 512 texels a side, drawn from where it burns. A surface looks back
-  through a disc as wide as the light in the lamp (`bulb`), so a shadow is sharp at the foot of a chair and melts as it falls;
+  through a disc as wide as the light in the lamp (`bulb`), so a shadow is sharp at the foot of a chair and melts as it falls. Much wider, and the legs and
+  slats of a chair melt away altogether;
+- behind a wall a lamp has no light to shadow, so `PointReach` is asked first how much of it gets there;
 - a cube is drawn two views a frame, and **only for a new lamp, or once something that throws a shadow came, went or moved**
   (`App.haveCastersMoved`). In a still room it costs only the looks;
 - they are found in the same half-size pass as the small shadows, into the same mask, and the darker of the two counts. So
   nothing is darkened twice, and no surface's shader knows of them;
 - they pass from lamp to lamp by `lampHandover`, and a lamp shows none before its cube is whole;
 - a lamp hangs in a shade that would shut it in, so each cube begins past it, as far out as the chunk's triangles say
-  (`shadowsBegin` in `construction/lampSight.ts`). A lamp shut in all the way to the furniture throws none;
+  (`shadowsBegin` in `construction/lampSight.ts`), and never as far as the nearest wall or table;
 - what has holes cut in it, such as leaves and grilles, throws none, or its cards would stand there as boards;
 - a phone draws none until somebody asks for them in the graphics menu (`lampShadowsFor` in `quality.ts`), and then only one
   lamp's. They need the contact shadows' pass, so they bring it with them.

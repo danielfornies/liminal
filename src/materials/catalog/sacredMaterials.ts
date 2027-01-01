@@ -96,8 +96,12 @@ const textures = {
     glassPearl: recipe(() => greatGlassTexture(9426, 'pearl')),
     glassNight: recipe(() => greatGlassTexture(9427, 'night')),
     glassVerdant: recipe(() => greatGlassTexture(9428, 'verdant')),
-    grownStone: recipe(() => plasterTexture({ seed: 9424, color: hex('#a5835c') })),
-    grownStoneAsh: recipe(() => plasterTexture({ seed: 9425, color: hex('#81776f') })),
+    grownStone: laidAt([2.4, 2.4], (meters) =>
+        plasterTexture({ seed: 9424, color: hex('#a5835c'), meters, photo: 'rock' }),
+    ),
+    grownStoneAsh: laidAt([2.4, 2.4], (meters) =>
+        plasterTexture({ seed: 9425, color: hex('#81776f'), meters, photo: 'rock' }),
+    ),
     spireMarble: recipe(() => marbleTexture({ seed: 9415, base: hex('#f7f2e8'), vein: hex('#dcb860') })),
     spireFloor: recipe(() =>
         marbleTexture({ seed: 9416, base: hex('#f4efe3'), vein: hex('#d6b158'), alternate: hex('#efe0b8'), slabs: 2 }),
@@ -226,20 +230,18 @@ export const sacredMaterials = {
     /** The air the great windows' light falls through; the glass gives it its colour. */
     windowShaft: { kind: 'volume', color: '#ffffff', intensity: 0.54, daylight: true },
     /** Smooth stone that grew rather than was laid: honey-coloured trunks, vaults and the bodies in them, and an ashen kind. */
-    grownStone: { kind: 'standard', textures: textures.grownStone, repeatMeters: [2.4, 2.4], roughness: 0.85 },
-    grownStoneAsh: { kind: 'standard', textures: textures.grownStoneAsh, repeatMeters: [2.4, 2.4], roughness: 0.85 },
+    grownStone: { kind: 'standard', ...textures.grownStone, roughness: 0.85 },
+    grownStoneAsh: { kind: 'standard', ...textures.grownStoneAsh, roughness: 0.85 },
     /** The same stones cut with a saw, so a figure's planes lie flat and only their arrises catch the light. */
     sawnStone: {
         kind: 'standard',
-        textures: textures.grownStone,
-        repeatMeters: [2.4, 2.4],
+        ...textures.grownStone,
         roughness: 0.7,
         normalScale: 0.12,
     },
     sawnStoneAsh: {
         kind: 'standard',
-        textures: textures.grownStoneAsh,
-        repeatMeters: [2.4, 2.4],
+        ...textures.grownStoneAsh,
         roughness: 0.7,
         normalScale: 0.12,
     },

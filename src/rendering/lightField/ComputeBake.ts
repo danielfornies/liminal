@@ -39,6 +39,7 @@ import {
     type WebGPURenderer,
 } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
+import { fieldFalloff } from '../../materials/nodes/fieldFalloff';
 import { namedLoop } from '../../materials/nodes/namedLoop';
 import { nodeOf } from '../../materials/nodes/nodeOf';
 import type { Vec2 } from '../../types/geometry';
@@ -139,13 +140,6 @@ const blockedBetween = ({ buffers, uniforms }: Inputs, from: Node<'vec2'>, to: N
         return blocked;
     })();
 
-/** `falloff` of `bake.ts`: how much of a light's power reaches `distanceSquared` metres² from it, out to `reach`. */
-const falloff = (distanceSquared: Node<'float'>, reach: Node<'float'>): Node<'float'> => {
-    const ratio = distanceSquared.div(reach.mul(reach));
-    const fade = max(float(1).sub(ratio.mul(ratio)), 0);
-    return fade.mul(fade).div(distanceSquared.add(1));
-};
-
 /** `lobe` of `bake.ts`: how much of its light a patch sends out at a cosine of `cosine` from the way it faces. */
 const lobe = (cosine: Node<'float'>): Node<'float'> => max(cosine.add(bounceConfig.wrap).div(1 + bounceConfig.wrap), 0);
 
@@ -200,7 +194,7 @@ const lightOnPatch = (inputs: Inputs, patch: Node<'uint'>, square: Node<'uint'>)
                 const distanceSquared = dot(toward, toward).toVar();
                 const cosine = dot(toward, normal).div(sqrt(distanceSquared.add(1e-6)));
                 const above = clamp(toward.y.negate().div(0.5), 0, 1);
-                const weight = falloff(distanceSquared, at.w)
+                const weight = fieldFalloff(distanceSquared, at.w)
                     .mul(max(cosine, 0))
                     .mul(mix(float(1), float(bounceConfig.upward), above));
                 light.addAssign(buffers.fixtures.element(fixture.mul(uint(2)).add(uint(1))).xyz.mul(weight));
@@ -325,7 +319,7 @@ const addBounced = (
                         const toward = position.sub(from.xyz).toVar();
                         const distanceSquared = dot(toward, toward).toVar();
                         const faces = buffers.sent.element(group.add(uint(2))).xyz;
-                        const weight = falloff(distanceSquared, float(bounceConfig.reach)).mul(
+                        const weight = fieldFalloff(distanceSquared, float(bounceConfig.reach)).mul(
                             lobe(dot(faces, toward).div(sqrt(distanceSquared.add(1e-6)))),
                         );
                         const color = buffers.sent.element(group.add(uint(1))).xyz;
@@ -408,7 +402,7 @@ const cellsKernel = (inputs: Inputs): ComputeNode =>
                 const toward = position.sub(at.xyz).toVar();
                 const distanceSquared = dot(toward, toward).toVar();
                 const color = buffers.fixtures.element(fixture.mul(uint(2)).add(uint(1))).xyz;
-                addLight(gathered, color, falloff(distanceSquared, at.w), toward, distanceSquared);
+                addLight(gathered, color, fieldFalloff(distanceSquared, at.w), toward, distanceSquared);
             });
         });
         const terms = buffers.columns.element(column).toVar();
