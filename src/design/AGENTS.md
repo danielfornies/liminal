@@ -1122,7 +1122,8 @@ wall. Once a room is finished, `liftTheGloom` (`wayLights.ts`) judges how much l
   Places below ground or shut away have none;
 - **then the zone's own lamps go up** (`lampLooks.ts`), on a wall or hung from the roof, until no more than
   `gloomConfig.share.to` of the floor is in gloom. The corners that are left stay dark;
-- glasshouses and the like, with the day all through them, and the halls kept dark (`darkHalls.ts`), are left alone.
+- glasshouses and the like, with the day all through them, the halls kept dark (`darkHalls.ts`) and the works in the
+  gallery whose light is part of them (`context.keepItsLight`) are left alone.
 
 **Nobody is ever left in the pitch dark.** Lamps fail at random, and in a wing whose power is failing nearly all of
 them do. So once a dark room is finished, its shell up, `lightTheDark` (`wayLights.ts`) walks every floor in reach

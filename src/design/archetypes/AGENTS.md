@@ -1115,7 +1115,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       the columns and the undone wall. They come up only where the world has grown strange, as the surreal rooms do, and at the
       end of a dead end. The rest may be met anywhere.
     - They do their walls out with `context.wallIn`, not `dressWalls`, so that no seam shows beside a tall opening, and are built
-      `undisturbed` (`galleryKit.ts`): nothing is dressed, left lying or painted on the walls beside the one idea.
+      `undisturbed` (`galleryKit.ts`): nothing is dressed, left lying or painted on the walls beside the one idea, and no lamp is
+      added to its light, so the recipe itself must give enough to see by.
   - **Light and looking-glass**, the wing beside it, by the same rules: one idea a room, no wink, no work that exists.
     - In `galleryMirrors.ts` the mirror is wrong about one thing: a great frame with no glass, everything before it set up again
       behind it the wrong way round, and one mistake among it; a dead chandelier that burns in the black pool under it; a

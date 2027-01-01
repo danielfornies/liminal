@@ -102,12 +102,13 @@ const addGrille = (context: ChunkContext, side: Side, along: number): void => {
 
 /**
  * A recipe for a room of one thing and nothing beside it: nothing is dressed or left lying in it, and once it is built every
- * bare metre of its walls is taken, so that no band, poster or window goes up there either.
+ * bare metre of its walls is taken, so that no band, poster, window or lamp goes up there either.
  */
 export const undisturbed =
     (build: Archetype['build']): Archetype['build'] =>
     (context) => {
         context.standAlone();
+        context.keepItsLight();
         build(context);
         const { size, ceilingHeight } = context;
         for (const side of sides)

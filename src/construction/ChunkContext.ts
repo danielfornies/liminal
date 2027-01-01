@@ -1370,6 +1370,7 @@ export class ChunkContext {
     }
 
     private isOneThing = false;
+    private isLitAsMade = false;
 
     /**
      * For a hall made of one thing: nothing is dressed, raised, strayed or left lying in it beside that. A dead end still ends in
@@ -1377,6 +1378,16 @@ export class ChunkContext {
      */
     standAlone(): void {
         this.isOneThing = true;
+    }
+
+    /** For a room whose light is part of the work in it: no lamp or window is put up there, however dark it is. */
+    keepItsLight(): void {
+        this.isLitAsMade = true;
+    }
+
+    /** Whether the room's light is to be left as it is (see {@link keepItsLight}). */
+    get keepsItsLight(): boolean {
+        return this.isLitAsMade;
     }
 
     /** Whether the room is a hall made of one thing (see {@link standAlone}). */

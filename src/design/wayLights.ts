@@ -295,7 +295,7 @@ export const gloomOf = (context: ChunkContext): number => gloomIn(context, sight
  */
 const liftTheGloom = (context: ChunkContext): void => {
     const { record, zone } = context.info;
-    if (context.isHome || context.isOutdoor || isDarkHall(record.archetype)) return;
+    if (context.isHome || context.isOutdoor || context.keepsItsLight || isDarkHall(record.archetype)) return;
 
     const darkness = zone.atmosphere.darkness ?? defaultDarkness(false);
     if (darkness < gloomConfig.sunlit) return;

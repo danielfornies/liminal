@@ -42,4 +42,9 @@ describe('a room lit by its own lamps', () => {
             expect(gloomOf(context), `${id} seed ${seed}`).toBeLessThan(0.5);
         }
     });
+
+    test.each(['lightWhirl', 'litReflection'] as const)('%s keeps the light it was made with', (id) => {
+        const layout = new WorldLayout(5, emptySave(), { zone: archetypes[id].zone, archetype: id });
+        expect(gloomOf(assembleChunk(layout.commitInfo({ x: 2, z: 3 })))).toBeGreaterThan(0.6);
+    });
 });
