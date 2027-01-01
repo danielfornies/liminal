@@ -615,6 +615,15 @@ export class MeshBatcher {
         }
     }
 
+    /** Draws `draw` `height` metres higher, in chunk coordinates. */
+    raised(height: number, draw: () => void): void {
+        const starts = new Map([...this.buckets.values()].map((bucket) => [bucket, bucket.positions.length]));
+        draw();
+        for (const bucket of this.buckets.values())
+            for (let at = (starts.get(bucket) ?? 0) + 1; at < bucket.positions.length; at += 3)
+                bucket.positions[at] += height;
+    }
+
     private carried({ pivot, length }: Hang, draw: () => void): void {
         this.carriedBy({ channel: 'hangs', values: [...this.toChunk(pivot), length] }, draw);
     }

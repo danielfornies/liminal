@@ -296,6 +296,9 @@ still builds on a level floor at 0, and the slope is laid over the whole room at
 - Lamps, spots, seats, rails and whatever sounds are lifted whole, by the slope beneath them.
 - **A tunnel that dips takes its shell down with it**, and only its water stands level, at `ChunkInfo.waterline`.
 - **`context.steadily` keeps what it builds where it says**: the shell of a room over the clouds, the land far below, a slide through several rooms.
+- **`context.raised` stands what it builds higher as it is**, with its doors and lamps: the front of a building among the villas, which
+  the street draws, and which is level whatever the street does (`standsOver` in `shell.ts`).
+- A room in the open is seen from afar on its slope as well (`standInOf`).
 - An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
 
 ## Only what the eye can see

@@ -495,7 +495,7 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
     return {
         contents,
         terrain: context.terrain,
-        hungDoors: context.hungDoors,
+        hungDoors: context.standingDoors,
         beams: context.beams,
         meshes,
         batches,

@@ -60,13 +60,25 @@ describe('the buildings among the villas', () => {
                         swellAt(beyond.swell, side === 'n' || side === 's' ? [along, far] : [far, along]);
                     const where = `${plot.x},${plot.z} ${side}`;
                     expect(Math.abs(info.elevation + level - ground), where).toBeLessThan(0.5);
-                    for (const room of [info, beyond])
-                        for (const door of build(room)
-                            .contents()
-                            .doors.filter((each) => each.key.startsWith(key))) {
+                    for (const room of [info, beyond]) {
+                        const { doors: hung, colliders } = build(room).contents();
+                        for (const door of hung.filter((each) => each.key.startsWith(key))) {
                             doors++;
                             expect(Math.abs(door.bottom - ground), where).toBeLessThan(0.5);
                         }
+                        // The half of its wall that each side builds reaches over the door from there.
+                        const border =
+                            (side === 'n' || side === 's' ? plot.z : plot.x) + (side === 's' || side === 'e' ? 1 : 0);
+                        const tops = colliders.flatMap((each) => {
+                            if (each.shape !== 'box' || !each.wall || each.top === undefined) return [];
+
+                            const [from, to] = side === 'n' || side === 's' ? [each.z0, each.z1] : [each.x0, each.x1];
+                            return from <= border * chunkSize + 0.01 && to >= border * chunkSize - 0.01
+                                ? [each.top]
+                                : [];
+                        });
+                        if (tops.length) expect(Math.max(...tops) - ground, where).toBeGreaterThan(2.2);
+                    }
                 }
             expect(doors).toBeGreaterThan(0);
         },

@@ -3,6 +3,7 @@ import { neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { type ArchetypeId, archetypes } from '../archetypes';
+import { homeStreetsAt } from '../journey';
 import { meetingConfig, zonesSuiting } from '../meetings';
 import { borderRooms } from './borderRooms';
 
@@ -23,7 +24,9 @@ const roomsOf = (seed: number): BorderRoom[] => {
     if (known) return known;
 
     const layout = new WorldLayout(seed, emptySave());
-    const rooms = borderRooms(layout, seed).map((room) => {
+    // The streets of home keep to their plan, whatever they border.
+    const bordering = borderRooms(layout, seed).filter((room) => !homeStreetsAt(seed, room));
+    const rooms = bordering.map((room) => {
         const { archetype } = layout.chunk(room);
         return {
             archetype,
