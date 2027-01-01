@@ -3,8 +3,8 @@ import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { MeshBatcher } from '../../construction/MeshBatcher';
 import type { StandInGrain } from '../../construction/standIn';
 import type { MaterialLibrary } from '../../materials/MaterialLibrary';
-import { chunkKey, chunkOfKey, chunksBetween } from '../chunkKeys';
-import { StandInRing, standInRingConfig } from '../StandInRing';
+import { chunkKey, chunkOfKey, chunksBetween, offsetsAround } from '../chunkKeys';
+import { StandInRing, type StandInWorld, standInRingConfig } from '../StandInRing';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave } from '../worldSave';
 
@@ -14,7 +14,7 @@ const radius = 8;
 const awayOf = (key: string): number => chunksBetween(chunkOfKey(key), { x: 0, z: 0 });
 
 /** A ring over a plain world, with what it drew, in which chunks are built by naming them. */
-const ringOver = () => {
+const ringOver = (planAfar?: StandInWorld['planAfar']) => {
     const layout = new WorldLayout(5, emptySave(), { zone: 'downs' });
     const built = new Set<string>();
     const drawn: { key: string; grain: StandInGrain }[] = [];
@@ -26,6 +26,7 @@ const ringOver = () => {
         scene,
         {
             plannedInfo: (coordinates) => layout.plannedInfo(coordinates),
+            planAfar,
             isBuilt: (coordinates) => {
                 looks++;
                 return built.has(chunkKey(coordinates));
@@ -135,5 +136,26 @@ describe('the ring of stand-ins', () => {
         expect(thrownAway).toBe(0);
         expect(scene.children.filter((mesh) => first.has(mesh)).length).toBeGreaterThan(0);
         expect(cornersIn(scene)).toBeGreaterThan(0);
+    });
+
+    test('the far ones stand once they are planned off the page, and are asked for again where that came to nothing', async () => {
+        const layout = new WorldLayout(5, emptySave(), { zone: 'downs' });
+        const asked: number[] = [];
+        const { ring, drawn, settle } = ringOver(async (chunks) => {
+            asked.push(chunks.length);
+            return asked.length === 1 ? undefined : chunks.map((chunk) => layout.plannedInfo(chunk));
+        });
+        ring.surround([8, 8]);
+        const atOnce = drawn.length;
+        for (let turn = 0; turn < 60; turn++) {
+            settle([8, 8], 4);
+            await Promise.resolve();
+            await Promise.resolve();
+        }
+        expect(Math.max(...asked)).toBeLessThanOrEqual(standInRingConfig.plannedAtOnce);
+        expect(drawn.length).toBeGreaterThan(atOnce);
+        const standing = new Set(drawn.map(({ key }) => key));
+        const reached = offsetsAround(radius).map(([x, z]) => chunkKey({ x, z }));
+        expect(reached.filter((key) => !standing.has(key))).toEqual([]);
     });
 });

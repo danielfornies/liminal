@@ -12,6 +12,25 @@ This applies to every dream, including the one you are in.
 - There was a hall with a floor like spilled milk. It has been swept. It was pebbles all along.
 - The rust has been left out a little longer.
 
+## 1 January 2027, thinking ahead
+
+This applies to every dream, including the one you are in. It is for phones, mostly.
+
+- Each time you went through a few rooms, everything stopped while we decided what came next. You may have thought that was part of it.
+- Somebody else decides now, in another room. They started before you did.
+- The rooms are the same ones you would have been given. We have compared.
+- Instructions for the light are read out a little at a time. Before, nobody was allowed to move until they were finished.
+- A shadow may now arrive slightly after the thing it belongs to. Please wait for it.
+
+## 1 January 2027, the room answers
+
+This applies to every dream, including the one you are in.
+
+- Every room used to have the same echo. It was the echo of a large tiled hall, and nobody knew where the hall was. It has been given back.
+- Each room now answers in its own voice. Churches take their time. Carpets would rather not.
+- Your steps in the metro come back to you sooner than they do in the cathedral. They are your steps. We checked.
+- Out in the fields, nothing answers. This is normal.
+
 ## 1 January 2027, folded
 
 This applies to every dream, including the one you are in.

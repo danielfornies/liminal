@@ -260,6 +260,7 @@ import {
 } from './chunkKeys';
 import { onlyWayBetween } from './onlyWay';
 import { roomsAhead } from './placesToWake';
+import type { SaveChange } from './planMirror';
 import { pocketsOf } from './pockets';
 import { blockOnGrid, blocksRound, pairsRound, type RoomBlock, squaresRound } from './roomBlocks';
 import { layoutSkyWalk, type SkyWalk } from './skyWalk';
@@ -579,8 +580,8 @@ const blankMemo = (): Memo => ({ chunks: new Map(), elevations: new Map(), edges
  * journey: its plan's chunks are the world, walled off from all beyond them, and the plan names its exit.
  */
 export class WorldLayout {
-    /** True when the save changed since it was last stored. */
-    dirty = false;
+    private isDirty = false;
+    private changes = 0;
     private readonly discovered: Set<string>;
     /** Set while the journey is planned: the exit is not chosen yet, and rules worked out once are kept. */
     private planning = false;
@@ -678,6 +679,41 @@ export class WorldLayout {
         const { chunkSize } = worldConfig;
         const middles = [leavesAt / 2, (returnsFrom + journey.length) / 2].map((along) => middleAt(this.seed, along));
         return { streets: middles.map(({ x, z }): Vec2 => [x * chunkSize, z * chunkSize]) };
+    }
+
+    /** True when the save changed since it was last stored. */
+    get dirty(): boolean {
+        return this.isDirty;
+    }
+
+    set dirty(isDirty: boolean) {
+        this.isDirty = isDirty;
+        if (isDirty) this.changes++;
+    }
+
+    /** Counts every change to the plan made here, but not those {@link adopt}ed: a mirror of it is out of step after one. */
+    get revision(): number {
+        return this.changes;
+    }
+
+    /** Takes over what a mirror of this world settled (`planMirror.ts`), as if it had been settled here. */
+    adopt({ chunks, edges, others }: SaveChange): void {
+        const put = <T>(known: Record<string, T>, changed: [string, T | undefined][]) => {
+            for (const [key, value] of changed)
+                if (value === undefined) delete known[key];
+                else known[key] = value;
+        };
+        put(this.save.chunks, chunks);
+        put(this.save.edges, edges);
+        for (const key of others.gone) delete this.save[key];
+        Object.assign(this.save, others.changed);
+        // A stretch newly chosen lays the ground ahead anew; a room merely built changes only what was kept between rooms.
+        if (others.changed.stretches) {
+            useDreamtStretches(this.seed, others.changed.stretches);
+            this.forgetGround();
+        }
+        this.kept = undefined;
+        this.isDirty = true;
     }
 
     /** The kind of dream this world is, as its save names it. */
@@ -1891,7 +1927,8 @@ export class WorldLayout {
 
         this.discovered.add(key);
         (this.save.discovered ??= []).push(key);
-        this.dirty = true;
+        // Only the map reads it: the plan is as it was.
+        this.isDirty = true;
     }
 
     /**

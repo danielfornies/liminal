@@ -1,0 +1,167 @@
+diff --git a/build/three.webgpu.js b/build/three.webgpu.js
+index 56cd17d29de6ab47a00c89b4fbdbfd5ff40dc561..dfb6d7251071390f2c7c44ad693a9a202b80587e 100644
+--- a/build/three.webgpu.js
++++ b/build/three.webgpu.js
+@@ -8709,7 +8709,23 @@ class Pipelines extends DataMap {
+ 	 */
+ 	updateForRender( renderObject ) {
+ 
+-		this.getForRender( renderObject );
++		// A camera with `userData.whenCompiled` leaves out what is new to it until its pipeline is compiled, and is told then,
++		// rather than hold up the frame.
++
++		const { whenCompiled } = renderObject.camera.userData;
++
++		if ( whenCompiled === undefined ) {
++
++			this.getForRender( renderObject );
++			return;
++
++		}
++
++		const promises = [];
++
++		this.getForRender( renderObject, promises );
++
++		if ( promises.length > 0 ) Promise.all( promises ).then( whenCompiled );
+ 
+ 	}
+ 
+@@ -17054,6 +17070,19 @@ class NodeBuilder {
+ 	 */
+ 	build() {
+ 
++		const stages = this.buildInStages();
++
++		while ( stages.next().done === false );
++
++		return this;
++
++	}
++
++	/**
++	 * Builds as `build()` does, a stage at a time, for a caller that lets frames be drawn in between.
++	 */
++	* buildInStages() {
++
+ 		this.prebuild();
+ 
+ 		// setup() -> stage 1: create possible new nodes and/or return an output reference node
+@@ -17094,6 +17123,8 @@ class NodeBuilder {
+ 
+ 				}
+ 
++				yield;
++
+ 			}
+ 
+ 		}
+@@ -17104,9 +17135,10 @@ class NodeBuilder {
+ 		// stage 4: build code for a specific output
+ 
+ 		this.buildCode();
+-		this.buildUpdateNodes();
+ 
+-		return this;
++		yield;
++
++		this.buildUpdateNodes();
+ 
+ 	}
+ 
+@@ -18808,6 +18840,43 @@ class NodeManager extends DataMap {
+ 	 * @param {RenderObject} renderObject - The render object.
+ 	 * @return {NodeBuilderState} The node builder state.
+ 	 */
++	/**
++	 * Builds the nodes of a render object ahead of `getForRender()`, calling `pause` between the stages.
++	 * What fails here fails again in `getForRender()`, which reports it.
++	 *
++	 * @param {RenderObject} renderObject - The render object.
++	 * @param {Function} pause - Returns a promise to wait for, or undefined to go straight on.
++	 */
++	async buildAhead( renderObject, pause ) {
++
++		if ( this.get( renderObject ).nodeBuilderState !== undefined ) return;
++
++		const cacheKey = this.getForRenderCacheKey( renderObject );
++
++		if ( this.nodeBuilderCache.has( cacheKey ) ) return;
++
++		const nodeBuilder = this._createNodeBuilder( renderObject, renderObject.material );
++
++		try {
++
++			for ( const stages = nodeBuilder.buildInStages(); stages.next().done === false; ) {
++
++				const paused = pause();
++
++				if ( paused !== undefined ) await paused;
++
++			}
++
++		} catch ( e ) {
++
++			return;
++
++		}
++
++		this.builtAhead = { renderObject, cacheKey, nodeBuilder };
++
++	}
++
+ 	getForRender( renderObject ) {
+ 
+ 		const renderObjectData = this.get( renderObject );
+@@ -18824,11 +18893,16 @@ class NodeManager extends DataMap {
+ 
+ 			if ( nodeBuilderState === undefined ) {
+ 
+-				let nodeBuilder = this._createNodeBuilder( renderObject, renderObject.material );
++				const { builtAhead } = this;
++				const isBuilt = builtAhead !== undefined && builtAhead.renderObject === renderObject && builtAhead.cacheKey === cacheKey;
++
++				let nodeBuilder = isBuilt ? builtAhead.nodeBuilder : this._createNodeBuilder( renderObject, renderObject.material );
++
++				if ( isBuilt ) this.builtAhead = undefined;
+ 
+ 				try {
+ 
+-					nodeBuilder.build();
++					if ( isBuilt === false ) nodeBuilder.build();
+ 
+ 				} catch ( e ) {
+ 
+@@ -25298,11 +25372,31 @@ class Renderer {
+ 			const itemPrecompilationState = item.precompilationState;
+ 			itemPrecompilationState.item = item;
+ 
++			// The nodes are built a stage at a time, the state put back whenever frames are drawn in between.
++
++			const pause = () => {
++
++				if ( scheduler.needsYield() === false ) return undefined;
++
++				this._finishPreCompile();
++
++				return scheduler.yield().then( () => this._beginPreCompile( itemPrecompilationState ) );
++
++			};
++
+ 			this._beginPreCompile( itemPrecompilationState );
+ 
+ 			try {
+ 
+-				const renderObject = this._objects.get( item.object, item.material, item.scene, item.camera, item.lightsNode, item.renderContext, item.clippingContext, item.passId );
++				const getRenderObject = () => this._objects.get( item.object, item.material, item.scene, item.camera, item.lightsNode, item.renderContext, item.clippingContext, item.passId );
++
++				await this._nodes.buildAhead( getRenderObject(), pause );
++
++				const paused = pause();
++
++				if ( paused !== undefined ) await paused;
++
++				const renderObject = getRenderObject();
+ 				renderObject.drawRange = item.object.geometry.drawRange;
+ 				renderObject.group = item.group;
+ 
