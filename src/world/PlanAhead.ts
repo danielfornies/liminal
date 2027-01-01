@@ -1,9 +1,11 @@
 import type { Drawing, DrawRequest } from '../construction/chunkWorker';
+import type { FarChunk, FarDrawing } from '../construction/standIn';
 import type { BakedAir } from '../rendering/atmosphere/AirBake';
 import { WorkerPool } from '../shared/WorkerPool';
 import type { ChunkInfo } from '../types/chunk';
 import type { ChunkCoordinates } from '../types/world';
 import { othersOf, type PlanAnswer, type PlanQuestion } from './planMirror';
+import type { PlannedStandIn } from './StandInRing';
 import type { LayoutOverrides, WorldLayout } from './WorldLayout';
 
 /** How often choosing the way on may come to nothing before the page chooses it after all. */
@@ -54,10 +56,10 @@ export class PlanAhead {
         this.layout.dreamAhead(here);
     }
 
-    /** What chunks would be built as, settling nothing; undefined where it has to be asked again. */
-    async glimpse(chunks: readonly ChunkCoordinates[]): Promise<ChunkInfo[] | undefined> {
-        const answer = await this.ask({ kind: 'glimpse', chunks });
-        return answer?.kind === 'glimpse' ? answer.infos : undefined;
+    /** What chunks would be built as, settling nothing, each drawn as it looks from afar; undefined where it has to be asked again. */
+    async glimpse(wanted: readonly FarChunk[], drawing: FarDrawing): Promise<PlannedStandIn[] | undefined> {
+        const answer = await this.ask({ kind: 'glimpse', wanted, drawing });
+        return answer?.kind === 'glimpse' ? answer.standIns : undefined;
     }
 
     /** The air round a chunk, baked; undefined where it has to be asked again. */

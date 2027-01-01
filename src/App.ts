@@ -28,7 +28,7 @@ import { openSpanOf, wallFacePoint } from './construction/edgeFrame';
 import { shadowsBegin } from './construction/lampSight';
 import { vigilChairSize } from './construction/props/vigilChair';
 import { fetchScans } from './construction/sculpt/scans';
-import { farWaysOf, standInOf } from './construction/standIn';
+import { type FarDrawing, farDrawings } from './construction/standIn';
 import { abyssConfig } from './design/abyss';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
@@ -1010,10 +1010,11 @@ export class App {
     }
 
     /** What the stand-ins of every kind ask of the world. */
-    private get standInWorld(): StandInWorld {
+    /** The world as a ring of stand-ins that shows `drawing` of it asks about it. */
+    private standInWorld(drawing: FarDrawing): StandInWorld {
         return {
             plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
-            planAfar: this.plans.isThere ? (chunks) => this.plans.glimpse(chunks) : undefined,
+            planAfar: this.plans.isThere ? (wanted) => this.plans.glimpse(wanted, drawing) : undefined,
             isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
             isGone: (coordinates) => this.layout.isGone(coordinates),
             builds: () => this.streamer.version,
@@ -1023,21 +1024,21 @@ export class App {
     /** Rough stand-ins carrying the world on, `radius` chunks out, past the chunks built round the player. */
     private createStandIns(radius: number): StandInRing {
         const material = createStandInMaterial(this.shared, { reachMeters: radius * worldConfig.chunkSize });
-        return new StandInRing(this.scene, this.standInWorld, this.library, {
+        return new StandInRing(this.scene, this.standInWorld('likeness'), this.library, {
             radius,
             sectorChunks: 6,
             coarseFrom: standInRingConfig.coarseFrom,
-            draw: standInOf,
+            draw: farDrawings.likeness,
             material,
         });
     }
 
     /** The ways over the clouds, `radius` chunks out, thinning away into the air at the last. */
     private createFarWays(radius: number): StandInRing {
-        return new StandInRing(this.scene, this.standInWorld, this.library, {
+        return new StandInRing(this.scene, this.standInWorld('ways'), this.library, {
             radius,
             sectorChunks: 8,
-            draw: farWaysOf,
+            draw: farDrawings.ways,
             includes: (coordinates) => this.layout.carriesWay(coordinates),
             material: createStandInMaterial(this.shared, farWayLook(this.shared, radius * worldConfig.chunkSize)),
             isPastFarPlane: true,

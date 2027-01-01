@@ -1,4 +1,4 @@
-import { Color, Scene } from 'three';
+import { Color, Mesh, Scene } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { MeshBatcher } from '../../construction/MeshBatcher';
 import type { StandInGrain } from '../../construction/standIn';
@@ -64,15 +64,16 @@ const ringOver = (planAfar?: StandInWorld['planAfar']) => {
     };
 };
 
+/** How many corners are drawn. Those of what was taken off a sheet all lie in one point. */
 const cornersIn = (scene: Scene): number =>
-    scene.children.reduce(
-        (sum, child) =>
-            sum +
-            ('geometry' in child
-                ? (child.geometry as { attributes: { position: { count: number } } }).attributes.position.count
-                : 0),
-        0,
-    );
+    scene.children.reduce((sum, child) => {
+        if (!(child instanceof Mesh)) return sum;
+
+        const { array } = child.geometry.getAttribute('position');
+        let corners = 0;
+        for (let at = 0; at < child.geometry.drawRange.count; at++) if (array[at * 3 + 1] !== 0) corners++;
+        return sum + corners;
+    }, 0);
 
 describe('the ring of stand-ins', () => {
     test('only the nearer stand-ins are drawn before the world is shown, and the rest follow', () => {
@@ -141,9 +142,13 @@ describe('the ring of stand-ins', () => {
     test('the far ones stand once they are planned off the page, and are asked for again where that came to nothing', async () => {
         const layout = new WorldLayout(5, emptySave(), { zone: 'downs' });
         const asked: number[] = [];
-        const { ring, drawn, settle } = ringOver(async (chunks) => {
-            asked.push(chunks.length);
-            return asked.length === 1 ? undefined : chunks.map((chunk) => layout.plannedInfo(chunk));
+        const offThePage: string[] = [];
+        const { ring, drawn, settle } = ringOver(async (wanted) => {
+            asked.push(wanted.length);
+            if (asked.length === 1) return undefined;
+
+            offThePage.push(...wanted.map(({ coordinates }) => chunkKey(coordinates)));
+            return wanted.map(({ coordinates }) => ({ info: layout.plannedInfo(coordinates), batches: [] }));
         });
         ring.surround([8, 8]);
         const atOnce = drawn.length;
@@ -153,8 +158,9 @@ describe('the ring of stand-ins', () => {
             await Promise.resolve();
         }
         expect(Math.max(...asked)).toBeLessThanOrEqual(standInRingConfig.plannedAtOnce);
-        expect(drawn.length).toBeGreaterThan(atOnce);
-        const standing = new Set(drawn.map(({ key }) => key));
+        // None of those is drawn again on the page.
+        expect(drawn.length).toBe(atOnce);
+        const standing = new Set([...drawn.map(({ key }) => key), ...offThePage]);
         const reached = offsetsAround(radius).map(([x, z]) => chunkKey({ x, z }));
         expect(reached.filter((key) => !standing.has(key))).toEqual([]);
     });

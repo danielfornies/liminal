@@ -1,7 +1,9 @@
+import { type FarChunk, type FarDrawing, farDrawings } from '../construction/standIn';
 import { AirBake, type BakedAir, KeptPlan } from '../rendering/atmosphere/AirBake';
 import type { ChunkInfo } from '../types/chunk';
 import type { ChunkCoordinates, ChunkRecord, EdgeShape } from '../types/world';
 import { airPlanOf } from './airPlan';
+import type { PlannedStandIn } from './StandInRing';
 import { type LayoutOverrides, WorldLayout } from './WorldLayout';
 import type { WorldSave } from './worldSave';
 
@@ -34,8 +36,8 @@ export type PlanQuestion =
     | { kind: 'room'; coordinates: ChunkCoordinates }
     /** Lets the dreamer choose the way on, as `WorldLayout.dreamAhead` does. */
     | { kind: 'stretch'; here: ChunkCoordinates }
-    /** Plans chunks as they would be built, settling nothing, as `WorldLayout.plannedInfo` does. */
-    | { kind: 'glimpse'; chunks: readonly ChunkCoordinates[] }
+    /** Plans chunks as they would be built, settling nothing, as `WorldLayout.plannedInfo` does, and draws them as they look from afar. */
+    | { kind: 'glimpse'; wanted: readonly FarChunk[]; drawing: FarDrawing }
     /** Bakes the air round a chunk (see `AtmosphereMap`). */
     | { kind: 'air'; center: ChunkCoordinates };
 
@@ -50,7 +52,7 @@ export type PlanRequest = { question: PlanQuestion; others: OtherAnswers; whole?
 export type PlanAnswer =
     | { kind: 'room'; info: ChunkInfo; change: SaveChange }
     | { kind: 'stretch'; change: SaveChange }
-    | { kind: 'glimpse'; infos: ChunkInfo[] }
+    | { kind: 'glimpse'; standIns: PlannedStandIn[] }
     | { kind: 'air'; air: BakedAir }
     /** The mirror holds no world, as in a worker that took a broken one's place, and has to be told it whole. */
     | { kind: 'lost' };
@@ -103,7 +105,13 @@ export class PlanMirror {
                 if (layout.dreamAhead(question.here)) air.forget(true);
                 return { kind: 'stretch', change: this.settled() };
             case 'glimpse':
-                return { kind: 'glimpse', infos: question.chunks.map((chunk) => layout.plannedInfo(chunk)) };
+                return {
+                    kind: 'glimpse',
+                    standIns: question.wanted.map(({ coordinates, grain }) => {
+                        const info = layout.plannedInfo(coordinates);
+                        return { info, batches: farDrawings[question.drawing](info, grain) };
+                    }),
+                };
             case 'air': {
                 air.forget();
                 const bake = new AirBake(air, (point) => layout.landAt(point), question.center);

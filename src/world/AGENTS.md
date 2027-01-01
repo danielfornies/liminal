@@ -13,7 +13,7 @@ number to tune goes in `design/`, and what remembers, waits or moves goes here.
 | `chunkKeys.ts`, `zoneMap.ts` | The keys chunks and edges are kept by, and where the zones lie |
 | `curatedPlan.ts`, `curatedMap.ts` | The curated world laid from its plan, frozen and patched, and drawn as a map |
 | `onlyWay.ts`, `pockets.ts`, `roomBlocks.ts`, `tunnelRuns.ts`, `skyWalk.ts` | What the layout asks of many rooms at once: the one way left over a line across the walk, which rooms hang by one way in, which make one hall, and how tunnels and the ways over the clouds run on |
-| `ChunkStreamer.ts`, `StandInRing.ts`, `nearby.ts`, `worldFiles.ts` | Building the chunks round the player nearest first, the stand-ins past those, what is drawn only from near, and what is fetched before the first room |
+| `ChunkStreamer.ts`, `StandInRing.ts`, `StandInSheet.ts`, `nearby.ts`, `worldFiles.ts` | Building the chunks round the player nearest first, the stand-ins past those, what is drawn only from near, and what is fetched before the first room |
 | `WorldPhysics.ts`, `Obstacles.ts`, `FootingIndex.ts` | What is solid and where a body stands, whether it has room, and what the ground underfoot is made of |
 | `HeldFast.ts`, `FallenIn.ts` | Nobody is held (below) |
 | `DoorSystem.ts`, `doorPlaces.ts`, `Knocking.ts` | Every door's state and motion, where someone stands at one, and the doors that knock |

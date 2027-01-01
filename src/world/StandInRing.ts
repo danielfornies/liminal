@@ -1,8 +1,8 @@
-import { BufferAttribute, BufferGeometry, Mesh, type Scene } from 'three';
+import { BufferGeometry, Mesh, type Scene } from 'three';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { standInLayer } from '../construction/buildChunk';
 import type { BatchedGeometry } from '../construction/MeshBatcher';
-import type { StandInGrain } from '../construction/standIn';
+import type { FarChunk, StandInGrain } from '../construction/standIn';
 import { worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -17,6 +17,7 @@ import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
 import { chunkAt, chunkKey, chunkOfKey, chunksBetween, offsetsAround } from './chunkKeys';
+import { type SheetPlace, StandInSheet, type StandInSurfaces, surfacesFor } from './StandInSheet';
 
 /**
  * How the ring of stand-ins behaves. A stand-in comes and goes at a stroke, as its chunk does, and the view shows it
@@ -36,23 +37,12 @@ export const standInRingConfig = {
     sink: 0.08,
 } as const;
 
-/** A stand-in's surfaces, placed in its sector and ready to merge with the others there. */
-type StandInSurfaces = {
-    positions: Float32Array;
-    normals: Float32Array;
-    albedos: Float32Array;
-    lights: Float32Array;
-    /** How thick the beds each vertex's rock is laid down in are, in metres, or 0; and `burning` for what glows, as a lamp or a window does. */
-    beds: Float32Array;
-    /** How much of what lies under it each vertex hides, which is all but where one ground thins out over another. */
-    covers: Float32Array;
-};
-
 type StandIn = {
     coordinates: ChunkCoordinates;
     sector: Sector;
-    surfaces: StandInSurfaces;
     grain: StandInGrain;
+    /** Where it lies on its sector's sheet, once it is drawn there. */
+    place?: SheetPlace;
 };
 
 type SectorMesh = Mesh<BufferGeometry, MeshBasicNodeMaterial>;
@@ -62,9 +52,11 @@ type Sector = {
     key: string;
     origin: Vec2;
     members: Set<StandIn>;
+    sheet: StandInSheet;
     mesh?: SectorMesh;
-    /** Whether a stand-in came or went, so the mesh is merged again. */
-    changed: boolean;
+    /** What came and is not on the sheet yet, and what went and still is. */
+    came: Map<StandIn, StandInSurfaces>;
+    left: SheetPlace[];
     /** Whether the change is near enough to be missed, and cannot wait for the rest of the square. */
     isUrgent: boolean;
 };
@@ -74,8 +66,8 @@ type Sector = {
  */
 export type StandInWorld = {
     plannedInfo: (coordinates: ChunkCoordinates) => ChunkInfo;
-    /** The same of several chunks at once, worked out off the page where something can; undefined where it has to be asked again. */
-    planAfar?: (chunks: readonly ChunkCoordinates[]) => Promise<ChunkInfo[] | undefined>;
+    /** The same of several chunks at once, and what each looks like from afar, worked out off the page where something can; undefined where it has to be asked again. */
+    planAfar?: (wanted: readonly FarChunk[]) => Promise<PlannedStandIn[] | undefined>;
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
     isGone: (coordinates: ChunkCoordinates) => boolean;
     /** Counts the chunks built and taken down, so that a ring with nothing on its way rests until one is. */
@@ -101,11 +93,14 @@ export type StandInKind = {
     warm?: (mesh: Mesh) => Promise<void>;
 };
 
+/** A stand-in planned and drawn: what its chunk will be, and its rough likeness. */
+export type PlannedStandIn = { info: ChunkInfo; batches: BatchedGeometry[] };
+
 /** A stand-in the ring lacks, or has only coarsely. */
-type WantedStandIn = { coordinates: ChunkCoordinates; away: number; grain: StandInGrain };
+type WantedStandIn = FarChunk & { away: number };
 
 /** A stand-in on its way in: planned, and then drawn too, waiting on the colours it is drawn in. */
-type HeldStandIn = { info: ChunkInfo; grain: StandInGrain; batches?: BatchedGeometry[] };
+type HeldStandIn = Partial<PlannedStandIn> & Pick<PlannedStandIn, 'info'> & { grain: StandInGrain };
 
 /**
  * Keeps a stand-in for every chunk of its kind within `radius` chunks of the player that is
@@ -187,7 +182,7 @@ export class StandInRing {
 
     /**
      * Those of the stand-ins `wanted` that are planned, or are missed so near that they are planned here and now. Has the
-     * next few of the others planned off the page, where it can be.
+     * next few of the others planned and drawn off the page, where it can be.
      */
     private planned(wanted: readonly WantedStandIn[]): readonly WantedStandIn[] {
         const { planAfar } = this.world;
@@ -206,17 +201,17 @@ export class StandInRing {
         planAfar: NonNullable<StandInWorld['planAfar']>,
     ): Promise<void> {
         this.isPlanning = true;
-        const infos = await planAfar(unplanned.map(({ coordinates }) => coordinates));
+        const planned = await planAfar(unplanned.map(({ coordinates, grain }) => ({ coordinates, grain })));
         this.isPlanning = false;
-        for (const [index, info] of infos?.entries() ?? []) {
+        for (const [index, standIn] of planned?.entries() ?? []) {
             const { coordinates, grain } = unplanned[index];
             const key = chunkKey(coordinates);
-            if (!this.held.has(key)) this.held.set(key, { info, grain });
+            if (!this.held.has(key)) this.held.set(key, { ...standIn, grain });
         }
     }
 
     /**
-     * Draws the squares anew in which something came or went. One far off is merged once for all that is on its
+     * Draws the squares in which something came or went as they are now. One far off is drawn once for all that is on its
      * way there, and only one a frame unless all are wanted at once. Returns whether none is left to draw.
      */
     private redrawSquares(wanted: readonly WantedStandIn[], isAllAtOnce: boolean): boolean {
@@ -227,8 +222,9 @@ export class StandInRing {
         let mayMerge = true;
         for (const sector of this.sectors.values()) {
             const isNow = isAllAtOnce || sector.isUrgent;
-            if (isNow || !sector.changed || (mayMerge && !awaited.has(sector.key))) {
-                mayMerge &&= isAllAtOnce || !sector.changed;
+            const hasChanged = isChanged(sector);
+            if (isNow || !hasChanged || (mayMerge && !awaited.has(sector.key))) {
+                mayMerge &&= isAllAtOnce || !hasChanged;
                 this.redraw(sector);
             } else isDrawn = false;
         }
@@ -339,16 +335,18 @@ export class StandInRing {
             origin[1] - sector.origin[1],
         ];
         const surfaces = standInSurfaces(info, batches, this.library, offset);
-        const standIn: StandIn = { coordinates, sector, surfaces, grain };
+        const standIn: StandIn = { coordinates, sector, grain };
         sector.members.add(standIn);
-        sector.changed = true;
+        sector.came.set(standIn, surfaces);
         sector.isUrgent ||= !isSpread;
         this.standIns.set(key, standIn);
     }
 
     private remove(standIn: StandIn): void {
-        standIn.sector.members.delete(standIn);
-        standIn.sector.changed = true;
+        const { sector, place } = standIn;
+        sector.members.delete(standIn);
+        sector.came.delete(standIn);
+        if (place) sector.left.push(place);
         this.standIns.delete(chunkKey(standIn.coordinates));
     }
 
@@ -369,32 +367,36 @@ export class StandInRing {
             key,
             origin: [corner.x * reach, corner.z * reach],
             members: new Set(),
-            changed: false,
+            sheet: new StandInSheet(),
+            came: new Map(),
+            left: [],
             isUrgent: false,
         };
         this.sectors.set(key, sector);
         return sector;
     }
 
-    /** Merges a sector's stand-ins again if one came or went. */
+    /** Lays what came down on a sector's sheet and takes off what went, if anything did. */
     private redraw(sector: Sector): void {
-        if (sector.changed) this.merge(sector);
-        sector.changed = false;
         sector.isUrgent = false;
-    }
-
-    private merge(sector: Sector): void {
-        this.strokes++;
-        sector.mesh?.geometry.dispose();
         if (!sector.members.size) {
+            this.strokes++;
+            sector.sheet.dispose();
             if (sector.mesh) this.putBy(sector.mesh);
             this.sectors.delete(sector.key);
             return;
         }
-        const mesh = sector.mesh ?? this.meshFor(sector);
-        mesh.geometry = mergedGeometry(sector);
-        sector.mesh = mesh;
-        this.show(mesh);
+        if (!isChanged(sector)) return;
+
+        this.strokes++;
+        const came = [...sector.came.keys()];
+        const places = sector.sheet.change(sector.left, [...sector.came.values()]);
+        for (const [index, standIn] of came.entries()) standIn.place = places[index];
+        sector.came.clear();
+        sector.left = [];
+        sector.mesh ??= this.meshFor(sector);
+        sector.mesh.geometry = sector.sheet.geometry;
+        this.show(sector.mesh);
     }
 
     /** A mesh standing where the sector does, one put by where there is one. */
@@ -431,6 +433,9 @@ export class StandInRing {
         });
     }
 }
+
+/** Whether a stand-in came or went since the sector was last drawn. */
+const isChanged = ({ came, left }: Sector): boolean => came.size > 0 || left.length > 0;
 
 /**
  * How much snow lies at a point of the land of `info`, from 0 to 1, thinning out over the borders of the north as the air
@@ -471,15 +476,9 @@ const standInSurfaces = (
     const fill = outdoor ? ambientFactor(true, 0, 0, 1, darkness) : lerp(bright, dark, darkness);
     const outsideFill = ambientFactor(true, 0, 0, 1, defaultDarkness(true));
     const count = batches.reduce((sum, entry) => sum + entry.positions.length / 3, 0);
-    const surfaces: StandInSurfaces = {
-        positions: new Float32Array(count * 3),
-        normals: new Float32Array(count * 3),
-        albedos: new Float32Array(count * 3),
-        lights: new Float32Array(count * 3),
-        beds: new Float32Array(count),
-        covers: new Float32Array(count).fill(1),
-    };
-    const { positions, normals, albedos, lights, covers } = surfaces;
+    const surfaces = surfacesFor(count);
+    const { position: positions, normal: normals, a_albedo: albedos, a_light: lights, a_presence: covers } = surfaces;
+    covers.fill(1);
     const snow = outdoor ? snowRound(info) : undefined;
     let vertex = 0;
     for (const entry of batches) {
@@ -489,7 +488,7 @@ const standInSurfaces = (
         const hold = spec.kind === 'standard' ? (spec.snow ?? 'lies') : 'never';
         normals.set(entry.normals, vertex * 3);
         const own = spec.kind === 'emissive' ? burning : spec.kind === 'standard' ? spec.beds : 0;
-        if (own) surfaces.beds.fill(own, vertex, vertex + entry.positions.length / 3);
+        if (own) surfaces.a_beds.fill(own, vertex, vertex + entry.positions.length / 3);
         if (entry.covers) covers.set(entry.covers, vertex);
         for (let index = 0; index < entry.positions.length; index += 3, vertex++) {
             const height = entry.positions[index + 1];
@@ -506,35 +505,4 @@ const standInSurfaces = (
         }
     }
     return surfaces;
-};
-
-/** Every stand-in of a sector as one geometry, each vertex carrying how much of it is there. */
-const mergedGeometry = (sector: Sector): BufferGeometry => {
-    const members = [...sector.members];
-    const count = members.reduce((sum, { surfaces }) => sum + surfaces.positions.length / 3, 0);
-    const positions = new Float32Array(count * 3);
-    const normals = new Float32Array(count * 3);
-    const albedos = new Float32Array(count * 3);
-    const lights = new Float32Array(count * 3);
-    const beds = new Float32Array(count);
-    const presence = new Float32Array(count);
-    let vertex = 0;
-    for (const { surfaces } of members) {
-        positions.set(surfaces.positions, vertex * 3);
-        normals.set(surfaces.normals, vertex * 3);
-        albedos.set(surfaces.albedos, vertex * 3);
-        lights.set(surfaces.lights, vertex * 3);
-        beds.set(surfaces.beds, vertex);
-        presence.set(surfaces.covers, vertex);
-        vertex += surfaces.positions.length / 3;
-    }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(positions, 3));
-    geometry.setAttribute('normal', new BufferAttribute(normals, 3));
-    geometry.setAttribute('a_albedo', new BufferAttribute(albedos, 3));
-    geometry.setAttribute('a_light', new BufferAttribute(lights, 3));
-    geometry.setAttribute('a_beds', new BufferAttribute(beds, 1));
-    geometry.setAttribute('a_presence', new BufferAttribute(presence, 1));
-    geometry.computeBoundingSphere();
-    return geometry;
 };
