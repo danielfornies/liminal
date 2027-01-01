@@ -8,7 +8,7 @@ import { homeStreetsAt, journeyPlan, wayFromHomeAt } from '../journey';
 import { metroPlaceAt } from '../metroLines';
 
 /** The last is a world whose walk leaves no room for a tunnel. */
-const worlds = [2, 5, 8, 11, 16, 20, 41, 3].map((seed) => {
+const worlds = [2, 5, 9, 11, 16, 20, 41, 3].map((seed) => {
     const layout = new WorldLayout(seed, emptySave());
     void layout.exit;
     return { seed, layout, railway: homeRailway(seed) };
