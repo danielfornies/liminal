@@ -4359,7 +4359,10 @@ export class WorldLayout {
         const wondrous = deadEnd && !!plan && endsInWonder(plan.edition);
         const roomOdds = wondrous ? wondrousOdds(zone, rarest) : rarest;
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
-        const dreamt = !(overrides.zone || overrides.mood || planned);
+        // Nothing the dream has come to gets into the streets of home on the way out, nor into the buildings on them.
+        const isHomely =
+            homeStreetsAt(this.seed, coordinates) === 'leaving' && !!villaBuildingAt(this.seed, coordinates);
+        const dreamt = !(overrides.zone || overrides.mood || planned || isHomely);
         const front = dreamt && !deadEnd ? this.seafrontRoom(coordinates, zone, ruled) : undefined;
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
         const suitedOdds = dreamt && !deadEnd ? this.bordersOdds(coordinates, zone, roomOdds) : roomOdds;
