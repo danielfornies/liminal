@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the shore
+
+This applies to every dream the wave has not come in over yet, including the one you are in.
+
+- The shore used to stand there while the wave came in, as if nobody had told it. It has been told.
+- The wind gets up and goes out to meet the wave. Some seconds before the end it stops. We have nothing to add to that.
+- If there is a boat, it leaves. There is nobody in it. We looked.
+- If there is a jetty, it goes too, a board at a time, starting with the far end. Please do not stand on it to see how it is done.
+- The last of it stays up, with the lamp on. Where there is a chair there, you may sit. You will not be able to come back, but you were not going to.
+- There were shapes in the white water. They were the jetty, seen where it should not have been. The sea covers them now.
+
 ## 1 January 2027, the dancers and the face
 
 This applies to every dream, including the one you are in.
