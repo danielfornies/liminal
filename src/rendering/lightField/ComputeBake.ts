@@ -17,6 +17,7 @@ import {
     min,
     mix,
     packUnorm4x8,
+    round,
     select,
     smoothstep,
     sqrt,
@@ -25,7 +26,7 @@ import {
     uint,
     uniform,
     unpackUnorm4x8,
-    uvec2,
+    uvec4,
     vec2,
     vec3,
     vec4,
@@ -41,7 +42,16 @@ import { worldConfig } from '../../design/worldConfig';
 import { namedLoop } from '../../materials/nodes/namedLoop';
 import { nodeOf } from '../../materials/nodes/nodeOf';
 import type { Vec2 } from '../../types/geometry';
-import { ambientConfig, type BakeSource, bounceConfig, lightFieldConfig, lowestCell, luminanceWeights } from './bake';
+import {
+    ambientConfig,
+    type BakeSource,
+    bounceConfig,
+    leastLight,
+    lightFieldConfig,
+    lowestCell,
+    luminanceWeights,
+    wayBytes,
+} from './bake';
 import { type PackedBake, packBake, packingCapacity, squaresAcross } from './packing';
 import { surfaceConfig } from './surfaces';
 
@@ -68,8 +78,8 @@ const createBuffers = () => ({
     sent: instancedArray(packingCapacity.groups * 3, 'vec4'),
     /** 1 where a column sees a fixture, then a square, past the walls, column by column. */
     columnSight: instancedArray(columnCount * (packingCapacity.fixtures + squareCount), 'uint'),
-    /** The light each cell of the field eases from, and the light it eases to, slot by slot. */
-    easing: instancedArray(lightFieldConfig.slots ** 2 * cellCount, 'uvec2'),
+    /** The light each cell of the field eases from and the light it eases to, then the same of the way it comes from, slot by slot. */
+    easing: instancedArray(lightFieldConfig.slots ** 2 * cellCount, 'uvec4'),
 });
 
 /** What a bake knows of the chunk it bakes, besides its buffers. */
@@ -270,38 +280,62 @@ const columnSightKernel = (inputs: Inputs): ComputeNode =>
         .compute(1)
         .setName('lightFieldColumnSight');
 
-/** The light the groups of the squares a column sees send on to `position`, as `bakeColumn` of `bake.ts` adds it. */
-const bouncedLight = (inputs: Inputs, position: Node<'vec3'>, sight: Node<'uint'>): Node<'vec3'> =>
-    Fn(() => {
-        const { buffers, uniforms } = inputs;
-        const light = vec3(0).toVar();
-        const local = position.xz.sub(uniforms.origin.sub(worldConfig.chunkSize)).div(surfaceConfig.cell).toVar();
-        const near = squareReach / surfaceConfig.cell;
-        const first = ivec2(max(floor(local.sub(near)), vec2(0))).toVar();
-        const last = ivec2(min(floor(local.add(near)), vec2(squaresAcross - 1))).toVar();
-        namedLoop('squareDown', { start: first.y, end: last.y, inclusive: true }, (down) => {
-            namedLoop('squareAcross', { start: first.x, end: last.x, inclusive: true }, (across) => {
-                const square = uint(down.mul(squaresAcross).add(across)).toVar();
-                If(buffers.columnSight.element(sight.add(square)).equal(uint(1)), () => {
-                    const groups = buffers.squares.element(square).toVar();
-                    namedLoop('group', { start: int(groups.x), end: int(groups.x.add(groups.y)) }, (index) => {
-                        const group = uint(index).mul(uint(3)).toVar();
-                        const from = buffers.sent.element(group).toVar();
-                        If(from.w.greaterThan(0), () => {
-                            const toward = position.sub(from.xyz).toVar();
-                            const distanceSquared = dot(toward, toward).toVar();
-                            const faces = buffers.sent.element(group.add(uint(2))).xyz;
-                            const weight = falloff(distanceSquared, float(bounceConfig.reach)).mul(
-                                lobe(dot(faces, toward).div(sqrt(distanceSquared.add(1e-6)))),
-                            );
-                            light.addAssign(buffers.sent.element(group.add(uint(1))).xyz.mul(weight));
-                        });
+/** The light falling on a cell and the way it comes from, as long as it is bright, as `addToColumn` of `bake.ts` gathers both. */
+type Gathered = { light: ReturnType<typeof gatheredStart>; way: ReturnType<typeof gatheredStart> };
+const gatheredStart = () => vec3(0).toVar();
+
+/** Adds light of `color` that reaches a cell `weight` strong, `toward` it over the square of `distanceSquared` metres. */
+const addLight = (
+    { light, way }: Gathered,
+    color: Node<'vec3'>,
+    weight: Node<'float'>,
+    toward: Node<'vec3'>,
+    distanceSquared: Node<'float'>,
+): void => {
+    const shed = color.mul(weight).toVar();
+    light.addAssign(shed);
+    way.subAssign(toward.mul(dot(shed, luminance).div(sqrt(distanceSquared.add(1e-6)))));
+};
+
+/**
+ * Adds the light the groups of the squares a column sees send on to `position`, `again` as strong, as `bakeColumn` of `bake.ts`
+ * does.
+ */
+const addBounced = (
+    inputs: Inputs,
+    gathered: Gathered,
+    position: Node<'vec3'>,
+    sight: Node<'uint'>,
+    again: Node<'float'>,
+): void => {
+    const { buffers, uniforms } = inputs;
+    const local = position.xz.sub(uniforms.origin.sub(worldConfig.chunkSize)).div(surfaceConfig.cell).toVar();
+    const near = squareReach / surfaceConfig.cell;
+    const first = ivec2(max(floor(local.sub(near)), vec2(0))).toVar();
+    const last = ivec2(min(floor(local.add(near)), vec2(squaresAcross - 1))).toVar();
+    namedLoop('squareDown', { start: first.y, end: last.y, inclusive: true }, (down) => {
+        namedLoop('squareAcross', { start: first.x, end: last.x, inclusive: true }, (across) => {
+            const square = uint(down.mul(squaresAcross).add(across)).toVar();
+            If(buffers.columnSight.element(sight.add(square)).equal(uint(1)), () => {
+                const groups = buffers.squares.element(square).toVar();
+                namedLoop('group', { start: int(groups.x), end: int(groups.x.add(groups.y)) }, (index) => {
+                    const group = uint(index).mul(uint(3)).toVar();
+                    const from = buffers.sent.element(group).toVar();
+                    If(from.w.greaterThan(0), () => {
+                        const toward = position.sub(from.xyz).toVar();
+                        const distanceSquared = dot(toward, toward).toVar();
+                        const faces = buffers.sent.element(group.add(uint(2))).xyz;
+                        const weight = falloff(distanceSquared, float(bounceConfig.reach)).mul(
+                            lobe(dot(faces, toward).div(sqrt(distanceSquared.add(1e-6)))),
+                        );
+                        const color = buffers.sent.element(group.add(uint(1))).xyz;
+                        addLight(gathered, color, weight.mul(again), toward, distanceSquared);
                     });
                 });
             });
         });
-        return light;
-    })();
+    });
+};
 
 /** The cell of the slot this invocation is for: its place in `easing`, and its texel of the field. */
 const cellOf = ({ uniforms }: Inputs, column: Node<'uint'>, layer: Node<'uint'>) => {
@@ -337,8 +371,20 @@ const easeKernel = (inputs: Inputs, field: Storage3DTexture): ComputeNode =>
         const { buffers, uniforms } = inputs;
         const column = instanceIndex.mod(uint(columnCount)).toVar();
         const { place, texel } = cellOf(inputs, column, instanceIndex.div(uint(columnCount)));
+        const { layers, heldLayers } = lightFieldConfig;
         const held = buffers.easing.element(place).toVar();
-        textureStore(storageTexture3D(field).toWriteOnly(), texel, easedLight(held, uniforms.eased));
+        const light = easedLight(held.xy, uniforms.eased).toVar();
+        const way = easedLight(held.zw, uniforms.eased).toVar();
+        const target = storageTexture3D(field).toWriteOnly();
+        const above = ivec3(0, heldLayers, 0);
+        textureStore(target, texel, light);
+        textureStore(target, texel.add(above), way);
+        // The lowest layer held is there again over the highest, since the two halves cannot wrap by themselves.
+        If(texel.y.equal(0), () => {
+            const again = texel.add(ivec3(0, layers, 0)).toVar();
+            textureStore(target, again, light);
+            textureStore(target, again.add(above), way);
+        });
     })()
         .compute(cellCount)
         .setName('lightFieldEase');
@@ -353,26 +399,33 @@ const cellsKernel = (inputs: Inputs): ComputeNode =>
         const centre = columnCentre(inputs, column).toVar();
         const position = vec3(centre.x, uniforms.lowest.add(float(layer)), centre.y).toVar();
         const sight = column.mul(uniforms.fixtureCount.add(uint(squareCount))).toVar();
-        const light = vec3(0).toVar();
+        const gathered: Gathered = { light: gatheredStart(), way: gatheredStart() };
+        const { light, way } = gathered;
         namedLoop('fixture', { start: 0, end: int(uniforms.fixtureCount) }, (index) => {
             const fixture = uint(index).toVar();
             If(buffers.columnSight.element(sight.add(fixture)).equal(uint(1)), () => {
                 const at = buffers.fixtures.element(fixture.mul(uint(2))).toVar();
                 const toward = position.sub(at.xyz).toVar();
-                const weight = falloff(dot(toward, toward), at.w);
-                light.addAssign(buffers.fixtures.element(fixture.mul(uint(2)).add(uint(1))).xyz.mul(weight));
+                const distanceSquared = dot(toward, toward).toVar();
+                const color = buffers.fixtures.element(fixture.mul(uint(2)).add(uint(1))).xyz;
+                addLight(gathered, color, falloff(distanceSquared, at.w), toward, distanceSquared);
             });
         });
         const terms = buffers.columns.element(column).toVar();
-        light.addAssign(bouncedLight(inputs, position, sight.add(uniforms.fixtureCount)).mul(terms.z));
-        const lit = smoothstep(ambientConfig.dark, ambientConfig.lit, dot(light, luminance));
+        addBounced(inputs, gathered, position, sight.add(uniforms.fixtureCount), terms.z);
+        const brightness = dot(light, luminance).toVar();
+        const lit = smoothstep(ambientConfig.dark, ambientConfig.lit, brightness);
         const ambient = clamp(terms.x.add(terms.y.mul(lit)), ambientConfig.least, ambientRange).mul(
             buffers.sky.element(layer),
         );
         const stored = vec4(sqrt(clamp(light.div(lightRange), 0, 1)), clamp(ambient.div(ambientRange), 0, 1));
+        const comesFrom = clamp(way.div(max(brightness, leastLight)), -1, 1);
+        const storedWay = vec4(round(comesFrom.mul(wayBytes.span)).add(wayBytes.middle).div(255), 0);
         const held = buffers.easing.element(cellOf(inputs, column, layer).place);
-        const shown = packCell(easedLight(held.toVar(), uniforms.eased));
-        held.assign(uvec2(shown, packCell(stored)));
+        const before = held.toVar();
+        const shown = packCell(easedLight(before.xy, uniforms.eased));
+        const shownWay = packCell(easedLight(before.zw, uniforms.eased));
+        held.assign(uvec4(shown, packCell(stored), shownWay, packCell(storedWay)));
     })()
         .compute(1)
         .setName('lightFieldCells');
@@ -406,9 +459,9 @@ export class ComputeBake {
     };
 
     constructor(private readonly renderer: WebGPURenderer) {
-        const { slots, cellsPerChunk, layers } = lightFieldConfig;
+        const { slots, cellsPerChunk, heldLayers } = lightFieldConfig;
         const width = slots * cellsPerChunk;
-        this.field = new Storage3DTexture(width, layers, width);
+        this.field = new Storage3DTexture(width, heldLayers * 2, width);
         this.kernels = {
             squareSight: squareSightKernel(this.inputs),
             gather: gatherKernel(this.inputs),

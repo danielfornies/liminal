@@ -73,7 +73,15 @@ import type { Vec2 } from '../types/geometry';
 import type { Motion } from '../types/machinery';
 import type { StandardSpec } from './materialSpec';
 import { movedPosition } from './movedPosition';
-import { airChannel, applyAtmosphericFog, atmosphereLayer, openAt, sampleLightField, seaDepthAt } from './nodes/air';
+import {
+    airChannel,
+    applyAtmosphericFog,
+    atmosphereLayer,
+    lightFieldOn,
+    openAt,
+    sampleLightField,
+    seaDepthAt,
+} from './nodes/air';
 import { bedroomBeyond } from './nodes/bedroomBeyond';
 import { causticPattern } from './nodes/caustics';
 import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
@@ -261,7 +269,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     private lampsHere(): Node<'vec4'> {
         const { surfaceNormal } = this.surfaceFinish;
         const towards = mix(surfaceNormal, normalWorld, lightFieldLean).mul(lightFieldOff);
-        if (!this.kind.outside) return sampleLightField(this.shared, positionWorld.add(towards));
+        if (!this.kind.outside) return lightFieldOn(this.shared, positionWorld.add(towards), normalWorld);
 
         return vec4(0, 0, 0, sampleLightField(this.shared, cameraPosition.add(vec3(0, outsideAbove, 0))).a);
     }
