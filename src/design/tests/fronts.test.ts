@@ -34,6 +34,6 @@ test.each(wild)(
             (zone) => zones[zone].enclosure === 'indoor' && !deepPlaces.includes(zone) && !wearsTheShore.includes(zone),
         );
         expect(buildings.length).toBeGreaterThan(12);
-        expect(buildings.filter((zone) => !frontOn(ground, zone))).toEqual([]);
+        expect(buildings.filter((zone) => !frontOn(ground, { zone }))).toEqual([]);
     },
 );

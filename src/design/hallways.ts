@@ -4,8 +4,8 @@ import { type Act, type ChunkCoordinates, oppositeSide, type Side, sides, type Z
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import { proceduralZone } from '../world/zoneMap';
 import { isLand, landHeight, proceduralElevation } from './elevation';
-import { estateEdge, goesOnOver } from './hillEstate';
-import { homeStreetsAt, type JourneyPlan, placeOf, skyLinesOf } from './journey';
+import { estateEdge, opensHomeOn } from './hillEstate';
+import { hasHomeStreets, homeStreetsAt, type JourneyPlan, joinsStreets, placeOf, skyLinesOf } from './journey';
 import { skyCrossing } from './skyLanes';
 import { isSkyway } from './skyLines';
 import { transitionConfig } from './transitions';
@@ -43,13 +43,19 @@ export const hallwayConfig = {
 
 /**
  * A hallway, from its end at home outwards. One that `leads` out runs from the door of the home it sets off
- * `from` through `rooms` to the room `beyond`, the first of the dream. One that leads home runs the other way: its
+ * `from` through `rooms` to the room `beyond`, the first of the dream; or straight into that, with no rooms between, where the
+ * home stands on a street of its own. One that leads home runs the other way: its
  * first room holds the exit, and its last opens from the room `beyond`, the last of the dream.
  */
 type HallwayWay = { rooms: ChunkCoordinates[]; beyond: ChunkCoordinates };
 export type HallwayOut = HallwayWay & { leads: 'out'; from: HomeDoor };
 export type HallwayHome = HallwayWay & { leads: 'home' };
 export type Hallway = HallwayOut | HallwayHome;
+
+/** The room of the home the dream is stepped into from: the last of a hallway, or the one with the door where it has none. */
+export const thresholdOf = (hallway: Hallway): ChunkCoordinates =>
+    hallway.rooms[hallway.rooms.length - 1] ??
+    (hallway.leads === 'out' ? homeDoors[hallway.from].chunk : hallway.beyond);
 
 /** Where a hallway crosses an edge: `along` it, through a door `width` wide at its ends and freely between its own rooms. */
 export type HallwayMouth = { key: string; along: number } & ({ kind: 'door'; width: number } | { kind: 'open' });
@@ -74,9 +80,10 @@ const windings = (from: HomeDoor, leastTurns: number): Side[][] => {
 };
 
 /** How far the open land lies from the bedroom's floor where a hallway's last door gives onto it. */
-const landingSlope = (seed: number, { rooms, beyond }: Hallway): number => {
+const landingSlope = (seed: number, hallway: Hallway): number => {
     const { chunkSize } = worldConfig;
-    const last = rooms[rooms.length - 1];
+    const { beyond } = hallway;
+    const last = thresholdOf(hallway);
     return Math.abs(
         landHeight(seed, [((last.x + beyond.x + 1) / 2) * chunkSize, ((last.z + beyond.z + 1) / 2) * chunkSize]),
     );
@@ -152,14 +159,15 @@ export const landingZone = (seed: number, plan: JourneyPlan, landing: ChunkCoord
 };
 
 /**
- * Those of `hallways` whose door onto the dream stands at the end of a street, looking down the middle of it, where there are
+ * Those of `hallways` whose door onto the dream stands at the end of a street, looking down the middle of it, or on a street that
+ * goes on past it (`opensHomeOn`), where there are
  * any that lead to the streets of home, and else all of them. A house of the estate is shut to everyone.
  */
-export const ontoStreets = <Way extends HallwayWay>(seed: number, hallways: Way[]): Way[] => {
+export const ontoStreets = <Way extends Hallway>(seed: number, hallways: Way[]): Way[] => {
     const onto = hallways.filter(
-        ({ rooms, beyond }) =>
-            homeStreetsAt(seed, beyond) !== undefined &&
-            goesOnOver(seed, beyond, sideToward(beyond, rooms[rooms.length - 1])),
+        (hallway) =>
+            homeStreetsAt(seed, hallway.beyond) !== undefined &&
+            opensHomeOn(seed, hallway.beyond, sideToward(hallway.beyond, thresholdOf(hallway))),
     );
     return onto.length ? onto : hallways;
 };
@@ -189,9 +197,14 @@ const leadsThroughStreets = (seed: number, plan: JourneyPlan, { from, rooms, bey
  * The hallway `from` a door of the home into the world of `seed`: over the first rooms of its band, to a room of the band
  * the land lies level enough with, whatever is built there, and with no room beside it any higher where there is
  * one. The first room of the dream is then all on one floor, without a stair across it. Where that room cannot be
- * walked on from, it leads to one that can, turning less often if it must.
+ * walked on from, it leads to one that can, turning less often if it must. Where the home stands on a street that joins up with
+ * every other, there is no hallway: its door opens on that street.
  */
 export const hallwayOut = (seed: number, plan: JourneyPlan, from: HomeDoor): HallwayOut | undefined => {
+    if (joinsStreets(plan.edition) && hasHomeStreets(seed)) {
+        const { chunk, door } = homeDoors[from];
+        return { leads: 'out', from, rooms: [], beyond: neighborOf(chunk, door.side) };
+    }
     const { leastTurns } = hallwayConfig;
     const every = ontoStreets(seed, hallwaysOut(seed, plan, from, leastTurns));
     const through = every.filter((hallway) => leadsThroughStreets(seed, plan, hallway));
@@ -235,15 +248,15 @@ export const hallwayBetween = (beyond: ChunkCoordinates, exit: ChunkCoordinates)
 export const mouthsOf = (seed: number, hallway: Hallway): HallwayMouth[] => {
     const { rooms, beyond } = hallway;
     const { lanes, dreamDoor } = hallwayConfig;
-    const random = new SeededRandom(hash(seed, 'hallway', hallway.leads, chunkKey(rooms[0])));
+    const random = new SeededRandom(hash(seed, 'hallway', hallway.leads, chunkKey(rooms[0] ?? beyond)));
     const home = hallway.leads === 'out' ? homeDoors[hallway.from] : undefined;
     const chunks = [...(home ? [home.chunk] : []), ...rooms, beyond];
     const edges = chunks.slice(1).map((chunk, index) => ({ chunk, side: sideToward(chunks[index], chunk) }));
     let along: number = home ? middleOf(home.door.span) : random.pick(lanes.filter((lane) => lane !== dreamDoor.along));
     return edges.map(({ chunk, side }, index): HallwayMouth => {
         const key = edgeKey(chunk, oppositeSide[side]);
-        if (index === edges.length - 1) return { key, kind: 'door', ...dreamDoor };
         if (home && index === 0) return { key, kind: 'door', along, width: home.door.span[1] - home.door.span[0] };
+        if (index === edges.length - 1) return { key, kind: 'door', ...dreamDoor };
         // The first stretch is as long as the hall of the house it recalls.
         if (home && side !== edges[index - 1].side) along = random.pick(index === 1 ? lanes.slice(0, 2) : lanes);
         return { key, kind: 'open', along };

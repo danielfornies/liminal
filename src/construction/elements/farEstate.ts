@@ -23,6 +23,7 @@ import { onAxis } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Axis, Vec2, Vec3 } from '../../types/geometry';
+import { type Side, sides } from '../../types/world';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { EdgeOwner } from '../walls';
 
@@ -85,26 +86,50 @@ const drawStretch = (
     for (const wall of walls) block(random.pick(wallStones), whole, [wall - 0.1, wall + 0.1], [0, 1.5]);
 };
 
-/** A crossing: both its roads, and the four corners between them, walled. */
+/** Which ways the streets leave a crossing by: along it, and across. */
+type FarWays = { ends: readonly [boolean, boolean]; across: readonly [boolean, boolean] };
+
+/** A crossing: both its roads, and the corners between them, walled, as is any side no street leaves by. */
 const drawCrossing = (
     block: Block,
     { walls, pavements, roads, promenade }: StreetSection,
+    { ends, across }: FarWays,
     random: SeededRandom,
 ): void => {
     const [near, far] = street.walls;
-    for (const road of roads) block('estateAsphalt', [0, 16], road, [0, roadLift]);
-    block('estateAsphalt', street.roads[0], [0, 16], [0, roadLift]);
-    for (const along of [
-        [0, near],
-        [far, 16],
-    ] as Vec2[]) {
+    const [start, end] = [ends[0] ? 0 : street.roads[0][0], ends[1] ? 16 : street.roads[0][1]];
+    for (const road of roads) block('estateAsphalt', [start, end], road, [0, roadLift]);
+    const reach: Vec2 = [across[0] ? 0 : roads[0][0], across[1] ? 16 : roads[roads.length - 1][1]];
+    block('estateAsphalt', street.roads[0], reach, [0, roadLift]);
+    for (const [index, isOpen] of across.entries())
+        if (!isOpen)
+            block(
+                wallStones[0],
+                [ends[0] ? 0 : near, ends[1] ? 16 : far],
+                [walls[index] - 0.1, walls[index] + 0.1],
+                [0, 1.5],
+            );
+    for (const [index, along] of (
+        [
+            [0, near],
+            [far, 16],
+        ] as Vec2[]
+    ).entries()) {
+        if (!ends[index]) {
+            const corner = index ? far : near;
+            const span: Vec2 = [across[0] ? 0 : walls[0], across[1] ? 16 : walls[1]];
+            block(random.pick(wallStones), [corner - 0.1, corner + 0.1], span, [0, 1.5]);
+            continue;
+        }
         for (const pavement of pavements) block('estatePaving', along, pavement, [0, kerbLift]);
         if (promenade) block('ribbedPaving', along, promenade.across, [0, kerbLift]);
         const stone = random.pick(wallStones);
         const corner = along[0] ? along[0] : along[1];
-        for (const [index, wall] of walls.entries()) {
+        for (const [side, wall] of walls.entries()) {
+            if (!across[side]) continue;
+
             block(stone, along, [wall - 0.1, wall + 0.1], [0, 1.5]);
-            block(stone, [corner - 0.1, corner + 0.1], index ? [wall, 16] : [0, wall], [0, 1.5]);
+            block(stone, [corner - 0.1, corner + 0.1], side ? [wall, 16] : [0, wall], [0, 1.5]);
         }
     }
 };
@@ -164,7 +189,10 @@ const drawFarRoof = (mesh: MeshBatcher, axis: Axis, plan: Vec2, [eaves, rise]: V
 type FarRoom = { mesh: MeshBatcher; archetype: ArchetypeId; axis: Axis; random: SeededRandom };
 
 /** A street or a crossing of the estate from afar, its poles, lamps and planes in step with the ones that are built. */
-const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom, walls: readonly number[]): void => {
+const drawFarStreet = (
+    { mesh, archetype, axis, random }: FarRoom,
+    { walls, ways }: { walls: readonly number[]; ways: FarWays },
+): void => {
     const block = blockAlong(mesh, axis);
     const point = (along: number, across: number): Vec2 => onAxis(axis, along, across);
     const plane = { wide: 3, leaves: 'leaf', stem: 'planeBark' } as const;
@@ -175,11 +203,11 @@ const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom, walls: readon
         return;
     }
     if (archetype === 'villaCrossing') {
-        drawCrossing(block, street, random);
+        drawCrossing(block, street, ways, random);
         return;
     }
     if (isAvenueRoom(archetype)) {
-        drawCrossing(block, avenue, random);
+        drawCrossing(block, avenue, ways, random);
         if (archetype !== 'avenueCrossing') drawTree(mesh, [8, 8], { height: 6.2, ...plane });
         return;
     }
@@ -198,6 +226,13 @@ const drawFarStreet = ({ mesh, archetype, axis, random }: FarRoom, walls: readon
 const wallsOf = ({ edges, streetAxis }: ChunkInfo): number[] => {
     const beside = axisFrame(streetAxis ?? 'x').acrossSides;
     return street.walls.filter((_, index) => !isRailRoom(edges[beside[index]].neighbor.archetype));
+};
+
+/** The ways the streets leave a room by, along `axis` and across it. */
+const waysOf = ({ streetArms = sides }: ChunkInfo, axis: Axis): FarWays => {
+    const { startSide, endSide, acrossSides } = axisFrame(axis);
+    const has = (side: Side) => streetArms.includes(side);
+    return { ends: [has(startSide), has(endSide)], across: [has(acrossSides[0]), has(acrossSides[1])] };
 };
 
 /** A room of the railway from afar: its bed, its rails, its mast and wires, and the reeds in one long bank. */
@@ -256,7 +291,7 @@ export const drawFarEstate = ({ info }: EdgeOwner, mesh: MeshBatcher): void => {
     const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'estate from afar'));
     const room = { mesh, archetype, axis: info.streetAxis ?? estateAxis(info.worldSeed), random };
     if (isRailRoom(archetype)) drawFarRailway(room, info);
-    else if (isStreetRoom(archetype)) drawFarStreet(room, wallsOf(info));
+    else if (isStreetRoom(archetype)) drawFarStreet(room, { walls: wallsOf(info), ways: waysOf(info, room.axis) });
     else if (isHousePlot(archetype)) drawFarHouse(room);
     else if (isGreen(archetype))
         for (const spot of farPines)

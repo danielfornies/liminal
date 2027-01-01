@@ -170,6 +170,8 @@ export type GlassSpec = {
     color: string;
     opacity: number;
     reflection?: StandardSpec['reflection'];
+    /** How much it hides of what is behind it where it is looked along, for a pane in a window, which shows the sky instead. */
+    glances?: number;
     overSky?: true;
     /** Set for the sea seen from the side: it sinks as that is let out (`design/draining.ts`). */
     drains?: true;

@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addHomeWindows, hangCurtain } from '../../construction/elements/homeWindow';
 import { addPathWall } from '../../construction/elements/organic';
 import { addPlainChair, addSkyWindow } from '../../construction/elements/surreal';
 import { addAnimal, animalExtent, animalPoses } from '../../construction/props/animals';
@@ -12,6 +13,7 @@ import { hash, SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import { isOnTheDay, isStreetHome, windowsOf } from '../homeWindows';
 import { bedroomConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 
@@ -129,8 +131,18 @@ const bedroom: Archetype = {
             },
         );
         const real = context.info.record.zone === 'realBedroom';
+        const { record } = context.info;
         const { window } = bedroomConfig;
-        addSkyWindow(context, window.side, [...window.span], [...window.heights], real ? 'day' : 'night');
+        if (isStreetHome(record)) {
+            addHomeWindows(context, real ? 'day' : 'night');
+            // Drawn for the night, and not quite to: a strip of the street shows between them.
+            for (const curtained of windowsOf(record)) {
+                const [start, end] = curtained.span;
+                const parted = isOnTheDay(record) ? [start + 0.62, end - 0.5] : [start + 0.3, end - 0.3];
+                hangCurtain(context, curtained, [start - 0.14, parted[0]], 'linen');
+                hangCurtain(context, curtained, [parted[1], end + 0.14], 'linen');
+            }
+        } else addSkyWindow(context, window.side, [...window.span], [...window.heights], real ? 'day' : 'night');
         if (real) {
             context.addLight([0.9, 1.6, 2.15], { color: 0xfff1dc, candela: 12, behavior: steadyLight });
             context.addDaylight(rectOf(0.3, 0.3, room.x1 - 0.2, room.z1 - 0.2), ceilingHeight);
@@ -143,7 +155,7 @@ const bedroom: Archetype = {
             keepFromTheDream(context);
             keepFromTheSea(context);
         }
-        addLampTable(context, { position: nightstand, turns: 0 }, true, !real);
+        addLampTable(context, { position: nightstand, turns: 0 }, true, !real && !isOnTheDay(record));
         // The alarm clock, its red figures turned towards the pillow.
         const [clockX, clockZ] = alarmClock;
         mesh.roundedBox(

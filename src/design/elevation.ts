@@ -3,8 +3,9 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
-import { estateHeart, hillEstateConfig } from './hillEstate';
+import { estateHeart, hillEstateConfig, homeHeart } from './hillEstate';
 import {
+    besideHomeStreets,
     homeStreetsAt,
     type JourneyEdition,
     journeyEditionOf,
@@ -259,7 +260,11 @@ const tiltToSea = 0.3;
 
 /** Lays the land of a world by `form` (`landForm.ts`), or as it lies by itself where that is undefined. */
 export const useLandForm = (seed: number, form: LandForm | undefined): void =>
-    layLandForm(seed, form, ([x, z]) => relief(seed, x, z, tiltToSea));
+    layLandForm(seed, form, {
+        relief: ([x, z]) => relief(seed, x, z, tiltToSea),
+        ripples: ([x, z]) => ripples(seed, x, z),
+        storey: elevationConfig.storey,
+    });
 
 const originReliefs = new Map<number, number>();
 
@@ -434,6 +439,14 @@ const openFloorLevel = (seed: number, coordinates: ChunkCoordinates, zone: ZoneI
     return shelfLevel(seed, coordinates, { wing, follow: 1, of: shelvesOf ?? (zone === 'alley' ? 'street' : zone) });
 };
 
+/** The level of a place that stands off the end of a street of home, its ground floor on that of the street; undefined for any other. */
+const levelBesideHome = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): number | undefined => {
+    const { sinks }: LevelProfile = elevationConfig.profiles[zone];
+    const streets = sinks || zones[zone].aloft ? undefined : besideHomeStreets(seed, coordinates);
+    if (!streets) return undefined;
+    return streets === 'leaving' ? 0 : storeyOfLand(seed, homeHeart(seed, streets));
+};
+
 /**
  * The world height of a chunk's floor plane by the rules alone. Open land stands at the height of the
  * land at its middle, its ground rolling above and below; built places take the level of their wing.
@@ -442,6 +455,8 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
+    const beside = levelBesideHome(seed, coordinates, zone);
+    if (beside !== undefined) return beside;
     if (isOpenFloor(zone) && keepsLevels(journeyEditionOf(seed))) return openFloorLevel(seed, coordinates, zone);
     const profile: LevelProfile = elevationConfig.profiles[zone];
     const { follow = 0, shelvesOf, sinks } = profile;

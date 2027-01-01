@@ -300,7 +300,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A **street** (`villaStreet`) has timber poles in step from room to room, so its wires run on, and lamps that come
     on at dusk, as a few of the windows do. The road has been dug up and mended, and the town's own things stand along the kerb
     (`props/estateStreetProps.ts`): a litter bin on a lamp, a sign by a drive that nobody may stop here, a cabinet of wires.
-    A **crossing** (`villaCrossing`) has signs with a bar in place of a word, and a round mirror.
+    A **crossing** (`villaCrossing`) has signs with a bar in place of a word, and a round mirror. Where its world joins its
+    streets up (`ChunkInfo.streetArms`) it may be a corner or a T: a garden wall runs along each side no street leaves by
+    (`wallShutSide`).
+  - Before the **front door of the player's home** on a street lies its patio (`homePatio.ts`): clay tiles, a bench, an olive in
+    a pot, and a gate in line with the door. Before a door of any other building it is a path of slabs.
   - Between the streets stand **villas** (`villaPlot`, `elements/villas.ts`), the **ochre house** that was there first
     (`ochreVilla`), the **white wall** with planes cut to their knuckles (`whiteWallGarden`), and a **lot of umbrella pines**
     nobody built on (`pineLot`).

@@ -71,6 +71,12 @@ const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
         window: { wide: 1.1, high: 1.1, sill: 0.95, every: 2.7 },
         isTerrace: true,
     },
+    home: {
+        facings: ['estateCream'],
+        house: [16, 16],
+        storey: { ground: 2.9, upper: 2.6 },
+        window: { wide: 1.3, high: 1.2, sill: 0.8, every: 3.6 },
+    },
     souk: {
         facings: ['adobeWhite', 'sandstone', 'adobe', 'adobeWhite'],
         house: [3.4, 6],
@@ -128,7 +134,7 @@ const proud = { house: 0.05, window: 0.15 } as const;
 
 /** The style of the fronts on `side` of a far chunk, if it has any drawn house by house. */
 const styleOn = ({ info }: EdgeOwner, side: Side): FacadeStyle | undefined => {
-    const front = frontOn(info.record.zone, info.edges[side].neighbor.zone);
+    const front = frontOn(info.record.zone, info.edges[side].neighbor);
     return front ? front.style : info.zone.form?.facade;
 };
 

@@ -1,21 +1,24 @@
 import { floorMod } from '../shared/math';
-import { hash, SeededRandom } from '../shared/random';
+import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis, Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, oppositeSide, type Side, type ZoneId } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
-import { neighborOf } from '../world/chunkKeys';
+import { chunkKey, neighborOf } from '../world/chunkKeys';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId, RoomOdds } from './archetypes';
 import {
     alongAt,
     hasHomeStreets,
     homeStreetsAt,
+    type JourneyPlan,
+    joinsStreets,
     journeyEditionOf,
     journeyPlan,
     laysRailways,
     middleAt,
     shutsGardens,
 } from './journey';
+import { type Ground, joinStreets, type StreetNetwork } from './streetNetwork';
 import type { WeatherOdds } from './weather';
 import { bedroomConfig, type EdgeOdds } from './worldConfig';
 
@@ -57,6 +60,12 @@ export const hillEstateConfig = {
     railways: { every: 12, first: 3 },
     /** The share of the land between its streets that nobody has built on. */
     greens: 0.2,
+    /**
+     * Where its streets all join up (`streetNetwork.ts`): how far along and across its streets the grid of them is shifted, so that
+     * the home stands on a plot between two of them; the share of its blocks that are a park from end to end; and how many of
+     * the garden walls it shares with another place have a door in them.
+     */
+    joined: { shift: { along: 2, across: 1 }, parks: 0.24, doors: 0.4 },
     /** The rooms of each place, which come up nowhere else in the gardens. */
     rooms: {
         street: ['villaStreet'],
@@ -117,6 +126,7 @@ export const hillEstateConfig = {
     avenueEvery: number;
     railways: { every: number; first: number };
     greens: number;
+    joined: { shift: { along: number; across: number }; parks: number; doors: number };
     roadWidth: number;
     rooms: Record<EstatePlace, readonly ArchetypeId[]>;
     climb: { room: ArchetypeId; most: number };
@@ -218,7 +228,7 @@ export const estateAxis = (seed: number): Axis => {
 const wayHome = 1.5;
 
 /** The middle of the streets of home, on the way out or on the way back. */
-const homeHeart = (seed: number, streets: 'leaving' | 'returning'): ChunkCoordinates => {
+export const homeHeart = (seed: number, streets: 'leaving' | 'returning'): ChunkCoordinates => {
     const { length, homeStreets } = journeyPlan(seed);
     const { leavesAt, returnsFrom } = homeStreets ?? { leavesAt: 0, returnsFrom: length };
     const { x, z } = middleAt(seed, streets === 'leaving' ? leavesAt / 2 : (returnsFrom + length) / 2);
@@ -236,6 +246,19 @@ export const streetTwin = (seed: number, chunk: ChunkCoordinates): ChunkCoordina
     return { x: chunk.x - back.x + out.x, z: chunk.z - back.z + out.z };
 };
 
+/**
+ * Where a chunk lies on the grid its world's streets are ruled by: how far along them, and across. A street runs along where
+ * `across` is a multiple of the grid's own, and a side street runs across where `along` is.
+ */
+export const onStreetGrid = (seed: number, chunk: ChunkCoordinates): { along: number; across: number } => {
+    const { x, z } = streetTwin(seed, chunk);
+    const [along, across] = estateAxis(seed) === 'x' ? [x, z] : [z, x];
+    if (!joinsStreets(journeyEditionOf(seed))) return { along, across };
+
+    const { shift } = hillEstateConfig.joined;
+    return { along: along - shift.along, across: across - shift.across };
+};
+
 /** Whether a railway runs along a row of a world's estates, counted across their streets. */
 const isRailwayRow = (seed: number, row: number): boolean => {
     const { every, first } = hillEstateConfig.railways;
@@ -244,16 +267,125 @@ const isRailwayRow = (seed: number, row: number): boolean => {
 
 /** Whether a chunk lies where the walk first comes back to the streets of home, from whatever it comes out of. */
 const isWayHome = (seed: number, chunk: ChunkCoordinates): boolean => {
-    if (homeStreetsAt(seed, chunk) !== 'returning') return false;
+    const returnsFrom = journeyPlan(seed).homeStreets?.returnsFrom;
+    if (returnsFrom === undefined) return false;
 
-    const { length, homeStreets } = journeyPlan(seed);
-    return alongAt(seed, { x: chunk.x + 0.5, z: chunk.z + 0.5 }) < (homeStreets?.returnsFrom ?? length) + wayHome;
+    const along = alongAt(seed, { x: chunk.x + 0.5, z: chunk.z + 0.5 });
+    // Past the line the streets lie by another plan, which those before it are not to run up against a house of.
+    const isBefore = joinsStreets(journeyEditionOf(seed)) && along >= returnsFrom - wayHome;
+    return homeStreetsAt(seed, chunk) === 'returning' ? along < returnsFrom + wayHome : isBefore;
+};
+
+const isSameChunk = (a: ChunkCoordinates, b: ChunkCoordinates): boolean => a.x === b.x && a.z === b.z;
+
+const isHomeChunk = (chunk: ChunkCoordinates): boolean =>
+    isSameChunk(chunk, bedroomConfig.chunk) || isSameChunk(chunk, bedroomConfig.house);
+
+/** The ways along a world's streets, and those across them. */
+const bearingsOf = (seed: number) =>
+    estateAxis(seed) === 'x'
+        ? ({ along: ['w', 'e'], across: ['n', 's'] } as const)
+        : ({ along: ['n', 's'], across: ['w', 'e'] } as const);
+
+const isOnBand = (plan: JourneyPlan, chunk: ChunkCoordinates): boolean => {
+    const place = plan.places.get(chunkKey(chunk));
+    return !!place && place.deadEnd === undefined;
+};
+
+/** The networks of the worlds walked lately, by the lie of their land. */
+const networks = new WeakMap<JourneyPlan['places'], StreetNetwork>();
+
+/**
+ * The streets of a world's estates, joined up over the whole of its walk, whatever place lies there: an estate has those that
+ * fall on its ground, and one that runs on into another place leads out into it. Undefined in worlds whose streets may just end.
+ */
+const networkOf = (seed: number): StreetNetwork | undefined => {
+    if (!joinsStreets(journeyEditionOf(seed))) return undefined;
+
+    const plan = journeyPlan(seed);
+    const known = networks.get(plan.places);
+    if (known) return known;
+
+    const { along: lengthwise, across: crosswise } = bearingsOf(seed);
+    const { blocks } = layoutOf(seed);
+    const { house } = bedroomConfig;
+    const isReturning = (chunk: ChunkCoordinates) => homeStreetsAt(seed, chunk) === 'returning';
+    const grounds = new Map<string, Ground>();
+    for (const [key, place] of plan.places) {
+        const [x, z] = key.split(',').map(Number);
+        const chunk = { x, z };
+        if (place.deadEnd !== undefined || isHomeChunk(chunk)) continue;
+
+        const at = onStreetGrid(seed, chunk);
+        const runs = {
+            along: floorMod(at.across, blocks.across) === 0,
+            across: floorMod(at.along, blocks.along) === 0,
+        };
+        const ways = [...(runs.along ? lengthwise : []), ...(runs.across ? crosswise : [])];
+        const waysOut = ways.filter((side) => {
+            const beside = neighborOf(chunk, side);
+            return isOnBand(plan, beside) && isReturning(beside) !== isReturning(chunk);
+        });
+        // Before the front door the street runs straight on, or the gate of the patio would open onto a crossing.
+        const isByHome =
+            Math.abs(z - house.z) + Math.abs(x - house.x) <= 2 &&
+            (lengthwise[0] === 'n' ? z === house.z : x === house.x);
+        grounds.set(key, { chunk, runs, isJoinable: !isByHome && !isRailwayRow(seed, at.across), waysOut });
+    }
+    const network = joinStreets(grounds, { along: lengthwise, across: crosswise });
+    networks.set(plan.places, network);
+    return network;
+};
+
+/**
+ * The sides the street of a chunk goes on by, in worlds whose streets all join up: two of a stretch, and two, three or four where
+ * streets meet. None where no street runs, and undefined in any other world.
+ */
+export const streetArmsAt = (seed: number, chunk: ChunkCoordinates): readonly Side[] | undefined => {
+    const network = networkOf(seed);
+    return network && (network.get(chunkKey(chunk)) ?? []);
+};
+
+/** Whether two sides face away from each other, as the ends of a straight street do. */
+const isStraight = ([one, other, ...more]: readonly Side[]): boolean => !more.length && oppositeSide[one] === other;
+
+/** What lies at a chunk where no street runs: the railway, a park or the plot of a house. */
+const landAt = (
+    seed: number,
+    chunk: ChunkCoordinates,
+    { along, across }: { along: number; across: number },
+): EstatePlace => {
+    if (isRailwayRow(seed, across)) return 'railway';
+    if (isWayHome(seed, chunk)) return 'green';
+
+    const { blocks } = layoutOf(seed);
+    const { greens, joined } = hillEstateConfig;
+    const block = hash(seed, 'estate park', Math.floor(along / blocks.along), across);
+    if (new SeededRandom(block).chance(joined.parks)) return 'green';
+
+    const { x, z } = streetTwin(seed, chunk);
+    return new SeededRandom(hash(seed, 'estate green', x, z)).chance(greens / 2) ? 'green' : 'plot';
+};
+
+/** Where a chunk lies among streets that all join up, by the `arms` of the street through it. */
+const joinedPlaceAt = (seed: number, chunk: ChunkCoordinates, arms: readonly Side[]): EstatePlace => {
+    const at = onStreetGrid(seed, chunk);
+    if (!arms.length) return landAt(seed, chunk, at);
+
+    const { along: lengthwise } = bearingsOf(seed);
+    const isAvenue = floorMod(at.across, layoutOf(seed).blocks.across * hillEstateConfig.avenueEvery) === 0;
+    if (!isStraight(arms)) return isAvenue ? 'avenueCrossing' : 'crossing';
+    if ((lengthwise as readonly Side[]).includes(arms[0])) return isAvenue ? 'avenue' : 'street';
+    return isRailwayRow(seed, at.across) ? 'levelCrossing' : 'side';
 };
 
 export const estatePlaceAt = (seed: number, chunk: ChunkCoordinates): EstatePlace => {
+    const arms = streetArmsAt(seed, chunk);
+    if (arms) return joinedPlaceAt(seed, chunk, arms);
+
     const { x, z } = streetTwin(seed, chunk);
     const { across, along } = layoutOf(seed).blocks;
-    const [a, c] = estateAxis(seed) === 'x' ? [x, z] : [z, x];
+    const { along: a, across: c } = onStreetGrid(seed, chunk);
     const isOnStreet = c % across === 0;
     const isOnSide = a % along === 0;
     if (isOnStreet && c % (across * hillEstateConfig.avenueEvery) === 0) return isOnSide ? 'avenueCrossing' : 'avenue';
@@ -264,6 +396,15 @@ export const estatePlaceAt = (seed: number, chunk: ChunkCoordinates): EstatePlac
     if (Math.abs(chunk.x) + Math.abs(chunk.z) <= 1 || isWayHome(seed, chunk)) return 'green';
 
     return new SeededRandom(hash(seed, 'estate green', x, z)).chance(hillEstateConfig.greens) ? 'green' : 'plot';
+};
+
+/**
+ * Whether a door of the player's home may open off a street over the edge on `side` of `chunk`: at the end of a street, or, where
+ * the streets all join up, from the patio before a house on one.
+ */
+export const opensHomeOn = (seed: number, chunk: ChunkCoordinates, side: Side): boolean => {
+    if (!joinsStreets(journeyEditionOf(seed))) return goesOnOver(seed, chunk, side);
+    return ['street', 'side', 'crossing'].includes(estatePlaceAt(seed, chunk)) && !goesOnOver(seed, chunk, side);
 };
 
 const houseRooms: ReadonlySet<ArchetypeId> = new Set(hillEstateConfig.rooms.plot);
@@ -304,8 +445,12 @@ const wayRooms: ReadonlySet<ArchetypeId> = new Set([
 export const isStreetRoom = (archetype: ArchetypeId | undefined): boolean =>
     archetype !== undefined && wayRooms.has(archetype);
 
-/** Whether the street of a chunk goes on over the edge to its neighbour on `side`: every edge of a crossing, and both ends of a street. */
+/** Whether the street of a chunk goes on over the edge to its neighbour on `side`: every edge of a crossing, and both ends of a
+ * street, or whichever it joins up by. */
 export const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): boolean => {
+    const arms = streetArmsAt(seed, chunk);
+    if (arms) return arms.includes(side);
+
     const place = estatePlaceAt(seed, chunk);
     if (place === 'crossing' || place === 'avenueCrossing') return true;
 
@@ -316,14 +461,15 @@ export const goesOnOver = (seed: number, chunk: ChunkCoordinates, side: Side): b
  * What the estate has to say of the edge on `side` of `chunk`, by which of the two chunks it parts lie on it: `shut` round the
  * garden of a house, down both sides of the railway and where that leaves the estate, and along the garden walls of a street that
  * runs along the border; `road` where a street comes to that border, so that a way out of the estate leaves by the road and never
- * by a garden. Undefined for any other edge.
+ * by a garden; and `door` in such a garden wall where the streets all join up, and there is one to whatever stands behind it.
+ * Undefined for any other edge.
  */
 export const estateEdge = (
     seed: number,
     chunk: ChunkCoordinates,
     side: Side,
     [isOn, isBesideOn]: readonly [boolean, boolean],
-): 'shut' | 'road' | undefined => {
+): 'shut' | 'road' | 'door' | undefined => {
     const beside = neighborOf(chunk, side);
     const isPlot = (each: ChunkCoordinates) => estatePlaceAt(seed, each) === 'plot';
     if ((isOn && isPlot(chunk)) || (isBesideOn && isPlot(beside))) return 'shut';
@@ -335,7 +481,14 @@ export const estateEdge = (
     const [inside, way]: [ChunkCoordinates, Side] = isOn ? [chunk, side] : [beside, oppositeSide[side]];
     if (isRailway(inside)) return 'shut';
     if (!ways.has(estatePlaceAt(seed, inside))) return undefined;
-    return goesOnOver(seed, inside, way) ? 'road' : 'shut';
+    if (goesOnOver(seed, inside, way)) return 'road';
+
+    const { doors } = hillEstateConfig.joined;
+    const hasDoor =
+        joinsStreets(journeyEditionOf(seed)) &&
+        estatePlaceAt(seed, inside) !== 'levelCrossing' &&
+        hashUnit(seed, 'street door', inside.x, inside.z, way) < doors;
+    return hasDoor ? 'door' : 'shut';
 };
 
 /** The axis the street of a chunk runs along: the estate's own, or across it on a street that joins two others or crosses the railway. */

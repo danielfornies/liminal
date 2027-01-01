@@ -77,6 +77,7 @@ import {
     mouthsOf,
     ontoStreets,
     plannedHallways,
+    thresholdOf,
 } from '../design/hallways';
 import { highWaterConfig, highWaterOf, keepsakeOf, sawTheWave, takesHighWater } from '../design/highWater';
 import {
@@ -89,9 +90,11 @@ import {
     keepsItsGround,
     liesOnEstate,
     oddsOffStreet,
+    streetArmsAt,
     streetAxisAt,
     streetTwin,
 } from '../design/hillEstate';
+import { streetHome } from '../design/homeWindows';
 import { hotelRunConfig, hotelRunWay } from '../design/hotelRuns';
 import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
 import {
@@ -110,6 +113,7 @@ import {
     homeStreetsAt,
     type JourneyEdition,
     type JourneyPlan,
+    joinsStreets,
     journeyConfig,
     journeyEditionOf,
     journeyEditions,
@@ -120,6 +124,7 @@ import {
     laysMetro,
     laysSeaForms,
     laysSkySwells,
+    middleAt,
     nextStretch,
     placeOf,
     seaProfileOf,
@@ -128,6 +133,7 @@ import {
     useDreamtStretches,
     useHomeStreets,
     useJourneyEdition,
+    wayFromHomeAt,
 } from '../design/journey';
 import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { type LandForm, seaLevelOf } from '../design/landForm';
@@ -546,7 +552,7 @@ type LaidHallways = {
     dreamDoors: DreamDoor[];
 };
 
-/** The door between a hallway of home and the dream: the last room of the hallway, and the place `beyond` it. */
+/** The door between the home and the dream: the last room of a hallway, or the one its front door is in, and the place `beyond` it. */
 export type DreamDoor = Pick<Hallway, 'beyond'> & { key: string; room: ChunkCoordinates };
 
 /** What the rules answered while the save stood still: rooms and floors by chunk key, and what lies between them by edge key. */
@@ -656,10 +662,21 @@ export class WorldLayout {
         }
         const bays = hasOneSea(this.journeyEdition) ? this.journey?.bays : undefined;
         this.landForm = bays?.bays.length
-            ? { bays, ...(climbsFromCliffs(this.journeyEdition) ? { climbs: true } : {}) }
+            ? { bays, ...(climbsFromCliffs(this.journeyEdition) ? { climbs: true } : {}), ...this.levelStreets }
             : undefined;
         useLandForm(seed, this.landForm);
         this.discovered = new Set(save.discovered);
+    }
+
+    /** The middles of the streets of home on the way out and on the way back, where the land round them is laid level with them. */
+    private get levelStreets(): Pick<LandForm, 'streets'> {
+        const { journey } = this;
+        if (!journey?.homeStreets || !joinsStreets(journey.edition)) return {};
+
+        const { leavesAt, returnsFrom } = journey.homeStreets;
+        const { chunkSize } = worldConfig;
+        const middles = [leavesAt / 2, (returnsFrom + journey.length) / 2].map((along) => middleAt(this.seed, along));
+        return { streets: middles.map(({ x, z }): Vec2 => [x * chunkSize, z * chunkSize]) };
     }
 
     /** The kind of dream this world is, as its save names it. */
@@ -718,6 +735,11 @@ export class WorldLayout {
         return !this.overrides.zone && !this.overrides.archetype && this.hallwayOut?.from === 'house';
     }
 
+    /** Whether the home stands on a street of its own, its front door opening straight onto it by day. */
+    private get isHomeOnStreet(): boolean {
+        return this.hallwayOut?.rooms.length === 0;
+    }
+
     /** Whether a chunk is where the house stands at night, before the dream. */
     private isHouseAtNight({ x, z }: ChunkCoordinates): boolean {
         return x === bedroomConfig.house.x && z === bedroomConfig.house.z && this.startsInHouse;
@@ -740,8 +762,9 @@ export class WorldLayout {
             mouths: new Map(
                 standing.flatMap((hallway) => mouthsOf(this.seed, hallway).map((mouth) => [mouth.key, mouth] as const)),
             ),
-            dreamDoors: standing.map(({ rooms, beyond }) => {
-                const room = rooms[rooms.length - 1];
+            dreamDoors: standing.map((hallway) => {
+                const { beyond } = hallway;
+                const room = thresholdOf(hallway);
                 return { room, beyond, key: edgeKey(room, sideToward(room, beyond)) };
             }),
         };
@@ -1673,11 +1696,14 @@ export class WorldLayout {
         if (!plan || !place || isSettled) return false;
 
         const isSoaked = this.isPastTheWave(next.border);
-        const odds = familyOddsAt(this.seed, next.index);
+        // The first stretch is chosen while they are still on the streets of home; by the second they have left them by one way.
+        const cameBy = next.index === 2 ? wayFromHomeAt(this.seed, { x: here.x + 0.5, z: here.z + 0.5 }) : undefined;
+        const odds = familyOddsAt(this.seed, next.index, cameBy);
         const kept = isSoaked ? soakedOdds(odds, journeyEditionOf(this.seed)) : odds;
         const own = plan.stretches[next.index].family;
         const stream = new SeededRandom(hash(this.seed, 'soaked family', next.index));
-        const ruled = isSoaked && Object.values(kept).some((weight) => weight > 0) ? stream.weighted(kept) : own;
+        const isDrawn = (isSoaked || !!cameBy) && Object.values(kept).some((weight) => weight > 0);
+        const ruled = isDrawn ? stream.weighted(kept) : own;
         const choice =
             next.border - ahead < from
                 ? { family: ruled }
@@ -1749,6 +1775,11 @@ export class WorldLayout {
         return chunksOfEdge(key).every((chunk) => keepsItsGround(this.seed, chunk, this.zoneOf(chunk)));
     }
 
+    /** Whether a street that goes on over the edge between two chunks is one that never just ends, and there is ground beyond it. */
+    private streetLeadsOn(a: ChunkCoordinates, b: ChunkCoordinates): boolean {
+        return joinsStreets(this.journeyEdition) && this.mayOpen(a, b);
+    }
+
     /** The way out of the estate at the end of one of its streets: as wide as the road, and in line with it. */
     private roadOut(random: SeededRandom): EdgeShape {
         return this.shapeEdge('wide', random, hillEstateConfig.roadWidth, worldConfig.chunkSize / 2);
@@ -1756,19 +1787,22 @@ export class WorldLayout {
 
     /**
      * What the estate on the hill has to say of an edge (`estateEdge` in `design/hillEstate.ts`), in the worlds that shut its
-     * gardens. A dead end, the exit and the player's home are never shut in by one.
+     * gardens. A dead end, the exit and the player's home are never shut in by one, and a door in a garden wall is one to a building.
      */
-    private estateEdge(key: string): 'shut' | 'road' | undefined {
+    private estateEdge(key: string): 'shut' | 'road' | 'door' | undefined {
         if (!shutsGardens(this.journeyEdition) || this.plan || this.overrides.archetype) return undefined;
 
         const chunks = chunksOfEdge(key);
         const zone = hillEstateConfig.zone;
         const [isOn, isBesideOn] = chunks.map((chunk) => this.zoneOf(chunk) === zone && liesOnEstate(this.seed, chunk));
         if (!isOn && !isBesideOn) return undefined;
-        if (chunks.some((chunk) => this.isExit(chunk) || this.isInDeadEnd(chunk))) return undefined;
+        if (chunks.some((chunk) => this.isExit(chunk) || this.isInDeadEnd(chunk) || this.isHome(chunk)))
+            return undefined;
 
         const [chunk, beside] = chunks;
-        return estateEdge(this.seed, chunk, beside.x > chunk.x ? 'e' : 's', [isOn, isBesideOn]);
+        const edge = estateEdge(this.seed, chunk, beside.x > chunk.x ? 'e' : 's', [isOn, isBesideOn]);
+        if (edge !== 'door') return edge;
+        return chunks.every((each) => zones[this.zoneOf(each)].enclosure === 'outdoor') ? 'shut' : edge;
     }
 
     /**
@@ -2233,6 +2267,9 @@ export class WorldLayout {
             zone: zoneUnderSky(finishedZone(zones[record.zone], record.finish), record.archetype),
             edges: this.edgesOf(coordinates),
             ...(isStreetRoom(record.archetype) ? { streetAxis: streetAxisAt(this.seed, coordinates) } : {}),
+            ...(isStreetRoom(record.archetype) && streetArmsAt(this.seed, coordinates)?.length
+                ? { streetArms: streetArmsAt(this.seed, coordinates) }
+                : {}),
             ...(shutsGardens(this.journeyEdition) && !this.plan && !this.overrides.archetype
                 ? { shutsGardens: true as const }
                 : {}),
@@ -2649,8 +2686,8 @@ export class WorldLayout {
         if (isLaid && this.chunk(house).zone === 'bedroom' && this.chunk(chunk).zone === 'bedroom') return false;
 
         this.save.awake = false;
-        this.update(chunk, { zone: 'bedroom' });
-        this.layHouse({ zone: 'bedroom', archetype: 'house', variant: 0, elevation: 0 });
+        this.update(chunk, { zone: 'bedroom', finish: undefined });
+        this.layHouse({ zone: 'bedroom', archetype: 'house', variant: this.chunk(chunk).variant, elevation: 0 });
         return true;
     }
 
@@ -2668,7 +2705,7 @@ export class WorldLayout {
         this.save.awake = true;
         this.update(chunk, { zone: 'realBedroom' });
         if (this.chunk(house).zone !== 'house') {
-            this.layHouse({ zone: 'house', archetype: 'house', variant: 0, elevation: 0 });
+            this.layHouse({ zone: 'house', archetype: 'house', variant: this.chunk(chunk).variant, elevation: 0 });
             const { dreamer = freshDreamer(), statue, wave, waveAnswer } = this.save;
             this.save.echo = {
                 ...echoOf(dreamer),
@@ -3836,7 +3873,9 @@ export class WorldLayout {
                     .map((side) => hallwayHome(chunk, side)),
             )
             .filter(({ beyond }) => along(beyond) >= elsewhereFrom * plan.length);
-        const straight = ontoStreets(this.seed, everyWay);
+        // Where the home stands by a street there has to be room for it there, and failing that it may stand by a park.
+        const roomy = joinsStreets(plan.edition) ? everyWay.filter(({ rooms }) => rooms.every(free)) : [];
+        const straight = ontoStreets(this.seed, roomy.length ? roomy : everyWay);
         const outside = straight.filter(({ rooms }) => rooms.every(free));
         const hallways = outside.length
             ? outside
@@ -4242,7 +4281,12 @@ export class WorldLayout {
             });
         }
         const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
-        if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
+        if (fixed)
+            return {
+                ...fixed,
+                ...(this.isHomeOnStreet ? { variant: streetHome.variant, finish: streetHome.daylight } : {}),
+                elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone),
+            };
 
         const planned = overrides.zone ? undefined : this.plan?.chunks[chunkKey(coordinates)];
         const homeRoom = planned ? undefined : (this.homeRoom(coordinates) ?? this.lockRoom(coordinates));
@@ -4363,7 +4407,7 @@ export class WorldLayout {
         return {
             zone,
             archetype: this.isHouseAtNight(coordinates) ? 'house' : hallwayRoom,
-            variant: 0,
+            variant: this.isHomeOnStreet ? streetHome.variant : 0,
             elevation: this.proceduralElevation(coordinates, zone),
             ...(finish ? { finish } : {}),
             mood: this.overrides.mood ?? 'serene',
@@ -4399,7 +4443,10 @@ export class WorldLayout {
 
     /** The finish the rules give a chunk: its wing's, but the hallway home is always worn, and the house and the way out never. */
     private ruledFinish(coordinates: ChunkCoordinates, zone: ZoneId): number {
-        if (this.isHome(coordinates)) return this.hallwayAt(coordinates)?.hallway.leads === 'home' ? 1 : 0;
+        if (this.isHome(coordinates)) {
+            if (this.hallwayAt(coordinates)?.hallway.leads === 'home') return 1;
+            return this.isHomeOnStreet ? streetHome.daylight : 0;
+        }
         return this.wingFinish(coordinates, zone);
     }
 
@@ -5748,7 +5795,9 @@ export class WorldLayout {
         // The light next door never comes into a dark hall by an open side.
         const isKeptDark = [a, b].some((chunk) => isDarkHall(this.chunk(chunk).archetype));
         const kind = isKeptDark && drawn !== 'wall' ? 'door' : drawn;
-        if (kind !== 'wall' && estate) return this.roadOut(random);
+        if (estate === 'door') return this.shapeEdge('door', random);
+        // A street that joins up with the others leads on wherever the walk may.
+        if (estate && (kind !== 'wall' || this.streetLeadsOn(a, b))) return this.roadOut(random);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
         const centred = zoneA === zoneB ? zones[zoneA].centredDoorWidth : undefined;
         if (kind === 'door' && centred !== undefined)

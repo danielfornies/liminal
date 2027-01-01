@@ -142,6 +142,8 @@ export type ChunkInfo = {
     edges: Record<Side, ChunkEdge>;
     /** The axis the street runs along that a room of the estate on the hill holds a stretch of (`design/hillEstate.ts`). */
     streetAxis?: Axis;
+    /** The sides its streets go on by, in worlds whose streets all join up (`design/streetNetwork.ts`); in any other, a crossing's do by every one. */
+    streetArms?: readonly Side[];
     /** Whether nobody is let into the gardens of the estate on the hill, in the worlds that shut them (`design/hillEstate.ts`). */
     shutsGardens?: true;
     /** World height of the chunk's floor plane: everything it builds stands this far up. */

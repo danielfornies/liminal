@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addFalseDoor, hangRoomDoor } from '../../construction/elements/doors';
+import { addHomeWindows } from '../../construction/elements/homeWindow';
 import { addPathWall } from '../../construction/elements/organic';
 import { addDrift } from '../../construction/elements/puddles';
 import { addSkyWindow } from '../../construction/elements/surreal';
@@ -28,6 +29,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import { subjectsOfTone } from '../artworks';
+import { isOnTheDay, isStreetHome } from '../homeWindows';
 import { bedroomConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { addGarden, gardenWindow } from './houseGarden';
@@ -77,15 +79,18 @@ export const houseWindows: Vec2[] = windows.map(({ side, span }) => {
     return side === 'n' ? [middle, 0] : side === 's' ? [middle, 16] : side === 'w' ? [0, middle] : [16, middle];
 });
 
-/** Whether this is the house at night, as the player leaves it for the dream and comes back to it, rather than by day, as they wake in it. */
-const isNight = (context: ChunkContext): boolean => context.info.record.zone !== 'house';
+/**
+ * Whether this is the house at night, as the player comes back to it from the dream, and leaves it by a hallway, rather than by day, as
+ * they wake in it, and leave it where it stands on a street.
+ */
+const isNight = ({ info: { record } }: ChunkContext): boolean => record.zone !== 'house' && !isOnTheDay(record);
 
 /** Whether a light the player left on when they set off is still on: until they come back, and go up to bed. */
-const isLeftOn = (context: ChunkContext): boolean => isNight(context) && !context.info.returned;
+const isLeftOn = (context: ChunkContext): boolean => context.info.record.zone === 'bedroom' && !context.info.returned;
 
-/** Lets daylight into a room of the house over `rect`, by day. */
+/** Lets daylight into a room of the house over `rect`, by day; where the home stands on a street it comes in by the windows alone. */
 const letDaylightIn = (context: ChunkContext, rect: Rect): void => {
-    if (!isNight(context)) context.addDaylight(rect, context.ceilingHeight);
+    if (context.info.record.zone === 'house') context.addDaylight(rect, context.ceilingHeight);
 };
 
 /** A wall inside the house, papered like the bedroom, along `path`. */
@@ -304,8 +309,9 @@ const addHouseWalls = (context: ChunkContext): void => {
             addGarden(context, plan.east, wallHalf);
         });
     }
-    for (const { side, span, heights } of windows)
-        addSkyWindow(context, side, span, heights, isNight(context) ? 'night' : 'day');
+    const hour = isNight(context) ? 'night' : 'day';
+    if (isStreetHome(context.info.record)) addHomeWindows(context, hour);
+    else for (const { side, span, heights } of windows) addSkyWindow(context, side, span, heights, hour);
 };
 
 /** The living room, across the north of the house: a sofa before the television, books, and the morning. */
@@ -315,11 +321,15 @@ const furnishLivingRoom = (context: ChunkContext): void => {
     addSofa(context, { position: [4.7, 4.75], turns: 2 }, 'fabric', 2.2);
     addCoffeeTable(context, [4.7, 3.05], [1.1, 0.6]);
     addArmchair(context, { position: [7.3, 3.2], turns: 3 }, 'velvet');
-    addLampTable(context, { position: [6.25, 4.95], turns: 2 }, true, isLeftOn(context));
+    addLampTable(context, { position: [6.25, 4.95], turns: 2 }, true, isLeftOn(context) && isNight(context));
     addBookcase(context, { position: [faces.east - 0.16, 5.6], turns: 3 }, 1.2);
     addFloorLamp(context, { position: [9.05, 0.6], turns: 3 }, false);
     addPlant(context, { position: [0.6, 0.65], turns: 0 }, 1.2);
-    hangPainting(context, [faces.edge, 4], 1, { subject: 'shore', echo: 0 }, 1.1, 1.25);
+    // A home on a street has its widest window in that wall.
+    const [position, turns] = isStreetHome(context.info.record)
+        ? ([[faces.east, 3.2], 3] as const)
+        : ([[faces.edge, 4], 1] as const);
+    hangPainting(context, [...position], turns, { subject: 'shore', echo: 0 }, 1.1, 1.25);
     if (context.info.echo?.pace === 'lingering')
         addSmallThing(
             context,
@@ -341,7 +351,8 @@ const furnishEntrance = (context: ChunkContext): void => {
     // Before the dream it hangs on the edge, and opens on it. By day there is only the morning's light behind it.
     const door = { style: 'panel', hingeAtStart: false } as const;
     if (context.info.returned) addFalseDoor(context, frontDoor.side, along, { ...door, behind: 'dark', sealed: true });
-    else if (!isNight(context)) addFalseDoor(context, frontDoor.side, along, { ...door, behind: 'morning' });
+    else if (context.info.record.zone === 'house')
+        addFalseDoor(context, frontDoor.side, along, { ...door, behind: 'morning' });
     context.mesh.box('fabricDark', [faces.edge + 0.02, 0, along - 0.4], [0.8, 0.008, along + 0.4], ['bottom']);
     if (echo?.pace === 'rushing') {
         addShoes(context, [1.1, 8.35], 1, 'rubber');
@@ -434,7 +445,8 @@ const furnishKitchen = (context: ChunkContext): void => {
  * Built in the `bedroom` zone it is the house at night, which the player crosses to answer the knock at its front
  * door: dark but for a light left on in the hall and a lamp in the living room, the dream waiting outside. Once they are
  * back from it (`ChunkInfo.returned`) it is still night, and even those are out: the only light in the house is the lamp
- * by the bed, through the open bedroom door, and the front door is locked behind them.
+ * by the bed, through the open bedroom door, and the front door is locked behind them. Where it stands on a street
+ * (`design/homeWindows.ts`) they set off from it by day, the street in its windows.
  *
  * Built in the `house` zone it is the same house by day, once they have slept and woken. What the dream left
  * (`ChunkInfo.echo`) shows in it: its paintings take the tones of what held the eye longest, and small things tell how

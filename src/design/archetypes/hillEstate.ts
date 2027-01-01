@@ -45,7 +45,7 @@ import { addCloudPine } from '../../construction/props/japaneseProps';
 import { addLotChair, addParkBench } from '../../construction/props/outdoorProps';
 import { addPedestrianBarrier } from '../../construction/props/streetProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp, sagAt } from '../../shared/math';
+import { clamp, middleOfSpan, sagAt } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -61,8 +61,10 @@ import {
     streetPosts,
     streetSections,
 } from '../hillEstate';
+import { isStreetHome } from '../homeWindows';
 import type { Archetype } from './archetype';
 import { layVerge } from './estateVerge';
+import { layPatio, patioReach } from './homePatio';
 import { buildTerraces } from './levels';
 import { type AxisFrame, axisFrame, axisFrameTowards, randomTurns, turnsToward } from './recipes';
 
@@ -76,7 +78,7 @@ const { street } = streetSections;
 export const road: Vec2 = [...street.roads[0]];
 export const pavementEdges: Vec2 = [street.pavements[0][0], street.pavements[1][1]];
 export const kerb = 0.12;
-/** How far in from its pavement a garden wall stands. */
+/** How far in from its pavement a garden wall stands, and from the edge of the chunk. */
 const wallInset = pavementEdges[0] - street.walls[0];
 const pole: Vec2 = [...streetPosts.pole];
 const lamp: Vec2 = [...streetPosts.lamp];
@@ -246,13 +248,18 @@ export const wallAlong = (
     }
 };
 
+/** The sides the streets that meet in a chunk go on by: every one, but where its world joins them up otherwise. */
+export const armsOf = ({ info }: ChunkContext): readonly Side[] => info.streetArms ?? sides;
+
 /** The wires of a street from pole to pole, as far as this chunk holds them, running on only where the street does. */
 const hangWires = (context: ChunkContext, frame: AxisFrame): void => {
     const { size, mesh, info } = context;
+    const arms = armsOf(context);
     // No wire is slung up a hill or over the avenue: neither has a pole.
     const runsOn = (side: Side): boolean => {
         const { neighbor, rise } = info.edges[side];
         return (
+            arms.includes(side) &&
             isEstateRoom(neighbor.archetype) &&
             neighbor.archetype !== hillEstateConfig.climb.room &&
             !isAvenueRoom(neighbor.archetype) &&
@@ -307,6 +314,41 @@ const plantGarden = (context: ChunkContext, frame: AxisFrame, along: Vec2, acros
 };
 
 export const drawKind = (context: ChunkContext): GardenWallKind => context.random.pick(gardenWallKinds);
+
+/** The door in the edge on `side` of a street whose neighbours all join up: of a building that stands on it, or of the player's home. */
+const doorBeside = ({ info }: ChunkContext, side: Side): Vec2 | undefined => {
+    const { shape } = info.edges[side];
+    return info.streetArms && shape.kind === 'door' ? [shape.start, shape.end] : undefined;
+};
+
+/** What lies between the gate in a garden wall and the door behind it: the patio of the player's home, or a path of slabs. */
+const layBeforeDoor = (context: ChunkContext, frame: AxisFrame, side: Side, door: Vec2, towards: 1 | -1): void => {
+    const wall = towards === 1 ? pavementEdges[0] - wallInset : pavementEdges[1] + wallInset;
+    if (isStreetHome(context.info.edges[side].neighbor)) {
+        layPatio(context, frame, { door, towards, wall });
+        const over = axisFrame(frame.axis === 'x' ? 'z' : 'x');
+        const strip: Vec2 = towards === 1 ? [0, wall] : [wall, context.size];
+        for (const towardsDoor of [1, -1] as const)
+            wallAlong(
+                context,
+                over,
+                { across: middleOfSpan(door) - towardsDoor * patioReach, along: strip, towards: towardsDoor },
+                { kind: 'slats', gates: [], isEntered: false, isParted: false },
+            );
+        return;
+    }
+    const along: Vec2 = [middleOfSpan(door) - 0.6, middleOfSpan(door) + 0.6];
+    const rect = frame.rect(along, towards === 1 ? [0, wall] : [wall, context.size]);
+    context.keptClear.push(rect);
+    context.placement.reserve(rect);
+    context.mesh.level('estatePaving', rect, 0.012);
+};
+
+/** A gate standing open in line with a door. */
+const gateBefore = (door: Vec2): GardenGate => ({
+    span: [middleOfSpan(door) - gateWidth / 2, middleOfSpan(door) + gateWidth / 2],
+    isOpen: true,
+});
 
 /** How wide a gate for people is, and one for a car. */
 const [gateWidth, driveWidth] = [1.35, 3];
@@ -423,14 +465,17 @@ const villaStreet: Archetype = {
         const frame = streetFrame(context);
         const whole: Vec2 = [0, size];
         for (const towards of [1, -1] as const) {
-            if (isRailRoom(context.info.edges[frame.acrossSides[towards === 1 ? 0 : 1]].neighbor.archetype)) {
+            const beside = frame.acrossSides[towards === 1 ? 0 : 1];
+            const door = doorBeside(context, beside);
+            if (isRailRoom(context.info.edges[beside].neighbor.archetype)) {
                 layVerge(context, frame, towards);
                 continue;
             }
             const across = towards === 1 ? pavementEdges[0] - wallInset : pavementEdges[1] + wallInset;
             const post = towards === 1 ? pole[0] : lamp[0];
-            const gates = drawGates(context, post);
+            const gates: [GardenGate, ...GardenGate[]] = door ? [gateBefore(door)] : drawGates(context, post);
             const kind = drawKind(context);
+            if (door) layBeforeDoor(context, frame, beside, door, towards);
             wallAlong(
                 context,
                 frame,
@@ -438,7 +483,9 @@ const villaStreet: Archetype = {
                 { kind, gates, ...drawDrape(context, kind, gates) },
             );
             furnishPavement(context, frame, { towards, gates, post });
-            plantGarden(context, frame, whole, towards === 1 ? [0.9, 2] : [size - 2, size - 0.9]);
+            // Nothing stands before the windows of the player's home.
+            if (!isStreetHome(context.info.edges[beside].neighbor))
+                plantGarden(context, frame, whole, towards === 1 ? [0.9, 2] : [size - 2, size - 0.9]);
             if (towards === -1 && random.chance(0.3)) putOutBins(context, frame, gates[0]);
         }
         addTimberPole(context, { position: frame.point(...pole), turns: frame.facingAcross(1), elevation: kerb });
@@ -636,9 +683,85 @@ const paintArm = (context: ChunkContext, frame: AxisFrame, end: 0 | 1): void => 
     mesh.level('roadPaint', frame.rect(line, lane), paint);
 };
 
-/** The gardens on the four corners of a crossing, each walled along both its streets, with its gate on the longer one. */
+/**
+ * Where two sides of a crossing that no street leaves by meet, and only the ground past `side`, or along it, can be walked into,
+ * closes off the corner between them, which lies along both.
+ */
+const partCorners = (context: ChunkContext, side: Side, [start, end]: Vec2, inset: number): void => {
+    const { size, info } = context;
+    const arms = armsOf(context);
+    const isVerge = isRailRoom(info.edges[side].neighbor.archetype);
+    const isOpen = (each: Side) => info.edges[each].shape.kind !== 'wall' && !info.edges[each].isFenced;
+    const frame = axisFrame(edgeAxis(side));
+    const over = axisFrame(frame.axis === 'x' ? 'z' : 'x');
+    const isFar = side === 's' || side === 'e';
+    const fence = (on: AxisFrame, across: number, along: Vec2, towards: 1 | -1) =>
+        wallAlong(
+            context,
+            on,
+            { across, along, towards },
+            { kind: 'slats', gates: [], isEntered: false, isParted: false },
+        );
+    for (const [beside, corner, reach] of [
+        [frame.startSide, start, [0, start]],
+        [frame.endSide, end, [end, size]],
+    ] as [Side, number, Vec2][]) {
+        if (arms.includes(beside) || !(isVerge || isOpen(side)) || isOpen(beside)) continue;
+
+        // The verge of the railway has a fence of its own down the back.
+        if (!isVerge) fence(frame, isFar ? size - 0.24 : 0.24, reach, isFar ? -1 : 1);
+        fence(over, corner, isFar ? [size - inset, size] : [0, inset], beside === frame.startSide ? 1 : -1);
+    }
+};
+
+/** What a crossing shows on a side no street leaves by: the wall of the garden that lies there, from one corner to the other. */
+export const wallShutSide = (context: ChunkContext, side: Side, [start, end]: Vec2, inset: number): void => {
+    const { size, random } = context;
+    const isDeep = inset > 2.2;
+    const frame = axisFrame(edgeAxis(side));
+    const isFar = side === 's' || side === 'e';
+    partCorners(context, side, [start, end], inset);
+    if (isRailRoom(context.info.edges[side].neighbor.archetype)) {
+        layVerge(context, frame, isFar ? -1 : 1);
+        return;
+    }
+    const kind = drawKind(context);
+    const door = doorBeside(context, side);
+    const middle = door ? middleOfSpan(door) - gateWidth / 2 : random.range(start + 1, end - 1 - gateWidth);
+    if (door && isDeep) layBeforeDoor(context, frame, side, door, isFar ? -1 : 1);
+    wallAlong(
+        context,
+        frame,
+        { across: isFar ? size - inset : inset, along: [start, end], towards: isFar ? -1 : 1 },
+        {
+            kind,
+            gates: [
+                isDeep
+                    ? { span: [middle, middle + gateWidth], isOpen: true }
+                    : { span: [middle, middle + 1.2], isOpen: true, isFolded: true },
+            ],
+        },
+    );
+    if (isDeep && !isStreetHome(context.info.edges[side].neighbor))
+        plantGarden(context, frame, [start, end], isFar ? [size - 2, size - 0.9] : [0.9, 2]);
+};
+
+/**
+ * How far along `frame` the wall on a side it runs beside goes before a street leaves by either of its own ends, where the walls
+ * down that stand `inset` in: to the edge of the chunk where one does, and to the wall across it where none does.
+ */
+export const wallSpan = (context: ChunkContext, frame: AxisFrame, inset: number): Vec2 => {
+    const arms = armsOf(context);
+    return [
+        arms.includes(frame.startSide) ? 0 : inset,
+        arms.includes(frame.endSide) ? context.size : context.size - inset,
+    ];
+};
+
+/** The gardens on the corners of a crossing, each walled along both its streets, with its gate on the longer one. */
 const wallCorners = (context: ChunkContext, main: AxisFrame, other: AxisFrame): void => {
     const { size } = context;
+    const arms = armsOf(context);
     const inner = pavementEdges[0] - wallInset;
     for (const isFarAlong of [false, true])
         for (const isFarAcross of [false, true]) {
@@ -647,41 +770,60 @@ const wallCorners = (context: ChunkContext, main: AxisFrame, other: AxisFrame): 
             const at = (isFar: boolean) => (isFar ? size - inner : inner);
             // The way into the corner's garden, from the pavement of the longer street.
             const gate = isFarAlong ? size - 1.75 : 0.4;
-            wallAlong(
-                context,
-                main,
-                { across: at(isFarAcross), along: arm(isFarAlong), towards: isFarAcross ? -1 : 1 },
-                { kind, gates: [{ span: [gate, gate + 1.35], isOpen: true }] },
-            );
-            wallAlong(
-                context,
-                other,
-                { across: at(isFarAlong), along: arm(isFarAcross), towards: isFarAlong ? -1 : 1 },
-                { kind, gates: [] },
-            );
+            const isOpen = (frame: AxisFrame, isFar: boolean, beside: Side) =>
+                arms.includes(isFar ? frame.endSide : frame.startSide) && arms.includes(beside);
+            if (isOpen(main, isFarAlong, main.acrossSides[isFarAcross ? 1 : 0]))
+                wallAlong(
+                    context,
+                    main,
+                    { across: at(isFarAcross), along: arm(isFarAlong), towards: isFarAcross ? -1 : 1 },
+                    { kind, gates: [{ span: [gate, gate + 1.35], isOpen: true }] },
+                );
+            if (isOpen(other, isFarAcross, other.acrossSides[isFarAlong ? 1 : 0]))
+                wallAlong(
+                    context,
+                    other,
+                    { across: at(isFarAlong), along: arm(isFarAcross), towards: isFarAlong ? -1 : 1 },
+                    { kind, gates: [] },
+                );
         }
+    for (const frame of [main, other])
+        for (const side of frame.acrossSides)
+            if (!arms.includes(side)) wallShutSide(context, side, wallSpan(context, frame, inner), inner);
 };
 
-/** The pavement round the four corners of a crossing. */
+/** The pavement round the corners of a crossing, and on past the side of one where no street leaves. */
 const paveCorners = (context: ChunkContext, main: AxisFrame): void => {
-    const { size } = context;
-    for (const along of [
-        [0, road[0]],
-        [road[1], size],
-    ] as Vec2[])
-        for (const across of [
-            [pavementEdges[0], road[0]],
-            [road[1], pavementEdges[1]],
-        ] as Vec2[]) {
-            pave(context, main, along, across);
-            const beyond: Vec2 = across[0] < size / 2 ? [0, pavementEdges[0]] : [pavementEdges[1], size];
-            const corner: Vec2 = along[0] < size / 2 ? [pavementEdges[0], road[0]] : [road[1], pavementEdges[1]];
-            pave(context, main, corner, beyond);
-        }
+    const arms = armsOf(context);
+    const [alongStart, alongEnd] = wallSpan(context, main, pavementEdges[0]);
+    const before: Vec2 = [pavementEdges[0], road[0]];
+    const after: Vec2 = [road[1], pavementEdges[1]];
+    const [near, far] = main.acrossSides.map((side) => arms.includes(side));
+    for (const [across, isOpen, beyond] of [
+        [before, near, [0, pavementEdges[0]]],
+        [after, far, [pavementEdges[1], context.size]],
+    ] as [Vec2, boolean, Vec2][]) {
+        pave(context, main, [alongStart, road[0]], across);
+        pave(context, main, [road[1], alongEnd], across);
+        if (isOpen) for (const corner of [before, after]) pave(context, main, corner, beyond);
+        else pave(context, main, road, across);
+    }
+    if (!arms.includes(main.startSide)) pave(context, main, before, road);
+    if (!arms.includes(main.endSide)) pave(context, main, after, road);
+};
+
+/** The roads of a crossing: the square in the middle, and out along every street that leaves it. */
+const layArms = (context: ChunkContext, main: AxisFrame): void => {
+    const arms = armsOf(context);
+    const [start, end] = wallSpan(context, main, road[0]);
+    layRoad(context, main, [start, end]);
+    const [near, far] = main.acrossSides;
+    if (arms.includes(near)) layRoad(context, main, road, [0, road[0]]);
+    if (arms.includes(far)) layRoad(context, main, road, [road[1], context.size]);
 };
 
 /**
- * Where two streets of the estate cross: four garden corners, a stop sign with nothing on it but a bar, a round mirror to see
+ * Where streets of the estate meet: a garden on every corner, a stop sign with nothing on it but a bar, a round mirror to see
  * round the corner by, a crossing painted for nobody, and sometimes a barrier across a street that is up.
  */
 const villaCrossing: Archetype = {
@@ -690,6 +832,7 @@ const villaCrossing: Archetype = {
     weight: 1,
     build: (context) => {
         const { size, random } = context;
+        const arms = armsOf(context);
         const main = axisFrame(estateAxis(context.info.worldSeed));
         const other = axisFrame(main.axis === 'x' ? 'z' : 'x');
         wallCorners(context, main, other);
@@ -713,29 +856,29 @@ const villaCrossing: Archetype = {
             elevation: kerb,
             pose: { yaw: random.pick([-1, 1]) * (Math.PI / 4) },
         });
-        if (random.chance(0.4))
+        if (random.chance(0.4) && arms.length === sides.length)
             addPedestrianBarrier(context, {
                 position: main.point(size / 2 + 1.3, 1.1),
                 turns: main.facingAcross(1),
                 elevation: 0,
             });
         paveCorners(context, main);
-        layRoad(context, main, [0, size]);
-        layRoad(context, main, road, [0, road[0]]);
-        layRoad(context, main, road, [road[1], size]);
+        layArms(context, main);
         for (const frame of [main, other])
-            for (const along of [
-                [2.6, road[0]],
-                [road[1], size - 2.6],
-            ] as Vec2[]) {
+            for (const [side, along] of [
+                [frame.startSide, [2.6, road[0]]],
+                [frame.endSide, [road[1], size - 2.6]],
+            ] as [Side, Vec2][]) {
+                if (!arms.includes(side)) continue;
+
                 paintKerb(context, frame, along, road[0], 1);
                 paintKerb(context, frame, along, road[1], -1);
             }
         context.mesh.level('grating', main.rect([4, 4.7], [road[0] + 0.03, road[0] + 0.4]), 0.019);
         layManhole(context, main.point(6.7, 7.2), 0.02);
-        paintArm(context, main, 0);
-        paintArm(context, main, 1);
-        for (const end of [0, 1] as const) if (random.chance(0.7)) paintArm(context, other, end);
+        const isArm = (frame: AxisFrame, end: 0 | 1) => arms.includes(end ? frame.endSide : frame.startSide);
+        for (const end of [0, 1] as const) if (isArm(main, end)) paintArm(context, main, end);
+        for (const end of [0, 1] as const) if (random.chance(0.7) && isArm(other, end)) paintArm(context, other, end);
         context.addSight([size / 2, size / 2], 3, 'sombre');
     },
 };

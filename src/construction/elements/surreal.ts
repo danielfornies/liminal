@@ -217,6 +217,7 @@ const windowSkies = {
  * night, or onto a moonlit one: a painted sky behind glazing bars, its light falling into the room.
  * @param span Metres along the wall.
  * @param heights Sill and head, in metres above the floor.
+ * @param bars How many panes across and how far up its rail, where those are not left to chance.
  */
 export const addSkyWindow = (
     context: ChunkContext,
@@ -224,6 +225,7 @@ export const addSkyWindow = (
     span: Vec2,
     heights: Vec2,
     hour: keyof typeof windowSkies = 'day',
+    bars?: { panes: number; rail: number },
 ): void => {
     const { sky, light, candela } = windowSkies[hour];
     const { mesh, random } = context;
@@ -240,7 +242,7 @@ export const addSkyWindow = (
         [u0, v1],
     ]);
     const panes = Math.max(2, Math.round((a1 - a0) / random.pick([0.6, 0.8, 0.8, 1.1])));
-    drawWindowFrame(mesh, point, { span, heights, panes, rail: random.range(0.5, 0.72) });
+    drawWindowFrame(mesh, point, { span, heights, panes, rail: random.range(0.5, 0.72), ...bars });
     const area = (a1 - a0) * (y1 - y0);
     context.addLight(point((a0 + a1) / 2, (y0 + y1) / 2, 1.2), {
         color: light,

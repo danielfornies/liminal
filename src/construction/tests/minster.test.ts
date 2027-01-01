@@ -24,7 +24,7 @@ const besideCathedrals = (): { owner: EdgeOwner; side: (typeof sides)[number] }[
             const owner = { info, isOutdoor: enclosure === 'outdoor', ceilingHeight, size, groundHeight: () => 0 };
             for (const side of sides) {
                 const { neighbor, shape } = info.edges[side];
-                if (shape.kind !== 'open' && frontOn(info.record.zone, neighbor.zone)?.style === 'minster')
+                if (shape.kind !== 'open' && frontOn(info.record.zone, neighbor)?.style === 'minster')
                     found.push({ owner, side });
             }
         }

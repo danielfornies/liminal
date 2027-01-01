@@ -45,6 +45,8 @@ const textures = {
 
 /** The bedroom every game starts in: worn floorboards, faded wallpaper, a rug and a quilt; and what other houses hold. */
 export const homeMaterials = {
+    /** The panes of a home on a street: clear straight on, and full of the sky at a glance. */
+    homePane: { kind: 'glass', color: '#bcd2e4', opacity: 0.09, glances: 0.62 },
     /** The exit's doorway: daylight from across a room, and near by the real bedroom beyond it. */
     bedroomDoorway: { kind: 'emissive', color: '#fff1dc', luminance: 6, ontoBedroom: true },
     /** What the front door opens on in the morning. */

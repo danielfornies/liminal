@@ -27,10 +27,10 @@ const roomsFrom = (layout: WorldLayout, first: ChunkCoordinates): ChunkCoordinat
     return rooms;
 };
 
-/** The rooms of both hallways in a few worlds: out of the house, and home to the exit. */
+/** The rooms of both hallways in a few worlds that have one out of the house: that, and the one home to the exit. */
 const hallways = () =>
     [3, 41, 977].flatMap((seed) => {
-        const layout = new WorldLayout(seed, emptySave());
+        const layout = new WorldLayout(seed, { ...emptySave(), preset: 'longWinter' });
         const { exit = outside } = layout;
         return [outside, exit].flatMap((first) =>
             roomsFrom(layout, first).map((room) => {

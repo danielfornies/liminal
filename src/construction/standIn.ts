@@ -143,7 +143,7 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
     const height = edgeWallHeight(owner, side);
     const depth = -standInConfig.wallInset;
     const normal = wallFaceNormal(side);
-    const facing = ownStoneOn(owner, side) ?? frontOn(owner.info.record.zone, edges[side].neighbor.zone)?.facing;
+    const facing = ownStoneOn(owner, side) ?? frontOn(owner.info.record.zone, edges[side].neighbor)?.facing;
     const { wallLower, wallUpper } = facing ? { wallLower: facing, wallUpper: facing } : zone.materials;
     for (const segment of wallSegments([0, owner.size], openings, height, edgeWallBottom(owner, side))) {
         const top = segment.top ?? height;
@@ -183,7 +183,7 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
 const showsPlant = (owner: EdgeOwner, side: Side): boolean => {
     const { record, edges, zone } = owner.info;
     const { shape, neighbor } = edges[side];
-    const style = frontOn(record.zone, neighbor.zone)?.style ?? zone.form?.facade;
+    const style = frontOn(record.zone, neighbor)?.style ?? zone.form?.facade;
     return style === 'plant' && shape.kind !== 'open' && !borderOf(owner, side);
 };
 
@@ -373,7 +373,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
             if (standsInCrags(info.record) && landWallOn(owner, side)) drawRidge(owner, mesh, side);
         }
         if (showsPlant(owner, side)) drawPlantOutline(owner, mesh, side);
-        if (frontOn(info.record.zone, neighbor.zone)) continue;
+        if (frontOn(info.record.zone, neighbor)) continue;
 
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
             drawFarmOutline(owner, mesh, side);

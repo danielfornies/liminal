@@ -57,6 +57,8 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `openYards.ts`, `roofChimneys.ts` | The yards of the works that lie open under a sky, and the organs of chimneys on the roofs round them |
 | `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `hillEstate.ts` | The estate on the hill among the back gardens: which ground is one, and its plan of streets |
+| `streetNetwork.ts` | How the streets of an estate join up, so that none of them just ends |
+| `homeWindows.ts` | The windows of the player's home where it stands on a street: where they are, and when they are real |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
 | `greatHall.ts` | How each room of the hall of the lion is told its place in it |
@@ -1529,6 +1531,13 @@ side by side belongs together, and another part of the place begins round a corn
   - **From the same edition its streets are long** (`layouts.long`): a side street comes only every 96 m, each estate lies on one
     level (`estateHeart`), and it keeps all its ground, with no pocket and no row of empty houses in it (`keepsItsGround`). A
     street may end, but no wall is laid across one halfway.
+  - **From edition 49 on no street just ends** (`joinedStreets`, `streetNetwork.ts`). The streets are ruled over the whole band and
+    joined up there: wherever the land runs out under one, it turns along the edge into the next street, or stops at the corner
+    before. `streetArmsAt` says which sides a street goes on by, and the builders read it as `ChunkInfo.streetArms`: a crossing
+    may be a corner or a T, with a garden wall along each side no street leaves by.
+    - Where one runs on into another place it always leads there. A garden wall shared with a building has a door in it now and
+      then (`doors`), and a gate in line with that.
+    - Whole blocks are parks (`parks`), and the grid is shifted (`shift`) so that the home stands on a plot between two streets.
   - **It has a summer of its own** (`inSummer`), mostly blue, that keeps the hours and turns sooner than elsewhere, often to a
     storm seen from far off (`weather`).
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
@@ -1682,14 +1691,22 @@ eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the
 door, and the controls are yours. A world first played before there was a bedroom keeps the hall it started
 in.
 
-## The house at night
+## The house before the dream
 
 What wakes you is a knock at the front door, and beyond the bedroom door lies the rest of your house. From journey
 edition 15 on, and in the curated world, you cross it to answer (`archetypes/house.ts`, built in the `bedroom` zone):
 
 - **It is ordinary, and the same house you come home to** (§ The exit and the house), so what the dream leaves in it
   shows against what you saw before you went. Nothing strange or frightening ever happens in it.
-- **It is dark but for two lights left on**, one in the hall and a lamp in the living room, under a moonlit sky.
+- **Where a hallway leads out of it, it is night**: dark but for two lights left on, one in the hall and a lamp in the living room,
+  under a moonlit sky.
+- **Where it stands on a street, it is day** (§ The streets of home), from edition 49 on. Its windows are holes in its walls with
+  a pane in them (`homeWindows.ts`, `construction/elements/homeWindow.ts`): the street is seen from the rooms and the rooms from
+  the street, whose front of the house `homeFacade.ts` draws. The bedroom's curtains are drawn, so the empty street is first seen
+  from the living room.
+  - Its rooms are of `variant` 1 whatever the hour, for the windows to be in the same places, and on the day of the finish
+    `daylight`, which brings that light. Once the dream is over nothing stands outside, so they look out on painted skies, at
+    night and in the morning.
 - **The front door knocks until you open it** (`home` in `knockConfig`), so the way on can be heard. The dream
   remembers nothing of that answer.
 - **It is some twelve metres from the bed to the front door** (`bedroomConfig.frontDoor`). Keep it short: every new
@@ -1701,14 +1718,21 @@ its bedroom door (`hallways` in `journeyEditions` says which door each edition s
 ## The streets of home
 
 Every Drift begins on the streets the player knows, on a calm clear day, with nobody about (`homeStreetsAt` in `journey.ts`).
-They are the estate on the hill (`hillEstate.ts`), run straight on from the front door, and all at its level.
+They are the estate on the hill (`hillEstate.ts`), and all at the level of the front door. From edition 49 on that opens on a patio of
+a few metres (`archetypes/homePatio.ts`), and the gate of the patio on the middle of a street. Before, a hallway led to them.
 
 - **On the way out nothing is wrong with them** but that they are empty. No oddity, uneasy moment, statue or blind way is met
   there, their strangeness is 0 and their mood `serene`, and nothing the dreamer does turns them. The sky stays clear
   (`isStill` in `weather.ts`) and the hour stands still at midday (`DayClock.stands`) for as long as anyone stays.
-- **On the way back they are the same streets, gone wrong.** They come last, and the exit is always off the far end of them. A
+- **On the way back they are the same streets, gone wrong.** They come last, and the exit is always off the far end of them: from edition 49 on it is your own front door, past a patio and a
+  gate, on one of the last of the streets. A
   room is drawn as the one that stands in its place on the way out (`streetTwin`), so the same houses come in the same
   order. The walk comes onto them over open ground (`isWayHome`), whatever it comes out of. Their mood is `eerie`, and they grow stranger all the way to the exit (`homecoming` in `strangenessConfig`).
+- **Where you leave them by is where you come to** (`ways` in `journeyConfig`), from edition 49 on. The band stays wide past them, and
+  another family of places lies to the left, ahead and to the right (`wayFromHomeAt`), on the level of the street. The stretch
+  after next leans to kin of the one you came by (`familyOddsAt`).
+- **The land round them lies level with them** (`streets` in `landForm.ts`), on the way out and on the way back, so no street meets
+  a cliff. Nothing over the clouds or under the ground comes right before the way back: a meadow does (`wayHomeZone`).
 - **No bay of the sea comes near them**, on either way. The walk opens wide round home and never narrows on them, or a street
   could run off its side before the first crossing.
 - **Only a walk of its own has them**: not a custom dream, a preview, or the ground beyond the walls of the curated world
@@ -1717,7 +1741,8 @@ They are the estate on the hill (`hillEstate.ts`), run straight on from the fron
 ## The hallway of home
 
 The dream begins and ends in the same place: the hallway outside the player's own bedroom, gone wrong
-(`hallways.ts`, `archetypes/homeHallway.ts`). It keeps the big rooms from being given away at the front door,
+(`hallways.ts`, `archetypes/homeHallway.ts`). A dream that sets off down the streets of home has only the one at its end, from
+edition 49 on: its way out is a `Hallway` of no rooms, and its door onto the dream the front door (`thresholdOf`). It keeps the big rooms from being given away at the front door,
 and makes the way to the exit a walk home. Worlds of journey edition 8 on have both, and so has the curated world.
 
 - **Out of the house** it starts as its hall does, with the same two doors, painting, runner and

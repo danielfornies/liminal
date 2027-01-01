@@ -190,6 +190,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`props/plantMountain.ts`). Round an open yard it stands no higher than the roof behind it (`plantLimitOf`).
   Where the works come down to the sea, they show this face to the beach in place of the shore's own wall (`design/fronts.ts`).
 
+- `home` (the player's own house on a street, `homeFacade.ts`): cream render over a stone plinth, shutters beside the real
+  windows of their rooms, a floor over it with its blinds down, a porch and a roof of tiles.
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
   The villas of the estate among them are whole houses of their own, not fronts on a wall (`villas.ts`, and

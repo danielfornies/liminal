@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../materials/materialCatalog';
-import type { ZoneId } from '../types/world';
+import type { ChunkRecord, ZoneId } from '../types/world';
 import type { FacadeStyle, LandWall } from '../types/zones';
+import { isStreetHome } from './homeWindows';
 
 /** The front a building shows to the open place it stands in. */
 export type Front = {
@@ -118,5 +119,11 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     },
 };
 
+/** The player's own home on a street (`homeWindows.ts`): two floors under tiles, the one over theirs with its blinds down. */
+const ownHome: Front = { style: 'home', height: 5.5, facing: 'estateCream', wall: 'facing' };
+
 /** The front a building of `building` shows to open ground of `ground`, or undefined where it wears that place's own. */
-export const frontOn = (ground: ZoneId, building: ZoneId): Front | undefined => fronts[ground]?.[building];
+export const frontOn = (
+    ground: ZoneId,
+    building: Pick<ChunkRecord, 'zone'> & Partial<Pick<ChunkRecord, 'variant'>>,
+): Front | undefined => (isStreetHome({ variant: 0, ...building }) ? ownHome : fronts[ground]?.[building.zone]);

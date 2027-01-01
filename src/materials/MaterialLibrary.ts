@@ -599,9 +599,10 @@ const createGlass = (spec: GlassSpec, shared: SharedUniforms, motion: Motion, by
     glass.metalness = 0;
     glass.transparent = true;
     glass.opacity = spec.opacity;
-    if (spec.reflection) {
+    const edgeOn = spec.reflection ? 0.92 : spec.glances;
+    if (edgeOn !== undefined) {
         const facing = clamp(abs(dot(normalView, normalize(positionView.negate()))), 0, 1);
-        glass.opacityNode = mix(float(spec.opacity), float(0.92), pow(facing.oneMinus(), 5));
+        glass.opacityNode = mix(float(spec.opacity), float(edgeOn), pow(facing.oneMinus(), spec.reflection ? 5 : 2.4));
     }
     glass.depthWrite = spec.overSky === true;
     glass.side = DoubleSide;

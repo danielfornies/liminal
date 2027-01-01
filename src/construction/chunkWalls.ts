@@ -1,3 +1,4 @@
+import { windowsThrough } from '../design/homeWindows';
 import { worldConfig } from '../design/worldConfig';
 import { recordOf } from '../shared/objects';
 import type { ChunkWall, ChunkWalls } from '../types/chunk';
@@ -23,8 +24,11 @@ const chunkWallOf = (context: ChunkContext, side: Side): ChunkWall => {
     if (isLoose(context, side)) return { top: elevation, gap: [0, context.size] };
 
     const top = elevation + edgeWallHeight(context, side);
-    const open = openSpanOf(edges[side].shape);
-    if (!open) return { top };
+    const way = openSpanOf(edges[side].shape);
+    const spans = [...(way ? [way] : []), ...windowsThrough(context.info, side).map(({ span }) => span)];
+    if (!spans.length) return { top };
+
+    const open = [Math.min(...spans.map(([start]) => start)), Math.max(...spans.map(([, end]) => end))];
 
     return { top, gap: [Math.max(0, open[0] - jambReach), Math.min(worldConfig.chunkSize, open[1] + jambReach)] };
 };

@@ -2,6 +2,7 @@ import { isDarkHall } from '../design/darkHalls';
 import { isLand } from '../design/elevation';
 import { finishedZone } from '../design/finishes';
 import { frontOn } from '../design/fronts';
+import { windowsThrough } from '../design/homeWindows';
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { type MaterialKey, materialCatalog, repeatMetersOf } from '../materials/materialCatalog';
@@ -459,7 +460,7 @@ const zoneFinish = (context: ChunkContext): WallFinish => ({
 /** What the building past `side` raises its own wall of there; undefined where the wall is the place's (`Front.wall`). */
 export const ownStoneOn = ({ info }: Pick<EdgeOwner, 'info'>, side: Side): MaterialKey | undefined => {
     const { zone, finish } = info.edges[side].neighbor;
-    const { wall, facing } = frontOn(info.record.zone, zone) ?? {};
+    const { wall, facing } = frontOn(info.record.zone, info.edges[side].neighbor) ?? {};
     return wall === 'ownStone' ? finishedZone(zones[zone], finish).materials.wallUpper : wall && facing;
 };
 
@@ -588,7 +589,7 @@ const leastWallHeight = (context: EdgeOwner, side: Side): number => {
     if (!context.isOutdoor) return Math.max(context.ceilingHeight, openingTop);
 
     const beyond = zones[neighbor.zone];
-    const standing = frontOn(context.info.record.zone, neighbor.zone)?.height;
+    const standing = frontOn(context.info.record.zone, neighbor)?.height;
     if (standing) return Math.max(rise + standing, openingTop + 0.6);
 
     // Between two gardens the wall is a garden wall, with the trees of the next one standing over it.
@@ -743,7 +744,15 @@ export const edgeDoorway = (context: ChunkContext, side: Side): CasedDoorway | u
     return { side, span, level, height, top: edgeWallHeight(context, side) };
 };
 
-/** This chunk's half of the wall on `side`, with its opening and, for doors, a frame. */
+/** Keeps whoever climbs onto the sill of a window out of it, and lets them see through. */
+const closePane = (context: ChunkContext, side: Side, [start, end]: Vec2): void => {
+    const { axis, across } = edgeRunGeometry[side];
+    const [x0, z0] = onAxis(axis, start, across[0]);
+    const [x1, z1] = onAxis(axis, end, across[1]);
+    context.addWallCollider({ x0, z0, x1, z1 }, true);
+};
+
+/** This chunk's half of the wall on `side`, with its opening, its windows and, for doors, a frame. */
 export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     if (isAloftEdge(context, side) || (isSeafrontEdge(context, side) && !context.isOutdoor)) return;
 
@@ -756,26 +765,31 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     // Between two stretches of open ground the opening sits below the ground, which runs on through it.
     const groundThrough = !!context.info.ground && isLand(context.info.edges[side].neighbor.zone);
     const isOpenLand = groundThrough && context.edgeKind(side) === 'open';
+    const windows = windowsThrough(context.info, side);
     buildWallRun(context, {
         ...edgeRunGeometry[side],
         along: [0, worldConfig.chunkSize],
-        openings: span
-            ? [
-                  {
-                      start: span[0],
-                      end: span[1],
-                      height,
-                      // Where the ground dips lower still, no sill stands up out of it.
-                      bottom: isOpenLand ? Math.min(level, foot) : level,
-                      ...(arch ? { arch: { crown: arch.crown } } : {}),
-                  },
-              ]
-            : [],
+        openings: [
+            ...(span
+                ? [
+                      {
+                          start: span[0],
+                          end: span[1],
+                          height,
+                          // Where the ground dips lower still, no sill stands up out of it.
+                          bottom: isOpenLand ? Math.min(level, foot) : level,
+                          ...(arch ? { arch: { crown: arch.crown } } : {}),
+                      },
+                  ]
+                : []),
+            ...windows.map(({ span: [start, end], heights: [bottom, head] }) => ({ start, end, bottom, height: head })),
+        ],
         height: edgeWallHeight(context, side),
         bottom: foot,
         finish: edgeFinish(context, side),
         ...(jambRadius > 0 ? { jambs: { radius: jambRadius, faces: [edgeRoomFace[side]] } } : {}),
     });
+    for (const { span: across } of windows) closePane(context, side, across);
     buildWallBelowFloor(context, side, foot);
     if (span && Math.abs(level) > 0.05 && !groundThrough) {
         // The floor through the depth of a raised or sunk opening, between the neighbour's floor and the stair.

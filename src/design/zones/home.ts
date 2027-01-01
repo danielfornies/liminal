@@ -22,6 +22,22 @@ const morning = {
     grade: { tint: [1.04, 1.01, 0.96], shade: [1, 0.94, 0.84], saturation: 1, contrast: 1, vignette: 0.3 },
 } satisfies Omit<Atmosphere, 'particles'>;
 
+/**
+ * The calm of the day the dream sets off on, in a home on a street: the light of the street itself, come in by the windows, and
+ * shade where none of them reaches.
+ */
+const settingOff = {
+    ...morning,
+    fog: { color: '#c4d3e2', densityPerMeter: 0.006 },
+    sky: { zenithColor: '#3b78c8', stars: 0, clouds: 0.4 },
+    hemisphere: { skyColor: '#dfe8f4', groundColor: '#8a765c', intensity: 0.3 },
+    sun: { intensity: 4.6, color: '#fff0d6' },
+    exposure: 1.18,
+    darkness: 0.6,
+    grade: { tint: [1.02, 1, 0.97], shade: [0.94, 0.94, 0.98], saturation: 0.98, contrast: 1.04, vignette: 0.38 },
+    particles: { dust: 0.45 },
+} satisfies Atmosphere;
+
 const homeForm = { propEdgeRadius: 0.015, trim: 'timber' } as const;
 
 /**
@@ -42,7 +58,7 @@ export const homeZones = {
         wainscotHeight: 0.12,
         form: homeForm,
         materials: bedroomMaterials,
-        finishes: [wornMaterials],
+        finishes: [wornMaterials, { ...bedroomMaterials, place: { atmosphere: settingOff } }],
         edges: { wall: 1 },
         footsteps: 'wood',
         // Hushed: no hum, no wind, nothing stirring in the distance, only the player's own steps in a small room.

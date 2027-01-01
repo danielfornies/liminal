@@ -32,7 +32,7 @@ const besideHalls = (): Map<string, { owner: EdgeOwner; side: Side }[]> => {
             };
             for (const side of sides) {
                 const { neighbor, shape } = info.edges[side];
-                if (shape.kind === 'open' || frontOn(info.record.zone, neighbor.zone)?.style !== 'temple') continue;
+                if (shape.kind === 'open' || frontOn(info.record.zone, neighbor)?.style !== 'temple') continue;
 
                 const hall = neighborOf({ x, z }, side);
                 const key = `${hall.x},${hall.z}`;

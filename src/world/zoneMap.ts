@@ -3,6 +3,7 @@ import { cliffZone } from '../design/cliffs';
 import { hillEstateConfig, keepsItsGround } from '../design/hillEstate';
 import {
     bandRoomBeside,
+    besideHomeStreets,
     drawTheme,
     hasHomeStreets,
     homeStreetsAt,
@@ -238,6 +239,9 @@ const rawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     return zone;
 };
 
+/** What lies between the streets of home, on the way back to them, and a place no street could run on into: open ground. */
+const wayHomeZone: ZoneId = 'meadow';
+
 const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     if (homeStreetsAt(seed, coordinates)) return hillEstateConfig.zone;
 
@@ -255,7 +259,9 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     // Nothing of another kind is let into the convent's ground behind its cliff but what its own precinct holds.
     const pocket = isConventGround(seed, point) ? undefined : pocketAt(seed, point, stretch.pockets);
     const own = fallen(seed, coordinates, pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone);
-    return blockHeldAt(seed, coordinates, own, distance) ?? own;
+    const held = blockHeldAt(seed, coordinates, own, distance) ?? own;
+    const isCutOff = zones[held].aloft || deepPlaces.includes(held);
+    return isCutOff && besideHomeStreets(seed, coordinates) === 'returning' ? wayHomeZone : held;
 };
 
 /**

@@ -2,6 +2,7 @@ import { archetypes } from '../../design/archetypes';
 import { parseSteps } from '../../design/dreamSteps';
 import { firstRooms } from '../../design/firstRooms';
 import { hallwayConfig } from '../../design/hallways';
+import { streetHome } from '../../design/homeWindows';
 import { journeyPlan, latestJourney, placeOf } from '../../design/journey';
 import { defaultPreset, type PresetId, presetIds } from '../../design/presets';
 import { bedroomConfig, regionConfig } from '../../design/worldConfig';
@@ -54,18 +55,21 @@ beforeAll(() => {
     });
 }, 300_000);
 
-/** The first room of the hallway out of the house's front door. */
+/** Whether the front door of a world opens straight onto a street of home. */
+const isOnStreet = (layout: WorldLayout): boolean => layout.chunk(outside).zone !== 'bedroom';
+
+/** What lies outside the house's front door: the first room of a hallway, or the street. */
 const outside = neighborOf(bedroomConfig.house, bedroomConfig.frontDoor.side);
 
 describe('the house at night', () => {
-    test('lies between the bedroom and the hallway into the dream, walled off from all else', () => {
+    test('lies between the bedroom and the hallway into the dream, or its own street, walled off from all else', () => {
         const { house, door, frontDoor } = bedroomConfig;
         for (const { layout, where } of worlds) {
             expect(layout.startsInHouse, where).toBe(true);
             expect(layout.chunk(house), where).toEqual({
                 zone: 'bedroom',
                 archetype: 'house',
-                variant: 0,
+                ...(isOnStreet(layout) ? { variant: streetHome.variant, finish: streetHome.daylight } : { variant: 0 }),
                 elevation: 0,
                 mood: 'serene',
             });
@@ -100,6 +104,8 @@ describe('the hallway out of the house', () => {
     test('has one way through, at the level of the bedroom, to a large first room', () => {
         let small = 0;
         for (const { layout, where } of worlds) {
+            if (isOnStreet(layout)) continue;
+
             const { rooms, beyond } = walkHallway(layout, bedroomConfig.house, outside);
             expect(rooms, where).toHaveLength(hallwayConfig.rooms);
             for (const room of rooms) {
@@ -227,9 +233,11 @@ describe('worlds planned before there were hallways', () => {
 });
 
 describe('the doors onto the dream', () => {
-    test('stand at the far end of both hallways, between their last room and the place beyond', () => {
+    test('stand at the far end of both hallways, between their last room and the place beyond, or are the front door itself', () => {
         for (const { layout, exit, where } of worlds) {
-            const out = walkHallway(layout, bedroomConfig.house, outside);
+            const out = isOnStreet(layout)
+                ? { rooms: [bedroomConfig.house], beyond: outside }
+                : walkHallway(layout, bedroomConfig.house, outside);
             const home = homeOf(layout, exit);
             const doors = [out, home].map(({ rooms, beyond }) => {
                 const room = rooms[rooms.length - 1];

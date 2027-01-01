@@ -239,7 +239,8 @@ describe('places that stand within another', () => {
             ...precincts.strays.blocks,
         };
         for (const [ground, buildings = {}] of typedEntries(wild))
-            for (const [building] of typedEntries(buildings)) expect(frontOn(ground, building), building).toBeDefined();
+            for (const [building] of typedEntries(buildings))
+                expect(frontOn(ground, { zone: building }), building).toBeDefined();
     });
 
     test('hold flats in the night city from the nineteenth edition on, and what they always did before it', () => {

@@ -23,6 +23,11 @@ const landFormConfig = {
     hills: { middle: 13.5, softness: 3 },
     /** Round home the land is lifted or sunk to meet its floor, over this far. */
     home: 170,
+    /**
+     * Where the streets of home are laid level: how far from the middle of them the land lies as they do and where it is its own
+     * again, and how soon it comes up to their level from the line of a shore.
+     */
+    streets: { level: 195, released: 340, shore: [8, 48] },
     /** Chunks between the points of the walk the line of the shore is kept at, and how far past its last bay. */
     step: 0.5,
     past: 80,
@@ -36,9 +41,10 @@ const landFormConfig = {
 
 /**
  * What the land of a dream with one sea is worked out from: small enough to go to the workers with every chunk. Whether it
- * `climbs` behind the convent's cliff is the edition's to say.
+ * `climbs` behind the convent's cliff is the edition's to say, and so is where the `streets` of home lie on its way out and on its
+ * way back, by the middle of them in metres, where the land round them is level with them.
  */
-export type LandForm = { bays: Bays; climbs?: true };
+export type LandForm = { bays: Bays; climbs?: true; streets?: readonly Vec2[] };
 
 /** The line of the shore along the walk, as how far out it runs and how high the land stands over the sea there. */
 export type LaidForm = {
@@ -52,6 +58,8 @@ export type LaidForm = {
     top: Float64Array;
     /** How much of its climb behind a cliff the land has, from 0 to 1, by the same steps; none in walks laid without. */
     climbs?: Float64Array;
+    /** The middles of the streets of home, and the height the land lies at round each. */
+    streets: { middle: Vec2; level: number }[];
     /** What brings the hills to the height of home round it. */
     lift: number;
 };
@@ -108,14 +116,18 @@ const alongWalk = (values: Float64Array, along: number): number => {
 const homeMiddle: Vec2 = [worldConfig.chunkSize / 2, worldConfig.chunkSize / 2];
 
 /**
- * How much of the hills a world point has, from 0 at the shore to 1 well inland, how high the shore stands there, and how high
+ * How far `off` the line of the shore a world point lies, how much of the hills it has, from 0 at the shore to 1 well inland, how high the shore stands there, and how high
  * the land has climbed behind a cliff, with how much of a `hold` that has over the hills.
  */
-const inlandAt = (laid: LaidForm, point: Vec2): { inland: number; top: number; climb: number; hold: number } => {
+const inlandAt = (
+    laid: LaidForm,
+    point: Vec2,
+): { off: number; inland: number; top: number; climb: number; hold: number } => {
     const [along, out] = placed(laid, point);
     const off = (alongWalk(laid.shore, along) - out) * worldConfig.chunkSize;
     const { high, reached, released } = landFormConfig.climb;
     return {
+        off,
         inland: smoothstep(...landFormConfig.inland, off),
         top: alongWalk(laid.top, along),
         climb: high * smoothstep(...reached, off),
@@ -142,6 +154,7 @@ const layForm = (seed: number, { bays, climbs }: LandForm, key: string, reliefAt
         ),
         top: everyStep((along) => topAt(bays, along)),
         ...(climbs ? { climbs: everyStep((along) => climbAlong(bays, along)) } : {}),
+        streets: [],
         lift: 0,
     };
     const { inland, top } = inlandAt(laid, homeMiddle);
@@ -149,19 +162,34 @@ const layForm = (seed: number, { bays, climbs }: LandForm, key: string, reliefAt
     return { ...laid, lift: hardened(wanted) - hills.middle - reliefAtHome };
 };
 
+/** The land as it lies of itself, which one sea and the streets of home then shape: its hills, its small swells, and a `storey`. */
+export type Lie = { relief: (point: Vec2) => number; ripples: (point: Vec2) => number; storey: number };
+
+/** Lays the land level round the streets of home: on the way out with the floor of home, and on the way back with the storey nearest it. */
+const layStreets = (laid: LaidForm, streets: readonly Vec2[], { relief, ripples, storey }: Lie): void => {
+    const levels = streets.map((middle, index) => {
+        const height = formedLand(laid, middle, relief(middle), ripples(middle));
+        return { middle, level: index ? Math.round(height / storey) * storey : 0 };
+    });
+    laid.streets.push(...levels);
+};
+
 const forms = new Map<number, LaidForm>();
 
 /**
- * Lays the land of the world of `seed` down to one sea, or as it lies by itself where `form` is undefined. `relief` is the
- * height of its hills at a world point. One world is walked at a time, so the seed alone says which.
+ * Lays the land of the world of `seed` down to one sea, or as it lies by itself where `form` is undefined. One world is walked at a time, so the seed alone says which.
  */
-export const layLandForm = (seed: number, form: LandForm | undefined, relief: (point: Vec2) => number): void => {
+export const layLandForm = (seed: number, form: LandForm | undefined, lie: Lie): void => {
     if (!form) {
         forms.delete(seed);
         return;
     }
-    const key = `${seed}/${hash(JSON.stringify(form.bays))}${form.climbs ? '/climbs' : ''}`;
-    if (forms.get(seed)?.key !== key) forms.set(seed, layForm(seed, form, key, relief(homeMiddle)));
+    const key = `${seed}/${hash(JSON.stringify(form.bays))}${form.climbs ? '/climbs' : ''}${form.streets ? '/streets' : ''}`;
+    if (forms.get(seed)?.key === key) return;
+
+    const laid = layForm(seed, form, key, lie.relief(homeMiddle));
+    layStreets(laid, form.streets ?? [], lie);
+    forms.set(seed, laid);
 };
 
 /** The land of a world as it was laid; undefined where it lies by itself. */
@@ -173,11 +201,21 @@ export const landKey = (seed: number): string => forms.get(seed)?.key ?? String(
 /** The height at a world point of land laid down to one sea, where its hills stand `relief` high and its small swells `ripples`. */
 export const formedLand = (laid: LaidForm, point: Vec2, relief: number, ripples: number): number => {
     const { hills, home, climb: climbing } = landFormConfig;
-    const { inland, top, climb, hold } = inlandAt(laid, point);
+    const { off, inland, top, climb, hold } = inlandAt(laid, point);
     const near = 1 - smoothstep(0, home, distanceBetween(homeMiddle, point));
     const over = coastConfig.backshore + softened(hills.middle + relief + laid.lift * near);
     const lies = lerp(top + ripples, over, inland);
     // The floor of home is where it is, whatever stands by it.
     const held = hold * (1 - near);
-    return laid.sea + (held ? lies + held * softened(top + climb - lies, climbing.softness) : lies);
+    const height = laid.sea + (held ? lies + held * softened(top + climb - lies, climbing.softness) : lies);
+    const { level: levelWithin, released, shore } = landFormConfig.streets;
+    return laid.streets.reduce(
+        (land, { middle, level }) =>
+            lerp(
+                land,
+                level + ripples,
+                smoothstep(...shore, off) * (1 - smoothstep(levelWithin, released, distanceBetween(middle, point))),
+            ),
+        height,
+    );
 };

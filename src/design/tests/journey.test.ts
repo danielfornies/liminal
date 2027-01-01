@@ -71,7 +71,11 @@ describe('the journey', () => {
             const plan = journeyPlan(seed);
             const quarters = [0, 0, 0, 0].map(() => ({ sum: 0, count: 0 }));
             for (const [key, place] of plan.places) {
-                if (place.deadEnd !== undefined || place.along < 6) continue;
+                // The ways out of the streets of home each lead to another family, whichever comes first on the walk.
+                const ways = plan.homeStreets
+                    ? plan.homeStreets.leavesAt + (1.4 * plan.length) / plan.stretches.length
+                    : 6;
+                if (place.deadEnd !== undefined || place.along < ways) continue;
                 const index = familiesOf(plan).indexOf(districtOf(seed, chunkOfKey(key)).family);
                 if (index < 0) continue;
                 const quarter = quarters[Math.min(3, Math.floor((place.along / plan.length) * 4))];

@@ -179,7 +179,7 @@ const hasDoor = (seed: number, { key, shape, between: [a, b] }: NearEdge): boole
     shape.kind === 'door' && !!planDoor(seed, key, a.zone, b.zone);
 
 /** Whether a building shows its front along an edge, and no rock stands before it. */
-const showsFront = ({ between: [a, b] }: NearEdge): boolean => !!(frontOn(a.zone, b.zone) ?? frontOn(b.zone, a.zone));
+const showsFront = ({ between: [a, b] }: NearEdge): boolean => !!(frontOn(a.zone, b) ?? frontOn(b.zone, a));
 
 /** Whether a terrace ends in a railing along an edge, and no rock stands there (`design/cliffs.ts`). */
 const isRailed = (seed: number, { key, between: [a, b] }: NearEdge): boolean => endsInRail(seed, key, [a.zone, b.zone]);

@@ -18,6 +18,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import { estateAxis, streetSections } from '../hillEstate';
 import type { Archetype } from './archetype';
 import {
+    armsOf,
     drawDrape,
     drawGates,
     drawKind,
@@ -29,6 +30,8 @@ import {
     road as sideRoad,
     streetFrame,
     wallAlong,
+    wallShutSide,
+    wallSpan,
 } from './hillEstate';
 import { type AxisFrame, axisFrame } from './recipes';
 
@@ -39,6 +42,7 @@ import { type AxisFrame, axisFrame } from './recipes';
  */
 
 const { walls, pavements, roads, promenade: planted } = streetSections.avenue;
+const [sideWall] = streetSections.street.walls;
 const promenade: Vec2 = [...planted.across];
 
 const layRaised = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2, material: MaterialKey): void => {
@@ -183,18 +187,44 @@ const paintAvenueArm = (context: ChunkContext, frame: AxisFrame, end: 0 | 1): vo
             mesh.level('roadPaint', frame.rect(bars, [across, across + 0.42]), paint);
 };
 
+/** Whether the avenue, or a side street off it, leaves a crossing by the start or the end of `frame`, and by either side across it. */
+const waysOf = (context: ChunkContext, frame: AxisFrame): { ends: [boolean, boolean]; across: [boolean, boolean] } => {
+    const arms = armsOf(context);
+    const [near, far] = frame.acrossSides;
+    return {
+        ends: [arms.includes(frame.startSide), arms.includes(frame.endSide)],
+        across: [arms.includes(near), arms.includes(far)],
+    };
+};
+
+/** From where to where across the avenue a crossing reaches: on down each side street there is, and else to what bounds it. */
+const reachAcross = (context: ChunkContext, frame: AxisFrame, [near, far]: Vec2): Vec2 => {
+    const { across } = waysOf(context, frame);
+    return [across[0] ? 0 : near, across[1] ? context.size : far];
+};
+
 /** The pavement round one corner of a crossing, by whether it is the far one along the avenue and across it, and its lamp. */
 const turnCorner = (context: ChunkContext, frame: AxisFrame, [end, side]: Vec2, isBarred: boolean): void => {
     const { size } = context;
     const [near, far] = pavementEdges;
-    layRaised(
-        context,
-        frame,
-        end ? [sideRoad[1], far] : [near, sideRoad[0]],
-        side ? [pavements[1][0], size] : [0, pavements[0][1]],
-        'estatePaving',
-    );
-    paintKerb(context, frame, end ? [far, size - 1.6] : [1.6, near], side ? roads[1][1] : roads[0][0], side ? -1 : 1);
+    const { ends } = waysOf(context, frame);
+    const [from, to] = reachAcross(context, frame, [pavements[0][0], pavements[1][1]]);
+    if (ends[end]) {
+        layRaised(
+            context,
+            frame,
+            end ? [sideRoad[1], far] : [near, sideRoad[0]],
+            side ? [pavements[1][0], to] : [from, pavements[0][1]],
+            'estatePaving',
+        );
+        paintKerb(
+            context,
+            frame,
+            end ? [far, size - 1.6] : [1.6, near],
+            side ? roads[1][1] : roads[0][0],
+            side ? -1 : 1,
+        );
+    }
     addEstateLamp(
         context,
         {
@@ -206,32 +236,59 @@ const turnCorner = (context: ChunkContext, frame: AxisFrame, [end, side]: Vec2, 
     );
 };
 
+/** What a crossing on the avenue shows where that, or a side street, goes no further: a garden wall, and the pavement along it. */
+const shutWays = (context: ChunkContext, frame: AxisFrame): void => {
+    const { size } = context;
+    const { ends, across } = waysOf(context, frame);
+    const side = axisFrame(frame.axis === 'x' ? 'z' : 'x');
+    for (const end of [0, 1] as const) {
+        if (ends[end]) continue;
+
+        wallShutSide(context, end ? frame.endSide : frame.startSide, wallSpan(context, side, walls[0]), sideWall);
+        const along: Vec2 = end ? [sideRoad[1], pavementEdges[1]] : [pavementEdges[0], sideRoad[0]];
+        const reach = reachAcross(context, frame, [pavements[0][0], pavements[1][1]]);
+        layRaised(context, frame, along, reach, 'estatePaving');
+    }
+    for (const far of [0, 1] as const) {
+        if (across[far]) continue;
+
+        const inset = far ? size - walls[1] : walls[0];
+        wallShutSide(context, frame.acrossSides[far], wallSpan(context, frame, sideWall), inset);
+        layRaised(context, frame, sideRoad, pavements[far], 'estatePaving');
+    }
+};
+
 /** The four corners of a crossing on the avenue: a garden behind its wall, its gate open, and the pavement before that. */
 const turnCorners = (context: ChunkContext, frame: AxisFrame): void => {
     const { size, random } = context;
     const [near, far] = [pavementEdges[0], pavementEdges[1]];
     const isEntered = random.chance(0.5);
+    const { ends, across } = waysOf(context, frame);
     for (const [index, along] of (
         [
             [0, near],
             [far, size],
         ] as Vec2[]
     ).entries()) {
-        wallAvenue(context, frame, along, () => [foldedGate(along[0] + 1.35)]);
-        for (const side of [0, 1] as const) turnCorner(context, frame, [index, side], side === index && isEntered);
+        if (ends[index]) wallAvenue(context, frame, along, () => [foldedGate(along[0] + 1.35)]);
+        for (const side of [0, 1] as const)
+            turnCorner(context, frame, [index, side], side === index && isEntered && across[side]);
     }
+    shutWays(context, frame);
 };
 
 /** The tarmac of the middle of a crossing on the avenue, from side street to side street, and between the ends `reach` in. */
 const openMiddle = (context: ChunkContext, frame: AxisFrame, reach: number): void => {
     const { size } = context;
-    layTarmac(context, frame, sideRoad, [0, size]);
-    layTarmac(context, frame, [pavementEdges[0], sideRoad[0]], [roads[0][0], roads[1][1]]);
-    layTarmac(context, frame, [sideRoad[1], pavementEdges[1]], [roads[0][0], roads[1][1]]);
+    const { ends } = waysOf(context, frame);
+    const whole: Vec2 = [roads[0][0], roads[1][1]];
+    layTarmac(context, frame, sideRoad, reachAcross(context, frame, whole));
+    if (ends[0]) layTarmac(context, frame, [pavementEdges[0], sideRoad[0]], whole);
+    if (ends[1]) layTarmac(context, frame, [sideRoad[1], pavementEdges[1]], whole);
     if (reach >= pavementEdges[0]) return;
 
-    layTarmac(context, frame, [reach, pavementEdges[0]], promenade);
-    layTarmac(context, frame, [pavementEdges[1], size - reach], promenade);
+    if (ends[0]) layTarmac(context, frame, [reach, pavementEdges[0]], promenade);
+    if (ends[1]) layTarmac(context, frame, [pavementEdges[1], size - reach], promenade);
 };
 
 /** A side street going over the avenue: the promenade stops for it with a yellow kerb and a hedge cut square, and goes on beyond. */
@@ -243,9 +300,12 @@ const avenueCrossing: Archetype = {
         const { mesh, size } = context;
         const frame = axisFrame(estateAxis(context.info.worldSeed));
         const reach = pavementEdges[0];
+        const { ends } = waysOf(context, frame);
         turnCorners(context, frame);
         openMiddle(context, frame, reach);
         for (const end of [0, 1] as const) {
+            if (!ends[end]) continue;
+
             endPromenade(context, frame, end, reach);
             paintAvenueArm(context, frame, end);
             addCrossingSign(context, {
@@ -255,7 +315,7 @@ const avenueCrossing: Archetype = {
             });
         }
         // Over the side street from the one end of the promenade to the other.
-        for (let along = sideRoad[0] + 0.3; along + 0.5 < sideRoad[1]; along += 0.94)
+        for (let along = sideRoad[0] + 0.3; ends[0] && ends[1] && along + 0.5 < sideRoad[1]; along += 0.94)
             mesh.level('roadPaint', frame.rect([along, along + 0.5], [7, 9]), paint);
         context.addSight([size / 2, size / 2], 3, 'sombre');
     },
@@ -286,7 +346,8 @@ const roundCrossing = (context: ChunkContext): AxisFrame => {
     const frame = axisFrame(estateAxis(context.info.worldSeed));
     turnCorners(context, frame);
     openMiddle(context, frame, roundReach);
-    for (const end of [0, 1] as const) endPromenade(context, frame, end, roundReach);
+    const { ends } = waysOf(context, frame);
+    for (const end of [0, 1] as const) if (ends[end]) endPromenade(context, frame, end, roundReach);
     return frame;
 };
 

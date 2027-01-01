@@ -43,7 +43,7 @@ export const landWallOn = ({ info, isOutdoor }: EdgeOwner, side: Side): LandWall
     const { shape, neighbor } = info.edges[side];
     if (!isOutdoor || shape.kind === 'open') return undefined;
 
-    const front = frontOn(info.record.zone, neighbor.zone);
+    const front = frontOn(info.record.zone, neighbor);
     return front ? front.land : landOf(info.record);
 };
 

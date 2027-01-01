@@ -30,6 +30,30 @@ export const journeyConfig = {
     meander: { amplitude: 6, wavelength: 26, straightFor: 8 },
     /** Half the band's width: swelling and narrowing along it, never below `least`. */
     halfWidth: { base: 4.2, swing: 1.8, wavelength: 13, least: 2.6 },
+    /**
+     * Past the streets of home, where they all join up: how wide the band stays there, half of it, in chunks, and how far past them
+     * it narrows, from where to where; how far past them the
+     * ground floors lie on their level; and the families that may lie at the ends of them, one each to the left, ahead and to the right.
+     */
+    ways: {
+        halfWidth: 7.5,
+        narrows: [5, 13],
+        level: 2.6,
+        families: [
+            'baths',
+            'work',
+            'grand',
+            'city',
+            'land',
+            'retail',
+            'overgrown',
+            'fairground',
+            'gardens',
+            'learning',
+            'art',
+            'nightlife',
+        ],
+    },
     /** Half the stretch over which one step of a custom dream gives way to the next: short, so each step holds most of its own. */
     stepBlend: 1.5,
     /** Family borders wander this far either way, so they run in fingers rather than straight across. */
@@ -177,6 +201,11 @@ type JourneyShape = {
      * round the bedroom `radius` wide, so that the first side street can be reached whichever way the walk heads off.
      */
     homeStreets?: { leaving: number; returning: number; radius: number };
+    /**
+     * Whether no street of the estate ends but at a place it leads to (`streetNetwork.ts`), and the streets of home begin at the
+     * front door, past a patio and a gate.
+     */
+    joinedStreets?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -209,6 +238,9 @@ const roundTheBedroom: StartShape = { radius: 6, behind: 6 };
 
 /** Out of the bedroom and on: the few rooms behind it only close the way round it. */
 const aheadOfTheBedroom: StartShape = { radius: 4.5, behind: 1.5 };
+
+/** Out of a front door that stands in the middle of its streets: they go round the back of the house as well. */
+const roundTheHouse: StartShape = { radius: 4.5, behind: 3.6 };
 
 const deepBlindWays: BlindWays = {
     spacing: 7,
@@ -1525,6 +1557,54 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the forty-eighth, the streets of the estate all join up, and the front door of home opens straight onto one. */
+    49: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: true,
+        joinedStreets: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 8 },
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -1724,6 +1804,12 @@ export const laysOldTown = (edition: JourneyEdition): boolean => {
     return oldTown === true;
 };
 
+/** Whether the streets of the estate on the hill all join up in worlds planned by `edition` (`streetNetwork.ts`). */
+export const joinsStreets = (edition: JourneyEdition): boolean => {
+    const { joinedStreets }: JourneyShape = journeyEditions[edition];
+    return joinedStreets === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -1752,7 +1838,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 48;
+export const latestJourney: JourneyEdition = 49;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -2113,6 +2199,11 @@ export const bandHalfWidthAt = (seed: number, along: number): number => {
     const { base, swing, wavelength, least } = journeyConfig.halfWidth;
     const width = Math.max(least, base + swing * valueNoise(along / wavelength, 0.5, hash(seed, 'journey', 'width')));
     const streets = homeStreetsAlong(seed, walkLength(seed));
+    if (streets && along < streets.returnsFrom && joinsStreets(journeyEditionOf(seed))) {
+        const { halfWidth, narrows } = journeyConfig.ways;
+        const narrowed = smoothstep(...narrows, along - streets.leavesAt);
+        return Math.max(width, lerp(halfWidth, width, narrowed));
+    }
     return streets && (along < streets.leavesAt || along >= streets.returnsFrom) ? Math.max(width, base) : width;
 };
 
@@ -2366,15 +2457,22 @@ export const nextStretch = (seed: number): { index: number; border: number } | u
     return { index, border: from + index * segment };
 };
 
-/** The odds the rules give each family of coming at stretch `index` of a world's band, after those before it. */
-export const familyOddsAt = (seed: number, index: number): Partial<Record<FamilyId, number>> => {
+/**
+ * The odds the rules give each family of coming at stretch `index` of a world's band, after those before it. Where
+ * the walk `cameBy` one of the ways out of the streets of home, kin of that come the more readily.
+ */
+export const familyOddsAt = (seed: number, index: number, cameBy?: FamilyId): Partial<Record<FamilyId, number>> => {
     const dream = dreamOf(seed);
     if (dream.kind !== 'preset') return {};
 
     const order = journeyPlan(seed)
         .stretches.slice(0, index)
         .map(({ family }) => family);
-    return nextOdds(worldPreset(dream.preset), familyCount(seed, journeyEditionOf(seed)), order);
+    const odds = nextOdds(worldPreset(dream.preset), familyCount(seed, journeyEditionOf(seed)), order);
+    if (!cameBy) return odds;
+
+    const kin = typedEntries(odds).map(([id, weight = 0]) => [id, weight * affinity(cameBy, id)] as const);
+    return kin.some(([, weight]) => weight > 0) ? Object.fromEntries(kin) : odds;
 };
 
 /** The chunk's place in the world, or undefined outside it. */
@@ -2536,6 +2634,46 @@ const stretchPlaceAt = (seed: number, point: { x: number; z: number }) => {
     return { plan, along, index, local: along - from - index * segment, segment };
 };
 
+/** The families that lie at the ends of a world's streets of home: to the left of the way ahead, straight on, and to the right. */
+const waysFromHome = (seed: number): FamilyId[] =>
+    new SeededRandom(hash(seed, 'ways from home')).shuffle([...journeyConfig.ways.families]).slice(0, 3);
+
+/**
+ * The family of places at the end of the streets of home that lies on the side of the band a point does, in worlds whose
+ * streets all join up: whichever way the player leaves by, they come to another.
+ */
+export const wayFromHomeAt = (seed: number, { x, z }: { x: number; z: number }): FamilyId | undefined => {
+    const plan = journeyPlan(seed);
+    if (!plan.homeStreets || !joinsStreets(plan.edition)) return undefined;
+
+    const nearest = nearestSample(plan.spine, x, z);
+    const across = (z - nearest.z) * nearest.tangent[0] - (x - nearest.x) * nearest.tangent[1];
+    const third = journeyConfig.ways.halfWidth / 3;
+    return waysFromHome(seed)[across < -third ? 0 : across > third ? 2 : 1];
+};
+
+/**
+ * Which end of the streets of home a chunk lies just past, on the way out or on the way back: one of the first that are walked
+ * into off the street, or of the last before it, on its level.
+ */
+export const besideHomeStreets = (seed: number, chunk: ChunkCoordinates): 'leaving' | 'returning' | undefined => {
+    const plan = joinsStreets(journeyEditionOf(seed)) ? journeyPlan(seed) : undefined;
+    const along = plan?.homeStreets && placeOf(plan, chunk)?.along;
+    if (!plan?.homeStreets || along === undefined) return undefined;
+
+    const { leavesAt, returnsFrom } = plan.homeStreets;
+    const { level } = journeyConfig.ways;
+    if (along >= leavesAt && along < leavesAt + level) return 'leaving';
+    return along < returnsFrom && along >= returnsFrom - level ? 'returning' : undefined;
+};
+
+/** The places of a family that can be walked into off a street: none of those over the clouds, nor far under the ground. */
+const streetStretch = (family: FamilyId, edition: JourneyEdition): Stretch => {
+    const stretch = familyStretch(family, edition);
+    const isOffStreet = ([zone]: [ZoneId, number | undefined]) => !zones[zone].aloft && !deepPlaces.includes(zone);
+    return { ...stretch, zones: Object.fromEntries(typedEntries(stretch.zones).filter(isOffStreet)) };
+};
+
 /**
  * The stretches of the band at a point, in chunk units: they follow one another along it, each giving way
  * to the next over `blend` chunks either side of a border that wanders.
@@ -2543,7 +2681,8 @@ const stretchPlaceAt = (seed: number, point: { x: number; z: number }) => {
 export const stretchMixAt = (seed: number, point: { x: number; z: number }): StretchMix => {
     const { plan, index, local, segment } = stretchPlaceAt(seed, point);
     const blend = blendOf(seed);
-    const { stretches } = plan;
+    const way = index < 2 ? wayFromHomeAt(seed, point) : undefined;
+    const stretches = way ? [streetStretch(way, plan.edition), ...plan.stretches.slice(1)] : plan.stretches;
     if (index > 0 && local < blend)
         return { from: stretches[index - 1], to: stretches[index], t: smoothstep(-blend, blend, local) };
     if (index < stretches.length - 1 && segment - local < blend)

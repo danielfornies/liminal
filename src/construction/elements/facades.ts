@@ -18,6 +18,7 @@ import { drawBack, drawFlank } from './flanks';
 import { gableFacade } from './gableFacades';
 import { gardenFacade } from './gardenFacades';
 import { addGlasshouseFront } from './glasshouse';
+import { homeFacade } from './homeFacade';
 import { cabinFacade, lodgeFacade } from './lodgeFacades';
 import { drawMinster } from './minster';
 import { plantFacade } from './plantFacades';
@@ -42,6 +43,7 @@ const facadeBuilders = {
     court: courtFacade,
     plant: plantFacade,
     suburb: suburbFacade,
+    home: homeFacade,
     farm: farmFacade,
     garden: gardenFacade,
     gable: gableFacade,
@@ -139,7 +141,7 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         addGlasshouseFront(context, side, edgeWallHeight(context, side));
         return;
     }
-    const front = frontOn(context.info.record.zone, beyond);
+    const front = frontOn(context.info.record.zone, context.info.edges[side].neighbor);
     if (front?.land) return;
 
     const style = front?.style ?? context.frontStyle ?? context.info.zone.form?.facade;
