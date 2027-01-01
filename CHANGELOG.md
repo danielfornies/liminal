@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the same film
+
+The colours and the hours are for every dream, including the one you are in. What stands between places is for dreams begun from now on.
+
+- The hills were the green of a toy. They are the green of hills.
+- Some places were developed a little too bright, and some had hardly any colour left. They have all been put through the same machine.
+- It stayed afternoon on the hills, in the corn, in the back gardens, in the courtyards and on the terraces, however late it got next door. They have been given the time.
+- The yard behind the club is only ever used at night. It is night there.
+- You will no longer step off a street at midnight into a field at noon. Somebody has put a building in between. Go in at one side and come out at the other, and do not look at your watch.
+- In the same way there is a hotel before the snow, a church at the end of the old town, and some trees before the swamp.
+- Further in, where things have stopped making sense, nothing has been put in between. We did look.
+
 ## 1 January 2027, a smoother walk
 
 This applies to every dream, including the one you are in.
