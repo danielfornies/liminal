@@ -82,7 +82,8 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 6. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
 7. bloom of the light above a soft knee (`bloom.ts`), gathered at half the picture's size, then tone mapping;
-8. what is out of focus blurred (`LensBlur.ts`), unless the player has turned blur off, then the film grade (`filmGrade.ts`), with what is new far off coming in
+8. where the scene is drawn in one sample a pixel, the steps along edges smoothed in the finished picture (FXAA, see Light and air);
+9. what is out of focus blurred (`LensBlur.ts`), unless the player has turned blur off, then the film grade (`filmGrade.ts`), with what is new far off coming in
    slowly (`Arrivals.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
@@ -346,6 +347,16 @@ The blur is gathered at a third of the view's width and height, in four passes, 
 out of focus nor the edges of the view go soft, and there are no colour fringes. `sharpLens` still makes the small copy of
 the view that the glow and `Arrivals.ts` read. The game has no motion blur; the eye's focus, easing as the view turns, is what
 can look like it.
+
+**No picture is left with steps along its edges unless the player asks for it** (`EdgeLevel` in `quality.ts`,
+`PictureSettings.edges`). `samplesFor` says how many samples a pixel the scene is drawn in:
+
+- `high` and `medium` draw in several, which keeps branches and wires whole, and lets leaves and laid ground end softly
+  (`alphaToCoverage`). The samples are set as a dream opens;
+- so does a phone on WebGPU even at `low`. On GitHub's Macs four samples at a phone's size cost nothing that could be
+  measured, and some 35 MB. On WebGL they took a tenth to a fifth of a frame more;
+- `low` draws in one elsewhere, and FXAA smooths the tone-mapped picture before the lens and the film grade, so it
+  never smears their grain. It costs one more pass and one more texture the size of the view.
 
 **No room appears in one frame** (`Arrivals.ts`). A room is built all at once, trees, lamps and all, about 45 m from
 the eye, where the blur is already nearly full. In the frame it appears or goes, the lens's picture of the frame before is

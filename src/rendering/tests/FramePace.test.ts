@@ -100,11 +100,13 @@ describe('the sharpness kept from one dream to the next', () => {
         expect(visit(8 * day).value).toBe(1.2);
     });
 
-    it('goes back to the plain size once a dream was lost, and never past what a desktop asked for', () => {
+    it('goes back to the plain size once a dream was lost, to the smallest once the lightest was, and never past what a desktop asked for', () => {
         const visit = keep();
         visit().keepsUp(1, true);
-        visit().fallBack();
+        visit().fallBack(true);
         expect(visit().value).toBe(1);
+        visit().fallBack(false);
+        expect(visit().value).toBe(0.7);
         const desktop = keep(1);
         desktop().keepsUp(1, true);
         expect(desktop().value).toBe(1);

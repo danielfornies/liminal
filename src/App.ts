@@ -858,7 +858,10 @@ export class App {
             this.scene,
             this.camera,
             preset,
-            options.picture,
+            // A phone drawn to as lightly as it goes has closed a dream already, and four samples a pixel take the most.
+            options.drawing === 'plain' && options.picture.edges === 'fine'
+                ? { ...options.picture, edges: 'light' }
+                : options.picture,
             this.shared,
             this.cloudNoise,
             haze,
@@ -2296,8 +2299,13 @@ export class App {
 
     /** What the picture is drawn with, at the quality chosen, on this kind of screen. */
     private get preset(): QualityPreset {
-        const { quality } = this.picture;
-        return isHandheld ? inHand(quality, this.options.drawing === 'plain') : qualityPresets[quality];
+        const { quality, resolution } = this.picture;
+        if (!isHandheld) return qualityPresets[quality];
+
+        // Where a browser names WebGPU and then has no card for it, three.js draws with WebGL.
+        const { drawing } = this.options;
+        const isWebGpu = 'isWebGPUBackend' in this.renderer.backend;
+        return inHand(quality, drawing === 'webgpu' && !isWebGpu ? 'webgl' : drawing, resolution);
     }
 
     private resize(): void {
@@ -2340,7 +2348,7 @@ export class App {
     drawAs(picture: PictureSettings): void {
         this.picture = picture;
         const { ambientOcclusion, contactShadows } = this.preset;
-        this.post.choose({ ambientOcclusion, blur: picture.blur });
+        this.post.choose({ ambientOcclusion, blur: picture.blur, edges: picture.edges });
         this.contactShadows.enabled = contactShadows;
         this.resize();
     }

@@ -11,7 +11,8 @@ export const isDrawing = (value: unknown): value is Drawing => drawings.some((dr
 
 /**
  * How a phone or a tablet is first drawn to, by the gigabytes of memory its browser says it has. A picture on WebGPU takes
- * the most, and one that will not say may close the page at a few hundred megabytes: it starts where the least is asked.
+ * the most, and one that will not say may close the page at a few hundred megabytes: it starts where the least is asked, and
+ * the player may ask for more (`PictureSettings.engine`).
  */
 export const firstDrawingFor = (memory: number | undefined): Drawing => {
     if (memory === undefined || memory < 4) return 'plain';
@@ -45,7 +46,9 @@ const lighterThan = (drawing: Drawing): Drawing =>
  * A page put out of sight is written off as it goes, since a phone may close it there for reasons of its own.
  */
 export class OpeningWatch {
-    readonly drawing: Drawing;
+    drawing: Drawing;
+    /** How the player has asked for the next dream to be drawn, until it opens. */
+    private chosen?: Drawing;
     /** The dream that was taken away before this page opened, if one was. */
     readonly lost?: Opening;
     private stage?: string;
@@ -76,6 +79,19 @@ export class OpeningWatch {
     /** Whether there is a lighter way left to draw. */
     get hasLighter(): boolean {
         return this.drawing !== this.after(this.drawing);
+    }
+
+    /** Draws the next dream as the player asks, even where one drawn that way was lost before. */
+    choose(drawing: Drawing): void {
+        this.storage.removeItem(drawingKey);
+        this.chosen = drawing;
+    }
+
+    /** How the dream about to open is drawn. */
+    begin(): Drawing {
+        this.drawing = this.chosen ?? this.drawing;
+        this.chosen = undefined;
+        return this.drawing;
     }
 
     /** Notes how far the dream in front of the player has come. */

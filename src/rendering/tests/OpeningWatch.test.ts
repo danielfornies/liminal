@@ -56,6 +56,17 @@ describe('a dream open on a phone', () => {
         expect(new OpeningWatch(storage, 'webgl', undefined, 40 * day).drawing).toBe('webgl');
     });
 
+    it('is drawn from the next one on as the player asks, and more lightly again once one drawn so is lost', () => {
+        const storage = browser();
+        new OpeningWatch(storage, 'webgpu').reached('card');
+        const watch = new OpeningWatch(storage, 'webgpu');
+        watch.choose('webgpu');
+        expect(watch.drawing).toBe('webgl');
+        expect(watch.begin()).toBe('webgpu');
+        watch.reached('card');
+        expect(new OpeningWatch(storage, 'webgpu').drawing).toBe('webgl');
+    });
+
     it('opens whatever the browser has kept', () => {
         const storage = browser();
         storage.setItem('liminal.opening', '{not');

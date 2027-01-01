@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     defaultResolution,
+    edgeLevels,
     fieldOfViewAt,
     fieldsOfView,
     inHand,
@@ -9,6 +10,7 @@ import {
     type ResolutionLevel,
     renderPixelRatio,
     resolutionBudgets,
+    samplesFor,
 } from '../quality';
 
 const drawn = (ratio: number, width: number, height: number) => width * ratio * height * ratio;
@@ -56,9 +58,32 @@ describe('inHand', () => {
         expect(tablet).toBeLessThanOrEqual(qualityPresets.low.maxPixels * 1.0001);
     });
 
+    it('draws a finer picture where the player asks for one, but never for a phone that closed a dream at the lightest', () => {
+        const ratio = (resolution: ResolutionLevel, isPlain = false) =>
+            renderPixelRatio(inHand('low', isPlain ? 'plain' : 'webgpu', resolution), resolution, 3, 852, 393);
+        expect(ratio('1440p')).toBe(2);
+        expect(ratio('full')).toBe(3);
+        for (const resolution of ['1080p', '1440p', 'full'] as const) {
+            expect(ratio(resolution, true)).toBeGreaterThan(1.3);
+            expect(drawn(ratio(resolution, true), 852, 393)).toBeLessThanOrEqual(640 * 1000 * 1.0001);
+        }
+    });
+
+    it('smooths edges by samples on WebGPU, where they cost a phone little, and in the finished picture elsewhere', () => {
+        const samples = (['webgpu', 'webgl', 'plain'] as const).map((drawing) => inHand('low', drawing).msaaSamples);
+        expect(samples).toEqual([4, 0, 0]);
+    });
+
     it('keeps to a worker of each kind at every level, since a phone closes a page that takes too much memory', () => {
         for (const level of ['high', 'medium', 'low'] as const)
             expect(inHand(level).workers).toEqual({ textures: 1, chunks: 1 });
+    });
+});
+
+describe('samplesFor', () => {
+    it('goes by the quality unless the player has chosen', () => {
+        for (const preset of Object.values(qualityPresets))
+            expect(edgeLevels.map((edges) => samplesFor(preset, edges))).toEqual([preset.msaaSamples, 0, 0, 4]);
     });
 });
 

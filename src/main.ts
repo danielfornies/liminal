@@ -22,8 +22,8 @@ import { isHandheld, watchTouch } from './player/touch';
 import { paceConfig } from './rendering/FramePace';
 import { KeptSharpness } from './rendering/KeptSharpness';
 import { firstDrawingFor, isDrawing, OpeningWatch } from './rendering/OpeningWatch';
-import { storedPicture } from './rendering/picture';
-import { isQualityLevel, isResolutionLevel } from './rendering/quality';
+import { engineOf, engines, storedPicture } from './rendering/picture';
+import { isEdgeLevel, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
 import { highWaters } from './types/highWater';
@@ -67,9 +67,13 @@ const seedParameter = parameters.get('seed');
 const oddityParameter = parameters.get('oddity');
 const presetParameter = parameters.get('preset');
 const customSteps = parseSteps(parameters.get('dream') ?? '').steps;
-const picture = storedPicture(isHandheld ? 'low' : 'high');
+/** Gigabytes, up to 8, where the browser says. */
+const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
+const usualDrawing = isHandheld ? firstDrawingFor(deviceMemory) : 'webgpu';
+const picture = storedPicture(isHandheld ? 'low' : 'high', isHandheld, engineOf(usualDrawing));
 const qualityParameter = parameters.get('quality');
 const resolutionParameter = parameters.get('resolution');
+const edgesParameter = parameters.get('edges');
 const curated = parameters.get('world') === 'curated';
 /** How far nature has turned everywhere, from 0 to 1, to look at it. */
 const overgrowthParameter = parameters.has('overgrowth')
@@ -107,12 +111,10 @@ const dream: Dream = curated
         : (lastWorld?.dream ?? defaultDream);
 /** Whether the game opens on the title card: the URL names no world or way of looking at one, only how the picture is drawn. */
 export const opensOnCard = [...parameters.keys()].every((name) =>
-    ['quality', 'resolution', 'blur', 'drawing'].includes(name),
+    ['quality', 'resolution', 'edges', 'blur', 'drawing'].includes(name),
 );
 const drawingParameter = parameters.get('drawing');
-/** Gigabytes, up to 8, where the browser says. */
-const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
-const firstDrawing = isHandheld ? firstDrawingFor(deviceMemory) : 'webgpu';
+const firstDrawing = isHandheld ? engines[picture.engine] : usualDrawing;
 /** A desktop's picture is as large as the player chose, never more: a phone's starts small, and has room to grow. */
 const sharpest = isHandheld ? Math.max(...paceConfig.sharpness) : 1;
 const statue = statueTrialOf(parameters.get('statue'));
@@ -137,6 +139,7 @@ export const openGame = (installOffer?: Event): void => {
                 ...picture,
                 quality: isQualityLevel(qualityParameter) ? qualityParameter : picture.quality,
                 resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : picture.resolution,
+                edges: isEdgeLevel(edgesParameter) ? edgesParameter : picture.edges,
                 blur: parameters.has('blur') ? parameters.get('blur') !== 'off' : picture.blur,
             },
             debugView: parseView(parameters.get('view')),

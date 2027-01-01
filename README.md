@@ -160,13 +160,15 @@ These leave the choice on the card.
 | --- | --- |
 | `?quality=high\|medium\|low` | `high` unless you have chosen another, and `low` on a phone or a tablet |
 | `?resolution=1080p\|1440p\|full` | The most pixels drawn a frame, apart from the quality |
+| `?edges=auto\|off\|light\|fine` | How the steps along edges are smoothed: `light` in the finished picture, `fine` by drawing the scene in four samples a pixel, and `auto` is `light` at low quality, but by samples at the others and on a phone on WebGPU |
 | `?blur=on\|off` | Whether what is out of focus, and the edges of the view, go soft: `on` unless you have chosen otherwise |
 | `?drawing=webgpu\|webgl\|plain` | On WebGPU, on WebGL 2, or on WebGL 2 with everything as small as it goes |
 
 A computer starts on `webgpu`, and a phone or a tablet by the memory its browser says it has: `webgpu` from 8 GB, `webgl`
-from 4 GB, and `plain` below that or where it does not say, as on an iPhone. A phone or a tablet whose browser closes a
-dream in front of the player draws the next a step lighter, for a month, and the card says so. A computer that loses its
-graphics card goes back to the card, which says so too, and draws the next as before.
+from 4 GB, and `plain` below that or where it does not say, as on an iPhone. *Engine* in the graphics menu chooses another on
+a phone or a tablet: light is `plain`, steady `webgl` and fast `webgpu`. One whose browser closes a dream in front of the
+player draws the next a step lighter, for a month, and the card says so. A computer that loses its graphics card goes back to
+the card, which says so too, and draws the next as before.
 
 ### Looking at one place
 

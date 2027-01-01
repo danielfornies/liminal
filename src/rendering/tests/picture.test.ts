@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubStorage } from '../../world/tests/fakeStorage';
 import { keepPicture, type PictureSettings, storedPicture } from '../picture';
-import { defaultFieldOfView, defaultResolution } from '../quality';
+import { defaultEdges, defaultFieldOfView, defaultResolution } from '../quality';
 
 describe('storedPicture', () => {
     afterEach(() => {
@@ -10,17 +10,35 @@ describe('storedPicture', () => {
 
     it('is the usual picture for someone who has chosen none, or whose choice makes no sense', () => {
         const items = stubStorage();
-        const usual = { quality: 'low', resolution: defaultResolution, blur: true, fieldOfView: defaultFieldOfView };
-        expect(storedPicture('low')).toEqual(usual);
+        const usual = {
+            quality: 'low',
+            resolution: defaultResolution,
+            edges: defaultEdges,
+            engine: 'steady',
+            blur: true,
+            fieldOfView: defaultFieldOfView,
+        };
+        expect(storedPicture('low', true, 'steady')).toEqual(usual);
         items.set('liminal.quality', 'splendid');
+        items.set('liminal.resolution', '4k');
+        items.set('liminal.edges', 'jagged');
+        items.set('liminal.engine', 'steam');
         items.set('liminal.fieldOfView', '170');
-        expect(storedPicture('low')).toEqual(usual);
+        expect(storedPicture('low', true, 'steady')).toEqual(usual);
     });
 
-    it('is what was kept, but for the resolution, which lasts a visit', () => {
+    it('is what was kept, but for the resolution on a computer, which lasts a visit', () => {
         stubStorage();
-        const kept: PictureSettings = { quality: 'medium', resolution: 'full', blur: false, fieldOfView: 84 };
+        const kept: PictureSettings = {
+            quality: 'medium',
+            resolution: 'full',
+            edges: 'fine',
+            engine: 'fast',
+            blur: false,
+            fieldOfView: 84,
+        };
         keepPicture(kept);
-        expect(storedPicture('high')).toEqual({ ...kept, resolution: defaultResolution });
+        expect(storedPicture('high', true, 'steady')).toEqual(kept);
+        expect(storedPicture('high', false, 'steady')).toEqual({ ...kept, resolution: defaultResolution });
     });
 });
