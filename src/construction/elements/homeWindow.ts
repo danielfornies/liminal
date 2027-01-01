@@ -1,6 +1,7 @@
 import { type HomeWindow, isOnTheDay, windowsOf } from '../../design/homeWindows';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -51,13 +52,17 @@ export const hangCurtain = (
     }
 };
 
-/** Every window of a room of the home, as the hour has it. */
+/**
+ * Every window of a room of the home, as the hour has it. The painted skies draw from a stream of their own, so that the room
+ * is furnished alike whichever hour it is.
+ */
 export const addHomeWindows = (context: ChunkContext, hour: 'day' | 'night'): void => {
     const { record } = context.info;
     for (const window of windowsOf(record)) {
         const { side, span, heights, panes, rail } = window;
         if (!isOnTheDay(record)) {
-            addSkyWindow(context, side, span, heights, hour, { panes, rail });
+            const random = new SeededRandom(hash('home window', side, span[0]));
+            context.withRandom(random, () => addSkyWindow(context, side, span, heights, hour, { panes, rail }));
             continue;
         }
         setPane(context, window);
