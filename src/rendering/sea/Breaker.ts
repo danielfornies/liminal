@@ -56,7 +56,7 @@ const breakerLook = {
     /** Lumps are thrown out of it as on a front so high, in metres, where it is higher. */
     lumps: 42,
     /** How far off the air has taken most of it, in metres. */
-    lost: 330,
+    lost: 800,
 } as const;
 
 /**
@@ -111,10 +111,10 @@ type FrontName = (typeof frontNames)[number];
 export class Breaker {
     readonly meshes: Mesh[];
     private readonly fronts = {
-        foot: createFront({ runs: 1, meters: 11, long: 95, uneven: 0.42, ahead: 1.1, climbs: -7, lit: 0.95 }),
+        foot: createFront({ runs: 1, meters: 8, long: 95, uneven: 0.42, ahead: 1.1, climbs: -7, lit: 0.95 }),
         splash: createFront({ runs: 1, meters: 27, long: 140, uneven: 0.75, ahead: 0.12, climbs: 26, lit: 0.85 }),
         // What light there is comes from behind it.
-        burst: createFront({ runs: -1, meters: 23, long: 120, uneven: 0.8, ahead: 0.3, climbs: 21, lit: 0.7 }),
+        burst: createFront({ runs: -1, meters: 15, long: 120, uneven: 0.8, ahead: 0.3, climbs: 21, lit: 0.7 }),
     };
     /** Metres along the shore from the world's origin to the eye. */
     private readonly walked = uniform(0);
@@ -254,9 +254,9 @@ export class Breaker {
                 abs(mx_noise_float(at.sub(vec3(0, climbs * faster, turns * across).mul(u_time)).div(across)));
             const sized = (across: number) =>
                 heads(across, 1, 0.4)
-                    .mul(0.95)
-                    .add(heads(across * 0.41, 1.15, 0.7).mul(0.62))
-                    .add(heads(across * 0.17, 1.35, 1).mul(0.36));
+                    .mul(0.72)
+                    .add(heads(across * 0.41, 1.15, 0.7).mul(0.64))
+                    .add(heads(across * 0.15, 1.35, 1).mul(0.38));
             // Once it has sunk low, the great billows give way to small ones.
             const low = smoothstep(9, 2, high).toVar();
             const foam = sized(meters).toVar();
@@ -265,6 +265,8 @@ export class Breaker {
             });
             return foam;
         };
+        // White water has hardly a colour of its own, whatever the haze has.
+        const cool = mix(air, vec3(0.92, 1.03, 1.06).mul(air.dot(vec3(0.3, 0.5, 0.2))), 0.7);
         return Fn(() => {
             const far = length(positionWorld.sub(cameraPosition)).toVar();
             const thick = billows(within).toVar();
@@ -272,30 +274,42 @@ export class Breaker {
             const flat = vec2(within.x, within.y.sub(within.z.mul(0.6)));
             const fizzOf = (across: number, faster: number) =>
                 u_seaPattern.sample(flat.sub(vec2(0, u_time.mul(climbs * faster))).div(across)).y;
-            const fizz = fizzOf(5.3, 1.4).mul(0.55).add(fizzOf(1.7, 1.6).mul(0.45)).toVar();
-            const white = clamp(
-                over
-                    .mul(2.3)
-                    .add(smoothstep(0.02, 0.6, thick).mul(0.5))
-                    .add(fizz.sub(0.5).mul(0.7))
-                    .add(upon.mul(0.22))
-                    .add(0.1),
-                0.03,
-                1.2,
-            );
+            const fizz = fizzOf(5.3, 1.4)
+                .mul(0.4)
+                .add(fizzOf(1.7, 1.6).mul(0.34))
+                .add(fizzOf(0.47, 1.8).mul(0.26))
+                .toVar();
+            /** From 0 where it has sunk too low for anything of it to stand in the shade of the rest. */
+            const tall = smoothstep(3, 20, high).toVar();
+            const shone = over
+                .mul(1.25)
+                .add(smoothstep(0.05, 0.75, thick).mul(0.66))
+                .add(fizz.sub(0.5).mul(1.05))
+                // Some of it stands in the shade of the rest, in masses far larger than its heads.
+                .add(fizzOf(61, 0.7).add(fizzOf(23, 0.9)).sub(1).mul(0.6).mul(tall))
+                .add(upon.mul(0.34))
+                // Where it meets the sea it boils.
+                .add(smoothstep(0.3, 0, upon).mul(fizz.mul(0.5).add(0.12)))
+                .add(mix(0.3, -0.08, tall))
+                .toVar();
+            // Its hollows darken by degrees and never end in one flat shade: even those are full of bubbles, and light goes all through it.
+            const white = mix(mix(0.62, 0.24, tall), 1.05, smoothstep(-0.5, 1.15, shone)).toVar();
             // Towards its top it comes apart, and what is flung over that is rags of it.
             const holds = smoothstep(
                 0,
-                0.16,
+                mix(0.2, 0.9, smoothstep(0.3, 1.2, upon)),
                 thick
                     .mul(0.9)
                     .add(fizz.mul(0.5))
-                    .sub(smoothstep(0.35, 1.65, upon).mul(1.6)),
+                    .sub(smoothstep(0.12, 1.5, upon).mul(1.75))
+                    .add(0.06),
             );
             // Its back is seen over it only where it is low, and thins out into the sea it leaves behind it.
             const back = mix(1, smoothstep(1, 0.5, isBehind).mul(smoothstep(4, 1.6, high)), step(0.001, isBehind));
-            const seen = air.mul(vec3(0.74, 0.9, 0.92)).mul(white.mul(1.08 * lit).add(0.03));
-            return vec4(mix(air.mul(lit), seen, exp(far.div(-breakerLook.lost))), holds.mul(back));
+            const seen = cool
+                .mul(mix(vec3(0.42, 0.66, 0.7), vec3(0.86, 0.95, 0.96), white.min(1)))
+                .mul(white.mul(1.1 * lit).add(0.03));
+            return vec4(mix(cool.mul(lit), seen, exp(far.div(-breakerLook.lost))), holds.mul(back));
         })();
     }
 }
