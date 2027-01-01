@@ -1,7 +1,6 @@
-import type { Drawing, DrawRequest } from '../construction/chunkWorker';
+import type { Drawers } from '../construction/drawers';
 import type { FarChunk, FarDrawing } from '../construction/standIn';
 import type { BakedAir } from '../rendering/atmosphere/AirBake';
-import { WorkerPool } from '../shared/WorkerPool';
 import type { ChunkInfo } from '../types/chunk';
 import type { ChunkCoordinates } from '../types/world';
 import { othersOf, type PlanAnswer, type PlanQuestion } from './planMirror';
@@ -17,21 +16,19 @@ const mostTries = 3;
  * have overtaken is let go: it may be wrong by now.
  */
 export class PlanAhead {
-    /** One worker, kept for as long as the world is, since a new one would have to be told all of it. */
-    private readonly planners: WorkerPool<DrawRequest, Drawing>;
     /** The layout's revision the mirror is in step with; undefined where it has to be told the whole world. */
     private inStepWith?: number;
     private lastAsked: Promise<unknown> = Promise.resolve();
 
     constructor(
         private readonly layout: WorldLayout,
-        private readonly overrides: LayoutOverrides = {},
-    ) {
-        this.planners = new WorkerPool(
-            () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
-            1,
-        );
-    }
+        private readonly overrides: LayoutOverrides | undefined,
+        /**
+         * One worker at most, since it keeps the plan: another that takes its place is told the whole of it. On a phone it is
+         * the one that draws the chunks too.
+         */
+        private readonly planners: Drawers,
+    ) {}
 
     /** Whether there is a worker to ask; otherwise the page plans for itself. */
     get isThere(): boolean {
@@ -77,18 +74,16 @@ export class PlanAhead {
 
     private async askNow(question: PlanQuestion): Promise<PlanAnswer | undefined> {
         const { layout } = this;
-        const { save, seed, revision } = layout;
-        const whole =
-            this.inStepWith === revision ? {} : { whole: { seed, overrides: this.overrides, ...wholeOf(save) } };
-        this.inStepWith = revision;
+        const { revision } = layout;
         try {
-            const request = { question, others: othersOf(save), ...whole };
-            const drawing = await this.planners.run({ kind: 'plan', request });
-            if (drawing.kind !== 'plan') throw new Error('A worker drew something where the plan was asked for');
-            const { answer } = drawing;
-            if (answer.kind === 'lost') this.inStepWith = undefined;
+            let answer = await this.put(question);
+            // Another worker took the last one's place, and knows of no world yet.
+            if (answer.kind === 'lost') {
+                this.inStepWith = undefined;
+                answer = await this.put(question);
+            }
             // Changed on the page meanwhile, the plan is no longer the one that was asked of.
-            if (answer.kind === 'lost' || layout.revision !== revision) return undefined;
+            if (layout.revision !== revision) return undefined;
 
             if ('change' in answer) layout.adopt(answer.change);
             return answer;
@@ -97,6 +92,20 @@ export class PlanAhead {
             this.inStepWith = undefined;
             return undefined;
         }
+    }
+
+    /** Puts a question to the worker, with whatever of the plan it does not know of yet. */
+    private async put(question: PlanQuestion): Promise<PlanAnswer> {
+        const { layout, overrides = {} } = this;
+        const { save, seed, revision } = layout;
+        const whole = this.inStepWith === revision ? {} : { whole: { seed, overrides, ...wholeOf(save) } };
+        this.inStepWith = revision;
+        const request = { question, others: othersOf(save), ...whole };
+        // What lies far off and the air wait their turn behind the chunks to draw; a room's plan goes before them.
+        const isPressing = question.kind === 'room' || question.kind === 'stretch';
+        const drawing = await this.planners.run({ kind: 'plan', request }, [], () => isPressing);
+        if (drawing.kind !== 'plan') throw new Error('A worker drew something where the plan was asked for');
+        return drawing.answer;
     }
 }
 

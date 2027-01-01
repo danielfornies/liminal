@@ -46,8 +46,8 @@ directory holds the pieces it is made from.
 `public/scans/` (`sculpt/scans.ts`). The page fetches them first, and the tests read them from disk
 (`scripts/tests/loadScans.ts`). Building without them throws `MissingScan`. A worker fetches them only then, and draws the
 room again from the beginning, so **drawing a room must leave nothing behind when it breaks off**. A scan is drawn whole from its own
-surface (`MeshBatcher.scan`), its coarse one standing in for it from far off and in the sun's shadows, and dreamt from its distance field like any sculpted solid. Its file is unpacked
-only when first drawn. A dreamt animal is meshed by how much surface it has (`cellOf` in `sculpt/scanVisions.ts`),
+surface (`MeshBatcher.scan`), its coarse one standing in for it from far off and in the sun's shadows, and dreamt from its distance field like any sculpted solid. Its file is kept zipped, as
+it came, until first drawn: all of them unpacked take 29 MB. A dreamt animal is meshed by how much surface it has (`cellOf` in `sculpt/scanVisions.ts`),
 and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 
 **A scan can also be cut and painted.** `sculpt/cuts.ts` cuts any sculpted mesh along planes, parts it by where its

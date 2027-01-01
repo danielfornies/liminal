@@ -13,7 +13,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `thunder.ts`, `thunderRecordings.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
-| `unpacking.ts` | Unpacks sound files one at a time, for a phone short of memory |
+| `unpacking.ts` | Unpacks sound files one at a time, and on a phone at nearly half the rate, as it is short of memory |
 | `rounds.ts`, `roundWorker.ts`, `roundBed.ts` | The beds worked out sample by sample, the surf and the machines, and the worker that does it once one is first heard |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
 | `surfHeard.ts` | How the surf carries inland |
@@ -295,7 +295,8 @@ player comes back. A recording that carries moods in `design/sampleLibrary.ts` p
 the rest play anywhere.
 
 A recording is unpacked the first time it is wanted and let go two minutes after nothing wants it (`recordingKeeping` in
-`RecordedSounds.ts`), its file kept to unpack again: all of them unpacked would take 600 MB. What must sound the
+`RecordedSounds.ts`), its file kept to unpack again: all of them unpacked would take 600 MB. Those of one street alone take
+70 MB, and a phone unpacks them to little more than half of it (`handheldRate` in `unpacking.ts`). What must sound the
 moment it is asked for, such as a knock or a beast, asks through `buffer`, which keeps it for good.
 
 The recordings are at the top of `public/sounds/`, committed with the game, 141 files and about 14 MB. Each is

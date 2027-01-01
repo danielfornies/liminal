@@ -20,7 +20,7 @@ type Job<Request, Response> = {
 export type Tenure = { answers: number; idleSeconds: number };
 
 /** Seconds a worker let go of is left to finish what it does after its last answer, such as keeping it for the next visit. */
-const graceSeconds = 3;
+export const graceSeconds = 3;
 
 /** How many workers a pool may take, up to `most`, leaving a core for the page itself. */
 export const spareCores = (most: number): number =>
@@ -48,6 +48,8 @@ export class WorkerPool<Request, Response> {
         private readonly create: () => Worker,
         count: number,
         private readonly tenure?: Tenure,
+        /** Seconds a worker let go of is left for what it does after its last answer, where it does anything. */
+        private readonly grace = 0,
     ) {
         this.size = typeof Worker === 'undefined' ? 0 : count;
         for (let i = 0; i < this.size; i++) this.hire();
@@ -101,7 +103,8 @@ export class WorkerPool<Request, Response> {
     private letGo(worker: Worker): void {
         this.workers.delete(worker);
         this.idle = this.idle.filter((other) => other !== worker);
-        setTimeout(() => worker.terminate(), graceSeconds * 1000);
+        if (this.grace) setTimeout(() => worker.terminate(), this.grace * 1000);
+        else worker.terminate();
     }
 
     /** Takes a broken worker away. What it was at is asked again of another, first of all, unless it broke one before. */
