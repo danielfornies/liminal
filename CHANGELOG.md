@@ -10,6 +10,21 @@ This applies to every dream, including the one you are in. Rooms you have alread
 - They have come up. You may step off the end of the road again. There is something there.
 - In older dreams the open ground was sometimes laid by people who had been given another dream's drawings. They have been given yours.
 
+## 1 January 2027, put together
+
+This applies to every dream, including the one you are in.
+
+- In the gallery there is a hall of sculptures made out of other sculptures. On a computer it is ready in less than half the time, and on a phone a little sooner. The god with ten arms had been sent for once for every arm.
+- Every one of them is exactly as it was, which is to say, not as it was.
+
+## 1 January 2027, the way back up
+
+This is for dreams of the Drift begun from now on. The front of your house is for every dream.
+
+- The hill is there at the end as well. You come to it from the bottom.
+- Your front door is at the top. It has been able to see you for some time.
+- The front of your own house had sunk a little while nobody was looking at it. It has been asked to stand up straight.
+
 ## 1 January 2027, luggage
 
 This applies to the building, not to any dream.

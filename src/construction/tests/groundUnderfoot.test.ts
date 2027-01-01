@@ -1,4 +1,5 @@
 import { landHeight } from '../../design/elevation';
+import { isOnHomeHill } from '../../design/homeHill';
 import { homeStreetsAt, journeyPlan, type WorldRules, worldRulesOf } from '../../design/journey';
 import type { LandForm } from '../../design/landForm';
 import { worldConfig } from '../../design/worldConfig';
@@ -47,16 +48,22 @@ const bareOf = (layout: WorldLayout, chunk: ChunkCoordinates): Vec2[] => {
 };
 
 describe('the ground underfoot', () => {
-    test.each([1, 2])('is drawn where it is walked on, all over the hill of home, in world %i', (seed) => {
-        const layout = new WorldLayout(seed, emptySave());
-        void layout.exit;
-        const onHill = [...journeyPlan(seed).places.keys()]
-            .map(chunkOfKey)
-            .filter((chunk) => homeStreetsAt(seed, chunk) === 'leaving' && layout.plannedInfo(chunk).swell)
-            .filter((_, index) => index % 4 === 0);
-        expect(onHill.length).toBeGreaterThan(10);
-        for (const chunk of onHill) expect(bareOf(layout, chunk).length, `${chunk.x},${chunk.z}`).toBeLessThan(3);
-    });
+    const walks = [1, 2].flatMap((seed) => (['leaving', 'returning'] as const).map((streets) => ({ seed, streets })));
+
+    test.each(walks)(
+        'is drawn where it is walked on, all over the hill of home $streets it, in world $seed',
+        ({ seed, streets }) => {
+            const layout = new WorldLayout(seed, emptySave());
+            void layout.exit;
+            const onHill = [...journeyPlan(seed).places.keys()]
+                .map(chunkOfKey)
+                .filter((chunk) => homeStreetsAt(seed, chunk) === streets && isOnHomeHill(seed, chunk))
+                .filter((chunk) => layout.plannedInfo(chunk).swell)
+                .filter((_, index) => index % 4 === 0);
+            expect(onHill.length).toBeGreaterThan(10);
+            for (const chunk of onHill) expect(bareOf(layout, chunk).length, `${chunk.x},${chunk.z}`).toBeLessThan(3);
+        },
+    );
 
     const dreams: [string, Partial<WorldSave>][] = [
         ['begun before the streets joined up', { journey: 46 }],

@@ -1,68 +1,41 @@
-import { cross, dot, minus } from '../../shared/vectors';
+import { dot, length3 } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import { weldedPoints } from '../weld';
 import type { SculptedMesh } from './surfaceNets';
 
-/** A vertex as it stands: where it is, the triangles round it, and the planes it has come to stand for. */
-type Corner = { at: Vec3; normal: Vec3; triangles: Set<number>; planes: Float64Array; best: Move | undefined };
-
-/** Moving a corner onto its neighbour `to`, and how far that takes the surface from where it was. */
-type Move = { to: number; cost: number };
-
-type Triangle = [number, number, number];
-
-/** The face's normal, as long as twice its area. */
-const faceNormal = (a: Vec3, b: Vec3, c: Vec3): Vec3 => cross(minus(b, a), minus(c, a));
-
-/** Adds a triangle's plane to `planes`, weighed by its area: the ten numbers of a symmetric 4 × 4 quadric. */
-const addPlane = (planes: Float64Array, normal: Vec3, through: Vec3): void => {
-    const area = Math.hypot(...normal);
-    if (!area) return;
-
-    const [a, b, c] = normal.map((value) => value / area);
-    const d = -dot([a, b, c], through);
-    const terms = [a * a, a * b, a * c, a * d, b * b, b * c, b * d, c * c, c * d, d * d];
-    for (let term = 0; term < 10; term++) planes[term] += terms[term] * area;
+/** A face's normal, as long as twice its area, told into `into`. `at` has where its three corners stand. */
+const faceOf = (at: Float32Array, a: number, b: number, c: number, into: Vec3): Vec3 => {
+    const ax = at[a * 3];
+    const ay = at[a * 3 + 1];
+    const az = at[a * 3 + 2];
+    const ux = at[b * 3] - ax;
+    const uy = at[b * 3 + 1] - ay;
+    const uz = at[b * 3 + 2] - az;
+    const vx = at[c * 3] - ax;
+    const vy = at[c * 3 + 1] - ay;
+    const vz = at[c * 3 + 2] - az;
+    into[0] = uy * vz - uz * vy;
+    into[1] = uz * vx - ux * vz;
+    into[2] = ux * vy - uy * vx;
+    return into;
 };
 
-/** How far `point` lies from every one of `planes`, squared and summed. */
-const distanceFrom = (q: Float64Array, x: number, y: number, z: number): number =>
-    q[0] * x * x +
-    q[4] * y * y +
-    q[7] * z * z +
-    q[9] +
-    2 * (q[1] * x * y + q[2] * x * z + q[3] * x + q[5] * y * z + q[6] * y + q[8] * z);
-
-/** The triangles of `mesh` joined at the corners they share. */
-const joined = ({ positions, normals }: SculptedMesh): { corners: Corner[]; triangles: Triangle[] } => {
-    const corners: Corner[] = [];
-    // Nought is told from nought below zero by its bits, and adding nought makes them one.
-    const { indices: cornerOf } = weldedPoints(positions.map((value) => value + 0));
-    const cornerAt = (offset: number): number => {
-        const corner = cornerOf[offset / 3];
-        // Corners are numbered in the order they are met.
-        if (corner === corners.length)
-            corners.push({
-                at: [positions[offset], positions[offset + 1], positions[offset + 2]],
-                normal: [normals[offset], normals[offset + 1], normals[offset + 2]],
-                triangles: new Set(),
-                planes: new Float64Array(10),
-                best: undefined,
-            });
-        return corner;
-    };
-    const triangles: Triangle[] = [];
-    for (let start = 0; start < positions.length; start += 9) {
-        const triangle: Triangle = [cornerAt(start), cornerAt(start + 3), cornerAt(start + 6)];
-        const a = corners[triangle[0]].at;
-        const normal = faceNormal(a, corners[triangle[1]].at, corners[triangle[2]].at);
-        for (const corner of triangle) {
-            corners[corner].triangles.add(triangles.length);
-            addPlane(corners[corner].planes, normal, a);
-        }
-        triangles.push(triangle);
-    }
-    return { corners, triangles };
+/** How far a point lies from every plane of `corner`, squared and summed: ten numbers each of a symmetric 4 × 4 quadric. */
+const distanceFrom = (planes: Float64Array, corner: number, x: number, y: number, z: number): number => {
+    const q = corner * 10;
+    return (
+        planes[q] * x * x +
+        planes[q + 4] * y * y +
+        planes[q + 7] * z * z +
+        planes[q + 9] +
+        2 *
+            (planes[q + 1] * x * y +
+                planes[q + 2] * x * z +
+                planes[q + 3] * x +
+                planes[q + 5] * y * z +
+                planes[q + 6] * y +
+                planes[q + 8] * z)
+    );
 };
 
 /**
@@ -104,126 +77,217 @@ class Cheapest {
     }
 }
 
-/** A surface whose corners can be drawn onto one another. */
+/**
+ * A surface whose corners can be drawn onto one another. A statue has tens of thousands of them and each is considered many
+ * times over, so they are numbers in long arrays and nothing is made anew for any of them.
+ */
 class Surface {
-    private readonly corners: Corner[];
-    private readonly triangles: Triangle[];
-    private readonly left: Set<number>;
+    /** Where each corner stands, and the normal it has there. */
+    private readonly at: Float32Array;
+    private readonly normals: Float32Array;
+    /** The planes each corner has come to stand for (see {@link distanceFrom}). */
+    private readonly planes: Float64Array;
+    /** The triangles round each corner, in the order they came to it. */
+    private readonly round: number[][];
+    /** Three corners a triangle. */
+    private readonly triangles: Uint32Array;
+    private readonly isLeft: Uint8Array;
+    private left: number;
+    /** The neighbour each corner is best drawn onto, or -1. */
+    private readonly best: Int32Array;
     private readonly costs: Cheapest;
+    /** The corners last found round one, and what it would cost to draw it onto each. */
+    private readonly near: number[] = [];
+    private readonly nearCosts: number[] = [];
+    /** The search that last met each corner: round the one that moves, and round the one it would move to. */
+    private readonly metNear: Uint32Array;
+    private readonly metBeyond: Uint32Array;
+    private search = 0;
+    private pairs = 0;
+    private readonly before: Vec3 = [0, 0, 0];
+    private readonly after: Vec3 = [0, 0, 0];
 
-    constructor(mesh: SculptedMesh) {
-        const { corners, triangles } = joined(mesh);
-        this.corners = corners;
-        this.triangles = triangles;
-        this.left = new Set(triangles.keys());
-        this.costs = new Cheapest(corners.length);
-        for (const corner of corners.keys()) this.consider(corner);
+    constructor({ positions, normals }: SculptedMesh) {
+        // Nought is told from nought below zero by its bits, and adding nought makes them one.
+        const welded = weldedPoints(positions.map((value) => value + 0));
+        const count = welded.positions.length / 3;
+        this.triangles = welded.indices;
+        this.at = welded.positions;
+        this.normals = new Float32Array(count * 3);
+        this.planes = new Float64Array(count * 10);
+        this.round = Array.from({ length: count }, () => []);
+        // Corners are numbered in the order they are met, and keep the normal they are first met with.
+        let met = 0;
+        for (let index = 0; index < this.triangles.length; index++) {
+            if (this.triangles[index] < met) continue;
+
+            for (let axis = 0; axis < 3; axis++) this.normals[met * 3 + axis] = normals[index * 3 + axis];
+            met++;
+        }
+        this.left = this.triangles.length / 3;
+        this.isLeft = new Uint8Array(this.left).fill(1);
+        for (let triangle = 0; triangle < this.left; triangle++) this.addPlane(triangle);
+        this.best = new Int32Array(count).fill(-1);
+        this.metNear = new Uint32Array(count);
+        this.metBeyond = new Uint32Array(count);
+        this.costs = new Cheapest(count);
+        for (let corner = 0; corner < count; corner++) this.consider(corner);
     }
 
     /** Draws corners onto their neighbours, the least missed first, until `count` triangles are left or none may go. */
     thinTo(count: number): void {
-        while (this.left.size > count) {
+        while (this.left > count) {
             const from = this.costs.place;
-            const to = this.corners[from]?.best?.to;
-            if (to === undefined) return;
+            if (from < 0) return;
 
             // What lies round it may have moved since it was considered.
-            if (this.holds(from, to, this.around(from))) this.draw(from, to);
+            this.lookRound(from);
+            if (this.holds(from, this.best[from])) this.draw(from, this.best[from]);
             else this.consider(from);
         }
     }
 
     /** The triangles left, each corner where it stood and with the normal it had. */
     mesh(): SculptedMesh {
-        const kept = [...this.left].flatMap((index) => this.triangles[index].map((corner) => this.corners[corner]));
-        return {
-            positions: new Float32Array(kept.flatMap(({ at }) => at)),
-            normals: new Float32Array(kept.flatMap(({ normal }) => normal)),
-        };
+        const mesh = { positions: new Float32Array(this.left * 9), normals: new Float32Array(this.left * 9) };
+        let put = 0;
+        for (let index = 0; index < this.triangles.length; index++) {
+            if (!this.isLeft[Math.floor(index / 3)]) continue;
+
+            const corner = this.triangles[index] * 3;
+            for (let axis = 0; axis < 3; axis++) {
+                mesh.positions[put] = this.at[corner + axis];
+                mesh.normals[put++] = this.normals[corner + axis];
+            }
+        }
+        return mesh;
     }
 
-    /** Settles on `move` as what `corner` is best drawn onto, or on leaving it be. */
-    private settle(corner: number, move: Move | undefined): void {
-        this.corners[corner].best = move;
-        this.costs.set(corner, move?.cost ?? Number.POSITIVE_INFINITY);
+    /** Adds a triangle's plane to what each of its corners stands for, weighed by its area. */
+    private addPlane(triangle: number): void {
+        const { at, triangles, planes } = this;
+        const first = triangles[triangle * 3];
+        const across = faceOf(at, first, triangles[triangle * 3 + 1], triangles[triangle * 3 + 2], this.before);
+        const area = Math.hypot(across[0], across[1], across[2]);
+        const [x, y, z] = [across[0] / area, across[1] / area, across[2] / area];
+        const d = -(x * at[first * 3] + y * at[first * 3 + 1] + z * at[first * 3 + 2]);
+        const terms = [x * x, x * y, x * z, x * d, y * y, y * z, y * d, z * z, z * d, d * d];
+        for (let index = triangle * 3; index < triangle * 3 + 3; index++) {
+            const corner = triangles[index];
+            const own = this.round[corner];
+            if (own.at(-1) !== triangle) own.push(triangle);
+            if (area) for (let term = 0; term < 10; term++) planes[corner * 10 + term] += terms[term] * area;
+        }
     }
 
-    private around(corner: number): Set<number> {
-        const neighbours = new Set<number>();
-        for (const index of this.corners[corner].triangles)
-            for (const other of this.triangles[index]) if (other !== corner) neighbours.add(other);
-        return neighbours;
+    /** Settles on `to` as what `corner` is best drawn onto, or on leaving it be. */
+    private settle(corner: number, to: number, cost: number): void {
+        this.best[corner] = to;
+        this.costs.set(corner, cost);
+    }
+
+    /** Finds the corners round one, into `near`, and marks each as met by this search. */
+    private lookRound(corner: number): void {
+        const { triangles, near, metNear } = this;
+        this.search++;
+        near.length = 0;
+        for (const triangle of this.round[corner])
+            for (let index = triangle * 3; index < triangle * 3 + 3; index++) {
+                const other = triangles[index];
+                if (other === corner || metNear[other] === this.search) continue;
+
+                metNear[other] = this.search;
+                near.push(other);
+            }
     }
 
     /** Finds the neighbour `from` is best drawn onto. */
     private consider(from: number): void {
-        const { planes } = this.corners[from];
-        const neighbours = this.around(from);
-        const moves = Array.from(neighbours, (to): Move => {
-            const { at, planes: own } = this.corners[to];
-            const [x, y, z] = at;
-            return { to, cost: distanceFrom(planes, x, y, z) + distanceFrom(own, x, y, z) };
-        });
-        moves.sort((a, b) => a.cost - b.cost);
-        this.settle(
-            from,
-            moves.find(({ to }) => this.holds(from, to, neighbours)),
-        );
+        const { at, planes, near, nearCosts } = this;
+        this.lookRound(from);
+        for (let index = 0; index < near.length; index++) {
+            const to = near[index];
+            const x = at[to * 3];
+            const y = at[to * 3 + 1];
+            const z = at[to * 3 + 2];
+            nearCosts[index] = distanceFrom(planes, from, x, y, z) + distanceFrom(planes, to, x, y, z);
+        }
+        // The cheapest that may be made, each tried in its turn: most often the first.
+        for (let tries = 0; tries < near.length; tries++) {
+            let least = 0;
+            for (let index = 1; index < near.length; index++) if (nearCosts[index] < nearCosts[least]) least = index;
+            if (this.holds(from, near[least])) {
+                this.settle(from, near[least], nearCosts[least]);
+                return;
+            }
+            nearCosts[least] = Number.POSITIVE_INFINITY;
+        }
+        this.settle(from, -1, Number.POSITIVE_INFINITY);
     }
 
-    /** How many corners lie round both `corner` and the one `neighbours` lie round. */
-    private sharedWith(corner: number, neighbours: ReadonlySet<number>): number {
+    /** How many corners lie round both `corner` and the one last looked round. */
+    private sharedWith(corner: number): number {
+        const { triangles, metNear, metBeyond, search } = this;
+        const pair = ++this.pairs;
         let shared = 0;
-        const counted: number[] = [];
-        for (const index of this.corners[corner].triangles)
-            for (const other of this.triangles[index]) {
-                if (other === corner || !neighbours.has(other) || counted.includes(other)) continue;
+        for (const triangle of this.round[corner])
+            for (let index = triangle * 3; index < triangle * 3 + 3; index++) {
+                const other = triangles[index];
+                if (other === corner || metNear[other] !== search || metBeyond[other] === pair) continue;
 
-                counted.push(other);
+                metBeyond[other] = pair;
                 shared++;
             }
         return shared;
     }
 
-    /** Whether drawing `from`, which `neighbours` lie round, onto `to` keeps the surface whole and turns no triangle over. */
-    private holds(from: number, to: number, neighbours: ReadonlySet<number>): boolean {
-        if (this.sharedWith(to, neighbours) !== 2) return false;
+    /** Whether drawing `from`, last looked round, onto `to` keeps the surface whole and turns no triangle over. */
+    private holds(from: number, to: number): boolean {
+        if (this.sharedWith(to) !== 2) return false;
 
-        const { corners } = this;
-        for (const index of corners[from].triangles) {
-            const [p, q, r] = this.triangles[index];
+        const { triangles } = this;
+        for (const triangle of this.round[from]) {
+            const p = triangles[triangle * 3];
+            const q = triangles[triangle * 3 + 1];
+            const r = triangles[triangle * 3 + 2];
             if (p === to || q === to || r === to) continue;
-
-            const before = faceNormal(corners[p].at, corners[q].at, corners[r].at);
-            const after = faceNormal(
-                corners[p === from ? to : p].at,
-                corners[q === from ? to : q].at,
-                corners[r === from ? to : r].at,
-            );
-            const lengths =
-                0.3 * Math.hypot(before[0], before[1], before[2]) * Math.hypot(after[0], after[1], after[2]);
-            if (dot(before, after) <= lengths) return false;
+            if (this.turnsOver(p, q, r, from, to)) return false;
         }
         return true;
     }
 
+    /** Whether the triangle `p`, `q`, `r` faces another way once its corner `from` has moved to `to`. */
+    private turnsOver(p: number, q: number, r: number, from: number, to: number): boolean {
+        const before = faceOf(this.at, p, q, r, this.before);
+        const after = faceOf(this.at, p === from ? to : p, q === from ? to : q, r === from ? to : r, this.after);
+        const lengths = 0.3 * length3(before[0], before[1], before[2]) * length3(after[0], after[1], after[2]);
+        return dot(before, after) <= lengths;
+    }
+
     private draw(from: number, to: number): void {
-        const [gone, stays] = [this.corners[from], this.corners[to]];
-        for (const index of gone.triangles) {
-            const triangle = this.triangles[index];
-            if (triangle.includes(to)) {
-                for (const corner of triangle) if (corner !== from) this.corners[corner].triangles.delete(index);
-                this.left.delete(index);
-            } else {
-                triangle[triangle.indexOf(from)] = to;
-                stays.triangles.add(index);
+        const { triangles, planes, round } = this;
+        for (const triangle of round[from]) {
+            const first = triangle * 3;
+            if (triangles[first] !== to && triangles[first + 1] !== to && triangles[first + 2] !== to) {
+                const moved = triangles[first] === from ? first : triangles[first + 1] === from ? first + 1 : first + 2;
+                triangles[moved] = to;
+                round[to].push(triangle);
+                continue;
             }
+            for (let index = first; index < first + 3; index++) {
+                const own = round[triangles[index]];
+                const place = triangles[index] === from ? -1 : own.indexOf(triangle);
+                if (place >= 0) own.splice(place, 1);
+            }
+            this.isLeft[triangle] = 0;
+            this.left--;
         }
-        for (let term = 0; term < 10; term++) stays.planes[term] += gone.planes[term];
-        gone.triangles.clear();
-        this.settle(from, undefined);
+        for (let term = 0; term < 10; term++) planes[to * 10 + term] += planes[from * 10 + term];
+        round[from] = [];
+        this.settle(from, -1, Number.POSITIVE_INFINITY);
         this.consider(to);
-        for (const corner of this.around(to)) this.consider(corner);
+        this.lookRound(to);
+        for (const corner of [...this.near]) this.consider(corner);
     }
 }
 
