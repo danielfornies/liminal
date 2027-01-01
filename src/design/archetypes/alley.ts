@@ -491,7 +491,7 @@ const subwayTrench = (context: ChunkContext, frame: AxisFrame): void => {
     const outline: Vec2[] = rectCorners(roof);
     // The roof is the street's surface over the tunnel: none of the street under its lips, to flicker through.
     context.floorHoles.push(roof);
-    addSlab(context, outline, 0, { thickness: 0.5, material: 'grimeConcrete', guard: false });
+    addSlab(context, outline, 0, { thickness: 0.5, material: 'flakedConcrete', guard: false });
     const railing = { style: 'railing', material: 'metalRust' } as const;
     for (const across of [middle - half, middle + half]) {
         addEdgeGuard(context, frame.point(1, across), frame.point(roof0, across), 0, railing);
@@ -569,11 +569,11 @@ const tenementDecks: Archetype = {
             depth,
             deck,
             materials: {
-                wall: 'brickRed',
-                deck: 'grimeConcrete',
-                soffit: 'grimeConcrete',
+                wall: 'wornBrick',
+                deck: 'flakedConcrete',
+                soffit: 'flakedConcrete',
                 door: 'metalPaint',
-                frame: 'grimeConcrete',
+                frame: 'flakedConcrete',
             },
         });
         rankAlong(context, oppositeSide[side], binRank);
@@ -667,7 +667,7 @@ const loadingBay: Archetype = {
         addPlatform(context, dock, {
             height: 1.0,
             material: 'concrete',
-            sideMaterial: 'grimeConcrete',
+            sideMaterial: 'flakedConcrete',
             stairs: [{ side: stairSide, width: 1.8 }],
         });
         const doors = random.integer(2, 3);

@@ -47,18 +47,18 @@ export const warmthOf: Record<Mood, number> = {
 /** What a wing of the town is built of: two kinds of stone, and three plasters that go together. */
 const builds = {
     honey: {
-        stones: ['estateStone', 'fieldStone'],
-        plasters: ['conventOchre', 'conventPlaster', 'renderRose'],
+        stones: ['estateStone', 'carvedRock'],
+        plasters: ['washOchre', 'washCream', 'washRose'],
         roof: 'pantile',
     },
     chalk: {
-        stones: ['fieldStone', 'estateStone'],
-        plasters: ['adobeWhite', 'conventPlaster', 'renderOchre'],
+        stones: ['fieldStone', 'carvedRock'],
+        plasters: ['washCream', 'washSage', 'washOchre'],
         roof: 'slate',
     },
     moss: {
-        stones: ['fieldStone', 'estateStone'],
-        plasters: ['renderSage', 'adobeWhite', 'conventOchre'],
+        stones: ['fieldStone', 'carvedRock'],
+        plasters: ['washSage', 'washCream', 'washRose'],
         roof: 'pantile',
     },
 } as const satisfies Record<string, { stones: MaterialKey[]; plasters: MaterialKey[]; roof: MaterialKey }>;
@@ -69,8 +69,8 @@ const mannerOf = ({ info }: ChunkContext): TownManner => {
     const warmth = info.record.mood ? warmthOf[info.record.mood] : 0.6;
     return {
         ...build,
-        timber: random.pick(['walnut', 'plankOld'] as const),
-        paints: warmth > 0.3 ? ['doorTeal', 'houseRose', 'walnut'] : ['walnut', 'plankOld'],
+        timber: random.pick(['oldBeam', 'plankOld'] as const),
+        paints: warmth > 0.3 ? ['boardsTeal', 'boardsRose', 'boardsGreen'] : ['oldBeam', 'plankOld'],
         warmth,
         fittings: { kind: 'timber' },
     };
@@ -134,10 +134,10 @@ const finely = (rect: Rect, every = 0.7): Vec2[] =>
 const layLanes = (
     context: ChunkContext,
     lanes: readonly LanePiece[],
-    { bend, stone }: { bend: (at: Vec2) => Vec2; stone: MaterialKey },
+    { bend, stone, paving }: { bend: (at: Vec2) => Vec2; stone: MaterialKey; paving?: MaterialKey },
 ): void => {
     const { mesh, size } = context;
-    const { floor } = context.info.zone.materials;
+    const floor = paving ?? context.info.zone.materials.floor;
     const blocks = lanes.flatMap((piece): Block[] =>
         piece.kind === 'steps'
             ? stepsOf(piece, bend, stone)
@@ -389,7 +389,7 @@ export const buildTown = (context: ChunkContext, recipe: TownRecipe, manner = ma
     context.isWarren = true;
     const { lanes } = plan;
     const bend = bendOf(context);
-    layLanes(context, lanes, { bend, stone: manner.stones[1] });
+    layLanes(context, lanes, { bend, stone: manner.stones[1], paving: manner.paving });
     const coverings = planOver(context, lanes, recipe.over);
     const lampOf = lampsFor(context, manner.warmth, recipe.lampsKept ?? 0);
     for (const side of sides) context.builtOver.add(side);
