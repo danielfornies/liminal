@@ -115,7 +115,6 @@ import {
 import { isHandheld, isTouched } from './player/touch';
 import { tremorAt } from './player/tremor';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
-import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
 import { ChimneyCathedrals } from './rendering/ChimneyCathedrals';
 import { CloudNoise } from './rendering/CloudNoise';
@@ -208,6 +207,7 @@ import { Toast } from './ui/Toast';
 import { TouchControls } from './ui/TouchControls';
 import { Abyss } from './world/Abyss';
 import { Autopilot, type WalkGoal, type WalkStep } from './world/Autopilot';
+import { airPlanOf } from './world/airPlan';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
@@ -240,6 +240,7 @@ import { LostPiece } from './world/LostPiece';
 import { LurkingWolf } from './world/LurkingWolf';
 import { leafShadowReach, shadeNearby, showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
+import { PlanAhead } from './world/PlanAhead';
 import { Playthrough, playthroughPace, type WalkPlace } from './world/Playthrough';
 import {
     bedToComeRoundOn,
@@ -469,6 +470,8 @@ export class App {
     private readonly layout: WorldLayout;
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
+    /** The plan ahead, worked out off the page. */
+    private readonly plans: PlanAhead;
     private readonly strokes = new Strokes();
     private readonly standIns: StandInRing;
     /** The ways over the clouds, running on past the last of the other stand-ins. */
@@ -736,6 +739,7 @@ export class App {
                       : loadSave(options.seed, options.dream),
             options.overrides,
         );
+        this.plans = new PlanAhead(this.layout, options.overrides);
         this.layout.save.doors ??= {};
         this.dreamer = this.startingDreamer(options.dreamer);
         // Sleep tried out leaves what the world remembers alone.
@@ -760,6 +764,7 @@ export class App {
             options.oddity,
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
             (metres) => this.strokes.note(metres),
+            this.plans,
         );
         this.standIns = this.createStandIns(preset.standInRadius);
         this.farWays = this.createFarWays(preset.farWayRadius);
@@ -821,7 +826,7 @@ export class App {
             chunks: () => this.streamer.chunks,
             chunk: (coordinates) => this.streamer.chunk(coordinates),
             isOutdoor: (coordinates) => zones[this.layout.chunk(coordinates).zone].enclosure === 'outdoor',
-            plan: this.plan(),
+            plan: airPlanOf(this.layout),
             albedo: (key) => this.library.albedo(key),
             onStroke: ({ coordinates }) =>
                 this.strokes.note(metersToChunk([this.player.position.x, this.player.position.z], coordinates)),
@@ -972,6 +977,7 @@ export class App {
     private get standInWorld(): StandInWorld {
         return {
             plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
+            planAfar: this.plans.isThere ? (chunks) => this.plans.glimpse(chunks) : undefined,
             isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
             isGone: (coordinates) => this.layout.isGone(coordinates),
             builds: () => this.streamer.version,
@@ -1945,18 +1951,6 @@ export class App {
         );
     }
 
-    /** The plan as the air reads it: each chunk's zone and finish, and the edges between them. */
-    private plan(): AtmosphereWorld {
-        return {
-            placeOf: (coordinates) => ({
-                ...this.layout.chunk(coordinates),
-                litBy: this.layout.lightAshore(coordinates),
-                isFlooded: this.layout.isFlooded(coordinates),
-            }),
-            edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
-        };
-    }
-
     /** The light and air of the world, read from the plan; the sky and glowing air share a layer. */
     private createAtmosphere(shadowMapSize: number): AtmosphereRig {
         return new AtmosphereRig(
@@ -1964,7 +1958,7 @@ export class App {
             this.renderer,
             this.shared,
             shadowMapSize,
-            this.plan(),
+            airPlanOf(this.layout),
             airLayer,
             (point) => this.layout.landAt(point),
             new DayClock(
@@ -1973,6 +1967,7 @@ export class App {
                 this.layout.sunsetWay,
                 this.options.hour && hourNames[this.options.hour],
             ),
+            this.plans.isThere ? (center) => this.plans.air(center) : undefined,
         );
     }
 
@@ -2052,6 +2047,7 @@ export class App {
         this.input.dispose();
         this.audio.dispose();
         this.streamer.dispose();
+        this.plans.dispose();
         this.library.dispose();
         void this.renderer.dispose();
         this.root.remove();
@@ -2593,7 +2589,7 @@ export class App {
         if (here.x === this.lastChunk?.x && here.z === this.lastChunk.z) return;
 
         this.lastChunk = here;
-        this.layout.dreamAhead(here);
+        void this.plans.chooseAhead(here);
         this.foreseeWeather(here);
         this.isSettingOff = homeStreetsAt(this.layout.seed, here) === 'leaving';
         this.atmosphere.hourStands = this.isSettingOff;
