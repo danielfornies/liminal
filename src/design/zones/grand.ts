@@ -7,7 +7,6 @@ const hotelAtmosphere = {
     sky: enclosedSky('#2a1a10'),
     hemisphere: { skyColor: '#ffd9a8', groundColor: '#4a2a18', intensity: 0.4 },
     sun: { intensity: 0, color: '#fff1dc' },
-    environment: { intensity: 0.1 },
     exposure: 1.15,
     darkness: 0.8,
     reflection: { intensity: 0 },
@@ -49,7 +48,6 @@ const hotelAir = (change: Partial<Atmosphere>, grade: Partial<Grade>): Atmospher
 const luxuryAir = {
     fog: { color: '#4a3a28', densityPerMeter: 0.009 },
     hemisphere: { skyColor: '#ffeacb', groundColor: '#5e4a34', intensity: 0.34 },
-    environment: { intensity: 0.22 },
     exposure: 0.84,
     darkness: 0.6,
     reflection: { intensity: 0.7 },
@@ -60,7 +58,6 @@ const luxuryAir = {
 const motelAir = {
     fog: { color: '#26241a', densityPerMeter: 0.034 },
     hemisphere: { skyColor: '#c9cba0', groundColor: '#26241a', intensity: 0.28 },
-    environment: { intensity: 0.06 },
     darkness: 0.95,
     particles: { dust: 0.35 },
 } as const satisfies Partial<Atmosphere>;

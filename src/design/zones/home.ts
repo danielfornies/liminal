@@ -16,7 +16,6 @@ const morning = {
     sky: { zenithColor: '#cfe0f0', stars: 0, clouds: 0 },
     hemisphere: { skyColor: '#fff6e8', groundColor: '#8a6a4c', intensity: 0.85 },
     sun: { intensity: 6, color: '#fff1dc' },
-    environment: { intensity: 0.3 },
     exposure: 1,
     darkness: 0.3,
     reflection: { intensity: 0.3 },
