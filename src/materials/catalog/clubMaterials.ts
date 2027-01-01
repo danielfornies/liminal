@@ -5,9 +5,9 @@ import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    blackWall: recipe(() => plasterTexture({ seed: 9801, color: hex('#0e0c12') })),
+    blackWall: laidAt([2.5, 2.5], (meters) => plasterTexture({ seed: 9801, color: hex('#0e0c12'), meters })),
     stickyFloor: recipe(() => plasterTexture({ seed: 9802, color: hex('#17121c') })),
-    plumCarpet: recipe(() => carpetTexture({ seed: 9803, color: hex('#2c0f2a') })),
+    plumCarpet: laidAt([2, 2], (meters) => carpetTexture({ seed: 9803, color: hex('#2c0f2a'), meters })),
     warehouseBrick: tiles({
         seed: 9804,
         size: 512,
@@ -57,9 +57,8 @@ export const clubMaterials = {
     /** Black-painted plaster: the walls of every room that hides what it is made of. */
     clubBlack: {
         kind: 'standard',
-        textures: textures.blackWall,
+        ...textures.blackWall,
         patches: { cover: 0.07, meters: 0.8, amount: 0.39 },
-        repeatMeters: [2.5, 2.5],
     },
     /** A dance floor's black lacquer, polished like a pond at night: every beam and lamp lies in it. */
     clubFloor: {
@@ -73,8 +72,7 @@ export const clubMaterials = {
     },
     clubCarpet: {
         kind: 'standard',
-        textures: textures.plumCarpet,
-        repeatMeters: [2, 2],
+        ...textures.plumCarpet,
         footstep: 'carpet',
     },
     /** Raw brick painted over so many times its joints are soft. */

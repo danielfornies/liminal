@@ -78,7 +78,7 @@ const textures = {
     amberGrain: recipe(() => plasterTexture({ seed: 8047, color: hex('#c4964a') })),
     writtenScroll: recipe(() => writtenScrollTexture(8048)),
     restingSun: recipe(() => sunGranulesTexture(8049)),
-    amberPlaster: recipe(() => plasterTexture({ seed: 8046, color: hex('#d8b88a') })),
+    amberPlaster: laidAt([3, 3], (meters) => plasterTexture({ seed: 8046, color: hex('#d8b88a'), meters })),
 };
 
 /**
@@ -122,7 +122,7 @@ export const amberMaterials = {
     outerAmberDark: { kind: 'standard', ...textures.amberDarkStone, outside: true },
     amberCloth: { kind: 'standard', textures: textures.amberCloth, repeatMeters: [2, 3] },
     amberClothIndigo: { kind: 'standard', textures: textures.amberClothIndigo, repeatMeters: [2, 3] },
-    amberPlaster: { kind: 'standard', textures: textures.amberPlaster, repeatMeters: [3, 3] },
+    amberPlaster: { kind: 'standard', ...textures.amberPlaster },
     /** Fired clay, for jars, basins and lamps. */
     amberClay: plain('#9a5a34', 0.7),
     amberClayPale: plain('#c8a070', 0.8),

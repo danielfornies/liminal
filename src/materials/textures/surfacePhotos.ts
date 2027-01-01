@@ -228,6 +228,9 @@ export const paintPhoto = (
 export const fittedTo = (meters: number, photo: SurfacePhoto): number =>
     (Math.max(1, Math.round(meters / photo.meters)) * photo.meters) / meters;
 
+/** A photograph laid over a texture, and what it shows at a point of that, in a sample shared from one call to the next. */
+export type LaidPhoto = { photo: SurfacePhoto; at: (u: number, v: number) => PhotoTexel };
+
 export type ScatterOptions = {
     seed: number;
     /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
@@ -256,7 +259,7 @@ export const scatteredPhoto = ({
     turned = true,
     edge = 4,
     canvas,
-}: ScatterOptions) => {
+}: ScatterOptions): LaidPhoto => {
     const surface = photo(name, texelMetersOf(canvas, meters));
     const [across, down] = meters.map((length) => Math.max(1, Math.round(length / patch)));
     const sample = photoTexel();
@@ -309,18 +312,24 @@ export const scatteredPhoto = ({
     return { photo: surface, at };
 };
 
+/** A photograph laid edge to edge over a texture `meters` across, for cloth, whose threads run on through every patch of it. */
+export const tiledPhoto = ({
+    meters,
+    photo: name,
+    canvas,
+}: Pick<ScatterOptions, 'meters' | 'photo' | 'canvas'>): LaidPhoto => {
+    const surface = photo(name, texelMetersOf(canvas, meters));
+    const [across, down] = meters.map((length) => length * fittedTo(length, surface));
+    const sample = photoTexel();
+    return { photo: surface, at: (u, v) => surface.sample(u * across, v * down, sample) };
+};
+
 /**
- * Lays the photograph `scattered` shows at `u`, `v` over a texel a generator has already painted: its colour
+ * Lays the photograph `laid` shows at `u`, `v` over a texel a generator has already painted: its colour
  * and roughness vary round the texel's own, `contrast` times as strongly as the photograph's, and its relief
  * tilts the normal.
  */
-export const overlayPhoto = (
-    texel: Texel,
-    scattered: ReturnType<typeof scatteredPhoto>,
-    u: number,
-    v: number,
-    contrast = 1,
-): void => {
+export const overlayPhoto = (texel: Texel, laid: LaidPhoto, u: number, v: number, contrast = 1): void => {
     const own: Rgb = [texel.color[0], texel.color[1], texel.color[2]];
-    paintPhoto(texel, scattered.photo, scattered.at(u, v), { color: own, roughness: texel.roughness, contrast });
+    paintPhoto(texel, laid.photo, laid.at(u, v), { color: own, roughness: texel.roughness, contrast });
 };

@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, plastered
+
+This applies to every dream, including the one you are in.
+
+- The plaster is real now. Somebody put it on by hand, and you can see where they stopped. They were not seen stopping.
+- The concrete has its pores back, and the small holes where it was held while it set.
+- The carpets have loops. The chairs have threads. The partitions in the offices have been wrapped again, in something you could count.
+- There was a hall with a floor like spilled milk. It has been swept. It was pebbles all along.
+- The rust has been left out a little longer.
+
 ## 1 January 2027, folded
 
 This applies to every dream, including the one you are in.

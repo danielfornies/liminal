@@ -15,7 +15,12 @@ list.
 - `rock/`: "Rock Boulder Dry" by Dimitrios Savva, Rico Cilliers, https://polyhaven.com/a/rock_boulder_dry, 1.8 m across
 - `cliff/`: "Dark Rock" by Amal Kumar, https://polyhaven.com/a/dark_rock, 2.42 m across
 - `dryStone/`: "Stacked Stone Wall" by Dimitrios Savva, https://polyhaven.com/a/stacked_stone_wall, 2 m across
+- `plaster/`: "Painted Plaster Wall" by Amal Kumar, https://polyhaven.com/a/painted_plaster_wall, 2 m across
+- `carpet/`: "Dirty Carpet" by Rohit Seervi, https://polyhaven.com/a/dirty_carpet, 0.6 m across
+- `hessian/`: "Hessian 230" by colormass, Rico Cilliers, https://polyhaven.com/a/hessian_230, 0.27 m across
+- `rust/`: "Rust Coarse 01" by Dimitrios Savva, Rico Cilliers, https://polyhaven.com/a/rust_coarse_01, 2.2 m across
 - `concrete/`: "Concrete Wall 008" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/concrete_wall_008, 2.71 m across
+- `pebbledConcrete/`: "Gravel Embedded Concrete" by Charlotte Baglioni, https://polyhaven.com/a/gravel_embedded_concrete, 2 m across
 - `asphalt/`: "Asphalt 01" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/asphalt_01, 2.08 m across
 - `mud/`: "Brown Mud 03" by Rob Tuytel, https://polyhaven.com/a/brown_mud_03, 1.3 m across
 - `bark/`: "Bark Willow 02" by Charlotte Baglioni, https://polyhaven.com/a/bark_willow_02, 2.15 m across

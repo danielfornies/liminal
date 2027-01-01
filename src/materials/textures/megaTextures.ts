@@ -1,7 +1,9 @@
 import { smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /** Concrete cast in vertical flutes, a shadow in every groove, and water stains running down from the top. */
@@ -112,19 +114,23 @@ export const rivetedPlateTexture = ({
 export const peelingPaintTexture = ({
     seed,
     paint,
+    meters,
     size = 512,
 }: {
     seed: number;
     paint: Rgb;
+    meters: Vec2;
     size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
+    const canvas = new TexelCanvas(size);
+    const rusted = scatteredPhoto({ seed, meters, photo: 'rust', canvas });
     const [fresh, old, primer]: Rgb[] = [
         [0.36, 0.16, 0.06],
         [0.16, 0.078, 0.042],
         [0.42, 0.35, 0.28],
     ];
-    return new TexelCanvas(size)
+    return canvas
         .paint((texel, { u, v }) => {
             const flakes = noise.fractal(u, v, 11, 6);
             const left = smoothstep(0.3, 0.35, flakes);
@@ -141,6 +147,7 @@ export const peelingPaintTexture = ({
             );
             texel.relief = 0.42 + left * 0.3 + rim * 0.34 + (1 - left) * (scale - 0.5) * 0.5 - pits * 0.12;
             texel.roughness = 0.93 - left * 0.4 + runs * left * 0.3;
+            overlayPhoto(texel, rusted, u, v, 1 - left * 0.75);
         })
         .toTextureSet(2.6);
 };

@@ -3,6 +3,8 @@ import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
+import { pileContrast } from './surfaceTextures';
 import { type InkedOptions, TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /** 1 inside a shape and 0 outside it, by the distance to its edge (below 0 inside), softened over `soft`. */
@@ -227,9 +229,16 @@ export const groovedPlyTexture = ({ seed, color, size = 512 }: TextureOptions): 
 };
 
 /** Carpet walked flat: whatever was woven into it a shade off its ground now, the pile matted into clots. */
-export const mattedCarpetTexture = ({ seed, color, size = 512 }: TextureOptions): TextureSet => {
+export const mattedCarpetTexture = ({
+    seed,
+    color,
+    meters,
+    size = 768,
+}: TextureOptions & { meters: Vec2 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const pile = scatteredPhoto({ seed, meters, photo: 'carpet', patch: 0.5, turned: false, canvas });
+    return canvas
         .paint((texel, { u, v, x, y }) => {
             const across = Math.abs(((u * 5) % 1) - 0.5) + Math.abs(((v * 5) % 1) - 0.5);
             const ghost = within(Math.abs(across - 0.36) - 0.05, 0.04);
@@ -239,6 +248,7 @@ export const mattedCarpetTexture = ({ seed, color, size = 512 }: TextureOptions)
             writeRgb(texel.color, ink, 0.62 + clot * 0.42 + fibre * 0.16);
             texel.relief = clot * 0.7 + fibre * 0.3;
             texel.roughness = 0.98;
+            overlayPhoto(texel, pile, u, v, pileContrast);
         })
         .toTextureSet(1.5);
 };
