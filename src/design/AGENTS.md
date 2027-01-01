@@ -46,7 +46,8 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `circulation.ts` | The plan each built place's ways make from room to room: doors in line, a spine, one winding path, a trunk and its branches |
 | `roomShapes.ts` | What shape the halls of each built place are cut to |
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
-| `deepLift.ts` | The lifts between the metro and the open country: the size of the car, how long the way in one takes, and which places one comes up in |
+| `escapeStair.ts` | The emergency stair between the metro and the open country: its flights and doors, where on it one end becomes the other, and when it goes round again |
+| `deepLift.ts` | The lifts that did so before it, for the worlds that have one: the size of the car, how long the way in one takes, and which places a lift or a stair comes up in |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
@@ -754,10 +755,15 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     behind that door can only be under the ground, and from it the way leads down: at the dry end the lock is let into rock
     about 4 m over the floor (`wayDown` in `archetypes/seaLocks.ts`). Keep both, or its two sides contradict each other.
   - **The metro has a room of its own under a lock** (`metroFloodRoom`), in place of the pump room off any other place (`lockZoneOf`).
-  - **Its lifts are locks without the water** (`end: 'lift'` on a `LockPlace`), worked by the same `SeaLock` and `LockPassage`: one shuts
-    by itself on whoever steps in, and opens at its other end, 7 to 70 rooms along. `settleLifts` settles both ends 5 or 6 chunks
-    ahead, from whichever the walk nears first, and the save keeps them (`save.lifts`). The hut takes the place of a room of the
-    band nobody has been near, and the lobby stands outside it as a lock's room does.
+  - **The metro's lifts are locks without the water** (`end: 'lift'` on a `LockPlace`), worked by the same `SeaLock` and `LockPassage`: one
+    shuts by itself on whoever steps in, and opens at its other end. Only worlds that settled one have them.
+  - **Its emergency stairs hold nobody** (`StairPlace`, `world/StairPassage.ts`). The door draws itself shut behind whoever climbs, the lamps
+    fail for a moment past the middle landing, and they come from the foot to the head of it in mid-stride, 7 to 70 rooms along. The
+    door they came by still opens to their hand. Where the dream frays (`escapeStairRounds`) they come round to the first landing
+    again instead, once or twice.
+  - `settleLifts` settles both ends of a stair 5 or 6 chunks ahead, from whichever the walk nears first, and the save keeps them
+    (`save.lifts`, `by: 'stair'`; an entry without it is a lift). The hut takes the place of a room of the band nobody has been near,
+    and the lobby stands outside it as a lock's room does.
   - Both ends are alike to the last bolt, since the crossing is made between them in the dark. **Change nothing inside one
     end alone** (`construction/props/lockProps.ts`).
 - **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives

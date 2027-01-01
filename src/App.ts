@@ -278,6 +278,7 @@ import { SeaDraining } from './world/SeaDraining';
 import { Sensing } from './world/Sensing';
 import { Shelter, showIndoors } from './world/Shelter';
 import { keyOfSeat, type Rested, Sleeping } from './world/Sleeping';
+import { StairPassage } from './world/StairPassage';
 import { Stalker } from './world/Stalker';
 import { StandInRing, type StandInWorld, standInRingConfig } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
@@ -520,6 +521,7 @@ export class App {
     private readonly fireballs: Fireballs;
     /** The way through the locks between the bottom of the sea and the dry, and the water in the one the player is in. */
     private readonly locks: LockPassage;
+    private readonly stairs: StairPassage;
     private readonly lockWater: LockWater;
     private readonly lockSigns: LockSigns;
     /** The sea, seen and walked down into. */
@@ -809,6 +811,15 @@ export class App {
             doors: this.doors,
             layout: this.layout,
             arrive: (position, turned) => this.comeThroughLock(position, turned),
+        });
+        this.stairs = new StairPassage({
+            chunkAt: (position) => this.streamer.chunkAt(position),
+            ensure: (coordinates) => this.streamer.ensure(coordinates),
+            isBuilt: (coordinates) => this.streamer.isBuiltRound(coordinates),
+            doors: this.doors,
+            layout: this.layout,
+            carry: (position, turned) => this.comeUpStair(position, turned),
+            draw: Math.random,
         });
         const lockSigns = createLockSigns();
         this.lockSigns = new LockSigns(this.scene, this.shared, lockSigns, airLayer);
@@ -3124,7 +3135,7 @@ export class App {
                 underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
                 heat: this.atmosphere.heat,
                 dread: this.uneaseEffects.dread,
-                blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
+                blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark, this.stairs.dark),
                 under: this.underTheWave,
                 changes: this.strokes.count + this.standIns.version + this.farWays.version,
                 nearestChange,
@@ -3721,7 +3732,15 @@ export class App {
 
         const [x, z] = player.planarVelocity;
         locks.update(deltaSeconds, { position: focus, velocity: [x, z] });
-        this.streamer.ahead = locks.ahead;
+        const { x: east, y: feet, z: south } = player.position;
+        this.stairs.update(deltaSeconds, {
+            position: [east, south],
+            feet,
+            yaw: player.yaw,
+            pitch: player.pitch,
+            strangeness: strangenessAt(this.layout.seed, focus),
+        });
+        this.streamer.ahead = locks.ahead ?? this.stairs.ahead;
         this.ocean.lock = locks.held;
         const { lock, place } = locks;
         const depth = lock.depthAt(place?.end ?? 'land');
@@ -3746,6 +3765,15 @@ export class App {
 
         const { level } = this.seaSpills.heard;
         return level > 0.02 ? { flow: 'filling', depth: 1.4, far: 1 - level * 0.8 } : undefined;
+    }
+
+    /** From one end of the emergency stair to the other, or round it again, in mid-stride. */
+    private comeUpStair(position: Vec3, turned: number): void {
+        this.player.carry(position, turned);
+        this.lastFooting = undefined;
+        this.atmosphere.invalidate();
+        this.ocean.invalidate();
+        this.save();
     }
 
     /** From one end of a lock to the other, in the dark, still on the same step. */

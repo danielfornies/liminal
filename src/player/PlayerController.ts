@@ -254,6 +254,16 @@ export class PlayerController {
         this.updateCamera(0);
     }
 
+    /** Stands the body somewhere just like where it is, `turned` by so much about the vertical, without breaking its stride. */
+    carry([x, y, z]: Vec3, turned: number): void {
+        this.lastFootfall += y - this.position.y;
+        this.position.set(x, y, z);
+        this.yaw += turned;
+        // A turn of the yaw runs the other way from a turn of the plane `velocity` is in.
+        this.velocity.rotateAround(new Vector2(), -turned);
+        this.updateCamera(0);
+    }
+
     update(deltaSeconds: number): void {
         this.look();
         if (this.climb) this.climbOut(this.climb, deltaSeconds);

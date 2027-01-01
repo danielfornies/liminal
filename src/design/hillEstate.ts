@@ -80,7 +80,7 @@ export const hillEstateConfig = {
         crossing: ['villaCrossing'],
         avenue: ['planeAvenue'],
         avenueCrossing: ['avenueCrossing', 'estateRoundabout', 'roundSquare'],
-        railway: ['estateRailway', 'railwayLiftHead'],
+        railway: ['estateRailway', 'railwayLiftHead', 'railwayStairHead'],
         levelCrossing: ['levelCrossing'],
         plot: [
             'villaPlot',

@@ -106,6 +106,7 @@ const raisedRooms: RoomOdds = {
     sewerJunction: 10.5,
     // metro
     metroPlatform: 6.7,
+    metroStairLobby: 9.3,
     // amberHalls
     steppedAtrium: 22,
     // poolrooms

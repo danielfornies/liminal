@@ -102,7 +102,7 @@ describe('the railway through the estate on the hill', () => {
         }
     });
 
-    it('has the hut of a lift beside a crossing now and then, up from the metro and back', () => {
+    it('has the hut of an emergency stair beside a crossing now and then, up from the metro and back', () => {
         const heads = [0, 9].flatMap((seed) => {
             const save = { ...emptySave(), steps: parseSteps('metro,backyards,metro,backyards').steps };
             const layout = new WorldLayout(seed, save);
@@ -110,11 +110,11 @@ describe('the railway through the estate on the hill', () => {
             for (const [key] of ahead) layout.commitInfo(chunkOfKey(key));
             return Object.keys(save.lifts ?? {})
                 .map((key) => layout.plannedInfo(chunkOfKey(key)))
-                .filter(({ record }) => record.archetype === 'railwayLiftHead');
+                .filter(({ record }) => record.archetype === 'railwayStairHead');
         });
         expect(heads.length).toBeGreaterThan(0);
         for (const info of heads) {
-            expect(build(info).contents().lock, nameOf(info)).toMatchObject({ end: 'lift' });
+            expect(build(info).contents().stair, nameOf(info)).toMatchObject({ end: 'head' });
             const isByCrossing = endsOf(info).some(
                 (side) => runsOver(info, side) && info.edges[side].neighbor.archetype === 'levelCrossing',
             );

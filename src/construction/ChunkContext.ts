@@ -45,6 +45,7 @@ import type {
     LockPlace,
     Refuge,
     SeaSill,
+    StairPlace,
     StandingBeast,
 } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -471,6 +472,7 @@ export class ChunkContext {
     private exit?: ChunkContents['exit'];
     private toShore?: ExitPortal;
     private lock?: LockPlace;
+    private stair?: StairPlace;
     private inGlass?: GlassPlace;
     /** The tunnel a wolf lies in wait in, in chunk coordinates. */
     lair?: Lair;
@@ -1927,6 +1929,11 @@ export class ChunkContext {
         this.toShore = { position: at, radius, through: [ahead[0] - at[0], ahead[1] - at[1]] };
     }
 
+    /** Marks the emergency stair whose foot has its middle at `middle` in the current frame. */
+    setStair({ middle, ...stair }: StairPlace): void {
+        this.stair = { ...stair, middle: this.mesh.toChunk(middle) };
+    }
+
     /** Marks the lock whose floor has its middle at `middle` in the current frame. */
     setLock({ middle, ...lock }: LockPlace): void {
         this.lock = { ...lock, middle: this.mesh.toChunk(middle) };
@@ -2028,6 +2035,9 @@ export class ChunkContext {
             exit: this.exit && { ...offsetPortal(this.exit, origin), from: this.exit.from },
             ...(this.toShore ? { toShore: offsetPortal(this.toShore, origin) } : {}),
             ...(this.lock ? { lock: { ...this.lock, middle: liftPoint(this.lock.middle, origin, elevation) } } : {}),
+            ...(this.stair
+                ? { stair: { ...this.stair, middle: liftPoint(this.stair.middle, origin, elevation) } }
+                : {}),
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             ...(this.lair ? { lair: liftLair(this.lair, origin, elevation) } : {}),
             doors: this.standingDoors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
