@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 1 January 2027, the wave
+
+This applies to every dream it has not come in over yet, including the one you are in.
+
+- The wave used to arrive as a very large curtain. It has been to see somebody, and is now a wave. You will be able to see the top of it. There is sky up there, for a while.
+- It is wet. This was an oversight.
+- It takes its time. Things that large do. Please do not mistake this for hesitation.
+- Once it is over you it is quicker than it was. We felt that the last part had been dragging.
+- The white water in front of it was wool. It has been replaced with water.
+- If you got away, you may turn round and look. It is the same water. It just has less to say.
+
 ## 1 January 2027, the room answers
 
 This applies to every dream, including the one you are in.
