@@ -1,0 +1,37 @@
+Copyright (c) 2026-2027 Daniel Fornies. All rights reserved.
+
+This licence covers the game Wake Up, also known as Liminal: its source code,
+compiled builds, design, text, images, audio and all other material in this
+repository or served with the game (the "Work"), except the third-party
+material described below.
+
+The Work is proprietary. It is not open source. The source code being visible
+to the public grants no right to use it.
+
+1. What is allowed. You may play the game, for your own personal and
+   non-commercial enjoyment, on the website or through the stores where Daniel
+   Fornies makes it available.
+
+2. What is not allowed. Without prior written permission from Daniel Fornies,
+   you may not, in whole or in part, modified or not, for payment or for free:
+
+   a. redistribute, publish, share, upload, mirror or host the Work;
+   b. sell, rent, lend, license or sublicense the Work;
+   c. copy or modify the Work, or make derivative works from it;
+   d. use the Work, or any part of it, in another game, product or service;
+   e. remove or alter this notice or any other copyright notice.
+
+3. Third-party material. Some software, fonts, sounds, textures and scans in
+   the Work were made by others. They stay under their own licences or in the
+   public domain, and this licence does not restrict the rights those give you.
+   They are named in the game's credits, in the CREDITS.md files under public/,
+   in src/design/sampleLibrary.ts and in the licence files that accompany them.
+
+4. Rights the law gives you. Nothing here limits rights that applicable law
+   does not allow to be limited. All rights not expressly granted are reserved.
+
+5. No warranty. THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. TO
+   THE EXTENT THE LAW ALLOWS, DANIEL FORNIES IS NOT LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM THE WORK OR ITS USE.
