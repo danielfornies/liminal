@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the other city
+
+This applies to every dream, though only to the parts of it you have not been to.
+
+- It is darker in the neon rain now. The signs are fewer and larger. One of them is an eye. It blinks, so that you will not worry.
+- The searchlights are looking for someone. They have been told it is not you.
+- There is a market, with lanterns. Everything is open. Please do not wait to be served.
+- There is a street at the foot of the megastructure. The wall goes up. Every so often it has a number on it, in case you need to say where you are.
+- Somewhere in the megastructure, a long way down, somebody has left a city on. You can see it from some of the ledges. You cannot get there from here.
+- The megastructure drains into a room. It has been draining for some time.
+
 ## 2 January 2027, the lifts are running
 
 This applies to every dream, including the one you are in.

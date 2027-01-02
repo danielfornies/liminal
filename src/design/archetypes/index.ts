@@ -62,6 +62,7 @@ import { cliffTerraceArchetypes } from './cliffTerraces';
 import { cloudLighthouseArchetypes } from './cloudLighthouse';
 import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
+import { concreteAndNeon } from './concreteAndNeon';
 import { conventCourtArchetypes, conventRoomArchetypes } from './conventRooms';
 import { cornAirlinerArchetypes } from './cornAirliner';
 import { cornfieldArchetypes } from './cornfield';
@@ -526,6 +527,7 @@ export const archetypes = dressed({
     ...airportArchetypes,
     ...airportDepartureArchetypes,
     ...megastructureEndlessArchetypes,
+    ...concreteAndNeon,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

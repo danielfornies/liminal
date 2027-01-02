@@ -203,6 +203,9 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
   where nothing would hold it up;
 - aerials and cables hang in one upright plane to a bay (`mastLine`), and only over the two canyons before the eye, so a ray tries a
   handful of planes (`wiresBefore`) rather than looking for a wire in every bay;
+- **the neon rain has got in**: here and there between the towers, a few hundred metres apart, lies a pool of its light with its windows and signs on
+  whatever stands in it (`quarter`, `quartersBefore`; the walls are the city's own, `livedOn` in `cityBeyond.ts`). Each is a ball of light in the haze worked out at
+  once along a ray, not marched. They are far apart on purpose;
 - rain falls down the canyons in sheets round the eye (`rainOver`), since the air's own drops only hang near by;
 - lightning strikes those aerials, or leaps from one to the towers across (`structureStrikes.ts`, `struckLight`), and lights the faces
   round it. **That file works out the same aerials as the shader**: change a roll, a chance or a place in the one and change it in the other;
@@ -225,8 +228,13 @@ Over the neon rain (`Atmosphere.cityBeyond`) a city goes on up, laid over the sk
 - towers stacked in tiers of 62 m, each tier a width of its own, half of them with no end, and skyways slung from one to the next;
 - over two districts in five, a megablock whose underside is the sky: ribs with neon along them, lit bays, red lamps beating
   and pictures lying face down, with wells left open through it;
-- windows, neon at the edges, signs of characters and pictures as big as houses on its walls, which move and fail as those
-  in the street do;
+- **its dark is the point of it**: great masses, most of their windows out, with a few very large signs on them, and the light in the air
+  between. The haze is lit from the streets in a colour that changes from quarter to quarter (`glow`, `streetLight`), concrete near by stands
+  nearly black before it and sinks into it far off, and whole rows of lots stand empty as canyons (`tower.canyons`), so there is always
+  somewhere to look on between. More small signs would only level it;
+- characters down its walls, and pictures as big as houses made of lamps in panels (`lampsOfScreen`), which move and fail as those in the street
+  do. One of them is an eye that looks about and blinks (`eyeArt`);
+- searchlights lean over and sweep round through the haze (`beamsBefore`), cut off by whatever stands nearer than they pass;
 - its lowest tier hangs 46 m over the land, clear of every block that is built. Past the last of those its towers reach the ground;
 - it covers only what it stands in, so clouds and lightning show between its towers;
 - it is there from outside too, over the district it belongs to, and fades out over its border, but never from over a sea
