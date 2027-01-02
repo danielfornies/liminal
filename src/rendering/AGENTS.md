@@ -175,20 +175,24 @@ otherwise draw for every room there is.
 Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
 (`structureBeyond.ts`):
 
-- storeys of slab and colossal towers go on overhead, underfoot and past the last stand-in, each storey of
-  a tower its own width, so they step in and overhang as they climb;
-- spires hang from its slabs or stand on them, and some columns are wells with no slab at any storey;
-- its towers are laid in bands of slit windows, ledges, louvres and translucent glazing, with risers of light
-  up them, red lamps up the spires and cables hung with lamps from one to the next;
-- its lights carry further through the haze than the walls they are set in, and soften as they go (`haze`),
-  so far towers are lost while their windows still glow; far below they merge into sheets of light, like a
-  city under cloud seen from a plane (`lightsBelow`);
-- it grows paler the higher it climbs, towards a light far overhead that nothing reaches, and a ray that
-  meets nothing ends in that light, or in the dark below;
-- it is darker than the haze, so it stands out of it near by and melts into it far off;
-- each ray walks its bays one at a time and stops at the first face, so it costs only where it shows.
+- it is a city of cast concrete, built on over itself far past any use, after *NaissanceE* and *Blame!*: huge plain masses,
+  ribbed like stacks of slabs or cut with a recess as tall as a building, with a few strings of small windows;
+- **nothing in it hangs in the air.** A tower stands in nearly every column of bays, each storey its own breadth and depth, so it
+  steps in and overhangs as it climbs. All else is carried by towers: decks run round them on ribs, buildings are laid as beams
+  through whole rows of them, and masts stand straight out of their walls over the drop;
+- **the light comes up out of the depths** (`abyss`): the haze burns brighter the deeper it lies and dims overhead, so near
+  masses stand nearly black against it, their tops the darkest of them, and melt into it far off;
+- rows of bays stand empty from end to end as canyons, which only the beams cross, so the eye goes on between the towers until the
+  haze closes. The column the eye looks out from is a well (`wellAt`), and in a room that looks out (`u_looksOut`) two canyons
+  cross there, so straight out from any side there is no end;
+- the haze hides its concrete less than it hides a wall, and its lights less still (`haze`), so there is mass behind mass;
+- each ray walks its bays one at a time and stops at the first face, or where the haze has closed (`shownTo`), so it costs only
+  where it shows. **A roll of its own for every piece is what makes it slow**: several come out of one (`rollsOf`), and where
+  the towers stand takes none.
 
-The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom.
+The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom. A wall drawn in
+a `beyond` material (`endlessView`) shows it too, over whatever rooms stand behind. It looks along each ray as the dome does
+(`skyAlong` in `SkyDome.ts`), so the two meet without a seam, and a pixel pays for one or the other, never both.
 
 Over the neon rain (`Atmosphere.cityBeyond`) a city goes on up, laid over the sky before the structure (`cityBeyond.ts`):
 
