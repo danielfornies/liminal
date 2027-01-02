@@ -293,7 +293,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     into out of a car park or a hall by a wide way, and from a street by a door. Each stretch of them lies at one height, nine rooms wide,
     and a tower with a stair in it stands where one meets another a storey or two off.
   - **an airport**, from the fifty-seventh edition (`airport`, `airportHalls.ts`): a district of the offices and the shops, beside their
-    car parks. It lies at one level, sixteen rooms wide, and is done out one way from end to end (`airportFinishAt`).
+    car parks. It lies at one level and is done out one way from end to end (`airportFinishAt`). Since the fifty-eighth (`wideField`) each
+    district of it is one airport, its rows laid across the walk, with an apron three rooms deep and a runway two rooms wide. Its one
+    airliner takes nine rooms, in the first of a few places where all nine fit (`planeStandsAt`), and each keeps in its `variant` which of
+    them it is. An airport with no such place has none.
   - **an old town**, from the forty-eighth edition (`laysOldTown`): a district of the night city and of the church, and a pocket of the
     great houses, so that a walk may climb from the alleys through its lanes to a cathedral or its graves. `cameLater` in
     `journey.ts` keeps it out of older worlds. It stands on small shelves of the land (`wing` in `elevation.ts`), so there is a

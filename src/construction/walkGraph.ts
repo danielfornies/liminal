@@ -2,7 +2,7 @@ import { worldConfig } from '../design/worldConfig';
 import { compass } from '../shared/geometry';
 import { swellAt } from '../shared/swell';
 import type { Vec2 } from '../types/geometry';
-import { type Collider, sides } from '../types/world';
+import { type Collider, type Side, sides } from '../types/world';
 import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf } from './edgeFrame';
@@ -138,11 +138,9 @@ export const flood = (graph: WalkGraph, starts: [number, number][]): Set<Surface
     return seen;
 };
 
-/**
- * Cells just inside each opening of the chunk, by side, each with the height the feet arrive at: the
- * opening's floor, or on open land and in a flooded room, the ground there.
- */
-export const openingCells = (context: ChunkContext, graph: WalkGraph) =>
+type OpeningCells = { side: Side; cells: [number, number][] };
+
+const doorwayCells = (context: ChunkContext, graph: WalkGraph): OpeningCells[] =>
     sides.flatMap((side) => {
         const edge = context.info.edges[side];
         const span = openSpanOf(edge.shape);
@@ -162,6 +160,30 @@ export const openingCells = (context: ChunkContext, graph: WalkGraph) =>
         }
         return [{ side, cells }];
     });
+
+/** Cells just inside each way on over the ground (`ChunkContext.addRaisedWay`), as {@link openingCells} has them. */
+const raisedCells = ({ raisedWays, size, info }: ChunkContext, { count }: WalkGraph): OpeningCells[] =>
+    raisedWays.map(({ from, to, height }) => {
+        const isAlongX = Math.abs(to[0] - from[0]) > Math.abs(to[1] - from[1]);
+        const isFar = (isAlongX ? from[1] : from[0]) > size / 2;
+        const [start, end] = isAlongX ? [from[0], to[0]] : [from[1], to[1]];
+        const cells: [number, number][] = [];
+        for (let at = Math.min(start, end) + 0.4; at < Math.max(start, end) - 0.4; at += cellMeters)
+            for (let deep = 0; deep < 3; deep++) {
+                const [along, across] = [Math.floor(at / cellMeters), isFar ? count - 1 - deep : deep];
+                cells.push([isAlongX ? across * count + along : along * count + across, info.elevation + height]);
+            }
+        return { side: isAlongX ? (isFar ? 's' : 'n') : isFar ? 'e' : 'w', cells };
+    });
+
+/**
+ * Cells just inside each opening of the chunk, by side, each with the height the feet arrive at: the
+ * opening's floor, or on open land and in a flooded room, the ground there; and then those of its ways on over the ground.
+ */
+export const openingCells = (context: ChunkContext, graph: WalkGraph): OpeningCells[] => [
+    ...doorwayCells(context, graph),
+    ...raisedCells(context, graph),
+];
 
 /** Whether a body at any of an opening's `cells` stands on one of the `reached` surfaces, at the opening's own height. */
 export const isEntered = (

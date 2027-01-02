@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { flickeringLight, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 
@@ -211,8 +212,90 @@ export const addShutteredShop = (
         context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: 0.55 });
     });
 
-/** A lamp at the foot of the field, hardly higher than a hand: blue at the side of a way, or white along the middle of the runway. */
-export const addFieldLamp = (context: ChunkContext, [x, z]: Vec2, kind: 'side' | 'middle', gives: boolean): void => {
+/** How high the lamps over the apron burn. */
+const mastTop = 15;
+
+/** A tall steel mast at the edge of the apron with a row of floodlights at its head, turned to +z: how many of them are `lit`, and whether the last of those flickers. */
+export const addApronMast = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { lit, flickers = false, reach = 9 }: { lit: number; flickers?: boolean; reach?: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.cylinder('panelConcrete', [0, 0], 0.55, [0, 0.35], { segments: 20 });
+        mesh.cylinder('metalPaint', [0, 0], 0.3, [0.35, 0.42], { segments: 16 });
+        mesh.cylinder('metalPaint', [0, 0], 0.2, [0.42, mastTop], { topRadius: 0.1, segments: 16 });
+        mesh.box('metalDark', [-0.13, 0.75, 0.16], [0.13, 1.45, 0.215]);
+        for (let rung = 0; rung * 0.34 + 2.6 < mastTop - 0.4; rung++) {
+            const y = 2.6 + rung * 0.34;
+            mesh.tube('metalPaint', [-0.16, y, -0.28], [0.16, y, -0.28], 0.012, 5);
+            if (rung % 6 === 0) mesh.tube('metalPaint', [0, y, -0.14], [0, y, -0.28], 0.015, 5);
+        }
+        for (const x of [-0.17, 0.17]) mesh.tube('metalPaint', [x, 2.45, -0.28], [x, mastTop - 0.3, -0.28], 0.018, 6);
+        mesh.box('metalPaint', [-1.5, mastTop - 0.1, -0.06], [1.5, mastTop + 0.02, 0.06]);
+        mesh.box('metalPaint', [-1.1, mastTop + 0.62, -0.05], [1.1, mastTop + 0.72, 0.05]);
+        mesh.box('metalPaint', [-0.06, mastTop - 0.1, -0.05], [0.06, mastTop + 0.72, 0.05]);
+        for (const [lamp, [x, y]] of (
+            [
+                [-0.45, 0],
+                [0.45, 0],
+                [-0.75, 0.68],
+                [0.75, 0.68],
+                [-1.3, 0],
+                [1.3, 0],
+            ] as const
+        ).entries()) {
+            const at = mastTop + y + 0.16;
+            mesh.orientedBox('metalDark', [x, at, 0.14], [0.52, 0.34, 0.16], [0.62, 0, 0], 0.02);
+            const behavior = flickers && lamp === lit - 1 ? flickeringLight : steadyLight;
+            mesh.orientedBox(
+                lamp < lit ? { material: 'tube', animation: behavior } : 'screen',
+                [x, at - 0.05, 0.215],
+                [0.46, 0.28, 0.012],
+                [0.62, 0, 0],
+            );
+            if (lamp >= lit) continue;
+            context.addFloodlight([x, at - 0.12, 0.32], [x * 1.6, 0.5, reach], {
+                spread: 0.62,
+                color: 0xe9f1ff,
+                candela: 520 / lit,
+                behavior,
+                hooded: true,
+            });
+        }
+        context.addCircleCollider([0, 0], 0.55);
+    });
+
+/** A traffic cone, orange and white, stood where something is not to be driven into. */
+export const addCone = ({ mesh }: ChunkContext, [x, z]: Vec2): void => {
+    mesh.orientedBox('rubber', [x, 0.02, z], [0.38, 0.04, 0.38], [0, 0.3, 0], 0.01);
+    for (const [low, high, paint] of [
+        [0.04, 0.28, 'signOrange'],
+        [0.28, 0.42, 'plasticWhite'],
+        [0.42, 0.56, 'signOrange'],
+        [0.56, 0.64, 'plasticWhite'],
+        [0.64, 0.74, 'signOrange'],
+    ] as const) {
+        const radius = (y: number): number => 0.15 - 0.16 * y;
+        mesh.cylinder(paint, [x, z], radius(low), [low, high], {
+            topRadius: radius(high),
+            segments: 14,
+            capped: high > 0.7,
+        });
+    }
+};
+
+/**
+ * A lamp at the foot of the field, hardly higher than a hand: blue at the side of a way, white at the
+ * edge of the runway, or white and let into the ground along the middle of it.
+ */
+export const addFieldLamp = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    kind: 'side' | 'edge' | 'middle',
+    gives: boolean,
+): void => {
     const { mesh } = context;
     const material: MaterialKey = kind === 'side' ? 'signalBlue' : 'tube';
     if (kind === 'middle') {

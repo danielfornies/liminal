@@ -9,11 +9,10 @@ import {
 } from '../../construction/elements/airportField';
 import { wallFrame } from '../../construction/elements/levels';
 import { addGlow } from '../../construction/elements/lighting';
-import { addSlab } from '../../construction/elements/organic';
-import { addFlight, flightLength } from '../../construction/elements/stairs';
-import { addAirliner } from '../../construction/props/airliner';
 import {
+    addApronMast,
     addCarousel,
+    addCone,
     addDepartureBoard,
     addFieldLamp,
     addGateDesk,
@@ -25,14 +24,17 @@ import {
     seatRowSize,
     walkwayWidth,
 } from '../../construction/props/airportProps';
+import { addAirstairs, airstairs } from '../../construction/props/airstairs';
 import { addStreetLamp } from '../../construction/props/cityProps';
+import { jetliner } from '../../construction/props/jetliner/form';
+import { addJetliner } from '../../construction/props/jetliner/stand';
 import { addPlant } from '../../construction/props/spaProps';
 import { edgeOpeningHeight } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
-import { type Side, sides, turnsFromWall } from '../../types/world';
-import { airportPlaceAt, airportSide } from '../airportHalls';
+import { oppositeSide, type Side, sides, turnsFromWall } from '../../types/world';
+import { airportPlaceAt, airportSide, standOf } from '../airportHalls';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
@@ -249,85 +251,76 @@ const standMast = (context: ChunkContext, frame: AxisFrame, aside: number, dead:
         });
 };
 
-/** The apron outside the glass, one line painted along it for a plane to follow, and a tall lamp that may be lit. */
-const airportApron = field('Apron', 2, (context) => layField(context, (frame) => standMast(context, frame, 1.4, 0.4)));
+/**
+ * The lamps over a stand, if this room has them: a mast either side of it, close by the glass, so that they shine along whatever stands
+ * there. One in two are out, but before a plane somebody has left them on.
+ */
+const lightStand = (context: ChunkContext, isBusy: boolean): void => {
+    const { info, size, random, placement } = context;
+    const stand = standOf(info);
+    const isOut = random.chance(0.5);
+    const isFlickering = random.chance(0.12);
+    if (!stand || !stand.cell[0] || stand.cell[1] !== -1) return;
 
-/** The one plane there is, its steps down and its cabin lit, and nobody going to it. */
+    const { ahead } = frameOf(context);
+    const glass = wallFrame(oppositeSide[ahead]);
+    // In the corner of the stand, on the side away from its middle.
+    const [near] = [1.6, size - 1.6]
+        .map((along) => glass.point(along, 2.2))
+        .sort((a, b) => asideOf(context, b) - asideOf(context, a));
+    const mast: PropPlacement = { position: near, turns: turnsFromWall[oppositeSide[ahead]] };
+    if (!placement.claim(rectAround(near, 0.6))) return;
+    addApronMast(context, mast, { lit: isBusy ? 4 : isOut ? 0 : 2, flickers: isFlickering });
+};
+
+/** How far a point of a room lies from the line its stand is entered by. */
+const asideOf = ({ info, size }: ChunkContext, [x, z]: Vec2): number => {
+    const stand = standOf(info);
+    if (!stand) return 0;
+
+    const { axis } = airportPlaceAt(info.worldSeed, info.coordinates);
+    return axis === 'x'
+        ? Math.abs(x - (stand.middle.x - info.coordinates.x + 0.5) * size)
+        : Math.abs(z - (stand.middle.z - info.coordinates.z + 0.5) * size);
+};
+
+/** The apron outside the glass, painted for planes that are not there, and the lamps over it. */
+const airportApron = field('Apron', 2, (context) =>
+    layField(context, (frame) => {
+        if (standOf(context.info)) lightStand(context, false);
+        else standMast(context, frame, 1.4, 0.4);
+    }),
+);
+
+/** The one plane there is, as large as it would be: nine rooms of it. A bridge runs from the gate to its door and its cabin is lit, and nobody is going to it. */
 const airportPlane = field('The one plane', 1.1, (context) =>
     layField(context, (frame) => {
-        const { random, size, placement } = context;
-        const middle = size / 2;
-        placement.reserve(frame.rect([1, size - 1], [middle - 1.8, middle + 1.8]));
-        addAirliner(context, {
-            position: [middle, middle],
-            turns: frame.facingAlong(random.pick([1, -1])),
-            decay: 'whole',
-        });
-        context.addSight([middle, middle], 3, 'nostalgic');
+        const { info, size } = context;
+        const stand = standOf(info);
+        if (!stand) {
+            // In an airport with no room for one, only what was put out round it is left.
+            for (const along of [3.2, size - 3.2])
+                for (const aside of [-2.4, 2.4]) addCone(context, frame.point(along, size / 2 + aside));
+            return;
+        }
+        addJetliner(context, stand);
+        lightStand(context, true);
+        if (!stand.cell[0]) context.addSight([size / 2, size / 2], 3, 'nostalgic');
     }),
 );
 
 /** Steps on wheels, rolled up to where the door of a plane would be. They can be climbed. There is no plane. */
 const airportStair = field('Steps to no plane', 0.8, (context) =>
     layField(context, (frame) => {
-        const { random, mesh, size, placement } = context;
-        const [rise, tread, wide, deck] = [2.72, 0.28, 1.3, 1.5];
-        const run = flightLength(rise, tread);
-        const towards = random.pick([1, -1] as const);
+        const { random, size, placement } = context;
         const middle = size / 2;
-        const at = (along: number, aside: number): Vec2 => frame.point(middle + towards * along, middle - 1.5 + aside);
-        const start = -(run + deck) / 2;
-        const [foot, far] = [at(start, 0), at(start + run, 0)];
-        addFlight(context, {
-            start: foot,
-            heading: Math.atan2(far[1] - foot[1], far[0] - foot[0]),
-            width: wide,
-            from: 0,
-            to: rise,
-            tread,
-            material: 'metalPaint',
-            sideMaterial: 'metalPaint',
-            support: { kind: 'floating' },
-            left: { style: 'railing', material: 'metalPaint', height: 1 },
-            right: { style: 'railing', material: 'metalPaint', height: 1 },
+        context.withFrame({ position: [middle, middle], turns: frame.facingAcross(random.pick([1, -1])) }, () => {
+            const end = airstairs.reach / 2;
+            addAirstairs(context, { head: [end, 0], rise: jetliner.floor });
+            placement.reserve(context.mesh.toChunkRect({ x0: -end, z0: -0.9, x1: end, z1: 0.9 }));
         });
-        const edge = wide / 2;
-        addSlab(
-            context,
-            [
-                at(start + run, -edge),
-                at(start + run + deck, -edge),
-                at(start + run + deck, edge),
-                at(start + run, edge),
-            ],
-            rise,
-            {
-                thickness: 0.14,
-                material: 'metalPaint',
-                // Open to the steps, the last of its edges.
-                openEdges: [3],
-                guard: { style: 'railing', material: 'metalPaint', height: 1 },
-            },
-        );
-        for (const along of [start + 0.6, start + run + 0.3, start + run + deck - 0.3])
-            for (const aside of [-edge + 0.12, edge - 0.12]) {
-                const [x, z] = at(along, aside);
-                const top = Math.min(rise - 0.1, ((along - start) / run) * rise - 0.15);
-                mesh.cylinder('rubber', [x, z], 0.13, [0, 0.2], { segments: 12 });
-                if (top > 0.25) mesh.tube('metalPaint', [x, 0.2, z], [x, top, z], 0.04, 7);
-            }
-        const [lampX, lampZ] = at(start + run + deck - 0.1, 0);
-        addGlow(context, 'signalAmber', { lightPosition: [lampX, rise + 1.3, lampZ], candela: 3 }, (slot) =>
-            mesh.sphere(slot, [lampX, rise + 1.1, lampZ], 0.07, 8),
-        );
-        const ends = [at(start, -edge), at(start + run + deck, edge)];
-        placement.reserve({
-            x0: Math.min(ends[0][0], ends[1][0]),
-            z0: Math.min(ends[0][1], ends[1][1]),
-            x1: Math.max(ends[0][0], ends[1][0]),
-            z1: Math.max(ends[0][1], ends[1][1]),
-        });
-        context.addSight(at(start + run, 0), 2, 'nostalgic');
+        lightStand(context, false);
+        context.addSight([middle, middle], 2, 'nostalgic');
     }),
 );
 

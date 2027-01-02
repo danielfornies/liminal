@@ -157,6 +157,12 @@ const districtAt = (seed: number, point: ChunkCoordinates): Theme & { depth: num
     return { ...theme, ...(isConventGround(seed, point) ? { zone: cliffZone } : {}), depth: district.depth };
 };
 
+/** The cell of the district a chunk lies in, and the point it is drawn round, whatever its theme. */
+export const districtCellOf = (seed: number, coordinates: ChunkCoordinates) => {
+    const { x, z } = warped(seed, coordinates);
+    return voronoiCell(x, z, regionConfig.districts.cellSize, hash(seed, 'district'));
+};
+
 /** A pocket of a related theme, if the small cell around the point holds one: as often as the world's preset says. */
 const pocketAt = (seed: number, point: ChunkCoordinates, odds: ZoneOdds): ZoneId | undefined => {
     if (Object.keys(odds).length === 0) return undefined;

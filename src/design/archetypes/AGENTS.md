@@ -614,7 +614,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - **They lie deep in the place** (`endlessDepth`): none along its border, brinks from the second room in, and crossings from the third,
       so the vastness is come upon by degrees. The haze over the structure draws back in step (`world/Uncovering.ts`).
     - They are open to the weather and the hours under the lid (`design/AGENTS.md` § Weather).
-  - **A causeway is one walk through up to ten rooms** (`causeway`, `design/causeways.ts`, from the fifty-eighth edition): under three metres wide, out over
+  - **A causeway is one walk through up to ten rooms** (`causeway`, `design/causeways.ts`, from the fifty-ninth edition): under three metres wide, out over
     a gulf, with a `lowPassage` to come out of at each end, and two minutes long at a walk. Every district large enough has one.
     - The world lays it by itself, along the longest run of rooms a square of it has. It is level from end to end, and no edge along its sides can
       ever be opened (`sealed` in `world/WorldLayout.ts`).
@@ -649,9 +649,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     shutters down and light under one of them, and a baggage carousel going round very slowly with one suitcase on it.
   - The **gates** along it: seats back to back before a wall of glass, and a desk where a screen may have been left on. A door in the
     glass stands open onto the field now and then. Neither the hall nor the field builds a wall there (`airportSide`): the hall glazes it.
-  - The **field**, open to the night: the apron, with one line for a plane to follow; steps on wheels that can be climbed to where a
-    plane's door would be; now and then a plane, lit, its own steps down; the runway, its white lamps going off both ways; and the
-    grass past it. Its lamps are drawn from afar too (`drawFarField`), so they never stop short.
+  - The **field**, open to the night: the apron, painted in stands; steps on wheels that can be climbed to where a plane's door would be;
+    one airliner; the runway, its white lamps going off both ways; and the grass past it. Its lamps are drawn from afar too
+    (`drawFarField`), so they never stop short.
+  - The **airliner** (`props/jetliner/`) has the true measures of the commonest one there is, 37.6 m long and 34 m across, so it stands
+    over nine rooms (`standOf`). Each room draws the triangles whose middles lie in it, near by and from afar. `form.ts` holds its
+    measures. Change it there, and not by eye.
+  - A **skybridge** (`props/skybridge.ts`) runs to its door from a door in the gate's glass: up a stair with walls, through the round room
+    it turns on, and along the tunnel to the cabin, which can be walked as far as a curtain. Steps go down from its cab to the apron. It
+    passes from one room into the next over the ground, which a room says with `addRaisedWay`.
   - No stair stands out on the field (`isOnField`): where the next airport lies higher, there is a wall.
 - **Viaducts** (`viaduct.ts`, `construction/elements/viaductDecks.ts`, families `megastructure` and `sprawl`): empty roads in the air
   by night, one over another, in a fog with no bottom to it (`design/viaductLines.ts`). **No sign on them says anything**, and none

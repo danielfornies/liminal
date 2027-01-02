@@ -100,7 +100,10 @@ describe('the estate on the hill', () => {
                 ...info,
                 edges: recordOf(sides, (side) => ({ ...info.edges[side], isFenced: undefined })),
             };
-            const beyond = openingCells({ info: looked } as ChunkContext, graph);
+            const beyond = openingCells(
+                { info: looked, raisedWays: [] as ChunkContext['raisedWays'] } as ChunkContext,
+                graph,
+            );
             for (const { side, cells: gate } of beyond)
                 if (info.edges[side].isFenced)
                     expect(

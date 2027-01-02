@@ -392,6 +392,7 @@ export class ChunkContext {
     private readonly drawingSeed: number;
     readonly placement: Placement;
     readonly floorHoles: Rect[] = [];
+    readonly raisedWays: { from: Vec2; to: Vec2; height: number }[] = [];
     /** The open sides a hollow in the floor runs on past into the next chunk, so nothing is founded under the floor there. */
     readonly hollowThrough = new Set<Side>();
     /**
@@ -1265,6 +1266,15 @@ export class ChunkContext {
     addPolygonCollider(points: readonly Vec2[], span: ColliderSpan = {}): void {
         const chunkPoints = points.map((point) => this.toChunkPoint(point));
         this.colliders.push({ shape: 'polygon', points: chunkPoints, ...this.liftSpan(span) });
+    }
+
+    /**
+     * A way on into the next room over the ground, such as a tunnel in the air, from `from` to `to` along the border between them, its
+     * floor at `height`. The room must lead to it as it does to any of its openings.
+     */
+    addRaisedWay(from: Vec2, to: Vec2, height: number): void {
+        const [a, b] = [from, to].map((point) => this.toChunkPoint(point));
+        this.raisedWays.push({ from: a, to: b, height: height + this.lift });
     }
 
     /** Later regions win where they overlap and are both in reach, so add a basin before its steps. */
