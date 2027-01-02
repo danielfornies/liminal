@@ -194,6 +194,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'catacombs',
             'sewer',
             'metro',
+            'viaduct',
             'alley',
             'forest',
             'brutalist',
@@ -224,6 +225,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'megastructure',
             'brutalist',
             'parking',
+            'viaduct',
             'cave',
             'catacombs',
             'hell',
@@ -286,7 +288,10 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['winter', 'sea', 'field', 'backyards', 'houses', 'ghostPark', 'house', 'gallery', 'swamp', 'courtyard'],
         moods: ['solitary', 'melancholy', 'lonely', 'serene'],
     },
-    atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
+    atbassphere1: {
+        zones: ['parking', 'viaduct', 'service', 'office', 'furnitureStore'],
+        moods: ['lonely', 'curious'],
+    },
     atbassphere2: {
         zones: [
             'parking',
@@ -303,7 +308,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['menacing', 'eerie'],
     },
     atbassphere3: {
-        zones: ['parking', 'service', 'office', 'club', 'alley', 'flats', 'school', 'mainframe'],
+        zones: ['parking', 'viaduct', 'service', 'office', 'club', 'alley', 'flats', 'school', 'mainframe'],
         moods: ['lonely', 'eerie'],
     },
     atbassphere4: {
@@ -314,6 +319,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'megastructure',
             'sewer',
             'metro',
+            'viaduct',
             'alley',
             'catacombs',
             'hell',
@@ -321,7 +327,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         ],
         moods: ['creepy', 'menacing'],
     },
-    atbassphere5: { zones: ['parking', 'service', 'office', 'school'], moods: ['lonely', 'solitary'] },
+    atbassphere5: { zones: ['parking', 'viaduct', 'service', 'office', 'school'], moods: ['lonely', 'solitary'] },
     cathedral: {
         zones: [
             'palace',
@@ -405,6 +411,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'nightPools',
             'sewer',
             'metro',
+            'viaduct',
             'brutalist',
             'megastructure',
             'forest',
