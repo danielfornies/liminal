@@ -49,7 +49,7 @@ export const fieldLampsOf = (info: ChunkInfo): FieldLamp[] => {
             case 'airportRunway':
                 return [
                     { at: frame.point(8, across(isOut ? size - 0.9 : 0.9)), kind: 'edge' },
-                    ...row(isOut ? 0.75 : size - 0.75, 'middle'),
+                    ...(isOut ? [] : row(size - 0.75, 'middle')),
                 ];
             case 'airportVerge':
                 return [];
