@@ -104,10 +104,10 @@ const drawBody = (skin: Skin): void => {
     );
     // Its lining, and the floor in it.
     const inside = turnsRound(-turnAt(0, floor), turnAt(0, floor), 24, [doorRound[0], turnAt(0, floor) - 0.001]);
-    const bays = [cabin[0], ...door, cabin[1]];
+    const bays = [cabin[0], -3, ...door, 3.5, cabin[1]];
     skin.sheet(
         (row, place) =>
-            row === 1 && within((inside[place] + inside[place + 1]) / 2, doorRound) ? undefined : 'cabinLining',
+            row === 2 && within((inside[place] + inside[place + 1]) / 2, doorRound) ? undefined : 'cabinLining',
         bays.map((at) => inside.map((turn) => skinAt(at, turn, -wall))),
         { away: 'axis', isHollow: true },
     );
@@ -303,7 +303,7 @@ const drawWings = (skin: Skin): void => {
                 return evenly(0, 1, 5).map(
                     (share): Vec3 => [
                         way * share * 1.05 * swell,
-                        roof - 0.42 * share ** 2 + 0.32 * swell * (1 - share),
+                        roof - 0.42 * (share * swell) ** 2 + 0.32 * swell * (1 - share),
                         z,
                     ],
                 );

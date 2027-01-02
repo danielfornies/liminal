@@ -213,6 +213,9 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
                 Math.floor((z - oz) / cellMeters) * graph.count + Math.floor((x - ox) / cellMeters);
             const starts = openingCells(context, graph).flatMap((opening) => opening.cells);
             if (contents.spawn) starts.push([cellOf(contents.spawn.position), contents.spawn.height]);
+            // Nobody comes to sit in a room with four walls and no way in.
+            if (!starts.length) continue;
+
             const reached = flood(graph, starts);
             const canStandBy = (seat: Seat) => {
                 for (let index = 0; index < graph.count * graph.count; index++) {
