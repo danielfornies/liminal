@@ -70,6 +70,12 @@ const settings: { [Key in keyof PictureSettings]: Setting<PictureSettings[Key]> 
         say: (isOn) => (isOn ? 'on' : 'off'),
         note: 'Whether what you are not looking at, and the edges of your sight, go soft. Off is lighter on the machine.',
     },
+    lens: {
+        label: 'dream lens',
+        choices: [true, false],
+        say: (isOn) => (isOn ? 'on' : 'off'),
+        note: 'Whether the middle of your sight is a little nearer than it should be, and the sides curve away. Off if it makes you queasy.',
+    },
     fieldOfView: {
         label: 'field of view',
         choices: fieldsOfView,
@@ -86,6 +92,7 @@ const shown = [
     'edges',
     'lampShadows',
     'blur',
+    'lens',
     'fieldOfView',
 ] as const satisfies readonly (keyof PictureSettings)[];
 

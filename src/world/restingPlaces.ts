@@ -187,9 +187,9 @@ export const sittingOn = ({ seat, along }: AimedSeat, body: Vec2): Rest => {
             kind: isInBed ? 'lie' : 'recline',
             eye: [hips[0] - fx * back, hips[1] + up, hips[2] - fz * back],
             yaw,
-            turn: 1.2,
+            turn: isInBed ? 0.79 : 1.05,
             pitch: isInBed ? 0.04 : 0.08,
-            pitchRange: [-0.9, 1.4],
+            pitchRange: [isInBed ? -0.44 : -0.7, 1.4],
             standing: [hips[0] + rx * out, seat.floor, hips[2] + rz * out],
         };
     }
@@ -200,9 +200,9 @@ export const sittingOn = ({ seat, along }: AimedSeat, body: Vec2): Rest => {
         kind: 'sit',
         eye: [hips[0] - fx * lean, hips[1] + up, hips[2] - fz * lean],
         yaw,
-        turn: 1.75,
+        turn: 1.31,
         pitch: -0.08,
-        pitchRange: [-1.2, 1.2],
+        pitchRange: [-0.79, 0.87],
         standing: [hips[0] + fx * out, seat.floor, hips[2] + fz * out],
     };
 };

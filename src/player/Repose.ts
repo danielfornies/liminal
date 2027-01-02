@@ -1,8 +1,9 @@
 import { worldConfig } from '../design/worldConfig';
-import { clamp, lerp, smoothFraction, turnTo } from '../shared/math';
+import { clamp, dampFactor, lerp, smoothFraction, turnTo } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { Rest, RestKind } from '../world/restingPlaces';
 import { curveThrough, wander } from './motion';
+import { bentTo } from './neck';
 import type { EyePose } from './sleep';
 
 /** Seconds to settle into each kind of rest, and to get up out of it. */
@@ -95,6 +96,18 @@ const shapes = {
     },
 } as const satisfies Record<string, Record<string, Vec2[]>>;
 
+/**
+ * How heavy the head is in each kind of rest: the share it turns of what is asked of it, and how quickly it comes round to where
+ * the player turns it, as a share of the way a second. Lying down it hardly lifts from the pillow.
+ */
+const headed: Record<RestKind, { share: number; follows: number }> = {
+    sit: { share: 0.75, follows: 10 },
+    recline: { share: 0.65, follows: 7 },
+    lie: { share: 0.55, follows: 5 },
+    lean: { share: 1, follows: 14 },
+    hold: { share: 1, follows: 14 },
+};
+
 /** How the head, settled, is never quite still: how far it sways in metres and turns in radians. */
 const settledSway = { sway: 0.004, turn: 0.006, inSeconds: 4 };
 
@@ -106,9 +119,11 @@ const settledSway = { sway: 0.004, turn: 0.006, inSeconds: 4 };
  */
 export class Repose {
     private seconds = 0;
-    /** Where the head is turned, from the way the body faces. */
+    /** Where the head is turned, from the way the body faces, and how it is tilted. */
     private turned = 0;
     private gazePitch: number;
+    /** Where the player has turned and tilted it to, for it to come round to. */
+    private wanted: { turned: number; pitch: number };
     private risingFrom?: { at: number; pose: EyePose };
 
     constructor(
@@ -116,6 +131,7 @@ export class Repose {
         readonly rest: Rest,
     ) {
         this.gazePitch = rest.pitch;
+        this.wanted = { turned: 0, pitch: rest.pitch };
     }
 
     /** Whether the body has settled into the rest, so that moving would mean getting up. */
@@ -137,16 +153,25 @@ export class Repose {
         return this.risingFrom ? 0 : Math.max(0, this.seconds - timing[this.rest.kind].settle);
     }
 
-    /** Turns the head by `yaw` and tilts it by `pitch` radians, as far as the body lets it. */
+    /** Asks the head to turn by `yaw` and tilt by `pitch` radians. It comes round to it as it is heavy (`headed`), as far as the body lets it. */
     look(yaw: number, pitch: number): void {
         if (this.risingFrom) return;
 
-        this.turned = clamp(this.turned + yaw, -this.rest.turn, this.rest.turn);
-        this.gazePitch = clamp(this.gazePitch + pitch, ...this.rest.pitchRange);
+        const { kind, turn, pitchRange } = this.rest;
+        const { share } = headed[kind];
+        this.wanted = {
+            turned: bentTo(this.wanted.turned, yaw * share, [-turn, turn]),
+            pitch: bentTo(this.wanted.pitch, pitch * share, pitchRange),
+        };
     }
 
     advance(deltaSeconds: number): void {
         this.seconds += deltaSeconds;
+        if (this.risingFrom) return;
+
+        const ease = dampFactor(headed[this.rest.kind].follows, deltaSeconds);
+        this.turned = lerp(this.turned, this.wanted.turned, ease);
+        this.gazePitch = lerp(this.gazePitch, this.wanted.pitch, ease);
     }
 
     /** Starts getting up, from wherever the eye is now. */
