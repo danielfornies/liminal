@@ -1,6 +1,6 @@
-import type { MaterialKey } from '../../../materials/materialCatalog';
-import { cross, dot, minus, plus, times, unit } from '../../../shared/vectors';
-import type { Vec3 } from '../../../types/geometry';
+import type { MaterialKey } from '../materials/materialCatalog';
+import { cross, dot, minus, plus, times, unit } from '../shared/vectors';
+import type { Vec3 } from '../types/geometry';
 
 /** Triangles of one material, three corners each, with the way the surface faces at every corner. */
 export type Facets = { positions: number[]; normals: number[] };

@@ -160,6 +160,8 @@ type JourneyShape = {
     metro?: true;
     /** Whether passages for people on foot run on behind the metro's lines from one station to the next (`metroLines.ts`). */
     longPassages?: true;
+    /** Whether some floors of the metro are a depot, with its trains left in it (`metroDepots.ts`). */
+    depots?: true;
     /** Whether roads on viaducts run between the city and the megastructure (`viaductLines.ts`). */
     viaducts?: true;
     /** Whether an airport stands between the offices, the car parks and the shops (`airportHalls.ts`). */
@@ -2088,6 +2090,62 @@ export const journeyEditions = {
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
+    /** As the fifty-eighth, and depots in the metro, where its trains are left. */
+    59: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        longPassages: true,
+        depots: true,
+        viaducts: true,
+        airport: true,
+        wideField: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: 'passages',
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 10 },
+        homeHill: 'bothWays',
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -2281,6 +2339,12 @@ export const laysLongPassages = (edition: JourneyEdition): boolean => {
     return shape.longPassages === true;
 };
 
+/** Whether some floors of the metro are a depot in worlds planned by `edition`. */
+export const laysDepots = (edition: JourneyEdition): boolean => {
+    const { depots }: JourneyShape = journeyEditions[edition];
+    return depots === true;
+};
+
 /** Whether roads on viaducts run between the places of worlds planned by `edition`. */
 export const laysViaducts = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -2363,7 +2427,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 58;
+export const latestJourney: JourneyEdition = 59;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

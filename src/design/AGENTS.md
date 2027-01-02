@@ -51,6 +51,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `airportHalls.ts` | The rows of the airport: its concourse, its gates, the apron past the glass, the runway and the grass, and how each meets the next |
 | `viaductLines.ts` | The roads of the viaducts: which way they run, what runs down each row, and the roads over and under them that nobody gets to |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
+| `metroDepots.ts` | The depots of the metro: which floors are one, and which trains stand on their tracks, car by car |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
 | `estateRailway.ts` | The railway through the estate on the hill: where its track lies across each room, its masts and how its wires hang |
@@ -284,6 +285,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **Dark water has come up in the lowest places** (`floods.ts`): a stretch of a line given up, a few rooms of sewer or a few
     caves lie under black water to wade through, waist deep at the most. How deep a room is flooded stays in its record
     (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
+  - **Depots**, from the fifty-ninth edition (`depots`, `metroDepots.ts`): a floor in four of the metro is one from side to side. What
+    stands on a track goes by the seed and the place alone, so two rooms never disagree about the train they share.
   - **Most of the water in the metro lies in a dip** (`dips.ts`): on a stretch of a given-up line, up to five tunnels between two
     stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
     stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,

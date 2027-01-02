@@ -151,6 +151,7 @@ import { megastructureEndlessArchetypes } from './megastructureEndless';
 import { megastructureHomes } from './megastructureHomes';
 import { megastructureStreets } from './megastructureStreets';
 import { metroArchetypes } from './metro';
+import { metroDepotArchetypes } from './metroDepot';
 import { metroRoomArchetypes } from './metroRooms';
 import { metroWalkArchetypes } from './metroWalks';
 import { modelVillageArchetypes } from './modelVillage';
@@ -518,6 +519,7 @@ export const archetypes = dressed({
     ...galleryMirrorArchetypes,
     ...galleryPatternArchetypes,
     ...galleryTunnelArchetypes,
+    ...metroDepotArchetypes,
     ...metroWalkArchetypes,
     ...viaductArchetypes,
     ...airportArchetypes,

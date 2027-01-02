@@ -492,6 +492,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Or the whole row behind a stretch is one **long passage** on foot from station to station (`metroWalks.ts`), a tiled tube that
     swings slowly aside (`walkSwing`), so there is always a bend before its end. Every other room of it may part round a pier, one way up a
     few steps and the other down. On a line given up the tiles thin out the further in it goes (`walkDepth`), to bare clay and pit props.
+  - Some floors are no line but a **depot** (`metroDepot.ts`, `props/depotProps.ts`, `design/metroDepots.ts`): sheds of three tracks side
+    by side, with trains left on them, pits under gratings, and shut doors where the tracks leave. The cars (`props/metroCar.ts`) have
+    the true measures of one, 15.3 m long and 2.7 m wide, a car to a room.
+    - A train that stands open can be walked through from end to end, from room to room (`addRaisedWay`). Each car of it has one door open
+      on either side, over a staging with steps at both ends, so whoever walks between two trains goes up and over.
+    - Where a room has a way out on both sides its cars stand open too, or nobody could get across.
+    - Every sixth room is a crossing, clear of trains, and a room at the end of a shed is kept clear by its `variant`.
   - **In a city by the sea** (`isMosaic`, one floor in five or so) the tunnels are arches of concrete, and the stations low broad
     halls in white tile (`hall` in `stations`), their dado, columns and benches covered in broken mosaic (`metroShards`).
   - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that
