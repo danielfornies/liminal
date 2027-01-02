@@ -192,13 +192,23 @@ export const addLineLamp = (
             );
     });
 
-/** One side of a gate in a station built lately: a slim steel cabinet with a line of light along its shoulder, its glass leaf drawn back into it. */
-export const addGlassGate = (context: ChunkContext, placement: PropPlacement, lamp: 'green' | 'red' | 'dead'): void =>
+/** One side of a gate in a station built lately: a slim steel cabinet with a line of light along its shoulder, its glass leaf drawn back into it. Where it has been `struck` that is mostly on the floor. */
+export const addGlassGate = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    lamp: 'green' | 'red' | 'dead',
+    struck?: SeededRandom,
+): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         mesh.roundedBox('airframeGrey', [-0.09, 0.06, -0.8], [0.09, 1, 0.8], 0.04, 1);
         mesh.box('metalDark', [-0.07, 0, -0.74], [0.07, 0.06, 0.74], ['bottom']);
-        mesh.box('glass', [0.1, 0.2, -0.32], [0.112, 1.62, 0.3]);
+        if (struck) {
+            mesh.withFrame({ position: [0.106, 0], turns: 1 }, () =>
+                addStruckPane(context, { across: [-0.3, 0.32], up: [0.2, 1.62], out: 0, state: 'broken' }, struck),
+            );
+            addShatteredGlass(context, [0.45, 0], struck);
+        } else mesh.box('glass', [0.1, 0.2, -0.32], [0.112, 1.62, 0.3]);
         mesh.box('metalDark', [0.085, 0.16, 0.28], [0.13, 1.64, 0.32]);
         // Where a card was held against it, at either end.
         for (const end of [-1, 1])

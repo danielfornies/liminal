@@ -19,13 +19,15 @@ import { addGlassGate, addLineLamp, addSteelColumn, addTouchMachine } from '../.
 import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addTicketDesk } from '../../construction/props/spaProps';
 import { clamp, lerp, middleOfSpan } from '../../shared/math';
+import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { StairLook } from '../stairLooks';
+import { wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { buildSpiralHall, raisedCeiling } from './levels';
-import { isGivenUp, isModern, isMosaic, metroIronOf, metroLamps } from './metro';
+import { isGivenUp, isModern, isMosaic, metroIronOf, metroLamps, metroWearOf } from './metro';
 import {
     type AxisFrame,
     alongWall,
@@ -54,13 +56,17 @@ const standGates = (context: ChunkContext, frame: AxisFrame): void => {
     const count = Math.floor((size - 2.2) / pitch);
     const shut = random.integer(1, count - 2);
     const isDark = isGivenUp(context);
+    const { worldSeed, coordinates } = context.info;
+    const struck = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro gates'));
+    const broken = { kept: 0, tired: 0, left: 0.2, wrecked: 0.6 }[wearStateOf(metroWearOf(context))];
     for (let gate = 0; gate < count; gate++) {
         const across = size / 2 + (gate - (count - 1) / 2) * pitch;
         const post: PropPlacement = { position: frame.point(size / 2, across), turns: frame.facingAlong(1) };
         if (!placement.claim(footprintOf(post, ticketGateSize), { borderMargin: 0.1 })) continue;
 
-        const addGate = isModern(context) ? addGlassGate : addTicketGate;
-        addGate(context, post, isDark ? 'dead' : gate === shut ? 'red' : 'green');
+        const lamp = isDark ? 'dead' : gate === shut ? 'red' : 'green';
+        if (isModern(context)) addGlassGate(context, post, lamp, struck.chance(broken) ? struck : undefined);
+        else addTicketGate(context, post, lamp);
     }
 };
 
