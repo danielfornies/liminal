@@ -56,7 +56,7 @@ export const drownedConfig = {
             'piercedRoof',
         ],
         winterGarden: ['crownWalk'],
-        metro: ['metroFloodRoom', 'metroEscapeShaft', 'metroEscalator'],
+        metro: ['metroFloodRoom', 'metroEscapeShaft', 'metroEscalator', 'metroSplit'],
         sewer: [
             'sewerChannel',
             'sewerJunction',
