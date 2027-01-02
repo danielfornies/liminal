@@ -304,7 +304,7 @@ A recording is unpacked the first time it is wanted and let go two minutes after
 70 MB, and a phone unpacks them to little more than half of it (`handheldRate` in `unpacking.ts`). What must sound the
 moment it is asked for, such as a knock or a beast, asks through `buffer`, which keeps it for good.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 141 files and about 14 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 139 files and about 13 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

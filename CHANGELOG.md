@@ -11,6 +11,15 @@ This is for dreams begun from now on.
 - You may still look at the rest of the coast. It is only for looking at.
 - In a custom dream the sea keeps its distance for a few more rooms. You will hear about it in good time.
 
+## 2 January 2027, two records fewer
+
+This applies to every dream, including the one you are in.
+
+- Two of the old records are gone from the gramophones and the radios. It was not certain whose they were, so they have been given back. The other five belong to nobody. They have been asked.
+- The robot arms in the works are bigger than they sounded before. They are the same arms.
+- The thing that walks about in there has changed its footstep. You will know it when you hear it. Please don't wait to be sure.
+- The blast doors shut in two ways now instead of three. Both of them are final.
+
 ## 2 January 2027, everybody who was here
 
 This applies to every dream, including the one you are in.

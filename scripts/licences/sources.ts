@@ -15,12 +15,12 @@ const betweenRequests = 1;
 const headers = { 'User-Agent': 'wake-up-licence-check/1.0 (https://github.com/danielfornies/liminal)' };
 
 /**
- * Sounds their author has deleted from Freesound, so that nothing there says what they were given under. Each was credited as
- * CC0 when it was imported, which cannot be taken back. A sound deleted since fails the check until it is looked at.
+ * Sounds their author has deleted from Freesound, each with a day its page still said CC0, which cannot be taken back. A
+ * sound deleted without such a day fails the check, and leaves the game.
  */
-const knownDeleted: ReadonlySet<string> = new Set(
-    [813055, 813080, 814881, 814976].map((id) => `https://freesound.org/people/AudioPapkin/sounds/${id}/`),
-);
+const knownDeleted: ReadonlyMap<string, string> = new Map([
+    ['https://freesound.org/people/AudioPapkin/sounds/814881/', '5 October 2026'],
+]);
 
 const answerOf = async (url: string): Promise<string> => {
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
@@ -81,15 +81,16 @@ for (const [page, { title, by }] of byPage) {
         if (archive.free.test(licence)) free++;
         else notFree.push(`- ${title}, by ${by}: ${licence || 'no licence found'}, ${page}`);
     } catch (error) {
-        const list = knownDeleted.has(page) ? deleted : unread;
-        list.push(`- ${title}, by ${by}: ${error instanceof Error ? error.message : error}, ${page}`);
+        const seen = knownDeleted.get(page);
+        if (seen) deleted.push(`- ${title}, by ${by}: seen ${seen}, ${page}`);
+        else unread.push(`- ${title}, by ${by}: ${error instanceof Error ? error.message : error}, ${page}`);
     }
     await pause(betweenRequests * 1000);
 }
 
 console.log(`${free} works are free to use, as their own pages say.`);
 if (deleted.length)
-    console.log(`\n${deleted.length} were CC0 when imported, and are known to be deleted:\n\n${deleted.join('\n')}`);
+    console.log(`\n${deleted.length} deleted since, whose page said CC0 before:\n\n${deleted.join('\n')}`);
 if (unread.length) console.log(`\n${unread.length} pages could not be read:\n\n${unread.join('\n')}`);
 if (notFree.length) console.log(`\n${notFree.length} works are not free to use:\n\n${notFree.join('\n')}`);
 if (notFree.length || unread.length) process.exitCode = 1;

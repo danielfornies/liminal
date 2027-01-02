@@ -3,7 +3,8 @@ import type { SampleKind } from '../types/samples';
 
 /**
  * A recorded sound in `public/sounds/<id>.m4a`, and where it came from. Every one is in the public domain
- * or under CC0, so none needs crediting in the game. `moods` are the moods it belongs in, if it is kept
+ * or under CC0, so none needs crediting in the game. An old song is free once its record is from before 1923 and whoever
+ * wrote its music and its words died more than seventy years ago. `moods` are the moods it belongs in, if it is kept
  * for some: crows for the darker places, a sad aria for the faded ones.
  */
 export type Sample = {
@@ -157,24 +158,6 @@ export const sampleLibrary = [
         author: 'lukebacon',
         licence: 'CC0',
         source: 'https://freesound.org/people/lukebacon/sounds/169134/',
-    },
-    {
-        id: 'song-whispering',
-        kind: 'song',
-        moods: ['dreamy', 'creepy', 'curious'],
-        title: 'Whispering (1920)',
-        author: 'Paul Whiteman and His Ambassador Orchestra',
-        licence: 'Public domain',
-        source: 'https://commons.wikimedia.org/wiki/File:Paul_Whiteman_and_His_Ambassador_Orchestra_-_Whispering.flac',
-    },
-    {
-        id: 'song-bubbles',
-        kind: 'song',
-        moods: ['melancholy', 'lonely', 'eerie'],
-        title: "I'm Forever Blowing Bubbles (1919)",
-        author: 'Ben Selvin',
-        licence: 'Public domain',
-        source: 'https://commons.wikimedia.org/wiki/File:Ben_Selvin_-_I%27m_Forever_Blowing_Bubbles.ogg',
     },
     {
         id: 'song-apple-blossom',
@@ -880,10 +863,10 @@ export const sampleLibrary = [
     {
         id: 'robot-arm',
         kind: 'robot',
-        title: 'Sound Design Elements-Robot mechanism-021',
-        author: 'AudioPapkin',
+        title: 'MOTRSrvo_Robotic Servo Short Arm Movement',
+        author: 'harrisonlace',
         licence: 'CC0',
-        source: 'https://freesound.org/people/AudioPapkin/sounds/813080/',
+        source: 'https://freesound.org/people/harrisonlace/sounds/875419/',
     },
     {
         id: 'robot-servo',
@@ -976,10 +959,10 @@ export const sampleLibrary = [
     {
         id: 'stomp-plate',
         kind: 'stomp',
-        title: 'Big robot footstep 004',
-        author: 'AudioPapkin',
+        title: 'forgotten-hatch_02.wav',
+        author: 'ilmari_freesound',
         licence: 'CC0',
-        source: 'https://freesound.org/people/AudioPapkin/sounds/813055/',
+        source: 'https://freesound.org/people/ilmari_freesound/sounds/663499/',
     },
     {
         id: 'drag-iron',

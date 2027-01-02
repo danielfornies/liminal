@@ -7,8 +7,8 @@ included, is by Daniel Fornies and under its own licence, `LICENSE` in its repos
 Electron (MIT, https://www.electronjs.org), which carries Chromium and its own notices.
 
 - **CC0** gives a work to the public domain: https://creativecommons.org/publicdomain/zero/1.0/
-- **Public domain**, for the scans, is said by the archive that gives them away. For the old records it is so in the
-  United States, where they were made. Elsewhere a song may outlast its record.
+- **Public domain**, for the scans, is said by the archive that gives them away. The old records were all made before
+  1923, and whoever wrote their songs died before 1957.
 
 ## Software
 
@@ -290,8 +290,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 | Blackbirds at dawn | squashy555 | CC0 | https://freesound.org/people/squashy555/sounds/341675/ |
 | A Murder of Crows | Franki-01234 | CC0 | https://freesound.org/people/Franki-01234/sounds/214869/ |
 | Birds and breeze, Royal National Park | lukebacon | CC0 | https://freesound.org/people/lukebacon/sounds/169134/ |
-| Whispering (1920) | Paul Whiteman and His Ambassador Orchestra | Public domain | https://commons.wikimedia.org/wiki/File:Paul_Whiteman_and_His_Ambassador_Orchestra_-_Whispering.flac |
-| I'm Forever Blowing Bubbles (1919) | Ben Selvin | Public domain | https://commons.wikimedia.org/wiki/File:Ben_Selvin_-_I%27m_Forever_Blowing_Bubbles.ogg |
 | I'll Be with You in Apple Blossom Time (1920) | Charles Harrison | Public domain | https://commons.wikimedia.org/wiki/File:I%27ll_be_with_you_in_apple_blossom_time_(1920_recording).mp3 |
 | My Isle of Golden Dreams (1920) | Marimba Azul y Blanco | Public domain | https://commons.wikimedia.org/wiki/File:My_isle_of_golden_dreams_(1920_recording).mp3 |
 | In My Merry Oldsmobile | Billy Murray | Public domain | https://commons.wikimedia.org/wiki/File:Bill_Murray_-_In_My_Merry_Oldsmobile.ogg |
@@ -377,7 +375,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 | MACHFan_industrial_fan_high-pitched_sound | DBS_Sounds | CC0 | https://freesound.org/people/DBS_Sounds/sounds/613162/ |
 | Steam_trap_medium_burst | Engineer_815 | CC0 | https://freesound.org/people/Engineer_815/sounds/520072/ |
 | metal shop hoist chains thick rattle pull on track1 | kyles | CC0 | https://freesound.org/people/kyles/sounds/453383/ |
-| Sound Design Elements-Robot mechanism-021 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/813080/ |
 | MOTRSrvo_Robotic Servo Short Arm Movement | harrisonlace | CC0 | https://freesound.org/people/harrisonlace/sounds/875419/ |
 | Hydraulic press working and shut down | Andriejus | CC0 | https://freesound.org/people/Andriejus/sounds/866648/ |
 | Schnellläuferpresse 02 | mark646 | CC0 | https://freesound.org/people/mark646/sounds/209218/ |
@@ -387,7 +384,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 | METAL Screech | metrostock99 | CC0 | https://freesound.org/people/metrostock99/sounds/147069/ |
 | train screech | cognito perceptu | CC0 | https://freesound.org/people/cognito%20perceptu/sounds/181868/ |
 | Heavy Robot Footsteps | Artem_Zaitsev | CC0 | https://freesound.org/people/Artem_Zaitsev/sounds/837389/ |
-| Big robot footstep 004 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/813055/ |
+| forgotten-hatch_02.wav | ilmari_freesound | CC0 | https://freesound.org/people/ilmari_freesound/sounds/663499/ |
 | Metal Drag Short | belanhud | CC0 | https://freesound.org/people/belanhud/sounds/543625/ |
 | Metal Pipe Scraped on Concrete in Basement | RutgerMuller | CC0 | https://freesound.org/people/RutgerMuller/sounds/104361/ |
 | MechanicalBreathingSound | danbert75 | CC0 | https://freesound.org/people/danbert75/sounds/223249/ |
@@ -401,7 +398,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 | Bathtub Water Run and Fill Up.wav | bbrocer | CC0 | https://freesound.org/people/bbrocer/sounds/382639/ |
 | Emptying the Bath Gurgle | swiftoid | CC0 | https://freesound.org/people/swiftoid/sounds/184304/ |
 | Lock - strong door | Vrymaa | CC0 | https://freesound.org/people/Vrymaa/sounds/734641/ |
-| forgotten-hatch_02.wav | ilmari_freesound | CC0 | https://freesound.org/people/ilmari_freesound/sounds/663499/ |
 | Factory Warning Buzzer | qubodup | CC0 | https://freesound.org/people/qubodup/sounds/832414/ |
 | Air (or steam) pressure release | brunoboselli | CC0 | https://freesound.org/people/brunoboselli/sounds/457294/ |
 | High Quality Monster Screech | NaturesTemper | CC0 | https://freesound.org/people/NaturesTemper/sounds/518297/ |
@@ -458,7 +454,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 | Shed Door Close | LampEight | CC0 | https://freesound.org/people/LampEight/sounds/277165/ |
 | Door Close Heavy Metal Glass Medium Creak Seal Theatre | LampEight | CC0 | https://freesound.org/people/LampEight/sounds/402460/ |
 | Closing large metal door-003 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/814881/ |
-| Closing large metal door-001 | AudioPapkin | CC0 | https://freesound.org/people/AudioPapkin/sounds/814976/ |
 | Heavy Gate Metal 03 (underground bunker of civil defense, Vsetin City, Club Vesmir) | ALEFF-ATMOS | CC0 | https://freesound.org/people/ALEFF-ATMOS/sounds/452784/ |
 | Rattling Locked Door.wav | shelbyshark | CC0 | https://freesound.org/people/shelbyshark/sounds/513392/ |
 | Rattling at an iron gate | launemax | CC0 | https://freesound.org/people/launemax/sounds/274766/ |
