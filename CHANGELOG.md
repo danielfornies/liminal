@@ -20,6 +20,21 @@ This applies to dreams you start from now on. The one you are in was laid before
 - You get to it through a low passage. You leave it through another. Nobody has said whether it is the same one.
 - It has lamps. You may have seen them already, from somewhere else, a long way off, and wondered.
 
+## 2 January 2027, your own two eyes
+
+This applies to every dream.
+
+- What is in front of you is a little nearer than it was. What is beside you curves away. It has probably always done that.
+- It does it more in some places than in others. You will not catch it changing.
+- If it makes you queasy, *dream lens* in the graphics menu turns it off. The places stay as they are.
+- You can no longer look straight down at where your feet should be. There was nothing there, and it was upsetting people.
+- You can still look down from a railing, or from an edge without one, if you stand still. It is a long way.
+- Your head is heavier when you sit, and heavier again when you lie down. If somebody knocks, you may not be able to turn far enough to see.
+
+## 2 January 2027, 13:24
+
+- Say whose dream this is: copyright Daniel Fornies, all rights reserved
+
 ## 2 January 2027, all change
 
 This is for dreams begun from now on.

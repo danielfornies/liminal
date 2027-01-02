@@ -21,6 +21,12 @@ const settle = (repose: Repose) => {
     for (let step = 0; step < 600 && !repose.settled; step++) repose.advance(1 / 60);
 };
 
+/** Asks the head to turn, and gives it the time to come round. */
+const turnHead = (repose: Repose, yaw: number, pitch: number) => {
+    repose.look(yaw, pitch);
+    for (let step = 0; step < 300; step++) repose.advance(1 / 60);
+};
+
 describe('Repose', () => {
     test('settles into the rest from where the eye stood', () => {
         const repose = new Repose(standing, rest);
@@ -39,18 +45,34 @@ describe('Repose', () => {
     test('lets the head turn and tilt only as far as the body allows', () => {
         const repose = new Repose(standing, rest);
         settle(repose);
-        repose.look(10, 10);
+        turnHead(repose, 10, 10);
         expect(turnBetween(repose.pose.yaw, rest.yaw + rest.turn)).toBeCloseTo(0);
         expect(repose.pose.pitch).toBeCloseTo(rest.pitchRange[1]);
-        repose.look(-20, -20);
+        turnHead(repose, -20, -20);
         expect(turnBetween(repose.pose.yaw, rest.yaw - rest.turn)).toBeCloseTo(0);
         expect(repose.pose.pitch).toBeCloseTo(rest.pitchRange[0]);
+    });
+
+    test('turns a heavier head lying down than sitting, and a little late in either', () => {
+        const turnedAfter = (kind: Rest['kind'], seconds: number) => {
+            const repose = new Repose(standing, { ...rest, kind });
+            settle(repose);
+            const from = repose.pose.yaw;
+            repose.look(0.4, 0);
+            for (let elapsed = 0; elapsed < seconds; elapsed += 1 / 60) repose.advance(1 / 60);
+            return turnBetween(from, repose.pose.yaw);
+        };
+        expect(turnedAfter('sit', 0.1)).toBeLessThan(turnedAfter('sit', 2) * 0.8);
+        expect(turnedAfter('lie', 0.1)).toBeLessThan(turnedAfter('sit', 0.1));
+        expect(turnedAfter('lie', 2)).toBeLessThan(turnedAfter('sit', 2));
     });
 
     test('gets up onto the standing spot, keeping the way the head was turned, smoothly', () => {
         const repose = new Repose(standing, rest);
         settle(repose);
-        repose.look(0.5, 0);
+        turnHead(repose, 0.5, 0);
+        const turned = repose.pose.yaw;
+        expect(turnBetween(rest.yaw, turned)).toBeGreaterThan(0.2);
         repose.rise();
         expect(repose.rising).toBe(true);
         let last = repose.pose;
@@ -66,7 +88,7 @@ describe('Repose', () => {
             worldConfig.eyeHeight,
             rest.standing[2],
         ]);
-        expect(turnBetween(repose.standing.yaw, rest.yaw + 0.5)).toBeCloseTo(0);
+        expect(turnBetween(repose.standing.yaw, turned)).toBeCloseTo(0);
     });
 
     test('sinks a little past the seat as it takes the weight, then comes to rest on it', () => {

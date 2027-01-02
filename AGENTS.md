@@ -46,8 +46,9 @@ Several sessions change this repository at once, and `main` moves many times a d
   breaks that checkout's tools once the worktree is removed.
 - **Land small and often**, once the user has asked for it. Bring the newest `origin/main` into the branch
   before each landing, and land each finished piece rather than the whole session at once.
-- **Let GitHub test the branch before it reaches `main`**: push the branch first, then the same commit to
-  `main`. A change to the docs alone may go straight to `main`.
+- **Let GitHub test the branch before it reaches `main`**: push the branch first, and once it has passed, the
+  same commit to `main`, which then deploys without testing it again. A change to the docs alone may go
+  straight to `main`.
 - **Write the release notes last**, just before landing, since every session edits the top of `CHANGELOG.md`.
 - **Keep the local `main` level with `origin/main`.** After each landing, and before reading or running
   anything in the main checkout, run `git -C <main checkout> pull --ff-only origin main`. The main checkout is

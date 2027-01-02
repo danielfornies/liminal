@@ -21,6 +21,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `Arrivals.ts` | Rooms built or taken down coming and going slowly, in the lens's picture |
 | `Strokes.ts` | Counts what comes or goes in a single frame, and how near, for `Arrivals.ts` |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
+| `DreamLens.ts` | How far the dreamer's own eye bends the view, by the mood and the dread |
 | `CloudNoise.ts`, `skyNoise.ts` | The noise the sea of cloud and the storm clouds are made of, baked a little a frame, and the flat noise the sky's own clouds, aurora and moon read |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
 | `SunShafts.ts`, `halfView.ts` | Shafts of low sun hanging in the air, cut by what stands in its way, and how a veil drawn at half the view's size is laid back over it |
@@ -388,6 +389,15 @@ The blur is gathered at a third of the view's width and height, in four passes, 
 - the film grade shows the blurred picture alone where a thing is out of focus, never mixed with the sharp one,
   which would read as fog, and skips its own soft focus there;
 - every pixel of the view goes into the reduced one. Leave any out, and the smallest lamps flicker as you turn.
+
+**The view bends a little, as through the dreamer's own eye** (`DreamLens.ts`, `bentUv` in `filmGrade.ts`). The middle comes 14%
+nearer and the sides curve away, which takes back some of how a wide view stretches them. Where the place turns against them it deepens
+to 20%, too slowly to see:
+
+- the film grade reads the finished picture from the bent place, so it costs no pass and no reading of its own;
+- nothing past the edge of the drawn view is ever shown, so whatever asks what is in view may go on asking the camera;
+- what goes by the screen rather than the view stays straight: the dark round the edges, the fringes and the grain;
+- *dream lens* in the graphics menu turns it off (`PictureSettings.lens`).
 
 **The player can turn blur off** in the graphics menu (`ui/GraphicsMenu.ts`, `PictureSettings.blur`). Then neither what is
 out of focus nor the edges of the view go soft, and there are no colour fringes. `sharpLens` still makes the small copy of

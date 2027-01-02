@@ -12,6 +12,7 @@ The player as a body: how it moves, tires, gets wet, rests and falls asleep. Wha
 | `Repose.ts` | Sitting, lying, leaning or holding a hand, and getting up again |
 | `Drowsiness.ts`, `sleep.ts` | Growing sleepy, and the eye's way out of a bed and into it |
 | `tremor.ts` | The ground shaking underfoot |
+| `neck.ts` | How far down the head bends on foot, and how it grows heavy near the end of its reach |
 | `motion.ts` | A curve through poses that never swings past one |
 
 ## Rules
@@ -20,4 +21,9 @@ The player as a body: how it moves, tires, gets wet, rests and falls asleep. Wha
   so nothing they do leaves the body somewhere it does not fit.
 - **Move by seconds, never by frames.** Speed and height ease by `dampFactor` (`shared/math.ts`), so a slow machine walks as far as a fast
   one.
+- **Nobody sees where their feet should be.** On foot, upright or crouched, the head stops where the lower edge of the view would
+  come to them (`lowestOnFoot`): about 54° down on a wide screen, and 45° on a phone held upright. It bends on, as far as leaning on a
+  rail does, only for someone standing still over an open drop (`neckConfig.drop`) or falling.
+- **At rest the head is heavy** (`headed` in `Repose.ts`): it turns less than it is asked to and comes round a little late, lying down
+  most of all. How far it turns is each rest's own (`world/restingPlaces.ts`).
 - **The body never steps where it does not fit** ([`../world/AGENTS.md`](../world/AGENTS.md) § Nobody is held).
