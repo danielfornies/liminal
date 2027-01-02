@@ -21,6 +21,8 @@ const strikeConfig = {
     lands: [-14, 12],
     /** How far off a lamp of a long crossing must be to be struck before whoever is out on it. */
     lampsFrom: 30,
+    /** How many bays off a bank of lamps is still heard to be switched. */
+    heard: 3,
 } as const;
 
 const { span, storey, tower, mast, aerial, deck, district } = structureBeyondConfig;
@@ -45,6 +47,8 @@ const isCanyon = (row: number, start: number): boolean => fraction(row * 0.38196
 const inDistrict = (row: number, start: number): number =>
     (((row + start) % district.bays) + district.bays) % district.bays;
 
+const districtOf = ([x, z]: Vec2): Vec2 => [inDistrict(x, district.starts[0]), inDistrict(z, district.starts[1])];
+
 /** Whether a column of bays is left empty for a long crossing, as `isInLane` of `structureBeyond.ts` has it. */
 const isInLane = ([x, z]: Vec2, { axis, across, along }: CausewayLine): boolean => {
     const [on, off] = axis === 'x' ? [x, z] : [z, x];
@@ -56,11 +60,35 @@ const isInLane = ([x, z]: Vec2, { axis, across, along }: CausewayLine): boolean 
 const holdsTower = ([x, z]: Vec2, well: Vec2, lane?: CausewayLine): boolean => {
     if (lane && isInLane([x, z], lane)) return false;
 
-    const place = [inDistrict(x, district.starts[0]), inDistrict(z, district.starts[1])];
+    const place = districtOf([x, z]);
     if (x === well[0] || z === well[1] || Math.min(...place) < district.gulf) return false;
 
     const isMass = Math.max(...place) < district.gulf + district.mass;
     return isMass || (!isCanyon(x, 0.13) && !isCanyon(z, 0.57));
+};
+
+/** A bank of the great lamps in the lid: where it is, and how bright the hour is as it comes on or goes out. */
+export type LampBank = { at: Vec3; turnsAt: number };
+
+/** The banks over the canyons round `eye`, near enough to be heard as they are switched, but for those that burn all night or never again. */
+export const lampBanksRound = (eye: Vec3, lane?: CausewayLine): LampBank[] => {
+    const { lid } = structureBeyondConfig;
+    const well: Vec2 = [Math.floor(eye[0] / span), Math.floor(eye[2] / span)];
+    const banks: LampBank[] = [];
+    for (let offX = -strikeConfig.heard; offX <= strikeConfig.heard; offX++)
+        for (let offZ = -strikeConfig.heard; offZ <= strikeConfig.heard; offZ++) {
+            const bay: Vec2 = [well[0] + offX, well[1] + offZ];
+            if (holdsTower(bay, well, lane)) continue;
+
+            const isGulf = Math.min(...districtOf(bay)) < district.gulf;
+            const roll = rollAt([bay[0], 8.8, bay[1]]) / (isGulf ? lid.left : lid.kept);
+            if (roll < lid.watch || roll >= 1) continue;
+            banks.push({
+                at: [(bay[0] + 0.5) * span, lid.height, (bay[1] + 0.5) * span],
+                turnsAt: lerp(lid.turns[0], lid.turns[1], fraction(roll * 41.7)) + lid.over / 2,
+            });
+        }
+    return banks;
 };
 
 /** An aerial over the drop: its tip, and which way the canyon goes on past it to the towers on the far side. */

@@ -188,7 +188,9 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
   stand one behind another, each paler (`ranksBefore`);
 - **all of it is indoors.** A `lid` closes it over, so high that it has weather under it, and there is no sky. Banks of great lamps in the
   lid, over every canyon, are its daylight. They follow the hours (`u_hourSun`): white by day, amber as they cool, out at dusk and a dim
-  blue through the night. `SkyDome` works out no sky where the structure covers it;
+  blue through the night. Nobody switches them all at once: each bank has a light of its own it turns at, heard after the seconds its
+  sound takes to come down (`world/LampWatch.ts`). `SkyDome` works out no sky where the structure covers it;
+- **what moves there is small and slow**: the cars of a few lifts (`liftOn`), a lamp carried over a walkway, the rain. Nothing large ever should;
 - **every light on it comes from a lamp that is seen** (`lampsOn`): from the lid, only on what faces up and on walls that stand on a
   canyon, and from the troughs under some beams, a pool on the wall each runs into. The troughs and the windows burn all night;
 - **it is uncovered little by little** (`u_vastness`, `world/Uncovering.ts`): at the border of the place the haze lies several times as thick,

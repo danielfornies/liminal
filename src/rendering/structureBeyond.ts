@@ -128,8 +128,9 @@ export const structureBeyondConfig = {
     /** How far the light of a strike reaches along the faces round it, in metres, and how strong it is on them and in the haze. */
     struck: { reach: 46, faces: 3.2, haze: 0.07 },
     /**
-     * The lid, at world height `height`: its ribs and the lamps in it, in metres, the share of them `left` burning over
-     * a gulf, how bright they burn, and how much light they shed on
+     * The lid, at world height `height`: its ribs and the lamps in it, in metres, the share of them `left` working over
+     * a gulf and `kept` up over a canyon, how bright they burn (nobody turns them all on at once: each bank comes on, and goes out, at a light of the hour of its own between `turns`,
+     * within `over` of it, and a `watch` of them burns all night), and how much light they shed on
      * what faces up and on the walls of the canyons, down to `deepest` of it `reach` metres under them.
      */
     lid: {
@@ -138,6 +139,10 @@ export const structureBeyondConfig = {
         coffer: 12,
         bank: 15,
         left: 0.3,
+        kept: 0.85,
+        watch: 0.16,
+        turns: [0.14, 0.86],
+        over: 0.03,
         burns: 2.6,
         onTops: 0.42,
         onWalls: 0.13,
@@ -165,6 +170,13 @@ export const structureBeyondConfig = {
      * piers stand, and from how far off its lamps, which are real ones nearer by, show as no more than lights, and how brightly.
      */
     causeway: { half: 1.5, deep: 1.9, wall: 0.95, piers: 32, pierHalf: 1.2, lampsFrom: [26, 70], glow: 0.05 },
+    /**
+     * The lifts that still run in the walls: the share of towers with one, how many seconds a car takes over the metres it `rises` before
+     * the next has come as far, from where, and how bright its light is. It is all that moves there but the rain.
+     */
+    lift: { share: 0.34, seconds: 72, from: -70, rises: 250, aside: 5, glow: 1.5 },
+    /** Whoever still crosses a walkway with a lamp: the share of walkways, and how many seconds from one crossing to the next, half of them out on it. */
+    crosser: { share: 0.3, seconds: 96 },
     /** How far off anything of it is looked for, in metres: ahead, and so much further straight up. */
     shownTo: { ahead: 400, overhead: 80 },
     cells: 24,
@@ -172,6 +184,9 @@ export const structureBeyondConfig = {
 
 /** How far apart the lamps of a crossing hang, one to a room, in metres. */
 const causewayRoomSize = worldConfig.chunkSize;
+
+/** How much each colour of the hour's light counts for how bright it is. */
+export const hourWeights = [0.3, 0.55, 0.15] as const;
 
 /** The cold light of the structure's windows and seams, and the lamplight of the few who live in it. */
 const coldLight = vec3(0.78, 0.88, 1);
@@ -478,7 +493,7 @@ const wiresBefore = (
     until: Node<'float'>,
     seconds: Node<'float'>,
 ): Wires => {
-    const { span, storey, cable, mast, aerial, walkway } = structureBeyondConfig;
+    const { span, storey, cable, mast, aerial, walkway, crosser } = structureBeyondConfig;
     const { well } = ground;
     const found = {
         distance: float(1e9).toVar(),
@@ -529,6 +544,15 @@ const wiresBefore = (
                 cover.assign(max(cover, coverOf(abs(up), float(0.2))));
                 cover.assign(max(cover, coverOf(abs(up.sub(walkway.rail)), float(0.035))));
                 cover.assign(max(cover, select(isRailed, coverOf(post, float(0.03)), float(0))));
+                // Now and then somebody crosses, and their lamp goes with them.
+                const gone = fract(seconds.div(crosser.seconds).add(walked.mul(77.7)))
+                    .mul(2)
+                    .toVar();
+                const from = row.add(select(fract(walked.mul(29.3)).greaterThan(0.5), gone, gone.oneMinus())).mul(span);
+                const held = vec2(beside.sub(from), up.sub(1.2));
+                const isCrossed = gone.lessThan(1).and(fract(walked.mul(611)).lessThan(crosser.share));
+                const carried = float(0.022).div(dot(held, held).add(pixel.mul(pixel)).add(0.012));
+                found.lamps.addAssign(select(isCrossed, carried, float(0)));
                 const lamp = vec2(fract(beside.div(walkway.lamps)).sub(0.5).mul(walkway.lamps), up.sub(walkway.lampAt));
                 found.lamps.addAssign(float(0.03).div(dot(lamp, lamp).add(pixel.mul(pixel)).add(0.02)));
             });
@@ -611,8 +635,9 @@ const crossBays = (way: {
     return { hit, part, bay: hitBay };
 };
 
-/** How a face is seen: how wide a pixel is on it and its light by the time it is through the haze, in metres, and how far it is night. */
-type SeenFrom = { footprint: Node<'float'>; spread: Node<'float'>; night: Node<'float'> };
+/** How a face is seen: how wide a pixel is on it and its light by the time it is through the haze, in metres, how far it is night,
+ * and the seconds gone by. */
+type SeenFrom = Record<'footprint' | 'spread' | 'night' | 'seconds', Node<'float'>>;
 
 /**
  * An upright face at `point`, `across` it, laid in courses: plain cast between its joints, rounded ribs like a stack of slabs,
@@ -736,6 +761,42 @@ const castFace = (
     };
 };
 
+/** The lift in the wall of a tower at `point`, `across` its face: how dark its `shaft` is, 1 anywhere else, and the light of its `car`, on its way up or down. */
+const liftOn = (
+    point: Node<'vec3'>,
+    {
+        across,
+        kind,
+        normal,
+        isOnTower,
+    }: Record<'across' | 'kind', Node<'float'>> & { normal: Node<'vec3'>; isOnTower: Node<'bool'> },
+    { footprint, seconds }: SeenFrom,
+) => {
+    const { span, lift } = structureBeyondConfig;
+    const shaft = float(1).toVar();
+    const car = float(0).toVar();
+    const roll = fract(kind.mul(19.7)).toVar();
+    // It runs up two sides of the four.
+    const isItsSide = select(fract(kind.mul(9.1)).greaterThan(0.5), abs(normal.x), abs(normal.z)).greaterThan(0.5);
+    If(isOnTower.and(roll.lessThan(lift.share)).and(isItsSide), () => {
+        const aside = abs(
+            fract(across.div(span))
+                .mul(span)
+                .sub(span / 2 + lift.aside),
+        ).toVar();
+        shaft.assign(clamp(float(0.8).sub(aside).div(footprint).add(0.5), 0, 1).mul(-0.6).add(1));
+        const way = fract(seconds.div(lift.seconds).add(roll.mul(53.9))).toVar();
+        const height = select(fract(kind.mul(5.3)).greaterThan(0.4), way, way.oneMinus())
+            .mul(lift.rises)
+            .add(lift.from);
+        const off = fract(point.y.sub(height).div(lift.rises).add(0.5)).sub(0.5).mul(lift.rises).toVar();
+        car.assign(
+            float(lift.glow).div(aside.mul(aside).mul(0.6).add(off.mul(off)).add(footprint.mul(footprint)).add(0.3)),
+        );
+    });
+    return { shaft, car };
+};
+
 /**
  * The face of the structure at `point`: how much of the haze's light its concrete gives back (`shade`) and the light it
  * gives off (`glow`). The light comes from under it, and a little from one side, so its tops are the darkest of it.
@@ -775,14 +836,23 @@ const faceOf = (point: Node<'vec3'>, normal: Node<'vec3'>, at: StructureHit, see
     const levelShade = select(normal.y.lessThan(0), ribs.mul(0.5).add(0.6), float(1));
     // The storey over a face stands out over it as often as not.
     const shadowed = mix(overhang.dark, 1, smoothstep(storey, storey - overhang.reach, height));
-    const steps = tierOf(bay.y, columnAt(bay.xz).kind).isTop;
+    const { kind } = columnAt(bay.xz);
+    const steps = tierOf(bay.y, kind).isTop;
     const onTower = part.equal(parts.tower).and(steps).and(isWhole.not());
     const upRight = cast.shade.mul(select(onTower, shadowed, float(1)));
+    const lift = liftOn(point, { across, kind, normal, isOnTower: part.equal(parts.tower) }, seen);
     return {
         /** How much of a lamp's light it gives back, against plain concrete. */
         relief: select(level.or(onMast), float(0.8), cast.shade),
-        shade: light.mul(select(onMast, float(0.5), select(level, levelShade, upRight))),
-        glow: select(level.or(onMast), vec3(0), cast.glow.add(coldLight.mul(seam.mul(1.5)))),
+        shade: light.mul(select(onMast, float(0.5), select(level, levelShade, upRight.mul(lift.shaft)))),
+        glow: select(
+            level.or(onMast),
+            vec3(0),
+            cast.glow
+                .mul(lift.shaft)
+                .add(coldLight.mul(lift.car))
+                .add(coldLight.mul(seam.mul(1.5))),
+        ),
     };
 };
 
@@ -799,9 +869,11 @@ const burnsAt = (height: Node<'float'>, day: Node<'float'>) => {
     );
 };
 
+/** How bright the hour has the great lamps on the whole, from 0 to 1. */
+const hourLevel = ({ u_hourSun }: SharedUniforms) => dot(u_hourSun, vec3(...hourWeights));
+
 /** The light of the great lamps as the hour has it, and as much of it as the weather under them lets down. */
-const lampsOverhead = (shared: SharedUniforms) =>
-    coldLight.mul(mix(shared.u_hourSun, vec3(dot(shared.u_hourSun, vec3(0.3, 0.55, 0.15))), 0.3));
+const lampsOverhead = (shared: SharedUniforms) => coldLight.mul(mix(shared.u_hourSun, vec3(hourLevel(shared)), 0.3));
 const lampsLetDown = (shared: SharedUniforms) =>
     lampsOverhead(shared).mul(mix(1, clamp(shared.u_weatherAir.y, 0, 1), 0.75));
 
@@ -821,11 +893,24 @@ const lidOver = (shared: SharedUniforms, point: Node<'vec3'>, ground: Ground, fo
     // Over a gulf most banks have long been dark, and what is left of them lies in no order.
     const place = inDistrict(bay);
     const isGulf = min(place.x, place.y).lessThan(structureBeyondConfig.district.gulf);
-    const isBurning = hash13(vec3(bay.x, 8.8, bay.y)).lessThan(select(isGulf, lid.left, 0.85));
-    const isOpen = hasTower(bay, ground).not().and(isBurning);
+    const roll = hash13(vec3(bay.x, 8.8, bay.y))
+        .div(select(isGulf, lid.left, lid.kept))
+        .toVar();
+    const isOpen = hasTower(bay, ground).not().and(roll.lessThan(1));
+    const level = hourLevel(shared).toVar();
+    const turnsAt = select(
+        roll.lessThan(lid.watch),
+        float(0.01),
+        mix(lid.turns[0], lid.turns[1], fract(roll.mul(41.7))),
+    );
+    const isOn = smoothstep(0, lid.over, level.sub(turnsAt));
+    const burns = lampsOverhead(shared)
+        .div(level.max(0.01))
+        .mul(mix(level, 1, 0.55))
+        .mul(isOn);
     return {
         shade: max(great.mul(0.5), small.mul(0.2)).add(0.1),
-        glow: select(isOpen, lampsOverhead(shared).mul(bank.mul(tubes).mul(lid.burns)), vec3(0)),
+        glow: select(isOpen, burns.mul(bank.mul(tubes).mul(lid.burns)), vec3(0)),
     };
 };
 
@@ -1201,7 +1286,7 @@ export const structureBeyond = (
                     shade.assign(over.shade);
                     glow.assign(over.glow);
                 }).Else(() => {
-                    const face = faceOf(point, normal, at, { footprint, spread, night });
+                    const face = faceOf(point, normal, at, { footprint, spread, night, seconds: shared.u_time });
                     shade.assign(face.shade);
                     glow.assign(face.glow);
                     lamps.assign(lampsOn(shared, point, normal, { bay: at.bay, ground }).mul(face.relief));

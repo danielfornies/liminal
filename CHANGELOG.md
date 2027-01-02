@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the lifts are running
+
+This applies to every dream, including the one you are in.
+
+- In the megastructure the lamps in the ceiling no longer come on all together. They come on one bank at a time, and you hear each one a second or two after you see it. Somebody is going round.
+- Some of the lifts still run. There is a light in them. They do not stop at your floor, or at any.
+- If you drop something out there you will hear it twice. If you did not drop anything, you will hear it once.
+- People still use the footbridges. One at a time, with a lamp, and never the one you are looking for.
+
 ## 2 January 2027, the long way across
 
 This applies to dreams you start from now on. The one you are in was laid before anyone thought of it.
