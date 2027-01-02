@@ -15,6 +15,7 @@ import {
     shelterBunkSize,
     ticketGateSize,
 } from '../../construction/props/metroProps';
+import { addGlassGate, addLineLamp, addTouchMachine } from '../../construction/props/modernMetroProps';
 import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addTicketDesk } from '../../construction/props/spaProps';
 import { clamp, lerp, middleOfSpan } from '../../shared/math';
@@ -24,7 +25,7 @@ import type { StairLook } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { buildSpiralHall, raisedCeiling } from './levels';
-import { isGivenUp, isMosaic, metroIronOf, metroLamps } from './metro';
+import { isGivenUp, isModern, isMosaic, metroIronOf, metroLamps } from './metro';
 import {
     type AxisFrame,
     alongWall,
@@ -58,8 +59,28 @@ const standGates = (context: ChunkContext, frame: AxisFrame): void => {
         const post: PropPlacement = { position: frame.point(size / 2, across), turns: frame.facingAlong(1) };
         if (!placement.claim(footprintOf(post, ticketGateSize), { borderMargin: 0.1 })) continue;
 
-        addTicketGate(context, post, isDark ? 'dead' : gate === shut ? 'red' : 'green');
+        const addGate = isModern(context) ? addGlassGate : addTicketGate;
+        addGate(context, post, isDark ? 'dead' : gate === shut ? 'red' : 'green');
     }
+};
+
+/** Light in two long lines down a hall built lately. */
+const hangLines = (context: ChunkContext, frame: AxisFrame): void => {
+    const { random, size, ceilingHeight } = context;
+    for (const across of [5.2, size - 5.2])
+        for (const along of [2, 6, 10, 14]) {
+            const at = frame.point(along, across);
+            addLineLamp(
+                context,
+                { position: at, turns: frame.axis === 'x' ? 0 : 1 },
+                {
+                    long: 3.9,
+                    height: Math.min(3.5, ceilingHeight - 0.3),
+                    roof: ceilingHeight,
+                    state: fixtureState(random, metroLamps(context), context.blackoutAt(at)),
+                },
+            );
+        }
 };
 
 /**
@@ -82,7 +103,9 @@ const metroTicketHall: Archetype = {
                 addColumn(context, at, {
                     style: 'round',
                     radius: 0.34,
-                    material: context.info.zone.materials[isMosaic(context) ? 'wallLower' : 'wallUpper'],
+                    material: isModern(context)
+                        ? 'terminalSteel'
+                        : context.info.zone.materials[isMosaic(context) ? 'wallLower' : 'wallUpper'],
                 });
             }
         standGates(context, frame);
@@ -90,7 +113,11 @@ const metroTicketHall: Archetype = {
         const [machines, map] = walls;
         if (machines)
             alongWall(context, machines, 1.1, [0.9, 0.62], (position, turns) =>
-                addTicketMachine(context, { position, turns }, !isDark && random.chance(0.4)),
+                (isModern(context) ? addTouchMachine : addTicketMachine)(
+                    context,
+                    { position, turns },
+                    !isDark && random.chance(0.4),
+                ),
             );
         if (map) {
             let hung = false;
@@ -105,12 +132,14 @@ const metroTicketHall: Archetype = {
             position: frame.point(random.pick([4.6, size - 4.6]), size / 2),
             turns: frame.facingAlong(random.pick([1, -1])),
         };
-        if (placement.claim(footprintOf(desk, [2.5, 1.5]))) {
+        // Nobody has sold a ticket by hand in a station built lately.
+        if (!isModern(context) && placement.claim(footprintOf(desk, [2.5, 1.5]))) {
             addTicketDesk(context, desk);
             const [x, z] = desk.position;
             if (!isDark) addBulb(context, [x, 2.5, z], { cableTop: context.headroom, candela: 12 });
         }
-        ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: metroLamps(context) });
+        if (isModern(context)) hangLines(context, frame);
+        else ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: metroLamps(context) });
     },
 };
 
@@ -337,7 +366,7 @@ const metroEscapeShaft: Archetype = {
     weight: 0,
     connector: 2.4,
     build: (context) => {
-        const iron = isMosaic(context) ? 'panelConcrete' : metroIronOf(context);
+        const iron = isMosaic(context) || isModern(context) ? 'panelConcrete' : metroIronOf(context);
         context.finishIn({ wallLower: iron, wallUpper: iron, ceiling: 'grimeConcrete', floor: 'grimeConcrete' });
         buildSpiralHall(context);
     },
