@@ -317,6 +317,8 @@ still builds on a level floor at 0, and the slope is laid over the whole room at
   the street draws, and which is level whatever the street does (`onEdge` in `shell.ts`, which keeps it steady too).
 - A room in the open is seen from afar on its slope as well (`standInOf`).
 - An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
+- A way on over the ground, such as a tunnel in the air, is no opening of the plan. Both rooms it joins say where it is with
+  `addRaisedWay`, and the checks hold them to it as they do to a doorway.
 
 ## Only what the eye can see
 

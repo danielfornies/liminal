@@ -1,7 +1,8 @@
 # src/construction/props: furniture and objects
 
 One file for each kind of place, such as `officeProps.ts` or `farmProps.ts`, and one for a thing that is a subject of its own,
-such as `car.ts` or `airliner.ts`. The statue of the dreamer has a folder (`dreamer/`). The rules every prop keeps are in
+such as `car.ts` or `airliner.ts`. The statue of the dreamer has a folder (`dreamer/`), and so has the
+jet airliner (`jetliner/`). The rules every prop keeps are in
 [`../AGENTS.md`](../AGENTS.md) § Rules for building.
 
 - **Look for the thing before drawing it.** `git grep -n "export const add"` here lists every prop there is. One that several

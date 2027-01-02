@@ -164,6 +164,8 @@ type JourneyShape = {
     viaducts?: true;
     /** Whether an airport stands between the offices, the car parks and the shops (`airportHalls.ts`). */
     airport?: true;
+    /** Whether its field is as wide as a real one: three rooms of apron and two of runway, and one airliner (`airportHalls.ts`). */
+    wideField?: true;
     /** Whether a railway runs through the estate on the hill (`hillEstate.ts`), out of one tunnel and into another. */
     railways?: true;
     /** Whether a convent stands on the cliffs between the hotels, the baths and the church (`cliffs.ts`). */
@@ -2031,6 +2033,61 @@ export const journeyEditions = {
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
+    /** As the fifty-seventh, its airport as wide as a real one, with room on it for an airliner. */
+    58: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        longPassages: true,
+        viaducts: true,
+        airport: true,
+        wideField: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: 'passages',
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 10 },
+        homeHill: 'bothWays',
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -2236,6 +2293,12 @@ export const laysAirport = (edition: JourneyEdition): boolean => {
     return shape.airport === true;
 };
 
+/** Whether the field of the airport is as wide as a real one in worlds planned by `edition`. */
+export const laysWideField = (edition: JourneyEdition): boolean => {
+    const { wideField }: JourneyShape = journeyEditions[edition];
+    return wideField === true;
+};
+
 /** Whether a convent stands on the cliffs in worlds planned by `edition`. */
 export const laysCliffs = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -2300,7 +2363,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 57;
+export const latestJourney: JourneyEdition = 58;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -2983,6 +3046,18 @@ export const isDeadEndEntrance = (seed: number, key: string): boolean => journey
 /** How far along the band a point lies, in chunks from the bedroom, by the nearest point of its middle line. */
 export const alongAt = (seed: number, point: { x: number; z: number }): number =>
     nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
+
+/** The place on the middle line of the band nearest to a point, and which way the walk goes there. */
+export const walkNear = (
+    seed: number,
+    point: { x: number; z: number },
+): { at: { x: number; z: number }; towards: Vec2 } => {
+    const { spine } = journeyPlan(seed);
+    const at = nearestSample(spine, point.x, point.z);
+    const index = spine.indexOf(at);
+    const [before, after] = [spine[Math.max(0, index - 8)], spine[Math.min(spine.length - 1, index + 8)]];
+    return { at: { x: at.x, z: at.z }, towards: [after.x - before.x, after.z - before.z] };
+};
 
 /** Where along the band its stretches begin, past any streets of home, and how long each is, in chunks. */
 const segmentsOf = ({ length, stretches, homeStreets }: JourneyPlan): { from: number; segment: number } => {

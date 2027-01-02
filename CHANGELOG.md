@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, now boarding
+
+This is for dreams begun from now on.
+
+- The plane at the airport is now the size of a plane. It had been the size of a bus, and nobody had said anything.
+- There is a skybridge. One of the gates has a door in the glass, and behind it there are stairs, and then the long part that always feels slightly downhill.
+- You can board. Your seat is any of them. There is a curtain, and it is drawn.
+- The engines are off. You can look right into them. Please don't.
+- The apron is wide enough to turn a plane round on, and the runway is wide enough to land one. Neither has come up.
+- The tall lamps by the glass have been left on for whoever is flying it.
+
 ## 2 January 2027, going somewhere else
 
 This is for dreams begun from now on.

@@ -1,5 +1,6 @@
 import type { Vec2 } from '../types/geometry';
 import { agedMaterials } from './catalog/agedMaterials';
+import { airfieldMaterials } from './catalog/airfieldMaterials';
 import { amberMaterials } from './catalog/amberMaterials';
 import { artMaterials } from './catalog/artMaterials';
 import { backlitMaterials } from './catalog/backlitMaterials';
@@ -39,6 +40,7 @@ import type { MaterialSpec } from './materialSpec';
 
 /** Every surface in the world, by key. Builders and zones name materials only through these keys. */
 export const materialCatalog = {
+    ...airfieldMaterials,
     ...coreMaterials,
     ...bathMaterials,
     ...officeMaterials,

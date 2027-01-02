@@ -1,5 +1,5 @@
 import { edgeAxis } from '../construction/edgeFrame';
-import { airportConfig, airportWay, isOnField } from '../design/airportHalls';
+import { airportConfig, airportWay, bridgeDoorOf, isOnField, planeStandsAt } from '../design/airportHalls';
 import {
     type ArchetypeId,
     archetypes,
@@ -4480,7 +4480,7 @@ export class WorldLayout {
         const record: ChunkRecord = {
             zone,
             archetype,
-            variant: planned?.variant ?? 0,
+            variant: planned?.variant ?? (archetype === 'airportPlane' ? this.planeRoomAt(coordinates) : 0),
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(ownFinish ? { finish: ownFinish } : {}),
@@ -4488,7 +4488,8 @@ export class WorldLayout {
             ...(dreamt && !this.plan ? { mingles: true as const } : {}),
             ...this.dreamtTurns(coordinates, dreamt),
         };
-        if (front) return record;
+        // Nothing is made of one room of a plane that is not made of all of it.
+        if (front || record.variant) return record;
 
         const feared = arrival ? record : this.fearReturned(coordinates, dreamt, record, roomOdds);
         const room = this.turnedRoom(coordinates, dreamt, feared);
@@ -4843,6 +4844,8 @@ export class WorldLayout {
         const onRailway = railTunnelAt(this.seed, coordinates)?.isBehind === false;
         if (onRailway) return metroRoomOdds(this.seed, coordinates, odds) ?? odds;
 
+        if (zone === 'airport' && !deadEnd && this.planeRoomAt(coordinates)) return { airportPlane: 1 };
+
         const plausible = zone === 'cathedral' ? churchRooms(this.seed, coordinates, odds) : odds;
         // The last room of a dead end is the rarest of the whole zone, whatever its wing keeps to.
         const isOffStreet = deadEnd || (this.isInDeadEnd(coordinates) && keepsItsGround(this.seed, coordinates, zone));
@@ -4894,6 +4897,21 @@ export class WorldLayout {
         const inPlace = Object.fromEntries(climbing);
         // Where only one room has space for a stair, those built to climb join it, or it would be nearly every climb.
         return climbing.length < elevationConfig.fewClimbingRooms ? { ...connectorWeights(zone), ...inPlace } : inPlace;
+    }
+
+    /**
+     * Which of the nine rooms of an airliner a chunk is, counting from 1, or 0 where it is none of them. It stands in the first place on
+     * the apron where there is room for the whole of it, or not at all.
+     */
+    private planeRoomAt(coordinates: ChunkCoordinates): number {
+        const isFree = (room: ChunkCoordinates, index: number): boolean => {
+            const built = this.save.chunks[chunkKey(room)];
+            if (built) return built.archetype === 'airportPlane' && built.variant === index + 1;
+            const isInBand = !this.journey || placeOf(this.journey, room) !== undefined;
+            return isInBand && this.zoneOf(room) === 'airport' && !this.isExit(room) && !this.isInDeadEnd(room);
+        };
+        const stand = planeStandsAt(this.seed, coordinates).find((rooms) => rooms.every(isFree));
+        return (stand?.findIndex(({ x, z }) => x === coordinates.x && z === coordinates.z) ?? -1) + 1;
     }
 
     /**
@@ -6086,6 +6104,11 @@ export class WorldLayout {
         if (chunks.every((chunk) => this.chunk(chunk).zone === 'airport')) {
             const isLevel = this.elevation(chunks[0]) === this.elevation(chunks[1]);
             const way = isLevel ? airportWay(this.seed, chunks) : undefined;
+            const [door] = chunks.flatMap(
+                (coordinates) =>
+                    bridgeDoorOf({ worldSeed: this.seed, coordinates, record: this.chunk(coordinates) }) ?? [],
+            );
+            if (way === 'glass' && door !== undefined) return this.shapeEdge('door', random, 1.5, door);
             return way && this.shapeEdge(random.weighted(airportConfig.ways[way]), random);
         }
         if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel')) return undefined;
