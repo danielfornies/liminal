@@ -31,6 +31,12 @@ const aheadOfFront = ['wind', 'gustiness', 'dust'] as const satisfies readonly (
 /** A spell of weather: what it is, the turn of the wind's heading it brings, and how `thick` its haze lies, 1 as usual. */
 type Spell = { state: WeatherState; veer: number; thick: number };
 
+/** How much of the haze a weather brings lies over `zone`, all of it in most. */
+const hazeKeptIn = (zone: ZoneId): number => {
+    const keeps: Partial<Record<ZoneId, number>> = weatherConfig.ownHaze.keeps;
+    return keeps[zone] ?? 1;
+};
+
 /** What the weather of a spell does, its fog as thick as this one's. */
 const traitsOf = ({ state, thick }: Spell): WeatherTraits => {
     const traits = weatherConfig.states[state];
@@ -171,12 +177,15 @@ export class WeatherSpells {
         };
     }
 
-    /** Follows the player into the places with haze of their own and out again, for the weather's to thin and thicken as they go. */
-    private keepHaze(deltaSeconds: number, { zone }: WeatherPlace): number {
-        const { seconds } = weatherConfig.ownHaze;
-        const keeps: Partial<Record<ZoneId, number>> = weatherConfig.ownHaze.keeps;
-        const [target, step] = [keeps[zone] ?? 1, deltaSeconds / seconds];
-        this.hazeKept = clamp(target, this.hazeKept - step, this.hazeKept + step);
+    /**
+     * Follows the player into the places with haze of their own and out again, for the weather's to thin and thicken as they go. Under a
+     * roof it stays as it was outside.
+     */
+    private keepHaze(deltaSeconds: number, place: WeatherPlace): number {
+        if (!weatherOdds(place)) return this.hazeKept;
+
+        const step = deltaSeconds / weatherConfig.ownHaze.seconds;
+        this.hazeKept = clamp(hazeKeptIn(place.zone), this.hazeKept - step, this.hazeKept + step);
         return this.hazeKept;
     }
 
@@ -225,6 +234,7 @@ export class WeatherSpells {
         if (!this.odds) return;
 
         this.pace = weatherPace(place);
+        this.hazeKept = hazeKeptIn(place.zone);
         this.from = this.to = this.draw(this.odds);
         this.left = this.spellSeconds();
     }
