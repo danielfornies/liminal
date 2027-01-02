@@ -31,7 +31,14 @@ export const isEndlessRoom = (archetype: ArchetypeId): boolean => endlessRooms.i
  * turns, since no one stays by an edge for long.
  */
 export const endlessWeather = {
-    odds: { clear: 2, overcast: 2, fog: 1.6, drizzle: 1.4, rain: 2, storm: 1.8 } satisfies WeatherOdds as WeatherOdds,
+    odds: {
+        clear: 3.4,
+        overcast: 2.2,
+        fog: 1.6,
+        drizzle: 1.4,
+        rain: 1.4,
+        storm: 0.6,
+    } satisfies WeatherOdds as WeatherOdds,
     pace: 1.7,
 } as const;
 
