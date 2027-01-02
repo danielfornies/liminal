@@ -63,7 +63,6 @@ single latches, creaks, rolls and slams, levelled, made mono and encoded as AAC.
 | `shutPaling.m4a` | Shed Door Close | LampEight | https://freesound.org/people/LampEight/sounds/277165/ |
 | `shutGlass.m4a` | Door Close Heavy Metal Glass Medium Creak Seal Theatre | LampEight | https://freesound.org/people/LampEight/sounds/402460/ |
 | `shutBlast.m4a` | Closing large metal door-003 | AudioPapkin | https://freesound.org/people/AudioPapkin/sounds/814881/ |
-| `shutBlast.m4a` | Closing large metal door-001 | AudioPapkin | https://freesound.org/people/AudioPapkin/sounds/814976/ |
 | `shutBlast.m4a` | Heavy Gate Metal 03 (underground bunker of civil defense, Vsetin City, Club Vesmir) | ALEFF-ATMOS | https://freesound.org/people/ALEFF-ATMOS/sounds/452784/ |
 | `slideStop.m4a` | Door sliding along a metal track | wlabarron | https://freesound.org/people/wlabarron/sounds/509114/ |
 | `slideStop.m4a` | Sliding doors | Magnesus | https://freesound.org/people/Magnesus/sounds/368084/ |

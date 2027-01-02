@@ -18,11 +18,11 @@ const soundFolder = join(resolve(import.meta.dirname, '../..'), 'public/sounds')
 
 /**
  * How a sample is cut from its source: the author's own number on Freesound, which names the preview, the
- * stretch used in seconds, the `rate` it is kept at, and how far to lift or lower it in dB (`trim`) from the
- * level its shape is evened to. A `loop` comes round without a seam. A sound heard `once` fades in and out
+ * stretch used in seconds, the `rate` it is kept at, the `speed` it is played at, lower as it is slower, and how
+ * far to lift or lower it in dB (`trim`) from the level its shape is evened to. A `loop` comes round without a seam. A sound heard `once` fades in and out
  * over `fades` seconds, and one in `spells` does too, then runs on in silence for `rest` seconds.
  */
-type Cut = { uploader: string; from: number; to: number; rate: Rate; trim?: number } & (
+type Cut = { uploader: string; from: number; to: number; rate: Rate; speed?: number; trim?: number } & (
     | { shape: 'loop' }
     | { shape: 'once'; fades?: Fades }
     | { shape: 'spells'; rest: number; fades?: Fades }
@@ -161,7 +161,17 @@ const cuts = {
         rest: 12,
         fades: [0.3, 0.6],
     },
-    'robot-arm': { uploader: '8698658', rate: clear, from: 0, to: 5.4, shape: 'spells', rest: 2.5, fades: [0.02, 0.2] },
+    // The servo at half its speed, for a bigger arm.
+    'robot-arm': {
+        uploader: '9839964',
+        rate: clear,
+        from: 0,
+        to: 1.1,
+        speed: 0.5,
+        shape: 'spells',
+        rest: 2.5,
+        fades: [0.02, 0.2],
+    },
     'robot-servo': {
         uploader: '9839964',
         rate: bright,
@@ -181,7 +191,8 @@ const cuts = {
     'screech-metal': { uploader: '1256155', rate: bright, from: 0.1, to: 3, shape: 'once', fades: [0.02, 0.5] },
     'screech-train': { uploader: '57789', rate: bright, from: 0, to: 8.5, shape: 'once', fades: [0.4, 2.5] },
     'stomp-heavy': { uploader: '15618458', rate: dull, from: 4.36, to: 5.6, shape: 'once', fades: [0.004, 0.2] },
-    'stomp-plate': { uploader: '8698658', rate: bright, from: 0.86, to: 2.2, shape: 'once', fades: [0.004, 0.3] },
+    // The hatch again (`clang-hatch`), from the moment it strikes.
+    'stomp-plate': { uploader: '12458758', rate: clear, from: 1.17, to: 2.5, shape: 'once', fades: [0.004, 0.3] },
     'drag-iron': { uploader: '11979494', rate: bright, from: 1.68, to: 3.95, shape: 'once', fades: [0.05, 0.5] },
     'drag-pipe': { uploader: '179538', rate: bright, from: 6.6, to: 8.4, shape: 'once', fades: [0.05, 0.3] },
     'breath-machine': { uploader: '3461572', rate: clear, from: 0.6, to: 8.2, shape: 'loop' },
@@ -287,10 +298,12 @@ const cutSample = (id: SampleId, cut: Cut): Float32Array => {
     const number = Number(source?.match(/\/sounds\/(\d+)\//)?.[1]);
     if (!source || !number) throw new Error(`${id} has no Freesound page in the library`);
 
-    const { rate } = cut;
+    const { rate, speed = 1 } = cut;
+    /** Samples a second of the source, which are heard at `rate`. */
+    const read = rate / speed;
     const recording = { page: source, preview: previewOf(number, cut.uploader) };
-    const all = withoutRumble(samplesOf(recording, rate), rate);
-    const stretch = all.slice(Math.round(cut.from * rate), Math.round(cut.to * rate));
+    const all = withoutRumble(samplesOf(recording, read), rate);
+    const stretch = all.slice(Math.round(cut.from * read), Math.round(cut.to * read));
     const trim = cut.trim ?? 0;
     switch (cut.shape) {
         case 'loop': {
@@ -318,6 +331,6 @@ for (const [id, cut] of typedEntries<SampleId, Cut>(cuts)) {
     encodeVariable(cutSample(id, cut), { sampleRate: cut.rate }, join(soundFolder, `${id}.m4a`), {
         quality: encodeQuality,
         id,
-        seconds: cut.to - cut.from,
+        seconds: (cut.to - cut.from) / (cut.speed ?? 1),
     });
 }
