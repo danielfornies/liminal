@@ -54,6 +54,15 @@ const keeper = (context: ChunkContext, { face, along: [from, to], floor }: Bay):
         );
 };
 
+/** The tube along the ceiling of a shop lit in each colour. It burns in that colour: a white one glares over the whole street. */
+const tubeOf = {
+    shopAmber: 'neonAmber',
+    shopRose: 'neonPink',
+    shopTeal: 'neonCyan',
+    shopViolet: 'neonViolet',
+    shopIce: 'paleWindow',
+} as const satisfies Partial<Record<MaterialKey, MaterialKey>>;
+
 /** A lit window on a shop's stall riser, its goods and shelves dark against the light. */
 const litFront = (context: ChunkContext, { face, along: [from, to], floor }: Bay): void => {
     const { random } = context;
@@ -66,7 +75,7 @@ const litFront = (context: ChunkContext, { face, along: [from, to], floor }: Bay
         faceQuad(context, glow, face, [from, to], [low, high], 0.02),
     );
     // A tube along the shop's ceiling, and the wall under its counter in the dark.
-    const lamp = random.pick(['neonWhite', 'litWindow', 'paleWindow'] as const);
+    const lamp = random.pick([tubeOf[glow], tubeOf[glow], 'paleWindow'] as const);
     faceQuad(context, lamp, face, [from + 0.15, to - 0.15], [high - 0.16, high - 0.1], 0.03);
     faceQuad(context, 'darkPaint', face, [from, to], [low, low + 0.28], 0.025);
     if (random.chance(0.35)) keeper(context, { face, along: [from, to], floor: low + 0.28 });

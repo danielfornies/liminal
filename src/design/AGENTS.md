@@ -1768,6 +1768,8 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
     player. What stood in plain sight a minute ago is gone, and something else comes out where nothing was.
   - **No two spells are as thick** (`thickness`): one is a haze over the grass, the next hides the end of the path.
   - Between two walls a place keeps most of the haze it has of its own, so the swamps never clear.
+  - The ways over the clouds and the neon rain take only a share of what the weather adds (`ownHaze`): the first stand in haze already, and in the
+    second a downpour's haze would turn the light of every sign to milk.
 - **The megastructure has weather indoors** (`endlessWeather` in `endlessRooms.ts`): fog, rain and storms under its lid. It comes in only to the
   rooms that look out (`Atmosphere.openAir`, by `zoneUnderSky`), which keep the hours too, `overhead`, as the lamps in the lid do. It
   turns quickly there, and in the halls between goes on unseen, heard through the walls.

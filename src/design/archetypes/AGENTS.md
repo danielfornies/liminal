@@ -460,6 +460,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       lamps let into the ground between them, a number in no numerals painted as tall as a house, and the way on cut through the wall itself;
     - a lantern market (`lanternMarket`) under the structure's beams: shops down both sides, yellow paper lanterns under awnings on lattices of rod,
       crates and bicycles left before them. It is the one warm place there, so keep cold light out of it;
+    - **keep white tubes rare anywhere in the neon rain**. The eye's glare goes by brightness, and white glares several times harder than any colour, until
+      the street is milk. A shop's tube burns in the shop's own colour (`tubeOf` in `props/shopFronts.ts`);
     - the megastructure has the outfall basin (`outfallBasin`): a building on one stem in black water, widening as it climbs until it is the
       ceiling, with pipes that pour from every side of it.
   - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and

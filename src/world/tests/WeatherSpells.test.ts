@@ -99,12 +99,12 @@ describe('weather spells', () => {
     test('mist lies thin over the ways above the clouds, and thickens again on the way down', () => {
         const spells = new WeatherSpells(new SeededRandom(1), 'mist');
         const { hazeFloor } = weatherConfig.states.mist;
-        const { keeps, seconds } = weatherConfig.aloft;
+        const { keeps, seconds } = weatherConfig.ownHaze;
         const skyway: WeatherPlace = { zone: 'skyway', archetype: 'cloudWalk', mood: 'eerie' };
         const meadow: WeatherPlace = { zone: 'meadow', archetype: 'rollingDowns', mood: 'eerie' };
         expect(spells.update(1, meadow).traits.hazeFloor).toBeCloseTo(hazeFloor);
         expect(spells.update(1, skyway).traits.hazeFloor).toBeGreaterThan(hazeFloor * 0.8);
-        expect(walk(spells, skyway, seconds).at(-1)?.traits.hazeFloor).toBeCloseTo(hazeFloor * keeps);
+        expect(walk(spells, skyway, seconds).at(-1)?.traits.hazeFloor).toBeCloseTo(hazeFloor * keeps.skyway);
         expect(walk(spells, meadow, seconds + 1).at(-1)?.traits.hazeFloor).toBeCloseTo(hazeFloor);
     });
 

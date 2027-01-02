@@ -71,7 +71,7 @@ const cityBeyondConfig = {
      * **The air is lit from the streets**: it burns `low` times the haze's own light down among the towers and is gone `high` metres up, paler or dimmer
      * from quarter to quarter, `quarter` metres across, and the concrete has sunk into it `sinks` metres off, hardly at all near by.
      */
-    glow: { low: 2.1, high: 250, over: 0.2, quarter: 210, sinks: 330 },
+    glow: { low: 3.1, high: 250, over: 0.3, quarter: 210, sinks: 330 },
     /** Searchlights that sweep the haze: how far apart they stand, the share of places with one, how wide a beam is, and how bright. */
     beams: { apart: 190, chance: 0.6, half: 3.4, opens: 0.035, bright: 0.09, reach: 620 },
 } as const;

@@ -215,7 +215,7 @@ const signCandela = (context: ChunkContext, candela: number): number =>
 /** Two neon colours that differ. */
 const colorPair = (random: SeededRandom): [MaterialKey, MaterialKey] => {
     const [first, second] = random.shuffle([...neonColors]);
-    return [first, random.chance(0.25) ? 'neonWhite' : second];
+    return [first, random.chance(0.08) ? 'neonWhite' : second];
 };
 
 /** A motif in tubes, or two that swap, lighting what is before it. */
@@ -297,7 +297,7 @@ export const addShopBoard = (
     const light = facePoint(face, along, height - 0.3, off + 0.9);
     glowMotif(context, surface, colors, { center: [middle, height], size: motif, light, candela: 5.5 });
     if (middle)
-        glowScript(context, surface, random.pick([colors[1], 'neonWhite'] as const), {
+        glowScript(context, surface, random.pick([colors[1], colors[1], colors[1], 'neonWhite'] as const), {
             center: [middle - hand * (motif / 2 + 0.12 + scriptRoom / 2), height],
             size: [scriptRoom, Math.min(0.55, tall - 0.3)],
         });
@@ -428,7 +428,7 @@ export const addStreetBoard = (context: ChunkContext, face: Face, along: number,
 
     const middle: Vec2 = isTall ? [0, heights[0] + 0.2 + room / 2] : [-wide / 2 + 0.2 + room / 2, height];
     const script: Vec2 = isTall ? [size * 0.8, room] : [room, size * 0.8];
-    const color = random.pick([colors[1], 'neonWhite'] as const);
+    const color = random.pick([colors[1], colors[1], colors[1], 'neonWhite'] as const);
     for (const surface of faces) glowScript(context, surface, color, { center: middle, size: script });
 };
 

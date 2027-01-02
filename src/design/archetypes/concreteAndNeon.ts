@@ -386,7 +386,7 @@ const beamsOver = (context: ChunkContext, axis: 'x' | 'z'): void => {
             axis === 'x'
                 ? rectOf(0.4, at - 0.06, size - 0.4, at + 0.06)
                 : rectOf(at - 0.06, 0.4, at + 0.06, size - 0.4);
-        mesh.box('lightSeam', [slot.x0, foot - 0.03, slot.z0], [slot.x1, foot, slot.z1], ['top']);
+        mesh.box('veiledWarm', [slot.x0, foot - 0.03, slot.z0], [slot.x1, foot, slot.z1], ['top']);
     }
 };
 

@@ -1,8 +1,9 @@
 import { type WeatherOdds, type WeatherPlace, weatherConfig, weatherOdds, weatherPace } from '../design/weather';
-import { lerp, smoothFraction, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothFraction, smoothstep } from '../shared/math';
 import type { SeededRandom } from '../shared/random';
 import type { Vec3 } from '../types/geometry';
 import type { WeatherState, WeatherTraits } from '../types/weather';
+import type { ZoneId } from '../types/world';
 
 /**
  * The weather over the player now: the one most of the sky shows (`state`), what the sky does, blended
@@ -113,8 +114,8 @@ export class WeatherSpells {
     private outOfPlace = false;
     /** Whether the player stands where the weather follows them (`weatherConfig.follows`). */
     private isFollowed = false;
-    /** How far the player has come up over the clouds, where mist lies thinner, from 0 to 1. */
-    private aloft = 0;
+    /** How much of the haze the weather brings lies where the player is (`weatherConfig.ownHaze`). */
+    private hazeKept = 1;
 
     /** With `forced`, the weather is that one always, as `?weather=` asks. */
     constructor(
@@ -152,7 +153,7 @@ export class WeatherSpells {
         const isShelf = isFront && fronts.kinds[this.to.state] === 'shelf';
         const { wind, hush } = isShelf ? underShelf(from.wind, to.wind, this.turned) : { wind: traits.wind, hush: 0 };
         traits.wind = wind;
-        traits.hazeFloor *= lerp(1, weatherConfig.aloft.keeps, this.riseAloft(deltaSeconds, place));
+        traits.hazeFloor *= this.keepHaze(deltaSeconds, place);
         if (isShelf) Object.assign(traits, lightningAhead(to, this.turned));
         return {
             state: t < 0.5 ? this.from.state : this.to.state,
@@ -170,12 +171,13 @@ export class WeatherSpells {
         };
     }
 
-    /** Follows the player up over the clouds and down again, for the haze to thin and thicken as they go. */
-    private riseAloft(deltaSeconds: number, { zone }: WeatherPlace): number {
-        const { aloft } = weatherConfig;
-        const step = deltaSeconds / aloft.seconds;
-        this.aloft = zone === aloft.zone ? Math.min(1, this.aloft + step) : Math.max(0, this.aloft - step);
-        return this.aloft;
+    /** Follows the player into the places with haze of their own and out again, for the weather's to thin and thicken as they go. */
+    private keepHaze(deltaSeconds: number, { zone }: WeatherPlace): number {
+        const { seconds } = weatherConfig.ownHaze;
+        const keeps: Partial<Record<ZoneId, number>> = weatherConfig.ownHaze.keeps;
+        const [target, step] = [keeps[zone] ?? 1, deltaSeconds / seconds];
+        this.hazeKept = clamp(target, this.hazeKept - step, this.hazeKept + step);
+        return this.hazeKept;
     }
 
     /** Whether the weather now turning comes on behind a front. */

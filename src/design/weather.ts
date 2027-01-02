@@ -593,11 +593,14 @@ export const weatherConfig = {
      */
     thickness: [0.45, 1.5],
     /**
-     * The ways over the clouds stand in the haze of their own already, so a mist rolling through leaves them this much of
-     * itself: they pale, and their pillars and rails still show. It thins and thickens over so many `seconds` on the way
-     * in and out.
+     * Places that stand in haze of their own already, and how much of what the weather adds lies there. The ways over the clouds pale in a
+     * mist, and their pillars and rails still show. In the neon rain it is always raining, and haze thick enough for a field in the rain
+     * would turn every sign's light to milk. It thins and thickens over so many `seconds` on the way in and out.
      */
-    aloft: { zone: 'skyway', keeps: 0.4, seconds: 8 } satisfies { zone: ZoneId; keeps: number; seconds: number },
+    ownHaze: { keeps: { skyway: 0.4, megablock: 0.3 }, seconds: 8 } satisfies {
+        keeps: Partial<Record<ZoneId, number>>;
+        seconds: number;
+    },
     /** Seconds before a weather the place cannot have begins to give way, once the player walks into it. */
     outOfPlaceSeconds: 10,
     /** The most, in radians, a new spell turns the wind's heading either way. */

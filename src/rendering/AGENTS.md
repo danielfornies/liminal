@@ -203,6 +203,9 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
   where nothing would hold it up;
 - aerials and cables hang in one upright plane to a bay (`mastLine`), and only over the two canyons before the eye, so a ray tries a
   handful of planes (`wiresBefore`) rather than looking for a wire in every bay;
+- struts as thick as a house lean out of the gulfs against the mass, in pairs (`strut`, `strutsBefore`): round, so each is one test against a line
+  and no walk through the bays. A few buildings hang from the lid into the gulfs and end in the air (`hung`). Neither ever comes before a room that looks
+  out, or across a long crossing;
 - **the neon rain has got in**: here and there between the towers, a few hundred metres apart, lies a pool of its light with its windows and signs on
   whatever stands in it (`quarter`, `quartersBefore`; the walls are the city's own, `livedOn` in `cityBeyond.ts`). Each is a ball of light in the haze worked out at
   once along a ray, not marched. They are far apart on purpose, and fade as the eye

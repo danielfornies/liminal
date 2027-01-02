@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, mind your head
+
+This applies to every dream.
+
+- There are struts in the megastructure now, leaning on the largest part of it, each about as thick as a house. We had been wondering what was holding it up.
+- Some of the buildings there hang from the ceiling. They stop before they get to you.
+- It is still raining in the neon rain, but you can see through it. The shops have been asked to turn off the white lights. Most of them had nobody to ask.
+
 ## 2 January 2027, a place for everything
 
 This applies to every dream, including the one you are in.
