@@ -36,7 +36,7 @@ export const viaductZones = {
                 contrast: 1.08,
                 vignette: 0.55,
             },
-            particles: { dust: 0.08, veils: 0.25 },
+            particles: { dust: 0.1 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;
