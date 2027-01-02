@@ -1,0 +1,107 @@
+import { clamp, lerp } from '../shared/math';
+import { anyWithin } from '../shared/random';
+import type { Vec2, Vec3 } from '../types/geometry';
+import { structureBeyondConfig } from './structureBeyond';
+import type { BoltWay } from './weather/Lightning';
+
+/**
+ * Where lightning strikes among the endless structure (`structureBeyond.ts`). The structure is only ever worked out a ray at a time on
+ * the GPU, so this works out the same aerials again, by the same rolls, for a bolt to end on one that is really seen there.
+ */
+const strikeConfig = {
+    /** How many bays off along a canyon an aerial may be struck, and how many storeys under and over the eye's. */
+    bays: [1, 4],
+    storeys: [-1, 2],
+    /** How far over an aerial its bolt comes out of the murk, and how far to the side of it, in metres. */
+    falls: { from: [90, 170], aside: 26 },
+    /** The share of bolts that leap from an aerial to the towers across the canyon instead, and how far down or up they land. */
+    leaps: 0.38,
+    lands: [-14, 12],
+} as const;
+
+const { span, storey, tower, mast, aerial, deck } = structureBeyondConfig;
+const { fround } = Math;
+
+/** A share as `fract` has it on the GPU, in its own precision. */
+const fraction = (value: number): number => fround(fround(value) - Math.floor(fround(value)));
+
+/** `hash13` of `materials/volumeMaterial.ts`, as the GPU works it out. */
+const rollAt = (point: Vec3): number => {
+    const [x, y, z] = point.map((value) => fraction(fround(value) * fround(0.1031)));
+    const offset = 31.32;
+    const mixed = fround(x * fround(z + offset) + y * fround(y + offset) + z * fround(x + offset));
+    const [a, b, c] = [x, y, z].map((value) => fround(value + mixed));
+    return fraction(fround(a + b) * c);
+};
+
+/** Whether a row of bays stands empty from end to end, by its number along `x` or `z`. */
+const isCanyon = (row: number, start: number): boolean => fraction(row * 0.381966 + start) <= tower.canyons;
+
+/** Whether the column of bays at `[x, z]` holds a tower, for an eye that looks out from the column `well`. */
+const holdsTower = ([x, z]: Vec2, well: Vec2): boolean =>
+    x !== well[0] && z !== well[1] && !isCanyon(x, 0.13) && !isCanyon(z, 0.57);
+
+/** An aerial over the drop: its tip, and which way the canyon goes on past it to the towers on the far side. */
+export type Aerial = { tip: Vec3; across: Vec2 };
+
+/** The aerial in the empty bay `[x, y, z]` at the end of a mast that runs along `x` or along `z`, if there is one. */
+const aerialIn = ([x, y, z]: Vec3, well: Vec2, alongX: boolean): Aerial | undefined => {
+    const way = fraction((alongX ? z : x) * 0.5) > 0.25 ? 1 : -1;
+    const root: Vec2 = alongX ? [x - way, z] : [x, z - way];
+    if (holdsTower([x, z], well) || !holdsTower(root, well)) return undefined;
+
+    const roll = rollAt([root[0], y * 3.1 + (alongX ? 17.9 : 33.1), root[1]]);
+    if (roll >= mast.chance) return undefined;
+
+    const first = roll / mast.chance;
+    const [reached, height] = [
+        lerp(mast.reach[0], mast.reach[1], fraction(first * 57.31)),
+        lerp(mast.height[0], mast.height[1], fraction(first * 131.7)),
+    ];
+    const end = (way > 0 ? 0 : span) + way * reached;
+    const line = span / 2 + (fraction((alongX ? z : x) * 0.618034 + (alongX ? 0.31 : 0.74)) - 0.5) * mast.strays;
+    const top = Math.min(height + aerial.up, storey - 1) + y * storey - deck.thickness;
+    return {
+        tip: [x * span + (alongX ? end : line), top, z * span + (alongX ? line : end)],
+        across: alongX ? [way, 0] : [0, way],
+    };
+};
+
+/** The aerials that stand in the canyons before an eye at `eye`, in a room that looks out. */
+export const aerialsRound = (eye: Vec3): Aerial[] => {
+    const well: Vec2 = [Math.floor(eye[0] / span), Math.floor(eye[2] / span)];
+    const level = Math.floor((eye[1] + deck.thickness) / storey);
+    const [nearest, furthest] = strikeConfig.bays;
+    const [under, over] = strikeConfig.storeys;
+    const found: Aerial[] = [];
+    for (let off = nearest; off <= furthest; off++)
+        for (const way of [1, -1])
+            for (let y = level + under; y <= level + over; y++)
+                for (const alongX of [true, false]) {
+                    const bay: Vec3 = alongX ? [well[0], y, well[1] + off * way] : [well[0] + off * way, y, well[1]];
+                    const standing = aerialIn(bay, well, alongX);
+                    if (standing) found.push(standing);
+                }
+    return found;
+};
+
+/** A way for a bolt to go round `eye`: out of the murk overhead into an aerial, or from one to the towers across from it. */
+export const strikeAmongTowers = (eye: Vec3): BoltWay | undefined => {
+    const standing = aerialsRound(eye);
+    const struck = standing[Math.floor(Math.random() * standing.length)];
+    if (!struck) return undefined;
+
+    const { tip, across } = struck;
+    const { falls, leaps, lands } = strikeConfig;
+    const [x, y, z] = tip;
+    if (Math.random() < leaps) {
+        // Into the middle of the far tower: what of it lies behind its wall is never seen.
+        const far = (at: number, way: number) =>
+            way ? (Math.floor(at / span) + way + 0.5) * span : at + anyWithin([-9, 9]);
+        return { from: tip, to: [far(x, across[0]), y + anyWithin(lands), far(z, across[1])] };
+    }
+    const aside = () => anyWithin([-falls.aside, falls.aside]);
+    const [side, along] = [clamp(aside(), -12, 12), aside()];
+    const from: Vec3 = [x + (across[0] ? side : along), y + anyWithin(falls.from), z + (across[1] ? side : along)];
+    return { from, to: tip };
+};

@@ -406,7 +406,7 @@ export class ChunkContext {
     /** Where each stair cut into the walls to a raised opening, by the opening's side, is stepped onto. */
     readonly stairFeet: Partial<Record<Side, Vec2>> = {};
     readonly ceilingHoles: Rect[] = [];
-    /** Set where the ceiling's holes are roofed with glass, so the floor under them is as good as any. */
+    /** Set where the floor under the ceiling's holes is as good as any: roofed with glass, or out on a deck in the open air. */
     glazed = false;
     /** The crown of the tunnel bored through the chunk, under which whatever goes into the room later must fit. */
     liningCrown?: number;

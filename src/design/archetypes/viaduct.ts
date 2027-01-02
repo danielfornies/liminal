@@ -130,6 +130,12 @@ const leaveUnfinished = (context: ChunkContext, { frame, half, broken, place }: 
     }
 };
 
+/** The deck at the very end of a road that leads nowhere, broad enough for whatever is found there: along the road, and across from its middle. */
+const deadEndDeck: [Vec2, Vec2] = [
+    [2.5, 13.5],
+    [-6.5, 6.5],
+];
+
 /** Builds a room of the viaducts round its roads, and whatever it `holds` besides. */
 const buildViaduct = (
     context: ChunkContext,
@@ -139,10 +145,11 @@ const buildViaduct = (
     const { info, size, mesh } = context;
     context.standAlone();
     context.keepItsLight();
-    const roads = roadsOf(info, widened);
+    const roads = roadsOf(info, info.record.deadEnd ? deadEndDeck : widened);
     if (roads.isGangway) context.finishIn({ floor: 'grating' });
     layDecks(context, roads);
     context.ceilingHoles.push({ x0: 0, z0: 0, x1: size, z1: size });
+    context.glazed = true;
     standOnLegs(mesh, roads);
     paintRoad(context, roads);
     leaveUnfinished(context, roads);
@@ -156,17 +163,19 @@ const viaduct = (label: string, weight: number, build: Archetype['build']): Arch
     label,
     weight,
     takesStairs: false,
-    holdsOddities: false,
     keepsSquare: true,
     worksWalls: true,
     build,
 });
 
+/** A length of road with no floor to spare for anything strange. */
+const narrowly = (archetype: Archetype): Archetype => ({ ...archetype, holdsOddities: false });
+
 /**
  * A length of road in the air, with its lamp, and the others over and under it going somewhere else. Where it was never joined to
  * anything it stops, with its bars sticking out.
  */
-const viaductRoad = viaduct('Road in the air', 4, (context) => buildViaduct(context, undefined));
+const viaductRoad = narrowly(viaduct('Road in the air', 4, (context) => buildViaduct(context, undefined)));
 
 /** The signs over the road: a beam from side to side of it, and boards as big as a room, blue or green, with nothing on them. */
 const viaductGantry = viaduct('Signs over the road', 1.5, (context) =>
@@ -206,53 +215,55 @@ const viaductGantry = viaduct('Signs over the road', 1.5, (context) =>
 );
 
 /** Where the road was paid for: it broadens under a canopy to a row of booths, every arm of them up, and one with its light on. */
-const viaductToll = viaduct('Toll booths', 0.9, (context) =>
-    buildViaduct(
-        context,
-        [
-            [3.2, 12.8],
-            [-7.2, 7.2],
-        ],
-        ({ frame }) => {
-            const { random, mesh, size } = context;
-            const middle = size / 2;
-            const islands = [-5, -1.7, 1.7, 5];
-            const lit = random.integer(0, islands.length - 1);
-            const canopy = frame.rect([middle - 2.6, middle + 2.6], [middle - 7, middle + 7]);
-            mesh.box('metalPaint', [canopy.x0, 4.7, canopy.z0], [canopy.x1, 5.25, canopy.z1]);
-            for (const [index, aside] of islands.entries()) {
-                const booth: PropPlacement = {
-                    position: frame.point(middle, middle + aside),
-                    turns: frame.facingAlong(1),
-                };
-                if (!context.placement.claim(footprintOf(booth, [1, 3.4]), { borderMargin: -1 })) continue;
+const viaductToll = narrowly(
+    viaduct('Toll booths', 0.9, (context) =>
+        buildViaduct(
+            context,
+            [
+                [3.2, 12.8],
+                [-7.2, 7.2],
+            ],
+            ({ frame }) => {
+                const { random, mesh, size } = context;
+                const middle = size / 2;
+                const islands = [-5, -1.7, 1.7, 5];
+                const lit = random.integer(0, islands.length - 1);
+                const canopy = frame.rect([middle - 2.6, middle + 2.6], [middle - 7, middle + 7]);
+                mesh.box('metalPaint', [canopy.x0, 4.7, canopy.z0], [canopy.x1, 5.25, canopy.z1]);
+                for (const [index, aside] of islands.entries()) {
+                    const booth: PropPlacement = {
+                        position: frame.point(middle, middle + aside),
+                        turns: frame.facingAlong(1),
+                    };
+                    if (!context.placement.claim(footprintOf(booth, [1, 3.4]), { borderMargin: -1 })) continue;
 
-                context.withFrame({ ...booth, decay: 'whole' }, () => {
-                    mesh.box('concrete', [-0.5, 0, -1.7], [0.5, 0.16, 1.7], ['bottom']);
-                    mesh.box('metalPaint', [-0.42, 0.16, -0.9], [0.42, 1.05, 0.9], ['bottom']);
-                    mesh.box('metalPaint', [-0.46, 2.3, -0.95], [0.46, 2.45, 0.95]);
-                    for (const x of [-0.4, 0.4])
-                        for (const z of [-0.87, 0.87])
-                            mesh.box('metalDark', [x - 0.03, 1.05, z - 0.03], [x + 0.03, 2.3, z + 0.03]);
-                    for (const x of [-0.41, 0.41])
-                        mesh.box('glass', [x - 0.006, 1.05, -0.85], [x + 0.006, 2.3, 0.85], ['top', 'bottom']);
-                    mesh.box('metalDark', [-0.08, 2.45, -1.55], [0.08, 4.7, -1.4]);
-                    if (index === lit)
-                        addGlow(context, 'bulbWarm', { lightPosition: [0, 2.05, 0], candela: 12 }, (slot) =>
-                            mesh.box(slot, [-0.25, 2.26, -0.5], [0.25, 2.3, 0.5]),
+                    context.withFrame({ ...booth, decay: 'whole' }, () => {
+                        mesh.box('concrete', [-0.5, 0, -1.7], [0.5, 0.16, 1.7], ['bottom']);
+                        mesh.box('metalPaint', [-0.42, 0.16, -0.9], [0.42, 1.05, 0.9], ['bottom']);
+                        mesh.box('metalPaint', [-0.46, 2.3, -0.95], [0.46, 2.45, 0.95]);
+                        for (const x of [-0.4, 0.4])
+                            for (const z of [-0.87, 0.87])
+                                mesh.box('metalDark', [x - 0.03, 1.05, z - 0.03], [x + 0.03, 2.3, z + 0.03]);
+                        for (const x of [-0.41, 0.41])
+                            mesh.box('glass', [x - 0.006, 1.05, -0.85], [x + 0.006, 2.3, 0.85], ['top', 'bottom']);
+                        mesh.box('metalDark', [-0.08, 2.45, -1.55], [0.08, 4.7, -1.4]);
+                        if (index === lit)
+                            addGlow(context, 'bulbWarm', { lightPosition: [0, 2.05, 0], candela: 12 }, (slot) =>
+                                mesh.box(slot, [-0.25, 2.26, -0.5], [0.25, 2.3, 0.5]),
+                            );
+                        mesh.box('paintYellow', [0.28, 0.16, 1.2], [0.48, 1.1, 1.45]);
+                        mesh.orientedBox(
+                            'plasticWhite',
+                            [0.42, 2.45, 1.32],
+                            [0.04, 1.5, 0.03],
+                            [0, 0, random.range(-0.1, 0.06)],
                         );
-                    mesh.box('paintYellow', [0.28, 0.16, 1.2], [0.48, 1.1, 1.45]);
-                    mesh.orientedBox(
-                        'plasticWhite',
-                        [0.42, 2.45, 1.32],
-                        [0.04, 1.5, 0.03],
-                        [0, 0, random.range(-0.1, 0.06)],
-                    );
-                    context.addBoxCollider({ x0: -0.5, x1: 0.5, z0: -1.7, z1: 1.7 });
-                });
-            }
-            context.addSight(frame.point(middle, middle + islands[lit]), 1.5, 'sombre');
-        },
+                        context.addBoxCollider({ x0: -0.5, x1: 0.5, z0: -1.7, z1: 1.7 });
+                    });
+                }
+                context.addSight(frame.point(middle, middle + islands[lit]), 1.5, 'sombre');
+            },
+        ),
     ),
 );
 

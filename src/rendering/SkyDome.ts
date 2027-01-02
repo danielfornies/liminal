@@ -503,43 +503,51 @@ const horizonMist = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): 
  */
 const skyColour = (shared: SharedUniforms, look: Node<'vec3'>, from: LookingOut): Node<'vec3'> =>
     Fn(() => {
-        const view = skyViewOf(shared, look);
-        const clear = wispsOver(shared, view.direction, shared.u_cloudDrift.xy, clearSky(shared, view));
-        const stormy = thunderheadsOver(shared, view, clear).toVar();
-        const clouded = cloudsOver(shared, view, stormy.rgb).toVar();
-        // Within a storm cloud a bolt shows only where the cloud is thin before it.
-        const through = smoothstep(0.3, 0.6, skyNoise(view.direction.xz.mul(19).add(view.up.mul(23))));
-        const bolt = boltIn(shared, view.direction)
-            .mul(mix(1, through.mul(0.8).add(0.08), stormy.a))
-            .toVar();
-        clouded.addAssign(lightningColor.mul(bolt));
-        const smoggy = throughSmog(shared, clouded, cameraPosition.add(view.direction.mul(skyDistance)), () =>
-            float(1),
-        );
-        const hazed = hazeBefore(shared, view, smoggy).toVar();
-        hazed.assign(raysOver(shared, view.direction, view.cover, hazed));
-        const sun = view.sunStrength.mul(view.moon.oneMinus());
-        hazed.assign(partedLight(shared, { direction: view.direction, sun, cover: view.cover }, hazed));
-        // Low down it burns through haze that would hide it at noon.
-        const low = lowSun(shared).toVar();
-        If(low.greaterThan(0), () => {
-            hazed.addAssign(sunOver(shared, view).mul(low).mul(burnsThrough).mul(view.cover.oneMinus()));
-        });
-        // A bolt close by burns through any haze.
-        hazed.addAssign(lightningColor.mul(bolt).mul(shared.u_weatherFlash.z).mul(0.3));
-        hazed.assign(frontOver(shared, view.direction, { haze: view.haze.rgb, zenith: view.zenith.rgb, bolt }, hazed));
-        const city = cityBeyond(shared, view.direction).toVar();
-        hazed.assign(hazed.mul(city.a.oneMinus()).add(city.rgb));
+        const direction = look.toVar();
         const structure = structureBeyond(
             shared,
-            view.direction,
+            direction,
             (position, layer) => skyAir(shared, position, layer),
             from,
         ).toVar();
-        const beyondRoom = cameraPosition.xz.add(view.direction.xz.mul(darkenedFrom));
-        const misty = horizonMist(shared, view, mix(hazed, structure.rgb, structure.a)).toVar();
-        const far = { direction: view.direction, haze: view.haze.rgb, clearness: clearnessOf(view.haze) };
-        return farHillsOver(shared, far, misty).mul(leftByDark(shared, beyondRoom));
+        const seen = structure.rgb.toVar();
+        // Under the lid of the structure there is no sky, so none is worked out.
+        If(structure.a.lessThan(0.999), () => {
+            const view = skyViewOf(shared, direction);
+            const clear = wispsOver(shared, view.direction, shared.u_cloudDrift.xy, clearSky(shared, view));
+            const stormy = thunderheadsOver(shared, view, clear).toVar();
+            const clouded = cloudsOver(shared, view, stormy.rgb).toVar();
+            // Within a storm cloud a bolt shows only where the cloud is thin before it.
+            const through = smoothstep(0.3, 0.6, skyNoise(view.direction.xz.mul(19).add(view.up.mul(23))));
+            const bolt = boltIn(shared, view.direction)
+                .mul(mix(1, through.mul(0.8).add(0.08), stormy.a))
+                .toVar();
+            clouded.addAssign(lightningColor.mul(bolt));
+            const smoggy = throughSmog(shared, clouded, cameraPosition.add(view.direction.mul(skyDistance)), () =>
+                float(1),
+            );
+            const hazed = hazeBefore(shared, view, smoggy).toVar();
+            hazed.assign(raysOver(shared, view.direction, view.cover, hazed));
+            const sun = view.sunStrength.mul(view.moon.oneMinus());
+            hazed.assign(partedLight(shared, { direction: view.direction, sun, cover: view.cover }, hazed));
+            // Low down it burns through haze that would hide it at noon.
+            const low = lowSun(shared).toVar();
+            If(low.greaterThan(0), () => {
+                hazed.addAssign(sunOver(shared, view).mul(low).mul(burnsThrough).mul(view.cover.oneMinus()));
+            });
+            // A bolt close by burns through any haze.
+            hazed.addAssign(lightningColor.mul(bolt).mul(shared.u_weatherFlash.z).mul(0.3));
+            hazed.assign(
+                frontOver(shared, view.direction, { haze: view.haze.rgb, zenith: view.zenith.rgb, bolt }, hazed),
+            );
+            const city = cityBeyond(shared, view.direction).toVar();
+            hazed.assign(hazed.mul(city.a.oneMinus()).add(city.rgb));
+            const misty = horizonMist(shared, view, hazed).toVar();
+            const far = { direction: view.direction, haze: view.haze.rgb, clearness: clearnessOf(view.haze) };
+            seen.assign(mix(farHillsOver(shared, far, misty), structure.rgb, structure.a));
+        });
+        const beyondRoom = cameraPosition.xz.add(direction.xz.mul(darkenedFrom));
+        return seen.mul(leftByDark(shared, beyondRoom));
     })();
 
 /**

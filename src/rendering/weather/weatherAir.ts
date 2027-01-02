@@ -25,7 +25,7 @@ import type { Vec2 } from '../../types/geometry';
 import type { WeatherTraits } from '../../types/weather';
 import { atmosphereTexels } from '../atmosphere/atmosphereMapConfig';
 import { fogNoiseConfig, fogNoiseLayer } from '../atmosphere/fogNoise';
-import type { Bolt } from './Lightning';
+import type { Bolt, Struck } from './Lightning';
 import { raisedByBreak, sunBreakConfig } from './sunBreaks';
 
 /**
@@ -289,9 +289,10 @@ export type WeatherAirState = {
     wallDrift: Vec2;
     /**
      * The unit vector `[x, z]` towards the last strike, how near it is from 0 to 1, how high over the horizon it lit the
-     * sky, in radians, how bright it flashes now, and its bolt.
+     * sky, in radians, how bright it flashes now, its bolt, and where
+     * it fell if that was among the endless structure.
      */
-    flash: { toward: Vec2; near: number; height: number; brightness: number; bolt?: Bolt };
+    flash: { toward: Vec2; near: number; height: number; brightness: number; bolt?: Bolt; struck?: Struck };
 };
 
 /** Puts the hour and the weather together for the surfaces: see `u_openFill`. */
@@ -319,6 +320,8 @@ export const showWeatherAir = (shared: SharedUniforms, { traits, drift, wallDrif
     shared.u_weatherWind.value.set(traits.gustiness, traits.banks * 0.85, drift[0], drift[1]);
     shared.u_fogWalls.value.set(wallDrift[0], wallDrift[1], traits.walls);
     shared.u_weatherFlash.value.set(flash.toward[0], flash.toward[1], flash.near, flash.brightness);
+    const { struck } = flash;
+    shared.u_struck.value.set(...(struck?.middle ?? [0, 0, 0]), struck?.meters ?? 0);
     if (flash.bolt) {
         const { from, to, seed, level, width } = flash.bolt;
         shared.u_bolt.value.set(...from, ...to);

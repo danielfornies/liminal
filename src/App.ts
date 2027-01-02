@@ -164,6 +164,7 @@ import { Ocean } from './rendering/sea/Ocean';
 import { SeaRooms } from './rendering/sea/SeaRooms';
 import { SeaSpills } from './rendering/sea/SeaSpills';
 import { Unveiler } from './rendering/skylinePlant';
+import { strikeAmongTowers } from './rendering/structureStrikes';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { VigilChairs } from './rendering/VigilChairs';
 import { WaterRipples } from './rendering/WaterRipples';
@@ -298,6 +299,7 @@ import {
     type WayOn,
 } from './world/statuePlaces';
 import { TakenByDark } from './world/TakenByDark';
+import { Uncovering, wholeFrom } from './world/Uncovering';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WaveFalling } from './world/WaveFalling';
 import { WayAhead } from './world/WayAhead';
@@ -692,6 +694,9 @@ export class App {
     private lastChunk?: ChunkCoordinates;
     /** The chunk whose echo is heard, by its key. */
     private heardRoom?: string;
+    /** The haze that draws back from the megastructure, and how deep in it the room last asked about lies (`depthHere`). */
+    private readonly uncovering = new Uncovering();
+    private plumbed?: { key: string; depth: number };
     /** Whether the exit is a few rooms off on foot, worked out only for someone due a last meeting with the statue. */
     private nearExit = false;
     /** Whether the walk is still on the streets of home, on the way out, where nobody and nothing is met. */
@@ -2708,6 +2713,13 @@ export class App {
         return recordOf(typedKeys(waitingWork), (kind) => waitingWork[kind] * share);
     }
 
+    /** How many rooms from the border of its zone the player's room lies, up to where nothing more of the megastructure is uncovered. */
+    private depthHere(here: ChunkCoordinates): number {
+        const key = chunkKey(here);
+        if (this.plumbed?.key !== key) this.plumbed = { key, depth: this.layout.depthInZone(here, wholeFrom) };
+        return this.plumbed.depth;
+    }
+
     /** Has the room the player steps into answer what is heard there from now on. */
     private hearRoom(here: ChunkCoordinates): void {
         const key = chunkKey(here);
@@ -2800,8 +2812,10 @@ export class App {
         const airs = performance.now();
         this.atmosphere.update(deltaSeconds, this.camera, air, castersMoved, sky.traits);
         this.waitingWork += performance.now() - airs;
-        const { u_summer, u_looksOut } = this.shared;
+        const { u_summer, u_looksOut, u_vastness } = this.shared;
         u_looksOut.value = Number(isEndlessRoom(record.archetype));
+        const depth = this.zone === 'megastructure' ? this.depthHere(here) : undefined;
+        u_vastness.value = this.uncovering.update(deltaSeconds, focus, depth);
         const inSummer = Number(this.isSettingOff || isEstateRoom(record.archetype));
         u_summer.value += (inSummer - u_summer.value) * (this.hazeSettled ? dampFactor(summerRate, deltaSeconds) : 1);
         this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);
@@ -2903,6 +2917,9 @@ export class App {
             sky,
             wind: this.wind,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
+            ...(this.shared.u_looksOut.value && {
+                struckTowers: () => strikeAmongTowers(this.camera.position.toArray()),
+            }),
             steaming: () => this.steamSources(focus),
             renderer: this.renderer,
             covers: () => Array.from(this.streamer.chunks, (chunk) => chunk.group),

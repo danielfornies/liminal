@@ -13,6 +13,17 @@ This is for dreams begun from now on.
 - Where a road stops, it stops. Somebody has put a board across.
 - There is a telephone in the lay-by.
 
+## 2 January 2027, the weather indoors
+
+This applies to every dream. In the one you are in, the rooms you have already seen stay where they are.
+
+- The megastructure has a ceiling. It took a while to find. It is very high, and there are lamps in it, and those are what you had been calling daylight.
+- The lamps are turned down in the evening. They go amber first. Nobody has met whoever does it.
+- It rains in there now. There is fog, and there are storms. All of it is indoors.
+- The lightning goes for the aerials. When there is no aerial it goes from one building to another, as if it had been asked to carry something across.
+- Cables have been hung over the canyons. They are made fast at both ends.
+- You will not see how big it is from the door. Keep walking. It waits until you are too far in to mind.
+
 ## 2 January 2027, changing trains
 
 This is for dreams begun from now on.

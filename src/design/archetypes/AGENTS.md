@@ -611,6 +611,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     such room to every few. The **crossing without end** has no floor, roof or walls: bridges meet on the head of a pier as
     broad as a house, with a bench and a lamp. The **brink** is a hall whose far half has gone, with a walk cast out over the drop
     to a bench facing nothing. With a way in on every side it is a crossing.
+    - **They lie deep in the place** (`endlessDepth`): none along its border, brinks from the second room in, and crossings from the third,
+      so the vastness is come upon by degrees. The haze over the structure draws back in step (`world/Uncovering.ts`).
+    - They are open to the weather and the hours under the lid (`design/AGENTS.md` § Weather).
     - **Nothing in them may seem to float.** A deck is as deep as a girder, and rests on a pier, a corbel (`corbelUnder`) or fins
       that step back to the face it is cast from. Its edges are low concrete walls, never a line of light, and a lamp is a
       plain block of white light.

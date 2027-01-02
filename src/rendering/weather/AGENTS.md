@@ -52,6 +52,8 @@ place's own (`weatherAir.ts`), and the sky dome reads it too:
   storm is a shelf of cloud instead (`shelfOf`), a lid whose torn edge slides from the horizon to overhead, paler and
   greener the deeper one looks in under it. The storm's lightning falls only on that side while it comes (`aside` in
   `Lightning.ts`), and lights the shelf from within;
+- in a room of the megastructure that looks out, most strikes fall among its towers, a few bays off (`strikeAmong`,
+  `rendering/structureStrikes.ts`): down into an aerial or from one building to another, the thunder on top of the flash;
 - the rain, snow and sand fall by the wall of haze the eye is in (`squallAt`), in what is seen and in what is heard. Heavy
   haze takes the sky's colour in front of what is far (`meltsFrom`), or things stand blue against a sky of sand;
 - **storm clouds** tower over the horizon where the weather has `thunderheads` (`Thunderheads.ts`):
