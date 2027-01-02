@@ -14,6 +14,7 @@ import {
     max,
     min,
     mix,
+    normalize,
     screenSize,
     select,
     sin,
@@ -44,7 +45,7 @@ const cityBeyondConfig = {
      * The share of lots with a tower, how wide a tier of one is, the share that never end, and how many tiers the rest
      * have. Every tier is a width of its own a little off the last one's axis, so a tower looks stacked, not drawn up.
      */
-    tower: { chance: 0.74, width: [18, 42], sway: 0.4, endless: 0.5, tiers: [1, 6] },
+    tower: { chance: 0.74, width: [26, 51], sway: 0.4, endless: 0.5, tiers: [1, 6], canyons: 0.22 },
     /**
      * Megablocks: the share of districts of `lots` by `lots` with one over them, how many tiers up it may lie, and the
      * share of its lots left open as wells. Under one, fewer lots have a tower, and those are its legs.
@@ -53,17 +54,30 @@ const cityBeyondConfig = {
     /** Skyways, boxes slung through a run of `run` lots at one height, tower to tower. */
     skyway: { chance: 0.3, run: 3, high: 5, wide: 7 },
     storey: 2.9,
-    window: { pitch: 1.7, lit: 0.1, busy: 0.4, busyChance: 0.13 },
+    /** How far apart windows are, the share lit on most floors, the share on a floor still at work and how many of those there are, and the share of towers whose windows are cold. */
+    window: { pitch: 1.7, lit: 0.055, busy: 0.82, busyChance: 0.1, cold: 0.68 },
     /** Signs of characters in no alphabet up a tower's face, and pictures as big as houses, and the share of faces with each. */
-    script: { chance: 0.55, wide: 4.6, pitch: 5.4 },
-    picture: { chance: 0.24, wide: [11, 22], tall: [14, 34], shines: 1.7 },
+    script: { chance: 0.27, wide: 6.2, pitch: 7.2 },
+    picture: { chance: 0.2, wide: [18, 40], tall: [22, 50], shines: 1.25 },
+    /** What those pictures are made of: lamps `dot` apart, in panels `panel` across with a dark joint between. */
+    screen: { dot: 0.62, panel: 5, joint: 0.22 },
     /** The share of tiers edged with a line of neon at their corners, and under their foot. */
-    edges: { corner: 0.26, rim: 0.42 },
+    edges: { corner: 0.08, rim: 0.12 },
     /** Under a megablock: how far apart its ribs lie, the share of the lines along them lit, and of its bays with a light in. */
-    belly: { rib: 7.5, lineChance: 0.3, bayChance: 0.035, pictureLot: 37, pictureChance: 0.36 },
+    belly: { rib: 7.5, lineChance: 0.1, bayChance: 0.012, pictureLot: 74, pictureChance: 0.4 },
     /** What share of the haze veils the concrete, and what share the lights, which carry further and spread as they go. */
     haze: { body: 0.4, lights: 0.24, spread: 1.1, aura: 0.2 },
+    /**
+     * **The air is lit from the streets**: it burns `low` times the haze's own light down among the towers and is gone `high` metres up, paler or dimmer
+     * from quarter to quarter, `quarter` metres across, and the concrete has sunk into it `sinks` metres off, hardly at all near by.
+     */
+    glow: { low: 2.1, high: 250, over: 0.2, quarter: 210, sinks: 330 },
+    /** Searchlights that sweep the haze: how far apart they stand, the share of places with one, how wide a beam is, and how bright. */
+    beams: { apart: 190, chance: 0.6, half: 3.4, opens: 0.035, bright: 0.09, reach: 620 },
 } as const;
+
+/** How far off the air is taken to end where nothing stands, in metres. */
+const nowhere = 700;
 
 const lamplight = vec3(1, 0.62, 0.3);
 const officeLight = vec3(0.66, 0.86, 1);
@@ -164,12 +178,17 @@ const crossLots = (origin: Node<'vec3'>, ray: Node<'vec3'>, begin: Node<'float'>
         const built = hash13(vec3(lot.z, 9.1, lot.x)).toVar();
         const tiers = mix(tower.tiers[0], tower.tiers[1] + 1, fract(built.mul(19.7)));
         const isLeg = lot.y.lessThan(over);
+        // Whole rows stand empty from end to end, in steps of the golden ratio, so there is always somewhere the eye goes on between them.
+        const rows = fract(lot.xz.mul(0.381966).add(vec2(0.29, 0.71)));
+        const isCanyon = min(rows.x, rows.y).lessThan(tower.canyons);
         const stands = select(isLeg, column.lessThan(megablock.legs), column.lessThan(tower.chance))
             .and(built.lessThan(tower.endless).or(lot.y.lessThan(floor(tiers))))
-            .and(lot.y.greaterThanEqual(0).or(leaves.add(begin).greaterThan(near)));
+            .and(lot.y.greaterThanEqual(0).or(leaves.add(begin).greaterThan(near)))
+            .and(isCanyon.not());
         const isMegablock = lot.y
             .equal(over)
             .and(hash13(vec3(lot.x, 6.4, lot.z)).greaterThan(megablock.well))
+            .and(isCanyon.not())
             .toVar();
         const own = tierOf(lot, corner);
         const low = select(isMegablock, corner, own.low).toVar();
@@ -225,8 +244,33 @@ const character = (at: Node<'vec2'>, key: Node<'vec3'>, footprint: Node<'float'>
     return mix(drawn, block, smoothstep(0.7, 2.4, footprint));
 };
 
+/** An eye, `at` from -1 to 1 across and up it, as how much of it is lit: it looks here and there, and blinks. */
+const eyeArt = (time: Node<'float'>, at: Node<'vec2'>, roll: Node<'float'>, soft: Node<'float'>): Node<'float'> => {
+    const beat = time.mul(0.11).add(roll.mul(31)).toVar();
+    // Shut for a moment now and then, and never for long.
+    const open = smoothstep(0, 0.02, abs(fract(beat).sub(0.5)))
+        .mul(0.97)
+        .add(0.03);
+    const lid = at.x.mul(at.x).oneMinus().max(0).mul(0.52).mul(open).toVar();
+    const off = abs(at.y);
+    const white = smoothstep(soft.negate(), soft, lid.sub(off));
+    const rim = smoothstep(soft.add(0.05), 0, abs(lid.sub(off))).mul(smoothstep(1.02, 0.97, abs(at.x)));
+    // It looks at one thing and then at another.
+    const look = floor(beat.mul(2.6));
+    const [from, to] = [look, look.add(1)].map((when) =>
+        hash13(vec3(when, roll.mul(40), 1.1))
+            .sub(0.5)
+            .mul(0.7),
+    );
+    const aside = mix(from, to, smoothstep(0, 0.06, fract(beat.mul(2.6))));
+    const out = length(at.sub(vec2(aside, 0))).toVar();
+    const iris = smoothstep(0.37, 0.37 - 0.06, out).mul(sin(out.mul(70)).mul(0.2).add(0.8));
+    const pupil = smoothstep(0.17, 0.17 - 0.05, out);
+    return rim.add(white.mul(iris.mul(0.9).add(0.1)).mul(pupil.oneMinus()));
+};
+
 /**
- * A picture as big as a house, `at` from -1 to 1 across and up it: rings that spread, a sun set in bars, levels that rise
+ * A picture as big as a house, `at` from -1 to 1 across and up it: an eye, rings that spread, a sun set in bars, levels that rise
  * and fall, or waves, in two neons, and never a word of anything.
  */
 const pictureArt = (
@@ -269,8 +313,12 @@ const pictureArt = (
     ).oneMinus();
     const drawn = select(
         kind.lessThan(0.3),
-        rings,
-        select(kind.lessThan(0.55), sun, select(kind.lessThan(0.78), levels, waves)),
+        eyeArt(time, at, roll, soft),
+        select(
+            kind.lessThan(0.46),
+            rings,
+            select(kind.lessThan(0.68), sun, select(kind.lessThan(0.87), levels, waves)),
+        ),
     );
     const ground = second.mul(at.y.mul(0.5).add(0.5).mul(0.16).add(0.05));
     return mix(ground, mix(first, vec3(1), 0.12), drawn);
@@ -283,6 +331,16 @@ type Seen = { footprint: Node<'float'>; spread: Node<'float'> };
 
 /** What a sign puts on a face: whether the point lies on it, its light there, and the glow it throws round it. */
 type Sign = { on: Node<'bool'>; glow: Node<'vec3'>; aura: Node<'vec3'> };
+
+/** How much of a picture's light comes through at `on`, in metres across its wall: round lamps in square panels, which run together from far off. */
+const lampsOfScreen = (on: Node<'vec2'>, blur: Node<'float'>): Node<'float'> => {
+    const { dot: pitch, panel, joint } = cityBeyondConfig.screen;
+    const lamp = length(fract(on.div(pitch)).sub(0.5));
+    const lamps = smoothstep(0.5, 0.3, lamp).mul(1.9);
+    const inPanel = fract(on.div(panel)).mul(panel).toVar();
+    const joints = max(band(inPanel.x, 0, joint, blur), band(inPanel.y, 0, joint, blur));
+    return mix(lamps, 1, smoothstep(pitch * 0.25, pitch * 0.8, blur)).mul(joints.mul(-0.85).add(1));
+};
 
 /** A picture reaching `half` either way about a point `on` away, drawn by its `art` roll. */
 const pictureSign = (
@@ -298,6 +356,7 @@ const pictureSign = (
     If(away.lessThanEqual(0), () => {
         glow.assign(
             pictureArt(shared, on.div(half), art, soft.div(half.x).mul(4))
+                .mul(lampsOfScreen(on.add(half), soft))
                 .mul(burns)
                 .mul(cityBeyondConfig.picture.shines),
         );
@@ -309,7 +368,7 @@ const pictureSign = (
 };
 
 /** A wall of a tier: `at` metres along it and up from its foot, `size` wide and high, `key` naming it. */
-type Wall = { at: Node<'vec2'>; size: Node<'vec2'>; key: Node<'vec3'>; seen: Seen };
+export type Wall = { at: Node<'vec2'>; size: Node<'vec2'>; key: Node<'vec3'>; seen: Seen };
 
 /** The roll a wall makes for whatever `salt` names. */
 const rollOf = ({ key }: Wall, salt: number) => hash13(key.add(vec3(salt, salt * 1.7, salt * 0.6)));
@@ -339,9 +398,14 @@ const storeysOf = (wall: Wall) => {
     const lit = paneIn(max(seen.footprint, seen.spread)).mul(strength);
     const homely = fract(pane.mul(137)).toVar();
     const light = select(
-        homely.lessThan(0.55),
-        lamplight,
-        select(homely.lessThan(0.9), officeLight, neonOf(fract(pane.mul(311)))),
+        homely.greaterThan(0.94),
+        neonOf(fract(pane.mul(311))),
+        // One tower is offices and the next is homes, and in either a few windows are not.
+        select(
+            select(rollOf(wall, 2.9).lessThan(window.cold), homely.lessThan(0.86), homely.lessThan(0.16)),
+            officeLight,
+            lamplight,
+        ),
     );
 
     const plate = hash13(vec3(floor(at.x.div(6.8)), floor(floorOf.div(3)), key.y.add(key.x)));
@@ -380,28 +444,15 @@ const scriptSign = (shared: SharedUniforms, wall: Wall, frameColor: Node<'vec3'>
     };
 };
 
-/** A wall of the city: its storeys, neon up its corners and under its foot, and the signs hung on it. */
-const wallFace = (shared: SharedUniforms, wall: Wall): CityFace => {
-    const { script, picture, edges } = cityBeyondConfig;
+/** What signs hang on a wall, framed in `edging`: characters down it, or a picture as big as a house. */
+const signsOn = (shared: SharedUniforms, wall: Wall, edging: Node<'vec3'>): Sign => {
+    const { script, picture } = cityBeyondConfig;
     const { at, size, seen } = wall;
-    const { shade, glow: windows } = storeysOf(wall);
-    const glow = windows.toVar();
+    const isOn = float(0).toVar();
+    const glow = vec3(0).toVar();
     const aura = vec3(0).toVar();
-    const edging = neonOf(rollOf(wall, 3.1)).toVar();
-    const line = max(seen.footprint, seen.spread.mul(0.4)).toVar();
-    const corners = band(min(at.x, size.x.sub(at.x)), 0.3, 0.7, line);
-    const rim = band(at.y, 0.4, 0.85, line);
-    glow.addAssign(
-        edging
-            .mul(2.4)
-            .mul(
-                max(
-                    select(rollOf(wall, 3.9).lessThan(edges.corner), corners, float(0)),
-                    select(rollOf(wall, 4.7).lessThan(edges.rim), rim, float(0)),
-                ),
-            ),
-    );
     const hang = ({ on, glow: light, aura: around }: Sign) => {
+        isOn.assign(select(on, float(1), isOn));
         glow.assign(select(on, light, glow));
         aura.addAssign(around);
     };
@@ -409,15 +460,38 @@ const wallFace = (shared: SharedUniforms, wall: Wall): CityFace => {
         hang(scriptSign(shared, wall, edging));
     });
     const art = rollOf(wall, 8.1).div(picture.chance).toVar();
-    If(art.lessThan(1).and(size.x.greaterThan(18)).and(size.y.greaterThan(40)), () => {
+    If(art.lessThan(1).and(size.x.greaterThan(18)).and(size.y.greaterThan(30)), () => {
         const wide = min(mix(picture.wide[0], picture.wide[1], rollOf(wall, 8.6)), size.x.sub(5));
-        const half = vec2(wide, mix(picture.tall[0], picture.tall[1], rollOf(wall, 9.2)))
-            .mul(0.5)
-            .toVar();
+        const tall = min(mix(picture.tall[0], picture.tall[1], rollOf(wall, 9.2)), size.y.sub(6));
+        const half = vec2(wide, tall).mul(0.5).toVar();
         const middle = mix(half.add(2), size.sub(half).sub(2), vec2(rollOf(wall, 9.7), rollOf(wall, 10.3)));
         hang(pictureSign(shared, at.sub(middle).toVar(), half, art, max(seen.footprint, seen.spread)));
     });
-    return { shade, glow, aura };
+    return { on: isOn.greaterThan(0.5), glow, aura };
+};
+
+/** A wall lived on, wherever it stands: windows, and the signs hung on it. */
+export const livedOn = (shared: SharedUniforms, wall: Wall) => {
+    const { shade, glow: windows } = storeysOf(wall);
+    const { on, glow, aura } = signsOn(shared, wall, neonOf(rollOf(wall, 3.1)));
+    return { shade, glow: select(on, glow, windows), aura };
+};
+
+/** A wall of the city: its storeys, neon up its corners and under its foot, and the signs hung on it. */
+const wallFace = (shared: SharedUniforms, wall: Wall): CityFace => {
+    const { edges } = cityBeyondConfig;
+    const { at, size, seen } = wall;
+    const { shade, glow: windows } = storeysOf(wall);
+    const edging = neonOf(rollOf(wall, 3.1)).toVar();
+    const line = max(seen.footprint, seen.spread.mul(0.4)).toVar();
+    const corners = band(min(at.x, size.x.sub(at.x)), 0.3, 0.7, line);
+    const rim = band(at.y, 0.4, 0.85, line);
+    const lines = max(
+        select(rollOf(wall, 3.9).lessThan(edges.corner), corners, float(0)),
+        select(rollOf(wall, 4.7).lessThan(edges.rim), rim, float(0)),
+    );
+    const { on, glow, aura } = signsOn(shared, wall, edging);
+    return { shade, glow: select(on, glow, windows.add(edging.mul(2.4).mul(lines))), aura };
 };
 
 /** The lines of light run along a ceiling's ribs, each broken here and there, one neon to a stretch of it. */
@@ -532,6 +606,86 @@ const faceAt = (
     return { shade, glow, aura };
 };
 
+/** The colours the streets light the air over them in, by a roll from 0 to 1: a cold green-blue for the most part, and here and there rose or sodium. */
+const streetLight = (roll: Node<'float'>): Node<'vec3'> =>
+    mix(
+        mix(vec3(1.9, 0.5, 1.5), vec3(0.34, 1.12, 1.4), smoothstep(0.24, 0.42, roll)),
+        vec3(2, 0.84, 0.42),
+        smoothstep(0.7, 0.84, roll),
+    );
+
+/** The light of the haze at `point`, `height` metres over the city's foot, where its own colour is `haze`. */
+const airAt = (point: Node<'vec2'>, height: Node<'float'>, haze: Node<'vec3'>): Node<'vec3'> => {
+    const { low, high, over, quarter } = cityBeyondConfig.glow;
+    const roll = lumps(point.div(quarter), float(3.1)).toVar();
+    const pools = lumps(point.div(quarter * 0.31), float(8.7));
+    const up = clamp(height.div(high), 0, 1).toVar();
+    return streetLight(roll)
+        .mul(dot(haze, vec3(0.3, 0.55, 0.15)))
+        .mul(mix(pools.mul(1.5).add(0.25).mul(low), float(over), up.mul(up.mul(-1).add(2))));
+};
+
+/**
+ * The searchlights along `direction` before whatever stands `until` metres off: each stands at the foot of the city, leans over and sweeps slowly round. Where the
+ * look passes one by, the nearest the two come to one another says how much of its light the eye meets.
+ */
+const beamsBefore = (
+    shared: SharedUniforms,
+    origin: Node<'vec3'>,
+    direction: Node<'vec3'>,
+    until: Node<'float'>,
+): Node<'vec3'> => {
+    const { apart, chance, half, opens, bright, reach } = cityBeyondConfig.beams;
+    const lit = vec3(0).toVar();
+    const first = floor(origin.xz.div(apart).sub(0.5)).toVar();
+    for (const [x, z] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+    ]) {
+        const cell = first.add(vec2(x, z)).toVar();
+        const roll = hash13(vec3(cell, 4.9)).toVar();
+        If(roll.lessThan(chance), () => {
+            const at = vec2(fract(roll.mul(57.3)), fract(roll.mul(131.7)))
+                .mul(0.5)
+                .add(0.25)
+                .add(cell)
+                .mul(apart);
+            const turn = shared.u_time
+                .mul(fract(roll.mul(311)).mul(0.05).add(0.03))
+                .add(roll.mul(97))
+                .toVar();
+            const lean = sin(turn.mul(0.63)).mul(0.25).add(0.75);
+            const way = normalize(vec3(sin(turn).mul(lean), 1, sin(turn.add(1.57)).mul(lean))).toVar();
+            const from = vec3(at.x, 0, at.y).sub(origin).toVar();
+            const along = dot(direction, way).toVar();
+            const slant = along.mul(along).oneMinus().max(0.004).toVar();
+            const [toEye, toBeam] = [dot(from, direction).toVar(), dot(from, way).toVar()];
+            const seen = toEye.sub(along.mul(toBeam)).div(slant).toVar();
+            const up = along.mul(toEye).sub(toBeam).div(slant).toVar();
+            const apartBy = length(from.add(way.mul(up)).sub(direction.mul(seen)));
+            const wide = up.mul(opens).add(half).toVar();
+            const core = exp(apartBy.div(wide).mul(apartBy.div(wide)).negate());
+            const isThere = seen.greaterThan(0).and(up.greaterThan(0)).and(seen.lessThan(until));
+            const hue = mix(vec3(0.72, 0.95, 1), neonOf(fract(roll.mul(17.7))), 0.35);
+            lit.addAssign(
+                select(
+                    isThere,
+                    hue
+                        .mul(core)
+                        .mul(exp(up.div(reach * -0.4)))
+                        .mul(exp(seen.div(-reach)))
+                        .mul(half)
+                        .div(wide),
+                    vec3(0),
+                ),
+            );
+        });
+    }
+    return lit.mul(bright);
+};
+
 /**
  * The city one way from the eye: rgb its light, already hazed, a how much of the sky it hides. Its concrete is the haze's own
  * colour and darker, so it looms out of it near by and is lost far off, while its lights carry on through. What it leaves
@@ -553,28 +707,40 @@ export const cityBeyond = (shared: SharedUniforms, direction: Node<'vec3'>): Nod
                 // Nothing of the city hangs lower than its foot nearer than `near`, so a ray may set out from there.
                 const begin = clamp(origin.y.negate().div(max(direction.y, 1e-4)), 0, near).toVar();
                 const at = crossLots(origin, direction.add(1e-6), begin);
-                If(at.hit.x.lessThan(1e8), () => {
-                    const distance = at.hit.x.toVar();
+                const isMet = at.hit.x.lessThan(1e8).toVar();
+                const distance = select(isMet, at.hit.x, float(nowhere)).toVar();
+                const reached = direction.mul(distance).toVar();
+                const point = cameraPosition.add(reached).toVar();
+                const place = origin.add(reached).toVar();
+                const stands = standsOver(shared, point.xz, here).toVar();
+                const haze = skyAir(shared, cameraPosition.xz.add(reached.xz.mul(0.5)), 0).toVar();
+                const sinks = distance.div(cityBeyondConfig.glow.sinks);
+                const sunk = exp(sinks.mul(sinks).negate()).toVar();
+                const clear = clearThrough(shared, distance, point.y, haze.a.mul(passing.body)).mul(sunk).toVar();
+                const veiled = clear.oneMinus().toVar();
+                // Looked at from half way to what stands there, or the air would change at the edge of every tower.
+                const middle = origin.add(reached.mul(0.6)).toVar();
+                const air = airAt(cameraPosition.xz.add(reached.xz.mul(0.6)), middle.y, haze.rgb).toVar();
+                const colour = air.mul(veiled).toVar();
+                If(isMet, () => {
                     const normal = at.hit.yzw.toVar();
-                    const reached = direction.mul(distance).toVar();
-                    const point = cameraPosition.add(reached).toVar();
-                    const place = origin.add(reached).toVar();
-                    const stands = standsOver(shared, point.xz, here).toVar();
-                    const haze = skyAir(shared, point.xz, 0).toVar();
-                    const clear = clearThrough(shared, distance, point.y, haze.a.mul(passing.body)).toVar();
                     const carried = clearThrough(shared, distance, point.y, haze.a.mul(passing.lights)).toVar();
-                    const veiled = clear.oneMinus().toVar();
                     const slant = max(abs(dot(normal, direction)), 0.2);
                     const seen: Seen = {
                         footprint: distance.mul(1.45).div(screenSize.y).div(slant).toVar(),
                         spread: veiled.mul(passing.spread).toVar(),
                     };
                     const { shade, glow, aura } = faceAt(shared, at, place, point.xz, seen);
-                    const body = haze.rgb.mul(shade).add(aura.mul(0.02));
-                    const lights = glow.add(aura.mul(veiled).mul(passing.aura)).mul(carried);
-                    // From over a sea of cloud nothing of what lies beneath it shows.
-                    result.assign(vec4(body.mul(clear).add(lights), clear).mul(stands).mul(below.g.oneMinus()));
+                    // Concrete takes little of the colour of the light on it, and stands nearly black before it.
+                    const body = mix(haze.rgb, air, 0.3).mul(shade.mul(0.5)).add(aura.mul(0.03));
+                    colour.addAssign(body.mul(clear).add(glow.add(aura.mul(veiled).mul(passing.aura)).mul(carried)));
                 });
+                colour.addAssign(beamsBefore(shared, origin, direction, distance).mul(stands));
+                // From over a sea of cloud nothing of what lies beneath it shows.
+                const hides = select(isMet, float(1), exp(direction.y.mul(-2)))
+                    .mul(smoothstep(-0.03, 0.05, direction.y))
+                    .toVar();
+                result.assign(vec4(colour.mul(hides), hides).mul(stands).mul(below.g.oneMinus()));
             },
         );
         return result;

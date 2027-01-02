@@ -100,7 +100,7 @@ export const wallElevations = (context: ChunkContext, side: Side): Elevation[] =
  * 20 to 38 m high, cut by a cross-street where the way over an open edge runs (see `mouthAcross`), and wherever a doorway is.
  * Returns the elevations they show to the street.
  */
-const addBlockRow = (context: ChunkContext, side: Side, depth: number): Elevation[] => {
+export const addBlockRow = (context: ChunkContext, side: Side, depth: number): Elevation[] => {
     const { size, random, ceilingHeight } = context;
     const shape = context.info.edges[side].shape;
     const gap: Vec2 =
