@@ -193,6 +193,7 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
   where nothing would hold it up;
 - aerials and cables hang in one upright plane to a bay (`mastLine`), and only over the two canyons before the eye, so a ray tries a
   handful of planes (`wiresBefore`) rather than looking for a wire in every bay;
+- rain falls down the canyons in sheets round the eye (`rainOver`), since the air's own drops only hang near by;
 - lightning strikes those aerials, or leaps from one to the towers across (`structureStrikes.ts`, `struckLight`), and lights the faces
   round it. **That file works out the same aerials as the shader**: change a roll, a chance or a place in the one and change it in the other;
 - **the light comes up out of the depths** (`abyss`): the haze burns brighter the deeper it lies and dims overhead, so near

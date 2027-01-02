@@ -36,7 +36,7 @@ export const endlessWeather = {
 } as const;
 
 /** What comes in with it: how much of the wind and the rain. */
-const letIn = { wind: 0.85, rain: 1 } as const;
+const letIn = { wind: 0.85, rain: 3 } as const;
 
 const opened = new WeakMap<ZoneDefinition, ZoneDefinition>();
 

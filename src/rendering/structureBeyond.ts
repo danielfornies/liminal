@@ -1,5 +1,6 @@
 import {
     abs,
+    atan,
     Break,
     bool,
     cameraPosition,
@@ -86,9 +87,10 @@ export const structureBeyondConfig = {
     /**
      * How the haze lies on it: its concrete is hidden by only `veil` of the haze that hides a wall, so there is mass behind
      * mass as far as can be made out, and its lights are dimmed by only `carry` of it, and spread over `spread` metres by the
-     * time the concrete is gone.
+     * time the concrete is gone. Of what a fog or a storm adds over `thins` a metre only `kept` lies on it, or none of it would ever be
+     * seen in one.
      */
-    haze: { veil: 0.44, carry: 0.34, spread: 1.2 },
+    haze: { veil: 0.44, carry: 0.34, spread: 1.2, thins: 0.02, kept: 0.4 },
     /**
      * **It is uncovered little by little** (`u_vastness`): how many times as thick that haze lies where the place begins and in its heart, and
      * what share of `shownTo` is looked through where it begins.
@@ -120,6 +122,20 @@ export const structureBeyondConfig = {
     },
     /** The lamps under a beam: the share of beams with any, half their width, how bright they are, and how much light they shed. */
     trough: { chance: 0.7, half: 0.55, burns: 3.2, sheds: 2.6, along: 20, cold: 0.6 },
+    /**
+     * The sheets of rain out over the drop, each so many metres `off` and of so many streaks round the eye: how fast it falls, how far apart
+     * and how long the streaks of one line are, in metres, and how much brighter than the haze.
+     */
+    rain: {
+        sheets: [
+            { off: 17, streaks: 760 },
+            { off: 48, streaks: 1250 },
+        ],
+        speed: 21,
+        apart: [7, 15],
+        long: 0.16,
+        bright: 0.55,
+    },
     /** How far off anything of it is looked for, in metres: ahead, and so much further straight up. */
     shownTo: { ahead: 400, overhead: 80 },
     cells: 24,
@@ -674,7 +690,11 @@ const struckLight = (
     const { u_weatherFlash, u_struck } = shared;
     const light = vec3(0).toVar();
     If(u_weatherFlash.w.greaterThan(0.004), () => {
-        const flash = lightningColor.mul(u_weatherFlash.w).toVar();
+        // By night the eye is open wide, and would be blinded.
+        const flash = lightningColor
+            .mul(u_weatherFlash.w)
+            .mul(mix(0.3, 1, clamp(shared.u_hourFill.g, 0, 1)))
+            .toVar();
         const toward = towardStrike(shared, direction).toVar();
         const round = toward.mul(toward).toVar();
         light.assign(flash.mul(round.mul(round).add(0.14)).mul(clear.oneMinus()).mul(haze));
@@ -696,9 +716,35 @@ const struckLight = (
                 lightningColor
                     .mul(boltIn(shared, direction))
                     .mul(smoothstep(-2, 0, across.sub(u_struck.w)))
-                    .mul(exp(u_struck.w.mul(-0.004))),
+                    .mul(exp(u_struck.w.mul(-0.004)))
+                    .mul(0.35),
             );
         });
+    });
+    return light;
+};
+
+/** How much brighter the rain falling over the drop makes the air along `direction`, before what stands `seen` metres off. */
+const rainOver = (shared: SharedUniforms, direction: Node<'vec3'>, seen: Node<'float'>) => {
+    const { sheets, speed, apart, long, bright } = structureBeyondConfig.rain;
+    const light = float(0).toVar();
+    If(shared.u_weather.z.greaterThan(0.01), () => {
+        const level = max(sqrt(dot(direction.xz, direction.xz)), 0.05).toVar();
+        const round = atan(direction.x, direction.z)
+            .div(2 * Math.PI)
+            .add(0.5)
+            .toVar();
+        for (const { off, streaks } of sheets) {
+            const line = round.mul(streaks).toVar();
+            const roll = hash13(vec3(floor(line), off, 7.7)).toVar();
+            const gap = mix(apart[0], apart[1], roll);
+            const fall = direction.y.div(level).mul(off).add(shared.u_time.mul(speed)).add(roll.mul(911)).div(gap);
+            const streak = smoothstep(long, 0, fract(fall)).mul(fract(roll.mul(37.3)));
+            const thin = abs(fract(line).sub(0.5)).mul(-2).add(1);
+            light.addAssign(streak.mul(thin).mul(seen.mul(level).greaterThan(off).select(1, 0)));
+        }
+        // Straight up and down the lines would all run together.
+        light.mulAssign(shared.u_weather.z.mul(bright).mul(smoothstep(0.1, 0.45, level)));
     });
     return light;
 };
@@ -763,9 +809,9 @@ export const structureBeyond = (
             const distance = select(isLid, lid, select(isMet, met, float(shownTo.ahead))).toVar();
             const point = cameraPosition.add(direction.mul(distance)).toVar();
             const normal = select(isLid, vec3(0, -1, 0), at.hit.yzw).toVar();
-            const haze = airAt(point.xz, 0)
-                .mul(vec4(1, 1, 1, mix(...uncovered.thick, vastness)))
-                .toVar();
+            const thick = airAt(point.xz, 0).toVar();
+            const lying = min(thick.a, passing.thins).add(max(thick.a.sub(passing.thins), 0).mul(passing.kept));
+            const haze = vec4(thick.rgb, lying.mul(mix(...uncovered.thick, vastness))).toVar();
             const open = haze.rgb.mul(hazeTint).toVar();
             const airOver = (height: Node<'float'>) => open.mul(burnsAt(height, day)).add(ownLightAt(height, night));
             const air = airOver(point.y).toVar();
@@ -805,6 +851,7 @@ export const structureBeyond = (
                 colour.assign(lit.mul(clear).add(air.mul(veiled)).add(glow.mul(carried)));
             });
             colour.addAssign(struckLight(shared, direction, { point, normal, seen: distance, clear }));
+            colour.addAssign(air.mul(rainOver(shared, direction, distance)));
             const wires = wiresBefore(
                 { origin, ray: direction, started: begun, well: from },
                 distance.sub(begun),
