@@ -16,6 +16,7 @@ go to sleep there, and wake up for real, free to walk about your house until you
 - [How it is made](#how-it-is-made)
 - [Music](#music)
 - [Hosting](#hosting)
+- [Licence](#licence)
 
 ## Running it
 
@@ -346,3 +347,11 @@ pnpm ship                                                     # once GitHub's te
 ```
 
 The music store, its key, deploying by hand and the limits of the Free plan are in [`infra/AGENTS.md`](infra/AGENTS.md).
+
+## Licence
+
+Copyright © 2026-2027 Daniel Fornies. All rights reserved. You may play the game where it is officially available, but
+may not copy, change or redistribute any of it without written permission. The full terms are in [`LICENSE`](LICENSE).
+
+The sounds, scans, textures, fonts and software made by others stay under their own licences, and the game's credits name
+them.
