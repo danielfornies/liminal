@@ -22,6 +22,7 @@ import { surrealRoomOdds } from '../strangeness';
 import { standTurnedCrowd } from '../turnedCrowd';
 import { zones } from '../zones';
 import { airportArchetypes } from './airport';
+import { airportDepartureArchetypes } from './airportDepartures';
 import { alleyArchetypes } from './alley';
 import { amberHallArchetypes } from './amberHalls';
 import { aquariumArchetypes } from './aquarium';
@@ -523,6 +524,7 @@ export const archetypes = dressed({
     ...metroWalkArchetypes,
     ...viaductArchetypes,
     ...airportArchetypes,
+    ...airportDepartureArchetypes,
     ...megastructureEndlessArchetypes,
 } satisfies Record<string, Archetype>);
 

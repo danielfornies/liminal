@@ -4485,7 +4485,11 @@ export class WorldLayout {
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(ownFinish ? { finish: ownFinish } : {}),
-            mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
+            mood:
+                overrides.mood ??
+                planned?.mood ??
+                (archetype === 'airportPlane' ? this.planeMoodAt(coordinates) : undefined) ??
+                roomMood(archetype, wing),
             ...(dreamt && !this.plan ? { mingles: true as const } : {}),
             ...this.dreamtTurns(coordinates, dreamt),
         };
@@ -4926,10 +4930,10 @@ export class WorldLayout {
     }
 
     /**
-     * Which of the nine rooms of an airliner a chunk is, counting from 1, or 0 where it is none of them. It stands in the first place on
-     * the apron where there is room for the whole of it, or not at all.
+     * The nine rooms of the airliner a chunk is one of, if it is of any. It stands in the first place on the apron where there is room for the
+     * whole of it, or not at all.
      */
-    private planeRoomAt(coordinates: ChunkCoordinates): number {
+    private planeStandAt(coordinates: ChunkCoordinates): ChunkCoordinates[] | undefined {
         const isFree = (room: ChunkCoordinates, index: number): boolean => {
             const built = this.save.chunks[chunkKey(room)];
             if (built) return built.archetype === 'airportPlane' && built.variant === index + 1;
@@ -4937,7 +4941,22 @@ export class WorldLayout {
             return isInBand && this.zoneOf(room) === 'airport' && !this.isExit(room) && !this.isInDeadEnd(room);
         };
         const stand = planeStandsAt(this.seed, coordinates).find((rooms) => rooms.every(isFree));
+        return stand?.some(({ x, z }) => x === coordinates.x && z === coordinates.z) ? stand : undefined;
+    }
+
+    /** Which of the nine rooms of an airliner a chunk is, counting from 1, or 0 where it is none of them. */
+    private planeRoomAt(coordinates: ChunkCoordinates): number {
+        const stand = this.planeStandAt(coordinates);
         return (stand?.findIndex(({ x, z }) => x === coordinates.x && z === coordinates.z) ?? -1) + 1;
+    }
+
+    /** The one mood of a whole airliner, which says how far gone it is: that of the first of its rooms to be built, or of the wing its middle lies in. */
+    private planeMoodAt(coordinates: ChunkCoordinates): Mood | undefined {
+        const stand = this.planeStandAt(coordinates);
+        if (!stand) return undefined;
+
+        const built = stand.map((room) => this.save.chunks[chunkKey(room)]?.mood).find((mood) => mood !== undefined);
+        return built ?? this.dreamtWing(stand[4], 'airport', false);
     }
 
     /**

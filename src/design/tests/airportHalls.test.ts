@@ -79,6 +79,28 @@ describe('the airport', () => {
         }
     });
 
+    test('has one mood through the whole of a plane, so that it is as far gone at its tail as at its nose', () => {
+        for (const { info } of planes) {
+            const { middle } = standOf(info) ?? expect.fail('a plane stands on no stand');
+            expect(info.record.mood).toBe(layout.commitInfo(middle).record.mood);
+        }
+    });
+
+    test('has an aisle that runs on through the three rooms a cabin lies in', () => {
+        const cabins = planes.filter(({ info }) => standOf(info)?.cell[0] === 0);
+        expect(cabins.length).toBeGreaterThan(0);
+        for (const { info } of cabins) {
+            const context = new ChunkContext(info);
+            archetypes.airportPlane.build(context);
+            const aisles = context.raisedWays.filter(
+                ({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) < 1,
+            );
+            const isMiddle = standOf(info)?.cell[1] === 0;
+            expect(aisles.length).toBe(isMiddle ? 2 : 1);
+            expect(aisles.every(({ passesOver }) => passesOver === isMiddle)).toBe(true);
+        }
+    });
+
     test('can be walked through from a gate to a seat in the plane', () => {
         const build = (info: (typeof rooms)[number]['info']) => {
             const context = new ChunkContext(info);
@@ -118,7 +140,24 @@ describe('the airport', () => {
         }
     });
 
+    test('has the halls before its gates on its concourse and nowhere else', () => {
+        for (const id of ['airportCheckIn', 'airportSecurity'] as const) {
+            const halls = rooms.filter(({ info }) => info.record.archetype === id);
+            expect(halls.length, id).toBeGreaterThan(0);
+            expect(halls.every(({ chunk }) => airportPlaceAt(7, chunk).row === 'concourse')).toBe(true);
+        }
+    });
+
     // A world is laid by one edition at a time, so those that look back come last.
+    test('has no check-in in worlds planned before there was one', () => {
+        const older = new WorldLayout(7, { ...emptySave(), steps, journey: 59 });
+        const halls = around.filter((chunk) => older.zoneOf(chunk) === 'airport').map((chunk) => older.chunk(chunk));
+        expect(halls.length).toBeGreaterThan(100);
+        expect(halls.some(({ archetype }) => archetype === 'airportCheckIn' || archetype === 'airportSecurity')).toBe(
+            false,
+        );
+    });
+
     test('has the narrow field it had in worlds planned before it was wide', () => {
         const older = new WorldLayout(7, { ...emptySave(), steps, journey: 57 });
         const field = around.filter((chunk) => older.zoneOf(chunk) === 'airport').map((chunk) => older.chunk(chunk));

@@ -13,7 +13,7 @@ export const jetliner = {
     floor: 3.41,
     door: { from: 4.62, wide: 0.86, high: 1.86 },
     /** The doors at the back. */
-    backDoor: 30.1,
+    backDoor: { from: 30.1, wide: 0.86, high: 1.84 },
     windows: { from: 6.55, to: 29.3, apart: 0.533, over: 0.52, size: [0.23, 0.34] },
     wing: {
         /** Where the wing meets the body, where its back edge turns, and its tip: how far out, where the front edge is, how long it is there, and how high. */

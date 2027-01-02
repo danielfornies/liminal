@@ -1,0 +1,186 @@
+import { lerp } from '../../shared/math';
+import type { SeededRandom } from '../../shared/random';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
+import { Skin } from '../Skin';
+import { addShatteredGlass, addStruckPane, type PaneState } from './shatteredGlass';
+
+/** What a station of the metro has where it was built lately: glass between the platform and the track, seats of bent steel, and light in lines. */
+
+/** One length of the glass along a platform: a pane that stays, and a pair of doors. */
+const gate = { each: 3, door: 1.7, sill: 0.12, head: 2.24, top: 2.58 } as const;
+
+/** What has become of each of the panes and the doors of a platform, asked for one after another. */
+export type PlatformDoorsWear = { cracked: number; broken: number; random: SeededRandom };
+
+/**
+ * The glass between a platform and the track, `long` along its frame's x round the middle, its doors shut, all but the pair at `open`, which
+ * stands wide on nothing. It faces the platform, towards +z. A lamp runs along over it.
+ */
+export const addPlatformDoors = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { long, open, lamps, wear }: { long: number; open?: number; lamps: FixtureState; wear: PlatformDoorsWear },
+): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh } = context;
+        const { each, door, sill, head, top } = gate;
+        const count = Math.floor(long / each);
+        if (!count) return;
+
+        const half = long / 2;
+        const { cracked, broken, random } = wear;
+        const pane = ([x0, x1]: Vec2, z: number): void => {
+            const state = random.weighted<PaneState>({ whole: 1 - cracked - broken, cracked, broken });
+            if (state !== 'broken') mesh.box('glass', [x0, sill, z - 0.006], [x1, head, z + 0.006], ['top', 'bottom']);
+            if (state === 'whole') return;
+
+            addStruckPane(context, { across: [x0 + 0.02, x1 - 0.02], up: [sill, head], out: z + 0.008, state }, random);
+            if (state === 'broken') addShatteredGlass(context, [(x0 + x1) / 2, 0.55], random);
+        };
+        mesh.box('airframeGrey', [-half, head, -0.11], [half, top, 0.11]);
+        mesh.box('metalDark', [-half, head + 0.09, 0.11], [half, top - 0.06, 0.116]);
+        mesh.box('airframeGrey', [-half, 0, -0.06], [half, sill, 0.06]);
+        const margin = (long - count * each) / 2;
+        const solid = (x0: number, x1: number): void => {
+            if (x1 - x0 > 0.02) context.addBoxCollider({ x0, z0: -0.1, x1, z1: 0.1 }, { bottom: 0, top });
+        };
+        for (const x of [-half + 0.03, half - 0.03])
+            mesh.box('airframeGrey', [x - 0.03, 0, -0.07], [x + 0.03, head, 0.07]);
+        if (margin > 0.15)
+            for (const [x0, x1] of [
+                [-half + 0.06, -half + margin],
+                [half - margin, half - 0.06],
+            ] as const)
+                pane([x0, x1], 0);
+        let from = -half;
+        for (let module = 0; module < count; module++) {
+            const start = -half + margin + module * each;
+            const [a, b] = [start + (each - door) / 2, start + (each + door) / 2];
+            for (const x of [a, b]) mesh.box('airframeGrey', [x - 0.035, 0, -0.08], [x + 0.035, head, 0.08]);
+            pane([start, a - 0.035], 0);
+            pane([b + 0.035, start + each], 0);
+            const isOpen = module === open;
+            const middle = (a + b) / 2;
+            for (const side of [-1, 1]) {
+                const slid = isOpen ? door / 2 - 0.1 : 0;
+                const [near, far] = [middle + side * (0.01 + slid), middle + side * (door / 2 - 0.02 + slid)];
+                const [x0, x1] = [Math.min(near, far), Math.max(near, far)];
+                const z = -0.045;
+                pane([x0 + 0.04, x1 - 0.04], z);
+                for (const x of [x0 + 0.02, x1 - 0.02])
+                    mesh.box('metalDark', [x - 0.02, sill, z - 0.014], [x + 0.02, head, z + 0.014]);
+                mesh.box('metalDark', [x0, sill, z - 0.014], [x1, sill + 0.05, z + 0.014]);
+            }
+            if (isOpen) {
+                solid(from, a + 0.1);
+                from = b - 0.1;
+            }
+            // A lamp over each pair of doors, which would have blinked as they shut.
+            mesh.box(
+                isOpen ? 'signalAmber' : 'metalDark',
+                [middle - 0.07, head + 0.11, 0.116],
+                [middle + 0.07, head + 0.16, 0.122],
+            );
+        }
+        solid(from, half);
+        const strip = (slot: Parameters<typeof mesh.box>[0]): void =>
+            mesh.box(slot, [-half, top, 0.02], [half, top + 0.03, 0.09]);
+        if (lamps === 'dead') strip('metalPaint');
+        else {
+            const lights = Math.max(1, Math.round(long / 5));
+            for (let light = 0; light < lights; light++) {
+                const x = lerp(-half, half, (light + 0.5) / lights);
+                context.addLight([x, top + 0.35, 0.5], { color: 0xf1f6ff, candela: 9, behavior: behaviorOf(lamps) });
+            }
+            strip({ material: 'tube', animation: behaviorOf(lamps) });
+        }
+    });
+
+let bench: Skin | undefined;
+
+/** Four seats of bent steel plate on one beam, full of small holes. */
+const steelBench = (): Skin => {
+    if (bench) return bench;
+
+    const skin = new Skin();
+    const curve: readonly Vec2[] = [
+        [0.36, 0.4],
+        [0.37, 0.435],
+        [0.33, 0.452],
+        [0.1, 0.44],
+        [-0.02, 0.455],
+        [-0.08, 0.52],
+        [-0.13, 0.7],
+        [-0.17, 0.84],
+        [-0.2, 0.855],
+    ];
+    for (let seat = 0; seat < 4; seat++) {
+        const x = (seat - 1.5) * 0.56;
+        for (const [proud, way] of [
+            [0.004, 1],
+            [-0.004, -1],
+        ])
+            skin.sheet(
+                'airframeBare',
+                curve.map(([z, y]) => [-0.245, 0, 0.245].map((side): Vec3 => [x + side, y + proud, z])),
+                { towards: [0, way, way * 0.7] },
+            );
+        for (let row = 0; row < 7; row++)
+            for (let hole = 0; hole < 9; hole++) {
+                const [hx, hz] = [x - 0.18 + hole * 0.045, 0.06 + row * 0.038];
+                const y = lerp(0.44, 0.452, (hz - 0.1) / 0.23) + 0.006;
+                skin.face(
+                    'metalDark',
+                    [
+                        [hx - 0.009, y, hz - 0.009],
+                        [hx + 0.009, y, hz - 0.009],
+                        [hx + 0.009, y, hz + 0.009],
+                        [hx - 0.009, y, hz + 0.009],
+                    ],
+                    [0, 1, 0],
+                );
+            }
+        skin.box('metalDark', [x - 0.02, 0.36, -0.08], [x + 0.02, 0.43, 0.24]);
+    }
+    skin.rod('metalDark', [-1.1, 0.35, 0.06], [1.1, 0.35, 0.06], [0.035, 0.035], 12);
+    for (const x of [-0.8, 0.8]) {
+        skin.rod('metalDark', [x, 0.02, 0.06], [x, 0.35, 0.06], [0.035, 0.035], 12);
+        skin.rod('metalDark', [x, 0, 0.06], [x, 0.025, 0.06], [0.1, 0.1], 16);
+    }
+    bench = skin;
+    return skin;
+};
+
+/** A bench of four steel seats, its back to −z. */
+export const addSteelBench = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        steelBench().drawIn(context.mesh, 'steelBench');
+        context.addBoxCollider({ x0: -1.14, z0: -0.2, x1: 1.14, z1: 0.38 }, { bottom: 0, top: 0.85 });
+        context.addSeat([0, 0.45, 0.1], { span: 0.8 });
+    });
+
+/** A long lamp hung level from the roof, `long` along its frame's x: a slim case, and light along the whole foot of it. */
+export const addLineLamp = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { long, height, roof, state }: { long: number; height: number; roof: number; state: FixtureState },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = long / 2;
+        mesh.box('metalDark', [-half, height, -0.04], [half, height + 0.07, 0.04]);
+        for (const x of [-half + 0.3, half - 0.3])
+            mesh.tube('metalDark', [x, height + 0.07, 0], [x, roof, 0], 0.006, 5);
+        const strip = (slot: Parameters<typeof mesh.box>[0]): void =>
+            mesh.box(slot, [-half + 0.01, height - 0.012, -0.03], [half - 0.01, height, 0.03], ['top']);
+        if (state === 'dead') strip('metalPaint');
+        else
+            addGlow(
+                context,
+                'tube',
+                { behavior: behaviorOf(state), lightPosition: [0, height - 0.25, 0], candela: 14 },
+                strip,
+            );
+    });

@@ -191,7 +191,7 @@ the card, which says so too, and draws the next as before.
 
 | Parameter | What it does |
 | --- | --- |
-| `?mood=<mood>` | Gives every chunk that mood, which shapes its rooms, lamps, oddities, music and uneasy moments: `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing` |
+| `?mood=<mood>` | Gives every chunk that mood, which shapes its rooms, lamps, oddities, music and uneasy moments: `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`. With a `?dream=` it colours that dream |
 | `?hold=0..1` | Has every chunk's mood take hold of it so firmly, as where the world frays most: its light, haze, wind and lamps, how high it stands, and what has left its place in it. Try it with a `?mood=`, such as `?zone=cave&mood=dreamy&hold=1` |
 | `?overgrowth=0..1` | Turns nature that far in every chunk, each step adding to the last: trees and plants bloom, mottle, wring, swell, double, turn to crystal or grow round a body, and roots, mould, boughs and bodies grow into the walls and the floor |
 | `?weather=<weather>` | Holds that weather over the open air always: `clear`, `overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm` (seen only over the desert), `distantStorm`, `thunderhead`, `storm`, or, seen only in the snow, `snowfall`, `blizzard` and `northernLights` |
