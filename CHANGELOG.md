@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, 13:24
+
+- Say whose dream this is: copyright Daniel Fornies, all rights reserved
+
 ## 2 January 2027, all change
 
 This is for dreams begun from now on.
