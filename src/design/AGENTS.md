@@ -1562,6 +1562,10 @@ side by side belongs together, and another part of the place begins round a corn
 - **A room gives way to another beside its like.** Where the room drawn already stands next door, it is drawn again with
   its odds cut to `repeats.leaves` (`variedOdds`), among the rooms that climb and descend as it does. A wing that is one
   room over and over by design keeps to it: there no other room is `atHome`.
+- **A cabin in the snow stands alone** (`lone`, `crowdsCabin`). The next cabin is at least three chunks off, and no watchtower,
+  burnt house, mine, logging camp or crowd of snow people stands beside one: whichever comes second is drawn again. A great
+  sight never gives way, so a cabin gives way to it where the sight came first. The cabin's own `weight` is high to make up for
+  those that give way.
 - **The estate on the hill has a plan instead** (`hillEstate.ts`). Over half of the ground of the back gardens is an estate, in
   cells of its own rather than in wings. A room there is a street, a side street, a crossing, the avenue, a plot or a green by
   where it lies (`estatePlaceAt`), one plan to a world. Where only the next stretch of a street lies higher, the street climbs

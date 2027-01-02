@@ -1197,7 +1197,7 @@ export const placePiece = (
     const facing =
         Math.hypot(...toward) < 1.5 ? turns : turnsToward(options.averted ? [-toward[0], -toward[1]] : toward);
     const square = Math.abs(piece.half[0] - piece.half[1]) < 0.05;
-    if (context.isOutdoor) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
+    if (context.isUneven) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
     piece.draw({
         position,
         turns: square ? facing : turns,

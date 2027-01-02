@@ -431,7 +431,7 @@ const strayObject = (context: ChunkContext, random: SeededRandom): boolean => {
 
     // Sunk into the floor, it went in by force, and the floor broke round it.
     const sinking = elevation !== undefined && elevation < 0;
-    if (sinking && context.isOutdoor) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
+    if (sinking && context.isUneven) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
     stray.draw(context, { position, turns, pose, elevation: grounded(context, position, elevation) });
     if (sinking)
         addFloorBreach(
@@ -647,7 +647,7 @@ const spiralToNowhere = (context: ChunkContext, random: SeededRandom, rise: numb
     const center = claimFreeSpot(context, random, [outer + 0.2, outer + 0.2]);
     if (!center) return false;
 
-    if (context.isOutdoor) context.flatten(rectAround(center, outer + 0.5));
+    if (context.isUneven) context.flatten(rectAround(center, outer + 0.5));
     const sweep = (random.chance(0.5) ? 1 : -1) * Math.PI * 2 * (rise / random.range(2.6, 3.2));
     const startAngle = random.range(0, Math.PI * 2);
     const look = stairLookFor(context, { salt: 'oddity' });
@@ -690,7 +690,7 @@ const stairToNowhere = (context: ChunkContext, random: SeededRandom): boolean =>
     if (!center) return false;
 
     const start: Vec2 = [center[0] - (dx * length) / 2, center[1] - (dz * length) / 2];
-    if (context.isOutdoor) context.flatten(rectAround(center, half[0] + 0.3, half[1] + 0.3));
+    if (context.isUneven) context.flatten(rectAround(center, half[0] + 0.3, half[1] + 0.3));
     addFlight(context, {
         start,
         heading,

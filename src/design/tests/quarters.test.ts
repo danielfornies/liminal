@@ -3,7 +3,7 @@ import { typedEntries } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
 import { type ArchetypeId, archetypes, archetypeWeights } from '../archetypes';
 import { wingCellOf } from '../moods';
-import { greatSights, quarterConfig, quarterOdds, variedOdds } from '../quarters';
+import { crowdsCabin, greatSights, quarterConfig, quarterOdds, variedOdds } from '../quarters';
 
 const span = Array.from({ length: 21 }, (_, index) => index - 10);
 const chunks = span.flatMap((x) => span.map((z) => ({ x, z })));
@@ -76,5 +76,19 @@ describe('quarters', () => {
         expect(variedOdds(odds, 'gardens', beside)).toEqual({ ...odds, gardens: 2 * leaves });
         const rows = { cornRows: 2, cornMaze: 0.1 };
         expect(variedOdds(rows, 'cornRows', new Set<ArchetypeId>(['cornRows']))).toEqual(rows);
+    });
+
+    it('keep a cabin in the snow clear of other cabins and of whatever anybody else left', () => {
+        const { apart } = quarterConfig.lone;
+        expect(crowdsCabin('trapperCabin', [{ room: 'woodCabin', chunks: apart - 1 }])).toBe(true);
+        expect(crowdsCabin('trapperCabin', [{ room: 'trapperCabin', chunks: apart }])).toBe(false);
+        expect(crowdsCabin('trapperCabin', [{ room: 'watchtower', chunks: 1 }])).toBe(true);
+        expect(crowdsCabin('trapperCabin', [{ room: 'watchtower', chunks: 2 }])).toBe(false);
+        expect(crowdsCabin('watchtower', [{ room: 'trapperCabin', chunks: 1 }])).toBe(true);
+        expect(crowdsCabin('deadWood', [{ room: 'trapperCabin', chunks: 1 }])).toBe(false);
+    });
+
+    it('never cost a wing its great sight for the sake of a cabin', () => {
+        expect(crowdsCabin('planeWreck', [{ room: 'trapperCabin', chunks: 1 }])).toBe(false);
     });
 });

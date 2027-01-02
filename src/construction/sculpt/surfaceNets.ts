@@ -50,6 +50,11 @@ export type Lattice = {
      * meshes that meet on a shared lattice each keep their own half of the faces along the seam.
      */
     keeps?: (start: readonly [number, number, number], axis: number) => boolean;
+    /**
+     * Whether the slopes of the surface are told from four points round each vertex rather than six: a third less to work
+     * out, and no different to see on a surface as rough as rock.
+     */
+    isRough?: boolean;
 };
 
 /**
@@ -69,10 +74,10 @@ export const meshField = (field: Field, lattice: Lattice): SculptedMesh => meshO
 /** A number for each narrowing of a solid (see {@link Focus}). */
 let turns = 0;
 
-const meshOn = (solid: Meshed, { origin, counts, cell, keeps }: Lattice): SculptedMesh => {
+const meshOn = (solid: Meshed, { origin, counts, cell, keeps, isRough = false }: Lattice): SculptedMesh => {
     const grid: Grid = { values: sampleGrid(solid, origin, counts, cell), origin, n: counts, cell };
     const { vertices, vertexOf } = placeVertices(grid);
-    const normals = gradientNormals(solid, vertices, grid);
+    const normals = isRough ? roughNormals(solid.field, vertices, cell * 0.5) : gradientNormals(solid, vertices, grid);
     solid.focus?.widen();
     const quads = joinedQuads(grid, vertexOf, keeps);
     // Two triangles a quad, of three corners of three numbers.
@@ -158,6 +163,28 @@ const gradientNormals = (solid: Meshed, vertices: readonly number[], { origin, n
     for (const own of blocks.values()) {
         narrowTo(solid.focus, vertices, own, step);
         for (const v of own) putNormal(normals, solid.field, vertices, v, step);
+    }
+    return normals;
+};
+
+/** The field's unit gradient at every vertex, from the corners of a tetrahedron `step` round it. */
+const roughNormals = (field: Field, vertices: readonly number[], step: number): Float32Array => {
+    const normals = new Float32Array(vertices.length);
+    for (let v = 0; v < vertices.length; v += 3) {
+        const x = vertices[v];
+        const y = vertices[v + 1];
+        const z = vertices[v + 2];
+        const a = field(x + step, y - step, z - step);
+        const b = field(x - step, y - step, z + step);
+        const c = field(x - step, y + step, z - step);
+        const d = field(x + step, y + step, z + step);
+        const gx = a - b - c + d;
+        const gy = -a - b + c + d;
+        const gz = -a + b - c + d;
+        const length = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
+        normals[v] = gx / length;
+        normals[v + 1] = gy / length;
+        normals[v + 2] = gz / length;
     }
     return normals;
 };

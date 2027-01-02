@@ -25,6 +25,7 @@ import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import {
     distanceToRect,
+    expandRect,
     offsetRect,
     rectArea,
     rectCenter,
@@ -76,6 +77,7 @@ import { chunkWallsOf } from './chunkWalls';
 import { wallFacePoint } from './edgeFrame';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import type { PaintedLeaf } from './elements/paintedDoors';
+import type { RockFloor } from './elements/rockFloor';
 import { floodOf } from './flooding';
 import { type DrawnPart, MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
@@ -118,6 +120,9 @@ const lampLean = 0.45;
 
 /** A shaft's irradiance where it lands, per unit of its beam material's intensity. */
 const shaftGain = 30;
+
+/** The most of the margin round a flat area that is level on the rock floor of a cave, in metres. */
+const rockMargin = 0.25;
 
 /** The share of a floodlight's candela that the patch it lights sends back into the room. */
 const floodSpill = 0.06;
@@ -953,12 +958,15 @@ export class ChunkContext {
         this.paintedLeaves.set(door, leaf);
     }
 
-    /** Height of the open ground at a chunk-local point, from the floor plane; 0 unless the zone is open land. */
+    /** Height of the ground at a chunk-local point, from the floor plane; 0 on a floor that is not uneven. */
     groundHeight(point: Vec2): number {
         return groundHeight(this.terrain, point);
     }
 
-    /** Raises and sinks the open ground by `relief`. Call it before anything is set down on it. */
+    /** The rock floor a cave was given, drawn in place of its zone's (see `elements/rockFloor.ts`). */
+    rockFloor?: RockFloor;
+
+    /** Raises and sinks the ground by `relief`. Call it before anything is set down on it. */
     shapeGround(relief: Relief): void {
         this.terrain = { ...this.terrain, relief };
     }
@@ -973,12 +981,18 @@ export class ChunkContext {
         this.terrain = { ...this.terrain, pond };
     }
 
+    /** Whether the floor rises and falls: open land, the bed of a flood or the rock floor of a cave. */
+    get isUneven(): boolean {
+        return !isFlat(this.terrain);
+    }
+
     /**
-     * Keeps the ground level with the floor plane over `rect`, so pools and ruins sit on it. Whatever already
-     * stands beside it keeps the ground it stands on.
+     * Keeps the ground level with the floor plane over `rect` and `margin` round it, so pools and ruins sit on it. Whatever
+     * already stands beside it keeps the ground it stands on. Rock comes level far closer by than the land does.
      */
-    flatten(rect: Rect): void {
-        this.flatAreas.push(levelledAmong(rect, this.stoodAt, this.info.record.shaped));
+    flatten(rect: Rect, margin = 0): void {
+        const level = expandRect(rect, this.info.ground ? margin : Math.min(margin, rockMargin));
+        this.flatAreas.push(levelledAmong(level, this.stoodAt, this.info.record.shaped));
     }
 
     /**

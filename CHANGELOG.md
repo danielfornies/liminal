@@ -11,6 +11,25 @@ This is for dreams begun from now on.
 - On the lines that were given up, the tiles come off the further in you go. About half way there are none. Keep going and they start again.
 - The posters have been up for some time. There is nothing on them that you would need.
 
+## 2 January 2027, underfoot
+
+This applies to every dream, including the one you are in.
+
+- Somebody had swept the caves. The floors were as flat as a corridor, and nobody would say who had done it. The rock has been put back: it steps, it tips, and the grit lies where it fell.
+- There are no paths down there now. There are only places where the rock lets you through.
+- In hell the floor is what the lava left when it stopped. It stopped in the middle of things.
+- The boulders along the lava stood in a neat row, like the edge of a garden. There is no gardener. The lava has made its own banks.
+- The bridges, the ledges and the circles have been walked on by a great many people. You can feel it now.
+- The mine is still level. That one was people.
+
+## 2 January 2027, no neighbours
+
+The clearer ground is for every dream, including the one you are in. The distance is for places nobody has walked yet.
+
+- The cabins in the snow had begun to look like a village. They have been moved apart, and there are not so many.
+- Nobody puts up a watchtower or stacks logs next door any more. There is hardly ever a next door.
+- Fewer trees stand round them, and less lies about in the snow. The light in the window is the only thing out there.
+
 ## 2 January 2027, the walls of the megastructure
 
 This applies to every dream. In the one you are in, it applies to the rooms you have not seen yet.

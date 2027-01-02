@@ -111,6 +111,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     of black ice; a line of poles and their wires; a plantation felled to a grid of stumps, all but one tree; a hot spring steaming among the stones.
   - Shelter: a log cabin to walk into, its lamp lit and its stove going, only just empty, or left to the snow
     (Cabins, below); a homestead burnt down to its chimney; a watchtower; a hut over a hole in the ice.
+    The cabin is alone, with few trees and little else in the snow round it, and no other near (`lone` in `design/quarters.ts`).
   - Rock and ice: canyons with a frozen river for a floor, which runs on from one into the next; an icefall; a den
     hung with icicles; a mine mouth; a crevasse under a plank bridge; a bare ridge with cut wolves along it, one of them far too big.
   - Stranger things: people made of snow, all pointing at one empty place; a street of blocks of ice
@@ -383,7 +384,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   rock a few metres in from each mouth, so the ways on show as lights (`lightTheWay`), strung on a line of their own, so a
   wing whose power is failing takes fewer of them; where that would spoil the dark, moss or worms mark the mouths instead.
   What a cave is lit by claims its floor before the rock is carved (`nookBy`), and the rock opens round it.
-  Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
+  Some caves have hands, herds and hunts painted in ochre on the rock at eye height. **No cave has a path laid through it**: the
+  ways are uneven rock with grit in its hollows, here wider and there narrower.
   - **a cavern, a mine gallery or a bat roost may lie under black water** (`design/floods.ts`), and a cavern is then lit by moss alone;
   - a cavern of stalagmites and stalactites, lit over a whole stretch by a pool with tubes burning under its water, by a fire
     before painted walls, or by moss;

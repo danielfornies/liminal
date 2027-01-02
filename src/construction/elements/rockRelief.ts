@@ -63,6 +63,44 @@ const cellAt = (x: number, y: number, z: number): Cell => {
     return { value: cornerValue(own), middle: nearest, edge: second - nearest };
 };
 
+/** The cell of a flat lattice that a point of the floor lies in. */
+const floorCell = (x: number, z: number): Cell => cellAt(x, 0.5, z);
+
+/** How high the beds of a cave's floor stand over one another where they break off, in metres. */
+const stepMeters = 0.2;
+
+/** Broken rock underfoot: beds breaking off in low steps, slabs tipped against one another, and a runnel water wore. */
+const brokenFloor = (wx: number, wz: number, rolling: number, middle: number): number => {
+    const bed = (rolling + 0.03 * middle) / stepMeters;
+    const stepped = (Math.floor(bed) + smoothstep(0.55, 1, bed - Math.floor(bed))) * stepMeters;
+    const slab = floorCell(wx * 0.72 + 0.3 * middle, wz * 0.72 - 0.3 * middle);
+    const face = smoothstep(0.03, 0.26, slab.edge);
+    const runnel = smoothstep(0.2, 0.02, Math.abs(valueNoise(wx * 0.24 + 5.7, 3.1, wz * 0.24)));
+    return rolling * 0.35 + stepped * 0.65 + (slab.value - 0.45) * 0.44 * face - (1 - face) * 0.1 - runnel * 0.2;
+};
+
+/** Lava that ran and set: sheet over sheet, each ending in a blunt toe, swollen into pillows and split where it cooled. */
+const moltenFloor = (wx: number, wz: number, rolling: number, middle: number): number => {
+    const flow = wx * 0.19 + wz * 0.13 + 5.2 * rolling + 0.45 * middle;
+    const run = flow - Math.floor(flow);
+    const sheet = smoothstep(0, 0.22, run) * (1 - 0.95 * run);
+    const pillow = floorCell(wx * 0.82 + 7.3 + 0.35 * middle, wz * 0.82 - 0.35 * middle);
+    const swollen = Math.max(0, 1 - (pillow.middle / 0.8) ** 2) * (0.35 + 0.65 * pillow.value);
+    const crease = smoothstep(0.16, 0, pillow.edge);
+    const split = smoothstep(0.1, 0, Math.abs(valueNoise(wx * 0.5 + 1.9, 7.7, wz * 0.5)));
+    return rolling * 0.7 + sheet * 0.4 + swollen * 0.46 - crease * 0.12 - split * 0.2 - 0.25;
+};
+
+/** The slow rise and fall of a cave's floor at a point of the world, in metres, the same whatever its rock. */
+export const floorRolling = (wx: number, wz: number): number => 0.34 * valueNoise(wx * 0.27, 1.7, wz * 0.27);
+
+/** The lie of rock underfoot, shaped by its `grain`, at a point of the world: metres over or under a level floor. */
+export const floorRelief = (grain: RockGrain, wx: number, wz: number): number => {
+    const middle = valueNoise(wx * 0.8 + 13.3, 0.4, wz * 0.8);
+    const fine = 0.03 * valueNoise(wx * 2.2, 9.2, wz * 2.2);
+    return (grain === 'broken' ? brokenFloor : moltenFloor)(wx, wz, floorRolling(wx, wz), middle) + fine;
+};
+
 /** Teats of rock hanging from a roof, the roots of the dripstone that grows there, up to 1 at their tips. */
 const teats = (wx: number, wz: number): number => {
     const { value, middle, edge } = cellAt(wx * 1.05, 0.5, wz * 1.05);

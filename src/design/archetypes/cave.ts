@@ -169,7 +169,7 @@ const paintedByHand = (context: ChunkContext, cave: Cave, overlooked = false): v
 export const hollow = (
     context: ChunkContext,
     spaces: readonly CaveSpace[],
-    rock: Pick<CaveOptions, 'rugged' | 'grain'> & { materials?: readonly MaterialKey[] } = {},
+    rock: Pick<CaveOptions, 'rugged' | 'grain' | 'floor'> & { materials?: readonly MaterialKey[] } = {},
 ): Cave => {
     const cave = carveCave(context, { materials: stoneOf(context), ...rock, spaces, joins: hollowedAlike });
     paintedByHand(context, cave);
@@ -520,7 +520,7 @@ export const scree = (context: ChunkContext, cave: Cave, count: number, grows = 
 
         addRockBlob(
             context,
-            [at[0], radius * 0.35, at[1]],
+            [at[0], context.groundHeight(at) + radius * 0.3, at[1]],
             [radius * random.range(0.9, 1.4), radius * random.range(0.5, 0.8), radius],
             dryOf(context),
         );
@@ -595,6 +595,7 @@ const cavern: Archetype = {
             ...pillars(context, random.integer(0, 2)),
         ]);
         if (fire) {
+            context.flatten(rectAround(fire, 0.6));
             addFirePit(context, { position: fire, turns: 0 }, 0.6);
             paintedByHand(context, cave, true);
             mouthLamps(context, cave, trails);
@@ -698,7 +699,8 @@ export const buildSinkhole = (
         fallback: random.pick([12, 18]),
         wall: wetOf(context),
         floor: floorOf(context),
-    };
+        grain: context.info.record.zone === 'hell' ? 'molten' : 'broken',
+    } as const;
     const shaft = pillar
         ? addPillarShaft(context, middle, { ...hole, pillar })
         : addWindingShaft(context, middle, hole);
@@ -744,7 +746,11 @@ const sinkhole: Archetype = {
                 const bed = -shaft.depth;
                 addFall(context, [x, (cave.roofAt([x, z]) ?? roof) + 0.3, z], 0.16, bed + 0.1, 'riverFall');
                 context.mesh.disc(wetOf(context), [x, z], [0, 1.5], bed + 0.03);
-                addBrokenRing(context, [x, z], 1.45, bed, { heights: [0.12, 0.34], wall: wetOf(context) });
+                addBrokenRing(context, [x, z], 1.45, bed, {
+                    heights: [0.12, 0.34],
+                    wall: wetOf(context),
+                    grain: 'broken',
+                });
                 context.addEmitter('fountain', [x, bed + 0.6, z]);
                 // Something bright a little way down, so the hole throws its light up into the dome.
                 context.addLight([x, -Math.min(shaft.depth - 1.5, 3.2), z], {
@@ -1000,6 +1006,7 @@ const chasm: Archetype = {
         });
         const [from, to] = [frame.point(bridgeAt, across - 1.2), frame.point(bridgeAt, across + width + 1.2)];
         addPlankBridge(context, from, to, 1.3);
+        for (const end of [from, to]) context.flatten(rectAround(end, 0.7));
         const ways = waysToBridge(context, frame, { across, width, bridgeAt }, trails);
         const [long, wide] = [size / 2 - 2, width / 2 + 2.8];
         const cave = hollow(context, [
@@ -1132,6 +1139,7 @@ const fallenRoof: Archetype = {
         addSunShaft(context, expandRect(opening, -0.3), context.ceilingHeight);
         context.addDaylight(rectAround(landing, 2), 3);
         if (roomForHeap) placement.reserve(rectAround(landing, heap));
+        context.flatten(rectAround(landing, heap * 0.6));
         const cave = hollow(context, [
             ...chamberWithPassages(context, { hub, trails, roof }),
             ...clearings([discKeepout(landing, heap + 0.6)], 4),
@@ -1262,7 +1270,7 @@ const mineGallery: Archetype = {
             const index = random.integer(7, points.length - 8);
             if (station(index) && carts.every((other) => Math.abs(other - index) > 6)) carts.push(index);
         }
-        const cave = hollow(context, [
+        const spaces: CaveSpace[] = [
             ...passagesAlong(trails, half, random.range(2.75, 3)),
             { kind: 'chamber', center: hub, radii: [2.2, 2], turn: random.range(0, Math.PI), roof: 3.2 },
             ...carts.map((index): CaveSpace => {
@@ -1275,7 +1283,9 @@ const mineGallery: Archetype = {
                     roof: 3.1,
                 };
             }),
-        ]);
+        ];
+        // Levelled once, for the rails.
+        const cave = hollow(context, spaces, { floor: { strength: 0.22 } });
         if (!long) return;
 
         addMineRails(
@@ -1366,7 +1376,6 @@ const lakeShore: Archetype = {
                 ? litPool(context)
                 : { depth: 0.4, rim: wetOf(context), water: 'caveWater', bed: 'caveSand' },
         );
-        context.mesh.polygon('caveSand', shore, 0.014, 'up', [outline]);
         if (light === 'water') glowOverPool(context, outline, 9);
         else if (light === 'boat')
             addRowBoat(
@@ -1394,10 +1403,14 @@ const lakeShore: Archetype = {
                 ),
             );
         }
-        const cave = hollow(context, [
-            ...chamberWithPassages(context, { hub: center, trails, roof, inset: 2 }),
-            ...clearings([rectKeepout(water, 1.4)], 3.4),
-        ]);
+        const cave = hollow(
+            context,
+            [
+                ...chamberWithPassages(context, { hub: center, trails, roof, inset: 2 }),
+                ...clearings([rectKeepout(water, 1.4)], 3.4),
+            ],
+            { floor: { shore: { soil: 'caveSand', outline: shore } } },
+        );
         for (let straws = random.integer(2, 4); straws > 0; straws--) {
             const at = anywhere(context, 2);
             const top = cave.roofAt(at);
@@ -1589,11 +1602,12 @@ const iceCave: Archetype = {
                 ...chamberWithPassages(context, { hub, trails, roof, half: 1.5, passageRoof: random.range(2.9, 3.8) }),
                 ...pillars(context, random.integer(0, 2)),
             ],
-            { rugged: 0.6, materials: ['crevasseIce', 'crevasseIce', 'fallIceDeep'] },
+            { rugged: 0.6, materials: ['crevasseIce', 'crevasseIce', 'fallIceDeep'], floor: { strength: 0.7 } },
         );
         const lake = ragged(context, hub, [random.range(3, 4.4), random.range(2.4, 3.6)], {
             turn: random.range(0, Math.PI),
         });
+        context.flatten(boundsOf(lake));
         mesh.polygon('blackIce', lake, 0.012, 'up');
         for (let row = random.integer(16, 26); row > 0; row--) {
             const at = anywhere(context, 1.5);
