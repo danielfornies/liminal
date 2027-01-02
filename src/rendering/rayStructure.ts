@@ -1,4 +1,4 @@
-import { abs, clamp, float, floor, fract, length, max, min, mix, select, sign, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, clamp, float, floor, fract, max, min, mix, select, sign, vec3, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { hash13 } from '../materials/volumeMaterial';
@@ -7,9 +7,6 @@ import { hash13 } from '../materials/volumeMaterial';
  * What the structures drawn in place of a sky are built of (`structureBeyond.ts`, `cityBeyond.ts`): boxes met by a ray
  * that walks a grid of cells, and the patterns laid on their faces.
  */
-
-/** The length of the vector `x`, `y`. */
-export const distanceOf = (x: Node<'float'>, y: Node<'float'>) => length(vec2(x, y));
 
 /** Smooth noise from 0 to 1 over `point`, a lump to a unit, a pattern of its own for each `salt`. */
 export const lumps = (point: Node<'vec2'>, salt: number | Node<'float'>) => {

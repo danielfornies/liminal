@@ -36,6 +36,7 @@ import { deepLiftConfig } from './design/deepLift';
 import { drainConfig } from './design/draining';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
+import { isEndlessRoom } from './design/endlessRooms';
 import { lampBefore } from './design/followingDark';
 import { nearnessAt, underWave, type WaveWonder, waveStance } from './design/greatWave';
 import { isEstateRoom } from './design/hillEstate';
@@ -2788,7 +2789,8 @@ export class App {
         const airs = performance.now();
         this.atmosphere.update(deltaSeconds, this.camera, air, castersMoved, sky.traits);
         this.waitingWork += performance.now() - airs;
-        const { u_summer } = this.shared;
+        const { u_summer, u_looksOut } = this.shared;
+        u_looksOut.value = Number(isEndlessRoom(record.archetype));
         const inSummer = Number(this.isSettingOff || isEstateRoom(record.archetype));
         u_summer.value += (inSummer - u_summer.value) * (this.hazeSettled ? dampFactor(summerRate, deltaSeconds) : 1);
         this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);

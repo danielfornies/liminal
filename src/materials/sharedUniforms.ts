@@ -399,6 +399,8 @@ export const createSharedUniforms = () => ({
      * and the eye is used to the glare of its walls and lets them blaze (`EyeAdaptation.ts`).
      */
     u_summer: sharedNumber(0),
+    /** 1 in a room without walls that looks out on the endless structure, 0 anywhere else: the well over it is wider (`wellAt`). */
+    u_looksOut: sharedNumber(0),
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
     u_cover: texture(new DepthTexture(1, 1)),
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */

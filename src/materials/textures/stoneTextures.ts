@@ -40,6 +40,9 @@ export const marbleTexture = ({ seed, base, vein, alternate, slabs = 0, size = 1
         .toTextureSet(1.2);
 };
 
+/** The holes the ties of the boards left, in metres. */
+const tieHoleRadius = 0.035;
+
 /** Concrete cast against timber boards: horizontal planks, their grain and tie holes, its pores from a photograph. */
 export const boardFormedConcreteTexture = ({
     seed,
@@ -66,7 +69,8 @@ export const boardFormedConcreteTexture = ({
             const grain = noise.fractal(u, v, 2, 3, 48) * 0.6 + noise.sample(u, v, 128) * 0.4;
             const joint = smoothstep(0.03, 0, Math.min(local, 1 - local));
             const holeU = (u * 4 + (board % 2) * 0.5) % 1;
-            const hole = Math.hypot((holeU - 0.5) * 4, (local - 0.5) * boards * 0.3) < 0.12 && board % 2 === 0;
+            const offHole: Vec2 = [((holeU - 0.5) * meters[0]) / 4, ((local - 0.5) * meters[1]) / boards];
+            const hole = Math.hypot(...offHole) < tieHoleRadius && board % 2 === 0;
             writeRgb(texel.color, color, (0.9 + shade * 0.1 + grain * 0.08 - joint * 0.12) * (hole ? 0.45 : 1));
             texel.relief = hole ? 0 : 0.6 + grain * 0.3 - joint * 0.3;
             texel.roughness = 0.88;

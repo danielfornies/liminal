@@ -232,8 +232,14 @@ export type PlumeSpec = { kind: 'plume' } & (
  */
 export type FallsSpec = { kind: 'falls'; color: string; opacity: number; whiteness?: number };
 
+/**
+ * A wall that is not there: it shows what the sky would along each look, whatever stands behind it (see
+ * `beyondMaterial.ts`). `color` is what is left of it from far off.
+ */
+export type BeyondSpec = { kind: 'beyond'; color: string };
+
 export type MaterialSpec =
-    StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | FallsSpec | VolumeSpec | FlameSpec | PlumeSpec;
+    StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | FallsSpec | VolumeSpec | FlameSpec | PlumeSpec | BeyondSpec;
 
 /** Whether a set's pixels were handed to another thread, which leaves it with none. */
 const isGivenAway = ({ map }: TextureSet): boolean => map.pixels.length === 0;
