@@ -15,6 +15,7 @@ import type { ArchetypeId } from '.';
 import type { Archetype } from './archetype';
 import { isGivenUp, isMosaic, metroLamps } from './metro';
 import { passageHalf } from './metroLineKit';
+import { sprayLining } from './metroWear';
 import { type AxisFrame, alongHeading, alongIn, axisFrame, fixtureState } from './recipes';
 import { add, flatSpots, keepWayClear, type Mouth, mouthsOf, spotsAlong, tubeField, unionOf } from './sweeps';
 
@@ -132,6 +133,7 @@ const lineWalk = (context: ChunkContext, walk: Walk, fields: readonly WayField[]
     context.fitsItsCeiling = true;
     const field = rememberedField(unionOf(fields, 0.5));
     const tunnel = buildTunnel(context, { field, section, finish, face: isBare ? 'caveRock' : finish.upper });
+    if (!isBare) sprayLining(context, tunnel);
     keepWayClear(context, { field, spines });
     return { tunnel, field, isBare, crown: section.crown };
 };

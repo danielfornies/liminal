@@ -499,6 +499,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       on either side, over a staging with steps at both ends, so whoever walks between two trains goes up and over.
     - Where a room has a way out on both sides its cars stand open too, or nobody could get across.
     - Every sixth room is a crossing, clear of trains, and a room at the end of a shed is kept clear by its `variant`.
+    - What a car has lost goes by its `wear` and its `look`, one of `carLooks`: panes, seats, straps. What is sprayed on it is
+      laid over it afterwards (`sprayCar`), from a stream of its own.
+  - **The mood says how far gone it is** (`metroWearOf`, `design/wear.ts`): in a hopeful one it could open tomorrow, in a melancholy one
+    its lamps are out and its walls are sprayed (`metroWear.ts`), and in a menacing one the glass is on the floor. Paint on a
+    curved wall is laid by `layOnLining`, broken glass by `props/shatteredGlass.ts`.
   - **In a city by the sea** (`isMosaic`, one floor in five or so) the tunnels are arches of concrete, and the stations low broad
     halls in white tile (`hall` in `stations`), their dado, columns and benches covered in broken mosaic (`metroShards`).
   - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that
@@ -511,7 +516,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     only in the worlds that settled one. A short climb is always a stair; keep a lift for depth, or for something strange.
   - The way up is the **escalators**, stopped, or the **escape shaft**, a stair wound up inside iron rings. Neither the
     tunnel nor the platform climbs, but for a few (`keepsToLine`).
-  - **A floor given up is lived in, not wrecked** (`isGivenUp`): rusted rings, a barricade, a camp round a fire, roots through
+  - **A floor given up is lived in** (`isGivenUp`), and is never less far gone than `left`: rusted rings, a barricade, a camp round a fire, roots through
     the lining, and light from what glows on its own. A whole floor is so, or none of it.
   - **A tunnel given up may stand in black water**, its track running on down under it: whole, down a long slope and up again
     (`design/dips.ts`), or with only its floor lowered (`design/floods.ts`). `isFlooded` tells either. No camp or barricade is
@@ -649,6 +654,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     shutters down and light under one of them, and a baggage carousel going round very slowly with one suitcase on it.
   - The **gates** along it: seats back to back before a wall of glass, and a desk where a screen may have been left on. A door in the
     glass stands open onto the field now and then. Neither the hall nor the field builds a wall there (`airportSide`): the hall glazes it.
+  - The halls are raised over whatever stands in them (`raiseTerminal` in `construction/elements/terminalHall.ts`): a ceiling of pale
+    boards that swells from side to side and meets the next room's, on white steel columns that branch. Keep what stands in a hall clear of
+    `columns`, or that column is left out.
+  - **The mood says how far gone the halls are** (`design/wear.ts`): boards down from the ceiling, seats gone, panes cracked or out. In
+    the uncanny moods statues wait in the seats and in line at the desk (`design/waitingStatues.ts`), and in a menacing one the line has
+    turned round.
   - The **field**, open to the night: the apron, painted in stands; steps on wheels that can be climbed to where a plane's door would be;
     one airliner; the runway, its white lamps going off both ways; and the grass past it. Its lamps are drawn from afar too
     (`drawFarField`), so they never stop short.
@@ -656,8 +667,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     over nine rooms (`standOf`). Each room draws the triangles whose middles lie in it, near by and from afar. `form.ts` holds its
     measures. Change it there, and not by eye.
   - A **skybridge** (`props/skybridge.ts`) runs to its door from a door in the gate's glass: up a stair with walls, through the round room
-    it turns on, and along the tunnel to the cabin, which can be walked as far as a curtain. Steps go down from its cab to the apron. It
-    passes from one room into the next over the ground, which a room says with `addRaisedWay`.
+    it turns on, and along the tunnel to the cabin. Steps go down from its cab to the apron. It passes from one room into the next over
+    the ground, which a room says with `addRaisedWay`.
+  - The **cabin** (`jetliner/cabin.ts`) runs through three rooms, from the cockpit's door to the back galley, and lets out by the door at
+    the back, down steps on wheels. Over the middle room its aisle only `passesOver`. The whole plane has one mood (`planeMoodAt` in
+    `WorldLayout.ts`), so it is as far gone at its tail as at its nose: lockers open, masks down, somebody still in a seat.
   - No stair stands out on the field (`isOnField`): where the next airport lies higher, there is a wall.
 - **Viaducts** (`viaduct.ts`, `construction/elements/viaductDecks.ts`, families `megastructure` and `sprawl`): empty roads in the air
   by night, one over another, in a fog with no bottom to it (`design/viaductLines.ts`). **No sign on them says anything**, and none

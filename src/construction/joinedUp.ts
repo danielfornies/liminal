@@ -1,7 +1,7 @@
 import type { ChunkInfo } from '../types/chunk';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
-import { buildWalkGraph, flood, isEntered, openingCells } from './walkGraph';
+import { buildWalkGraph, flood, isEntered, openingGroups } from './walkGraph';
 
 /** How many times a room's stairs are laid again round what it is built of, before it gives that up for them. */
 export const climbsBeforeGivingUp = 6;
@@ -15,11 +15,12 @@ const climbs = ({ edges }: ChunkInfo): boolean =>
 /** Whether every opening of a built room can be reached from every other on foot. */
 const isJoinedUp = (context: ChunkContext): boolean => {
     const graph = buildWalkGraph(context);
-    const [first, ...others] = openingCells(context, graph);
-    if (!first) return true;
+    return openingGroups(context, graph).every(([first, ...others]) => {
+        if (!first) return true;
 
-    const reached = flood(graph, first.cells);
-    return others.every((opening) => isEntered(graph, reached, opening.cells));
+        const reached = flood(graph, first.cells);
+        return others.every((opening) => isEntered(graph, reached, opening.cells));
+    });
 };
 
 /**

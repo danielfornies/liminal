@@ -1,8 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { directionTo, distanceBetween } from '../../shared/geometry';
+import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
+import { addStruckPane } from './shatteredGlass';
 
 /** What a metro leaves behind it: the track, the signs that say nothing, the gates, and what people carried down there. */
 
@@ -206,16 +208,21 @@ export const addStationSign = (context: ChunkContext, placement: PropPlacement, 
         mesh.box(paint, [-0.9, height - 0.13, 0.03], [0.9, height + 0.13, 0.036], ['n']);
     });
 
-/** A hoarding in an iron frame `width` wide: bare and brown with old paste, with a sheet still hanging from it, or blank white. */
+/**
+ * A hoarding in an iron frame `width` wide: bare and brown with old paste, with a sheet still hanging from it, or blank white. Where it is
+ * `struck`, the glass it had over it is mostly gone.
+ */
 export const addPosterFrame = (
     context: ChunkContext,
     placement: PropPlacement,
-    { width, bottom, tall }: { width: number; bottom: number; tall: number },
+    { width, bottom, tall, struck }: { width: number; bottom: number; tall: number; struck?: SeededRandom },
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const half = width / 2;
         const top = bottom + tall;
+        if (struck)
+            addStruckPane(context, { across: [-half, half], up: [bottom, top], out: 0.03, state: 'broken' }, struck);
         mesh.box('shroudLinen', [-half, bottom, -0.14], [half, top, 0.01], ['n']);
         for (const [x0, y0, x1, y1] of [
             [-half - 0.05, bottom - 0.05, half + 0.05, bottom],

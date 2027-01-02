@@ -7,13 +7,20 @@ import { addFlight, stepCount } from '../elements/stairs';
 /** How wide the steps for a plane are, how deep each of them, how long the landing at their head, and how far they reach from the door in all. */
 export const airstairs = { wide: 1.5, tread: 0.25, landing: 0.9, reach: 5.7 } as const;
 
+type Steps = {
+    head: Vec2;
+    rise: number;
+    /** How deep each step is, where there is less room for them than they would take. */
+    tread?: number;
+};
+
 /**
  * Steps on wheels, as they are rolled up to the door of a plane, climbing towards +x to a landing at `head`, `rise` metres up, with a rail
  * all round. They can be climbed. There is no door at the top.
  */
-export const addAirstairs = (context: ChunkContext, { head, rise }: { head: Vec2; rise: number }): void => {
+export const addAirstairs = (context: ChunkContext, { head, rise, tread = airstairs.tread }: Steps): void => {
     const { mesh } = context;
-    const { wide, tread, landing } = airstairs;
+    const { wide, landing } = airstairs;
     const run = stepCount(rise) * tread;
     const [end, middle] = head;
     const [top, foot] = [end - landing, end - landing - run];

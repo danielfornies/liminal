@@ -2,7 +2,6 @@ import type { MaterialKey } from '../../../materials/materialCatalog';
 import { lerp } from '../../../shared/math';
 import type { Vec2, Vec3 } from '../../../types/geometry';
 import { type Sheet, Skin } from '../../Skin';
-import { drawCabin } from './cabin';
 import { bodyAt, jetliner, skinAt, turnAtHeight, wingSection } from './form';
 
 /** How finely it is drawn: as it is walked round, or as it stands a long way off. */
@@ -36,9 +35,10 @@ const patch = (
     skin.sheet(material, rows, { towards: [out[0], out[1] - (top + foot) / 2, 0] });
 };
 
-/** The door at the front on the left, as the body's skin has it: from where to where along it, and from its sill to its head round it. */
-const doorway = (): { along: Vec2; round: Vec2 } => {
-    const { from, wide, high } = jetliner.door;
+/** A door on the left that stands open, as the body's skin has it: from where to where along it, and from its sill to its head round it. */
+export type Doorway = { along: Vec2; round: Vec2 };
+
+const doorwayOf = ({ from, wide, high }: { from: number; wide: number; high: number }): Doorway => {
     const at = from + wide / 2;
     return {
         along: [from, from + wide],
@@ -46,17 +46,30 @@ const doorway = (): { along: Vec2; round: Vec2 } => {
     };
 };
 
+/** The two doors on the left that stand open, at the front and at the back. */
+export const doorways = (): readonly [Doorway, Doorway] => [doorwayOf(jetliner.door), doorwayOf(jetliner.backDoor)];
+
 const bodyStations = (grain: JetlinerGrain): number[] => {
-    const { along } = doorway();
+    const [front, back] = doorways();
     if (grain === 'far') return [0, 0.2, 0.8, 1.75, 2.6, 3.8, 6, 14, 23.6, 27.5, 31.5, 35.3, 37.57];
 
     const nose = [0, 0.03, 0.08, 0.15, 0.25, 0.4, 0.6, 0.85, 1.15, 1.45, 1.75, 2, 2.3, 2.6, 2.9, 3.2, 3.6, 4.1];
-    return [...nose, ...along, 6, 6.7, ...evenly(8, 23, 10), ...evenly(23.6, 37.3, 20), 37.57];
+    return [
+        ...nose,
+        ...front.along,
+        6,
+        6.7,
+        ...evenly(8, 23, 10),
+        ...evenly(23.6, 29.5, 9),
+        ...back.along,
+        ...evenly(31.6, 37.3, 9),
+        37.57,
+    ];
 };
 
-/** The body: white over grey, its foot drawn up to a tail, and the door at the front standing open. */
+/** The body: white over grey, its foot drawn up to a tail, and the doors on its left standing open. */
 const drawBody = (skin: Skin, grain: JetlinerGrain): void => {
-    const { along, round } = doorway();
+    const open = doorways();
     const [line, low] = [2.05, 1.8];
     /** The grey of the belly begins at one height all along, so it runs out where the body draws up to its nose and its tail. */
     const settled = (at: number, turn: number): number => {
@@ -70,7 +83,7 @@ const drawBody = (skin: Skin, grain: JetlinerGrain): void => {
     };
     const fine = grain === 'near';
     const even = evenly(-Math.PI, Math.PI, fine ? 64 : 18).slice(0, -1);
-    const kept = fine ? [...round, -line, line] : [-line, line];
+    const kept = fine ? [...open.flatMap(({ round }) => round), -line, line] : [-line, line];
     const turns = [...even.filter((turn) => kept.every((at) => Math.abs(at - turn) > 0.03)), ...kept].sort(
         (a, b) => a - b,
     );
@@ -80,7 +93,7 @@ const drawBody = (skin: Skin, grain: JetlinerGrain): void => {
         (row, place) => {
             const at = (stations[row] + stations[row + 1]) / 2;
             const turn = place + 1 < turns.length ? (turns[place] + turns[place + 1]) / 2 : Math.PI;
-            if (fine && within(at, along) && within(turn, round)) return undefined;
+            if (fine && open.some(({ along, round }) => within(at, along) && within(turn, round))) return undefined;
             return Math.abs(turn) > line ? grey : white;
         },
         stations.map((at) => turns.map((turn) => skinAt(at, settled(at, turn)))),
@@ -571,7 +584,7 @@ const drawFittings = (skin: Skin): void => {
         };
         const { floor, door, backDoor, windows } = jetliner;
         outline(door.from, door.wide, [floor, floor + door.high]);
-        outline(backDoor, 0.82, [floor + 0.02, floor + 1.84]);
+        outline(backDoor.from, backDoor.wide, [floor, floor + backDoor.high]);
         for (const from of [14.75, 15.82]) outline(from, 0.53, [floor + 0.32, floor + 1.36]);
         // The holds open on the right.
         if (way > 0) for (const from of [8.3, 24.4]) outline(from, 1.82, [2.02, 3.2]);
@@ -635,10 +648,7 @@ export const jetlinerSkin = (grain: JetlinerGrain): Skin => {
 
     const skin = new Skin();
     for (const draw of [drawBody, drawFairing, drawWings, drawTail, drawEngines, drawWheels]) draw(skin, grain);
-    if (grain === 'near') {
-        drawFittings(skin);
-        drawCabin(skin, doorway());
-    }
+    if (grain === 'near') drawFittings(skin);
     drawn.set(grain, skin);
     return skin;
 };

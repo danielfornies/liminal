@@ -1,16 +1,21 @@
-import { BufferGeometry, Float32BufferAttribute, Matrix4 } from 'three';
+import { type BufferGeometry, Matrix4 } from 'three';
 import type { Stand } from '../../../design/airportHalls';
+import { type WearState, wearConfig, wearStateOf } from '../../../design/wear';
 import { worldConfig } from '../../../design/worldConfig';
 import type { MaterialKey } from '../../../materials/materialCatalog';
 import { clamp } from '../../../shared/math';
 import type { ChunkInfo } from '../../../types/chunk';
 import type { PropPlacement, Rect, Vec2 } from '../../../types/geometry';
-import { steadyLight } from '../../../types/lights';
+import { flickeringLight, steadyLight } from '../../../types/lights';
+import type { Mood } from '../../../types/moods';
 import type { ChunkContext } from '../../ChunkContext';
 import type { MeshBatcher } from '../../MeshBatcher';
+import { type Facets, type Skin, shapeOf } from '../../Skin';
+import { addAirstairs } from '../airstairs';
+import { addFigure } from '../figures';
 import { addSkybridge, drawSkybridge } from '../skybridge';
-import { cabin } from './cabin';
-import { type JetlinerGrain, jetlinerSkin } from './draw';
+import { cabin, cabinHalfAt, cabinSkin, lightedBays } from './cabin';
+import { doorways, type JetlinerGrain, jetlinerSkin } from './draw';
 import { jetliner } from './form';
 
 /**
@@ -51,23 +56,23 @@ export const withinCell = (rect: Rect, cell: Vec2): Rect | undefined => {
     return kept.x1 - kept.x0 > 0.02 && kept.z1 - kept.z0 > 0.02 ? kept : undefined;
 };
 
-type Shapes = Map<MaterialKey, BufferGeometry>;
+type Shapes = ReadonlyMap<MaterialKey, BufferGeometry>;
 const shapes = new Map<string, Shapes>();
 
-/** The airliner shared out over the rooms of its stand, each triangle in the one its middle lies in. */
-const shapesIn = (grain: JetlinerGrain, cell: Vec2): Shapes => {
-    const nameOf = ([over, back]: Vec2): string => `${grain}:${over},${back}`;
+/** What `skin` holds, shared out over the rooms of the stand, each triangle in the one its middle lies in, and kept under `name`. */
+const shapesIn = (name: string, skin: () => Skin, cell: Vec2): Shapes => {
+    const nameOf = (room: readonly number[]): string => `${name}:${room.join()}`;
     const known = shapes.get(nameOf(cell));
     if (known) return known;
 
-    const shares = new Map<string, Map<MaterialKey, { positions: number[]; normals: number[] }>>();
+    const shares = new Map<string, Map<MaterialKey, Facets>>();
     for (const over of [-1, 0, 1]) for (const back of [-1, 0, 1]) shares.set(nameOf([over, back]), new Map());
-    for (const [material, { positions, normals }] of jetlinerSkin(grain).parts)
+    for (const [material, { positions, normals }] of skin().parts)
         for (let start = 0; start < positions.length; start += 9) {
             const middleOf = (axis: number): number =>
                 (positions[start + axis] + positions[start + 3 + axis] + positions[start + 6 + axis]) / 3;
-            const [over, back] = [middleOf(0), middleOf(2) - noseBefore].map((at) =>
-                clamp(Math.round(at / size), -1, 1),
+            const [over, back] = [middleOf(0), middleOf(2) - noseBefore].map(
+                (at) => clamp(Math.round(at / size), -1, 1) + 0,
             );
             const share = shares.get(nameOf([over, back]));
             const part = share?.get(material) ?? { positions: [], normals: [] };
@@ -77,30 +82,25 @@ const shapesIn = (grain: JetlinerGrain, cell: Vec2): Shapes => {
                 part.normals.push(normals[corner]);
             }
         }
-    for (const [name, share] of shares)
-        shapes.set(
-            name,
-            new Map(
-                [...share].map(([material, { positions, normals }]) => {
-                    const geometry = new BufferGeometry();
-                    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-                    geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-                    return [material, geometry];
-                }),
-            ),
-        );
+    for (const [room, share] of shares)
+        shapes.set(room, new Map([...share].map(([material, facets]) => [material, shapeOf(facets)])));
     return shapes.get(nameOf(cell)) ?? new Map();
 };
 
 const unmoved = new Matrix4();
 
-/** Draws the part of the airliner that lies in one room of its stand, inside the stand's own frame. */
-export const drawJetliner = (mesh: MeshBatcher, cell: Vec2, grain: JetlinerGrain): void =>
+const drawShare = (mesh: MeshBatcher, name: string, skin: () => Skin, cell: Vec2): void =>
     mesh.withoutRefinement(() => {
-        for (const [material, shape] of shapesIn(grain, cell))
-            mesh.prepared(material, `jetliner:${grain}:${cell.join()}:${material}`, () => shape.clone(), unmoved);
-        if (grain === 'far') drawSkybridge({ mesh, within: (rect) => withinCell(rect, cell) }, bridge, false);
+        for (const [material, shape] of shapesIn(name, skin, cell))
+            mesh.prepared(material, `jetliner:${name}:${cell.join()}:${material}`, () => shape.clone(), unmoved);
     });
+
+/** Draws the part of the airliner that lies in one room of its stand, inside the stand's own frame. */
+export const drawJetliner = (mesh: MeshBatcher, cell: Vec2, grain: JetlinerGrain): void => {
+    drawShare(mesh, grain, () => jetlinerSkin(grain), cell);
+    if (grain === 'far')
+        mesh.withoutRefinement(() => drawSkybridge({ mesh, within: (rect) => withinCell(rect, cell) }, bridge, false));
+};
 
 /** How far from the middle the bridge ends, clear of the door where it has swung back along the body. */
 const sill = 2.36;
@@ -108,22 +108,51 @@ const sill = 2.36;
 /** The middle of the door, which the bridge runs to. */
 const bridge = { middle: jetliner.door.from + jetliner.door.wide / 2 - noseBefore } as const;
 
+/** Each of `ends` with the one after it. */
+const pairs = (ends: readonly number[]): Vec2[] => ends.slice(1).map((end, index) => [ends[index], end]);
+
+type Solid = { across: Vec2; along: Vec2; high: Vec2 };
+
+/** A stretch of the cabin's side from `from` to `to`, where the body is as wide as it is halfway along that. */
+const sideOf = (way: number, [from, to]: Vec2): Solid => {
+    const half = cabinHalfAt((from + to) / 2, jetliner.floor + 1) - 0.02;
+    return { across: way > 0 ? [half, half + 0.18] : [-half - 0.18, -half], along: [from, to], high: [1.76, 5.9] };
+};
+
+/** The sides of the cabin, drawing in towards the tail, with its two open doors left out. */
+const sideSolids = (): Solid[] => {
+    const { door, backDoor } = jetliner;
+    const ends = [24, 27, 28.6, backDoor.from];
+    const right: Vec2[] = [[cabin.from, ends[0]], ...pairs([...ends, cabin.to])];
+    const left: Vec2[] = [
+        [cabin.from, door.from],
+        [door.from + door.wide, ends[0]],
+        ...pairs(ends),
+        [backDoor.from + backDoor.wide, cabin.to],
+    ];
+    return [...right.map((stretch) => sideOf(1, stretch)), ...left.map((stretch) => sideOf(-1, stretch))];
+};
+
 /** What of it stops a body: each from where to where along and across it, and from how high to how high. */
-const solids: readonly { across: Vec2; along: Vec2; high: Vec2 }[] = [
+const solids: readonly Solid[] = [
     { across: [-1.75, 1.75], along: [0.5, cabin.from], high: [1.76, 5.9] },
-    { across: [-1.95, 1.95], along: [cabin.from, cabin.to], high: [1.76, jetliner.floor - 0.02] },
-    { across: [1.8, 1.98], along: [cabin.from, cabin.to], high: [1.76, 5.9] },
-    { across: [-1.98, -1.8], along: [cabin.from, jetliner.door.from], high: [1.76, 5.9] },
-    { across: [-1.98, -1.8], along: [jetliner.door.from + jetliner.door.wide, cabin.to], high: [1.76, 5.9] },
-    { across: [-1.95, 1.95], along: [cabin.to - 0.1, 10.5], high: [1.76, 5.9] },
-    { across: [-2.1, 2.1], along: [10.5, 22.4], high: [1.32, 5.9] },
-    { across: [-1.9, 1.9], along: [22.4, 29], high: [1.8, 5.9] },
+    { across: [-1.95, 1.95], along: [cabin.from, 10.5], high: [1.76, jetliner.floor - 0.02] },
+    { across: [-2.1, 2.1], along: [10.5, 22.4], high: [1.32, jetliner.floor - 0.02] },
+    { across: [-1.9, 1.9], along: [22.4, 27], high: [1.8, jetliner.floor - 0.02] },
+    { across: [-1.6, 1.6], along: [27, cabin.to], high: [2.1, jetliner.floor - 0.02] },
+    { across: [-1.6, 1.6], along: [cabin.to - 0.1, 34], high: [2.6, 5.9] },
+    ...sideSolids(),
     { across: [0.6, 1.9], along: [cabin.galley[0], cabin.galley[1]], high: [jetliner.floor, 5.5] },
     ...[-1, 1].flatMap((way) => {
         const beside = (from: number, to: number): Vec2 => (way > 0 ? [from, to] : [-to, -from]);
         const { engine, mainWheel } = jetliner;
         return [
             { across: beside(0.46, 1.85), along: [6.03, 6.13] as Vec2, high: [jetliner.floor, 5.1] as Vec2 },
+            {
+                across: beside(0.45, 1.85),
+                along: [cabin.washrooms[0], cabin.washrooms[1]] as Vec2,
+                high: [jetliner.floor, 5.5] as Vec2,
+            },
             ...cabin.rows.map((row) => ({
                 across: beside(cabin.aisle + 0.04, 1.85),
                 along: [row - 0.27, row + 0.31] as Vec2,
@@ -165,53 +194,147 @@ const addChocks = ({ mesh }: ChunkContext, cell: Vec2): void => {
         }
 };
 
+/** A plate over the gap between a door and what has been brought up to it, `out` from the middle, and something at either side to stop a body. */
+const addPlate = (
+    context: ChunkContext,
+    { middle, out, half }: { middle: number; out: number; half: number },
+): void => {
+    const { floor } = jetliner;
+    context.mesh.box(
+        'metalPaint',
+        [-out - 0.08, floor - 0.02, middle - 0.42],
+        [-half + 0.08, floor + 0.012, middle + 0.42],
+    );
+    for (const way of [-1, 1]) {
+        const [near, far] = [middle + way * 0.46, middle + way * 0.9];
+        context.addBoxCollider(
+            { x0: -out, z0: Math.min(near, far), x1: 0.16 - half, z1: Math.max(near, far) },
+            { bottom: floor - 0.1, top: floor + 1.9 },
+        );
+    }
+};
+
+/** How bright each strip that still burns is, and how blue the strips in the floor leave what is left. */
+const cabinLight = { strip: 1.1, floor: 0.16 } as const;
+
+/** The lamps of the cabin that lie in a room: one for every two lengths of the strips, as bright as so many of those still burn. */
+const lightCabin = (context: ChunkContext, state: WearState, [near, far]: Vec2): void => {
+    const bays = lightedBays(state);
+    for (let bay = 0; bay < bays.length; bay += 2) {
+        const pair = bays.slice(bay, bay + 2);
+        const z = pair[0].to - noseBefore;
+        if (z < near || z >= far) continue;
+
+        const burning = pair.filter(({ isLit }) => isLit).length;
+        context.addLight([0, jetliner.floor + (burning ? 1.95 : 0.25), z], {
+            color: burning ? 0xffe2bd : 0xa9ffc0,
+            candela: burning ? cabinLight.strip * burning : cabinLight.floor,
+            behavior: burning === 1 && state !== 'kept' ? flickeringLight : steadyLight,
+            fill: true,
+        });
+    }
+};
+
+/** How many passengers there are in every room of the plane, in the moods that have any: statues, each in its seat, facing forward. */
+const passengers: Partial<Record<Mood, Vec2>> = { lonely: [0, 1], eerie: [1, 2], creepy: [2, 4], menacing: [1, 3] };
+
+/** The rows of seats that lie in a room: three to either side to sit down on, and in some moods somebody who sat down long ago. */
+const fillSeats = (context: ChunkContext, rows: readonly number[], mood: Mood | undefined): void => {
+    const { random } = context;
+    const [fewest, most] = (mood && passengers[mood]) ?? [0, 0];
+    const taken = random
+        .shuffle(rows.flatMap((row) => [-1, 1].map((way) => ({ row, way }))))
+        .slice(0, random.integer(fewest, most));
+    for (const row of rows)
+        for (const way of [-1, 1]) {
+            const somebody = taken.find((each) => each.row === row && each.way === way);
+            const z = row - noseBefore;
+            if (!somebody) {
+                context.withFrame({ position: [way * cabin.seats[1], z], turns: 2, elevation: jetliner.floor }, () =>
+                    context.addSeat([0, 0.47, 0.02], { span: 0.46 }),
+                );
+                continue;
+            }
+            addFigure(
+                context,
+                {
+                    position: [way * random.pick(cabin.seats), z + 0.08],
+                    turns: 2,
+                    elevation: jetliner.floor - 0.03,
+                    decay: 'whole',
+                },
+                {
+                    pose: 'seated',
+                    crowd: 'loose',
+                    material: 'panelConcrete',
+                    build: 'slight',
+                    outfit: { garment: 'coat', hat: random.pick([undefined, 'brim', 'cap'] as const) },
+                },
+            );
+        }
+};
+
+/** What of the cabin lies in a room of the middle of the stand, from `near` to `far` along it. */
+const addCabin = (context: ChunkContext, cell: Vec2): void => {
+    const { mood } = context.info.record;
+    const state = wearStateOf(mood ? wearConfig.moods[mood] : 0);
+    const { floor } = jetliner;
+    drawShare(context.mesh, `cabin ${state}`, () => cabinSkin(doorways(), state), cell);
+    const ground = groundOf(cell);
+    const [near, far] = [Math.max(ground.z0, cabin.from - noseBefore), Math.min(ground.z1, cabin.to - noseBefore)];
+    context.addFloorRegion({ x0: -1.85, z0: near, x1: 1.85, z1: far }, floor);
+    lightCabin(context, state, [near, far]);
+    const rows = cabin.rows.filter((row) => row - noseBefore >= ground.z0 && row - noseBefore < ground.z1);
+    fillSeats(context, rows, mood);
+    // The aisle runs on into the next room. Where no door lets out of the plane in between, it is a way of its own.
+    for (const end of [ground.z0, ground.z1])
+        if (Math.abs(end) < size)
+            context.addRaisedWay([-cabin.aisle, end], [cabin.aisle, end], floor, { passesOver: cell[1] === 0 });
+};
+
+/** The door at the back and the steps on wheels brought up to it, by which anyone who has walked the length of the plane gets down to the apron. */
+const addBackWay = (context: ChunkContext): void => {
+    const { backDoor, floor } = jetliner;
+    const middle = backDoor.from + backDoor.wide / 2 - noseBefore;
+    const half = cabinHalfAt(backDoor.from, floor + 1);
+    const out = half + 0.5;
+    context.addFloorRegion({ x0: -out, z0: middle - 0.42, x1: -1.5, z1: middle + 0.42 }, floor);
+    addPlate(context, { middle, out, half });
+    addAirstairs(context, { head: [-out, middle], rise: floor, tread: 0.22 });
+};
+
 /**
- * The part of the one airliner that lies in a room: its skin, what of it is in the way, the skybridge to its door, and in
- * the room by its nose the front of its cabin, its lights on, as far as a curtain.
+ * The part of the one airliner that lies in a room: its skin, what of it is in the way, the skybridge to its front door, the cabin from the
+ * cockpit to the back galley, as far gone as the mood has it, and the steps at its back door.
  */
 export const addJetliner = (context: ChunkContext, stand: Stand): void => {
     const { cell } = stand;
     const placement = standPlacement(context.info, stand);
     context.withFrame(placement, () => {
         drawJetliner(context.mesh, cell, 'near');
-        const { floor } = jetliner;
-        const along = ([from, to]: Vec2): Vec2 => [from - noseBefore, to - noseBefore];
-        for (const { across, along: reach, high } of solids) {
-            const [z0, z1] = along(reach);
+        for (const { across, along, high } of solids) {
+            const [z0, z1] = along.map((at) => at - noseBefore);
             const rect = withinCell({ x0: across[0], z0, x1: across[1], z1 }, cell);
             if (rect) context.addBoxCollider(rect, { bottom: high[0], top: high[1] });
         }
         for (const rect of [
             { x0: -2.1, z0: -noseBefore, x1: 2.1, z1: 19.2 },
             { x0: -17.2, z0: -7.4, x1: 17.2, z1: 4 },
+            { x0: -7.8, z0: 11, x1: -2, z1: 13.4 },
         ]) {
             const taken = withinCell(rect, cell);
             if (taken) context.placement.reserve(context.mesh.toChunkRect(taken));
         }
         addChocks(context, cell);
         addSkybridge(context, (rect) => withinCell(rect, cell), bridge);
-        if (cell[0] || cell[1] > -1) return;
+        if (cell[0]) return;
 
-        const [from, to] = along([cabin.from, cabin.to]);
-        context.addFloorRegion({ x0: -sill, z0: from, x1: 1.85, z1: to }, floor);
+        addCabin(context, cell);
+        if (cell[1] > 0) addBackWay(context);
+        if (cell[1] > -1) return;
+
         const { middle } = bridge;
-        // A plate lies over the gap between the bridge and the door.
-        context.mesh.box(
-            'metalPaint',
-            [-sill - 0.08, floor - 0.02, middle - 0.42],
-            [-1.88, floor + 0.012, middle + 0.42],
-        );
-        for (const way of [-1, 1]) {
-            const [near, far] = [middle + way * 0.46, middle + way * 0.9];
-            context.addBoxCollider(
-                { x0: -sill, z0: Math.min(near, far), x1: -1.8, z1: Math.max(near, far) },
-                { bottom: floor - 0.1, top: floor + 1.9 },
-            );
-        }
-        for (const [z, candela] of [
-            [middle, 2.6],
-            [8 - noseBefore, 1.5],
-        ])
-            context.addLight([0, floor + 1.95, z], { color: 0xffe2bd, candela, behavior: steadyLight });
+        context.addFloorRegion({ x0: -sill, z0: middle - 0.42, x1: -1.5, z1: middle + 0.42 }, jetliner.floor);
+        addPlate(context, { middle, out: sill, half: 1.96 });
     });
 };

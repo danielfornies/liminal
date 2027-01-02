@@ -20,15 +20,17 @@ import {
 } from '../../construction/props/metroProps';
 import { addMossPatch } from '../../construction/props/rockProps';
 import { addMattress } from '../../construction/props/sculptureProps';
+import { addShatteredGlass } from '../../construction/props/shatteredGlass';
 import { addBench } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp, middleOfSpan } from '../../shared/math';
-import { hash, hashUnit } from '../../shared/random';
+import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { neighborOf } from '../../world/chunkKeys';
 import { metroLineConfig, metroPlaceAt } from '../metroLines';
+import { wearConfig, wearOf, wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
 import {
     type Line,
@@ -43,12 +45,17 @@ import {
     type WayOut,
     waysOut,
 } from './metroLineKit';
+import { sprayLining } from './metroWear';
 import { type AxisFrame, alongHeading, alongIn, fixtureState, footprintOf } from './recipes';
 import { keepWayClear, slabField, unionOf } from './sweeps';
 
 /** Whether a room of the metro lies on lines that were given up and lived in. */
 export const isGivenUp = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
     info.record.finish === metroLineConfig.finishes.dark;
+
+/** How far gone a room of the metro is, from 0 to 1: as its mood has it, and no less than left where its floor was given up. */
+export const metroWearOf = (context: Pick<ChunkContext, 'info'>): number =>
+    Math.max(wearOf(context.info), isGivenUp(context) ? wearConfig.states.left : 0);
 
 /** Whether a room of the metro is of the city by the sea, in white tile, concrete and broken mosaic. */
 export const isMosaic = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
@@ -57,9 +64,13 @@ export const isMosaic = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
 /** The iron a tunnel is lined with: rusted where nobody has painted it for as long as anyone lived there. */
 export const metroIronOf = (context: ChunkContext): MaterialKey => (isGivenUp(context) ? 'metroIronRust' : 'metroIron');
 
-/** How the lamps of a room fare: most of them out on the lines given up. */
-export const metroLamps = (context: ChunkContext): { flickering: number; dead: number } =>
-    isGivenUp(context) ? { flickering: 0.2, dead: 0.62 } : { flickering: 0.08, dead: 0.16 };
+/** How the lamps of a room fare: the further gone it is the fewer of them burn, and on the lines given up most of them are out. */
+export const metroLamps = (context: ChunkContext): { flickering: number; dead: number } => {
+    const wear = metroWearOf(context);
+    return isGivenUp(context)
+        ? { flickering: 0.2, dead: 0.62 }
+        : { flickering: 0.02 + 0.2 * wear, dead: 0.04 + 0.5 * wear ** 1.5 };
+};
 
 /** A tunnel's section: bored round through clay and ringed in iron, or an arch of concrete where the city is by the sea. */
 const tunnelShapes = {
@@ -222,6 +233,7 @@ const metroTunnel: Archetype = {
                 state: fixtureState(random, metroLamps(context), context.blackoutAt([at[0], at[2]])),
             });
         markWaysOut(context, line, ways, 2.05);
+        sprayLining(context, tunnel);
         hangFloodgate(context, line, ways, section.crown);
         if (isGivenUp(context))
             // Nobody kept a fire in under the water, and what grows by its own light has the place to itself.
@@ -374,6 +386,9 @@ const furnishPlatform = (
     const count = Math.floor((to - from) / pitch);
     const paint = stationPaintOf(context);
     const isDark = isGivenUp(context);
+    const wear = wearStateOf(metroWearOf(context));
+    const { worldSeed, coordinates } = context.info;
+    const glass = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro glass', towards, from));
     for (let place = 0; place < count; place++) {
         const along = from + ((place + 0.5) * (to - from)) / count;
         const at = (aside: number): PropPlacement => ({
@@ -386,7 +401,16 @@ const furnishPlatform = (
             else if (isMosaic(context)) addShardBench(context, at(0.62), 1.9);
             else addBench(context, at(0.72), 1.8);
             addStationSign(context, at(off.sign), paint, isDark ? 2.35 : 2.05);
-        } else addPosterFrame(context, at(off.hoarding), { width: 2.1, bottom: 0.75, tall: 1.5 });
+        } else {
+            const isBroken = glass.chance(wear === 'wrecked' ? 0.85 : wear === 'left' ? 0.4 : 0);
+            addPosterFrame(context, at(off.hoarding), {
+                width: 2.1,
+                bottom: 0.75,
+                tall: 1.5,
+                struck: isBroken ? glass : undefined,
+            });
+            if (isBroken) addShatteredGlass(context, at(off.hoarding + 0.45).position, glass, height);
+        }
     }
 };
 
@@ -437,6 +461,7 @@ const metroPlatform: Archetype = {
             finish: { lower: wallLower, upper: wallUpper, wainscot },
             face: wallUpper,
         });
+        sprayLining(context, tunnel, platform.height);
         keepWayClear(context, { field, spines: laid.walks });
         layTrack(context, laid, tunnelSection(tunnelShapes.bored, tunnelHalf).crown + 0.6);
 

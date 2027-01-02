@@ -9,6 +9,8 @@ jet airliner (`jetliner/`). The rules every prop keeps are in
   places use stays in the file it is in, and the others import it.
 - **A prop is `addSomething(context, placement, …)`**, drawn round its own middle on a floor at 0 and facing +z, inside
   `context.withFrame(placement, …)`. The recipe claims its floor; the prop adds its colliders and its light.
+- **Something large, smooth or moulded is laid on a `Skin`** (`../Skin.ts`), made once for each way it can look and drawn with `drawIn`. Broken
+  panes and the glass on the floor under them are in `shatteredGlass.ts`.
 - **What only shows from near goes in `context.withDetail`**, so that a low quality setting leaves it out.
 
 ## Likenesses

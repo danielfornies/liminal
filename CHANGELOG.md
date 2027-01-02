@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, nobody has been in to clean
+
+This applies to every dream.
+
+- You can now walk the whole length of the plane. There are twenty-eight rows, and every seat reclines except all of them.
+- There is a second door at the back, with steps. You may have been hoping for one.
+- The airport has a proper ceiling, on proper columns, and better seats. You can sit in them. You have plenty of time.
+- Places now take after their mood. A hopeful station could open tomorrow. A melancholy one was shut years ago, and somebody has been in with a spray can.
+- In the worst of them the windows are on the floor. Please mind the gap, and also the glass.
+- In some moods the masks on the plane have come down. Put on your own before helping the others. There may be others.
+- The queue at the gate is made of stone. It is still moving faster than you would think.
+
 ## 2 January 2027, all change
 
 This is for dreams begun from now on.

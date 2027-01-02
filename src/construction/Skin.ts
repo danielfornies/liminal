@@ -1,6 +1,8 @@
+import { BufferGeometry, Float32BufferAttribute, Matrix4 } from 'three';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { cross, dot, minus, plus, times, unit } from '../shared/vectors';
 import type { Vec3 } from '../types/geometry';
+import type { MeshBatcher } from './MeshBatcher';
 
 /** Triangles of one material, three corners each, with the way the surface faces at every corner. */
 export type Facets = { positions: number[]; normals: number[] };
@@ -16,6 +18,14 @@ type Paint = MaterialKey | ((row: number, place: number) => MaterialKey | undefi
  * where it `isHollow`, or `towards` a direction.
  */
 type Lie = { isRound?: boolean } & ({ away: 'axis' | 'middle'; isHollow?: boolean } | { towards: Vec3 });
+
+/** The shape some triangles make. */
+export const shapeOf = ({ positions, normals }: Facets): BufferGeometry => {
+    const shape = new BufferGeometry();
+    shape.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    shape.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+    return shape;
+};
 
 const middleOf = (points: readonly Vec3[]): Vec3 =>
     times(
@@ -129,6 +139,25 @@ export class Skin {
         this.sheet(material, [start, end], { isRound: true, away: 'axis' });
         if (radii[0] > 0.01) this.face(material, start, times(along, -1));
         if (radii[1] > 0.01) this.face(material, end, along);
+    }
+
+    /** Gives what is made of one material another, as `paints` says. */
+    repaint(paints: Partial<Record<MaterialKey, MaterialKey>>): void {
+        for (const [from, facets] of [...this.parts]) {
+            const to = paints[from];
+            if (!to) continue;
+
+            this.parts.delete(from);
+            this.parts.set(to, facets);
+        }
+    }
+
+    /** Draws all of it, no finer and no coarser than it is, moved by `placed` in the mesh's own frame. What is drawn under one `name` is made once. */
+    drawIn(mesh: MeshBatcher, name: string, placed = new Matrix4()): void {
+        mesh.withoutRefinement(() => {
+            for (const [material, facets] of this.parts)
+                mesh.prepared(material, `${name}:${material}`, () => shapeOf(facets), placed);
+        });
     }
 
     private triangle(material: MaterialKey, corners: readonly Vec3[], normals: readonly Vec3[]): void {

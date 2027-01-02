@@ -79,6 +79,28 @@ describe('the airport', () => {
         }
     });
 
+    test('has one mood through the whole of a plane, so that it is as far gone at its tail as at its nose', () => {
+        for (const { info } of planes) {
+            const { middle } = standOf(info) ?? expect.fail('a plane stands on no stand');
+            expect(info.record.mood).toBe(layout.commitInfo(middle).record.mood);
+        }
+    });
+
+    test('has an aisle that runs on through the three rooms a cabin lies in', () => {
+        const cabins = planes.filter(({ info }) => standOf(info)?.cell[0] === 0);
+        expect(cabins.length).toBeGreaterThan(0);
+        for (const { info } of cabins) {
+            const context = new ChunkContext(info);
+            archetypes.airportPlane.build(context);
+            const aisles = context.raisedWays.filter(
+                ({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1]) < 1,
+            );
+            const isMiddle = standOf(info)?.cell[1] === 0;
+            expect(aisles.length).toBe(isMiddle ? 2 : 1);
+            expect(aisles.every(({ passesOver }) => passesOver === isMiddle)).toBe(true);
+        }
+    });
+
     test('can be walked through from a gate to a seat in the plane', () => {
         const build = (info: (typeof rooms)[number]['info']) => {
             const context = new ChunkContext(info);

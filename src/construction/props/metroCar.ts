@@ -1,7 +1,10 @@
+import type { WearState } from '../../design/wear';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
+import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { Skin } from '../Skin';
+import { layCracks, layTeeth, type PaneState, strewGlass } from './shatteredGlass';
 
 /**
  * A car of a metro train, as they were built for half a century: a body of bare aluminium 15.3 m long and 2.7 m wide, three pairs of red
@@ -33,6 +36,20 @@ export type CarForm = {
     ends: readonly [CarEnd, CarEnd];
     open: readonly [number | undefined, number | undefined];
     through: readonly [boolean, boolean];
+    /** How far gone it is, and which of a few cars so far gone: each has its own windows out and its own seats torn. */
+    wear: WearState;
+    look: number;
+};
+
+/** How many cars there are of each kind of wear. */
+export const carLooks = 3;
+
+/** The odds in a car so far gone that a pane is cracked or out of its frame, that a seat has lost its cushion, and that a strap is down. */
+const carWear: Record<WearState, { cracked: number; broken: number; torn: number; strapless: number }> = {
+    kept: { cracked: 0, broken: 0, torn: 0, strapless: 0 },
+    tired: { cracked: 0.05, broken: 0, torn: 0.03, strapless: 0.06 },
+    left: { cracked: 0.2, broken: 0.16, torn: 0.16, strapless: 0.3 },
+    wrecked: { cracked: 0.22, broken: 0.52, torn: 0.42, strapless: 0.66 },
 };
 
 const ways = [-1, 1] as const;
@@ -147,7 +164,13 @@ const drawShell = (skin: Skin, form: CarForm): void => {
 };
 
 /** A pane in a frame of black rubber, in the side of the car between `from` and `to`, seen from both sides. */
-const drawPane = (skin: Skin, way: number, [from, to]: Vec2, [low, high]: Vec2, aside = 0): void => {
+const drawPane = (
+    skin: Skin,
+    way: number,
+    [from, to]: Vec2,
+    [low, high]: Vec2,
+    { aside = 0, state, random }: { aside?: number; state: PaneState; random: SeededRandom },
+): void => {
     const edge = 0.045;
     const face = (y: number): number => way * (widthAt(y) - aside);
     const corner = (y: number, z: number, out: number): Vec3 => [face(y) + way * out, y, z];
@@ -157,7 +180,15 @@ const drawPane = (skin: Skin, way: number, [from, to]: Vec2, [low, high]: Vec2, 
         corner(high, to, -0.03),
         corner(high, from, -0.03),
     ];
-    skin.face('trainGlass', glass, [way, 0, 0]);
+    const inGlass = (along: number, up: number): Vec3 =>
+        corner(lerp(low + edge, high - edge, up), lerp(from + edge, to - edge, along), -0.03);
+    if (state === 'broken') {
+        layTeeth(skin, inGlass, [way, 0, 0], random);
+        const middle = (from + to) / 2;
+        strewGlass(skin, { middle: [way * 1.02, middle], high: floor, reach: [0.55, 0.9], count: 42 }, random);
+        strewGlass(skin, { middle: [way * 1.62, middle], high: 0.01, reach: [0.4, 0.8], count: 26 }, random);
+    } else skin.face('trainGlass', glass, [way, 0, 0]);
+    if (state === 'cracked') layCracks(skin, inGlass, random);
     const bar = (a: Vec2, b: Vec2, c: Vec2, d: Vec2): void => {
         for (const [out, towards] of [
             [0.008, way],
@@ -193,8 +224,15 @@ const drawPane = (skin: Skin, way: number, [from, to]: Vec2, [low, high]: Vec2, 
         );
 };
 
+/** What has become of the next pane of a car. */
+const paneOf = ({ wear }: CarForm, random: SeededRandom): { state: PaneState; random: SeededRandom } => {
+    const { cracked, broken } = carWear[wear];
+    return { state: random.weighted({ whole: 1 - cracked - broken, cracked, broken }), random };
+};
+
 /** The doors, two leaves to each, let back a little into the side, and those drawn away into it where they stand `open`. */
-const drawDoors = (skin: Skin, { open }: CarForm): void => {
+const drawDoors = (skin: Skin, form: CarForm, random: SeededRandom): void => {
+    const { open } = form;
     const [low, high] = [0.99, doorTop];
     const [sill, head] = [1.86, 2.72];
     for (const way of ways)
@@ -247,7 +285,7 @@ const drawDoors = (skin: Skin, { open }: CarForm): void => {
                         heights.map((y) => along.map((z) => frame(y, out, z))),
                         { towards: [towards, 0, 0] },
                     );
-                drawPane(skin, way, pane, [sill, head], 0.02);
+                drawPane(skin, way, pane, [sill, head], { aside: 0.02, ...paneOf(form, random) });
             }
             skin.box(
                 'rubber',
@@ -479,7 +517,8 @@ export const benches: readonly Vec2[] = [
     [5.85, 7.15],
 ];
 
-const drawInside = (skin: Skin, { ends, open }: CarForm): void => {
+const drawInside = (skin: Skin, { ends, open, wear }: CarForm, random: SeededRandom): void => {
+    const { torn, strapless } = carWear[wear];
     const isShort = (z: number): boolean => (z < 0 ? ends[0] : ends[1]) === 'cab' && Math.abs(z) > 5.5;
     for (const way of ways) {
         for (const [from, to] of benches) {
@@ -494,8 +533,10 @@ const drawInside = (skin: Skin, { ends, open }: CarForm): void => {
                         [Math.min(way * x0, way * x1), y0, a + 0.012],
                         [Math.max(way * x0, way * x1), y1, b - 0.012],
                     );
-                box(0.83, 1.28, [floor + 0.36, floor + 0.46], 'trainSeat');
-                box(1.18, 1.285, [floor + 0.46, floor + 0.86], 'trainSeat');
+                // Torn out, a seat shows the board it was on.
+                if (random.chance(torn)) box(0.85, 1.28, [floor + 0.36, floor + 0.375], 'minePlank');
+                else box(0.83, 1.28, [floor + 0.36, floor + 0.46], 'trainSeat');
+                box(1.18, 1.285, [floor + 0.46, floor + 0.86], random.chance(torn * 0.4) ? 'metalDark' : 'trainSeat');
             }
             skin.box(lining, [way > 0 ? 0.92 : -1.285, floor, from], [way > 0 ? 1.285 : -0.92, floor + 0.36, to]);
             for (const z of [from - 0.03, to + 0.03]) {
@@ -516,7 +557,7 @@ const drawInside = (skin: Skin, { ends, open }: CarForm): void => {
         }
         skin.rod('chrome', [way * 0.72, 2.9, -5.9], [way * 0.72, 2.9, 5.9], [0.016, 0.016], 8);
         for (let z = -3.9; z < 4; z += 0.52) {
-            if (Math.abs(z) < 0.7) continue;
+            if (Math.abs(z) < 0.7 || random.chance(strapless)) continue;
             skin.rod('trainLining', [way * 0.72, 2.9, z], [way * 0.72, 2.72, z], [0.012, 0.012], 6);
             for (const [y, tall, deep] of [
                 [2.71, 0.018, 0.13],
@@ -548,6 +589,13 @@ const drawRoof = (skin: Skin): void => {
     }
 };
 
+/** What the paint and the metal of a car turn to once it has been left. */
+const worn: Partial<Record<MaterialKey, MaterialKey>> = {
+    trainMetal: 'trainMetalWorn',
+    trainRed: 'trainRedWorn',
+    trainLining: 'trainLiningWorn',
+};
+
 const made = new Map<string, Skin>();
 
 export const carSkin = (form: CarForm): Skin => {
@@ -557,16 +605,19 @@ export const carSkin = (form: CarForm): Skin => {
 
     const skin = new Skin();
     drawShell(skin, form);
-    for (const way of ways) for (const span of windows) drawPane(skin, way, span, [1.86, 2.72]);
-    drawDoors(skin, form);
+    const random = new SeededRandom(hash('metro car', form.wear, form.look));
+    for (const way of ways) for (const span of windows) drawPane(skin, way, span, [1.86, 2.72], paneOf(form, random));
+    drawDoors(skin, form, random);
     for (const [index, way] of ways.entries())
         if (form.ends[index] === 'cab') drawCab(skin, way, form);
         else drawGangway(skin, way, form.through[index]);
     drawUnderneath(skin);
-    drawInside(skin, form);
+    drawInside(skin, form, random);
     drawRoof(skin);
+    if (form.wear === 'left' || form.wear === 'wrecked') skin.repaint(worn);
     made.set(name, skin);
     return skin;
 };
 
-export const carName = ({ ends, open, through }: CarForm): string => `${ends.join()}:${open.join()}:${through.join()}`;
+export const carName = ({ ends, open, through, wear, look }: CarForm): string =>
+    [ends.join(), open.join(), through.join(), wear, look].join(':');
