@@ -7,7 +7,8 @@ import { emptySave } from '../worldSave';
 
 /** The rooms of a dream past its last shore, as they are built once the bay there has had this mood. */
 const pastTheShore = (seed: number, mood: Mood) => {
-    const save = { ...emptySave(), preset: 'lastTrain' as const, wave: 1 };
+    // How much of it drowns goes by which places lie there, so the worlds are ones that later editions never lay again.
+    const save = { ...emptySave(), preset: 'lastTrain' as const, wave: 1, journey: 54 as const };
     const layout = new WorldLayout(seed, save);
     void layout.exit;
     const { journey } = layout;

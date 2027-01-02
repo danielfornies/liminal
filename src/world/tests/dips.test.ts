@@ -32,7 +32,8 @@ describe.each([1, 2])('the tunnels that dip under water in world %i', (seed) => 
     test('come in runs, level at either end and under water between', () => {
         expect(rooms.length).toBeGreaterThanOrEqual(dipConfig.run.least);
         const heights = rooms.flatMap((room) => layout.dipAt(room)?.heights ?? []);
-        expect(Math.min(...heights)).toBeLessThan(-1);
+        // Where two rooms of even the shortest run meet, most of the way down.
+        expect(Math.min(...heights)).toBeLessThan(-0.7 * dipConfig.run.least * size * dipConfig.fall);
         const deepest = rooms.map((room) => {
             const { swell, waterline = 0 } = layout.plannedInfo(room);
             return waterline - Math.min(...(swell?.heights ?? []));

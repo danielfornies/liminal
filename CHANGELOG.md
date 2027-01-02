@@ -13,6 +13,15 @@ This applies to every dream. In the one you are in, the rooms you have already s
 - Cables have been hung over the canyons. They are made fast at both ends.
 - You will not see how big it is from the door. Keep walking. It waits until you are too far in to mind.
 
+## 2 January 2027, changing trains
+
+This is for dreams begun from now on.
+
+- You can change trains now. Behind the lines there is a passage from one station to the next, tiled all the way, with a handrail. It takes longer than you would think. There is always a little more of it round the bend.
+- Here and there it parts round a pier. One way goes up four steps and the other goes down four. They come out together. It does not say why there are two.
+- On the lines that were given up, the tiles come off the further in you go. About half way there are none. Keep going and they start again.
+- The posters have been up for some time. There is nothing on them that you would need.
+
 ## 2 January 2027, underfoot
 
 This applies to every dream, including the one you are in.
