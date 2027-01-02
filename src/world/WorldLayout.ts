@@ -18,6 +18,14 @@ import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { crossingAlong } from '../design/archetypes/recipes';
 import { type Arrival, arrivalRooms, arrivals, variantOfArrival } from '../design/arrivals';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
+import {
+    type Causeway,
+    causewayCellOf,
+    causewayConfig,
+    causewayIn,
+    causewayPassage,
+    causewayRoom,
+} from '../design/causeways';
 import { churchFinishFor, churchRooms } from '../design/churchWings';
 import { fittingMiddle, wayBetween, widthFor } from '../design/circulation';
 import { cliffZone } from '../design/cliffs';
@@ -137,6 +145,7 @@ import {
     journeyPlan,
     keepsLevels,
     latestJourney,
+    laysCauseways,
     laysCirculation,
     laysMetro,
     laysSeaForms,
@@ -628,6 +637,8 @@ export class WorldLayout {
     private readonly feet = new Map<string, SkyFoot | null>();
     /** The slide down to each foot of the sky as the rules lay it, by key; null where none fits. */
     private readonly slides = new Map<string, SkySlide | null>();
+    /** The long crossing of each square of the world, once asked for, by the key of the square; null where it has none. */
+    private readonly causeways = new Map<string, Causeway | null>();
     /** Whether each chunk is seen from the ways over the clouds, once asked for, by key. */
     private readonly underSky = new Map<string, boolean>();
     /** The rooms on the band kept under the ground below the ways over the clouds, once asked for. */
@@ -1887,6 +1898,7 @@ export class WorldLayout {
      * beyond it, between a dead end and anything but the room its door opens from, and between two dead ends.
      */
     private sealed(key: string): boolean {
+        if (this.isBesideCauseway(key)) return true;
         if (this.plan) {
             const [a, b] = chunksOfEdge(key).map((chunk) => this.planned(chunk) !== undefined);
             return a !== b;
@@ -1900,6 +1912,69 @@ export class WorldLayout {
         if (!a && !b) return false;
         if (!a || !b) return true;
         return a.deadEnd !== b.deadEnd && !plan.entrances.has(key);
+    }
+
+    /** The long crossing of the megastructure a chunk is a room of, and which of its rooms, in worlds that have any. */
+    private causewayAt(
+        coordinates: ChunkCoordinates,
+    ): { causeway: Causeway; index: number; isOut: boolean } | undefined {
+        if (this.zoneOf(coordinates) !== 'megastructure') return undefined;
+
+        const causeway = this.causewayOf(causewayCellOf(coordinates));
+        const index = causeway?.rooms.findIndex(({ x, z }) => x === coordinates.x && z === coordinates.z) ?? -1;
+        if (!causeway || index < 0) return undefined;
+        return { causeway, index, isOut: index > 0 && index < causeway.rooms.length - 1 };
+    }
+
+    private causewayOf(cell: ChunkCoordinates): Causeway | undefined {
+        if (!this.journey || !laysCauseways(this.journeyEdition)) return undefined;
+
+        const key = chunkKey(cell);
+        const known = this.causeways.get(key);
+        if (known !== undefined) return known ?? undefined;
+        const mayStand = (chunk: ChunkCoordinates) =>
+            this.zoneOf(chunk) === 'megastructure' && this.onBand(chunk) && !this.isLanding(chunk);
+        const causeway = causewayIn(this.seed, cell, mayStand, (chunk) => this.depthInZone(chunk, 3));
+        this.causeways.set(key, causeway ?? null);
+        return causeway;
+    }
+
+    /** The long crossing nearest to a chunk, as near as its lamps are seen from, with the height of its floor. */
+    causewayNear(from: ChunkCoordinates): (Causeway & { elevation: number }) | undefined {
+        if (this.overrides.archetype === causewayRoom) {
+            const { seenFrom } = causewayConfig;
+            const rooms = Array.from({ length: 2 * seenFrom }, (_, index) => ({ x: from.x, z: index - seenFrom }));
+            return { axis: 'z', rooms, elevation: 0 };
+        }
+        const own = causewayCellOf(from);
+        const around = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => ({ x: own.x + x, z: own.z + z })));
+        const near = around.flatMap((cell) => {
+            const causeway = this.causewayOf(cell);
+            if (!causeway) return [];
+
+            const off = Math.min(...causeway.rooms.map(({ x, z }) => Math.hypot(x - from.x, z - from.z)));
+            return off <= causewayConfig.seenFrom ? [{ causeway, off }] : [];
+        });
+        if (!near.length) return undefined;
+
+        const { causeway } = near.reduce((a, b) => (b.off < a.off ? b : a));
+        return { ...causeway, elevation: this.elevation(causeway.rooms[1]) };
+    }
+
+    /** How many rooms in from the nearer end of a long crossing a chunk lies, 0 in the passage before it, or undefined where it lies on none. */
+    causewayIndex(coordinates: ChunkCoordinates): number | undefined {
+        if (this.overrides.archetype === causewayRoom) return causewayConfig.rooms[1];
+
+        const at = this.causewayAt(coordinates);
+        return at && Math.min(at.index, at.causeway.rooms.length - 1 - at.index);
+    }
+
+    /** Whether an edge lies along the side of a long crossing, where there is only the drop. */
+    private isBesideCauseway(key: string): boolean {
+        const [a, b] = chunksOfEdge(key);
+        const [one, other] = [this.causewayAt(a), this.causewayAt(b)];
+        if (!one?.isOut && !other?.isOut) return false;
+        return one?.causeway !== other?.causeway || Math.abs((one?.index ?? 0) - (other?.index ?? 0)) !== 1;
     }
 
     isExit(coordinates: ChunkCoordinates): boolean {
@@ -3930,7 +4005,11 @@ export class WorldLayout {
             chunkKey(chunk) in fixedChunks ||
             sides.some((side) => edgeKey(chunk, side) in this.save.edges);
         const band = [...reached.values()].filter(
-            (chunk) => onBand(chunk) && !decided(chunk) && (chunk.x !== origin.x || chunk.z !== origin.z),
+            (chunk) =>
+                onBand(chunk) &&
+                !decided(chunk) &&
+                !this.causewayAt(chunk) &&
+                (chunk.x !== origin.x || chunk.z !== origin.z),
         );
         const along = (chunk: ChunkCoordinates) => onBand(chunk)?.along ?? 0;
         const tip = Math.max(...band.map(along));
@@ -4830,6 +4909,9 @@ export class WorldLayout {
         elevation: number,
         { mood, deadEnd = false }: { mood: Mood; deadEnd?: boolean },
     ) {
+        const crossing = deadEnd ? undefined : this.causewayAt(coordinates);
+        if (crossing?.isOut) return { [causewayRoom]: 1 };
+        if (crossing && !this.liesBelowNeighbor(coordinates, elevation)) return { [causewayPassage]: 1 };
         const strangeness = chunkStrangeness(this.seed, coordinates);
         const all = plausibleOdds(archetypeWeights(zone), strangeness);
         const hasEndless = endlessOdds(all) !== undefined;
@@ -4906,6 +4988,7 @@ export class WorldLayout {
             this.zoneOf(chunk) === zone &&
             !this.isExit(chunk) &&
             !this.isInDeadEnd(chunk) &&
+            !this.causewayAt(chunk) &&
             this.depthInZone(chunk, endlessDepth.brink) >= endlessDepth.brink &&
             !this.liesBelowNeighbor(chunk, this.elevation(chunk));
         if (!mayStand(coordinates)) return false;
@@ -4971,6 +5054,10 @@ export class WorldLayout {
         if (railTunnelAt(this.seed, coordinates)) return proceduralElevation(this.seed, coordinates, zone);
         // The first room of the dream is walked into on the level.
         if (this.isLanding(coordinates)) return 0;
+        // A long crossing is level from end to end, with the passage it is come out of.
+        const first = this.causewayAt(coordinates)?.causeway.rooms[0];
+        if (first && (first.x !== coordinates.x || first.z !== coordinates.z))
+            return this.proceduralElevation(first, zone);
         const level =
             this.deadEndLevel(coordinates) ??
             this.courtLevel(coordinates, zone) ??
@@ -5892,6 +5979,7 @@ export class WorldLayout {
         this.wildness.clear();
         this.shoresBy.clear();
         this.aloftInland.clear();
+        this.causeways.clear();
     }
 
     private isLandOnBand(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {
@@ -6006,6 +6094,10 @@ export class WorldLayout {
 
         if (crossing.sunk) return sunkDoor();
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
+        const [one, other] = [this.causewayAt(a), this.causewayAt(b)];
+        if (one?.isOut && other?.isOut) return { kind: 'open' };
+        if (one?.isOut || other?.isOut)
+            return this.shapeEdge('wide', random, causewayConfig.gateWidth, worldConfig.chunkSize / 2);
         const pinned = this.plan?.edges[key];
         if (pinned) return typeof pinned === 'string' ? this.shapeEdge(pinned, random) : pinned;
         const plan = this.journey;
@@ -6070,6 +6162,7 @@ export class WorldLayout {
         const [one, other] = chunks.map((chunk) => this.wayOutIn(chunk));
         // A wood, a town or a nave that leads out to the cliff is one place, however many rooms of it there are.
         if (one && one === other) return { kind: 'open' };
+        if (this.overrides.archetype === causewayRoom) return { kind: chunks[0].x === chunks[1].x ? 'open' : 'wall' };
         if (this.overrides.archetype === 'lionHall') {
             const [from, to] = chunks;
             const isWithin = blockOnGrid(from, greatHallRooms).within.includes(edgeKey(from, sideToward(from, to)));

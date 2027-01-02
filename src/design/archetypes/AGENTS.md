@@ -614,6 +614,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - **They lie deep in the place** (`endlessDepth`): none along its border, brinks from the second room in, and crossings from the third,
       so the vastness is come upon by degrees. The haze over the structure draws back in step (`world/Uncovering.ts`).
     - They are open to the weather and the hours under the lid (`design/AGENTS.md` § Weather).
+  - **A causeway is one walk through up to ten rooms** (`causeway`, `design/causeways.ts`, from the fifty-eighth edition): under three metres wide, out over
+    a gulf, with a `lowPassage` to come out of at each end, and two minutes long at a walk. Every district large enough has one.
+    - The world lays it by itself, along the longest run of rooms a square of it has. It is level from end to end, and no edge along its sides can
+      ever be opened (`sealed` in `world/WorldLayout.ts`).
+    - What is past its sides is drawn for all of it at once (`rendering/CausewaySides.ts`), or the halls beside it would show.
+    - The structure leaves a lane three bays wide round it, and **shows it from anywhere else** as a line of lamps on piers (`u_causeway`), so it can be
+      seen before it is come to and after it is crossed.
     - **Nothing in them may seem to float.** A deck is as deep as a girder, and rests on a pier, a corbel (`corbelUnder`) or fins
       that step back to the face it is cast from. Its edges are low concrete walls, never a line of light, and a lamp is a
       plain block of white light.

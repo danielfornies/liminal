@@ -33,6 +33,7 @@ import { type FarDrawing, farDrawings } from './construction/standIn';
 import { abyssConfig } from './design/abyss';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
+import { type CausewayLine, causewayLineOf, causewayRoom } from './design/causeways';
 import { deepLiftConfig } from './design/deepLift';
 import { drainConfig } from './design/draining';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
@@ -121,6 +122,7 @@ import { isHandheld, isTouched } from './player/touch';
 import { tremorAt } from './player/tremor';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import { BeastFigure } from './rendering/BeastFigure';
+import { CausewaySides } from './rendering/CausewaySides';
 import { ChimneyCathedrals } from './rendering/ChimneyCathedrals';
 import { CloudNoise } from './rendering/CloudNoise';
 import { ContactShadows } from './rendering/ContactShadows';
@@ -696,6 +698,10 @@ export class App {
     private heardRoom?: string;
     /** The haze that draws back from the megastructure, and how deep in it the room last asked about lies (`depthHere`). */
     private readonly uncovering = new Uncovering();
+    /** The long crossing nearest to the room it was last sought from. */
+    private causeway?: CausewayLine;
+    private soughtFrom?: string;
+    private readonly causewaySides: CausewaySides;
     private plumbed?: { key: string; depth: number };
     /** Whether the exit is a few rooms off on foot, worked out only for someone due a last meeting with the statue. */
     private nearExit = false;
@@ -799,6 +805,7 @@ export class App {
             // Mirrors and the lamps' shadows look for them.
             preset.mirrorTexels > 0 || lampShadowsFor(preset, options.picture.lampShadows) > 0,
         );
+        this.causewaySides = new CausewaySides(this.scene, this.library.get('endlessView'));
         this.standIns = this.createStandIns(preset.standInRadius);
         this.farWays = this.createFarWays(preset.farWayRadius);
         this.skyline = this.createSkyline(preset.standInRadius);
@@ -2713,10 +2720,24 @@ export class App {
         return recordOf(typedKeys(waitingWork), (kind) => waitingWork[kind] * share);
     }
 
-    /** How many rooms from the border of its zone the player's room lies, up to where nothing more of the megastructure is uncovered. */
+    /** Has the structure leave a lane for the long crossing nearest to the player's room, and show it there. */
+    private showCauseway(here: ChunkCoordinates): void {
+        const key = chunkKey(here);
+        if (this.soughtFrom === key) return;
+
+        this.soughtFrom = key;
+        const near = this.zone === 'megastructure' ? this.layout.causewayNear(here) : undefined;
+        this.causeway = near && causewayLineOf(near);
+        const { u_causeway, u_causewayAxis } = this.shared;
+        u_causewayAxis.value = this.causeway ? (this.causeway.axis === 'x' ? 1 : 2) : 0;
+        if (this.causeway) u_causeway.value.set(this.causeway.across, ...this.causeway.along, this.causeway.height);
+    }
+
+    /** How many rooms from the border of its zone, or out on a long crossing from the nearer end of that, the player's room lies, up to where nothing more of the megastructure is uncovered. */
     private depthHere(here: ChunkCoordinates): number {
         const key = chunkKey(here);
-        if (this.plumbed?.key !== key) this.plumbed = { key, depth: this.layout.depthInZone(here, wholeFrom) };
+        if (this.plumbed?.key !== key)
+            this.plumbed = { key, depth: this.layout.causewayIndex(here) ?? this.layout.depthInZone(here, wholeFrom) };
         return this.plumbed.depth;
     }
 
@@ -2813,7 +2834,11 @@ export class App {
         this.atmosphere.update(deltaSeconds, this.camera, air, castersMoved, sky.traits);
         this.waitingWork += performance.now() - airs;
         const { u_summer, u_looksOut, u_vastness } = this.shared;
-        u_looksOut.value = Number(isEndlessRoom(record.archetype));
+        u_looksOut.value = record.archetype === causewayRoom ? 2 : Number(isEndlessRoom(record.archetype));
+        this.showCauseway(here);
+        this.atmosphere.fromLamps = u_looksOut.value > 0;
+        const isBeside = this.causeway && this.layout.causewayIndex(here) !== undefined;
+        this.causewaySides.update(isBeside ? this.causeway : undefined, this.camera.position);
         const depth = this.zone === 'megastructure' ? this.depthHere(here) : undefined;
         u_vastness.value = this.uncovering.update(deltaSeconds, focus, depth);
         const inSummer = Number(this.isSettingOff || isEstateRoom(record.archetype));
@@ -2918,7 +2943,7 @@ export class App {
             wind: this.wind,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
             ...(this.shared.u_looksOut.value && {
-                struckTowers: () => strikeAmongTowers(this.camera.position.toArray()),
+                struckTowers: () => strikeAmongTowers(this.camera.position.toArray(), this.causeway),
             }),
             steaming: () => this.steamSources(focus),
             renderer: this.renderer,

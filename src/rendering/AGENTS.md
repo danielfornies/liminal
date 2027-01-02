@@ -8,6 +8,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
+| `CausewaySides.ts` | The open sides of a long crossing, from end to end at once |
 | `structureStrikes.ts` | Which of its aerials lightning strikes, worked out on the CPU by the shader's own rolls |
 | `cityBeyond.ts` | The city without end that stands over the neon rain's roofs |
 | `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |

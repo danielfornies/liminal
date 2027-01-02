@@ -13,9 +13,9 @@ import type { EdgeOdds } from './worldConfig';
  *
  * The world deals them out evenly rather than by luck: one to a cell, in the first of the cell's rooms with nothing to climb. But none
  * lies along the border of the place, so the first of them is come upon some way in, and the first is a brink, which looks out one way;
- * a crossing, out over the drop on every side, is for the heart of it.
+ * a crossing, out over the drop on every side, is for the heart of it. The long causeways are laid by themselves (`causeways.ts`).
  */
-const endlessRooms: readonly ArchetypeId[] = ['endlessCrossing', 'brink'];
+const endlessRooms: readonly ArchetypeId[] = ['endlessCrossing', 'brink', 'causeway'];
 
 /** How many rooms across a cell is, the share of the sides that lead nowhere where the way on does not go by them, and how wide a gate is. */
 const endlessConfig = { cellSize: 3, closedShare: 0.42 } as const;
@@ -23,6 +23,9 @@ export const endlessGateWidth = 3.2;
 
 /** How many rooms from the border the brinks begin, and the crossings. */
 export const endlessDepth = { brink: 2, endlessCrossing: 3 } as const satisfies Partial<Record<ArchetypeId, number>>;
+
+/** Where the view of the structure stands in a side that leads nowhere: how far in from the edge, and how far up and down it goes, in metres. */
+export const endlessView = { inset: 0.35, reach: 120 } as const;
 
 export const isEndlessRoom = (archetype: ArchetypeId): boolean => endlessRooms.includes(archetype);
 

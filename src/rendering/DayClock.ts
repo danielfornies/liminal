@@ -36,6 +36,8 @@ const pace = { settles: 0.35, near: 0.08, veils: 1.6, unseen: 0.02, settled: 0.0
 const shadowStep = { perHeight: 0.012, least: 0.0008, most: 0.003 } as const;
 
 const noon = new Vector3(...worldConfig.sunDirection).normalize();
+/** Where the light of the lamps in the lid of the megastructure comes from: all but straight overhead, so the halls beside a drop never shade it. */
+const lidLamps = new Vector3(noon.x * 0.18, 1, noon.z * 0.18).normalize();
 const radians = Math.PI / 180;
 const brightest = (light: HourLight): number => Math.max(...light.sun);
 const moonlight = brightest(hourAt((moonWay.rises + moonWay.sets) / 2).light);
@@ -70,6 +72,8 @@ export class DayClock {
     private readonly drawn = noon.clone();
     /** Whether the hour stands still, as on the streets of home on the way out: it is always one afternoon there (`homeSecond`). */
     stands = false;
+    /** Whether what falls straight in comes from lamps in a lid high overhead (`structureBeyond.ts`), and so from higher still. */
+    fromLamps = false;
     private second: number;
     private readonly kept: HoursKept = { keeps: 0, gold: 0, overhead: 0 };
     /** Whether the light comes from where the hour has it, rather than from the noon of places that keep none. */
@@ -151,7 +155,7 @@ export class DayClock {
             return 'sun';
         }
         if (this.fallsStraight && !this.inGold) {
-            this.wanted.copy(noon);
+            this.wanted.copy(this.fromLamps ? lidLamps : noon);
             return up.body;
         }
         if (up.body === 'sun') {

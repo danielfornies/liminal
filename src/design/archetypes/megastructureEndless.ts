@@ -8,10 +8,12 @@ import { clamp, middleOfSpan } from '../../shared/math';
 import { rectAround, rectBetween, rectCenter, rectCorners, rectOf, rectsOverlap, unionRect } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
 import { inwardOf, oppositeSide, type Side, sides } from '../../types/world';
+import { causewayLamp, causewayWalk } from '../causeways';
+import { endlessView } from '../endlessRooms';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalistKit';
 import { dressFace, type Face, lightsGoingDown, rectFaces } from './megastructureFacades';
-import { cellFace, coldBulb, endlessDepth, windowFace } from './megastructureParts';
+import { cellFace, coldBulb, windowFace } from './megastructureParts';
 import { solidSides, turnsToward } from './recipes';
 
 /**
@@ -21,9 +23,9 @@ import { solidSides, turnsToward } from './recipes';
  */
 
 /** How far up and down the view goes: past the top and the foot of whatever the rooms next door build. */
-const reach = endlessDepth + 4;
+const reach = endlessView.reach;
 /** How far in from the edge of the room the view begins, in metres: in front of its walls, which stand unseen behind it. */
-const viewInset = 0.35;
+const viewInset = endlessView.inset;
 /** How far a gate's tower stands out into the void, and how much of it there is either side of its doorway. */
 const gateTower = { depth: 1.1, jamb: 1.5 } as const;
 /** How deep the landing before a gate is from the edge of the room, and how near its corners a bridge may set out from it. */
@@ -139,9 +141,9 @@ const railPast = (context: ChunkContext, from: Vec2, to: Vec2, decks: readonly R
 };
 
 /** How deep a deck is cast: as deep as what it carries and how far it reaches would ask for. */
-const girder = { landing: 1.5, bridge: 1.9 } as const;
+const girder = { landing: 1.5, bridge: causewayWalk.deep } as const;
 /** What keeps anyone from stepping off: a wall of the same concrete, low enough to look down over. */
-const wall = { style: 'parapet', material: 'megaConcrete', height: 0.95 } as const;
+const wall = { style: 'parapet', material: 'megaConcrete', height: causewayWalk.wall } as const;
 
 /** A deck over the void, cast `thickness` deep in one piece with whatever holds it, with no wall of its own. */
 const layDeck = (context: ChunkContext, outline: readonly Vec2[], thickness: number): void =>
@@ -165,13 +167,13 @@ const corbelUnder = (context: ChunkContext, side: Side, along: Vec2): void => {
 /** The deck before a gate, along the foot of its tower and as far along as a bridge needs to set out from it. */
 type Landing = { side: Side; rect: Rect; along: Vec2; bridge: Vec2 };
 
-const landingAt = (context: ChunkContext, side: Side): Landing[] => {
+const landingAt = (context: ChunkContext, side: Side, width: number): Landing[] => {
     const span = openSpanOf(context.info.edges[side].shape);
     if (!span) return [];
 
     const { size } = context;
     const middle = clamp(middleOfSpan(span), landing.keepsIn, size - landing.keepsIn);
-    const bridge: Vec2 = [middle - bridgeWidth / 2, middle + bridgeWidth / 2];
+    const bridge: Vec2 = [middle - width / 2, middle + width / 2];
     const along: Vec2 = [
         Math.max(0, Math.min(span[0] - 0.5, bridge[0] - 0.2)),
         Math.min(size, Math.max(span[1] + 0.5, bridge[1] + 0.2)),
@@ -262,18 +264,7 @@ const layPlatform = (context: ChunkContext, gaps: Partial<Record<Side, Vec2>>): 
         windowFace(context, face, [-6, -46], 0.08, 1.2);
         lightsGoingDown(context, face, [-50, 6 - reach], `pier${index}`);
     });
-    const inset = size / 2 - platformHalf;
-    for (const side of sides) {
-        const gap = gaps[side];
-        for (const [from, to] of outsideOf([inset, size - inset], gap ? [gap] : []))
-            addEdgeGuard(
-                context,
-                fromEdge(context, side, from, inset),
-                fromEdge(context, side, to, inset),
-                deckTop,
-                wall,
-            );
-    }
+    guardHub(context, platformHalf, gaps);
     const bench = rectAround(middle, 1.1, 0.34);
     mesh.box('megaPaleConcrete', [bench.x0, deckTop, bench.z0], [bench.x1, 0.47, bench.z1], ['bottom']);
     context.addBoxCollider(bench, { top: 0.45 });
@@ -283,21 +274,45 @@ const layPlatform = (context: ChunkContext, gaps: Partial<Record<Side, Vec2>>): 
     standLamp(context, [x, z]);
 };
 
+/** What bridges meet on in the middle of a room: half how broad it is, and how wide the bridges to it are, and whether only the sides
+ * with a gate open on the structure here, what is past the others being laid for many rooms at once (`rendering/CausewaySides.ts`). */
+type Hub = { half: number; width: number; opensOn?: 'gates' };
+
 /**
- * Bridges from every way in over a void with no floor, no roof and no walls, meeting on the head of a great pier. The
- * structure stands all round, as far up, as far down and as far ahead as there is anything to see.
+ * A bridge from every way in, over a void with no floor, no roof and no walls, to the edge of a `hub` in the middle. A side left wholly open
+ * has no gate: its bridge runs straight on into the next room. Returns where along each edge of the hub one comes in.
  */
-const buildCrossing = (context: ChunkContext): void => {
-    const { size, placement } = context;
+const layBridges = (
+    context: ChunkContext,
+    { half, width, opensOn }: Hub,
+): { gaps: Partial<Record<Side, Vec2>>; landings: Landing[] } => {
+    const { size } = context;
     const whole = rectOf(0, 0, size, size);
     context.floorHoles.push(whole);
     context.ceilingHoles.push(whole);
 
-    const landings = sides.flatMap((side) => landingAt(context, side));
-    const inset = size / 2 - platformHalf;
+    const isOnward = (side: Side) => context.info.edges[side].shape.kind === 'open';
+    const landings = sides.filter((side) => !isOnward(side)).flatMap((side) => landingAt(context, side, width));
+    const inset = size / 2 - half;
     const gaps: Partial<Record<Side, Vec2>> = {};
     for (const side of sides) {
-        openRound(context, side);
+        if (isOnward(side)) {
+            const span: Vec2 = [(size - width) / 2, (size + width) / 2];
+            gaps[side] = span;
+            layDeck(context, rectCorners(rectFromEdge(context, side, span, [0, inset + 0.05])), girder.bridge);
+            for (const at of span)
+                addEdgeGuard(
+                    context,
+                    fromEdge(context, side, at, 0),
+                    fromEdge(context, side, at, inset),
+                    deckTop,
+                    wall,
+                );
+            continue;
+        }
+        if (opensOn !== 'gates' || openSpanOf(context.info.edges[side].shape)) openRound(context, side);
+        // No moulding, and nothing hung on a wall that is not seen.
+        else context.mountOnWall(side, [0, size], [0, context.ceilingHeight]);
         raiseGate(context, side);
     }
     for (const { side, rect, along, bridge } of landings) {
@@ -318,8 +333,8 @@ const buildCrossing = (context: ChunkContext): void => {
                 fromEdge(context, side, end, landing.depth),
                 others,
             );
-        const meets = clamp(middleOfSpan(bridge), inset + bridgeWidth / 2, size - inset - bridgeWidth / 2);
-        const gap: Vec2 = [meets - bridgeWidth / 2, meets + bridgeWidth / 2];
+        const meets = clamp(middleOfSpan(bridge), inset + width / 2, size - inset - width / 2);
+        const gap: Vec2 = [meets - width / 2, meets + width / 2];
         gaps[side] = gap;
         const [a, b] = bridge.map((at) => fromEdge(context, side, at, landing.depth - 0.05));
         const [d, c] = gap.map((at) => fromEdge(context, side, at, inset + 0.05));
@@ -327,10 +342,37 @@ const buildCrossing = (context: ChunkContext): void => {
         addEdgeGuard(context, a, d, deckTop, wall);
         addEdgeGuard(context, b, c, deckTop, wall);
     }
-    layPlatform(context, gaps);
+    context.placement.reserve(whole);
+    return { gaps, landings };
+};
 
+/** The wall round a hub, but for the `gaps` its bridges come in by. */
+const guardHub = (context: ChunkContext, half: number, gaps: Partial<Record<Side, Vec2>>): void => {
+    const { size } = context;
+    const inset = size / 2 - half;
+    for (const side of sides) {
+        const gap = gaps[side];
+        for (const [from, to] of outsideOf([inset, size - inset], gap ? [gap] : []))
+            if (to - from > 0.05)
+                addEdgeGuard(
+                    context,
+                    fromEdge(context, side, from, inset),
+                    fromEdge(context, side, to, inset),
+                    deckTop,
+                    wall,
+                );
+    }
+};
+
+/**
+ * Bridges from every way in meeting on the head of a great pier. The structure stands all round, as far up, as far down and as far
+ * ahead as there is anything to see.
+ */
+const buildCrossing = (context: ChunkContext): void => {
+    const { size } = context;
+    const { gaps, landings } = layBridges(context, { half: platformHalf, width: bridgeWidth });
+    layPlatform(context, gaps);
     raiseFrame(context, landings);
-    placement.reserve(whole);
     context.addSight([size / 2, size / 2], 3, 'wondrous');
 };
 
@@ -538,4 +580,81 @@ const brink: Archetype = {
     },
 };
 
-export const megastructureEndlessArchetypes = { endlessCrossing, brink } satisfies Record<string, Archetype>;
+/** The walk of a causeway: how wide it is, and every how many metres down its piers are bound. */
+const causewayShape = { width: causewayWalk.width, collars: [9, 15] } as const;
+
+/** A pier of a causeway, as broad as the walk is and far deeper, out of sight below. */
+const raisePier = (context: ChunkContext, isAlongX: boolean): void => {
+    const { size, mesh, random } = context;
+    const rectOfPier = (along: number, across: number): Rect =>
+        isAlongX ? rectAround([size / 2, size / 2], along, across) : rectAround([size / 2, size / 2], across, along);
+    const body = rectOfPier(1.1, causewayShape.width / 2 + 0.35);
+    mesh.box('megaConcrete', [body.x0, -reach, body.z0], [body.x1, -girder.bridge + 0.3, body.z1], ['bottom']);
+    const head = rectOfPier(2, causewayShape.width / 2 + 0.55);
+    mesh.box('megaPanel', [head.x0, -girder.bridge - 1.1, head.z0], [head.x1, -girder.bridge + 0.1, head.z1]);
+    for (let y = -girder.bridge - 8; y > -reach; y -= random.range(...causewayShape.collars)) {
+        const collar = rectOfPier(1.3, causewayShape.width / 2 + 0.55);
+        mesh.box('megaPanel', [collar.x0, y - 0.9, collar.z0], [collar.x1, y, collar.z1]);
+    }
+};
+
+/** A lamp on a bracket over the wall of a walk, which has been left on. */
+const hangLamp = (context: ChunkContext, isAlongX: boolean): void => {
+    const { size, mesh } = context;
+    const out = causewayShape.width / 2 + 0.1;
+    const at = (across: number): Vec2 => (isAlongX ? [size / 2, size / 2 + across] : [size / 2 + across, size / 2]);
+    const post = rectAround(at(out), 0.09);
+    mesh.box('megaConcrete', [post.x0, -0.4, post.z0], [post.x1, causewayLamp, post.z1], ['bottom']);
+    const [from, to] = [at(out), at(out - 0.75)];
+    const arm = unionRect(rectAround(from, 0.06), rectAround(to, 0.06));
+    mesh.box('megaConcrete', [arm.x0, causewayLamp - 0.12, arm.z0], [arm.x1, causewayLamp, arm.z1]);
+    const [x, z] = to;
+    addGlow(context, 'whiteBlock', { lightPosition: [x, causewayLamp - 0.45, z], candela: 7 }, (slot) =>
+        mesh.box(slot, [x - 0.11, causewayLamp - 0.24, z - 0.11], [x + 0.11, causewayLamp - 0.12, z + 0.11], ['top']),
+    );
+};
+
+/** One walk out over the drop, on through room after room of the same, with a lamp to each and a pier under every other. */
+const buildCauseway = (context: ChunkContext): void => {
+    const { size, random, info } = context;
+    const half = causewayShape.width / 2;
+    const middle: Vec2 = [size / 2, size / 2];
+    const { gaps } = layBridges(context, { half, width: causewayShape.width, opensOn: 'gates' });
+    layDeck(context, rectCorners(rectAround(middle, half)), girder.bridge);
+    guardHub(context, half, gaps);
+
+    const isAlongX = !!gaps.w || !!gaps.e;
+    const { x, z } = info.coordinates;
+    if ((isAlongX ? x : z) % 2 === 0) raisePier(context, isAlongX);
+    hangLamp(context, isAlongX);
+    // The joints of it, which are the only thing that tells how far anyone has come.
+    for (const along of [2, 6, 10, 14]) {
+        const [from, to]: [Vec2, Vec2] = isAlongX
+            ? [
+                  [along, size / 2 - half + 0.2],
+                  [along + 0.05, size / 2 + half - 0.2],
+              ]
+            : [
+                  [size / 2 - half + 0.2, along],
+                  [size / 2 + half - 0.2, along + 0.05],
+              ];
+        const isLaid = isAlongX ? (along < size / 2 ? gaps.w : gaps.e) : along < size / 2 ? gaps.n : gaps.s;
+        if (isLaid) context.mesh.level('megaPanel', rectBetween(from, to), deckTop + 0.004);
+    }
+    if (random.chance(0.35)) context.addSight(middle, 3, 'wondrous');
+};
+
+const causeway: Archetype = {
+    zone: 'megastructure',
+    label: 'Causeway',
+    weight: 0,
+    takesStairs: false,
+    windingStairs: false,
+    holdsOddities: false,
+    worksWalls: true,
+    build: (context) => {
+        buildCauseway(context);
+    },
+};
+
+export const megastructureEndlessArchetypes = { endlessCrossing, brink, causeway } satisfies Record<string, Archetype>;

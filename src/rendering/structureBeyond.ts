@@ -25,6 +25,8 @@ import {
     vec4,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { causewayLamp } from '../design/causeways';
+import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { hash13 } from '../materials/volumeMaterial';
 import { band, boxHit, nearer, walkCells } from './rayStructure';
@@ -158,10 +160,18 @@ export const structureBeyondConfig = {
         long: 0.16,
         bright: 0.55,
     },
+    /**
+     * The long crossing as it is seen from elsewhere, in metres: half how wide it is, how deep it is cast and how high its wall, how far apart its
+     * piers stand, and from how far off its lamps, which are real ones nearer by, show as no more than lights, and how brightly.
+     */
+    causeway: { half: 1.5, deep: 1.9, wall: 0.95, piers: 32, pierHalf: 1.2, lampsFrom: [26, 70], glow: 0.05 },
     /** How far off anything of it is looked for, in metres: ahead, and so much further straight up. */
     shownTo: { ahead: 400, overhead: 80 },
     cells: 24,
 } as const;
+
+/** How far apart the lamps of a crossing hang, one to a room, in metres. */
+const causewayRoomSize = worldConfig.chunkSize;
 
 /** The cold light of the structure's windows and seams, and the lamplight of the few who live in it. */
 const coldLight = vec3(0.78, 0.88, 1);
@@ -172,6 +182,9 @@ const lightOf = (roll: Node<'float'>) => select(roll.lessThan(0.86), coldLight, 
 
 /** The red light at the tip of an aerial. */
 const beaconLight = vec3(1, 0.035, 0.015);
+
+/** The light of the lamps along a crossing. */
+const causewayLight = vec3(0.86, 0.95, 1);
 
 /** How much of the light on it bare concrete gives back. */
 const concrete = 0.3;
@@ -209,16 +222,38 @@ const isMass = (place: Node<'vec2'>) => {
         .and(max(place.x, place.y).lessThan(gulf + mass));
 };
 
+/** The uniforms of the long crossing nearest by, which the structure leaves a broad lane for (`u_causeway`). */
+type Lane = { at: Node<'vec4'>; axis: Node<'float'> };
+const laneOf = ({ u_causeway, u_causewayAxis }: SharedUniforms): Lane => ({ at: u_causeway, axis: u_causewayAxis });
+
+/** What a column of bays is asked about: the well the eye looks out from, and the lane of the crossing nearest by. */
+type Ground = { well: Node<'vec3'>; lane: Lane };
+
+/** Whether a column of bays lies in the lane of the crossing nearest by: as far as that goes, and a bay beyond it on either side. */
+const isInLane = (column: Node<'vec2'>, { at, axis }: Lane) => {
+    const { span } = structureBeyondConfig;
+    const isAlongX = axis.lessThan(1.5);
+    const [along, across] = [select(isAlongX, column.x, column.y), select(isAlongX, column.y, column.x)];
+    return axis
+        .greaterThan(0.5)
+        .and(abs(across.sub(floor(at.x.div(span)))).lessThan(1.5))
+        .and(along.greaterThanEqual(floor(at.y.div(span))))
+        .and(along.lessThanEqual(floor(at.z.div(span))));
+};
+
 /**
  * Whether the column of bays at `column` holds a tower: all do, but the well the eye looks out from, and whole rows that
  * stand empty from end to end as canyons and gulfs, where the eye goes on between the towers for ever. A wide well lies where two cross.
  */
-const hasTower = (column: Node<'vec2'>, well: Node<'vec3'>) => {
+const hasTower = (column: Node<'vec2'>, { well, lane }: Ground) => {
     const { district, tower } = structureBeyondConfig;
     // Steps of the golden ratio fall evenly but never in a beat, so canyons come every few rows and no two side by side.
     const canyons = fract(column.mul(0.381966).add(vec2(0.13, 0.57)));
     const off = abs(column.sub(well.xy));
-    const isClear = select(well.z.greaterThan(0.5), min(off.x, off.y), max(off.x, off.y)).lessThan(0.5);
+    const isClear = select(well.z.greaterThan(0.5), min(off.x, off.y), max(off.x, off.y))
+        .lessThan(0.5)
+        .and(well.z.lessThan(1.5))
+        .or(isInLane(column, lane));
     const place = inDistrict(column);
     const isGulf = min(place.x, place.y).lessThan(district.gulf);
     const isCanyon = min(canyons.x, canyons.y).lessThanEqual(tower.canyons).and(isMass(place).not());
@@ -287,6 +322,19 @@ const beamRoll = (row: Node<'float'>, level: Node<'float'>, alongX: Node<'bool'>
         float(1),
     );
 
+/**
+ * Whether a beam may cross `bay`: none in the rows through a room that looks out, nor along the lane of a crossing, which has nothing to
+ * hold one up, nor over it in the storey it is walked in.
+ */
+const mayCross = (bay: Node<'vec3'>, alongX: Node<'bool'>, { well, lane }: Ground) => {
+    const { storey, deck } = structureBeyondConfig;
+    const off = abs(select(alongX, bay.z.sub(well.y), bay.x.sub(well.x)));
+    const isPast = off.greaterThan(well.z.add(0.5)).or(well.z.greaterThan(1.5));
+    const runsAlong = lane.axis.equal(select(alongX, 1, 2));
+    const isLevel = abs(bay.y.sub(floor(lane.at.w.add(deck.thickness).div(storey)))).lessThan(0.5);
+    return isPast.and(isInLane(bay.xz, lane).and(runsAlong.or(isLevel)).not());
+};
+
 /** The trough of lamps under that beam: how high over the foot of its storey it hangs, and its light, black where there is none. */
 const troughOf = (row: Node<'float'>, level: Node<'float'>, alongX: Node<'bool'>) => {
     const { beam, trough } = structureBeyondConfig;
@@ -304,8 +352,9 @@ const bayHit = (
     inverse: Node<'vec3'>,
     bay: Node<'vec3'>,
     corner: Node<'vec3'>,
-    well: Node<'vec3'>,
+    ground: Ground,
 ) => {
+    const { well } = ground;
     const { storey, span, deck, beam, mast } = structureBeyondConfig;
     const nearest = vec4(1e9, 0, 0, 0).toVar();
     const part = float(parts.tower).toVar();
@@ -318,9 +367,8 @@ const bayHit = (
     // over those before a room that looks out. All towers stand astride the middle line of their bays, so it runs into each.
     const layBeam = (alongX: boolean) => {
         const row = alongX ? bay.z : bay.x;
-        const off = abs(row.sub(alongX ? well.y : well.x));
         const roll = beamRoll(row, bay.y, bool(alongX)).toVar();
-        If(roll.lessThan(beam.chance).and(off.greaterThan(well.z.add(0.5))), () => {
+        If(roll.lessThan(beam.chance).and(mayCross(bay, bool(alongX), ground)), () => {
             const rolls = rollsOf(roll.div(beam.chance)).toVar();
             const wide = mix(beam.half[0], beam.half[1], rolls.y);
             const low = corner.y.add(mix(beam.height[0], beam.height[1], rolls.z));
@@ -337,7 +385,7 @@ const bayHit = (
     };
     layBeam(true);
     layBeam(false);
-    const isRooted = hasTower(bay.xz, well).toVar();
+    const isRooted = hasTower(bay.xz, ground).toVar();
     If(isRooted, () => {
         const { axis, kind } = columnAt(bay.xz);
         const isWhole = isMass(inDistrict(bay.xz)).toVar();
@@ -382,7 +430,7 @@ const bayHit = (
         const root = select(isRooted, bay.xz, behind).toVar();
         const roll = hash13(vec3(root.x, bay.y.mul(3.1).add(alongX ? 17.9 : 33.1), root.y)).toVar();
         If(roll.lessThan(mast.chance).and(isWell.not()), () => {
-            If(hasTower(root, well), () => {
+            If(hasTower(root, ground), () => {
                 const rolls = rollsOf(roll.div(mast.chance)).toVar();
                 const thick = select(isRooted, float(mast.thick), float(mast.needle));
                 const reached = select(isRooted, float(span / 2), mix(mast.reach[0], mast.reach[1], rolls.y));
@@ -421,11 +469,17 @@ type Wires = { distance: Node<'float'>; cover: Node<'float'>; light: Node<'float
  * it, so a ray need only be tried where it passes through the nearest few of those planes. `until` is where the ray ends.
  */
 const wiresBefore = (
-    { origin, ray, started, well }: Record<'origin' | 'ray' | 'well', Node<'vec3'>> & { started: Node<'float'> },
+    {
+        origin,
+        ray,
+        started,
+        ground,
+    }: Record<'origin' | 'ray', Node<'vec3'>> & { started: Node<'float'>; ground: Ground },
     until: Node<'float'>,
     seconds: Node<'float'>,
 ): Wires => {
     const { span, storey, cable, mast, aerial, walkway } = structureBeyondConfig;
+    const { well } = ground;
     const found = {
         distance: float(1e9).toVar(),
         cover: float(0).toVar(),
@@ -452,7 +506,7 @@ const wiresBefore = (
             const coverOf = (off: Node<'float'>, half: Node<'float'>) =>
                 clamp(half.sub(off).div(pixel).add(0.5), 0, 1).mul(min(half.mul(2).div(pixel), 1));
             const columnOf = (place: Node<'float'>) => (alongX ? vec2(place, canyon) : vec2(canyon, place));
-            const [isLeft, isRight] = [-1, 1].map((side) => hasTower(columnOf(row.add(side)), well).toVar());
+            const [isLeft, isRight] = [-1, 1].map((side) => hasTower(columnOf(row.add(side)), ground).toVar());
             const cover = float(0).toVar();
             const roll = hash13(vec3(canyon, level.mul(2.7).add(alongX ? 5.1 : 71.7), row)).toVar();
             If(roll.lessThan(cable.chance).and(isLeft).and(isRight), () => {
@@ -505,7 +559,7 @@ const wiresBefore = (
             found.cover.assign(max(cover, found.cover));
         });
     };
-    If(well.z.greaterThan(0.5), () => {
+    If(well.z.greaterThan(0.5).and(well.z.lessThan(1.5)), () => {
         for (const alongX of [true, false])
             for (let bays = 1; bays <= structureBeyondConfig.cable.bays; bays++) tryPlane(alongX, bays);
     });
@@ -520,14 +574,14 @@ const crossBays = (way: {
     origin: Node<'vec3'>;
     ray: Node<'vec3'>;
     started: Node<'float'>;
-    well: Node<'vec3'>;
+    ground: Ground;
     /** How far along the ray the lid closes it. */
     lid: Node<'float'>;
     /** How much of the whole reach is looked through, from 0 to 1. */
     shown: Node<'float'>;
 }): StructureHit => {
     const { span, storey, cells, shownTo } = structureBeyondConfig;
-    const { origin, ray, well } = way;
+    const { origin, ray, ground } = way;
     const size = vec3(span, storey, span);
     const hit = vec4(1e9, 0, 0, 0).toVar();
     const part = float(0).toVar();
@@ -545,7 +599,7 @@ const crossBays = (way: {
         If(begins.greaterThan(ends), () => {
             Break();
         });
-        const met = bayHit(origin, inverse, bay, corner, well);
+        const met = bayHit(origin, inverse, bay, corner, ground);
         If(met.nearest.x.lessThanEqual(leaves.add(0.01)), () => {
             hit.assign(vec4(max(met.nearest.x, 0), met.nearest.yzw));
             part.assign(met.part);
@@ -752,7 +806,7 @@ const lampsLetDown = (shared: SharedUniforms) =>
     lampsOverhead(shared).mul(mix(1, clamp(shared.u_weatherAir.y, 0, 1), 0.75));
 
 /** The lid at `point`: its ribs and coffers, as how much of the haze's light they give back, and the banks of lamps over the canyons. */
-const lidOver = (shared: SharedUniforms, point: Node<'vec3'>, well: Node<'vec3'>, footprint: Node<'float'>) => {
+const lidOver = (shared: SharedUniforms, point: Node<'vec3'>, ground: Ground, footprint: Node<'float'>) => {
     const { span, lid } = structureBeyondConfig;
     const bay = floor(point.xz.div(span)).toVar();
     const inside = fract(point.xz.div(span)).mul(span).toVar();
@@ -768,7 +822,7 @@ const lidOver = (shared: SharedUniforms, point: Node<'vec3'>, well: Node<'vec3'>
     const place = inDistrict(bay);
     const isGulf = min(place.x, place.y).lessThan(structureBeyondConfig.district.gulf);
     const isBurning = hash13(vec3(bay.x, 8.8, bay.y)).lessThan(select(isGulf, lid.left, 0.85));
-    const isOpen = hasTower(bay, well).not().and(isBurning);
+    const isOpen = hasTower(bay, ground).not().and(isBurning);
     return {
         shade: max(great.mul(0.5), small.mul(0.2)).add(0.1),
         glow: select(isOpen, lampsOverhead(shared).mul(bank.mul(tubes).mul(lid.burns)), vec3(0)),
@@ -783,7 +837,7 @@ const lampsOn = (
     shared: SharedUniforms,
     point: Node<'vec3'>,
     normal: Node<'vec3'>,
-    { bay, well }: { bay: Node<'vec3'>; well: Node<'vec3'> },
+    { bay, ground }: { bay: Node<'vec3'>; ground: Ground },
 ) => {
     const { span, storey, lid, trough, deck } = structureBeyondConfig;
     const light = vec3(0).toVar();
@@ -796,11 +850,10 @@ const lampsOn = (
     }).ElseIf(normal.y.greaterThan(-0.5), () => {
         const facesX = abs(normal.x).greaterThan(0.5);
         const before = floor(point.xz.add(normal.xz.mul(span * 0.45)).div(span));
-        light.assign(select(hasTower(before, well), vec3(0), fallen.mul(lid.onWalls)));
+        light.assign(select(hasTower(before, ground), vec3(0), fallen.mul(lid.onWalls)));
         const beside = select(facesX, point.z, point.x).toVar();
         const row = select(facesX, bay.z, bay.x).toVar();
         const aside = beside.sub(row.add(0.5).mul(span)).toVar();
-        const isPast = abs(row.sub(select(facesX, well.y, well.x))).greaterThan(well.z.add(0.5));
         for (const storeysUp of [0, 1]) {
             const level = bay.y.add(storeysUp);
             const { low, light: tone } = troughOf(row, level, facesX);
@@ -812,7 +865,11 @@ const lampsOn = (
             const shed = float(1)
                 .div(far)
                 .sub(float(1).div(sqrt(far.mul(far).add(trough.along ** 2))));
-            const lit = select(drop.greaterThan(0).and(isPast), shed.mul(trough.sheds), float(0));
+            const lit = select(
+                drop.greaterThan(0).and(mayCross(vec3(before.x, level, before.y), facesX, ground)),
+                shed.mul(trough.sheds),
+                float(0),
+            );
             light.addAssign(tone.mul(lit));
         }
     });
@@ -908,6 +965,69 @@ const rainOver = (shared: SharedUniforms, direction: Node<'vec3'>, seen: Node<'f
     return light;
 };
 
+/**
+ * The long crossing nearest by, as it is seen from anywhere else: a walk on piers, x how far off it is met, or far off where it is not; and y the
+ * light of its lamps, which shows a great way, and from the walk itself too, on ahead to the end and back to where it set out.
+ */
+const causewayBefore = (
+    shared: SharedUniforms,
+    direction: Node<'vec3'>,
+    until: Node<'float'>,
+    isOnIt: Node<'bool'>,
+) => {
+    const { half, deep, wall, piers, pierHalf, lampsFrom, glow } = structureBeyondConfig.causeway;
+    const { at, axis } = laneOf(shared);
+    const found = vec2(1e9, 0).toVar();
+    If(axis.greaterThan(0.5), () => {
+        const isAlongX = axis.lessThan(1.5);
+        // x along it, y up from its floor, z across it.
+        const turned = (v: Node<'vec3'>) => select(isAlongX, v, v.zyx);
+        const eye = turned(cameraPosition)
+            .sub(vec3(0, at.w, at.x))
+            .toVar();
+        const look = turned(direction).add(1e-6).toVar();
+        If(isOnIt.not(), () => {
+            const deck = boxHit(eye, vec3(1).div(look), vec3(at.y, -deep, -half), vec3(at.z, wall, half)).x;
+            const sheet = eye.z.negate().div(look.z).toVar();
+            const over = eye.add(look.mul(sheet)).toVar();
+            const isPier = sheet
+                .greaterThan(0)
+                .and(over.y.lessThan(0))
+                .and(over.x.greaterThan(at.y))
+                .and(over.x.lessThan(at.z))
+                .and(
+                    abs(
+                        fract(
+                            over.x
+                                .sub(causewayRoomSize / 2)
+                                .div(piers)
+                                .add(0.5),
+                        ).sub(0.5),
+                    )
+                        .mul(piers)
+                        .lessThan(pierHalf),
+                );
+            found.x.assign(min(deck, select(isPier, sheet, float(1e9))));
+        });
+        // The lamp nearest to the look: where the look passes closest to the line they hang in.
+        const aside = vec2(eye.y.sub(causewayLamp), eye.z).toVar();
+        const near = dot(aside, look.yz)
+            .negate()
+            .div(max(dot(look.yz, look.yz), 1e-5));
+        const passes = eye.x.add(look.x.mul(near)).clamp(at.y, at.z.sub(0.1));
+        const lamp = floor(passes.div(causewayRoomSize)).add(0.5).mul(causewayRoomSize);
+        const toLamp = vec3(lamp.sub(eye.x), aside.negate()).toVar();
+        const along = dot(toLamp, look).toVar();
+        const off = dot(toLamp, toLamp).sub(along.mul(along)).max(0);
+        const pixel = along.mul(1.45).div(screenSize.y);
+        const light = float(glow)
+            .div(off.add(pixel.mul(pixel).mul(1.5)).add(0.04))
+            .mul(smoothstep(lampsFrom[0], lampsFrom[1], along));
+        found.y.assign(select(along.lessThan(until.add(1)), light, float(0)));
+    });
+    return found;
+};
+
 /** How much darker than the haze mass still stands `distance` metres off, where the haze lies `thick` on it. */
 const tailAt = (distance: Node<'float'>, thick: Node<'float'>) => {
     const { near, fades } = structureBeyondConfig.far;
@@ -977,11 +1097,27 @@ const hazeTint = vec3(0.9, 1.04, 1);
 export type LookingOut = { started: Node<'float'>; well: Node<'vec3'> };
 
 /**
- * The well over `position`: the column of bays it lies in. For a room that looks out on the structure (`isWide`, 1 or 0) the
- * rows through it are canyons too, so straight out from any side of it there is no end.
+ * The well over `position`: the column of bays it lies in. For a room that looks out on the structure (`isWide`, 1, and 0 for any other) the
+ * rows through it are canyons too, so straight out from any side of it there is no end. Out on a long crossing (2) it is the lane of that,
+ * which stays where it is as the eye goes along it.
  */
 export const wellAt = (position: Node<'vec2'>, isWide: Node<'float'>): Node<'vec3'> =>
     vec3(floor(position.div(structureBeyondConfig.span)), isWide);
+
+/**
+ * The well before a surface that opens onto the structure at `position`: the lane of the long crossing nearest by for the sides of that, and for any other
+ * the well of the room it is a side of.
+ */
+export const wellBefore = ({ u_causeway, u_causewayAxis }: SharedUniforms, position: Node<'vec2'>): Node<'vec3'> => {
+    const isAlongX = u_causewayAxis.lessThan(1.5);
+    const [along, across] = [select(isAlongX, position.x, position.y), select(isAlongX, position.y, position.x)];
+    const isItsSide = u_causewayAxis
+        .greaterThan(0.5)
+        .and(abs(across.sub(u_causeway.x)).lessThan(worldConfig.chunkSize / 2 + 0.5))
+        .and(along.greaterThan(u_causeway.y.sub(1)))
+        .and(along.lessThan(u_causeway.z.add(1)));
+    return wellAt(position, select(isItsSide, float(2), float(1)));
+};
 
 /**
  * The endless structure one way from the eye, already hazed: rgb its colour, a how much of it shows. Its concrete is the
@@ -997,7 +1133,9 @@ export const structureBeyond = (
     Fn(() => {
         const { deck, shownTo, haze: passing, uncovered } = structureBeyondConfig;
         const result = vec4(0).toVar();
-        If(airAt(cameraPosition.xz.add(direction.xz.mul(60)), 3).r.greaterThan(0.002), () => {
+        // From a room that looks out there is nothing else, whatever place lies next to it, and the air is the room's own all the way.
+        const isOut = well.z.greaterThan(0.5).toVar();
+        If(isOut.or(airAt(cameraPosition.xz.add(direction.xz.mul(60)), 3).r.greaterThan(0.002)), () => {
             const begun = started.toVar();
             const night = clamp(shared.u_hourFill.g.oneMinus(), 0, 1).toVar();
             const vastness = shared.u_vastness;
@@ -1007,7 +1145,7 @@ export const structureBeyond = (
                 .add(direction.mul(begun))
                 .add(vec3(0, deck.thickness, 0))
                 .toVar();
-            const from = well.toVar();
+            const ground: Ground = { well: well.toVar(), lane: laneOf(shared) };
             const lid = select(
                 direction.y.greaterThan(0.01),
                 float(structureBeyondConfig.lid.height).sub(cameraPosition.y).div(max(direction.y, 0.01)),
@@ -1017,7 +1155,7 @@ export const structureBeyond = (
                 origin,
                 ray: direction.add(1e-6).toVar(),
                 started: begun,
-                well: from,
+                ground,
                 lid: lid.sub(begun),
                 shown: mix(uncovered.shown, 1, vastness),
             });
@@ -1030,7 +1168,8 @@ export const structureBeyond = (
             const distance = select(isLid, lid, select(isMet, met, float(shownTo.ahead))).toVar();
             const point = cameraPosition.add(direction.mul(distance)).toVar();
             const normal = select(isLid, vec3(0, -1, 0), at.hit.yzw).toVar();
-            const thick = airAt(point.xz, 0).toVar();
+            const breathed = select(isOut, cameraPosition.xz.add(direction.xz.mul(begun)), point.xz);
+            const thick = airAt(breathed, 0).toVar();
             const lying = min(thick.a, passing.thins).add(max(thick.a.sub(passing.thins), 0).mul(passing.kept));
             const haze = vec4(thick.rgb, lying.mul(mix(...uncovered.thick, vastness))).toVar();
             const open = haze.rgb
@@ -1058,14 +1197,14 @@ export const structureBeyond = (
                 const glow = vec3(0).toVar();
                 const lamps = vec3(0).toVar();
                 If(isLid, () => {
-                    const over = lidOver(shared, point, from, max(footprint, spread));
+                    const over = lidOver(shared, point, ground, max(footprint, spread));
                     shade.assign(over.shade);
                     glow.assign(over.glow);
                 }).Else(() => {
                     const face = faceOf(point, normal, at, { footprint, spread, night });
                     shade.assign(face.shade);
                     glow.assign(face.glow);
-                    lamps.assign(lampsOn(shared, point, normal, { bay: at.bay, well: from }).mul(face.relief));
+                    lamps.assign(lampsOn(shared, point, normal, { bay: at.bay, ground }).mul(face.relief));
                     const isBeam = at.part.greaterThan(1.5).and(at.part.lessThan(2.75));
                     If(normal.y.lessThan(-0.5).and(isBeam), () => {
                         glow.addAssign(troughUnder(point, at.bay, at.part.lessThan(2.25), max(footprint, spread)));
@@ -1083,8 +1222,18 @@ export const structureBeyond = (
             });
             colour.addAssign(struckLight(shared, direction, { point, normal, seen: distance, clear }));
             colour.addAssign(air.mul(rainOver(shared, direction, distance)));
+            const causeway = causewayBefore(shared, direction, distance, ground.well.z.greaterThan(1.5)).toVar();
+            If(causeway.x.lessThan(distance), () => {
+                const height = cameraPosition.y.add(direction.y.mul(causeway.x)).toVar();
+                const stands = max(
+                    clearThrough(shared, causeway.x, height, haze.a.mul(passing.veil)),
+                    tailAt(causeway.x, haze.a),
+                );
+                colour.assign(airOver(height).mul(stands.mul(-0.92).add(1)));
+            });
+            colour.addAssign(causewayLight.mul(min(causeway.y, 2)).mul(vastness));
             const wires = wiresBefore(
-                { origin, ray: direction, started: begun, well: from },
+                { origin, ray: direction, started: begun, ground },
                 distance.sub(begun),
                 shared.u_time,
             );
@@ -1096,7 +1245,7 @@ export const structureBeyond = (
                 colour.addAssign(beaconLight.mul(min(wires.light, 3)));
                 colour.addAssign(lampLight.mul(min(wires.lamps, 1.5)).mul(veiled.mul(-0.7).add(1)));
             });
-            result.assign(vec4(colour, clamp(airAt(point.xz, 3).r, 0, 1)));
+            result.assign(vec4(colour, select(isOut, float(1), clamp(airAt(point.xz, 3).r, 0, 1))));
         });
         return result;
     })();

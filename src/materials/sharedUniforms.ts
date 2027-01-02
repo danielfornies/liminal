@@ -406,6 +406,12 @@ export const createSharedUniforms = () => ({
     u_summer: sharedNumber(0),
     /** 1 in a room without walls that looks out on the endless structure, 0 anywhere else: the well over it is wider (`wellAt`). */
     u_looksOut: sharedNumber(0),
+    /**
+     * The long crossing nearest by (`design/causeways.ts`): how far across its way it lies, from where to where it runs, and how high its
+     * floor is, in metres in the world; and the way it runs, 1 along x, 2 along z, 0 where there is none.
+     */
+    u_causeway: sharedVector4(new Vector4()),
+    u_causewayAxis: sharedNumber(0),
     /** How much of the endless structure the player has come far enough in to make out, from 0 where it begins to 1 in its heart. */
     u_vastness: sharedNumber(0),
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */

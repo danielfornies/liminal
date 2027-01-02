@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the long way across
+
+This applies to dreams you start from now on. The one you are in was laid before anyone thought of it.
+
+- There is a walk in the megastructure now that goes out over the drop and does not come back. It is two and a half metres wide. It takes about two minutes, if you do not stop, and there is a place about halfway where you will.
+- You get to it through a low passage. You leave it through another. Nobody has said whether it is the same one.
+- It has lamps. You may have seen them already, from somewhere else, a long way off, and wondered.
+
 ## 2 January 2027, the size of the megastructure
 
 This applies to every dream. The rooms you have already seen stay where they are.
