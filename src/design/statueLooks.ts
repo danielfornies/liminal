@@ -449,6 +449,15 @@ export const statueLooks = {
         poses: ['standing', 'standing', 'mourning', 'coveringEyes', 'crouching', 'bowing'],
         plinths: { plain: 1 },
     },
+    airport: {
+        stone: ['panelConcrete', 'concrete'],
+        metal: ['metalDark', 'metalRust'],
+        plinth: ['concrete'],
+        cast: 'panelConcrete',
+        manners: { stacked: 1 },
+        poses: ['standing', 'standing', 'mourning', 'coveringEyes', 'crouching', 'bowing'],
+        plinths: { plain: 1 },
+    },
     mainframe: {
         stone: ['framePanelPale', 'megaPaleConcrete', 'basalt'],
         metal: ['metalDark', 'chrome'],

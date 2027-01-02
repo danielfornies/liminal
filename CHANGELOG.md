@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, going somewhere else
+
+This is for dreams begun from now on.
+
+- There is an airport. It is late, and it is open. Everybody else seems to have caught theirs.
+- The walkways have stopped. You can still walk on them. It feels further.
+- The board has lines on it, and the lines are empty. One small lamp is on at the end of one of them. That may be yours.
+- One suitcase has been left on the carousel. It isn't yours. You had to check.
+- There are gates, all the way along. They have seats, and a counter, and no numbers. Somebody has left the light on at a few of the counters.
+- There is a plane outside, with its steps down and its lights on. Nobody is going to it. Further along there are steps for another.
+- The doors to the apron are not locked. Past the runway there is grass.
+
 ## 2 January 2027, the other roads
 
 This is for dreams begun from now on.

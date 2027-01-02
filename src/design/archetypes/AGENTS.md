@@ -635,6 +635,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     Inside, bunks, counters and tables are cast where they stand (`props/cellProps.ts`).
   - One or two of its homes are lit in each room, a line of light down the hatch, and nothing lies about. That light only
     tells against the dark, so a new room there keeps the rest unlit.
+- **Airport** (`airport.ts`, `construction/elements/airportField.ts`, props in `airportProps.ts`, families `work` and `retail`): an airport
+  at the hour when nothing flies, its lamps turned down. **No name, number, word or arrow stands anywhere in it**, on the board least
+  of all. Its rows run on through room after room (`design/airportHalls.ts`).
+  - The **concourse**: two walkways that have stopped, the great board over seats with every flap turned to black, shops with their
+    shutters down and light under one of them, and a baggage carousel going round very slowly with one suitcase on it.
+  - The **gates** along it: seats back to back before a wall of glass, and a desk where a screen may have been left on. A door in the
+    glass stands open onto the field now and then. Neither the hall nor the field builds a wall there (`airportSide`): the hall glazes it.
+  - The **field**, open to the night: the apron, with one line for a plane to follow; steps on wheels that can be climbed to where a
+    plane's door would be; now and then a plane, lit, its own steps down; the runway, its white lamps going off both ways; and the
+    grass past it. Its lamps are drawn from afar too (`drawFarField`), so they never stop short.
+  - No stair stands out on the field (`isOnField`): where the next airport lies higher, there is a wall.
 - **Viaducts** (`viaduct.ts`, `construction/elements/viaductDecks.ts`, families `megastructure` and `sprawl`): empty roads in the air
   by night, one over another, in a fog with no bottom to it (`design/viaductLines.ts`). **No sign on them says anything**, and none
   points.

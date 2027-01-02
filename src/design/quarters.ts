@@ -3,6 +3,7 @@ import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
+import { airportOdds } from './airportHalls';
 import type { ArchetypeId, RoomOdds } from './archetypes';
 import { conventOdds } from './convent';
 import { desertlandConfig, desertRoomAt } from './desertland';
@@ -449,7 +450,9 @@ export const quarterOdds = (
                 ? metroRoomOdds(seed, coordinates, odds)
                 : zone === 'viaduct'
                   ? viaductOdds(seed, coordinates, odds)
-                  : undefined;
+                  : zone === 'airport'
+                    ? airportOdds(seed, coordinates, odds)
+                    : undefined;
     if (run) return run;
 
     const { cell, point } = wingCellOf(seed, coordinates);

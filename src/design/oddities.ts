@@ -192,6 +192,7 @@ const homes: Record<ZoneId, Home> = {
     megastructure: 'grand',
     mainframe: 'office',
     viaduct: 'street',
+    airport: 'office',
     // Everything in a furniture store belongs in a house; it is strange only that no one lives there.
     furnitureStore: 'house',
     fair: 'street',

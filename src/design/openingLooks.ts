@@ -56,6 +56,7 @@ const openings = {
     realBedroom: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame'] },
     house: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame'] },
     megastructure: { style: 'seam', casing: 'megaConcrete', frames: ['megaConcrete', 'megaPanel'] },
+    airport: { style: 'steel', casing: 'metalPaint', frames: ['metalPaint', 'metalDark'] },
     viaduct: { style: 'steel', casing: 'concrete', frames: ['metalDark', 'metalPaint'] },
     mainframe: { style: 'steel', casing: 'serverBlack', frames: ['serverBlack', 'metalPaint'] },
     office: { style: 'steel', casing: 'metalPaint', frames: ['metalPaint', 'frame'] },

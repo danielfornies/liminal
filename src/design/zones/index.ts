@@ -1,5 +1,6 @@
 import type { ZoneId } from '../../types/world';
 import type { ZoneDefinition } from '../../types/zones';
+import { airportZones } from './airport';
 import { artZones } from './art';
 import { bathZones } from './baths';
 import { cityZones } from './city';
@@ -43,6 +44,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...megastructureZones,
     ...mainframeZones,
     ...viaductZones,
+    ...airportZones,
     ...metroZones,
     ...storeZones,
     ...wildZones,

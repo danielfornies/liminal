@@ -375,6 +375,12 @@ export const sampleConfig = {
                 calls: { foghorn: 1, train: 1, groan: 1 },
                 callsPerMinute: 0.6,
             },
+            // Three notes, and then nobody says anything.
+            airport: {
+                beds: { traffic: 0.12 },
+                calls: { bell: 1, helicopter: 0.6, slam: 0.5, ringing: 0.5 },
+                callsPerMinute: 0.35,
+            },
             // Something goes by on one of the other roads, always one of the others.
             viaduct: {
                 beds: { traffic: 0.35 },

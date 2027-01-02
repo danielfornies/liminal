@@ -86,6 +86,7 @@ export const coreMaterials = {
     signalRed: glow('#ff1c12', 6),
     signalAmber: glow('#ffa000', 6),
     signalGreen: glow('#19ff8c', 6),
+    signalBlue: glow('#2f6bff', 6),
     glass: { kind: 'glass', color: '#cfe4e2', opacity: 0.18 },
     bottle: { kind: 'glass', color: '#7fb6e6', opacity: 0.45 },
     sunShaft: { kind: 'volume', color: '#fff3dc', intensity: 0.2, daylight: true },

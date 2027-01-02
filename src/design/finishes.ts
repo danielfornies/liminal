@@ -2,6 +2,7 @@ import { hash, hashUnit } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
 import { voronoiCell } from '../world/zoneMap';
+import { airportFinishAt } from './airportHalls';
 import { churchFinishAt } from './churchWings';
 import { elevationConfig } from './elevation';
 import { hotelFinishOf } from './hotelStars';
@@ -13,7 +14,7 @@ import { zones } from './zones';
  * the index of one of its `finishes`. A whole wing takes the same finish, the same wings that take one level
  * (see `elevation.ts`), so a change of carpet comes with a change of floor, as between two buildings. A hotel's
  * wing is done out by its stars (`hotelStars.ts`), a church's by what has become of it (`churchWings.ts`), and the metro one
- * way all along its lines (`metroLines.ts`).
+ * way all along its lines (`metroLines.ts`), as an airport is from end to end (`airportHalls.ts`).
  */
 export const finishOf = (seed: number, { x, z }: ChunkCoordinates, zone: ZoneId): number => {
     const count = zones[zone].finishes?.length ?? 0;
@@ -21,6 +22,7 @@ export const finishOf = (seed: number, { x, z }: ChunkCoordinates, zone: ZoneId)
     if (zone === 'hotel') return hotelFinishOf(seed, { x, z });
     if (zone === 'cathedral') return churchFinishAt(seed, { x, z });
     if (zone === 'metro') return metroFinishAt(seed, { x, z });
+    if (zone === 'airport') return airportFinishAt(seed, { x, z });
 
     const { cell } = voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
     return Math.min(count, Math.floor(hashUnit(seed, 'finish', zone, cell.x, cell.z) * (count + 1)));

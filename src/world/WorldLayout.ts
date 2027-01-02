@@ -1,4 +1,5 @@
 import { edgeAxis } from '../construction/edgeFrame';
+import { airportConfig, airportWay, isOnField } from '../design/airportHalls';
 import {
     type ArchetypeId,
     archetypes,
@@ -5977,6 +5978,7 @@ export class WorldLayout {
             if (this.laned && isSkyway(zone) && !this.laneCrossing(coordinates, neighbor)) return false;
             if (backOntoBlock(this.seed, [zone, this.zoneOf(neighbor)], [coordinates, neighbor])) return false;
             if (zone === 'metro' && this.zoneOf(neighbor) === zone && keepsToLine(this.seed, coordinates)) return false;
+            if (zone === 'airport' && this.zoneOf(neighbor) === zone && isOnField(this.seed, coordinates)) return false;
             if (isLand(this.zoneOf(neighbor))) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
                 const rise = landHeight(this.seed, midpoint(from, to)) - elevation;
@@ -6080,6 +6082,11 @@ export class WorldLayout {
             const level = this.elevation(chunks[0]) === this.elevation(chunks[1]);
             const way = level ? viaductWay(this.seed, chunks) : undefined;
             return way && { kind: way === 'through' ? 'open' : 'wall' };
+        }
+        if (chunks.every((chunk) => this.chunk(chunk).zone === 'airport')) {
+            const isLevel = this.elevation(chunks[0]) === this.elevation(chunks[1]);
+            const way = isLevel ? airportWay(this.seed, chunks) : undefined;
+            return way && this.shapeEdge(random.weighted(airportConfig.ways[way]), random);
         }
         if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel')) return undefined;
 

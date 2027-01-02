@@ -176,6 +176,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     brutalist: [tiles, dado, { by: 'puddles' }, dusty('hellAsh'), left('rubble', 'stackedChairs')],
     megastructure: [tiles, dado, { by: 'puddles' }, left('serviceDrum', 'crates', 'trafficCones'), dusty('hellAsh')],
+    airport: [dado, { by: 'papers', papers: townPapers, odds: 0.15 }],
     viaduct: [{ by: 'puddles' }, left('trafficCones'), dusty('hellAsh')],
     mainframe: [
         { by: 'papers', papers: townPapers, odds: 0.3 },

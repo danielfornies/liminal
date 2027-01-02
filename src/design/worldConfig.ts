@@ -62,7 +62,7 @@ export const regionConfig = {
         },
         work: {
             weight: 3,
-            zones: { office: 4, parking: 2, service: 1 },
+            zones: { office: 4, parking: 2, service: 1, airport: 2 },
             pockets: { service: 2, office: 1, school: 0.4, poolrooms: 0.5, mainframe: 0.4 },
         },
         grand: {
@@ -108,7 +108,7 @@ export const regionConfig = {
         },
         retail: {
             weight: 1.5,
-            zones: { furnitureStore: 3, parking: 1.2, arcade: 0.6 },
+            zones: { furnitureStore: 3, parking: 1.2, arcade: 0.6, airport: 1.4 },
             pockets: { office: 1, service: 0.8, poolrooms: 0.5 },
         },
         /**
@@ -293,6 +293,10 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'arcade|fairHall': { wide: 0.35, door: 0.45, wall: 0.2 },
     'fairHall|megastructure': { wide: 0.5, open: 0.15, door: 0.3, wall: 0.05 },
     'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },
+    'airport|parking': { wide: 0.45, door: 0.4, wall: 0.15 },
+    'airport|office': { door: 0.75, wall: 0.25 },
+    'airport|service': { door: 0.75, wall: 0.25 },
+    'airport|furnitureStore': { wide: 0.5, door: 0.3, wall: 0.2 },
     // A road comes in off the viaducts wherever there was ever a use for one, and by a small door everywhere else.
     'parking|viaduct': { wide: 0.7, door: 0.15, wall: 0.15 },
     'megastructure|viaduct': { wide: 0.65, door: 0.2, wall: 0.15 },

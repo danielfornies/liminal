@@ -1,3 +1,4 @@
+import { airportSide, isField } from '../design/airportHalls';
 import { frontOf } from '../design/fronts';
 import { heightFromAfar } from '../design/standingHeights';
 import { viaductRooms } from '../design/viaductLines';
@@ -12,6 +13,7 @@ import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, oppositeSide, type Side, sides } from '../types/world';
 import { borderOf } from './borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
+import { drawFarField, fieldGroundOf, frameGlass } from './elements/airportField';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarCanyon } from './elements/farCanyon';
 import { drawFarEstate } from './elements/farEstate';
@@ -349,23 +351,26 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
     const { floor, ceiling } = zone.materials;
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
     const isViaduct = viaductRooms.includes(info.record.archetype);
+    const isAirfield = isField(info.record.archetype);
     if (isViaduct) drawFarViaduct(info, mesh);
     else if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters[grain], 0.6);
-    else if (isFlat(terrain)) mesh.level(floor, area, 0);
+    else if (isFlat(terrain)) mesh.level(isAirfield ? fieldGroundOf(info) : floor, area, 0);
     else
         buildGround(mesh, terrain, floor, standInConfig.groundCellMeters[grain], {
             raised: standInConfig.laidLift,
             beside: floorsBeside(info),
         });
     if (!owner.isOutdoor) {
-        if (!isViaduct) mesh.level(ceiling, area, owner.ceilingHeight, 'down');
+        if (!isViaduct && !isAirfield) mesh.level(ceiling, area, owner.ceilingHeight, 'down');
         if (info.landOver) buildLandOver(mesh, info, owner.ceilingHeight);
         else mesh.level(farRoofOf(info), area, owner.ceilingHeight);
         drawOuterWalls(owner, mesh);
         raiseFarGlazing(owner, mesh);
     }
     for (const side of sides) {
-        if (isAloftEdge(owner, side) || (isViaduct && (isAir(info, side) || runsOn(info, side)))) continue;
+        const meets = airportSide(info, side);
+        if (meets === 'glass' && !isAirfield) frameGlass(mesh, side, owner.ceilingHeight);
+        if (meets || isAloftEdge(owner, side) || (isViaduct && (isAir(info, side) || runsOn(info, side)))) continue;
 
         const { shape, neighbor } = info.edges[side];
         if (standsInCrags(info.record) && standsInCrags(neighbor)) {
@@ -385,6 +390,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
             drawFarmOutline(owner, mesh, side);
     }
+    if (isAirfield) drawFarField(mesh, info);
     for (const draw of [drawFarTrees, drawFarEstate, drawFarCanyon]) draw(owner, mesh);
     if (hangsInTheSky(info)) raiseSkyGallery(mesh, info, true);
 };

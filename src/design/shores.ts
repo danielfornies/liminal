@@ -66,6 +66,7 @@ export const shoreOf = {
     megastructure: 'seawall',
     mainframe: 'seawall',
     viaduct: 'seawall',
+    airport: 'seawall',
     brutalist: 'seawall',
     service: 'seawall',
     works: 'seawall',

@@ -162,6 +162,8 @@ export const elevationConfig = {
         megastructure: { perChunk: 4.5, limit: 36, jitter: 0.6 },
         /** The machines stand floor on floor, each wide enough for a hall that runs on out of sight. */
         mainframe: { perChunk: 1.5, limit: 13.5, jitter: 0.3, wing: 7, wingIn: laysLongAisles },
+        /** The halls of the airport lie level with its field. */
+        airport: { perChunk: 0, limit: 0, jitter: 0, steady: true, wing: 16 },
         /** Every road of the viaducts lies at one height over a wide stretch, and the next stretch a storey or two off it. */
         viaduct: { perChunk: 0, limit: 0, jitter: 0.2, wing: 9 },
         furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
