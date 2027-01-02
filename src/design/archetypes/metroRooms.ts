@@ -15,7 +15,7 @@ import {
     shelterBunkSize,
     ticketGateSize,
 } from '../../construction/props/metroProps';
-import { addGlassGate, addLineLamp, addTouchMachine } from '../../construction/props/modernMetroProps';
+import { addGlassGate, addLineLamp, addSteelColumn, addTouchMachine } from '../../construction/props/modernMetroProps';
 import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addTicketDesk } from '../../construction/props/spaProps';
 import { clamp, lerp, middleOfSpan } from '../../shared/math';
@@ -100,13 +100,13 @@ const metroTicketHall: Archetype = {
                 const at = frame.point(along, across);
                 if (!placement.claim(rectAround(at, 0.42), { borderMargin: 0.4 })) continue;
 
-                addColumn(context, at, {
-                    style: 'round',
-                    radius: 0.34,
-                    material: isModern(context)
-                        ? 'terminalSteel'
-                        : context.info.zone.materials[isMosaic(context) ? 'wallLower' : 'wallUpper'],
-                });
+                if (isModern(context)) addSteelColumn(context, at, [0, context.ceilingHeight]);
+                else
+                    addColumn(context, at, {
+                        style: 'round',
+                        radius: 0.34,
+                        material: context.info.zone.materials[isMosaic(context) ? 'wallLower' : 'wallUpper'],
+                    });
             }
         standGates(context, frame);
         const walls = random.shuffle(solidSides(context));

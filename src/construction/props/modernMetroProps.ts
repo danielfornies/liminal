@@ -98,6 +98,13 @@ export const addPlatformDoors = (
         }
     });
 
+/** A column clad in steel, from a dark foot at `floor` up to `top`, with nothing else to it. */
+export const addSteelColumn = (context: ChunkContext, at: Vec2, [floor, top]: Vec2): void => {
+    context.mesh.cylinder('metalDark', at, 0.27, [floor, floor + 0.12], { segments: 28 });
+    context.mesh.cylinder('terminalSteel', at, 0.285, [floor + 0.12, top], { segments: 28 });
+    context.addCircleCollider(at, 0.32);
+};
+
 let bench: Skin | undefined;
 
 /** Four seats of bent steel plate on one beam, full of small holes. */

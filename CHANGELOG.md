@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, please have your ticket ready
+
+This applies to every dream that has met the modern part of the metro.
+
+- The newer stations have newer gates. They are glass, and they are open, and the light on one of them is red. It knows what you did.
+- The ticket machines are one big screen each. Nobody is behind a desk. They were let go.
+
 ## 2 January 2027, nobody has been in to clean
 
 This applies to every dream.
