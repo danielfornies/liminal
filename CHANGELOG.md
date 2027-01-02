@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, everybody who was here
+
+This applies to every dream, including the one you are in.
+
+- When you finally go out into the morning, the credits roll. It was somebody's dream all along. His name is on it.
+- There is music under them, if you have the music on. That is his too.
+- Everyone else who gave something is in there, down to whoever recorded the doors. It takes a couple of minutes. You can scroll ahead, or close them, and nobody will mind.
+- If you stop to read a licence, they wait for you.
+- They are behind *credits* on the first card as well, if you would rather know how it ends.
+
 ## 2 January 2027, please have your ticket ready
 
 This applies to every dream that has met the modern part of the metro.

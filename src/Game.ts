@@ -145,7 +145,7 @@ export class Game {
             return;
         }
         this.walking = worldKey(seed, dream);
-        if (!this.settings.debugView) this.playTitleMusic();
+        this.playTitleMusic();
         this.title.load(worldOnCard(seed, dream));
         // Under the card, so the card and the world's own overlays keep their order.
         const world = element('div', { className: 'world-view' });
@@ -163,7 +163,7 @@ export class Game {
                 },
                 {
                     title: this.title,
-                    titleMusic: this.titleMusic,
+                    titleMusic: () => this.playTitleMusic(),
                     openWorld: (next, nextDream) => this.switchTo({ seed: next, dream: nextDream }),
                     openCopy: (copy) => void this.openCopy(copy),
                     reached: (stage) => {
@@ -224,8 +224,11 @@ export class Game {
         void this.open(seed, dream, kept);
     }
 
-    /** Plays the music under the card, a new passage once the last has faded out on entering a world. */
-    private playTitleMusic(): void {
+    /** Plays the music under the card, a new passage once the last has faded out on entering a world; none for a pinned camera. */
+    private playTitleMusic(): TitleMusic | undefined {
+        if (this.settings.debugView) return undefined;
+
         if (!this.titleMusic || this.titleMusic.hasEnded) this.titleMusic = new TitleMusic(storedMusicOn());
+        return this.titleMusic;
     }
 }

@@ -2,9 +2,9 @@
 
 <!-- Written by `pnpm licences`. Run it again rather than editing this. -->
 
-What others made that is in Wake Up, each free to use in a game that is sold. The rest of the game is under its own
-licence, `LICENSE` in its repository. The desktop version also runs on Electron (MIT, https://www.electronjs.org),
-which carries Chromium and its own notices. The recorded music is not in this list.
+What others made that is in Wake Up, each free to use in a game that is sold. The rest of the game, its music
+included, is by Daniel Fornies and under its own licence, `LICENSE` in its repository. The desktop version also runs on
+Electron (MIT, https://www.electronjs.org), which carries Chromium and its own notices.
 
 - **CC0** gives a work to the public domain: https://creativecommons.org/publicdomain/zero/1.0/
 - **Public domain**, for the scans, is said by the archive that gives them away. For the old records it is so in the

@@ -314,9 +314,9 @@ save so it never changes. The notes on how each part works live beside its code:
 
 ## Music
 
-Over the procedural ambience, now and then, comes a stretch of recorded music chosen for the place. The recordings are not
-in the repository. Make the clips from a folder of AIFF files (on a Mac, as it encodes with `afconvert`), then upload them
-for the deploys:
+Over the procedural ambience, now and then, comes a stretch of Daniel Fornies's recorded music, chosen for the place.
+The recordings are not in the repository. Make the clips from a folder of AIFF files (on a Mac, as it encodes with
+`afconvert`), then upload them for the deploys:
 
 ```sh
 node scripts/music/import.ts ~/Documents      # analyse, write the library, cut and encode to public/music/
