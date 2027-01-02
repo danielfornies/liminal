@@ -327,7 +327,7 @@ export const cityZones = {
             darkness: 0.85,
             reflection: { intensity: 1 },
             // Its dark is deep and green-blue, so that every sign burns out of it.
-            grade: { tint: [0.93, 1, 1.08], shade: [0.48, 0.8, 0.92], saturation: 1.4, contrast: 1.32, vignette: 0.7 },
+            grade: { tint: [0.93, 1, 1.08], shade: [0.46, 0.8, 0.92], saturation: 1.16, contrast: 1.22, vignette: 0.7 },
             particles: { rain: 3, steam: 0.12 },
             // The blocks stand too close for the wind to reach the street, but it gusts down now and then.
             weather: { wind: 0.25 },
