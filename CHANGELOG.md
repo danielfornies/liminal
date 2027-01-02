@@ -2,6 +2,21 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, a place for everything
+
+This applies to every dream, including the one you are in.
+
+- The plane in the corn is a real one now. It has two propellers, thirteen seats and a door with steps. It still has not got anywhere to land, or taken off.
+- The lights are on in it. In some moods they are trying to be.
+
+And this is for dreams begun from now on:
+
+- Things that were never where they belonged are now at least somewhere they could have been. There will be no more chandeliers at the gate. Somebody did leave a pram there.
+- The lions have gone back to the museums. The people stayed.
+- Nobody has been looking after the offices either, or the hotels, the pools, the school or the car park. How long for depends on the mood. Look up, and then do not stand there.
+- The newer stations have newer escalators, in glass. They have stopped as well.
+- The newer passages have advertisements, lit from behind. There is nothing on them. You may feel it is meant for you.
+
 ## 2 January 2027, everybody who was here
 
 This applies to every dream, including the one you are in.
