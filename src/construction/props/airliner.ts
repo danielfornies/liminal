@@ -83,8 +83,8 @@ const drawBody = (skin: Skin): void => {
         ...sections.slice(0, 10).map(([at]) => at),
         -6.35,
         -5.85,
-        -4.95,
-        -4.5,
+        // Close together under the windscreens, where the nose hollows before it climbs.
+        ...[-5.45, -5.32, -5.1, -5, -4.9, -4.82, -4.65, -4.55, -4.42],
         -4,
         -1,
         1,
@@ -171,7 +171,7 @@ const drawFittings = (skin: Skin): void => {
                 [way * 0.05, way * 0.86],
                 [way * 0.06, way * 0.74],
             ],
-            0.008,
+            0.014,
         );
         patch(
             skin,
@@ -181,7 +181,7 @@ const drawFittings = (skin: Skin): void => {
                 [way * 0.95, way * 1.3],
                 [way * 0.83, way * 1.28],
             ],
-            0.008,
+            0.014,
         );
         for (let row = 0; row < 7; row++) {
             const z = windowAt(row);
@@ -203,13 +203,13 @@ const drawFittings = (skin: Skin): void => {
             skin.face('cabinWindow', pane(0, 0.01), [way, 0.15, 0]);
             skin.sheet(
                 'cabinShell',
-                [pane(0.05, -wall - 0.003), pane(0.03, -wall - 0.02), pane(-0.005, -wall - 0.006)],
+                [pane(0.05, -wall - 0.012), pane(0.03, -wall - 0.032), pane(-0.005, -wall - 0.014)],
                 {
                     isRound: true,
                     towards: [-way, 0, 0],
                 },
             );
-            skin.face('airframePane', pane(-0.004, -wall - 0.007), [-way, 0, 0]);
+            skin.face('cabinWindow', pane(-0.004, -wall - 0.015), [-way, 0, 0]);
         }
         for (const at of [-4.15, 3.72, 5.4])
             skin.sheet(
@@ -244,11 +244,11 @@ const drawFittings = (skin: Skin): void => {
 const drawWings = (skin: Skin): void => {
     const roof = airliner.axis + airliner.radius;
     const stations = [
-        { out: 0, lead: -1.6, chord: 2.3, high: roof + 0.1, thick: 0.16 },
-        { out: 2.9, lead: -1.55, chord: 2.25, high: roof + 0.14, thick: 0.155 },
-        { out: 5.4, lead: -1.3, chord: 1.72, high: roof + 0.24, thick: 0.14 },
-        { out: 7.45, lead: -1.06, chord: 1.28, high: roof + 0.33, thick: 0.12 },
-        { out: 7.72, lead: -0.9, chord: 0.9, high: roof + 0.36, thick: 0.1 },
+        { out: 0, lead: -1.6, chord: 2.3, high: roof + 0.25, thick: 0.16 },
+        { out: 2.9, lead: -1.55, chord: 2.25, high: roof + 0.26, thick: 0.155 },
+        { out: 5.4, lead: -1.3, chord: 1.72, high: roof + 0.31, thick: 0.14 },
+        { out: 7.45, lead: -1.06, chord: 1.28, high: roof + 0.37, thick: 0.12 },
+        { out: 7.72, lead: -0.9, chord: 0.9, high: roof + 0.39, thick: 0.1 },
     ];
     for (const way of ways) {
         drawBlade(
@@ -267,8 +267,8 @@ const drawWings = (skin: Skin): void => {
         ])
             skin.rod(
                 'airframeSeam',
-                [way * from, roof + 0.2 + from * 0.02, 0.02 + from * 0.002],
-                [way * to, roof + 0.19 + to * 0.024, 0.05 - (to - 4) * 0.02],
+                [way * from, roof + 0.34 + from * 0.008, 0.02 + from * 0.002],
+                [way * to, roof + 0.33 + to * 0.01, 0.05 - (to - 4) * 0.02],
                 [0.008, 0.008],
                 4,
             );
@@ -303,7 +303,7 @@ const drawWings = (skin: Skin): void => {
                 return evenly(0, 1, 5).map(
                     (share): Vec3 => [
                         way * share * 1.05 * swell,
-                        roof - 0.28 * share ** 2 + 0.16 * swell * (1 - share),
+                        roof - 0.42 * share ** 2 + 0.32 * swell * (1 - share),
                         z,
                     ],
                 );
@@ -315,7 +315,7 @@ const drawWings = (skin: Skin): void => {
 /** The two engines on the wing, each with its propeller stopped as it came, and a pipe for what it burned. */
 const drawEngines = (skin: Skin, random: SeededRandom): void => {
     for (const way of ways) {
-        const at: Vec3 = [way * 2.75, airliner.axis + airliner.radius - 0.06, -3.15];
+        const at: Vec3 = [way * 2.75, airliner.axis + airliner.radius + 0.05, -3.15];
         turned(
             skin,
             (row) => (row < 1 ? 'airframeBare' : white),
@@ -496,6 +496,14 @@ const drawCabin = (skin: Skin, state: WearState, random: SeededRandom): void => 
                     way > 0 ? door[0] - 0.1 : cabin[1],
                 ],
             );
+    // A line of light along the top of either shelf, where there is still anything to light it.
+    const strip: MaterialKey = state === 'kept' || state === 'tired' ? 'cabinStrip' : 'cabinTable';
+    for (const way of ways)
+        skin.box(
+            strip,
+            [Math.min(way * 0.835, way * 0.9), floor + 1.862, cabin[0] + 0.1],
+            [Math.max(way * 0.835, way * 0.9), floor + 1.875, (way > 0 ? door[0] : cabin[1]) - 0.2],
+        );
     // The way to the two seats at the front, a curtain drawn across it.
     skin.sheet(
         'cabinCurtain',

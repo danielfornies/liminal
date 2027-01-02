@@ -659,9 +659,14 @@ export const keepsToPlace = ({ worldSeed }: Pick<Place, 'worldSeed'>): boolean =
 /** What kind of place a zone is. */
 export const characterOf = (zone: ZoneId): Character => characters[zone];
 
-/** How many times its usual odds an oddity has in a room, for what kind of place the room is. */
-export const fitOf = (place: Place, id: OddityId): number =>
-    keepsToPlace(place) ? (oddityFit[characters[place.record.zone]][id] ?? 1) : 1;
+/**
+ * How many times its usual odds an oddity has in a room, for what kind of place the room is. Nobody waits out on an airfield: under the sky
+ * it is open land like any other.
+ */
+export const fitOf = (place: Place, id: OddityId, isOutdoor = false): number => {
+    const { zone } = place.record;
+    return keepsToPlace(place) ? (oddityFit[isOutdoor && zone === 'airport' ? 'land' : characters[zone]][id] ?? 1) : 1;
+};
 
 /** What may have been left in a room, and how likely each thing is: by the place, and by the mood that has hold of it. */
 export const strayOdds = ({ record }: Pick<Place, 'record'>): Partial<Record<StrayId, number>> =>

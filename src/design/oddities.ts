@@ -953,7 +953,9 @@ const tinyDoor = (context: ChunkContext, random: SeededRandom): boolean => {
 const audience = (context: ChunkContext, random: SeededRandom): boolean => {
     const [columns, rows] = [random.integer(3, 5), random.integer(2, 3)];
     const turns = randomTurns(random);
-    const [width, depth] = [columns * 0.75, rows * 0.95 + 2.6];
+    // Room to get along between one row and the next, which the older worlds have less of.
+    const apart = keepsToPlace(context.info) ? 1.12 : 0.95;
+    const [width, depth] = [columns * 0.75, rows * apart + 2.6];
     const half = halfOf([width, depth], turns, false);
     const center = claimFreeSpot(context, random, half, { clearance: 0.7 });
     if (!center) return false;
@@ -973,7 +975,7 @@ const audience = (context: ChunkContext, random: SeededRandom): boolean => {
         let index = 0;
         for (let row = 0; row < rows; row++) {
             for (let column = 0; column < columns; column++) {
-                const position: Vec2 = [(column - (columns - 1) / 2) * 0.75, -depth / 2 + 0.45 + row * 0.95];
+                const position: Vec2 = [(column - (columns - 1) / 2) * 0.75, -depth / 2 + 0.45 + row * apart];
                 const jitter = { yaw: random.range(-0.08, 0.08) };
                 if (index++ === fallen)
                     addPlainChair(context, {
@@ -2096,7 +2098,7 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
             odds[id] =
                 options.only && options.only !== id
                     ? 0
-                    : oddities[id].weight(context) * held(id) * fitOf(context.info, id);
+                    : oddities[id].weight(context) * held(id) * fitOf(context.info, id, context.isOutdoor);
     });
     const count = deadEnd ? oddityConfig.deadEnd : fullness.seconds && random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];
