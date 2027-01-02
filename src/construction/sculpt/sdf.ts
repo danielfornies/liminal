@@ -482,9 +482,12 @@ export const valueNoise = (x: number, y: number, z: number): number => {
     const sy = smoothFraction(y - iy);
     const sz = smoothFraction(z - iz);
     // Each corner is added up in this order, unrounded, since some ask for noise so far out that the order tells.
-    const [i0, i1] = [ix * 374761393, (ix + 1) * 374761393];
-    const [j0, j1] = [iy * 668265263, (iy + 1) * 668265263];
-    const [k0, k1] = [iz * latticeMultiplier, (iz + 1) * latticeMultiplier];
+    const i0 = ix * 374761393;
+    const i1 = (ix + 1) * 374761393;
+    const j0 = iy * 668265263;
+    const j1 = (iy + 1) * 668265263;
+    const k0 = iz * latticeMultiplier;
+    const k1 = (iz + 1) * latticeMultiplier;
     const x00 = lerp(latticeValue((i0 + j0 + k0) | 0), latticeValue((i1 + j0 + k0) | 0), sx);
     const x10 = lerp(latticeValue((i0 + j1 + k0) | 0), latticeValue((i1 + j1 + k0) | 0), sx);
     const x01 = lerp(latticeValue((i0 + j0 + k1) | 0), latticeValue((i1 + j0 + k1) | 0), sx);

@@ -3,6 +3,7 @@ import { addDescendingShaft } from '../../construction/elements/descent';
 import { addEdgeGuard } from '../../construction/elements/organic';
 import { facing, normalOf } from '../../construction/elements/ramps';
 import { rectKeepout } from '../../construction/elements/rock';
+import { layRoughRock } from '../../construction/elements/rockFloor';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { sideAngle } from '../../construction/elements/windingShaft';
 import { drawBanked } from '../../construction/props/hellProps';
@@ -107,7 +108,7 @@ const layCircle = (context: ChunkContext, circle: Circle, { place, foot }: Pit):
             at(b.angle, outer, b.y),
             at(b.angle, inner, b.y),
         ];
-        mesh.quad(floor, top, facing(normalOf(top), [0, 1, 0]));
+        layRoughRock(context, floor, top, 'molten');
         context.addFloorPolygon(top);
         const low = Math.min(a.y, b.y);
         if (low < foot + 0.02) continue;

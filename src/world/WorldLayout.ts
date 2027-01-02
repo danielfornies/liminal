@@ -172,7 +172,14 @@ import { type OnceOnlyRoom, onceOnlyAhead, onceOnlyRooms, onlyWayConfig, wideHal
 import { zoneUnderSky } from '../design/openYards';
 import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
-import { quarterEdgeOdds, quarterOdds, variedOdds } from '../design/quarters';
+import {
+    crowdsCabin,
+    quarterConfig,
+    quarterEdgeOdds,
+    quarterOdds,
+    type RoomNear,
+    variedOdds,
+} from '../design/quarters';
 import { returnsAt } from '../design/returning';
 import { type ShoreShares, sharesOf } from '../design/seaFloors';
 import { deepPlaces } from '../design/seaLock';
@@ -4748,6 +4755,7 @@ export class WorldLayout {
     /**
      * `room`, or where the same stands beside the chunk already, a room drawn again with that one less likely
      * (`variedOdds`), among those that climb and descend as it does, so every way through stays as the journey planned it.
+     * One that would crowd a cabin in the snow (`crowdsCabin`) is drawn again too, among those that would not.
      */
     private variedRoom(
         coordinates: ChunkCoordinates,
@@ -4762,13 +4770,29 @@ export class WorldLayout {
                 return built?.zone === zone ? [built.archetype] : [];
             }),
         );
-        if (!beside.has(room)) return room;
+        const near = this.roomsNear(coordinates, quarterConfig.lone.apart - 1);
+        if (!beside.has(room) && !crowdsCabin(room, near)) return room;
 
         const alike = moodedOdds(alikeOdds(zone, odds, room), mood);
         if (!((alike[room] ?? 0) > 0)) return room;
 
+        const fitting: RoomOdds = Object.fromEntries(typedEntries(alike).filter(([id]) => !crowdsCabin(id, near)));
+        if (!Object.values(fitting).some((weight) => weight > 0)) return room;
+
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'varied archetype'));
-        return random.weighted(variedOdds(alike, room, beside));
+        return random.weighted(variedOdds(fitting, room, beside));
+    }
+
+    /** The rooms that stand already within `reach` chunks of one, corner to corner counting as one. */
+    private roomsNear(coordinates: ChunkCoordinates, reach: number): RoomNear[] {
+        const near: RoomNear[] = [];
+        for (let dx = -reach; dx <= reach; dx++)
+            for (let dz = -reach; dz <= reach; dz++) {
+                const built = this.save.chunks[chunkKey({ x: coordinates.x + dx, z: coordinates.z + dz })];
+                if (built && (dx || dz))
+                    near.push({ room: built.archetype, chunks: Math.max(Math.abs(dx), Math.abs(dz)) });
+            }
+        return near;
     }
 
     /**

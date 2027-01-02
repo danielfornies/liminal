@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { distanceBetween, polarOffset, unit2 } from '../../shared/geometry';
+import { distanceBetween, lerp2, polarOffset, unit2 } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import { rectEncloses } from '../../shared/rect';
 import { onCircle, toPlan } from '../../shared/vectors';
@@ -9,6 +9,7 @@ import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
 import { addPaintedDoor } from '../elements/paintedDoors';
+import type { Quad } from '../quads';
 import { drawBlock } from './cubistFigures';
 import { addFigure, drawMoltenFigure, drawSunkFigure, type FigurePose } from './figures';
 
@@ -75,15 +76,16 @@ export const addFirePit = (context: ChunkContext, placement: PropPlacement, radi
 export const addLittleFire = (context: ChunkContext, [x, z]: Vec2, lit: boolean): void => {
     const { mesh, random } = context;
     const stone = random.range(0.07, 0.13);
+    const ground = context.groundHeight([x, z]);
     mesh.ellipsoid(
         'hellBasalt',
-        [x, stone * 0.4, z],
+        [x, ground + stone * 0.4, z],
         [stone * 1.3, stone * 0.7, stone],
         [0, 1, 0],
         random.range(0, 3),
         6,
     );
-    addFlame(context, [x, stone * 0.85, z], random.range(0.14, 0.24), lit ? 5 : 0);
+    addFlame(context, [x, ground + stone * 0.85, z], random.range(0.14, 0.24), lit ? 5 : 0);
 };
 
 /** An iron bowl of fire on three legs, its rim crusted with old soot. */
@@ -316,13 +318,30 @@ const onCrust = (context: ChunkContext, [x, z]: Vec2): boolean =>
     z < context.size - 0.6 &&
     !context.floorHoles.some((hole) => rectEncloses(hole, [x, z], 0.3));
 
+/** How far over the floor a thread of lava lies, and how long the pieces it is laid over uneven rock in are, in metres. */
+const [threadLift, threadPiece] = [0.02, 0.22];
+
+/** Lays a stretch of lava over the rock from `a` to `b`, each given by its two banks, following every rise and dip. */
+const layLava = (context: ChunkContext, [a0, a1]: readonly [Vec2, Vec2], [b0, b1]: readonly [Vec2, Vec2]): void => {
+    const pieces = context.isUneven ? Math.max(1, Math.ceil(distanceBetween(a0, b0) / threadPiece)) : 1;
+    const at = (from: Vec2, to: Vec2, piece: number): Vec2 => lerp2(from, to, piece / pieces);
+    for (let piece = 0; piece < pieces; piece++) {
+        const round = [at(a0, b0, piece), at(a1, b1, piece), at(a1, b1, piece + 1), at(a0, b0, piece + 1)];
+        context.mesh.quad(
+            'lava',
+            round.map(([x, z]): Vec3 => [x, context.groundHeight([x, z]) + threadLift, z]) as Quad,
+            [0, 1, 0],
+        );
+    }
+};
+
 /**
  * A thread of lava running over the floor along `path`, about `half` either side of it and swelling and
  * narrowing as it goes: the crust split open along it. Flush with the floor, so it is stepped over; it
  * stops short of any hole, and lights the rock round its middle.
  */
 export const addLavaRill = (context: ChunkContext, path: readonly Vec2[], half: number): void => {
-    const { mesh, random } = context;
+    const { random } = context;
     const stop = path.findIndex((point) => !onCrust(context, point));
     const kept = stop === -1 ? path : path.slice(0, stop);
     if (kept.length < 3) return;
@@ -330,14 +349,14 @@ export const addLavaRill = (context: ChunkContext, path: readonly Vec2[], half: 
     const widths = kept.map((_, index) =>
         index === 0 || index === kept.length - 1 ? 0.02 : half * random.range(0.6, 1.4),
     );
-    const edge = (index: number, sign: number): Vec3 => {
+    const edge = (index: number, sign: number): Vec2 => {
         const [a, b] = [kept[Math.max(0, index - 1)], kept[Math.min(kept.length - 1, index + 1)]];
         const length = distanceBetween(a, b) || 1;
         const [nx, nz] = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
-        return [kept[index][0] + nx * widths[index] * sign, 0.012, kept[index][1] + nz * widths[index] * sign];
+        return [kept[index][0] + nx * widths[index] * sign, kept[index][1] + nz * widths[index] * sign];
     };
     for (let index = 0; index + 1 < kept.length; index++)
-        mesh.quad('lava', [edge(index, -1), edge(index, 1), edge(index + 1, 1), edge(index + 1, -1)], [0, 1, 0]);
+        layLava(context, [edge(index, -1), edge(index, 1)], [edge(index + 1, -1), edge(index + 1, 1)]);
     const [x, z] = kept[Math.floor(kept.length / 2)];
     context.addLight([x, 0.5, z], { color: 0xff5a14, candela: 12, behavior: fireLight });
 };
@@ -347,7 +366,7 @@ export const addLavaRill = (context: ChunkContext, path: readonly Vec2[], half: 
  * fire under it showing. Flush with the floor, so they are walked over; none runs over a hole.
  */
 export const addLavaCracks = (context: ChunkContext, from: Vec2, reach: number, forks = 2): void => {
-    const { mesh, random } = context;
+    const { random } = context;
     const onFloor = (point: Vec2) => onCrust(context, point);
     const crack = (start: Vec2, heading: number, length: number, width: number, depth: number): void => {
         let at = start;
@@ -360,15 +379,16 @@ export const addLavaCracks = (context: ChunkContext, from: Vec2, reach: number, 
 
             const [w0, w1] = [width * (1 - step / steps), width * (1 - (step + 1) / steps) + 0.012];
             const [nx, nz] = [Math.cos(angle), -Math.sin(angle)];
-            mesh.quad(
-                'lava',
+            layLava(
+                context,
                 [
-                    [at[0] - nx * w0, 0.012, at[1] - nz * w0],
-                    [at[0] + nx * w0, 0.012, at[1] + nz * w0],
-                    [next[0] + nx * w1, 0.012, next[1] + nz * w1],
-                    [next[0] - nx * w1, 0.012, next[1] - nz * w1],
+                    [at[0] - nx * w0, at[1] - nz * w0],
+                    [at[0] + nx * w0, at[1] + nz * w0],
                 ],
-                [0, 1, 0],
+                [
+                    [next[0] - nx * w1, next[1] - nz * w1],
+                    [next[0] + nx * w1, next[1] + nz * w1],
+                ],
             );
             if (depth > 0 && random.chance(0.3))
                 crack(next, angle + random.pick([-1, 1]) * random.range(0.6, 1.2), length * 0.5, w1 * 1.4, depth - 1);

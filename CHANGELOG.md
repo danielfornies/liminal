@@ -13,6 +13,25 @@ This applies to every dream. In the one you are in, the rooms you have already s
 - Cables have been hung over the canyons. They are made fast at both ends.
 - You will not see how big it is from the door. Keep walking. It waits until you are too far in to mind.
 
+## 2 January 2027, underfoot
+
+This applies to every dream, including the one you are in.
+
+- Somebody had swept the caves. The floors were as flat as a corridor, and nobody would say who had done it. The rock has been put back: it steps, it tips, and the grit lies where it fell.
+- There are no paths down there now. There are only places where the rock lets you through.
+- In hell the floor is what the lava left when it stopped. It stopped in the middle of things.
+- The boulders along the lava stood in a neat row, like the edge of a garden. There is no gardener. The lava has made its own banks.
+- The bridges, the ledges and the circles have been walked on by a great many people. You can feel it now.
+- The mine is still level. That one was people.
+
+## 2 January 2027, no neighbours
+
+The clearer ground is for every dream, including the one you are in. The distance is for places nobody has walked yet.
+
+- The cabins in the snow had begun to look like a village. They have been moved apart, and there are not so many.
+- Nobody puts up a watchtower or stacks logs next door any more. There is hardly ever a next door.
+- Fewer trees stand round them, and less lies about in the snow. The light in the window is the only thing out there.
+
 ## 2 January 2027, the walls of the megastructure
 
 This applies to every dream. In the one you are in, it applies to the rooms you have not seen yet.

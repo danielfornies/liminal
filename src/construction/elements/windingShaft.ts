@@ -1,9 +1,9 @@
-import type { MaterialKey } from '../../materials/materialCatalog';
-import { groundDistance, polar } from '../../shared/geometry';
-import { lerp } from '../../shared/math';
+import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
+import { directionTo, groundDistance, polar } from '../../shared/geometry';
+import { lerp, smoothstep } from '../../shared/math';
 import { latticeUnit, type SeededRandom, valueNoise } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
-import { lerp3 } from '../../shared/vectors';
+import { cross, lerp3, minus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -11,6 +11,7 @@ import type { Quad } from '../quads';
 import { addDescendingShaft, passageMargin, shaftDescent } from './descent';
 import { addEdgeGuard, addSlab, arcPath, doorwayCut } from './organic';
 import { addHelixRamp, facing, normalOf, raggedInside } from './ramps';
+import type { RockGrain } from './rockRelief';
 
 /** The way each side lies from a chunk's middle, as an angle on the floor plane. */
 export const sideAngle: Record<Side, number> = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
@@ -28,6 +29,8 @@ export type WindingShaftOptions = {
     fallback: number;
     wall: MaterialKey;
     floor: MaterialKey;
+    /** What shaped its rock. */
+    grain: RockGrain;
 };
 
 export type WindingShaft = {
@@ -180,11 +183,12 @@ export const addWindingShaft = (context: ChunkContext, center: Vec2, options: Wi
         haunch: 0.7,
         ragged: 0.3,
         footing: (angle: number) => outAt(outline, center, angle) - 0.02,
+        grain: options.grain,
         material: floor,
         sideMaterial: wall,
     };
     addHelixRamp(context, ledge);
-    const lip = { heights: options.lip, wall };
+    const lip = { heights: options.lip, wall, grain: options.grain };
     layHead(context, ledge, direction, { reach, lip, floor });
     guardBrink(context, ledge, lowered(lip), (turned) => raggedInside(ledge, turned) + 0.1, 1);
     guardMouth(context, outline, { center, from: ledge.startAngle - direction * headAngle, to: ledge.startAngle }, lip);
@@ -219,11 +223,12 @@ export const addPillarShaft = (
         to: -depth,
         thickness: 1,
         haunch: -0.65,
+        grain: options.grain,
         material: floor,
         sideMaterial: wall,
     };
     addHelixRamp(context, ledge);
-    const lip = { heights: options.lip, wall };
+    const lip = { heights: options.lip, wall, grain: options.grain };
     const back = ledge.startAngle - direction * bridgeAngle;
     addSlab(
         context,
@@ -243,23 +248,111 @@ export const addPillarShaft = (
 
 type Ledge = Parameters<typeof addHelixRamp>[1];
 
-/** How high the lip of rock along a brink stands, from its lowest to its highest: the wider apart, the more jagged. */
-type Lip = { heights: Vec2; wall: MaterialKey };
+/** How high the lip of rock along a brink stands, from its lowest to its highest, and what shaped it: the wider apart, the more jagged where it broke. */
+type Lip = { heights: Vec2; wall: MaterialKey; grain: RockGrain };
 
 /** The same lip, a little lower, as it stands along a ledge. */
-const lowered = ({ heights: [low, high], wall }: Lip): Lip => ({ heights: [low * 0.7, high * 0.7], wall });
+const lowered = ({ heights: [low, high], ...lip }: Lip): Lip => ({ ...lip, heights: [low * 0.7, high * 0.7] });
 
-/**
- * Rock left standing along the brink `path`, `away` 1 where it leans out from `center` and -1 where it leans in: sheer
- * over the drop and falling off behind, never the same height twice. It stops whoever walks up to it.
- */
-const addBrokenLip = (
+/** Across a lip of set lava from over the drop to its foot behind: how far back each row of it lies, and what share of its height it has. */
+const moltenSection = [
+    [-0.08, -0.35],
+    [-0.02, 0.5],
+    [0.1, 0.9],
+    [0.26, 1],
+    [0.44, 0.78],
+    [0.62, 0.36],
+    [0.84, -0.05],
+] as const satisfies readonly Vec2[];
+
+/** About how far it is over the rock from one row of the section to the next, in metres, for its texture to lie evenly. */
+const moltenRow = 0.3;
+
+/** How long the pieces of a lip of set lava are, and over how many metres it rises from either end, in metres. */
+const [moltenPiece, moltenRise] = [0.36, 0.8];
+
+/** Lava that welled over the brink `path` and set there, swelling and sinking as it goes, leaning as {@link addBrokenLip} says. */
+const drawMoltenLip = (
     context: ChunkContext,
     center: Vec2,
     path: readonly Vec3[],
     away: 1 | -1,
     { heights: [low, high], wall }: Lip,
 ): void => {
+    const seed = context.info.worldSeed;
+    const points = pointsAlong(path, moltenPiece);
+    const reached = points.reduce<number[]>(
+        (sums, point, index) => [...sums, index ? sums[index - 1] + groundDistance(points[index - 1], point) : 0],
+        [],
+    );
+    const whole = reached[reached.length - 1];
+    const isClosed = groundDistance(points[0], points[points.length - 1]) < 0.01;
+    // Back from the drop on one side of the path the whole way, however it turns: the side that mostly leans as asked.
+    const beside = points.map((_, index): Vec2 => {
+        const [from, to] = [points[Math.max(0, index - 1)], points[Math.min(points.length - 1, index + 1)]];
+        const [ahead, aside] = directionTo([from[0], from[2]], [to[0], to[2]]);
+        return [-aside, ahead];
+    });
+    const leaning = points.reduce(
+        (sum, [x, , z], index) => sum + (x - center[0]) * beside[index][0] + (z - center[1]) * beside[index][1],
+        0,
+    );
+    const side = leaning * away < 0 ? -1 : 1;
+    const rows = points.map(([x, y, z], index) => {
+        const [backX, backZ] = [beside[index][0] * side, beside[index][1] * side];
+        const swell = 0.5 + 0.5 * valueNoise(x * 1.1, z * 1.1 + y * 0.8, seed);
+        const ends = isClosed ? 1 : smoothstep(0, moltenRise, Math.min(reached[index], whole - reached[index]));
+        const top = lerp(0.06, lerp(low, high, swell), ends);
+        return moltenSection.map(([back, share], row): Vec3 => {
+            const lump = 0.07 * valueNoise(x * 2.3 + row * 1.7, z * 2.3 + y, seed + 1);
+            return [x + backX * (back + lump), y + (share > 0 ? top * share : share), z + backZ * (back + lump)];
+        });
+    });
+    const normals = rows.map((row, index) =>
+        row.map((_, across): Vec3 => {
+            const along = minus(
+                rows[Math.min(rows.length - 1, index + 1)][across],
+                rows[Math.max(0, index - 1)][across],
+            );
+            const over = minus(row[Math.min(row.length - 1, across + 1)], row[Math.max(0, across - 1)]);
+            const [backX, backZ] = [beside[index][0] * side, beside[index][1] * side];
+            return facing(unit(cross(along, over)), across === 0 ? [-backX, 0, -backZ] : [0, 1, 0]);
+        }),
+    );
+    const [repeatU, repeatV] = repeatMetersOf(wall);
+    const uv = (index: number, across: number): Vec2 => [reached[index] / repeatU, (across * moltenRow) / repeatV];
+    for (let index = 0; index + 1 < rows.length; index++)
+        for (let across = 0; across + 1 < moltenSection.length; across++)
+            context.mesh.smoothQuad(
+                wall,
+                [rows[index][across], rows[index + 1][across], rows[index + 1][across + 1], rows[index][across + 1]],
+                [
+                    normals[index][across],
+                    normals[index + 1][across],
+                    normals[index + 1][across + 1],
+                    normals[index][across + 1],
+                ],
+                [uv(index, across), uv(index + 1, across), uv(index + 1, across + 1), uv(index, across + 1)],
+            );
+};
+
+/**
+ * Rock left standing along the brink `path`, `away` 1 where it leans out from `center` and -1 where it leans in: sheer
+ * over the drop and falling off behind, never the same height twice. It stops whoever walks up to it.
+ */
+const addBrokenLip = (context: ChunkContext, center: Vec2, path: readonly Vec3[], away: 1 | -1, lip: Lip): void => {
+    for (const [index, to] of path.slice(1).entries()) {
+        const from = path[index];
+        addEdgeGuard(context, [from[0], from[2]], [to[0], to[2]], [from[1], to[1]], { style: 'none' });
+    }
+    if (lip.grain === 'molten') {
+        drawMoltenLip(context, center, path, away, lip);
+        return;
+    }
+    const {
+        heights: [low, high],
+        wall,
+    } = lip;
     const seed = context.info.worldSeed;
     const profile = ([x, y, z]: Vec3, isEnd: boolean): Vec3[] => {
         const angle = Math.atan2(z - center[1], x - center[0]);
@@ -276,14 +369,13 @@ const addBrokenLip = (
     const rows = path.map((point, index) => profile(point, index === 0 || index === path.length - 1));
     for (let index = 0; index < path.length - 1; index++) {
         const [a, b] = [rows[index], rows[index + 1]];
-        const [from, to] = [path[index], path[index + 1]];
-        const toCenter: Vec3 = [center[0] - from[0], 0, center[1] - from[2]];
+        const [x, , z] = path[index];
+        const toCenter: Vec3 = [center[0] - x, 0, center[1] - z];
         for (let face = 0; face < 3; face++) {
             const quad: Quad = [a[face], b[face], b[face + 1], a[face + 1]];
             const towards: Vec3 = face === 0 ? [toCenter[0] * away, 0.2, toCenter[2] * away] : [0, 1, 0];
             context.mesh.quad(wall, quad, facing(normalOf(quad), towards));
         }
-        addEdgeGuard(context, [from[0], from[2]], [to[0], to[2]], [from[1], to[1]], { style: 'none' });
     }
 };
 

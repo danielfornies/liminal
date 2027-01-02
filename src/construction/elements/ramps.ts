@@ -5,6 +5,8 @@ import { cross, dot, minus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
+import { layRoughRock } from './rockFloor';
+import type { RockGrain } from './rockRelief';
 
 export type HelixOptions = {
     center: Vec2;
@@ -26,6 +28,8 @@ export type HelixOptions = {
      * walked on would drop whoever stepped on it through to that floor.
      */
     footing?: (angle: number) => number;
+    /** What shaped its rock, if it is a ledge of rock: lumpy to look at, and walked as if even. */
+    grain?: RockGrain;
     material?: MaterialKey;
     sideMaterial?: MaterialKey;
 };
@@ -88,7 +92,8 @@ export const addHelixRamp = (context: ChunkContext, options: HelixOptions): void
             ([x, y, z], corner): Vec3 => [x, y - thickness - (corner === 1 || corner === 2 ? haunch : 0), z],
         ) as Quad;
         const { mesh } = context;
-        mesh.quad(material, top, facing(normalOf(top), [0, 1, 0]));
+        if (options.grain) layRoughRock(context, material, top, options.grain);
+        else mesh.quad(material, top, facing(normalOf(top), [0, 1, 0]));
         mesh.quad(sides, bottom, facing(normalOf(bottom), [0, -1, 0]));
         for (const [a, b, radius] of [
             [0, 3, radii[0]],

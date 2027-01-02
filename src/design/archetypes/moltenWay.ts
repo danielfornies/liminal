@@ -110,16 +110,17 @@ const moltenWay: Archetype = {
         const hub = nearMiddle(context, 3);
         const trails = layTrails(context, hub, crust, 0.4, (side) => openMouthAt(context.info, side));
         const banks = banksAlong(context, trails);
+        // Before the rock is carved, which melds the lips of the lava into its own.
+        for (const bank of banks) layBank(context, bank);
         const cave = carve(
             context,
             [...passagesAlong(trails, reach, roof), chamberAt(context, hub, roof + 0.6, size / 2 - 2.2)],
             'close',
+            // Lower than the lava laps, or the rock would come up through it.
+            { highest: lapping - 0.12 },
         );
-        for (const bank of banks) {
-            layBank(context, bank);
-            // A crowd this size is seen against its own light, in outline.
-            context.mesh.withoutRefinement(() => crowdBank(context, bank), 0.65);
-        }
+        // A crowd this size is seen against its own light, in outline.
+        for (const bank of banks) context.mesh.withoutRefinement(() => crowdBank(context, bank), 0.65);
         for (const spot of cave.wallSpots(random.integer(24, 34), [1.2, 3]))
             runRill(context, cave, spot, [banked - 0.2, random.range(2.4, roof - 0.2)], random.range(0.05, 0.2));
         context.mesh.withoutRefinement(() => peopleTheWalls(context, cave, random.integer(9, 13)), 0.6);

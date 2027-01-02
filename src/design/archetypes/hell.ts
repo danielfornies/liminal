@@ -3,6 +3,7 @@ import type { Cave, CaveSpace, RockSpot } from '../../construction/elements/cave
 import { addFall } from '../../construction/elements/fallingWater';
 import { addPathGuard, addSlab, type GuardOptions } from '../../construction/elements/organic';
 import { addFissure, discKeepout, type Keepout, ragged, rectKeepout } from '../../construction/elements/rock';
+import type { FloorLie } from '../../construction/elements/rockFloor';
 import { addBrokenRing } from '../../construction/elements/windingShaft';
 import { figureHeightOf } from '../../construction/props/figures';
 import {
@@ -64,8 +65,12 @@ const lavaLight = 0xff5a14;
 const rugged = { close: 1.35, open: 2 } as const;
 
 /** Hollows a hot room out of the rock round `spaces`, folded `fold` hard. */
-export const carve = (context: ChunkContext, spaces: readonly CaveSpace[], fold: keyof typeof rugged = 'open'): Cave =>
-    hollow(context, spaces, { rugged: rugged[fold], grain: 'molten' });
+export const carve = (
+    context: ChunkContext,
+    spaces: readonly CaveSpace[],
+    fold: keyof typeof rugged = 'open',
+    floor: FloorLie = {},
+): Cave => hollow(context, spaces, { rugged: rugged[fold], grain: 'molten', floor });
 
 /** How strongly a pool of lava lights the rock right over it. */
 const lavaThrow = 4.5;
@@ -454,6 +459,7 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, 
         if (!deep) context.addLavaLight(boundsOf(outline), -brimMeters, { color: lavaLight, candela: lavaThrow });
         addPathGuard(context, outline, 0, { closed: true, ...rim, gaps });
         const [from, to] = [frame.point(bridgeAt, across - 1), frame.point(bridgeAt, across + width + 1)];
+        for (const end of [from, to]) context.flatten(rectAround(end, half));
         if (bridge === 'iron') {
             addPlankBridge(context, from, to, half * 2, 'iron');
         } else {
@@ -462,6 +468,7 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, 
                 thickness: 0.7,
                 material: 'hellFloor',
                 hewn: true,
+                grain: 'molten',
                 guard: rim,
                 openEdges: [sideIndex[frame.startSide], sideIndex[frame.endSide]],
             });
@@ -751,7 +758,10 @@ const cageHall: Archetype = {
             if (top === undefined || top < bottom + 2.4) continue;
 
             addHangingCage(context, at, { top: top + 0.1, bottom, height, radius: 0.4 });
-            if (placement.claim(rectAround(at, 0.75))) addFirePit(context, { position: at, turns: 0 }, 0.55, lit-- > 0);
+            if (!placement.claim(rectAround(at, 0.75))) continue;
+
+            context.flatten(rectAround(at, 0.5));
+            addFirePit(context, { position: at, turns: 0 }, 0.55, lit-- > 0);
         }
         hangChains(context, cave, random.integer(5, 9));
         dressRock(context, cave, trails, { ordeal: 'bare', dimMouths: true });
@@ -780,7 +790,10 @@ const firePits: Archetype = {
             const at = [3.7, 4.4, 5.1]
                 .map((reach): Vec2 => polar(hub, angle, reach))
                 .find((each) => placement.claim(rectAround(each, 0.95)));
-            if (at) addFirePit(context, { position: at, turns: 0 }, 0.8, lit-- > 0);
+            if (!at) continue;
+
+            context.flatten(rectAround(at, 0.7));
+            addFirePit(context, { position: at, turns: 0 }, 0.8, lit-- > 0);
         }
         dressRock(context, cave, trails, { ordeal: 'bare', dimMouths: true });
     },
@@ -941,7 +954,11 @@ const hellDescent: Archetype = {
                 const [x, z] = center;
                 addFall(context, [x, (cave.roofAt(center) ?? roof) + 0.3, z], 0.42, -depth, 'lavaFall');
                 context.mesh.disc('lava', center, [0, 1.7], -depth + 0.06);
-                addBrokenRing(context, center, 1.65, -depth, { heights: [0.1, 0.7], wall: 'hellBasalt' });
+                addBrokenRing(context, center, 1.65, -depth, {
+                    heights: [0.1, 0.7],
+                    wall: 'hellBasalt',
+                    grain: 'molten',
+                });
                 glowOver(
                     context,
                     [1.5, -4, -10, -18].filter((level) => -level < depth).map((y): Vec3 => [x, y, z]),
