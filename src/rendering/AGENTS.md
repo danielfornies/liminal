@@ -248,7 +248,9 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
 - a short march takes fewer steps, but never longer ones than `shortestStep` on average: much longer and the cloud
   below the ways turns to grain. The land's colour is worked out only where the cloud lets it through;
 - **glass over the sky has cloud behind it and before it**: the dome writes `skyOpacity` as its alpha, glass with
-  `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through;
+  `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through.
+  The endless structure lowers it too, down to the 1 of a solid thing where there is nothing else to see, so a sea of
+  cloud near by never lies over it;
 - **from up on the ways, all that shows below is a far landscape seen as from a plane** (`cloudSeaConfig.beside`). As the
   eye climbs, the sea lies over the places beside it too, open in the same gaps, and the land falls away under them
   (`landBelowConfig.under`). Whatever stands there pales with distance into what lies behind it (`lostBeside`). The ways

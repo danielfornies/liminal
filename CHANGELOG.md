@@ -10,6 +10,7 @@ This applies to every dream, including the one you are in.
 - Some of the lifts still run. There is a light in them. They do not stop at your floor, or at any.
 - If you drop something out there you will hear it twice. If you did not drop anything, you will hear it once.
 - People still use the footbridges. One at a time, with a lamp, and never the one you are looking for.
+- There were clouds in one corner of the megastructure, and some mountains. There is no outside, so they have been taken down.
 
 ## 2 January 2027, the long way across
 
