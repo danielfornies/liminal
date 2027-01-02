@@ -11,12 +11,12 @@ import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
-import { type MetroPlace, metroPlaceAt, walkDepth, walkSwing } from '../metroLines';
+import { isModernThrough, type MetroPlace, metroPlaceAt, walkDepth, walkSwing } from '../metroLines';
 import { facingAlong } from '../seating';
 import { type WearState, wearStateOf } from '../wear';
 import type { ArchetypeId } from '.';
 import type { Archetype } from './archetype';
-import { isGivenUp, isModern, isModernThrough, isMosaic, metroLamps, metroWearOf } from './metro';
+import { isGivenUp, isModern, isMosaic, metroLamps, metroWearOf } from './metro';
 import { passageHalf } from './metroLineKit';
 import { sprayLining } from './metroWear';
 import { type AxisFrame, alongHeading, alongIn, axisFrame, fixtureState } from './recipes';
@@ -147,7 +147,7 @@ const hangLamps = (context: ChunkContext, { roofOver }: Tunnel, field: WayField,
     const odds = metroLamps(context);
     const fits = (at: Vec2) => at.every((value) => value > 0.9 && value < size - 0.9) && field(at) < -1;
     for (const { at, heading } of spotsAlong(spines, 3.2, fits).slice(0, 8)) {
-        if (isModernThrough(context)) {
+        if (isModernThrough(context.info)) {
             // One line of light the length of the passage, in pieces that follow its bends.
             const roof = roofOver(at);
             addLineLamp(
@@ -201,7 +201,7 @@ const hangPosters = (context: ChunkContext, tunnel: Tunnel, spacing: number): vo
 const fitWalk = (context: ChunkContext, tunnel: Tunnel, spines: Vec2[][], isBare: boolean): void => {
     if (!isBare) {
         runAlong(context, tunnel, { kind: 'rail', material: 'chrome', at: { height: 0.94 } });
-        if (isModernThrough(context)) hangLightHoardings(context, tunnel, 4);
+        if (isModernThrough(context.info)) hangLightHoardings(context, tunnel, 4);
         else hangPosters(context, tunnel, 2.5);
         return;
     }

@@ -35,7 +35,6 @@ import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { neighborOf } from '../../world/chunkKeys';
-import { keepsToPlace } from '../belongings';
 import { metroLineConfig, metroPlaceAt } from '../metroLines';
 import { wearConfig, wearOf, wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
@@ -71,10 +70,6 @@ export const isMosaic = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
 /** Whether a floor of the metro was built lately: granite, white panels, and glass between its platforms and the track. */
 export const isModern = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
     info.record.finish === metroLineConfig.finishes.modern;
-
-/** Whether a floor built lately was built so all through: its escalators and its passages too, and not only its platforms and its hall. */
-export const isModernThrough = (context: Pick<ChunkContext, 'info'>): boolean =>
-    isModern(context) && keepsToPlace(context.info);
 
 /** The iron a tunnel is lined with: rusted where nobody has painted it for as long as anyone lived there. */
 export const metroIronOf = (context: ChunkContext): MaterialKey => (isGivenUp(context) ? 'metroIronRust' : 'metroIron');

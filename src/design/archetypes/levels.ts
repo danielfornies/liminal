@@ -25,8 +25,10 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { middleOfSpan } from '../../shared/math';
 import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import type { ChunkInfo } from '../../types/chunk';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
+import { isModernThrough } from '../metroLines';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { fixtureState, gridCenters } from './recipes';
@@ -43,7 +45,6 @@ import { addTerraceHeart, leaveOnTerraces } from './terraceHearts';
 /** How far apart the floors of the world lie. */
 export const storey = 4.5;
 
-/** Balconies and stairs in a zone's own finish; zones without one take their floor, walls and ceiling. */
 /** The ways above the clouds, fair or fallen. */
 const skywayLevel: Partial<Omit<LevelStyle, 'guard'>> = {
     floor: 'skyPaving',
@@ -53,6 +54,10 @@ const skywayLevel: Partial<Omit<LevelStyle, 'guard'>> = {
     depth: 2.6,
 };
 
+/** In a station of the metro built lately the rest is as its walls and its floor are. */
+const modernLevels: Partial<Omit<LevelStyle, 'guard'>> = { stair: { width: 1.4, material: 'galleryGranite' } };
+
+/** Balconies and stairs in a zone's own finish; zones without one take their floor, walls and ceiling. */
 const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> = {
     spa: {
         floor: 'spaFloor',
@@ -207,6 +212,12 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     houses: { odds: 0 },
 };
 
+const carvingOf = (info: ChunkInfo): CarvingOdds => ({
+    ...carvingDefaults,
+    ...carvings[info.record.zone],
+    ...(isModernThrough(info) ? { mass: 'panelConcrete' } : {}),
+});
+
 /**
  * How often a zone's rooms climb to their raised openings by spiral stairs, and the forms they take: free
  * round a slim newel, wound round a core of the zone's mass, or inside a round drum of it. Zones not listed
@@ -276,7 +287,7 @@ const windUp = (context: ChunkContext, style: LevelStyle, options: ClimbOptions)
     if (options.hug || !winds) return [];
 
     const form = random.weighted(odds.forms);
-    const mass = { ...carvingDefaults, ...carvings[info.record.zone] }.mass ?? style.fascia;
+    const mass = carvingOf(info).mass ?? style.fascia;
     const openings = raisedOpenings(context);
     const raisedSides = new Set([...openings.map((opening) => opening.side), ...(options.crowded ?? [])]);
     // The walls of the other raised openings keep a strip for their own balconies.
@@ -310,7 +321,7 @@ const carvingFor = (context: ChunkContext, style: LevelStyle): Carving | undefin
             ...again(context),
         ),
     );
-    const odds = { ...carvingDefaults, ...carvings[info.record.zone] };
+    const odds = carvingOf(info);
     const form = style.stair.finish?.form ?? 'block';
     if (!solidForms.some((each) => each === form) || !random.chance(odds.odds)) return undefined;
 
@@ -335,7 +346,7 @@ const levelStyleFor = (context: ChunkContext): LevelStyle => {
         stair: { width: 1.3, material: materials.floor },
         depth: 2.2,
         thickness: 0.45,
-        ...levelStyles[context.info.record.zone],
+        ...(isModernThrough(context.info) ? modernLevels : levelStyles[context.info.record.zone]),
         hewn: carvings[context.info.record.zone]?.hews,
     };
     return { ...base, stair: { ...base.stair, ...stairOf(look) } };

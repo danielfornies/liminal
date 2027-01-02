@@ -28,12 +28,13 @@ import { clamp, lerp, middleOfSpan } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { isModernThrough } from '../metroLines';
 import type { StairLook } from '../stairLooks';
 import { type WearState, wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { buildSpiralHall, raisedCeiling } from './levels';
-import { isGivenUp, isModern, isModernThrough, isMosaic, metroIronOf, metroLamps, metroWearOf } from './metro';
+import { isGivenUp, isModern, isMosaic, metroIronOf, metroLamps, metroWearOf } from './metro';
 import {
     type AxisFrame,
     alongWall,
@@ -255,7 +256,7 @@ const glazeBalustrades = (context: ChunkContext, { frame, middle, width, low, hi
 
 /** Walls of teak between the escalators of a bank, `lanes` of them, with the black rail that ran round each, and lamps standing along them. */
 const layBalustrades = (context: ChunkContext, bank: Bank, lanes: number): void => {
-    if (isModernThrough(context)) {
+    if (isModernThrough(context.info)) {
         glazeBalustrades(context, bank, lanes);
         return;
     }
@@ -326,7 +327,7 @@ const layDoubled = (context: ChunkContext, { opening, ground, beside, landing }:
     const { mesh, placement } = context;
     const { frame, width, middle, run } = ground;
     const [half, far] = [opening.level / 2, headDepth + run];
-    const guard: GuardOptions = isModernThrough(context)
+    const guard: GuardOptions = isModernThrough(context.info)
         ? { style: 'glass', height: 1 }
         : { style: 'parapet', material: 'teak', height: 1 };
     const flank = context.info.zone.materials.wallUpper;

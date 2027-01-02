@@ -6,6 +6,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import { hash, SeededRandom } from '../shared/random';
 import type { ChunkEdge } from '../types/chunk';
 import { sides, type ZoneId } from '../types/world';
+import { isModernThrough } from './metroLines';
 
 /**
  * How the stairs of a room look: what they are made of, their form, how they turn and their guard. Every zone has a
@@ -389,6 +390,14 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
     ],
 };
 
+/** A station of the metro built lately climbs on granite and steel, past glass. */
+const modernMetro: readonly StairLook[] = [
+    made('combed', 'galleryGranite', glass('chrome'), { side: 'panelConcrete', trim: 'metalPaint' }),
+    made('block', 'galleryGranite', glass('metalDark'), { side: 'panelConcrete' }),
+    made('block', 'galleryGranite', bars('chrome'), { side: 'stationPanel', raked }),
+    made('open', 'grating', glass('chrome'), { side: 'metalPaint', trim: 'metalPaint' }),
+];
+
 /** The ways a stair turns, on a landing first. */
 const stairTurns: readonly StairTurn[] = ['landing', 'winders', 'rounded'];
 
@@ -458,7 +467,7 @@ export const stairLookFor = (
             options.salt ?? '',
         ),
     );
-    const zoneLooks = stairLooksOf(info.record.zone);
+    const zoneLooks = isModernThrough(info) ? modernMetro : stairLooksOf(info.record.zone);
     const allowed = zoneLooks.filter((look) => options.allowed?.includes(look.finish.form ?? 'block') ?? true);
     const palette = allowed.length ? allowed : zoneLooks;
     const seat = options.salt ? random.integer(0, palette.length * stairTurns.length - 1) : info.stairSeat;

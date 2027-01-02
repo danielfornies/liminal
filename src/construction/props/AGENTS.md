@@ -10,7 +10,10 @@ jet airliner (`jetliner/`). The rules every prop keeps are in
 - **A prop is `addSomething(context, placement, …)`**, drawn round its own middle on a floor at 0 and facing +z, inside
   `context.withFrame(placement, …)`. The recipe claims its floor; the prop adds its colliders and its light.
 - **Something large, smooth or moulded is laid on a `Skin`** (`../Skin.ts`), made once for each way it can look and drawn with `drawIn`. Broken
-  panes and the glass on the floor under them are in `shatteredGlass.ts`.
+  panes and the glass on the floor under them are in `shatteredGlass.ts`, and what else a neglected room loses, such as its ceiling, its
+  tiles and its wallpaper, in `ruin.ts`.
+- **An aeroplane starts from `aircraft.ts`**, which swells a body through its sections, cuts wings and turns engines, and has its seats from
+  `cabinSeat.ts`. `airliner.ts` is the small one and `jetliner/` the large.
 - **What only shows from near goes in `context.withDetail`**, so that a low quality setting leaves it out.
 
 ## Likenesses

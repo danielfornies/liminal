@@ -100,6 +100,8 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
+| `belongings.ts` | What belongs in each place: the character of every zone, and the oddities, strays, art and statues that suit it |
+| `neglect.ts` | What nobody looking after a place any more does to its rooms |
 | `wear.ts`, `waitingStatues.ts` | How far gone a place is that people used to keep up, by its mood, and who is still waiting there |
 | `moodHold.ts`, `moodAir.ts`, `moodBends.ts`, `moodMarks.ts` | How firmly a mood has hold of a room, and what it then does to its light and air, to its ceilings and props, and what it leaves there |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
@@ -1090,6 +1092,20 @@ random stream, so they never disturb the rooms they visit. Each oddity has a `we
 where it cannot happen, and a `place(context, random)` that returns false when it found no room. The last
 room of a dead end goes through every oddity there is, again and again (`deadEndRounds`), until two fit.
 
+**What is out of place still suits the place** (`belongings.ts`), from edition 62 on. Every zone has a `Character`, such as
+`transit`, `home` or `bath`. Dreams begun under an earlier edition ask nothing of it (`keepsToPlace`).
+
+- **Oddities** come as often as `oddityFit` lets them for the character: no chandelier hangs at a gate, and chairs face a
+  wall where people sat and waited.
+- **Strays** are what somebody could have left there (`strayFit`): a pram on a platform, never a font. They lean to the tones
+  of the mood as well.
+- **Art and statues** are of a sort (`PieceSort`), and `artFit` says which sorts a character takes. The museums' scans stand
+  only where `takesAntiques`, so a terminal has people in stone but no lions.
+- **How a statue holds itself** goes by the mood (`stances`).
+
+A new zone goes in `characters`, and `tsc` asks for it. Look over the fits for a new oddity or stray, since one left out comes as
+often anywhere.
+
 Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. **One wing, one thing, and
 in many wings nothing:**
 
@@ -1701,6 +1717,9 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
 - **Places that people kept up go by the mood too** (`wear.ts`). `wearOf` is how far gone a room is, from 0 to 1, and `wearStateOf` names it:
   `kept`, `tired`, `left` or `wrecked`. The metro, its trains, the airport and its plane ask for it. Draw what it does to a room from a
   stream of its own, so that nothing else in the room moves with the mood.
+- **What was let go shows** (`neglect.ts`), in most of the places people kept up, from edition 62 on. `signsOf` is what each loses first: an
+  office its ceiling tile by tile, a hotel its wallpaper by the strip, a car park its lamps. `shown` is how many of them a room has by its
+  `WearState`, and a `kept` one has none. They lie where nobody is stopped by them (`construction/props/ruin.ts`).
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
   tree stands), and it adds dead trunks to a wood's kinds.

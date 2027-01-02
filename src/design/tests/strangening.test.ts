@@ -11,7 +11,7 @@ import { addOddities, type OddityId, oddityTones } from '../oddities';
  * each where `always`.
  */
 const odditiesIn = (turn: Pick<ChunkRecord, 'stranger' | 'held'>, always = false): OddityId[][] =>
-    Array.from({ length: 16 }, (_, seed) => seed + 1).flatMap((seed) => {
+    Array.from({ length: 28 }, (_, seed) => seed + 1).flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave(), { zone: 'office', archetype: 'openOffice' });
         return [0, 1, 2, 3, 4].map((index) => {
             const info = layout.commitInfo({ x: 6 + index * 3, z: 4 + index });

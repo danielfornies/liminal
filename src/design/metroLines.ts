@@ -4,9 +4,10 @@ import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
 import type { MoodOdds } from '../types/moods';
-import type { ChunkCoordinates } from '../types/world';
+import type { ChunkCoordinates, ChunkRecord } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
 import type { RoomOdds } from './archetypes';
+import { keepsToPlace } from './belongings';
 import { elevationConfig } from './elevation';
 import { estateAxis } from './hillEstate';
 import { homeRailway, homeRailwayConfig, railTunnelAt } from './homeRailway';
@@ -260,3 +261,10 @@ export const metroMoods = (seed: number, coordinates: ChunkCoordinates): MoodOdd
     metroFinishAt(seed, coordinates) === metroLineConfig.finishes.dark
         ? metroLineConfig.darkMoods
         : metroLineConfig.moods;
+
+/**
+ * Whether a room is of a floor of the metro built lately, and built so all through: its escalators, stairs and passages too, and not only
+ * its platforms and its hall.
+ */
+export const isModernThrough = ({ record, worldSeed }: { record: ChunkRecord; worldSeed: number }): boolean =>
+    record.zone === 'metro' && record.finish === metroLineConfig.finishes.modern && keepsToPlace({ worldSeed });

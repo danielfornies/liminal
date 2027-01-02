@@ -509,6 +509,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **Built lately** (`isModern`, `props/modernMetroProps.ts`), since the sixtieth edition: the same low broad halls in granite and white panels,
     light in lines, steel benches, and glass between the platform and the track with doors in it. One pair may stand open on nothing. The
     steps at the ends of a platform go round it, so nobody depends on that. Its ticket halls have gates of glass and no desk.
+    From edition 62 on (`isModernThrough`) its escalators have sides of steel and glass, and its passages one line of light and blank
+    hoardings lit from behind.
   - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that
     lets out off a line does so in a room of the metro's own (`metroFloodRoom` in `seaLocks.ts`).
   - The **emergency stair** (`liftRooms.ts`, `escapeStairProps.ts`) goes up behind an iron door in a lobby outside the walk, and comes out
@@ -1716,8 +1718,8 @@ school, church, gallery and concrete recipes all place their loose furniture wit
     it for fruit.
   - **The mound of embers** (`emberMound.ts`): the stove of a sauna grown into a hill of glowing stones, benches in rings round
     it and a ladle as big as a boat hung over it.
-  - **The flight that landed** (`cornAirliner.ts`): a small airliner (`props/airliner.ts`) on its wheels in the corn, lit, its stair
-    down and the luggage set out in a line. You can walk aboard.
+  - **The flight that landed** (`cornAirliner.ts`): a small airliner with two propellers (`props/airliner.ts`) on its wheels in the corn, lit,
+    its stair down and the luggage set out in a line. You can walk aboard. Its seats and lights go by the mood.
   - One lamp wide enough for a whole room costs 1 to 2 ms a frame, more than anything else in these rooms. Let lit windows do it.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.

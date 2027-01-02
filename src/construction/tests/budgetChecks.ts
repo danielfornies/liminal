@@ -1,6 +1,7 @@
 import { dealt } from '../../../scripts/tests/dealt';
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { leaveMark } from '../../design/moodMarks';
+import { showNeglect } from '../../design/neglect';
 import { addOddities } from '../../design/oddities';
 import { overgrowthConfig } from '../../design/overgrowth';
 import { workWalls } from '../../design/wallWorks';
@@ -44,6 +45,7 @@ const countsOf = (id: ArchetypeId, overgrowth?: number) =>
             addOddities(context, { always: true });
             leaveMark(context);
             workWalls(context);
+            showNeglect(context);
             buildShell(context);
             lightTheDark(context);
             return { triangles: trianglesOf(context), lights: context.contents().fixtures.length };
