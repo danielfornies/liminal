@@ -11,6 +11,8 @@ export const echoConfig = {
     follow: 0.5,
     /** How dull the echo of a room that keeps the high notes is, and how clear that of one that gives back all, in hertz. */
     clear: [1800, 9000],
+    /** How dull a late echo is, in hertz, and how much of it is heard again as late once more. */
+    late: { hertz: 900, again: 0.34, longest: 2.5 },
     /** The high notes left at the end of an echo's life, as the cutoff of what is heard of it then, in hertz. */
     lastHertz: 1200,
     /** The metres from one surface to the next that `firstEchoes` is told for. */
@@ -69,6 +71,7 @@ export const tailShares = (seconds: number): number[] => {
 export class RoomEcho {
     readonly input: GainNode;
     private readonly dull: BiquadFilterNode;
+    private readonly late: { delay: DelayNode; level: GainNode };
     private readonly first: { delay: DelayNode; seconds: number }[];
     /** How much of each tail is heard, once any room has needed it: each takes memory, and a moment to make. */
     private readonly shares: (GainNode | undefined)[] = echoConfig.tails.map(() => undefined);
@@ -82,6 +85,7 @@ export class RoomEcho {
         this.dull.connect(output);
         const ears = context.createChannelMerger(2);
         ears.connect(this.dull);
+        this.late = this.makeLate();
         this.first = firstEchoes.map(({ seconds, level, ear }) => {
             const delay = context.createDelay(0.25);
             delay.delayTime.value = seconds;
@@ -91,10 +95,13 @@ export class RoomEcho {
     }
 
     /** Becomes the echo of a room, over `echoConfig.follow` seconds, or at once as the first. */
-    answerAs({ seconds, brightness, reach }: RoomAcoustics): void {
+    answerAs({ seconds, brightness, reach, late }: RoomAcoustics): void {
         const { clear, follow } = echoConfig;
         const now = this.context.currentTime;
         this.dull.frequency.setTargetAtTime(clear[0] * (clear[1] / clear[0]) ** brightness, now, follow);
+        this.late.level.gain.setTargetAtTime(late?.level ?? 0, now, follow);
+        // Set between sounds rather than slid to, or what is on its way would rise or sink in pitch.
+        if (late) this.late.delay.delayTime.setValueAtTime(late.seconds, now);
         const wider = clamp(reach / echoConfig.reach, 0.25, 4);
         for (const { delay, seconds: usual } of this.first) delay.delayTime.setTargetAtTime(usual * wider, now, follow);
         for (const [index, share] of tailShares(seconds).entries()) {
@@ -102,6 +109,18 @@ export class RoomEcho {
             // Two tails are unlike each other, so their loudness adds up as the squares of their levels do.
             this.shares[index]?.gain.setTargetAtTime(Math.sqrt(share), now, follow);
         }
+    }
+
+    /** What comes back off the far side of a drop: late, dull, and then fainter still. */
+    private makeLate(): { delay: DelayNode; level: GainNode } {
+        const { context } = this;
+        const { hertz, again, longest } = echoConfig.late;
+        const delay = context.createDelay(longest);
+        const level = gain(context, 0);
+        const dull = filter(context, 'lowpass', hertz);
+        this.input.connect(delay).connect(dull).connect(level).connect(this.dull);
+        dull.connect(gain(context, again)).connect(delay);
+        return { delay, level };
     }
 
     private makeTail(seconds: number): GainNode {

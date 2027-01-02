@@ -8,7 +8,18 @@ import type { FootstepSurface } from '../types/world';
  * high notes of it die than the low, from 1 where they last as long down to 0; and how many metres a sound goes, on average,
  * from one surface to the next.
  */
-export type RoomAcoustics = { seconds: number; brightness: number; reach: number };
+export type RoomAcoustics = { seconds: number; brightness: number; reach: number; late?: LateEcho };
+
+/** An echo off something far over a drop, heard on its own: how many seconds after the sound, and how loud. */
+export type LateEcho = { seconds: number; level: number };
+
+/** How the megastructure answers from a room that looks out on it: for as long as anything does, and then once more from the far side. */
+export const overTheDrop: RoomAcoustics = {
+    seconds: 7,
+    brightness: 0.35,
+    reach: 24,
+    late: { seconds: 1.35, level: 0.5 },
+};
 
 /** The shares of the low and the high notes that a surface keeps of what falls on it. */
 type Absorption = { low: number; high: number };

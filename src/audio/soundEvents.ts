@@ -160,6 +160,36 @@ export const thump = (
     oscillator.stop(now + sound.seconds + 0.02);
 };
 
+/** A great bank of lamps switched on or off `delay` seconds ago up there: a dull blow, and the iron round it ringing on. */
+export const lampsSwitched = (
+    context: AudioContext,
+    output: Output,
+    noise: NoiseBank,
+    sound: { delay: number; level: number; pan: number },
+): void => {
+    const { delay, level, pan } = sound;
+    thump(context, output, { frequency: 41, seconds: 1.3, level: 0.5 * level, reverb: 2.6, pan, delay });
+    noiseBurst(context, output, noise, {
+        frequency: 240,
+        q: 1.2,
+        seconds: 0.35,
+        level: 0.34 * level,
+        reverb: 2.6,
+        pan,
+        delay,
+    });
+    noiseBurst(context, output, noise, {
+        frequency: 620 + Math.random() * 180,
+        q: 14,
+        seconds: 1.9,
+        level: 0.09 * level,
+        reverb: 3,
+        pan,
+        delay: delay + 0.04,
+        attack: 0.02,
+    });
+};
+
 /** A single heavy drop on a sill or a car roof. */
 export const rainTick: Voice = (context, output, noise) =>
     noiseBurst(context, output, noise, {
