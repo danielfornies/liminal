@@ -36,6 +36,24 @@ export const quarterConfig = {
      * odds, for it to give way.
      */
     repeats: { leaves: 0.3, atHome: 0.2 },
+    /**
+     * A cabin in the snow is come upon alone. The nearest other of the `cabins` is at least `apart` chunks off, and nothing in
+     * `company`, each a sign of somebody else, stands in any of the eight chunks round it.
+     */
+    lone: {
+        room: 'trapperCabin',
+        cabins: ['trapperCabin', 'woodCabin'],
+        apart: 3,
+        company: [
+            'burntHomestead',
+            'watchtower',
+            'mineMouth',
+            'loggingCamp',
+            'snowCrowd',
+            'planeWreck',
+            'buriedChurch',
+        ],
+    },
     zones: {
         field: [
             ['demolishedHouse', 'panelRuins', 'busStop', 'sunkPlayground'],
@@ -277,6 +295,7 @@ export const quarterConfig = {
     beyond: number;
     sights: { atHeart: number; elsewhere: number; apart: number };
     repeats: { leaves: number; atHome: number };
+    lone: { room: ArchetypeId; cabins: readonly ArchetypeId[]; apart: number; company: readonly ArchetypeId[] };
     zones: Partial<Record<ZoneId, readonly (readonly ArchetypeId[])[]>>;
 };
 
@@ -469,6 +488,27 @@ export const variedOdds = (odds: RoomOdds, room: ArchetypeId, beside: ReadonlySe
     return Object.fromEntries(
         typedEntries(odds).map(([id, weight = 0]) => [id, beside.has(id) ? weight * leaves : weight]),
     );
+};
+
+const cabins: ReadonlySet<ArchetypeId> = new Set(quarterConfig.lone.cabins);
+const company: ReadonlySet<ArchetypeId> = new Set(quarterConfig.lone.company);
+
+/** A room that stands already, and how many chunks off it is, corner to corner counting as one. */
+export type RoomNear = { room: ArchetypeId; chunks: number };
+
+/**
+ * Whether `room` would stand too close to what is `near` for a cabin in the snow to be alone (`quarterConfig.lone`): a cabin by
+ * another or by company, or company by a cabin. A great sight never gives way, since its wing is laid round it.
+ */
+export const crowdsCabin = (room: ArchetypeId, near: readonly RoomNear[]): boolean => {
+    const { lone } = quarterConfig;
+    if (room === lone.room)
+        return near.some(
+            (other) =>
+                (cabins.has(other.room) && other.chunks < lone.apart) || (company.has(other.room) && other.chunks < 2),
+        );
+
+    return company.has(room) && !sights.has(room) && near.some((other) => other.room === lone.room && other.chunks < 2);
 };
 
 /** The odds of an edge between two chunks of `zone`, by whether they lie in one wing: `odds`, its zone's own, elsewhere. */

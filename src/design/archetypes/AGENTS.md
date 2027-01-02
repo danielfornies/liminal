@@ -111,6 +111,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     of black ice; a line of poles and their wires; a plantation felled to a grid of stumps, all but one tree; a hot spring steaming among the stones.
   - Shelter: a log cabin to walk into, its lamp lit and its stove going, only just empty, or left to the snow
     (Cabins, below); a homestead burnt down to its chimney; a watchtower; a hut over a hole in the ice.
+    The cabin is alone, with few trees and little else in the snow round it, and no other near (`lone` in `design/quarters.ts`).
   - Rock and ice: canyons with a frozen river for a floor, which runs on from one into the next; an icefall; a den
     hung with icicles; a mine mouth; a crevasse under a plank bridge; a bare ridge with cut wolves along it, one of them far too big.
   - Stranger things: people made of snow, all pointing at one empty place; a street of blocks of ice

@@ -314,20 +314,20 @@ const snowySpruces: Archetype = {
 const trapperCabin: Archetype = {
     zone: 'winter',
     label: "Trapper's cabin",
-    weight: 2.4,
+    weight: 6,
     build: (context) => {
         const { random } = context;
         const state = random.weighted<CabinState>({ kept: 3, empty: 1.4, lost: 1.8 });
         const trails = standCabin(context, state);
         bootPrints(context, state === 'kept' ? trails[0] : undefined);
         scatterTrees(context, {
-            attempts: 26,
+            attempts: 15,
             kinds: { conifer: 2, dead: 2, birch: 1 },
             height: [6, 12],
-            spacing: 0.6,
+            spacing: 0.9,
         });
-        windfall(context, { rocks: random.integer(0, 3), wood: random.integer(1, 3), grass: 5 });
-        if (state === 'lost') wolvesWatching(context, 0.3);
+        windfall(context, { rocks: random.integer(0, 1), wood: random.integer(0, 1), grass: 3 });
+        if (state === 'lost') wolvesWatching(context, 0.3, 1);
     },
 };
 
