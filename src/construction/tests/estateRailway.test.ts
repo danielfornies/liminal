@@ -15,7 +15,7 @@ import { build, walkGraph } from './archetypeChecks';
 const steps = parseSteps('backyards,backyards,backyards').steps;
 
 /** Every room of the estates along the walk of a dream of nothing but gardens. */
-const estate = [1, 3, 7].flatMap((seed) => {
+const estate = [1, 3, 7, 11].flatMap((seed) => {
     const layout = new WorldLayout(seed, { ...emptySave(), steps });
     return [...(layout.journey?.places ?? [])]
         .map(([key]) => chunkOfKey(key))
