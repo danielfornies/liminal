@@ -13,6 +13,10 @@ This applies to every dream.
 - You can still look down from a railing, or from an edge without one, if you stand still. It is a long way.
 - Your head is heavier when you sit, and heavier again when you lie down. If somebody knocks, you may not be able to turn far enough to see.
 
+## 2 January 2027, 13:24
+
+- Say whose dream this is: copyright Daniel Fornies, all rights reserved
+
 ## 2 January 2027, all change
 
 This is for dreams begun from now on.
