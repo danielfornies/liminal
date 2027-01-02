@@ -112,7 +112,7 @@ const dream: Dream = curated
         : (lastWorld?.dream ?? defaultDream);
 /** Whether the game opens on the title card: the URL names no world or way of looking at one, only how the picture is drawn. */
 export const opensOnCard = [...parameters.keys()].every((name) =>
-    ['quality', 'resolution', 'edges', 'lampShadows', 'blur', 'drawing'].includes(name),
+    ['quality', 'resolution', 'edges', 'lampShadows', 'blur', 'lens', 'drawing'].includes(name),
 );
 const drawingParameter = parameters.get('drawing');
 const firstDrawing = isHandheld ? engines[picture.engine] : usualDrawing;
@@ -143,6 +143,7 @@ export const openGame = (installOffer?: Event): void => {
                 edges: isEdgeLevel(edgesParameter) ? edgesParameter : picture.edges,
                 lampShadows: isLampShadowLevel(lampShadowsParameter) ? lampShadowsParameter : picture.lampShadows,
                 blur: parameters.has('blur') ? parameters.get('blur') !== 'off' : picture.blur,
+                lens: parameters.has('lens') ? parameters.get('lens') !== 'off' : picture.lens,
             },
             debugView: parseView(parameters.get('view')),
             overrides: {

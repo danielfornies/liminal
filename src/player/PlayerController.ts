@@ -1,11 +1,13 @@
 import { type PerspectiveCamera, Vector2, Vector3 } from 'three';
 import { type Quake, stillGround } from '../design/quake';
 import { worldConfig } from '../design/worldConfig';
+import { lerp2 } from '../shared/geometry';
 import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Effort, Gait } from '../types/gait';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 import { alongEdge, longestStep, type WorldPhysics } from '../world/WorldPhysics';
+import { bentTo, lowestOnFoot, neckConfig } from './neck';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
 import { Stamina } from './Stamina';
@@ -31,7 +33,6 @@ const movement = {
     tiredSprintSpeed: 2.4,
     radius: 0.3,
     lookRadiansPerPixel: 0.0022,
-    pitchLimit: 1.45,
     gravity: 9.8,
     strideMeters: 0.75,
     /** How much longer the stride is at a full sprint, so that the feet do not patter. */
@@ -291,7 +292,7 @@ export class PlayerController {
     }
 
     update(deltaSeconds: number): void {
-        this.look();
+        this.look(deltaSeconds);
         if (this.climb) this.climbOut(this.climb, deltaSeconds);
         else {
             const from = this.position.clone();
@@ -319,10 +320,35 @@ export class PlayerController {
         return true;
     }
 
-    private look(): void {
+    private look(deltaSeconds: number): void {
         const [dx, dy] = this.input.consumeLook();
         this.yaw -= dx * movement.lookRadiansPerPixel;
-        this.pitch = clamp(this.pitch - dy * movement.lookRadiansPerPixel, -movement.pitchLimit, movement.pitchLimit);
+        const tilt = -dy * movement.lookRadiansPerPixel;
+        const lowest = -this.lowestLook;
+        this.pitch =
+            tilt < 0 ? bentTo(this.pitch, tilt, [lowest, neckConfig.up]) : Math.min(this.pitch + tilt, neckConfig.up);
+        if (this.pitch < lowest) this.pitch = lerp(this.pitch, lowest, dampFactor(neckConfig.comesUp, deltaSeconds));
+    }
+
+    /** How far below the horizon the head bends where the body is now: furthest standing still over an open drop, or falling down one. */
+    private get lowestLook(): number {
+        const onFoot = lowestOnFoot(this.camera.fov);
+        // The drop is felt for only once the head is down far enough for it to matter.
+        if (this.drawnOut) return neckConfig.overDrop;
+        if (this.pitch > neckConfig.heavyFrom - onFoot || this.walking) return onFoot;
+
+        return this.standsOverDrop ? Math.max(neckConfig.overDrop, onFoot) : onFoot;
+    }
+
+    /** Whether the ground falls away just ahead, with no rail or wall before it. */
+    private get standsOverDrop(): boolean {
+        const { x, y, z } = this.position;
+        const { ahead, deep, feels } = neckConfig.drop;
+        const over: Vec2 = [x - Math.sin(this.yaw) * ahead, z - Math.cos(this.yaw) * ahead];
+        return (
+            y - this.physics.floorAt(over, y).height > deep &&
+            !this.physics.isAnyBlocked([lerp2([x, z], over, 0.5), over], y, this.bodyHeight, feels)
+        );
     }
 
     /**
@@ -691,7 +717,7 @@ export class PlayerController {
         );
         this.camera.position.add(this.tremor);
         this.camera.rotation.set(
-            clamp(this.pitch - nod - this.quake.nods - (climbing?.nod ?? 0), -movement.pitchLimit, movement.pitchLimit),
+            clamp(this.pitch - nod - this.quake.nods - (climbing?.nod ?? 0), -neckConfig.up, neckConfig.up),
             this.yaw,
             roll + this.quake.rolls + (climbing?.roll ?? 0),
             'YXZ',

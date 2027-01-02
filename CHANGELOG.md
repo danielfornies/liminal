@@ -14,6 +14,17 @@ This applies to every dream, the one you are in as well.
 - Jogging down a sunny street is only jogging. In the other places it is noticed.
 - There is something in the forest that is a little faster than a jog.
 
+## 2 January 2027, your own two eyes
+
+This applies to every dream.
+
+- What is in front of you is a little nearer than it was. What is beside you curves away. It has probably always done that.
+- It does it more in some places than in others. You will not catch it changing.
+- If it makes you queasy, *dream lens* in the graphics menu turns it off. The places stay as they are.
+- You can no longer look straight down at where your feet should be. There was nothing there, and it was upsetting people.
+- You can still look down from a railing, or from an edge without one, if you stand still. It is a long way.
+- Your head is heavier when you sit, and heavier again when you lie down. If somebody knocks, you may not be able to turn far enough to see.
+
 ## 2 January 2027, 13:24
 
 - Say whose dream this is: copyright Daniel Fornies, all rights reserved
