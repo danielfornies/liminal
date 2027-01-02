@@ -13,7 +13,7 @@ import { type MetroPlace, metroPlaceAt, walkDepth, walkSwing } from '../metroLin
 import { facingAlong } from '../seating';
 import type { ArchetypeId } from '.';
 import type { Archetype } from './archetype';
-import { isGivenUp, isMosaic, metroLamps } from './metro';
+import { isGivenUp, isModern, isMosaic, metroLamps } from './metro';
 import { passageHalf } from './metroLineKit';
 import { sprayLining } from './metroWear';
 import { type AxisFrame, alongHeading, alongIn, axisFrame, fixtureState } from './recipes';
@@ -126,7 +126,7 @@ const liningOf = (context: ChunkContext, place: MetroPlace): Lining => {
 
 /** Lines the whole of the way, and keeps what `spines` run down clear to walk. */
 const lineWalk = (context: ChunkContext, walk: Walk, fields: readonly WayField[], spines: Vec2[][]) => {
-    const section = isMosaic(context) ? seaSection : walkSection;
+    const section = isMosaic(context) || isModern(context) ? seaSection : walkSection;
     const { finish, isBare } = liningOf(context, walk.place);
     if (isBare) context.finishIn({ floor: 'grimeConcrete' });
     context.raiseCeiling(section.crown + 0.5);

@@ -9,7 +9,6 @@ import {
 } from '../../construction/elements/airportField';
 import { wallFrame } from '../../construction/elements/levels';
 import { addGlow } from '../../construction/elements/lighting';
-import { raiseTerminal } from '../../construction/elements/terminalHall';
 import {
     addApronMast,
     addCarousel,
@@ -17,100 +16,32 @@ import {
     addDepartureBoard,
     addFieldLamp,
     addGateDesk,
-    addSeatRow,
     addShutteredShop,
     addWalkway,
     carouselRadius,
     gateDeskSize,
-    seatRowSize,
     walkwayWidth,
 } from '../../construction/props/airportProps';
 import { addAirstairs, airstairs } from '../../construction/props/airstairs';
 import { addStreetLamp } from '../../construction/props/cityProps';
-import { addFigure } from '../../construction/props/figures';
 import { jetliner } from '../../construction/props/jetliner/form';
 import { addJetliner } from '../../construction/props/jetliner/stand';
 import { addShatteredGlass, addStruckPane } from '../../construction/props/shatteredGlass';
 import { addPlant } from '../../construction/props/spaProps';
 import { edgeOpeningHeight } from '../../construction/walls';
-import type { MaterialKey } from '../../materials/materialCatalog';
-import { lerp } from '../../shared/math';
-import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides, turnsFromWall } from '../../types/world';
 import { airportPlaceAt, airportSide, standOf } from '../airportHalls';
-import { waitingIn } from '../waitingStatues';
 import { type WearState, wearOf, wearStateOf } from '../wear';
+import { frameOf, hall, placeSeats, raiseHall, standInLine, wearStream } from './airportKit';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, fixtureState, footprintOf, isSolidAt, solidSides } from './recipes';
+import { type AxisFrame, fixtureState, footprintOf, isSolidAt, solidSides } from './recipes';
 
 /**
  * The airport at night: a concourse, its gates, and through the glass the field (`design/airportHalls.ts`). Everything in it is for
  * waiting, and there is nothing to wait for. **No name, number, word or arrow stands anywhere in it.**
  */
-
-/** How the lamps of the halls fare, where they were only turned down for the night and where nobody has been for years. */
-const turnedDown = { kept: { flickering: 0.01, dead: 0.42 }, gone: { flickering: 0.16, dead: 0.84 } } as const;
-
-const frameOf = ({ info }: ChunkContext): { frame: AxisFrame; ahead: Side } => {
-    const { axis, ahead } = airportPlaceAt(info.worldSeed, info.coordinates);
-    return { frame: axisFrame(axis), ahead };
-};
-
-/** The black or the rust of the seats, by how the hall is done out. */
-const clothOf = ({ info }: ChunkContext): MaterialKey => (info.record.finish ? 'gateSeatRust' : 'gateSeat');
-
-/** A stream of its own for what has become of a hall, so that nothing else in it moves for that. */
-const wearStream = ({ info: { worldSeed, coordinates } }: ChunkContext, name: string): SeededRandom =>
-    new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'airport wear', name));
-
-/** Raises the hall over whatever stands in it, its ceiling, its columns and its lamps, as far gone as its mood has it. */
-const raiseHall = (context: ChunkContext, frame: AxisFrame): void => {
-    const { random, info } = context;
-    const wear = wearOf(info);
-    const { kept, gone } = turnedDown;
-    const odds = { flickering: lerp(kept.flickering, gone.flickering, wear), dead: lerp(kept.dead, gone.dead, wear) };
-    raiseTerminal(context, frame, {
-        state: wearStateOf(wear),
-        next: (at) => {
-            const state = fixtureState(random, odds, context.blackoutAt(at));
-            return context.lampsOffAt(at) ? 'dead' : state;
-        },
-    });
-};
-
-/** A room of the concourse, its lamps hung last. */
-const hall = (label: string, weight: number, fill: (context: ChunkContext, frame: AxisFrame) => void): Archetype => ({
-    zone: 'airport',
-    label,
-    weight,
-    takesStairs: false,
-    keepsSquare: true,
-    build: (context) => {
-        const { frame } = frameOf(context);
-        fill(context, frame);
-        raiseHall(context, frame);
-    },
-});
-
-/** Seats in a row about `at`, where there is floor for them. */
-const placeSeats = (context: ChunkContext, at: Vec2, turns: PropPlacement['turns'], count: number): void => {
-    const row: PropPlacement = { position: at, turns };
-    if (!context.placement.claim(footprintOf(row, seatRowSize(count)), { borderMargin: 0.6 })) return;
-
-    const random = wearStream(context, `seats ${at.map((part) => part.toFixed(1)).join()}`);
-    const torn = { kept: 0, tired: 0.05, left: 0.3, wrecked: 0.65 }[wearStateOf(wearOf(context.info))];
-    const { seated } = waitingIn(context.info);
-    const taken = Math.min(3, Array.from({ length: count * 2 }, () => random.chance(seated)).filter(Boolean).length);
-    addSeatRow(context, row, {
-        count,
-        cloth: clothOf(context),
-        isTorn: random.chance(torn),
-        waiting: taken,
-        random,
-    });
-};
 
 /** Two moving walkways side by side down the middle of the hall. Both have stopped, and it is quicker to walk beside them. */
 const airportWalkway = hall('Walkways that have stopped', 3, (context, frame) => {
@@ -218,34 +149,6 @@ const layPanes = (context: ChunkContext, side: Side, [from, to]: Vec2, low: numb
     }
 };
 
-/** Statues that stand in line before the desk of a gate, one behind another, those with cases keeping hold of them. */
-const standInLine = (context: ChunkContext, ahead: Side, [along, deep]: Vec2): void => {
-    const { queue, isTurned } = waitingIn(context.info);
-    const random = wearStream(context, 'queue');
-    const wall = wallFrame(ahead);
-    const facing = turnsFromWall[isTurned ? ahead : oppositeSide[ahead]];
-    for (let place = 0; place < queue; place++) {
-        const at = wall.point(along + random.range(-0.14, 0.14), deep + 1.25 + place * 0.95);
-        if (!context.placement.claim(rectAround(at, 0.3), { borderMargin: 0.4 })) return;
-
-        addFigure(
-            context,
-            { position: at, turns: facing },
-            {
-                pose: 'standing',
-                crowd: place > 1 ? 'loose' : undefined,
-                material: random.pick(['panelConcrete', 'concrete'] as const),
-                build: random.pick(['slight', 'average', 'broad'] as const),
-                outfit: {
-                    garment: random.pick(['coat', 'skirt'] as const),
-                    hat: random.pick([undefined, undefined, 'brim', 'cap'] as const),
-                    held: random.pick([undefined, 'suitcase', 'suitcase', 'bag'] as const),
-                },
-            },
-        );
-    }
-};
-
 /** The glass before the field at `side`, in its frame, with a way through it where there is a door. */
 const glaze = (context: ChunkContext, side: Side): void => {
     const { mesh, size, ceilingHeight, info } = context;
@@ -295,7 +198,10 @@ const airportGate: Archetype = {
         };
         if (placement.claim(footprintOf(desk, gateDeskSize), { borderMargin: 0.3 }))
             addGateDesk(context, desk, random.chance(0.4));
-        standInLine(context, ahead, [beside, 1.7]);
+        // As far back from the desk as there is floor for them.
+        const line = Array.from({ length: 7 }, (_, place) => wall.point(beside, 2.95 + place * 0.95));
+        const blocked = line.findIndex((at) => !placement.claim(rectAround(at, 0.36), { borderMargin: 0.4 }));
+        standInLine(context, blocked < 0 ? line : line.slice(0, blocked), turnsFromWall[oppositeSide[ahead]]);
         for (const depth of [5, 8.4, 11.8])
             for (const along of [4.3, size - 4.3])
                 placeSeats(context, wall.point(along, depth), frame.axis === 'x' ? 0 : 1, 6);

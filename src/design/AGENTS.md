@@ -288,6 +288,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
   - **Depots**, from the fifty-ninth edition (`depots`, `metroDepots.ts`): a floor in four of the metro is one from side to side. What
     stands on a track goes by the seed and the place alone, so two rooms never disagree about the train they share.
+  - **Stations built lately**, from the sixtieth edition (`modernStations`, `metroLines.ts`): of the floors still in use, three in ten.
   - **Most of the water in the metro lies in a dip** (`dips.ts`): on a stretch of a given-up line, up to five tunnels between two
     stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
     stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
@@ -299,7 +300,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     car parks. It lies at one level and is done out one way from end to end (`airportFinishAt`). Since the fifty-eighth (`wideField`) each
     district of it is one airport, its rows laid across the walk, with an apron three rooms deep and a runway two rooms wide. Its one
     airliner takes nine rooms, in the first of a few places where all nine fit (`planeStandsAt`), and each keeps in its `variant` which of
-    them it is. An airport with no such place has none.
+    them it is. An airport with no such place has none. Since the sixtieth (`departures`) its concourse has check-in and security.
   - **an old town**, from the forty-eighth edition (`laysOldTown`): a district of the night city and of the church, and a pocket of the
     great houses, so that a walk may climb from the alleys through its lanes to a cathedral or its graves. `cameLater` in
     `journey.ts` keeps it out of older worlds. It stands on small shelves of the land (`wing` in `elevation.ts`), so there is a

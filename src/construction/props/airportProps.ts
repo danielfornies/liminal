@@ -170,7 +170,7 @@ const addPassenger = (context: ChunkContext, placement: PropPlacement, random: S
         material: random.pick(['panelConcrete', 'concrete'] as const),
         build: random.pick(['slight', 'average', 'broad'] as const),
         outfit: {
-            garment: 'coat',
+            scarf: random.chance(0.4),
             hat: random.pick([undefined, 'brim', 'cap'] as const),
             held: random.pick([undefined, 'book', 'bundle'] as const),
         },

@@ -14,6 +14,12 @@ This applies to every dream.
 - In some moods the masks on the plane have come down. Put on your own before helping the others. There may be others.
 - The queue at the gate is made of stone. It is still moving faster than you would think.
 
+And this is for dreams begun from now on:
+
+- The airport has check-in. The line folds back and forth five times. There is nobody in it, and you will walk all of it anyway.
+- It has security, too. Somebody went through and never came back for their shoes.
+- Some of the metro has been modernised. There is glass along the platform now, so that nobody can fall in front of the train. There is no train.
+
 ## 2 January 2027, all change
 
 This is for dreams begun from now on.

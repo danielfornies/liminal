@@ -506,6 +506,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     curved wall is laid by `layOnLining`, broken glass by `props/shatteredGlass.ts`.
   - **In a city by the sea** (`isMosaic`, one floor in five or so) the tunnels are arches of concrete, and the stations low broad
     halls in white tile (`hall` in `stations`), their dado, columns and benches covered in broken mosaic (`metroShards`).
+  - **Built lately** (`isModern`, `props/modernMetroProps.ts`), since the sixtieth edition: the same low broad halls in granite and white panels,
+    light in lines, steel benches, and glass between the platform and the track with doors in it. One pair may stand open on nothing. The
+    steps at the ends of a platform go round it, so nobody depends on that.
   - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that
     lets out off a line does so in a room of the metro's own (`metroFloodRoom` in `seaLocks.ts`).
   - The **emergency stair** (`liftRooms.ts`, `escapeStairProps.ts`) goes up behind an iron door in a lobby outside the walk, and comes out
@@ -652,6 +655,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   of all. Its rows run on through room after room (`design/airportHalls.ts`).
   - The **concourse**: two walkways that have stopped, the great board over seats with every flap turned to black, shops with their
     shutters down and light under one of them, and a baggage carousel going round very slowly with one suitcase on it.
+  - Before the gates (`airportDepartures.ts`, `props/departureProps.ts`): **check-in**, two ranks of desks behind a line that folds back and
+    forth between its belts, and **security**, two machines and an arch to each in a wall of milky glass that stops short at both ends.
+  - What the halls share, their lamps, their seats and the statues that stand in line, is in `airportKit.ts`.
   - The **gates** along it: seats back to back before a wall of glass, and a desk where a screen may have been left on. A door in the
     glass stands open onto the field now and then. Neither the hall nor the field builds a wall there (`airportSide`): the hall glazes it.
   - The halls are raised over whatever stands in them (`raiseTerminal` in `construction/elements/terminalHall.ts`): a ceiling of pale

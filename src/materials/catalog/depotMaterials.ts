@@ -3,6 +3,8 @@ import { glow, plain } from './helpers';
 
 /** What the trains of the metro are made of, and the depot they are left in. */
 export const depotMaterials = {
+    /** The white panels along the walls of a station built lately. */
+    stationPanel: { ...plain('#d8dddf', 0.3), clearcoat: { amount: 0.5, roughness: 0.2 } },
     trainMetal: plain('#a3a6a6', 0.4, 0.55),
     trainRoof: plain('#5f6261', 0.75, 0.2),
     trainRed: { ...plain('#7d1f1b', 0.42), clearcoat: { amount: 0.35, roughness: 0.35 } },

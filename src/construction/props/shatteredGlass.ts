@@ -67,11 +67,11 @@ export const layCracks = (skin: Skin, at: PaneAt, random: SeededRandom): void =>
         const end = onRim((arm + random.range(0.15, 0.85)) / arms);
         const bend = random.range(0.25, 0.6);
         const knee = between(struck, end, bend).map((part) => part + random.range(-0.03, 0.03)) as Vec2;
-        line(struck, knee, 0.0016);
-        line(knee, between(knee, end, random.chance(0.6) ? 1 : random.range(0.3, 0.8)), 0.0011);
-        if (random.chance(0.4)) line(knee, between(knee, onRim((arm + 1.1) / arms), random.range(0.4, 1)), 0.0009);
+        line(struck, knee, 0.0026);
+        line(knee, between(knee, end, random.chance(0.6) ? 1 : random.range(0.3, 0.8)), 0.0019);
+        if (random.chance(0.4)) line(knee, between(knee, onRim((arm + 1.1) / arms), random.range(0.4, 1)), 0.0015);
         const near = between(struck, knee, random.range(0.2, 0.9));
-        if (last && random.chance(0.45)) line(last, near, 0.0009);
+        if (last && random.chance(0.45)) line(last, near, 0.0015);
         last = near;
     }
 };

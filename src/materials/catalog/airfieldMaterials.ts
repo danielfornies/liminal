@@ -6,6 +6,9 @@ export const airfieldMaterials = {
     /** What its halls are built of: pale boards, white steel, and seats of black hide or of rust. */
     terminalBoard: plain('#c3a878', 0.62),
     terminalSteel: { ...plain('#d9dcdc', 0.4), clearcoat: { amount: 0.25, roughness: 0.35 } },
+    /** The belts of the line before a desk, and the trays it all went through in. */
+    queueBelt: plain('#2f4a63', 0.8),
+    screeningTray: plain('#8b9094', 0.5),
     gateSeat: { ...plain('#1b1c1f', 0.46), clearcoat: { amount: 0.25, roughness: 0.4 } },
     gateSeatRust: { ...plain('#7a3a20', 0.6), clearcoat: { amount: 0.1, roughness: 0.5 } },
     airframeWhite: { ...plain('#dfe2e4', 0.34), clearcoat: { amount: 0.5, roughness: 0.22 } },

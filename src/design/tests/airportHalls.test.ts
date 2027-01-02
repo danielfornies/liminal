@@ -140,7 +140,24 @@ describe('the airport', () => {
         }
     });
 
+    test('has the halls before its gates on its concourse and nowhere else', () => {
+        for (const id of ['airportCheckIn', 'airportSecurity'] as const) {
+            const halls = rooms.filter(({ info }) => info.record.archetype === id);
+            expect(halls.length, id).toBeGreaterThan(0);
+            expect(halls.every(({ chunk }) => airportPlaceAt(7, chunk).row === 'concourse')).toBe(true);
+        }
+    });
+
     // A world is laid by one edition at a time, so those that look back come last.
+    test('has no check-in in worlds planned before there was one', () => {
+        const older = new WorldLayout(7, { ...emptySave(), steps, journey: 59 });
+        const halls = around.filter((chunk) => older.zoneOf(chunk) === 'airport').map((chunk) => older.chunk(chunk));
+        expect(halls.length).toBeGreaterThan(100);
+        expect(halls.some(({ archetype }) => archetype === 'airportCheckIn' || archetype === 'airportSecurity')).toBe(
+            false,
+        );
+    });
+
     test('has the narrow field it had in worlds planned before it was wide', () => {
         const older = new WorldLayout(7, { ...emptySave(), steps, journey: 57 });
         const field = around.filter((chunk) => older.zoneOf(chunk) === 'airport').map((chunk) => older.chunk(chunk));

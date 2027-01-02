@@ -268,7 +268,7 @@ const fillSeats = (context: ChunkContext, rows: readonly number[], mood: Mood | 
                     crowd: 'loose',
                     material: 'panelConcrete',
                     build: 'slight',
-                    outfit: { garment: 'coat', hat: random.pick([undefined, 'brim', 'cap'] as const) },
+                    outfit: { hat: random.pick([undefined, 'brim', 'cap'] as const) },
                 },
             );
         }
