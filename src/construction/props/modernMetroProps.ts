@@ -39,15 +39,15 @@ export const addPlatformDoors = (
             addStruckPane(context, { across: [x0 + 0.02, x1 - 0.02], up: [sill, head], out: z + 0.008, state }, random);
             if (state === 'broken') addShatteredGlass(context, [(x0 + x1) / 2, 0.55], random);
         };
-        mesh.box('terminalSteel', [-half, head, -0.11], [half, top, 0.11]);
+        mesh.box('airframeGrey', [-half, head, -0.11], [half, top, 0.11]);
         mesh.box('metalDark', [-half, head + 0.09, 0.11], [half, top - 0.06, 0.116]);
-        mesh.box('terminalSteel', [-half, 0, -0.06], [half, sill, 0.06]);
+        mesh.box('airframeGrey', [-half, 0, -0.06], [half, sill, 0.06]);
         const margin = (long - count * each) / 2;
         const solid = (x0: number, x1: number): void => {
             if (x1 - x0 > 0.02) context.addBoxCollider({ x0, z0: -0.1, x1, z1: 0.1 }, { bottom: 0, top });
         };
         for (const x of [-half + 0.03, half - 0.03])
-            mesh.box('terminalSteel', [x - 0.03, 0, -0.07], [x + 0.03, head, 0.07]);
+            mesh.box('airframeGrey', [x - 0.03, 0, -0.07], [x + 0.03, head, 0.07]);
         if (margin > 0.15)
             for (const [x0, x1] of [
                 [-half + 0.06, -half + margin],
@@ -58,7 +58,7 @@ export const addPlatformDoors = (
         for (let module = 0; module < count; module++) {
             const start = -half + margin + module * each;
             const [a, b] = [start + (each - door) / 2, start + (each + door) / 2];
-            for (const x of [a, b]) mesh.box('terminalSteel', [x - 0.035, 0, -0.08], [x + 0.035, head, 0.08]);
+            for (const x of [a, b]) mesh.box('airframeGrey', [x - 0.035, 0, -0.08], [x + 0.035, head, 0.08]);
             pane([start, a - 0.035], 0);
             pane([b + 0.035, start + each], 0);
             const isOpen = module === open;
@@ -123,7 +123,7 @@ const steelBench = (): Skin => {
             [-0.004, -1],
         ])
             skin.sheet(
-                'terminalSteel',
+                'airframeBare',
                 curve.map(([z, y]) => [-0.245, 0, 0.245].map((side): Vec3 => [x + side, y + proud, z])),
                 { towards: [0, way, way * 0.7] },
             );

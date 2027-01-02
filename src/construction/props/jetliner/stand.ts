@@ -238,7 +238,7 @@ const lightCabin = (context: ChunkContext, state: WearState, [near, far]: Vec2):
 /** How many passengers there are in every room of the plane, in the moods that have any: statues, each in its seat, facing forward. */
 const passengers: Partial<Record<Mood, Vec2>> = { lonely: [0, 1], eerie: [1, 2], creepy: [2, 4], menacing: [1, 3] };
 
-/** The rows of seats that lie in a room: three to either side to sit down on, and in some moods somebody who sat down long ago. */
+/** The rows of seats that lie in a room: three to either side to sit down on, and in some moods somebody who sat down long ago, never on the aisle. */
 const fillSeats = (context: ChunkContext, rows: readonly number[], mood: Mood | undefined): void => {
     const { random } = context;
     const [fewest, most] = (mood && passengers[mood]) ?? [0, 0];
@@ -258,7 +258,7 @@ const fillSeats = (context: ChunkContext, rows: readonly number[], mood: Mood | 
             addFigure(
                 context,
                 {
-                    position: [way * random.pick(cabin.seats), z + 0.08],
+                    position: [way * random.pick(cabin.seats.slice(1)), z + 0.08],
                     turns: 2,
                     elevation: jetliner.floor - 0.03,
                     decay: 'whole',
