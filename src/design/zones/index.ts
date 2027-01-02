@@ -26,6 +26,7 @@ import { seaZones } from './sea';
 import { storeZones } from './stores';
 import { swampZones } from './swamp';
 import { underworldZones } from './underworld';
+import { viaductZones } from './viaduct';
 import { wildZones } from './wilds';
 
 /** Every zone: what it is made of and how it looks, sounds and connects. Rooms name their zone in their recipe. */
@@ -41,6 +42,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...courtZones,
     ...megastructureZones,
     ...mainframeZones,
+    ...viaductZones,
     ...metroZones,
     ...storeZones,
     ...wildZones,

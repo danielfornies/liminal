@@ -84,7 +84,7 @@ export const regionConfig = {
         /** The city grown past all reason: blocks without end in the rain, and the sewers and the metro under them. */
         sprawl: {
             weight: 1.8,
-            zones: { megablock: 4, sewer: 1.8, alley: 1, metro: 1.6 },
+            zones: { megablock: 4, sewer: 1.8, alley: 1, metro: 1.6, viaduct: 1.5 },
             pockets: {
                 arcade: 1.2,
                 club: 1,
@@ -103,7 +103,7 @@ export const regionConfig = {
         },
         megastructure: {
             weight: 1.6,
-            zones: { megastructure: 4, brutalist: 1, mainframe: 1.8 },
+            zones: { megastructure: 4, brutalist: 1, mainframe: 1.8, viaduct: 1.5 },
             pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4, works: 0.8, mainframe: 1, metro: 0.5 },
         },
         retail: {
@@ -293,6 +293,13 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'arcade|fairHall': { wide: 0.35, door: 0.45, wall: 0.2 },
     'fairHall|megastructure': { wide: 0.5, open: 0.15, door: 0.3, wall: 0.05 },
     'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },
+    // A road comes in off the viaducts wherever there was ever a use for one, and by a small door everywhere else.
+    'parking|viaduct': { wide: 0.7, door: 0.15, wall: 0.15 },
+    'megastructure|viaduct': { wide: 0.65, door: 0.2, wall: 0.15 },
+    'brutalist|viaduct': { wide: 0.35, door: 0.45, wall: 0.2 },
+    'street|viaduct': { door: 0.8, wall: 0.2 },
+    'megablock|viaduct': { door: 0.8, wall: 0.2 },
+    'alley|viaduct': { door: 0.75, wall: 0.25 },
     // The machines are kept cold behind their doors, whatever stands round them.
     'mainframe|megastructure': { door: 0.6, wide: 0.25, wall: 0.15 },
     'mainframe|megablock': { door: 0.62, wide: 0.2, wall: 0.18 },

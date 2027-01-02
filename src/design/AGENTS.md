@@ -48,6 +48,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
 | `escapeStair.ts` | The emergency stair between the metro and the open country: its flights and doors, where on it one end becomes the other, and when it goes round again |
 | `deepLift.ts` | The lifts that did so before it, for the worlds that have one: the size of the car, how long the way in one takes, and which places a lift or a stair comes up in |
+| `viaductLines.ts` | The roads of the viaducts: which way they run, what runs down each row, and the roads over and under them that nobody gets to |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
 | `floods.ts` | Where the dark water has come up in given-up metro tunnels, sewers and caves, how deep, and in which rooms |
 | `dips.ts` | The metro tunnels that go down a long gentle slope under dark water and up out of it again |
@@ -286,6 +287,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
     stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
     so no room of it ever meets the next at another height.
+  - **viaducts**, from the fifty-sixth edition (`viaducts`, `viaductLines.ts`): a district of the megastructure and the neon rain, gone
+    into out of a car park or a hall by a wide way, and from a street by a door. Each stretch of them lies at one height, nine rooms wide,
+    and a tower with a stair in it stands where one meets another a storey or two off.
   - **an old town**, from the forty-eighth edition (`laysOldTown`): a district of the night city and of the church, and a pocket of the
     great houses, so that a walk may climb from the alleys through its lanes to a cathedral or its graves. `cameLater` in
     `journey.ts` keeps it out of older worlds. It stands on small shelves of the land (`wing` in `elevation.ts`), so there is a

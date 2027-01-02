@@ -632,6 +632,18 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     Inside, bunks, counters and tables are cast where they stand (`props/cellProps.ts`).
   - One or two of its homes are lit in each room, a line of light down the hatch, and nothing lies about. That light only
     tells against the dark, so a new room there keeps the rest unlit.
+- **Viaducts** (`viaduct.ts`, `construction/elements/viaductDecks.ts`, families `megastructure` and `sprawl`): empty roads in the air
+  by night, one over another, in a fog with no bottom to it (`design/viaductLines.ts`). **No sign on them says anything**, and none
+  points.
+  - Every room is a length of road: a road both ways, a road one way or a gangway of grating down each row, with the air between it and
+    the next, and a road across them all every few rooms. Where two stretches meet, both have a deck all along that side.
+  - What is not road is cut from the floor, with a parapet along every brink (`brinksOf`). **A closed side between two of them has no
+    wall** (`isAir`), so a road that was never joined to anything stops in the air, its bars sticking out, behind a board with a red lamp.
+  - The roads over and under (`spansNear`) are laid over the whole world alike, so each runs on from room to room. Nobody can get to
+    one. Their lamps light nothing but themselves.
+  - Along them are **signs** as big as a room, **toll booths** with every arm up and one light on, and a **lay-by** with a telephone on a
+    post and now and then a car.
+  - From afar a room is drawn as its roads alone (`drawFarViaduct`).
 - **Mainframe** (`mainframe.ts`, props in `mainframeProps.ts`, families `megastructure`, `sprawl` and `work`). The machines
   that ran the place, added to long after everyone had gone, and still computing something. It is what the megastructure is
   not: low, close, shut in behind doors, and lit by the machines themselves.

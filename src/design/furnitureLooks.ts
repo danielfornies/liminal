@@ -129,6 +129,7 @@ const furniture = {
         table: { plinth: 1 },
         desk: { console: 1 },
     },
+    viaduct: { ...institutional, bench: { slab: 2, slats: 1 } },
     mainframe: { ...institutional, bench: { mesh: 2, slab: 1 } },
     office: { ...institutional, bench: { mesh: 1, slats: 1 } },
     field: { ...rustic, bench: { log: 2, park: 1 } },

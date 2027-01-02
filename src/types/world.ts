@@ -54,6 +54,7 @@ export const zoneIds = [
     'cave',
     'megastructure',
     'mainframe',
+    'viaduct',
     'furnitureStore',
     'fair',
     'ghostPark',

@@ -1,5 +1,6 @@
 import { frontOf } from '../design/fronts';
 import { heightFromAfar } from '../design/standingHeights';
+import { viaductRooms } from '../design/viaductLines';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { middleOfSpan } from '../shared/math';
@@ -24,6 +25,7 @@ import { drawLandWall, type FaceGrain } from './elements/landFace';
 import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
 import { plantCladding, plantLamps, plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
+import { drawFarViaduct, isAir, runsOn } from './elements/viaductDecks';
 import { landWallOn } from './landCrest';
 import { type BatchedGeometry, type BoxFace, MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow, buildLandOver, floorsBeside } from './shell';
@@ -346,7 +348,9 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
         : { ...plain, ceilingHeight: Math.max(...sides.map((side) => edgeWallHeight(plain, side))) };
     const { floor, ceiling } = zone.materials;
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
-    if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters[grain], 0.6);
+    const isViaduct = viaductRooms.includes(info.record.archetype);
+    if (isViaduct) drawFarViaduct(info, mesh);
+    else if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters[grain], 0.6);
     else if (isFlat(terrain)) mesh.level(floor, area, 0);
     else
         buildGround(mesh, terrain, floor, standInConfig.groundCellMeters[grain], {
@@ -354,14 +358,14 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
             beside: floorsBeside(info),
         });
     if (!owner.isOutdoor) {
-        mesh.level(ceiling, area, owner.ceilingHeight, 'down');
+        if (!isViaduct) mesh.level(ceiling, area, owner.ceilingHeight, 'down');
         if (info.landOver) buildLandOver(mesh, info, owner.ceilingHeight);
         else mesh.level(farRoofOf(info), area, owner.ceilingHeight);
         drawOuterWalls(owner, mesh);
         raiseFarGlazing(owner, mesh);
     }
     for (const side of sides) {
-        if (isAloftEdge(owner, side)) continue;
+        if (isAloftEdge(owner, side) || (isViaduct && (isAir(info, side) || runsOn(info, side)))) continue;
 
         const { shape, neighbor } = info.edges[side];
         if (standsInCrags(info.record) && standsInCrags(neighbor)) {

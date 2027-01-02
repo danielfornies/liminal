@@ -375,6 +375,12 @@ export const sampleConfig = {
                 calls: { foghorn: 1, train: 1, groan: 1 },
                 callsPerMinute: 0.6,
             },
+            // Something goes by on one of the other roads, always one of the others.
+            viaduct: {
+                beds: { traffic: 0.35 },
+                calls: { car: 2.4, foghorn: 0.8, horn: 0.5, siren: 0.5 },
+                callsPerMinute: 0.7,
+            },
             // A telephone nobody is left to answer, and an alarm in some other hall.
             mainframe: { beds: { industry: 0.2 }, calls: { ringing: 1, alarm: 0.5, slam: 0.6 }, callsPerMinute: 0.4 },
             // Shutters, hammers and a shift bell for a shift that never comes.

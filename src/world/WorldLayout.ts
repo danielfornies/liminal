@@ -210,6 +210,7 @@ import { sunkenConfig } from '../design/sunkenDream';
 import { deepestSeep, mannerOf, thresholdOdds } from '../design/thresholds';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
+import { viaductWay } from '../design/viaductLines';
 import { underVillaRoof, villaBuildingAt } from '../design/villaBuildings';
 import { climbOf, roomOff, roomsLeftIn, standsBack, type WashedUp, washedUpConfig } from '../design/washedUp';
 import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
@@ -6055,6 +6056,11 @@ export class WorldLayout {
         if (chunks.every((chunk) => this.chunk(chunk).zone === 'mainframe'))
             return isOneHall(this.seed, chunks) ? { kind: 'open' } : undefined;
         if (chunks.every((chunk) => this.chunk(chunk).zone === 'metro')) return this.metroEdge(chunks, random);
+        if (chunks.every((chunk) => this.chunk(chunk).zone === 'viaduct')) {
+            const level = this.elevation(chunks[0]) === this.elevation(chunks[1]);
+            const way = level ? viaductWay(this.seed, chunks) : undefined;
+            return way && { kind: way === 'through' ? 'open' : 'wall' };
+        }
         if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel')) return undefined;
 
         const way = hotelRunWay(this.seed, chunks);

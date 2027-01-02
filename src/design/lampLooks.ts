@@ -72,6 +72,7 @@ const lamps = {
         pendant: { fitting: 'halo', frame: 'cable', glow: 'lightSeam' },
         bulb: { fitting: 'halo', frame: 'cable', glow: 'lightSeam' },
     },
+    viaduct: { pendant: { fitting: 'enamel', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     mainframe: {
         pendant: { fitting: 'rod', frame: 'metalDark', glow: 'lightSeam' },
         bulb: { fitting: 'rod', frame: 'metalDark', glow: 'lightSeam' },

@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the other roads
+
+This is for dreams begun from now on.
+
+- There are roads now between the car parks, the megastructure and the city in the rain. They are a long way up. It is hard to say from what.
+- There are others over them, and under them, at every angle. You can see the lamps along them. You will not find the way onto one. People have been sure that they had.
+- Signs hang over the road, as big as rooms. There is nothing on them, in white, on blue.
+- At the booths every arm is up and one light is on. You do not owe anything.
+- Where a road stops, it stops. Somebody has put a board across.
+- There is a telephone in the lay-by.
+
 ## 2 January 2027, changing trains
 
 This is for dreams begun from now on.

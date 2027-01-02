@@ -46,7 +46,7 @@ Each leaks into the next, and none has anybody in it.
 | **The city at night** | Streets and the old flats between them, back alleys, rain-soaked megablocks under neon, an arcade, a nightclub that never closes |
 | **The old town** | A medieval hill heaped with houses, its lanes hardly wider than you are, all of them stairs, and every window lit or none |
 | **Under the city** | Sewers, and a metro of iron tunnels and stations nobody waits in |
-| **Concrete and machines** | Concrete halls, an endless megastructure, mazes of racks, tape and screens still computing for nobody, works where presses, engines and robots were never told to stop, and the yards of chimneys, flares and ruined reactors that burn outside them |
+| **Concrete and machines** | Concrete halls, an endless megastructure, empty roads on viaducts one over another, mazes of racks, tape and screens still computing for nobody, works where presses, engines and robots were never told to stop, and the yards of chimneys, flares and ruined reactors that burn outside them |
 | **Shops and fairs** | A furniture store after closing, an abandoned fairground at dusk, one grown over with birches, a night fair of neon and carnival bulbs, big tops and halls under striped canvas |
 | **Suburbs** | Empty lots, abandoned back gardens and the empty houses between them, a hillside estate of shuttered villas in the sun with nobody in its streets |
 | **Open country** | Green downs under a sky too blue, corn fields taller than you, dark forest paths, a desert, narrow canyons, caves that go down and down |

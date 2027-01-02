@@ -54,7 +54,8 @@ export type Atmosphere = {
     fog: { color: string; densityPerMeter: number };
     /**
      * The sky dome; its horizon always melts into the fog colour. `share` is how much of a say an open place has in the sky
-     * over its borders, 1 when left out: next to none where all it has of it is a crack.
+     * over its borders, 1 when left out: next to none where all it has of it is a crack. An indoor place has
+     * hardly any, but for one with no roof in sight, which says so here.
      */
     sky: { zenithColor: string; stars: number; clouds: number; share?: number };
     hemisphere: { skyColor: string; groundColor: string; intensity: number };

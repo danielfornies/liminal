@@ -223,6 +223,7 @@ import { tiledWaveArchetypes } from './tiledWave';
 import { tunnelArchetypes } from './tunnels';
 import { umbrellaRoofArchetypes } from './umbrellaRoof';
 import { veiledProcessionArchetypes } from './veiledProcession';
+import { viaductArchetypes } from './viaduct';
 import { waxHillArchetypes } from './waxHill';
 import { wedgedCarriageArchetypes } from './wedgedCarriage';
 import { winterArchetypes } from './winter';
@@ -517,6 +518,7 @@ export const archetypes = dressed({
     ...galleryPatternArchetypes,
     ...galleryTunnelArchetypes,
     ...metroWalkArchetypes,
+    ...viaductArchetypes,
     ...megastructureEndlessArchetypes,
 } satisfies Record<string, Archetype>);
 

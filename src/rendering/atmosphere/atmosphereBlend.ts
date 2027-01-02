@@ -126,7 +126,7 @@ const underRoof = 0.004;
 
 /** How much of a say a place has in the sky's colour: one under it, or with something of its own in its stead. */
 const shareOfSky = (isOutdoor: boolean, { sky, beyond = 0, cityBeyond = 0 }: ZoneDefinition['atmosphere']): number =>
-    isOutdoor ? (sky.share ?? 1) : Math.max(beyond, cityBeyond, underRoof);
+    isOutdoor ? (sky.share ?? 1) : Math.max(sky.share ?? 0, beyond, cityBeyond, underRoof);
 
 /** A zone's atmosphere, in the wing done out in `finish` and over a room of `archetype`, flattened into numbers that blend linearly. */
 export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: ArchetypeId): Float32Array => {

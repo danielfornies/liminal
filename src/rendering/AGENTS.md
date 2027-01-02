@@ -158,7 +158,7 @@ skips all the weather: a second test there slowed every room by 4%. The sky dome
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
 **The sky reads a soft copy of that map** (`atmosphere/skyMap.ts`), in which only places under it have a say in its colour:
-a cave or a room counts for next to nothing beside open air (`channels.skyShare`), or it stands in the sky as a dark column. So does a slot canyon, all crack (`sky.share`). Unlike
+a cave or a room counts for next to nothing beside open air (`channels.skyShare`), or it stands in the sky as a dark column. So does a slot canyon, all crack (`sky.share`). The viaducts, a place under a roof with none in sight, count in full by the same. Unlike
 skies run into one another over `skyBlend.colour` metres. Rooms far from any open air keep the sky of their own place, for
 their skylights. How low the haze lies before the sky goes by the air at the eye, one way for the whole sky (`hazeBefore` in
 `SkyDome.ts`): read out along each ray, its steep threshold draws an edge up the sky where a clear place meets a dull one.
