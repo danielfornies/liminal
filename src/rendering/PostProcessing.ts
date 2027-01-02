@@ -58,6 +58,8 @@ export type GradeSettings = {
     vivid: number;
     underwaterIntensity: number;
     heat: number;
+    /** How far the dreamer's eye bends the view (`DreamLens.ts`), 0 for not at all. */
+    bend: number;
     dread?: number;
     blackout?: number;
     /** Set for someone the great wave has taken, or is about to: how long ago, less than 0 until it does (`BeneathWave.ts`). */
@@ -205,6 +207,7 @@ export class PostProcessing {
         grade.vivid.value = settings.vivid;
         grade.underwater.value = settings.underwaterIntensity;
         grade.heat.value = settings.heat;
+        grade.bend.value = settings.bend;
         grade.dread.value = settings.dread ?? 0;
         grade.blackout.value = settings.blackout ?? 0;
         this.goUnder(settings, deltaTime);

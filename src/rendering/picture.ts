@@ -28,6 +28,8 @@ export type PictureSettings = {
     engine: Engine;
     /** Whether what is out of focus, and the edges of the view, go soft (`LensBlur.ts`, `filmGrade.ts`). */
     blur: boolean;
+    /** Whether the view bends as through the dreamer's own eye (`DreamLens.ts`). */
+    lens: boolean;
     fieldOfView: FieldOfView;
 };
 
@@ -51,6 +53,7 @@ const storageKeys = {
     lampShadows: 'liminal.lampShadows',
     engine: 'liminal.engine',
     blur: 'liminal.blur',
+    lens: 'liminal.lens',
     fieldOfView: 'liminal.fieldOfView',
 } as const satisfies Partial<Record<keyof PictureSettings, string>>;
 
@@ -76,6 +79,7 @@ export const storedPicture = (
         lampShadows: isLampShadowLevel(lampShadows) ? lampShadows : defaultLampShadows,
         engine: isEngine(engine) ? engine : usualEngine,
         blur: localStorage.getItem(storageKeys.blur) !== 'off',
+        lens: localStorage.getItem(storageKeys.lens) !== 'off',
         fieldOfView: fieldsOfView.find((degrees) => String(degrees) === fieldOfView) ?? defaultFieldOfView,
     };
 };
@@ -88,6 +92,7 @@ export const keepPicture = ({
     lampShadows,
     engine,
     blur,
+    lens,
     fieldOfView,
 }: PictureSettings): void => {
     localStorage.setItem(storageKeys.quality, quality);
@@ -96,5 +101,6 @@ export const keepPicture = ({
     localStorage.setItem(storageKeys.lampShadows, lampShadows);
     localStorage.setItem(storageKeys.engine, engine);
     localStorage.setItem(storageKeys.blur, blur ? 'on' : 'off');
+    localStorage.setItem(storageKeys.lens, lens ? 'on' : 'off');
     localStorage.setItem(storageKeys.fieldOfView, String(fieldOfView));
 };

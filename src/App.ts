@@ -126,6 +126,7 @@ import { CloudNoise } from './rendering/CloudNoise';
 import { ContactShadows } from './rendering/ContactShadows';
 import { DayClock } from './rendering/DayClock';
 import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/DoorwayLight';
+import { DreamLens } from './rendering/DreamLens';
 import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
@@ -595,6 +596,9 @@ export class App {
     /** What the dream has learnt of how the player meets each kind of uneasy moment. */
     private readonly reactions: LearntReactions;
     private uneaseEffects: UneaseEffects = { power: 1, dread: 0 };
+    private readonly dreamLens = new DreamLens();
+    /** How far the dreamer's eye bends the view by now. */
+    private bend = 0;
     /** The lamps the dark that follows has taken, when one was last heard to die, and where the player last stood. */
     private readonly deadLamps = new Set<LightFixture>();
     private lastLampHeard = Number.NEGATIVE_INFINITY;
@@ -3187,6 +3191,7 @@ export class App {
                 vivid: this.atmosphere.vivid,
                 underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
                 heat: this.atmosphere.heat,
+                bend: this.picture.lens ? this.bend : 0,
                 dread: this.uneaseEffects.dread,
                 blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark, this.stairs.dark),
                 under: this.underTheWave,
@@ -3927,6 +3932,10 @@ export class App {
             power: Math.min(this.uneaseEffects.power, this.abyss.power, this.waveFalling.power, this.sleepLamps),
             dread: Math.max(this.uneaseEffects.dread, this.abyss.dread, this.waveFalling.dread, this.sleepDread),
         };
+        // Nothing in the view moves of itself for someone who has asked for less motion.
+        this.bend = this.wantsStillness.matches
+            ? this.dreamLens.update(deltaSeconds, 'serene', 0)
+            : this.dreamLens.update(deltaSeconds, mood, this.uneaseEffects.dread);
         this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);
     }

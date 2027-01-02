@@ -66,7 +66,7 @@ Each leaks into the next, and none has anybody in it.
 | C | crouch, and stand again; under a ceiling too low to stand, you stay down until there is room |
 | E | open or close the door you look at; sit on the chair, bench or lounger you look at, or lie down in the bed; lean on the railing in front of you; take a hand held out to you; get up again (so does walking); at home, go to sleep in the bed |
 | M | map |
-| G | graphics: the quality, the resolution, blur on or off and the field of view, none of which changes until you press *apply* |
+| G | graphics: the quality, the resolution, blur and the dream lens on or off, and the field of view, none of which changes until you press *apply* |
 | N | music on / off |
 | Esc | pause |
 
@@ -164,6 +164,7 @@ These leave the choice on the card.
 | `?edges=auto\|off\|light\|fine` | How the steps along edges are smoothed: `light` in the finished picture, `fine` by drawing the scene in four samples a pixel, and `auto` is `light` at low quality, but by samples at the others and on a phone on WebGPU |
 | `?lampShadows=auto\|on\|off` | Whether the strongest lamps throw soft shadows across their room: `auto` is two lamps at high and medium quality, and none at low or on a phone |
 | `?blur=on\|off` | Whether what is out of focus, and the edges of the view, go soft: `on` unless you have chosen otherwise |
+| `?lens=on\|off` | Whether the middle of the view is a little nearer and its sides curve away: `on` unless you have chosen otherwise |
 | `?drawing=webgpu\|webgl\|plain` | On WebGPU, on WebGL 2, or on WebGL 2 with everything as small as it goes |
 
 A computer starts on `webgpu`, and a phone or a tablet by the memory its browser says it has: `webgpu` from 8 GB, `webgl`
