@@ -12,6 +12,13 @@ This applies to every dream, including the one you are in.
 - If you stop to read a licence, they wait for you.
 - They are behind *credits* on the first card as well, if you would rather know how it ends.
 
+## 2 January 2027, please have your ticket ready
+
+This applies to every dream that has met the modern part of the metro.
+
+- The newer stations have newer gates. They are glass, and they are open, and the light on one of them is red. It knows what you did.
+- The ticket machines are one big screen each. Nobody is behind a desk. They were let go.
+
 ## 2 January 2027, the lifts are running
 
 This applies to every dream, including the one you are in.
