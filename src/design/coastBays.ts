@@ -11,7 +11,9 @@ import type { WoundEnd } from './windingWay';
  * The headlands hold the sea `bayConfig.reach` off the band, or `reach` where a lie has one of its own.
  * One that `unveils` the sea comes to it little by little (`BayKind`), and its first bays may have lengths and gaps of
  * their own (`firsts`). One that also `encloses` it shuts some of the shores that can be walked, by headlands and rock,
- * and one that `winds` has a path down some of its cliffs in place of a drop, or of an open beach.
+ * and one that `winds` has a path down some of its cliffs in place of a drop, or of an open beach. Where a lie has
+ * `headlands`, each beach ends at a spur of rock so far past either end of its bay. The first bay begins `atLeast` so
+ * long before where the last must end, however short the walk.
  */
 type BayLie = {
     from: Vec2;
@@ -21,6 +23,8 @@ type BayLie = {
     over: number;
     shoulder?: number;
     reach?: number;
+    headlands?: number;
+    atLeast?: number;
     unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[]; encloses?: true; winds?: WoundEnd };
 };
 
@@ -102,6 +106,19 @@ export const bayConfig = {
         /** The same, with the gardens of a great house over the stairs. */
         driftHanging: { ...driftCoves, unveils: { ...driftFirsts, winds: 'hanging' } },
         customHanging: { ...customShores, reach: 2.5, unveils: { firsts: [], encloses: true, winds: 'hanging' } },
+        /**
+         * The same, each beach ending at its headlands, and the first shore of a custom dream further into it, and shorter, so that
+         * the last leaves as much of the walk past it as before.
+         */
+        driftHeadlands: { ...driftCoves, headlands: 0.7, unveils: { ...driftFirsts, winds: 'hanging' } },
+        customHeadlands: {
+            ...customShores,
+            from: [5, 7],
+            atLeast: 6,
+            reach: 2.5,
+            headlands: 0.7,
+            unveils: { firsts: [{ length: [6, 8.5], gap: [6, 10] }], encloses: true, winds: 'hanging' },
+        },
     } satisfies Record<string, BayLie>,
     /** How many bays a walk that unveils the sea has at the least for the first, then the first two, to be out of reach. */
     withheld: [3, 4],
@@ -195,10 +212,11 @@ export const layBays = (
 ): Bays => {
     const random = new SeededRandom(hash(seed, 'coast', 'bays'));
     const laid: BayLie = bayConfig.lies[lie];
-    const { from: first, before } = laid;
+    const { from: first, before, atLeast = 0 } = laid;
     const bays: Bay[] = [];
     const end = length - Math.max(before, inland.returning);
-    for (let from = Math.max(random.range(...first), inland.leaving); from < end - laid.length[0] / 2; ) {
+    const begins = Math.min(random.range(...first), end - atLeast);
+    for (let from = Math.max(begins, inland.leaving); from < end - laid.length[0] / 2; ) {
         const { length: span, gap } = laid.unveils?.firsts[bays.length] ?? laid;
         const to = Math.min(end, from + random.range(...span));
         bays.push({ from, to });
@@ -255,6 +273,18 @@ export const spurBy = (seed: number, { bays, kinds }: Bays, bay: number): number
 
     const { from, to } = bays[bay];
     return lerp(from, to, lerp(...bayConfig.spur, hashUnit(seed, 'coast', bay, 'spur')));
+};
+
+/**
+ * How far along the band the headlands lie that the beach of a bay ends at, the nearer first, in chunks; none in a bay with no
+ * beach, or in a lie whose beaches run on round them.
+ */
+export const headlandsBy = ({ bays, kinds, lie }: Bays, bay: number): Vec2 | undefined => {
+    const { headlands }: BayLie = bayConfig.lies[lie];
+    if (headlands === undefined || landsEndOf[kinds[bay]] !== 'beach') return undefined;
+
+    const { from, to } = bays[bay];
+    return [from - headlands, to + headlands];
 };
 
 /** The bay nearest a point `along` the band, by its place in the list; none where the walk has no bay. */

@@ -1311,7 +1311,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a warm pool at the railing, a deck under cane, lemons, the chapel, an old tree over two benches. A new one is an entry in
     `sceneOf`, set out by how far it lies out to sea and along the shore of its middle. One that stands across the border of two rooms is laid by
     `context.acrossRooms`. Lines and places on a cliff's face are in `faceLines.ts`;
-  - where a beach is cut off, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
+  - where a beach is cut off, and at the headlands it ends at, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are
     black smokers (`addSmoker`), people of drowned stone going down together, one of whom has turned round, the bow of a

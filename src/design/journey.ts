@@ -202,6 +202,11 @@ type JourneyShape = {
      * higher ones, or from `gardens` over those.
      */
     unveils?: 'views' | 'shores' | 'paths' | 'stairs' | 'gardens';
+    /**
+     * Whether each beach ends at a spur of rock by its headlands, soon after the last way down to it, and a custom dream's first
+     * shore lies further into it than a few rooms (`headlandsBy` in `coastBays.ts`).
+     */
+    headlands?: true;
     /** What the ground behind the convent's cliff is, one stretch of it after another (`arrivals.ts`); its open terraces without. */
     arrivals?: readonly Arrival[];
     /** Whether the land climbs away behind the convent's cliff (`landForm.ts`). */
@@ -2269,6 +2274,66 @@ export const journeyEditions = {
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
+    /** As the sixty-first, each beach ending at its headlands, by a way back inland, and the sea further into a custom dream. */
+    62: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        longPassages: true,
+        depots: true,
+        viaducts: true,
+        airport: true,
+        wideField: true,
+        departures: true,
+        modernStations: true,
+        causeways: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        headlands: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: 'passages',
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 10 },
+        homeHill: 'bothWays',
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -2568,7 +2633,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 61;
+export const latestJourney: JourneyEdition = 62;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -3081,6 +3146,7 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
         coast,
         inlets,
         unveils,
+        headlands,
         homeStreets,
     }: JourneyShape = journeyEditions[edition];
     const dream = dreamOf(seed);
@@ -3096,7 +3162,13 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
         ? layBays(
               seed,
               length,
-              unveils ? `${walk}${unveiledLies[unveils]}` : inlets ? `${walk}Inlets` : walk,
+              headlands
+                  ? `${walk}Headlands`
+                  : unveils
+                    ? `${walk}${unveiledLies[unveils]}`
+                    : inlets
+                      ? `${walk}Inlets`
+                      : walk,
               aloft,
               streets,
           )
