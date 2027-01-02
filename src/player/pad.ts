@@ -1,6 +1,7 @@
 import { clamp, lerp } from '../shared/math';
+import type { Gait } from '../types/gait';
 import type { Vec2 } from '../types/geometry';
-import type { MovementIntent } from './PlayerInput';
+import type { SteeredIntent } from './PlayerInput';
 
 /** The buttons the game listens to, by their place in a pad of the usual layout. */
 export const padButtons = {
@@ -23,8 +24,8 @@ export const padButtons = {
 
 export type PadButton = keyof typeof padButtons;
 
-/** Any of them held has the body run. */
-export const runButtons = ['leftShoulder', 'rightShoulder', 'leftTrigger', 'rightTrigger'] as const;
+/** Any of them held has the body sprint. */
+export const sprintButtons = ['leftShoulder', 'rightShoulder', 'leftTrigger', 'rightTrigger'] as const;
 
 /** What is printed on the buttons the game names, by whose pad it is. Every maker but Sony prints letters. */
 const labels = {
@@ -70,13 +71,13 @@ const drawnBy = ([x, y]: Vec2): number =>
     clamp((Math.hypot(x, y) - padSticks.still) / (padSticks.edge - padSticks.still), 0, 1);
 
 /** What the left stick at `[x, y]`, y down, asks of the body. */
-export const padWalk = ([x, y]: Vec2, running: boolean): Omit<MovementIntent, 'crouching'> => {
+export const padWalk = ([x, y]: Vec2, gait: Gait): SteeredIntent => {
     const drawn = drawnBy([x, y]);
-    if (!drawn) return { forward: 0, strafe: 0, running: false };
+    if (!drawn) return { forward: 0, strafe: 0, gait: 'walking' };
 
     const distance = Math.hypot(x, y);
     const pace = lerp(padSticks.slowest, 1, drawn);
-    return { forward: (-y / distance) * pace, strafe: (x / distance) * pace, running };
+    return { forward: (-y / distance) * pace, strafe: (x / distance) * pace, gait };
 };
 
 /** How far the right stick at `[x, y]` turns the view in `seconds`, in radians round and down. */

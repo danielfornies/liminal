@@ -1,7 +1,8 @@
 import { lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import type { DreamEcho, Dreamer, Tone } from '../types/dreamer';
-import { type MoodOdds, type MoodTint, moods } from '../types/moods';
+import type { Effort } from '../types/gait';
+import { type Mood, type MoodOdds, type MoodTint, moods } from '../types/moods';
 import { insistenceOf } from './knocking';
 
 /**
@@ -12,8 +13,11 @@ import { insistenceOf } from './knocking';
  * they feel, so the same world walked the same way is the same dream.
  */
 export const dreamerConfig = {
-    /** Faster than this, in metres a second, the dreamer is running: a walk is 1.45, a run 2.6, a tired one 1.9. */
-    rushingSpeed: 1.55,
+    /**
+     * How many seconds of rushing each second counts for. A sprint is over soon, and is always flight. A jog is only a way
+     * to get along, but in a place of one of the `dark` moods it is half a flight.
+     */
+    haste: { sprinting: 2, jogging: 0, joggingInDark: 0.5, dark: ['eerie', 'creepy', 'menacing'] as readonly Mood[] },
     /** Slower than this, or sitting, they linger. */
     lingeringSpeed: 0.3,
     /**
@@ -215,6 +219,15 @@ export const echoOf = (dreamer: Dreamer): DreamEcho => {
         ...(pace ? { pace } : {}),
         ...(kept ? { kept } : {}),
     };
+};
+
+/** How many seconds of rushing a second of going about with such `effort`, in a place of such a `mood`, counts for. */
+export const hasteOf = (effort: Effort, mood: Mood): number => {
+    const { sprinting, jogging, joggingInDark, dark } = dreamerConfig.haste;
+    if (effort === 'sprinting') return sprinting;
+    if (effort !== 'jogging') return 0;
+
+    return dark.includes(mood) ? joggingInDark : jogging;
 };
 
 /** Lets time spent running, standing still and looking fade by `deltaSeconds` of walking. */

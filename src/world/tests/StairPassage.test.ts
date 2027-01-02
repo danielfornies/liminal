@@ -33,7 +33,7 @@ const wayUp: Vec2[] = [
 /** Somebody who walks with their own legs about a dream that has an emergency stair in it. */
 const climberIn = (dream: BuiltDream, { strangeness = 0, draws = [0, 0], isBuilt = true } = {}) => {
     const { layout, doors, physics } = dream;
-    const intent: MovementIntent = { forward: 0, strafe: 0, running: false, crouching: false };
+    const intent: MovementIntent = { forward: 0, strafe: 0, gait: 'walking', crouching: false };
     const input = { movement: () => intent, consumeLook: () => [0, 0], standUp: () => {} } as unknown as PlayerInput;
     const player = new PlayerController(new PerspectiveCamera(), input, physics, () => 'concrete');
     const carried: { from: Vec3; to: Vec3; speed: Vec2 }[] = [];

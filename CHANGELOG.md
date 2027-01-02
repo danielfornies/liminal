@@ -20,6 +20,18 @@ And this is for dreams begun from now on:
 - It has security, too. Somebody went through and never came back for their shoes.
 - Some of the metro has been modernised. There is glass along the platform now, so that nobody can fall in front of the train. There is no train.
 
+## 2 January 2027, at a jog
+
+This applies to every dream, the one you are in as well.
+
+- You can jog. Tap Shift and your legs will see to it, until you tap again or stop. On a phone, draw your thumb past the inner ring. On a gamepad, press the left stick.
+- It lasts about as long as one of the long streets. Then you are walking. You will not remember deciding to.
+- Hold Shift to sprint, or draw your thumb all the way out. It is faster than it was, and over sooner.
+- Hills are hills now. Leaving home is easy, and the way back is uphill. So are stairs, one way.
+- You hear less when you run. Something may have been said.
+- Jogging down a sunny street is only jogging. In the other places it is noticed.
+- There is something in the forest that is a little faster than a jog.
+
 ## 2 January 2027, your own two eyes
 
 This applies to every dream.

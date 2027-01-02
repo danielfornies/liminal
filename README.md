@@ -63,7 +63,7 @@ Each leaks into the next, and none has anybody in it.
 | Key | Action |
 | --- | --- |
 | WASD or the arrows | walk |
-| Shift | run, until you tire: walk or stand still to get your strength back |
+| Shift | tap it to jog, until you tap it again or stop; hold it to sprint, until you tire. Walk or stand still to get your strength back. Hills and stairs are harder going up |
 | C | crouch, and stand again; under a ceiling too low to stand, you stay down until there is room |
 | E | open or close the door you look at; sit on the chair, bench or lounger you look at, or lie down in the bed; lean on the railing in front of you; take a hand held out to you; get up again (so does walking); at home, go to sleep in the bed |
 | M | map |
@@ -75,7 +75,7 @@ On a phone or a tablet, thumbs do it instead, whichever way round it is held:
 
 | Touch | Action |
 | --- | --- |
-| Drag on the left | walk from wherever the thumb comes down; drawn further, past the ring, run |
+| Drag on the left | walk from wherever the thumb comes down; drawn past the inner ring, jog; drawn to the outer one, sprint |
 | Drag on the right | look round |
 | Tap on the right, or on the prompt | what the prompt says: open or close a door, sit, lean, get up, crouch |
 | The buttons | crouch and stand, the map, pause |
@@ -85,7 +85,8 @@ With a gamepad, the sticks and buttons do it, from the first one pressed until t
 | Gamepad | Action |
 | --- | --- |
 | Left stick | walk, faster the further it is drawn; on a card, move the choice, as the arrows do |
-| Any trigger or shoulder button, or a press of the left stick | run |
+| A press of the left stick | jog, until you press it again or stop |
+| Any trigger or shoulder button | sprint |
 | Right stick | look round; in a gallery, scroll |
 | A or X (✕ or □) | what the prompt says; on a card, take what is chosen |
 | B (○) | crouch, and stand again; on a card, go back |
