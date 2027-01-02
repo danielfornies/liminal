@@ -22,7 +22,7 @@ const roomSuites = [
     'src/construction/tests/archetypeChecks.ts',
     'src/construction/tests/roomsUnderTest.ts',
     'src/construction/tests/budgetChecks.ts',
-    'src/construction/tests/chunkWorker.test.ts',
+    'src/construction/tests/crossingChecks.ts',
     'src/world/tests/FootingIndex.test.ts',
 ];
 

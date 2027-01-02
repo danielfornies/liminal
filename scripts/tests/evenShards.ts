@@ -3,18 +3,20 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node';
 /**
  * Roughly how many seconds the slow test files take on GitHub's runners, by the end of their paths. Only the
  * balance between machines rests on it, never what runs, so it need not be exact. Vitest prints what each file took
- * in the log of a run. A file must end well before a machine does, so one that nears six minutes wants splitting.
+ * in the log of a run, where one machine may take almost twice as long as another over the same file. A slow machine
+ * makes the longest file longer still, so split one that nears six minutes.
  */
 const slowSuites: [path: RegExp, seconds: number][] = [
-    [/chunkWorker\.test\.ts$/, 370],
-    [/(FootingIndex|world\/tests\/exit|house)\.test\.ts$/, 310],
-    [/(archetypes\.\d+|budget\.\d+|wayLights)\.test\.ts$/, 235],
-    [/(elevation|coast)\.test\.ts$/, 170],
-    [/(leanedWorlds\.\d+|dreamtWalk\.\d+|exitAgain\.\d+|exitPlace|groundUnderfoot)\.test\.ts$/, 130],
-    [/(WorldLayout|floods|hallways|borderRooms|revisiting|enclosedShore|crags)\.test\.ts$/, 90],
-    [/(oldTown|homeHill|clifftop|minglings|drowned|caveWays|journey)\.test\.ts$/, 65],
-    [/(homeHallways|pockets|thresholds|villaBuildings|hotelHorrors|carvedCliff|returning)\.test\.ts$/, 45],
-    [/(homeStreets|deadEnds|washedUp|greatClimb|doorsLetPast|homeRailway|overgrowth)\.test\.ts$/, 40],
+    [/(FootingIndex|world\/tests\/exit|house)\.test\.ts$/, 325],
+    [/(archetypes\.\d+|wayLights)\.test\.ts$/, 265],
+    [/budget\.\d+\.test\.ts$/, 245],
+    [/crossing\.\d+\.test\.ts$/, 205],
+    [/(elevation|coast|leanedWorlds\.\d+)\.test\.ts$/, 170],
+    [/(dreamtWalk\.\d+|exitAgain\.\d+|exitPlace|groundUnderfoot)\.test\.ts$/, 140],
+    [/(WorldLayout|floods|hallways|borderRooms|revisiting|enclosedShore|crags)\.test\.ts$/, 95],
+    [/(oldTown|homeHill|clifftop|minglings|drowned|caveWays|journey)\.test\.ts$/, 70],
+    [/(homeHallways|pockets|thresholds|villaBuildings|hotelHorrors|carvedCliff|returning)\.test\.ts$/, 50],
+    [/(homeStreets|deadEnds|washedUp|greatClimb|doorsLetPast|homeRailway|overgrowth)\.test\.ts$/, 45],
 ];
 const otherSeconds = 5;
 
