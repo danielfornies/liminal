@@ -173,14 +173,14 @@ const hangLightHoardings = (context: ChunkContext, tunnel: Tunnel, spacing: numb
     const { worldSeed, coordinates } = context.info;
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro hoardings'));
     const struck = struckHoardings[wearStateOf(metroWearOf(context))];
-    for (const { at, normal } of flatSpots(tunnel, 1.3, spacing).slice(0, 7))
+    for (const { at, normal } of flatSpots(tunnel, 1.9, spacing).slice(0, 7))
         addLightHoarding(
             context,
-            { position: add(at, normal, 0.09), ...facingAlong(normal), elevation: 0 },
+            { position: add(at, normal, 0.11), ...facingAlong(normal), elevation: 0 },
             {
                 width: 1.5,
                 bottom: 1.14,
-                tall: 0.92,
+                tall: 0.86,
                 lamps: fixtureState(random, metroLamps(context)),
                 struck: random.chance(struck) ? random : undefined,
             },

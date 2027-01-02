@@ -31,5 +31,5 @@ export const depotMaterials = {
     /** The strip along the ceiling of a car nobody has switched off. */
     trainStrip: glow('#fff3dc', 2.4),
     /** The whole face of a hoarding with light behind it and nothing printed on it. */
-    hoardingLight: glow('#f1f5ff', 1.15),
+    hoardingLight: glow('#f1f5ff', 1.7),
 } as const satisfies Record<string, MaterialSpec>;
