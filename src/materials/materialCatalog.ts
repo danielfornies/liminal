@@ -9,6 +9,7 @@ import { cityMaterials } from './catalog/cityMaterials';
 import { clubMaterials } from './catalog/clubMaterials';
 import { conventMaterials } from './catalog/conventMaterials';
 import { coreMaterials } from './catalog/coreMaterials';
+import { depotMaterials } from './catalog/depotMaterials';
 import { dreamMaterials } from './catalog/dreamMaterials';
 import { fairMaterials } from './catalog/fairMaterials';
 import { galleryMaterials } from './catalog/galleryMaterials';
@@ -41,6 +42,7 @@ import type { MaterialSpec } from './materialSpec';
 /** Every surface in the world, by key. Builders and zones name materials only through these keys. */
 export const materialCatalog = {
     ...airfieldMaterials,
+    ...depotMaterials,
     ...coreMaterials,
     ...bathMaterials,
     ...officeMaterials,

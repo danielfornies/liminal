@@ -156,7 +156,8 @@ import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { type LandForm, seaLevelOf } from '../design/landForm';
 import { isOneHall } from '../design/longAisles';
 import { metOdds } from '../design/meetings';
-import { keepsToLine, metroLineConfig, metroRoomOdds, metroWay } from '../design/metroLines';
+import { depotRooms } from '../design/metroDepots';
+import { keepsToLine, metroLineConfig, metroPlaceAt, metroRoomOdds, metroWay } from '../design/metroLines';
 import { moodHold } from '../design/moodHold';
 import {
     bayMood,
@@ -4480,7 +4481,7 @@ export class WorldLayout {
         const record: ChunkRecord = {
             zone,
             archetype,
-            variant: planned?.variant ?? (archetype === 'airportPlane' ? this.planeRoomAt(coordinates) : 0),
+            variant: planned?.variant ?? this.partOf(coordinates, archetype),
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(ownFinish ? { finish: ownFinish } : {}),
@@ -4488,7 +4489,7 @@ export class WorldLayout {
             ...(dreamt && !this.plan ? { mingles: true as const } : {}),
             ...this.dreamtTurns(coordinates, dreamt),
         };
-        // Nothing is made of one room of a plane that is not made of all of it.
+        // Nothing is made of one room of a plane or a train that is not made of all of it.
         if (front || record.variant) return record;
 
         const feared = arrival ? record : this.fearReturned(coordinates, dreamt, record, roomOdds);
@@ -4897,6 +4898,31 @@ export class WorldLayout {
         const inPlace = Object.fromEntries(climbing);
         // Where only one room has space for a stair, those built to climb join it, or it would be nearly every climb.
         return climbing.length < elevationConfig.fewClimbingRooms ? { ...connectorWeights(zone), ...inPlace } : inPlace;
+    }
+
+    /** What part a room has in something that stands across several, as its `variant` keeps it: an airliner, or a shed of trains. */
+    private partOf(coordinates: ChunkCoordinates, archetype: ArchetypeId): number {
+        if (archetype === 'airportPlane') return this.planeRoomAt(coordinates);
+        return archetype === 'metroDepot' ? this.depotRoomAt(coordinates) : 0;
+    }
+
+    /** Whether a room of a depot may hold trains: not where its shed ends, so that whoever comes in there is not met by one across the way. */
+    private depotRoomAt(coordinates: ChunkCoordinates): number {
+        const { axis } = metroPlaceAt(this.seed, coordinates);
+        const ends = axis === 'x' ? (['w', 'e'] as const) : (['n', 's'] as const);
+        const runsOn = ends.every((side) => {
+            const next = neighborOf(coordinates, side);
+            const key = edgeKey(coordinates, side);
+            const known = this.save.edges[key];
+            const isShut = known ? known.kind !== 'open' : this.sealed(key);
+            if (this.isExit(next) || this.isExit(coordinates)) return false;
+            if (isShut || this.zoneOf(next) !== 'metro') return false;
+            return (
+                this.elevation(next) === this.elevation(coordinates) &&
+                metroWay(this.seed, [coordinates, next]) === 'through'
+            );
+        });
+        return runsOn ? depotRooms.holding : depotRooms.clear;
     }
 
     /**

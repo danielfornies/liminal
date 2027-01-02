@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, all change
+
+This is for dreams begun from now on.
+
+- The metro has depots. This is where the trains go. You may have wondered why none ever came.
+- They are parked three abreast, with just enough room between them for one person. That is you.
+- Some of them have been left open, with the lights on. You can walk through the whole train. It is not going anywhere, so there is no rush.
+- There are pits under the tracks, with lamps in them, and a grating over the top. Somebody was halfway through something.
+- The big doors at the end are shut. The tracks carry on underneath.
+
 ## 2 January 2027, now boarding
 
 This is for dreams begun from now on.
