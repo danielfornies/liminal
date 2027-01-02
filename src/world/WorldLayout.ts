@@ -126,6 +126,7 @@ import {
     climatesOf,
     climbsFromCliffs,
     comesToGround,
+    curatedJourney,
     endsInWonder,
     familyOddsAt,
     forwardness,
@@ -687,14 +688,15 @@ export class WorldLayout {
         private readonly overrides: LayoutOverrides = {},
         plan: WorldPlan = curatedWorld,
     ) {
-        this.journeyEdition = save.journey ?? (save.exit ? 1 : latestJourney);
+        const { dream } = this;
+        const isHandMade = dream.kind === 'curated' && !overrides.zone && !overrides.archetype;
+        this.journeyEdition = save.journey ?? (save.exit ? 1 : isHandMade ? curatedJourney : latestJourney);
         useJourneyEdition(seed, this.journeyEdition);
         useDreamtStretches(seed, save.stretches ?? []);
-        const { dream } = this;
         // Beyond the curated world's walls, the rules lay the world as they lay any other.
         useDream(seed, dream.kind === 'curated' ? defaultDream : dream);
         useHomeStreets(seed, dream.kind !== 'curated' && !overrides.zone && !overrides.archetype);
-        if (dream.kind === 'curated' && !overrides.zone && !overrides.archetype) {
+        if (isHandMade) {
             const [chunks, edges] = [roomsOf(plan), plannedEdgesOf(plan)];
             this.plan = { exit: plan.exit, chunks, edges, hallways: plannedHallways(plan.exit, chunks, edges) };
             this.adoptPlan(planVersion(plan));

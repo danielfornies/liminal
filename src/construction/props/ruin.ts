@@ -357,13 +357,29 @@ export const peelStrip = ({ mesh }: ChunkContext, random: SeededRandom): void =>
     const skin = heapOf(name, (paper, heap) => {
         const half = wide / 2;
         const from = heap.range(0.25, 0.6);
-        const ragged = Array.from({ length: 9 }, (_, step) => tall - heap.range(0, 0.16) * (step % 2 ? 1 : 0.3));
+        // Torn along the top in long tongues, and a little down either side, so that no edge of it is ruled.
+        const torn = (from: number, to: number, count: number, across: (share: number) => number): Vec3[] =>
+            Array.from({ length: count }, (_, step) => {
+                const share = (step + 0.5) / count;
+                return [across(share), from + (to - from) * share, 0.003];
+            });
+        const peaks = Array.from({ length: 11 }, (_, step): Vec3 => {
+            const share = step / 10;
+            const sag = heap.range(0.02, 0.1) + (step % 2 ? heap.range(0.05, 0.22) : 0);
+            return [half * 0.94 - share * wide * 0.94 + heap.range(-0.012, 0.012), tall - sag, 0.003];
+        });
+        const sides = [1, -1].map((side) =>
+            torn(from, tall - 0.2, 9, (share) => side * (half - heap.range(0, 0.035) - share * 0.03)),
+        );
         paper.face(
             'fallenPlaster',
             [
-                [-half, from, 0.003],
+                [0, from, 0.003],
                 [half, from, 0.003],
-                ...[...ragged].reverse().map((y, step): Vec3 => [half - (step / 8) * wide, y, 0.003]),
+                ...sides[0],
+                ...peaks,
+                ...[...sides[1]].reverse(),
+                [-half, from, 0.003],
             ],
             [0, 0, 1],
         );
@@ -382,17 +398,21 @@ export const peelStrip = ({ mesh }: ChunkContext, random: SeededRandom): void =>
             [0.02 + bow * 2.3, from - length * 0.82],
         ];
         const twist = heap.range(-0.05, 0.05);
+        // The end of it came away in tongues, and narrower than the strip.
+        const ends = [-1, -0.6, -0.2, 0.2, 0.6, 1].map(() => heap.range(-0.1, 0.06));
         for (const way of [1, -1])
             paper.sheet(
                 'looseSheetFoxed',
                 line.map(([out, y], row) =>
-                    [-1, 0, 1].map(
-                        (side): Vec3 => [
-                            side * half + twist * (row / line.length) * 2,
-                            Math.max(0.02, y),
-                            out + way * 0.0008 + side * twist * 0.4 * (row / line.length),
-                        ],
-                    ),
+                    [-1, -0.6, -0.2, 0.2, 0.6, 1].map((side, place): Vec3 => {
+                        const share = row / (line.length - 1);
+                        const curl = row === line.length - 1 ? ends[place] : 0;
+                        return [
+                            side * half * (1 - 0.12 * share) + twist * share * 2,
+                            Math.max(0.02, y + curl),
+                            out + way * 0.0008 + side * twist * 0.4 * share + 0.018 * share * (1 - side * side),
+                        ];
+                    }),
                 ),
                 { towards: [0, way * 0.4, way] },
             );

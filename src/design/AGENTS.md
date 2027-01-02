@@ -193,7 +193,8 @@ All three run the game's modules through Vite (`scripts/curated/curated.ts`).
 
 It also keeps a snapshot of every room as built, so a change to any recipe, oddity or dressing a curated room
 draws on fails it. Look at the rooms that changed, then accept the change with
-`pnpm vitest run src/design/tests/curated.test.ts -u`.
+`pnpm vitest run src/design/tests/curated.test.ts -u`. It is laid and dressed by the edition of the journey it was made under
+(`curatedJourney`), so a rule that a later edition brings in leaves it alone.
 
 Places too far off to build are still seen, as rough stand-ins (`construction/standIn.ts`). They read the
 plan through `plannedInfo`, which commits nothing, so a place glimpsed from afar is decided only when it is

@@ -2638,6 +2638,9 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 /** The edition new worlds are planned by. */
 export const latestJourney: JourneyEdition = 62;
 
+/** The edition the curated world was made under. Its rooms were each looked at as that edition dresses them, and stay so under a later one. */
+export const curatedJourney: JourneyEdition = 61;
+
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
 
