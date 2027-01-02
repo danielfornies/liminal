@@ -30,7 +30,7 @@ import { causewayLamp } from '../design/causeways';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { hash13 } from '../materials/volumeMaterial';
-import { livedOn, neonOf } from './cityBeyond';
+import { livedOn } from './cityBeyond';
 import { band, boxHit, nearer, walkCells } from './rayStructure';
 import { type AirAt, clearThrough } from './skyAir';
 import { boltIn } from './weather/bolts';
@@ -184,9 +184,19 @@ export const structureBeyondConfig = {
     /**
      * **Where somebody lives**: the city of the neon rain has got in here and there, as a pool of its light down between the towers. One in `chance` of
      * the places `apart` metres from each other has one, at a height in `height`, with signs and windows on whatever stands within `reach` of its
-     * middle; its light fills the haze `soft` metres round, as bright as `haze`, and lies on the concrete as bright as `faces`.
+     * middle; its light fills the haze `soft` metres round, as bright as `haze`, and lies on the concrete as bright as `faces`. **It is only ever far off**: it fades
+     * as the eye comes within `shy` metres of it, so nobody gets there.
      */
-    quarter: { apart: 290, chance: 0.5, height: [-95, 45], reach: 96, soft: 34, haze: 3.4, faces: 0.5 },
+    quarter: {
+        apart: 290,
+        chance: 0.5,
+        height: [-95, 45],
+        reach: 96,
+        soft: 34,
+        haze: 3.2,
+        faces: 0.07,
+        shy: [120, 210],
+    },
     /** How far off anything of it is looked for, in metres: ahead, and so much further straight up. */
     shownTo: { ahead: 400, overhead: 80 },
     cells: 24,
@@ -1193,7 +1203,7 @@ type Quarters = { light: Node<'vec3'>; hue: Node<'vec3'>; lived: Node<'float'> }
  * haze, thinning from its middle, so what a look gathers of it is known at once from how near it goes by.
  */
 const quartersBefore = (direction: Node<'vec3'>, point: Node<'vec3'>, distance: Node<'float'>): Quarters => {
-    const { apart, chance, height, reach, soft, haze } = structureBeyondConfig.quarter;
+    const { apart, chance, height, reach, soft, haze, shy } = structureBeyondConfig.quarter;
     const light = vec3(0).toVar();
     const hue = vec3(0).toVar();
     const lived = float(0).toVar();
@@ -1213,8 +1223,17 @@ const quartersBefore = (direction: Node<'vec3'>, point: Node<'vec3'>, distance: 
                 mix(height[0], height[1], rolls.z),
                 cell.y.add(rolls.w.mul(0.6).add(0.2)).mul(apart),
             ).toVar();
-            const own = neonOf(fract(roll.mul(7.9))).toVar();
             const to = middle.sub(cameraPosition).toVar();
+            const shown = smoothstep(shy[0], shy[1], length(to)).toVar();
+            // Rose, sodium or a cold blue: what so many signs come to from so far off.
+            const tone = fract(roll.mul(7.9)).toVar();
+            const own = select(
+                tone.lessThan(0.45),
+                vec3(1, 0.2, 0.52),
+                select(tone.lessThan(0.75), vec3(1, 0.47, 0.14), vec3(0.16, 0.62, 1)),
+            )
+                .mul(shown)
+                .toVar();
             const nearest = dot(to, direction).toVar();
             const by = sqrt(
                 dot(to, to)
@@ -1234,9 +1253,9 @@ const quartersBefore = (direction: Node<'vec3'>, point: Node<'vec3'>, distance: 
                     .mul(haze / Math.PI),
             );
             const off = length(point.sub(middle)).toVar();
-            const within = smoothstep(reach, reach * 0.55, off).toVar();
+            const within = smoothstep(reach, reach * 0.15, off).toVar();
             hue.addAssign(own.mul(within));
-            lived.assign(max(lived, within));
+            lived.assign(max(lived, within.mul(shown)));
         });
     }
     return { light, hue, lived };
@@ -1373,7 +1392,7 @@ export const structureBeyond = (
                 If(quarters.lived.greaterThan(0.01).and(abs(normal.y).lessThan(0.5)).and(isLid.not()), () => {
                     const { span, storey } = structureBeyondConfig;
                     const across = select(abs(normal.x).greaterThan(0.5), point.z, point.x);
-                    const size = vec2(span / 2, storey);
+                    const size = vec2(span, storey);
                     const inPanel = vec2(fract(across.div(size.x)).mul(size.x), fract(point.y.div(storey)).mul(storey));
                     const key = vec3(
                         floor(across.div(size.x)),
@@ -1386,7 +1405,12 @@ export const structureBeyond = (
                         key: key.toVar(),
                         seen: { footprint, spread },
                     });
-                    signs.assign(wall.glow.add(wall.aura.mul(0.05)).mul(0.5).mul(quarters.lived));
+                    signs.assign(
+                        wall.glow
+                            .add(wall.aura.mul(0.05))
+                            .mul(0.4)
+                            .mul(smoothstep(0.15, 0.5, quarters.lived)),
+                    );
                 });
                 const quarterLit = quarters.hue.mul(structureBeyondConfig.quarter.faces).mul(shade.add(0.1));
                 colour.assign(lit.add(quarterLit).mul(clear).add(air.mul(veiled)).add(glow.add(signs).mul(carried)));

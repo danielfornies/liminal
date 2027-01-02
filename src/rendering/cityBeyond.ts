@@ -83,7 +83,7 @@ const lamplight = vec3(1, 0.62, 0.3);
 const officeLight = vec3(0.66, 0.86, 1);
 
 /** One of the city's neons, by a roll from 0 to 1. */
-export const neonOf = (roll: Node<'float'>): Node<'vec3'> =>
+const neonOf = (roll: Node<'float'>): Node<'vec3'> =>
     select(
         roll.lessThan(0.27),
         vec3(1, 0.1, 0.42),

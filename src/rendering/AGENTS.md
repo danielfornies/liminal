@@ -205,7 +205,8 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
   handful of planes (`wiresBefore`) rather than looking for a wire in every bay;
 - **the neon rain has got in**: here and there between the towers, a few hundred metres apart, lies a pool of its light with its windows and signs on
   whatever stands in it (`quarter`, `quartersBefore`; the walls are the city's own, `livedOn` in `cityBeyond.ts`). Each is a ball of light in the haze worked out at
-  once along a ray, not marched. They are far apart on purpose;
+  once along a ray, not marched. They are far apart on purpose, and fade as the eye
+  comes near (`shy`), since close to there is no city to find;
 - rain falls down the canyons in sheets round the eye (`rainOver`), since the air's own drops only hang near by;
 - lightning strikes those aerials, or leaps from one to the towers across (`structureStrikes.ts`, `struckLight`), and lights the faces
   round it. **That file works out the same aerials as the shader**: change a roll, a chance or a place in the one and change it in the other;
