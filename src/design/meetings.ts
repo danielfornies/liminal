@@ -84,6 +84,8 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     airportBoard: ['office', 'metro', 'parking'],
     airportApron: ['parking', 'viaduct', 'works'],
     airportVerge: ['field', 'meadow', 'forest', 'desert', 'sea', 'parking', 'street'],
+    // Where the trains are left
+    metroDepot: ['works', 'parking', 'service', 'megastructure'],
     // The machines, and what runs up to them
     rackMaze: ['megastructure', 'megablock', 'service', 'works'],
     monitorWall: ['megastructure', 'megablock', 'arcade', 'alley'],

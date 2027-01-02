@@ -1,9 +1,9 @@
 import type { MaterialKey } from '../../../materials/materialCatalog';
 import { lerp } from '../../../shared/math';
 import type { Vec2, Vec3 } from '../../../types/geometry';
+import { type Sheet, Skin } from '../../Skin';
 import { drawCabin } from './cabin';
 import { bodyAt, jetliner, skinAt, turnAtHeight, wingSection } from './form';
-import { type Sheet, Skin } from './skin';
 
 /** How finely it is drawn: as it is walked round, or as it stands a long way off. */
 export type JetlinerGrain = 'near' | 'far';

@@ -1,8 +1,8 @@
 import type { MaterialKey } from '../../../materials/materialCatalog';
 import { lerp } from '../../../shared/math';
 import type { Vec2, Vec3 } from '../../../types/geometry';
+import type { Skin } from '../../Skin';
 import { bodyAt, jetliner, skinAt, turnAtHeight } from './form';
-import type { Skin } from './skin';
 
 /**
  * The front of the cabin, as far as the curtain: from the shut door of the cockpit past the galley and the way in, and between the first

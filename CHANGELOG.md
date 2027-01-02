@@ -19,6 +19,16 @@ This applies to dreams you start from now on. The one you are in was laid before
 - You get to it through a low passage. You leave it through another. Nobody has said whether it is the same one.
 - It has lamps. You may have seen them already, from somewhere else, a long way off, and wondered.
 
+## 2 January 2027, all change
+
+This is for dreams begun from now on.
+
+- The metro has depots. This is where the trains go. You may have wondered why none ever came.
+- They are parked three abreast, with just enough room between them for one person. That is you.
+- Some of them have been left open, with the lights on. You can walk through the whole train. It is not going anywhere, so there is no rush.
+- There are pits under the tracks, with lamps in them, and a grating over the top. Somebody was halfway through something.
+- The big doors at the end are shut. The tracks carry on underneath.
+
 ## 2 January 2027, now boarding
 
 This is for dreams begun from now on.
