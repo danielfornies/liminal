@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, no neighbours
+
+The clearer ground is for every dream, including the one you are in. The distance is for places nobody has walked yet.
+
+- The cabins in the snow had begun to look like a village. They have been moved apart, and there are not so many.
+- Nobody puts up a watchtower or stacks logs next door any more. There is hardly ever a next door.
+- Fewer trees stand round them, and less lies about in the snow. The light in the window is the only thing out there.
+
 ## 2 January 2027, the moon in the canyon
 
 This applies to every dream, including the one you are in.
