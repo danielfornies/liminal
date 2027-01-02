@@ -118,9 +118,13 @@ export const megastructureMaterials = {
     },
     megaGreenTile: { kind: 'standard', textures: textures.megaGreenTile, repeatMeters: [3, 3], footstep: 'tile' },
     grating: plain('#2a2c2d', 0.55, 0.75),
+    /** Where a hall has no wall, and the structure goes on without end. */
+    endlessView: { kind: 'beyond', color: '#3c464d' },
     cable: plain('#151617', 0.7),
     /** The cold white of a light no one maintains, deep in the structure. */
     coldLight: glow('#d8ecff', 6),
+    /** A block of light as big as a seat, dim enough to stand beside. */
+    whiteBlock: glow('#e6f1f2', 2.4),
     /** Dressed stone paler than the cast concrete, for the rings of great arches. */
     megaStone: plain('#7f8282', 0.8),
     /** A window cell that someone, somewhere, still lights. */

@@ -58,6 +58,14 @@ import {
     standsInTheOpen,
     useLandForm,
 } from '../design/elevation';
+import {
+    endlessCellOf,
+    endlessEdges,
+    endlessGateWidth,
+    endlessOdds,
+    isEndlessRoom,
+    otherThanEndless,
+} from '../design/endlessRooms';
 import { stairHeads } from '../design/escapeStair';
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
@@ -4328,6 +4336,8 @@ export class WorldLayout {
         const odds: EdgeOdds = { ...this.edgeOdds(this.zoneOf(a), this.zoneOf(b), [a, b]), wall: 0 };
         const random = new SeededRandom(hash(this.seed, key, 'opened'));
         if (this.estateEdge(key) === 'road') return this.roadOut(key, random);
+        if (this.isByEndlessRoom(a, b)) return this.shapeEdge('wide', random, endlessGateWidth);
+
         const opens = typedEntries(odds).some(([, weight]) => (weight ?? 0) > 0);
         return this.shapeEdge(opens ? random.weighted(odds) : 'door', random);
     }
@@ -4818,7 +4828,11 @@ export class WorldLayout {
         { mood, deadEnd = false }: { mood: Mood; deadEnd?: boolean },
     ) {
         const strangeness = chunkStrangeness(this.seed, coordinates);
-        const odds = plausibleOdds(archetypeWeights(zone), strangeness);
+        const all = plausibleOdds(archetypeWeights(zone), strangeness);
+        const endless = endlessOdds(all);
+        if (endless && !deadEnd && this.isEndlessPlace(coordinates)) return endless;
+
+        const odds = endless ? otherThanEndless(all) : all;
         // The track of the railway runs on through every room of its tunnel, whatever lies higher beside one.
         const onRailway = railTunnelAt(this.seed, coordinates)?.isBehind === false;
         if (onRailway) return metroRoomOdds(this.seed, coordinates, odds) ?? odds;
@@ -4874,6 +4888,29 @@ export class WorldLayout {
         const inPlace = Object.fromEntries(climbing);
         // Where only one room has space for a stair, those built to climb join it, or it would be nearly every climb.
         return climbing.length < elevationConfig.fewClimbingRooms ? { ...connectorWeights(zone), ...inPlace } : inPlace;
+    }
+
+    /**
+     * Whether a chunk is where its cell has its room without walls (`design/endlessRooms.ts`). It goes by the lie of the
+     * place alone and never by the dreamer, since the edges round such a room are its own.
+     */
+    private isEndlessPlace(coordinates: ChunkCoordinates): boolean {
+        const zone = this.zoneOf(coordinates);
+        const mayStand = (chunk: ChunkCoordinates) =>
+            this.zoneOf(chunk) === zone &&
+            !this.isExit(chunk) &&
+            !this.isInDeadEnd(chunk) &&
+            !this.liesBelowNeighbor(chunk, this.elevation(chunk));
+        if (!mayStand(coordinates)) return false;
+
+        const cell = endlessCellOf(this.seed, coordinates);
+        const own = cell.findIndex(({ x, z }) => x === coordinates.x && z === coordinates.z);
+        return !cell.slice(0, own).some(mayStand);
+    }
+
+    /** Whether either of two chunks holds a room without walls, which is come into only by gates. */
+    private isByEndlessRoom(...chunks: readonly ChunkCoordinates[]): boolean {
+        return chunks.some((chunk) => isEndlessRoom(this.chunk(chunk).archetype));
     }
 
     /** The sides of a chunk whose neighbours lie higher, where a way may lead up, and by how much. */
@@ -5954,7 +5991,8 @@ export class WorldLayout {
         // A dead end's door is as narrow as doors come: easy to pass by.
         if (plan?.entrances.has(key)) return this.shapeEdge('door', random, openingConfig.door.widthRange[0]);
 
-        const odds = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
+        const isEndless = this.isByEndlessRoom(a, b);
+        const odds = isEndless ? endlessEdges : this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
         const [placeA, placeB] = plan ? [placeOf(plan, a), placeOf(plan, b)] : [];
         if (line) return this.shapeEdge(random.weighted({ ...odds, wall: 0 }), random);
 
@@ -5995,6 +6033,8 @@ export class WorldLayout {
             return this.shapeEdge(kind, random, centred, worldConfig.chunkSize / 2);
 
         const opened = neverWalled && kind === 'wall' ? 'wide' : kind;
+        if (isEndless) return this.shapeEdge(opened, random, endlessGateWidth);
+
         return this.shapeEdge(opened, random, way && widthFor(way, opened), way?.middle);
     }
 

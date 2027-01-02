@@ -69,6 +69,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
 | `greatHall.ts` | How each room of the hall of the lion is told its place in it |
 | `darkHalls.ts` | The halls kept in the dark, and the air in them |
+| `endlessRooms.ts` | The rooms of the megastructure with no walls, and how many of their sides lead nowhere |
 | `steamRooms.ts` | The hot, wet rooms of the baths and the saunas, and the steam that stands in them |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |

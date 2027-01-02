@@ -82,7 +82,7 @@ generator or helper they use empties it on the next load, in development too.
 | Path | What it holds |
 | --- | --- |
 | `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex`, `laidAt` |
-| `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water`, `falls`, `volume`, `flame` and `plume`, with their options |
+| `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water`, `falls`, `volume`, `flame`, `plume` and `beyond`, with their options |
 | `wallSheets.ts` | Where each band, poster, picture and flat colour lies on the sheets that walls are worked from |
 | `meanColors.ts` | The mean colour of every texture, written by `pnpm surfaces:means` |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
@@ -93,6 +93,7 @@ generator or helper they use empties it on the next load, in development too.
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `fallsMaterial.ts`, `seaSpillMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, falling water, the sea going over the lip of a doorway, light volumes, beams, and the air lit by a stained window |
 | `addedLight.ts` | How light hanging in the air is drawn: added to what is behind it, and both its sides at once |
+| `beyondMaterial.ts` | A wall that is not there, open onto what stands in place of the sky |
 | `plumeMaterial.ts` | Smoke and fire, billowing up a tube open at its mouth, and the smoke seen far off over the roofs |
 | `movedPosition.ts` | What moves a batch in the shaders: nothing, the wind or a machine (`Motion`) |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |

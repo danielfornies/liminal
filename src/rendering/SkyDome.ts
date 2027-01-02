@@ -40,7 +40,7 @@ import { farHillsOver } from './farHills';
 import { partedLight } from './prism';
 import { clearnessOf, skyAir } from './skyAir';
 import { skyNoise } from './skyNoise';
-import { structureBeyond } from './structureBeyond';
+import { type LookingOut, structureBeyond, wellAt } from './structureBeyond';
 import { boltIn } from './weather/bolts';
 import { frontOver } from './weather/fronts';
 import { thunderheadsIn } from './weather/Thunderheads';
@@ -143,8 +143,8 @@ type SkyView = {
     polarAurora: Node<'float'>;
 };
 
-const skyViewOf = (shared: SharedUniforms): SkyView => {
-    const direction = normalize(positionLocal).toVar();
+const skyViewOf = (shared: SharedUniforms, look: Node<'vec3'>): SkyView => {
+    const direction = look.toVar();
     const up = direction.y.toVar();
     const height = max(up, 0).toVar();
     // The air of the place beneath where the ray meets the cloud deck, and of the far horizon.
@@ -501,9 +501,9 @@ const horizonMist = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): 
  * its own haze, thickening into mist. Everything is read from the sky's soft copy of the air, so looking across
  * borders shows one place's sky giving way gradually to the next.
  */
-const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
+const skyColour = (shared: SharedUniforms, look: Node<'vec3'>, from: LookingOut): Node<'vec3'> =>
     Fn(() => {
-        const view = skyViewOf(shared);
+        const view = skyViewOf(shared, look);
         const clear = wispsOver(shared, view.direction, shared.u_cloudDrift.xy, clearSky(shared, view));
         const stormy = thunderheadsOver(shared, view, clear).toVar();
         const clouded = cloudsOver(shared, view, stormy.rgb).toVar();
@@ -530,14 +530,35 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
         hazed.assign(frontOver(shared, view.direction, { haze: view.haze.rgb, zenith: view.zenith.rgb, bolt }, hazed));
         const city = cityBeyond(shared, view.direction).toVar();
         hazed.assign(hazed.mul(city.a.oneMinus()).add(city.rgb));
-        const structure = structureBeyond(shared, view.direction, (position, layer) =>
-            skyAir(shared, position, layer),
+        const structure = structureBeyond(
+            shared,
+            view.direction,
+            (position, layer) => skyAir(shared, position, layer),
+            from,
         ).toVar();
         const beyondRoom = cameraPosition.xz.add(view.direction.xz.mul(darkenedFrom));
         const misty = horizonMist(shared, view, mix(hazed, structure.rgb, structure.a)).toVar();
         const far = { direction: view.direction, haze: view.haze.rgb, clearness: clearnessOf(view.haze) };
         return farHillsOver(shared, far, misty).mul(leftByDark(shared, beyondRoom));
     })();
+
+/**
+ * What the sky shows along `look`, a unit vector from the eye, and the opacity it writes: all that is drawn where nothing
+ * stands, or through a surface that opens onto it (`materials/beyondMaterial.ts`), which the structure begins behind.
+ */
+export const skyAlong = (
+    shared: SharedUniforms,
+    look: Node<'vec3'>,
+    from: LookingOut = { started: float(0), well: wellAt(cameraPosition.xz, shared.u_looksOut) },
+): Node<'vec4'> =>
+    vec4(
+        underSeaOr(
+            shared,
+            () => seaWithoutEnd(shared, look.toVar(), lampsInSea(shared)),
+            () => skyColour(shared, look, from),
+        ),
+        skyOpacity,
+    );
 
 /**
  * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or moon,
@@ -552,14 +573,7 @@ export class SkyDome {
     /** `layer` keeps the dome out of passes that take it for a solid surface, such as ambient occlusion. */
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {
         const material = new MeshBasicNodeMaterial({ name: 'sky', side: BackSide, depthWrite: false, fog: false });
-        material.outputNode = vec4(
-            underSeaOr(
-                shared,
-                () => seaWithoutEnd(shared, normalize(positionLocal).toVar(), lampsInSea(shared)),
-                () => skyColour(shared),
-            ),
-            skyOpacity,
-        );
+        material.outputNode = skyAlong(shared, normalize(positionLocal));
         this.mesh = new Mesh(new SphereGeometry(skyDistance, 48, 24), material);
         this.mesh.frustumCulled = false;
         this.mesh.renderOrder = 1000;

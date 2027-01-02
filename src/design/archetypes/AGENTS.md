@@ -602,6 +602,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     with stairs zigzagging down its walls; a spire well, whose walls close in overhead round a spire hung
     out of the light; and a slab stair, a hall of shattered blocks round a floating stair to a door under
     a red sign.
+  - **Two rooms show the structure up, down and ahead at once** (`megastructureEndless.ts`). Where a side of one leads nowhere
+    there is no wall, only the view (`endlessView`, `openView`), and `design/endlessRooms.ts` sees that a good many do and deals one
+    such room to every few. The **crossing without end** has no floor, roof or walls: bridges meet on the head of a pier as
+    broad as a house, with a bench and a lamp. The **brink** is a hall whose far half has gone, with a walk cast out over the drop
+    to a bench facing nothing. With a way in on every side it is a crossing.
+    - **Nothing in them may seem to float.** A deck is as deep as a girder, and rests on a pier, a corbel (`corbelUnder`) or fins
+      that step back to the face it is cast from. Its edges are low concrete walls, never a line of light, and a lamp is a
+      plain block of white light.
+    - Every way in is a doorway in the foot of a tower that stands in the same void (`raiseGate`). Piers fill the corners between
+      (`raiseFrame`), tied by beams, but never a corner between two open sides, where one would stand in the view.
+    - The view stands in front of the real wall, and takes it with `mountOnWall`, so no moulding comes through.
   - The stair lattice (`megastructureLattice.ts`) is all stairs to nowhere: flights that end on landings in the air, and
     over them others crossing from wall to wall with lit rails, every third with its steps on the underside.
   - People live in it, in a quarter of its own (`megastructureStreets.ts`, `megastructureHomes.ts`): a slot of a street
