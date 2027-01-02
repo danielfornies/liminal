@@ -25,7 +25,10 @@ describe('the journey', () => {
     test('sets off out of the bedroom door and runs a long way through every family to its far end', () => {
         for (const seed of seeds) {
             const plan = journeyPlan(seed);
-            const { length, homeStreets } = journeyEditions[46];
+            const {
+                everyPlace: { length },
+                homeStreets,
+            } = journeyEditions[62];
             const streets = homeStreets.leaving + homeStreets.returning;
             expect(plan.edition).toBe(latestJourney);
             expect(plan.length).toBeGreaterThanOrEqual(length[0] + streets);
@@ -56,7 +59,10 @@ describe('the journey', () => {
             return new Set([...Object.keys(zones), ...Object.keys(pockets)].filter((zone) => !ignored.has(zone)));
         };
         for (const seed of seeds) {
+            // From the next edition on, a Drift goes by `placeOrder.ts`.
+            useJourneyEdition(seed, 61);
             const families = familiesOf(journeyPlan(seed));
+            useJourneyEdition(seed, latestJourney);
             expect(families[0]).toBe('baths');
             expect(new Set(families).size).toBe(families.length);
             for (let index = 1; index < families.length; index++) {
@@ -187,7 +193,7 @@ describe('worlds of a preset', () => {
         expect(familiesOf(journeyPlan(seed))[0]).toBe('land');
 
         expect(new WorldLayout(seed, emptySave()).dream).toEqual(defaultDream);
-        expect(familiesOf(journeyPlan(seed))[0]).toBe('baths');
+        expect(journeyPlan(seed).dealt).toBeDefined();
     });
 });
 

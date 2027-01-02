@@ -6,13 +6,17 @@ import {
     bandRoomBeside,
     besideHomeStreets,
     climatesOf,
+    dealsPlaces,
     drawTheme,
     hasHomeStreets,
     homeStreetsAt,
     isConventGround,
+    journeyConfig,
     journeyEditionOf,
     keepsLevels,
     laysKindredBands,
+    middleAt,
+    placeOnWalk,
     type Stretch,
     seasideThemes,
     skyLinesOf,
@@ -20,6 +24,7 @@ import {
     worldKey,
 } from '../design/journey';
 import { wingMood } from '../design/moods';
+import { pocketsIn } from '../design/placeOrder';
 import { blockAt, heldIn, precinctsOf } from '../design/precincts';
 import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
 import { deepPlaces } from '../design/seaLock';
@@ -142,9 +147,14 @@ const districtTheme = (seed: number, cell: ChunkCoordinates, point: ChunkCoordin
 /**
  * The district around a point: its cell, its theme, and how far inside it the point lies. In a custom
  * dream the theme is drawn at the point itself, on its district's stream, so every step holds its own
- * stretch of the way even where no district's centre falls inside it.
+ * stretch of the way even where no district's centre falls inside it. On a walk through every place there is, each place is
+ * a district.
  */
 const districtAt = (seed: number, point: ChunkCoordinates): Theme & { depth: number } => {
+    const convent: Partial<Theme> = isConventGround(seed, point) ? { zone: cliffZone } : {};
+    const place = placeOnWalk(seed, point);
+    if (place) return { ...place, ...convent };
+
     const { districts } = regionConfig;
     const district = voronoiCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
     const theme =
@@ -154,12 +164,15 @@ const districtAt = (seed: number, point: ChunkCoordinates): Theme & { depth: num
                   new SeededRandom(hash(seed, 'district', district.cell.x, district.cell.z)),
               )
             : districtTheme(seed, district.cell, district.point);
-    return { ...theme, ...(isConventGround(seed, point) ? { zone: cliffZone } : {}), depth: district.depth };
+    return { ...theme, ...convent, depth: district.depth };
 };
 
 /** The cell of the district a chunk lies in, and the point it is drawn round, whatever its theme. */
 export const districtCellOf = (seed: number, coordinates: ChunkCoordinates) => {
     const { x, z } = warped(seed, coordinates);
+    const place = placeOnWalk(seed, { x, z });
+    if (place) return { cell: { x: place.index, z: 0 }, point: middleAt(seed, place.middle), depth: place.depth };
+
     return voronoiCell(x, z, regionConfig.districts.cellSize, hash(seed, 'district'));
 };
 
@@ -253,6 +266,9 @@ const railwayZone: ZoneId = 'metro';
 /** What lies between the streets of home, on the way back to them, and a place no street could run on into: open ground. */
 const wayHomeZone: ZoneId = 'meadow';
 
+/** What may turn up as a pocket in any place at all. */
+const leaksIn: readonly ZoneId[] = [...transitionConfig.connective, ...journeyConfig.leaksAnywhere];
+
 const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     if (homeStreetsAt(seed, coordinates)) return hillEstateConfig.zone;
 
@@ -268,7 +284,8 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     if (keepsItsGround(seed, coordinates, zone)) return zone;
 
     // Nothing of another kind is let into the convent's ground behind its cliff but what its own precinct holds.
-    const pocket = isConventGround(seed, point) ? undefined : pocketAt(seed, point, stretch.pockets);
+    const pockets = dealsPlaces(seed) ? pocketsIn(zone, stretch.pockets, leaksIn) : stretch.pockets;
+    const pocket = isConventGround(seed, point) ? undefined : pocketAt(seed, point, pockets);
     const own = fallen(seed, coordinates, pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone);
     const held = blockHeldAt(seed, coordinates, own, distance) ?? own;
     const isCutOff = zones[held].aloft || deepPlaces.includes(held);

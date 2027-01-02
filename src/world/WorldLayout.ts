@@ -126,6 +126,7 @@ import {
     climatesOf,
     climbsFromCliffs,
     comesToGround,
+    dealsPlaces,
     endsInWonder,
     familyOddsAt,
     forwardness,
@@ -241,7 +242,7 @@ import {
 } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { homeZones } from '../design/zones/home';
-import { distanceBetween, lerp2, midpoint } from '../shared/geometry';
+import { distanceBetween, lerp2, midpoint, onAxis } from '../shared/geometry';
 import { clamp, lerp, middleOfSpan, smoothstep, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
 import { plannedEdgesOf, roomsOf } from '../shared/plans';
@@ -260,7 +261,7 @@ import type {
     Soils,
 } from '../types/chunk';
 import type { DreamEcho } from '../types/dreamer';
-import type { Vec2 } from '../types/geometry';
+import type { Axis, Vec2 } from '../types/geometry';
 import type { HighWater } from '../types/highWater';
 import type { Mood } from '../types/moods';
 import type { StatueMemory } from '../types/statue';
@@ -1935,7 +1936,17 @@ export class WorldLayout {
         if (known !== undefined) return known ?? undefined;
         const mayStand = (chunk: ChunkCoordinates) =>
             this.zoneOf(chunk) === 'megastructure' && this.onBand(chunk) && !this.isLanding(chunk);
-        const causeway = causewayIn(this.seed, cell, mayStand, (chunk) => this.depthInZone(chunk, 3));
+        const goesOn = (axis: Axis, { x, z }: ChunkCoordinates): boolean => {
+            const [along, across] = onAxis(axis, ...headingAt(this.seed, { x: x + 0.5, z: z + 0.5 }));
+            return Math.abs(along) >= Math.abs(across);
+        };
+        const causeway = causewayIn(
+            this.seed,
+            cell,
+            mayStand,
+            (chunk) => this.depthInZone(chunk, 3),
+            dealsPlaces(this.seed) ? goesOn : undefined,
+        );
         this.causeways.set(key, causeway ?? null);
         return causeway;
     }

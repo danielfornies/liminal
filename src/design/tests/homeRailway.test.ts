@@ -4,7 +4,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { estatePlaceAt } from '../hillEstate';
 import { homeRailway, homeRailwayConfig, railTunnelAt, railwayEdge } from '../homeRailway';
-import { homeStreetsAt, journeyPlan, wayFromHomeAt } from '../journey';
+import { homeStreetsAt, journeyPlan } from '../journey';
 import { metroPlaceAt } from '../metroLines';
 
 /** The last is a world whose walk leaves no room for a tunnel. */
@@ -46,7 +46,7 @@ describe('the railway of the streets of home', () => {
         }
     });
 
-    test('goes on into the ground, through a station of the metro, and out into the city', () => {
+    test('goes on into the ground, through a station of the metro, and out into whatever lies beside it', () => {
         const dug = worlds.flatMap(({ railway, ...world }) =>
             railway?.tunnel ? [{ ...world, tunnel: railway.tunnel }] : [],
         );
@@ -76,7 +76,6 @@ describe('the railway of the streets of home', () => {
                 }),
             );
             expect(out.length, `${seed}`).toBeGreaterThan(0);
-            expect(wayFromHomeAt(seed, { x: tunnel.first.x + 0.5, z: tunnel.first.z + 0.5 })).toBe('city');
         }
     });
 });

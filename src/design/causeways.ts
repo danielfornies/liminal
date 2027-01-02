@@ -57,13 +57,15 @@ export const causewayCellOf = ({ x, z }: ChunkCoordinates): ChunkCoordinates => 
 
 /**
  * The crossing of a square, through rooms that all `mayStand`, or undefined where there is no room for one: the longest run of them either way,
- * and of those of a length the one that lies furthest in, by `depthOf`, so it goes the way the place itself does.
+ * and of those of a length the one that lies furthest in, by `depthOf`, so it goes the way the place itself does. Where the place lies
+ * right across a walk, a crossing `mayRun` only the way the walk goes, or it would shut it off from side to side.
  */
 export const causewayIn = (
     seed: number,
     cell: ChunkCoordinates,
     mayStand: (chunk: ChunkCoordinates) => boolean,
     depthOf: (chunk: ChunkCoordinates) => number,
+    mayRun: (axis: Axis, from: ChunkCoordinates) => boolean = () => true,
 ): Causeway | undefined => {
     const { cell: size, rooms: bounds } = causewayConfig;
     const [least, most] = [bounds[0] + 2, bounds[1] + 2];
@@ -78,7 +80,7 @@ export const causewayIn = (
         const isOpen = ({ x, z }: ChunkCoordinates) => stands[x - cell.x * size][z - cell.z * size];
         const shut = rooms.findIndex((room) => !isOpen(room));
         const run = shut < 0 ? rooms : rooms.slice(0, shut);
-        if (run.length < least || run.length + 0.6 < (best?.score ?? 0)) return;
+        if (run.length < least || run.length + 0.6 < (best?.score ?? 0) || !mayRun(axis, run[0])) return;
 
         const depth = run.reduce((sum, room) => sum + Math.min(depthOf(room), 3), 0) / (3 * run.length);
         const score = run.length + depth / 2 + hashUnit(seed, 'causeway', axis, run[0].x, run[0].z) / 10;
