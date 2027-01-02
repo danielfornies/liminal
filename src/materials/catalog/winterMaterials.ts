@@ -148,6 +148,7 @@ export const winterMaterials = {
         kind: 'standard',
         ...textures.crevasseIce,
         normalScale: 1.1,
+        footstep: 'ice',
         translucency: { color: '#4f9dbb', wrap: 0.6 },
         reflection: { intensity: 0.5 },
         snow: 'thin',

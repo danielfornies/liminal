@@ -65,6 +65,14 @@ describe('FootingIndex', () => {
     });
 });
 
+const isInRock = ({ rockFloor, size }: ChunkContext, x: number, z: number): boolean => {
+    if (!rockFloor) return false;
+
+    const { buried, count } = rockFloor;
+    const [i, j] = [x, z].map((at) => Math.floor((at * count) / size));
+    return buried[j * count + i];
+};
+
 /** How many points on a metre grid over a built room's floor have a known surface underfoot, of how many. */
 const footingOf = (context: ChunkContext): { known: number; total: number } => {
     const contents = context.contents();
@@ -80,6 +88,8 @@ const footingOf = (context: ChunkContext): { known: number; total: number } => {
             if (region?.water) continue;
             // Nobody stands on the ground where the floor is cut away and no floor covers the hole.
             if (!region && context.floorHoles.some((hole) => rectContains(hole, [x, z]))) continue;
+            // Nor inside the walls of a cave, where its floor is not drawn.
+            if (!region && isInRock(context, x, z)) continue;
 
             const feet = region ? regionHeight(region, point) : ground;
             total++;
