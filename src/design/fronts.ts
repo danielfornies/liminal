@@ -60,6 +60,7 @@ const inTheWild: Partial<Record<ZoneId, Front>> = {
     // The foot of a road going up, cast all in one.
     viaduct: { height: 12, facing: 'panelConcrete', wall: 'facing' },
     airport: { style: 'office', height: 9.6, facing: 'skylineGlass' },
+    mall: { style: 'store', height: 9.6, facing: 'showroomWall' },
     // No sheet of concrete stands over the works: they come out in a face of their own plant.
     works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
 };

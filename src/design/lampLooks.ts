@@ -73,6 +73,7 @@ const lamps = {
         bulb: { fitting: 'halo', frame: 'cable', glow: 'lightSeam' },
     },
     airport: { pendant: { fitting: 'rod', frame: 'metalPaint' }, bulb: { fitting: 'rod', frame: 'metalPaint' } },
+    mall: { pendant: { fitting: 'rod', frame: 'metalPaint' }, bulb: { fitting: 'rod', frame: 'metalPaint' } },
     viaduct: { pendant: { fitting: 'enamel', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     mainframe: {
         pendant: { fitting: 'rod', frame: 'metalDark', glow: 'lightSeam' },

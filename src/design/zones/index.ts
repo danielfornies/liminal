@@ -15,6 +15,7 @@ import { homeZones } from './home';
 import { industryZones } from './industry';
 import { learningZones } from './learning';
 import { mainframeZones } from './mainframe';
+import { mallZones } from './mall';
 import { megastructureZones } from './megastructure';
 import { metroZones } from './metro';
 import { nightlifeZones } from './nightlife';
@@ -45,6 +46,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...mainframeZones,
     ...viaductZones,
     ...airportZones,
+    ...mallZones,
     ...metroZones,
     ...storeZones,
     ...wildZones,

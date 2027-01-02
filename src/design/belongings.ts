@@ -32,6 +32,7 @@ export type Character =
 const characters: Record<ZoneId, Character> = {
     metro: 'transit',
     airport: 'transit',
+    mall: 'transit',
     viaduct: 'transit',
     parking: 'transit',
     office: 'work',

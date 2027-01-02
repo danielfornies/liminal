@@ -167,6 +167,7 @@ const comesIn: Record<ZoneId, ComingIn> = {
         into: { mainframe: 'sill', office: 'sill', fairHall: 'mingles', megablock: 'mingles' },
     },
     airport: { as: 'sill', into: { parking: 'heralds', office: 'heralds', hotel: 'heralds' } },
+    mall: { as: 'sill', into: { parking: 'heralds', furnitureStore: 'heralds', arcade: 'heralds' } },
     viaduct: { as: 'cuts', into: { parking: 'mingles', megastructure: 'mingles' } },
     // Kept cold behind its doors. What gets out of it is only paper.
     mainframe: {

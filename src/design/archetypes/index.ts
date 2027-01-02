@@ -141,6 +141,8 @@ import { lightSeamArchetypes } from './lightSeam';
 import { lionHallArchetypes } from './lionHall';
 import { mainframeArchetypes } from './mainframe';
 import { mainframeDepths } from './mainframeDepths';
+import { mallArchetypes } from './mall';
+import { mallShopArchetypes } from './mallShops';
 import { megablockArchetypes } from './megablock';
 import { megablockCourt } from './megablockCourt';
 import { megablockHeights } from './megablockHeights';
@@ -526,6 +528,8 @@ export const archetypes = dressed({
     ...viaductArchetypes,
     ...airportArchetypes,
     ...airportDepartureArchetypes,
+    ...mallArchetypes,
+    ...mallShopArchetypes,
     ...megastructureEndlessArchetypes,
     ...concreteAndNeon,
 } satisfies Record<string, Archetype>);

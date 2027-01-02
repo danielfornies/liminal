@@ -371,6 +371,10 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
 
 /** What the places people pass through are dressed with in worlds where things keep to their places (`belongings.ts`). */
 const suitedDressings: Partial<Record<ZoneId, Dressing>> = {
+    mall: {
+        tableau: 0.05,
+        pools: [{ chance: 0.16, pool: 'waiting', most: 1, neglected: true }],
+    },
     airport: {
         tableau: 0.05,
         pools: [{ chance: 0.3, pool: 'waiting', most: 2 }],

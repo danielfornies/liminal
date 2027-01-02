@@ -48,6 +48,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `longAisles.ts` | The floors of the mainframe that are one hall of machines, and which way its rows run |
 | `escapeStair.ts` | The emergency stair between the metro and the open country: its flights and doors, where on it one end becomes the other, and when it goes round again |
 | `deepLift.ts` | The lifts that did so before it, for the worlds that have one: the size of the car, how long the way in one takes, and which places a lift or a stair comes up in |
+| `mallHalls.ts` | The rows of a shopping mall: its concourse and courts, the shops either side, the department stores and the corridors behind, and how each meets the next |
 | `airportHalls.ts` | The rows of the airport: its concourse, its gates, the apron past the glass, the runway and the grass, and how each meets the next |
 | `viaductLines.ts` | The roads of the viaducts: which way they run, what runs down each row, and the roads over and under them that nobody gets to |
 | `metroLines.ts` | The lines of the metro: which way they run, where their stations are, how the tunnels swing, and which floors were given up |
@@ -305,6 +306,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     district of it is one airport, its rows laid across the walk, with an apron three rooms deep and a runway two rooms wide. Its one
     airliner takes nine rooms, in the first of a few places where all nine fit (`planeStandsAt`), and each keeps in its `variant` which of
     them it is. An airport with no such place has none. Since the sixtieth (`departures`) its concourse has check-in and security.
+  - **a shopping mall**, from the sixty-fourth edition (`mall`, `mallHalls.ts`): a district of the shops, or of the city's streets. Each district
+    of it is one mall, its rows laid along the walk, so whoever walks on goes down the concourse. Every `every` rooms the concourse opens into a
+    court with a department store either side. It lies at one level and is done out one way from end to end (`mallFinishAt`). Where a stair stands on
+    the line of the concourse, a wall comes between them, since the galleries stop short of it.
   - **an old town**, from the forty-eighth edition (`laysOldTown`): a district of the night city and of the church, and a pocket of the
     great houses, so that a walk may climb from the alleys through its lanes to a cathedral or its graves. `cameLater` in
     `journey.ts` keeps it out of older worlds. It stands on small shelves of the land (`wing` in `elevation.ts`), so there is a
@@ -1723,7 +1728,7 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
     winding line with nothing under them, though never under the sky, rain that stopped before the floor, black thorns all leaning one way, bare
     footprints that go on up the wall, or one chair. A whole wing has the same one. A new zone of that kind goes in `sparse`.
 - **Places that people kept up go by the mood too** (`wear.ts`). `wearOf` is how far gone a room is, from 0 to 1, and `wearStateOf` names it:
-  `kept`, `tired`, `left` or `wrecked`. The metro, its trains, the airport and its plane ask for it. Draw what it does to a room from a
+  `kept`, `tired`, `left` or `wrecked`. The metro, its trains, the airport, its plane and the shopping mall ask for it. Draw what it does to a room from a
   stream of its own, so that nothing else in the room moves with the mood.
 - **What was let go shows** (`neglect.ts`), in most of the places people kept up, from edition 63 on. `signsOf` is what each loses first: an
   office its ceiling tile by tile, a hotel its wallpaper by the strip, a car park its lamps. `shown` is how many of them a room has by its

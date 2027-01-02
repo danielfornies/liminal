@@ -117,6 +117,16 @@ export const moodConfig = {
         hell: { menacing: 4, creepy: 2.5, eerie: 2, solitary: 0.6 },
         megastructure: { menacing: 2.5, eerie: 2.5, solitary: 2, curious: 1.5, lonely: 1, dreamy: 0.8 },
         airport: { lonely: 3.5, solitary: 3, melancholy: 2, eerie: 1.4, dreamy: 1.2, serene: 0.8 },
+        mall: {
+            melancholy: 3,
+            lonely: 2.6,
+            solitary: 2,
+            dreamy: 1.6,
+            eerie: 1.8,
+            serene: 1,
+            creepy: 1.2,
+            hopeful: 0.4,
+        },
         viaduct: { lonely: 3, solitary: 3, melancholy: 2, eerie: 2, dreamy: 1, curious: 0.8 },
         mainframe: {
             eerie: 3,

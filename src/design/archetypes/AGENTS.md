@@ -666,6 +666,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     Inside, bunks, counters and tables are cast where they stand (`props/cellProps.ts`).
   - One or two of its homes are lit in each room, a line of light down the hatch, and nothing lies about. That light only
     tells against the dark, so a new room there keeps the rest unlit.
+- **Shopping mall** (`mall.ts`, `mallShops.ts`, `construction/elements/mallHall.ts`, props in `mallProps.ts`, families `retail` and `city`): a mall
+  on a grey afternoon, open and empty. **No name, number, word or price stands anywhere in it**: a fascia has only the pale patches where letters were.
+  - **The concourse** is raised the same round every room of it (`raiseConcourse`, `concourse` in `mallKit.ts`): shopfronts 1.3 m out from the walls
+    on two storeys, galleries on columns, and a vault of glass over the floor between, whose day is its light. Two are never alike, as each front is
+    drawn by lot: a window with a light on, a grille, a shutter, a hoarding, or glass on the floor.
+  - On its floor stand **planters** with seats round them, **stalls** under sheets, **horses for a coin** and a booth for photographs, the dry
+    **fountain**, and the **food court**, whose counters have lit boards with nothing on them.
+  - **The upper floor can be walked only in a court with escalators**, both galleries and a bridge, as far as the grilles let down across them.
+    Everywhere else it is there to be looked at, and holds no floor.
+  - Behind the fronts are **shops** (stocked, bare or gutted), **department stores** and the **corridors** the stock came by. They hang their lamps
+    under a dropped ceiling with `context.underSoffit`, as the real one is 8.6 m up.
+  - It ages by its mood (`wear.ts`): lit windows go to grilles, then to hoardings, then to broken glass; the palms dry up; panes come out of the roof.
+    In the creepier moods the mannequins have left the windows, and all face one way (`outOfTheWindows`).
 - **Airport** (`airport.ts`, `construction/elements/airportField.ts`, props in `airportProps.ts`, families `work` and `retail`): an airport
   at the hour when nothing flies, its lamps turned down. **No name, number, word or arrow stands anywhere in it**, on the board least
   of all. Its rows run on through room after room (`design/airportHalls.ts`).

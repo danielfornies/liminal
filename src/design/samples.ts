@@ -381,6 +381,12 @@ export const sampleConfig = {
                 calls: { foghorn: 1, train: 1, groan: 1 },
                 callsPerMinute: 0.6,
             },
+            // A shutter going down at the other end, for the night or for good.
+            mall: {
+                beds: { traffic: 0.06 },
+                calls: { slam: 1.4, ringing: 0.8, bell: 0.4, alarm: 0.2 },
+                callsPerMinute: 0.45,
+            },
             // Three notes, and then nobody says anything.
             airport: {
                 beds: { traffic: 0.12 },

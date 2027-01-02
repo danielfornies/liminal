@@ -393,6 +393,7 @@ levels:
   (`tunnelSections.ts`) is points of `[metres in from the way's side, height]`, and how deep a spot lies in the way
   says where on it the lining is, so it follows any bend or fork without a gap, and domes up over a hall. A tunnel
   opens in the back of a square porch inside each doorway, which leaves the door room to swing.
+- `mallHall.ts`: the shopfronts, the galleries and the glass roof of a shopping mall's concourse (`raiseConcourse`).
 - `terminalHall.ts`: the ceiling of boards, the branching columns and the lamps of an airport's halls (`raiseTerminal`).
 - `tunnelFittings.ts`: pipes, cables, trays and handrails that follow a lining round its bends (`runAlong`), paint that lies on it (`layOnLining`), and the
   ribs and rings of light round a tunnel (`addHoop`). `squareLining` lets the same runs follow a square way.

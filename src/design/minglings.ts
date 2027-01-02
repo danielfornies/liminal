@@ -210,6 +210,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         { by: 'sprayed', odds: 0.6 },
         dropped('can', 'takeawayCup'),
     ],
+    mall: [tiles, left('shopTrolley', 'boxStack', 'pottedPlant'), dropped('plush', 'mug')],
     furnitureStore: [
         tiles,
         dado,

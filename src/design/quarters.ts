@@ -11,6 +11,7 @@ import { estateOdds } from './hillEstate';
 import { hotelRunOdds } from './hotelRuns';
 import { starredRooms } from './hotelStars';
 import { longAisleOdds } from './longAisles';
+import { mallOdds } from './mallHalls';
 import { metroRoomOdds } from './metroLines';
 import { moodedOdds, wingCellOf } from './moods';
 import { liesOpen, openYardRoom } from './openYards';
@@ -452,7 +453,9 @@ export const quarterOdds = (
                   ? viaductOdds(seed, coordinates, odds)
                   : zone === 'airport'
                     ? airportOdds(seed, coordinates, odds)
-                    : undefined;
+                    : zone === 'mall'
+                      ? mallOdds(seed, coordinates, odds)
+                      : undefined;
     if (run) return run;
 
     const { cell, point } = wingCellOf(seed, coordinates);

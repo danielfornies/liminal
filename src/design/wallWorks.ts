@@ -415,6 +415,7 @@ const works: Partial<Record<ZoneId, readonly WallWork[]>> = {
         { kind: 'bands', chance: 0.15, looks: [[line('rust', 0.025), line('rust', 0.06)]], bottom: [1.2], gap: 0.06 },
     ],
     airport: sprayed(0.06, 0.12, [0.4, 1]),
+    mall: sprayed(0.06, 0.12, [0.4, 1]),
     field: sprayed(0.12, 0.18, [0.3, 0.7]),
     downs: sprayed(0, 0, [0.3, 0.7]),
     cornfield: sprayed(0, 0, [0.3, 0.7]),
@@ -664,7 +665,7 @@ const putUp = (site: WallSite, work: WallWork): boolean => {
 };
 
 /** The places people kept clean until they stopped coming, where what is sprayed goes by how far gone the room is (`wear.ts`). */
-const neglected: ReadonlySet<ZoneId> = new Set(['metro', 'airport']);
+const neglected: ReadonlySet<ZoneId> = new Set(['metro', 'airport', 'mall']);
 
 /** How much likelier than usual it is that a room's walls have been worked so, for how long it has been left. */
 const neglectOf = (work: WallWork, info: ChunkInfo): number =>

@@ -97,6 +97,7 @@ export const uneaseConfig = {
         mainframe: 0.8,
         viaduct: 0.9,
         airport: 0.75,
+        mall: 0.95,
         furnitureStore: 0.75,
         fair: 0.95,
         ghostPark: 0.7,

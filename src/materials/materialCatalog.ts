@@ -23,6 +23,7 @@ import { industryMaterials } from './catalog/industryMaterials';
 import { infernalMaterials } from './catalog/infernalMaterials';
 import { likenessMaterials } from './catalog/likenessMaterials';
 import { mainframeMaterials } from './catalog/mainframeMaterials';
+import { mallMaterials } from './catalog/mallMaterials';
 import { megastructureMaterials } from './catalog/megastructureMaterials';
 import { metroMaterials } from './catalog/metroMaterials';
 import { officeMaterials } from './catalog/officeMaterials';
@@ -56,6 +57,7 @@ export const materialCatalog = {
     ...homeMaterials,
     ...megastructureMaterials,
     ...storeMaterials,
+    ...mallMaterials,
     ...fairMaterials,
     ...sprawlMaterials,
     ...amberMaterials,

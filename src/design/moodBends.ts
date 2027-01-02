@@ -29,7 +29,7 @@ const bendConfig = {
     /** The odds that any one prop has left its place where the hold is full. They rise with its square. */
     postureOdds: 0.34,
     /** Places that stand no higher for any mood: the amber halls carry their terraces right over the ceiling. */
-    keepHeight: ['amberHalls'] satisfies readonly ZoneId[] as readonly ZoneId[],
+    keepHeight: ['amberHalls', 'mall'] satisfies readonly ZoneId[] as readonly ZoneId[],
     moods: {
         serene: straight,
         hopeful: straight,

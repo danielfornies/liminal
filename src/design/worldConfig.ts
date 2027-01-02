@@ -78,7 +78,7 @@ export const regionConfig = {
         // The flats here and the houses in the land stand only within their hosts (`precincts.ts`), never as pockets.
         city: {
             weight: 2.2,
-            zones: { street: 3, alley: 2.5, metro: 2, oldTown: 1.8 },
+            zones: { street: 3, alley: 2.5, metro: 2, oldTown: 1.8, mall: 1 },
             pockets: { arcade: 1, club: 0.8, sewer: 0.8, megablock: 0.6, poolrooms: 0.4, flats: 0 },
         },
         /** The city grown past all reason: blocks without end in the rain, and the sewers and the metro under them. */
@@ -108,7 +108,7 @@ export const regionConfig = {
         },
         retail: {
             weight: 1.5,
-            zones: { furnitureStore: 3, parking: 1.2, arcade: 0.6, airport: 1.4 },
+            zones: { furnitureStore: 3, parking: 1.2, arcade: 0.6, airport: 1.4, mall: 3.2 },
             pockets: { office: 1, service: 0.8, poolrooms: 0.5 },
         },
         /**

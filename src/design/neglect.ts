@@ -35,6 +35,7 @@ const signsOf: Partial<Record<ZoneId, Partial<Record<Sign, number>>>> = {
     school: { papers: 3, toppled: 2.4, ceiling: 2, peeling: 1.6, lamp: 1, leaves: 0.6 },
     mainframe: { wires: 3, ceiling: 1, papers: 1, lamp: 1 },
     airport: { papers: 2.4, leaves: 1, glass: 0.4 },
+    mall: { leaves: 2, papers: 2, glass: 1, ceiling: 1.6, wires: 1, toppled: 0.5 },
     metro: { papers: 2, wires: 1.4, leaves: 0.5 },
     parking: { lamp: 2.4, glass: 2, leaves: 1.6, papers: 1, wires: 1 },
     service: { wires: 2, tiles: 1.6, lamp: 2, ceiling: 1.4, papers: 0.4 },

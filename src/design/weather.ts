@@ -558,7 +558,7 @@ export const weatherConfig = {
         hangingGardens: { fog: 0.02, mist: 0.2 },
     } satisfies Partial<Record<ArchetypeId, WeatherOdds>> as Partial<Record<ArchetypeId, WeatherOdds>>,
     /** The places under glass, and the open place each has the weather of: it is seen through the panes all the way. */
-    underGlass: { winterGarden: 'japaneseGarden' } satisfies Partial<Record<ZoneId, ZoneId>> as Partial<
+    underGlass: { winterGarden: 'japaneseGarden', mall: 'street' } satisfies Partial<Record<ZoneId, ZoneId>> as Partial<
         Record<ZoneId, ZoneId>
     >,
     /**

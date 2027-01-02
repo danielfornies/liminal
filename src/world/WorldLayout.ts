@@ -165,6 +165,7 @@ import {
 import { type LampRow, lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { type LandForm, seaLevelOf } from '../design/landForm';
 import { isOneHall } from '../design/longAisles';
+import { entranceAt, isConcourse, mallConfig, mallWay } from '../design/mallHalls';
 import { metOdds } from '../design/meetings';
 import { depotRooms } from '../design/metroDepots';
 import { keepsToLine, metroLineConfig, metroPlaceAt, metroRoomOdds, metroWay } from '../design/metroLines';
@@ -6274,6 +6275,25 @@ export class WorldLayout {
             );
             if (way === 'glass' && door !== undefined) return this.shapeEdge('door', random, 1.5, door);
             return way && this.shapeEdge(random.weighted(airportConfig.ways[way]), random);
+        }
+        if (chunks.every((chunk) => this.chunk(chunk).zone === 'mall')) {
+            const isLevel = this.elevation(chunks[0]) === this.elevation(chunks[1]);
+            const way = isLevel ? mallWay(this.seed, chunks) : undefined;
+            if (!way) return undefined;
+
+            // A stair on the line of the concourse stands behind a wall of its own, since the galleries stop short of it.
+            if (way === 'along' && !chunks.every((chunk) => isConcourse(this.chunk(chunk).archetype)))
+                return this.shapeEdge('wide', random, 6, worldConfig.chunkSize / 2);
+
+            const kind = random.weighted(mallConfig.ways[way]);
+            return way === 'front' || way === 'store'
+                ? this.shapeEdge(
+                      kind,
+                      random,
+                      mallConfig.entrance.width,
+                      entranceAt(this.seed, edgeKey(chunks[0], sideToward(...chunks))),
+                  )
+                : this.shapeEdge(kind, random);
         }
         if (chunks.some((chunk) => this.chunk(chunk).zone !== 'hotel')) return undefined;
 

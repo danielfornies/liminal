@@ -147,6 +147,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     hell: { brightness: 0, depth: 1, motion: 0.4, intensity: 1, texture: 0.9 },
     megastructure: { brightness: 0.05, depth: 1, motion: 0.35, intensity: 0.9, texture: 0.55 },
     airport: { brightness: 0.4, depth: 0.7, motion: 0.2, intensity: 0.2, texture: 0.25 },
+    mall: { brightness: 0.5, depth: 0.6, motion: 0.25, intensity: 0.2, texture: 0.35 },
     viaduct: { brightness: 0.2, depth: 0.9, motion: 0.3, intensity: 0.35, texture: 0.5 },
     mainframe: { brightness: 0.2, depth: 0.8, motion: 0.75, intensity: 0.6, texture: 0.3 },
     furnitureStore: { brightness: 0.75, depth: 0.3, motion: 0.6, intensity: 0.2, texture: 0.15 },
@@ -243,6 +244,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'spa',
             'hotel',
             'airport',
+            'mall',
             'field',
             'downs',
             'celestial',
@@ -302,7 +304,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['solitary', 'melancholy', 'lonely', 'serene'],
     },
     atbassphere1: {
-        zones: ['parking', 'viaduct', 'airport', 'service', 'office', 'furnitureStore'],
+        zones: ['parking', 'viaduct', 'airport', 'mall', 'service', 'office', 'furnitureStore'],
         moods: ['lonely', 'curious'],
     },
     atbassphere2: {
@@ -515,7 +517,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['curious', 'eerie', 'dreamy'],
     },
     us: {
-        zones: ['oldTown', 'airport', 'hotel', 'palace', 'poolrooms', 'winterGarden'],
+        zones: ['oldTown', 'airport', 'mall', 'hotel', 'palace', 'poolrooms', 'winterGarden'],
         moods: ['melancholy', 'lonely'],
     },
 };
