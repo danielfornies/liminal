@@ -24,8 +24,7 @@ to the public grants no right to use it.
 3. Third-party material. Some software, fonts, sounds, textures and scans in
    the Work were made by others. They stay under their own licences or in the
    public domain, and this licence does not restrict the rights those give you.
-   They are named in the game's credits, in the CREDITS.md files under public/,
-   in src/design/sampleLibrary.ts and in the licence files that accompany them.
+   They are listed, with their licences, in public/THIRD_PARTY_LICENSES.md.
 
 4. Rights the law gives you. Nothing here limits rights that applicable law
    does not allow to be limited. All rights not expressly granted are reserved.
