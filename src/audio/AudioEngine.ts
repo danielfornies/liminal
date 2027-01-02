@@ -9,6 +9,7 @@ import { lerp, smoothstep } from '../shared/math';
 import { typedEntries, typedKeys } from '../shared/objects';
 import type { Beast } from '../types/chunk';
 import type { Door, DoorDeed } from '../types/doors';
+import type { Effort } from '../types/gait';
 import type { Vec2 } from '../types/geometry';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
@@ -567,6 +568,14 @@ export class AudioEngine {
      */
     breathe(breathlessness: number): void {
         this.breathing?.update(breathlessness);
+    }
+
+    /**
+     * Covers what is heard far off with the player's own steps and breath, as they go about with such `effort`: whoever
+     * runs hears less of where to go. Called every frame.
+     */
+    coverFarOff(effort: Effort): void {
+        this.recorded?.cover(effort);
     }
 
     /** Plays a sound of an uneasy moment; false where it is held back, and nothing is heard. */

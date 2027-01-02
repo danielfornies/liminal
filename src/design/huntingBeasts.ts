@@ -174,14 +174,16 @@ export const huntConfig = {
     heard: 16,
     /**
      * Out of view and further than `near`, it comes on by `arriving` metres a second faster than the player moves, so
-     * nobody outruns it for long. From there on, or in view, it stalks: `closing` faster than they walk, never slower
-     * than `slowest` nor faster than `fastest`, which is slower than they run.
+     * nobody outruns it for long. From there on, or in view, it stalks: `closing` faster than they go, never slower
+     * than `slowest` nor faster than `fastest`. Out of view behind someone who runs it goes up to `chasing`, which is
+     * faster than they jog and slower than they sprint.
      */
     near: 8,
     arriving: 0.9,
     closing: 0.3,
     slowest: 0.8,
     fastest: 1.75,
+    chasing: 2.5,
     /**
      * Looking within `middle` radians of it is staring. It slows by `slows` metres a second every second until it
      * stops, and sets off again, gathering speed by `gathers`, once looked away from for `hesitates` seconds.
@@ -339,10 +341,11 @@ export const huntBegun = (): Hunt => ({
 
 /** How fast it would go, were nobody looking at it. */
 const wantedSpeed = ({ distance, seen, playerSpeed, eagerness }: HuntMeeting): number => {
-    const { near, arriving, closing, slowest, fastest } = huntConfig;
+    const { near, arriving, closing, slowest, fastest, chasing } = huntConfig;
     if (!seen && distance > near) return playerSpeed + arriving * eagerness;
 
-    return clamp((playerSpeed + closing) * eagerness, slowest, fastest);
+    const after = playerSpeed + closing;
+    return clamp(after * eagerness, slowest, seen ? fastest : clamp(after, fastest, chasing));
 };
 
 /** Moves the hunt of one that nothing stops on by a frame. It slips away only where nobody sees it go. */

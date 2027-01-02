@@ -3,13 +3,15 @@ import { type Quake, stillGround } from '../design/quake';
 import { worldConfig } from '../design/worldConfig';
 import { lerp2 } from '../shared/geometry';
 import { clamp, dampFactor, lerp } from '../shared/math';
+import type { Effort, Gait } from '../types/gait';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 import { alongEdge, longestStep, type WorldPhysics } from '../world/WorldPhysics';
 import { bentTo, lowestOnFoot, neckConfig } from './neck';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
-import { type Effort, Stamina } from './Stamina';
+import { Stamina } from './Stamina';
+import { paceOn, slopeFelt } from './slopes';
 import { WetFeet } from './WetFeet';
 import {
     abyssDraw,
@@ -25,17 +27,18 @@ import {
 
 const movement = {
     walkSpeed: 1.45,
-    runSpeed: 2.6,
-    /** The run of a body with hardly any strength left (see `Stamina`). */
-    tiredRunSpeed: 1.9,
+    jogSpeed: 2.3,
+    sprintSpeed: 3.3,
+    /** The sprint of a body with hardly any strength left (see `Stamina`). */
+    tiredSprintSpeed: 2.4,
     radius: 0.3,
     lookRadiansPerPixel: 0.0022,
     gravity: 9.8,
     strideMeters: 0.75,
-    /** How much longer the stride is at a full run, so that the feet do not patter. */
-    runningStride: 1.27,
-    /** Metres a second from which a foot lands as hard as it ever does. */
-    hardestLandingSpeed: 2.05,
+    /** How much longer the stride is at a full sprint, so that the feet do not patter. */
+    sprintingStride: 1.52,
+    /** How hard a foot lands at a walk, as a share of how hard it does at a full sprint. */
+    walkingLanding: 0.71,
     /** How much higher or lower the floor may be where the body steps back from a door, in metres: never up or down a stair. */
     givesWayLevel: 0.06,
     /** How far ahead a wading body looks for the way along an edge it cannot step onto, in metres. */
@@ -94,10 +97,22 @@ const { crouch } = worldConfig;
 /** How soon a current takes hold of whoever wades into it, or lets go: a share of the way a second. */
 const currentTakesHold = 0.8;
 
+/** How far `speed` lies from a walk, at 0, to a full sprint, at 1. */
+const hasteAt = (speed: number): number => {
+    const { walkSpeed, sprintSpeed } = movement;
+    return clamp((speed - walkSpeed) / (sprintSpeed - walkSpeed), 0, 1);
+};
+
 /** How long a stride on dry ground is, in metres, at `speed`. */
 const strideAt = (speed: number): number => {
-    const { walkSpeed, runSpeed, strideMeters, runningStride } = movement;
-    return strideMeters * lerp(1, runningStride, clamp((speed - walkSpeed) / (runSpeed - walkSpeed), 0, 1));
+    const { strideMeters, sprintingStride } = movement;
+    return strideMeters * lerp(1, sprintingStride, hasteAt(speed));
+};
+
+/** How hard a foot lands at `speed`, from 0 to 1. */
+const landingAt = (speed: number): number => {
+    const { walkSpeed, walkingLanding } = movement;
+    return speed < walkSpeed ? (walkingLanding * speed) / walkSpeed : lerp(walkingLanding, 1, hasteAt(speed));
 };
 
 /** Radians the view turns for each pixel the mouse moves. */
@@ -135,7 +150,7 @@ export class PlayerController {
     drawnOut?: Vec2;
     onFootstep?: (event: FootstepEvent) => void;
     onWaterCrossing?: (event: WaterCrossing) => void;
-    /** The strength to run: tired, the body runs slower, and spent, it stands until it has caught its breath. */
+    /** The strength to run: tired, the body goes slower, and spent, it stands until it has caught its breath. */
     readonly stamina = new Stamina();
     private readonly velocity = new Vector2();
     /** How the current draws at the body by now, in metres a second. */
@@ -144,6 +159,10 @@ export class PlayerController {
     /** Whether they are over a crack in the ground, or down in it, whose sides nobody climbs. */
     private inCrack = false;
     private stridePhase = 0;
+    /** What the legs do now. */
+    private legs: Effort = 'still';
+    /** How steep the ground is the way the body goes, as the legs feel it (`slopes.ts`). */
+    private climbs = 0;
     /** Whether the player asks the body to go somewhere, and it can. */
     private walking = false;
     /** Metres a second the body gets over the floor, whatever it pushes against: a wall holds the feet still. */
@@ -236,6 +255,11 @@ export class PlayerController {
         return this.velocity.length();
     }
 
+    /** What the body does with its legs, whatever it is asked: out of strength it does not run, nor held by a wall. */
+    get effort(): Effort {
+        return this.legs;
+    }
+
     /** Walking phase in radians: a footfall each time it passes a multiple of pi, a leg swinging through between. */
     get stride(): number {
         return this.stridePhase;
@@ -247,6 +271,8 @@ export class PlayerController {
         this.pitch = pitch;
         this.velocity.set(0, 0);
         this.pace = 0;
+        this.legs = 'still';
+        this.climbs = 0;
         this.lastFootfall = y;
         this.fallSpeed = 0;
         this.plunge = undefined;
@@ -269,8 +295,10 @@ export class PlayerController {
         this.look(deltaSeconds);
         if (this.climb) this.climbOut(this.climb, deltaSeconds);
         else {
+            const from = this.position.clone();
             this.walk(deltaSeconds);
             this.followFloor(deltaSeconds);
+            this.feelSlope(from);
         }
         this.updateCamera(deltaSeconds);
     }
@@ -324,13 +352,14 @@ export class PlayerController {
     }
 
     /**
-     * Ducks or rises towards what the player asks; breaking into a run stands them up. Under a ceiling too
+     * Ducks or rises towards what the player asks; breaking into a sprint stands them up. Under a ceiling too
      * low to stand they stay down until there is room.
      */
     private crouchTowards(intent: MovementIntent, deltaSeconds: number): void {
         const moving = intent.forward !== 0 || intent.strafe !== 0;
-        if (intent.running && moving && intent.crouching) this.input.standUp();
-        const wanted = intent.crouching && !(intent.running && moving);
+        const sprints = intent.gait === 'sprinting' && moving;
+        if (sprints && intent.crouching) this.input.standUp();
+        const wanted = intent.crouching && !sprints;
         const position: Vec2 = [this.position.x, this.position.z];
         this.heldDown =
             !wanted && this.duck > 0 && !this.physics.hasHeadroom(position, movement.radius, this.position.y);
@@ -366,15 +395,15 @@ export class PlayerController {
     private walk(deltaSeconds: number): void {
         const asked = this.input.movement();
         // Spent, the body stands however the player asks it to go on.
-        const intent = this.stamina.spent ? { ...asked, forward: 0, strafe: 0, running: false } : asked;
+        const intent = this.stamina.spent ? { ...asked, forward: 0, strafe: 0 } : asked;
         this.crouchTowards(intent, deltaSeconds);
         this.noticeLowCeiling(intent);
-        const running = intent.running && this.duck < 0.5;
+        const gait = this.duck < 0.5 ? this.stamina.gaitFor(intent.gait) : 'walking';
         const moving = intent.forward !== 0 || intent.strafe !== 0;
         this.walking = moving;
-        this.stamina.update(this.effortOf(running && moving), deltaSeconds);
-        const { tiredRunSpeed, runSpeed, walkSpeed } = movement;
-        const upright = running ? lerp(tiredRunSpeed, runSpeed, this.stamina.vigour) : walkSpeed;
+        this.legs = this.effortOf(moving ? gait : 'walking');
+        this.stamina.update(this.legs, deltaSeconds, this.climbs);
+        const upright = this.speedAt(gait) * paceOn(this.climbs, gait);
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
         const wish = new Vector2(
@@ -428,11 +457,26 @@ export class PlayerController {
         this.advance(deltaSeconds);
     }
 
-    /** What a body asked to run, or not, does with its legs: carried down a slide or held by a wall, it does not run. */
-    private effortOf(running: boolean): Effort {
-        if (running && !this.slope && !this.plunge && !this.isHeld) return 'running';
+    /** How fast an upright body goes on level ground at `gait`, with the strength it has left. */
+    private speedAt(gait: Gait): number {
+        const { walkSpeed, jogSpeed, tiredSprintSpeed, sprintSpeed } = movement;
+        if (gait === 'sprinting') return lerp(tiredSprintSpeed, sprintSpeed, this.stamina.vigour);
+
+        return gait === 'jogging' ? lerp(walkSpeed, jogSpeed, this.stamina.ease) : walkSpeed;
+    }
+
+    /** What a body asked for `gait` does with its legs: carried down a slide or held by a wall, it does not run. */
+    private effortOf(gait: Gait): Effort {
+        if (gait !== 'walking' && !this.slope && !this.plunge && !this.isHeld) return gait;
 
         return this.pace > 0.3 ? 'walking' : 'still';
+    }
+
+    /** Has the legs feel how steep the way from `from` was. In water it is the water that sets the pace, and a slide carries them. */
+    private feelSlope(from: Vector3): void {
+        const { x, y, z } = this.position;
+        const isAfoot = this.waterDepth <= 0 && !this.slope && !this.plunge && !this.climb;
+        this.climbs = isAfoot ? slopeFelt(this.climbs, Math.hypot(x - from.x, z - from.z), y - from.y) : 0;
     }
 
     /** Whether something the body pushes against keeps it where it is. */
@@ -511,7 +555,8 @@ export class PlayerController {
 
     /** Heaves the body on over the pool's edge, the water running off it. */
     private climbOut(climb: PoolClimb, deltaSeconds: number): void {
-        this.stamina.update('walking', deltaSeconds);
+        this.legs = 'walking';
+        this.stamina.update(this.legs, deltaSeconds);
         const wasWet = this.waterDepth > 0;
         const landed = climb.advance(deltaSeconds);
         this.position.set(...climb.pose.position);
@@ -699,7 +744,7 @@ export class PlayerController {
         this.onFootstep?.({
             surface,
             intensity:
-                clamp((effort / movement.hardestLandingSpeed) * landing, 0.3, 1) *
+                clamp(landingAt(effort) * landing, 0.3, 1) *
                 (1 - movement.crouchSoftening * this.duck) *
                 (1 - (side > 0 ? movement.limpSoftening * this.stamina.hurting : 0)),
             position,

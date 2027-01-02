@@ -37,7 +37,7 @@ const looker = ({ drop = 0, colliders = [], fov = 72 }: { drop?: number; collide
         ground: ([, z]: [number, number]) => (z < -0.5 ? -drop : 0),
     } as unknown as ChunkContents;
     const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
-    const intent: MovementIntent = { forward: 0, strafe: 0, running: false, crouching: false };
+    const intent: MovementIntent = { forward: 0, strafe: 0, gait: 'walking', crouching: false };
     let pixels = 0;
     const input = {
         movement: () => intent,

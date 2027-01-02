@@ -1432,7 +1432,7 @@ img {
     height: 58px;
 }
 
-/* Where the walking thumb came down: a ring at the pace of a run, and the knob the thumb draws. */
+/* Where the walking thumb came down: a ring where a jog begins, a fainter one where a sprint does, and the knob the thumb draws. */
 .touch-controls .stick {
     position: absolute;
     top: calc(var(--reach) * -1);
@@ -1442,18 +1442,27 @@ img {
     box-sizing: border-box;
     display: grid;
     place-items: center;
-    border: 1px solid rgba(232, 225, 211, 0.24);
+    border: 1px solid rgba(232, 225, 211, 0.12);
     border-radius: 50%;
     opacity: 0;
     transition: opacity 0.3s;
     pointer-events: none;
 }
 
+.touch-controls .stick::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--reach) - var(--jogs-from) - 1px);
+    border: 1px solid rgba(232, 225, 211, 0.24);
+    border-radius: 50%;
+}
+
 .touch-controls .stick.visible {
     opacity: 1;
 }
 
-.touch-controls .stick.running {
+.touch-controls .stick.jogging::before,
+.touch-controls .stick.sprinting {
     border-color: rgba(255, 207, 176, 0.75);
 }
 

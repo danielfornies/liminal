@@ -8,7 +8,7 @@ import {
     padLook,
     padSticks,
     padWalk,
-    runButtons,
+    sprintButtons,
 } from '../player/pad';
 import { typedKeys } from '../shared/objects';
 import type { Vec2 } from '../types/geometry';
@@ -56,8 +56,8 @@ const choose = (choice: HTMLElement | undefined): void => {
  */
 export class PadControls {
     private readonly down = new Set<PadButton>();
-    /** Whether a press of the left stick has set the body running, until it stands. */
-    private keepsRunning = false;
+    /** Whether a press of the left stick has set the body jogging, until it stands, crouches or is told again. */
+    private jogs = false;
     private lastFrame = 0;
     private isListening = false;
     private travel?: { heading: Heading; next: number };
@@ -122,9 +122,14 @@ export class PadControls {
 
     private walk(hands: PadHands, pressed: PadButton[], left: Vec2, right: Vec2, seconds: number): void {
         const { input } = hands;
-        if (pressed.includes('leftStick')) this.keepsRunning = !this.keepsRunning;
-        const intent = padWalk(left, this.keepsRunning || runButtons.some((button) => this.down.has(button)));
-        if (!intent.forward && !intent.strafe) this.keepsRunning = false;
+        if (pressed.includes('leftStick')) {
+            this.jogs = !this.jogs;
+            if (this.jogs) input.standUp();
+        }
+        if (pressed.includes('crouch')) this.jogs = false;
+        const sprints = sprintButtons.some((button) => this.down.has(button));
+        const intent = padWalk(left, sprints ? 'sprinting' : this.jogs ? 'jogging' : 'walking');
+        if (!intent.forward && !intent.strafe) this.jogs = false;
         input.steer(intent);
         const [round, down] = padLook(right, seconds);
         if (round || down) input.turn([round / lookRadiansPerPixel, down / lookRadiansPerPixel]);

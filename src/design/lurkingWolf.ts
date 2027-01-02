@@ -52,7 +52,7 @@ export const lurkingConfig = {
      * How fast it comes, in metres a second, on its belly under the bank and on its feet outside, faster than anyone runs;
      * how fast it gathers speed, a second; and how many metres out of the mouth it stands up, in how many seconds.
      */
-    comes: { crawling: 1.75, running: 3.7, gathers: 2.6, rises: { from: 1.7, seconds: 0.7 } },
+    comes: { crawling: 1.75, running: 4.2, gathers: 2.6, rises: { from: 1.7, seconds: 0.7 } },
     /** It leaps from this near, in metres. */
     reach: 3.4,
     /** It goes back into its hole, unseen, once they are `lost` metres from it, or it has got no nearer for `patience` seconds. */

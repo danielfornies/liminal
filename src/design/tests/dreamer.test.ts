@@ -5,7 +5,7 @@ import { chunkOfKey } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { archetypeWeights } from '../archetypes';
-import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf, strangeningOf, tintOf } from '../dreamer';
+import { dreamerConfig, echoOf, fade, freshDreamer, hasteOf, leaningOf, strangeningOf, tintOf } from '../dreamer';
 import { homeStreetsAt, journeyPlan } from '../journey';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, tintedTraits, wingMood } from '../moods';
 
@@ -37,6 +37,13 @@ describe('the dreamer', () => {
         fade(dreamer, dreamerConfig.fadeSeconds);
         expect(dreamer.rushing).toBeCloseTo(100 / Math.E);
         expect(dreamer.looked.tender).toBeCloseTo(30 / Math.E);
+    });
+
+    test('takes a sprint for flight anywhere, and a jog only where the place is dark', () => {
+        expect(hasteOf('jogging', 'serene')).toBe(0);
+        expect(hasteOf('jogging', 'creepy')).toBeGreaterThan(0);
+        expect(hasteOf('sprinting', 'serene')).toBeGreaterThan(hasteOf('jogging', 'creepy'));
+        expect(hasteOf('walking', 'menacing')).toBe(0);
     });
 
     test('leaves in the house the tones held longest over the whole walk, and how it was mostly walked', () => {

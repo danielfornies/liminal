@@ -205,7 +205,11 @@ player how tired they are**, with their pace and a stoop when spent: nothing on 
 
 - it is heard only once a run begins to tell, as slow deep breaths;
 - it quickens into panting as the run goes on, gasping when spent;
+- a jog breathes deep but never gasps, and a hill is heard in it sooner;
 - it is held with the head under water.
+
+**Whoever runs hears less.** Their own steps and breath cover what is heard far off, and a knock less so (`covered` in
+`sampleConfig`), so a hint that a walk would catch can be missed at a jog.
 
 How loud each floor is and how much reaches the hall is in `footstepVoices`, and the breathing's levels,
 pace and brightness in `breathingVoice`. **The step levels are set by ear**, and were turned down once for

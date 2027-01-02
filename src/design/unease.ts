@@ -175,7 +175,7 @@ export const uneaseConfig = {
         follows: 5,
         closing: 0.6,
         /** How much faster than someone running it runs, as a share of their speed. */
-        gaining: 0.24,
+        gaining: 0.19,
         /** It catches them here, and comes no closer than `armsLength` to someone walking into it. */
         caughtAt: 0.4,
         armsLength: 1.5,
