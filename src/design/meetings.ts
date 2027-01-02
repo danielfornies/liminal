@@ -262,6 +262,10 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     blockUnderpass: ['sewer', 'alley', 'parking', 'street', 'sea'],
     noodleRow: ['alley', 'arcade'],
     neonLanes: ['alley', 'arcade'],
+    // Where the neon rain and the megastructure meet, each has something of the other
+    buttressStreet: ['megastructure'],
+    lanternMarket: ['megastructure', 'street', 'alley'],
+    outfallBasin: ['megablock', 'sewer', 'works'],
     stackedStreet: ['megastructure', 'street'],
     laundromatLane: ['alley', 'service', 'gasworks'],
     marketSquare: ['alley', 'nightFair'],

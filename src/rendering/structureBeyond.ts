@@ -12,6 +12,7 @@ import {
     floor,
     fract,
     If,
+    length,
     max,
     min,
     mix,
@@ -29,6 +30,7 @@ import { causewayLamp } from '../design/causeways';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { hash13 } from '../materials/volumeMaterial';
+import { livedOn } from './cityBeyond';
 import { band, boxHit, nearer, walkCells } from './rayStructure';
 import { type AirAt, clearThrough } from './skyAir';
 import { boltIn } from './weather/bolts';
@@ -51,6 +53,8 @@ import { lightningColor, towardStrike } from './weather/weatherAir';
  * - A `mast` stands straight out of some towers over the drop, thick where it leaves the wall and a needle from there, and
  *   over the drop it ends in an upright `aerial` with a red light at its tip, which is what lightning strikes (`structureStrikes.ts`).
  * - `cable`s hang over the canyons, each bundle from the tower on one side to the tower on the other.
+ *
+ * **Where somebody lives** the city of the neon rain has got in: a pool of its light between the towers, and its signs on whatever stands in it (`quarter`).
  *
  * **All of it is indoors.** A `lid` closes it over, so high that the haze nearly hides it, and the great banks of lamps in the lid, over
  * every canyon, are its daylight: they warm, dim and go out as the hours pass. Under some beams a `trough` of lamps burns at any hour.
@@ -177,6 +181,22 @@ export const structureBeyondConfig = {
     lift: { share: 0.34, seconds: 72, from: -70, rises: 250, aside: 5, glow: 1.5 },
     /** Whoever still crosses a walkway with a lamp: the share of walkways, and how many seconds from one crossing to the next, half of them out on it. */
     crosser: { share: 0.3, seconds: 96 },
+    /**
+     * **Where somebody lives**: the city of the neon rain has got in here and there, as a pool of its light down between the towers. One in `chance` of
+     * the places `apart` metres from each other has one, at a height in `height`, with signs and windows on whatever stands within `reach` of its
+     * middle; its light fills the haze `soft` metres round, as bright as `haze`, and lies on the concrete as bright as `faces`. **It is only ever far off**: it fades
+     * as the eye comes within `shy` metres of it, so nobody gets there.
+     */
+    quarter: {
+        apart: 290,
+        chance: 0.5,
+        height: [-95, 45],
+        reach: 96,
+        soft: 34,
+        haze: 3.2,
+        faces: 0.07,
+        shy: [120, 210],
+    },
     /** How far off anything of it is looked for, in metres: ahead, and so much further straight up. */
     shownTo: { ahead: 400, overhead: 80 },
     cells: 24,
@@ -1175,6 +1195,72 @@ const ranksBefore = (direction: Node<'vec3'>, air: Node<'vec3'>, thick: Node<'fl
     return colour;
 };
 
+/** What a look meets of the quarters of the neon rain round about: their light in the haze on its way, and the one it ends in, if it does (`lived`, from 0 to 1, in the light of `hue`). */
+type Quarters = { light: Node<'vec3'>; hue: Node<'vec3'>; lived: Node<'float'> };
+
+/**
+ * The quarters round the eye, as the look along `direction` passes them on its way to `point`, `distance` metres off. Each is a ball of light in the
+ * haze, thinning from its middle, so what a look gathers of it is known at once from how near it goes by.
+ */
+const quartersBefore = (direction: Node<'vec3'>, point: Node<'vec3'>, distance: Node<'float'>): Quarters => {
+    const { apart, chance, height, reach, soft, haze, shy } = structureBeyondConfig.quarter;
+    const light = vec3(0).toVar();
+    const hue = vec3(0).toVar();
+    const lived = float(0).toVar();
+    const first = floor(cameraPosition.xz.div(apart).sub(0.5)).toVar();
+    for (const [x, z] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+    ]) {
+        const cell = first.add(vec2(x, z)).toVar();
+        const roll = hash13(vec3(cell, 21.3)).div(chance).toVar();
+        If(roll.lessThan(1), () => {
+            const rolls = rollsOf(roll).toVar();
+            const middle = vec3(
+                cell.x.add(rolls.y.mul(0.6).add(0.2)).mul(apart),
+                mix(height[0], height[1], rolls.z),
+                cell.y.add(rolls.w.mul(0.6).add(0.2)).mul(apart),
+            ).toVar();
+            const to = middle.sub(cameraPosition).toVar();
+            const shown = smoothstep(shy[0], shy[1], length(to)).toVar();
+            // Rose, sodium or a cold blue: what so many signs come to from so far off.
+            const tone = fract(roll.mul(7.9)).toVar();
+            const own = select(
+                tone.lessThan(0.45),
+                vec3(1, 0.2, 0.52),
+                select(tone.lessThan(0.75), vec3(1, 0.47, 0.14), vec3(0.16, 0.62, 1)),
+            )
+                .mul(shown)
+                .toVar();
+            const nearest = dot(to, direction).toVar();
+            const by = sqrt(
+                dot(to, to)
+                    .sub(nearest.mul(nearest))
+                    .max(0)
+                    .add(soft * soft),
+            ).toVar();
+            const gathered = atan(distance.sub(nearest).div(by))
+                .add(atan(nearest.div(by)))
+                .max(0)
+                .mul(soft)
+                .div(by);
+            light.addAssign(
+                own
+                    .mul(gathered)
+                    .mul(exp(nearest.max(0).div(-420)))
+                    .mul(haze / Math.PI),
+            );
+            const off = length(point.sub(middle)).toVar();
+            const within = smoothstep(reach, reach * 0.15, off).toVar();
+            hue.addAssign(own.mul(within));
+            lived.assign(max(lived, within.mul(shown)));
+        });
+    }
+    return { light, hue, lived };
+};
+
 /** What the haze's own colour turns to between the towers: a little greener, as light come a long way through dust. */
 const hazeTint = vec3(0.9, 1.04, 1);
 
@@ -1265,6 +1351,7 @@ export const structureBeyond = (
             const air = airOver(point.y).toVar();
             const colour = air.toVar();
             const clear = float(0).toVar();
+            const quarters = quartersBefore(direction, point, distance);
             If(isMet, () => {
                 // How wide a pixel is where the ray lands, so far detail blurs into a glimmer, not a flicker.
                 const slant = max(abs(dot(normal, direction)), 0.2);
@@ -1301,10 +1388,41 @@ export const structureBeyond = (
                     .add(ownLightAt(point.y, night))
                     .mul(shade)
                     .add(lamps.mul(concrete));
-                colour.assign(lit.mul(clear).add(air.mul(veiled)).add(glow.mul(carried)));
+                const signs = vec3(0).toVar();
+                If(quarters.lived.greaterThan(0.01).and(abs(normal.y).lessThan(0.5)).and(isLid.not()), () => {
+                    const { span, storey } = structureBeyondConfig;
+                    const across = select(abs(normal.x).greaterThan(0.5), point.z, point.x);
+                    const size = vec2(span, storey);
+                    const inPanel = vec2(fract(across.div(size.x)).mul(size.x), fract(point.y.div(storey)).mul(storey));
+                    const key = vec3(
+                        floor(across.div(size.x)),
+                        floor(point.y.div(storey)),
+                        at.bay.x.add(at.bay.z.mul(17)),
+                    );
+                    const wall = livedOn(shared, {
+                        at: inPanel.toVar(),
+                        size,
+                        key: key.toVar(),
+                        seen: { footprint, spread },
+                    });
+                    signs.assign(
+                        wall.glow
+                            .add(wall.aura.mul(0.05))
+                            .mul(0.4)
+                            .mul(smoothstep(0.15, 0.5, quarters.lived)),
+                    );
+                });
+                const quarterLit = quarters.hue.mul(structureBeyondConfig.quarter.faces).mul(shade.add(0.1));
+                colour.assign(lit.add(quarterLit).mul(clear).add(air.mul(veiled)).add(glow.add(signs).mul(carried)));
             }).ElseIf(vastness.greaterThan(0.3), () => {
                 colour.assign(mix(air, ranksBefore(direction, air, haze.a), smoothstep(0.3, 1, vastness)));
             });
+            colour.addAssign(
+                quarters.light
+                    .mul(smoothstep(0.1, 0.8, vastness))
+                    .mul(dot(open, vec3(...hourWeights)))
+                    .mul(4),
+            );
             colour.addAssign(struckLight(shared, direction, { point, normal, seen: distance, clear }));
             colour.addAssign(air.mul(rainOver(shared, direction, distance)));
             const causeway = causewayBefore(shared, direction, distance, ground.well.z.greaterThan(1.5)).toVar();

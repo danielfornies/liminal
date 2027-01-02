@@ -119,9 +119,9 @@ describe('a Drift', () => {
         for (const zone of allPlaces) expect(sides.get(zone)?.size ?? 0, zone).toBeGreaterThan(3);
     });
 
-    test('is laid so only from the sixty-second edition on, and no other dream is', () => {
+    test('is laid so only from the sixty-third edition on, and no other dream is', () => {
         expect(journeyPlan(seed).dealt).toBeDefined();
-        useJourneyEdition(seed, 61);
+        useJourneyEdition(seed, 62);
         expect(journeyPlan(seed).dealt).toBeUndefined();
         useJourneyEdition(seed, latestJourney);
         useDream(seed, presetDream('fever'));

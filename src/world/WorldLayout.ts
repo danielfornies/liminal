@@ -397,6 +397,8 @@ const shoreConfig = {
     foot: 8.5,
     /** No room of the band leads down to the shore this close to a spur of rock across it, in metres along it. */
     offSpur: 17,
+    /** Within so many chunks of a headland, no room that may lead down to the shore is walled off from it by chance. */
+    byHeadland: 5,
     /** Two rooms with their front on the sea never lie this many chunks apart or fewer. */
     frontsApart: 3,
     /** How much of its light a place under the open sky lends its shore at `most`, and between which metres offshore it ends. */
@@ -1047,7 +1049,7 @@ export class WorldLayout {
         const plan = this.journey;
         const inland = this.coast?.inlandOf(sea);
         const from = plan && inland && placeOf(plan, inland)?.along;
-        if (!plan || from === undefined || this.lockRoomOf(sea) || this.landsEndBy(sea) !== 'beach') return;
+        if (!plan || from === undefined || this.lockRoomOf(sea) || !this.leadsAshore(sea)) return;
 
         const lock = this.lockOut(sea, from);
         if (!lock) return;
@@ -1140,10 +1142,10 @@ export class WorldLayout {
 
             const inland = this.coast?.inlandOf(bed);
             const deep = this.offshoreIn(bed);
-            // Whoever came out under a cliff would find no way up.
+            // Whoever came out under a cliff, or past a headland, would find no way up.
             if (
                 !inland ||
-                this.landsEndBy(bed) !== 'beach' ||
+                !this.leadsAshore(bed) ||
                 deepPlaces.includes(this.zoneOf(inland)) ||
                 deep < within[0] ||
                 deep >= within[1]
@@ -1234,7 +1236,8 @@ export class WorldLayout {
                 })),
             );
             for (const bed of beds) {
-                const deep = this.isSea(bed) && coast.bayOf(bed) === bay ? this.offshoreIn(bed) : 0;
+                const isOff = this.isSea(bed) && coast.bayOf(bed) === bay && this.leadsAshore(bed);
+                const deep = isOff ? this.offshoreIn(bed) : 0;
                 if (deep < wayOutConfig.out[0] || deep > wayOutConfig.out[1] || this.isCommitted(bed)) continue;
 
                 const lock = this.lockOut(bed, along, true, beside);
@@ -3341,7 +3344,7 @@ export class WorldLayout {
             .find((chunk) => {
                 const isLaid = this.save.chunks[chunkKey(chunk)]?.archetype === room;
                 if (!this.isSea(chunk) || coast.bayOf(chunk) !== coast.bayOf(shore)) return false;
-                if (this.landsEndBy(chunk) !== 'beach' || (this.isBuilt(chunk) && !isLaid)) return false;
+                if (!this.leadsAshore(chunk) || (this.isBuilt(chunk) && !isLaid)) return false;
                 if (this.lockRoomOf(chunk) || this.holdsSpur(chunk)) return false;
 
                 const out = this.offshoreIn(chunk);
@@ -3377,8 +3380,8 @@ export class WorldLayout {
         const wanted = -coastConfig.beach / 2;
         const { bends, descent, beach } = coastConfig;
         const offshore = coast?.offshoreAt([x, z]) ?? 0;
-        // No one is ever put down on a beach under a cliff.
-        if (!coast || !this.isSea(chunk) || this.landsEndBy(chunk) !== 'beach') return undefined;
+        // No one is ever put down on a beach with no way off it.
+        if (!coast || !this.isSea(chunk) || !this.leadsAshore(chunk)) return undefined;
         if (offshore < bends || offshore > bends + descent.most + beach * 2) return undefined;
 
         const level = this.seaLevelBy(chunk);
@@ -3792,13 +3795,33 @@ export class WorldLayout {
         return way ?? best;
     }
 
+    /**
+     * Whether two neighbouring chunks of the sea lie off the same shore. The sea of each bay is shut off from the next, and from
+     * what lies past the headlands its beach ends at.
+     */
+    private isOneShore(a: ChunkCoordinates, b: ChunkCoordinates): boolean {
+        const { coast } = this;
+        return coast?.bayOf(a) === coast?.bayOf(b) && coast?.isPastHeadland?.(a) === coast?.isPastHeadland?.(b);
+    }
+
+    /** Whether the bed in a chunk of the sea goes up to a beach with a way inland: off no cliff, nor past a headland. */
+    leadsAshore(chunk: ChunkCoordinates): boolean {
+        return this.landsEndBy(chunk) === 'beach' && !this.coast?.isPastHeadland?.(chunk);
+    }
+
+    /** Whether a room of the band lies near a headland that the beach beside it ends at. */
+    private isByHeadland(room: ChunkCoordinates): boolean {
+        const along = this.journey && placeOf(this.journey, room)?.along;
+        const headlands = this.coast?.headlandsOf?.(room) ?? [];
+        return along !== undefined && headlands.some((each) => Math.abs(each - along) < shoreConfig.byHeadland);
+    }
+
     /** What the edge between the sea and a neighbour is; undefined where neither side of it is the sea's. */
     private shoreEdge(key: string): EdgeShape | undefined {
         const [a, b] = chunksOfEdge(key);
         const [seaA, seaB] = [this.isSea(a), this.isSea(b)];
         if (!seaA && !seaB) return undefined;
-        // Each bay's sea has a level of its own, so a reef stands between one and the next.
-        if (seaA && seaB) return { kind: this.coast?.bayOf(a) === this.coast?.bayOf(b) ? 'open' : 'wall' };
+        if (seaA && seaB) return { kind: this.isOneShore(a, b) ? 'open' : 'wall' };
 
         const ashore = seaA ? b : a;
         const zone = this.zoneOf(ashore);
@@ -3811,9 +3834,10 @@ export class WorldLayout {
 
         const random = new SeededRandom(hash(this.seed, key, 'shore'));
         const odds = shoreConfig.edges[zones[zone].enclosure];
-        // The one way down to a cove is never shut by chance.
+        // Neither the one way down to a cove nor the last by a headland is ever shut by chance.
         const isCove = this.coast && this.wayDownTo(this.coast.bayOf(ashore)) !== undefined;
-        return this.shapeEdge(random.weighted(isCove ? { ...odds, wall: 0 } : odds), random);
+        const isKept = isCove || this.isByHeadland(ashore);
+        return this.shapeEdge(random.weighted(isKept ? { ...odds, wall: 0 } : odds), random);
     }
 
     /** The finish of a chunk of the sea: the shore of the place inland of it, or in a preview each in turn. */
@@ -3853,7 +3877,7 @@ export class WorldLayout {
                 if (!within || out < within[0] || out >= within[1] || landsEnd !== end) return [];
                 // The rock that a path winds down stands in the water, and no other room draws its foot.
                 if (isWound(end) && out < shoreConfig.foot && !archetypes[id].landsEnd) return [];
-                if ((isLandlocked || end !== 'beach') && id === 'seaHatch') return [];
+                if ((isLandlocked || !this.leadsAshore(coordinates)) && id === 'seaHatch') return [];
                 if (hasLamps && !plainSea.includes(id)) return [];
                 if (!shores) return [[id, weight ?? 0]];
                 return shores.includes(style) ? [[id, (weight ?? 0) * shoreConfig.ownRooms]] : [];

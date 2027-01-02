@@ -28,7 +28,7 @@ describe('the journey', () => {
             const {
                 everyPlace: { length },
                 homeStreets,
-            } = journeyEditions[62];
+            } = journeyEditions[63];
             const streets = homeStreets.leaving + homeStreets.returning;
             expect(plan.edition).toBe(latestJourney);
             expect(plan.length).toBeGreaterThanOrEqual(length[0] + streets);
@@ -60,7 +60,7 @@ describe('the journey', () => {
         };
         for (const seed of seeds) {
             // From the next edition on, a Drift goes by `placeOrder.ts`.
-            useJourneyEdition(seed, 61);
+            useJourneyEdition(seed, 62);
             const families = familiesOf(journeyPlan(seed));
             useJourneyEdition(seed, latestJourney);
             expect(families[0]).toBe('baths');

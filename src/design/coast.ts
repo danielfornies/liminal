@@ -2,7 +2,7 @@ import { smoothstep } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
-import { type Bays, bayNear, seawardWidthAt, spurBy, standoffAt } from './coastBays';
+import { type Bays, bayNear, headlandsBy, seawardWidthAt, spurBy, standoffAt } from './coastBays';
 import { alongShore, backshoreOf, coastConfig, type LandsEnd, outWhereDeep, type Spur, waterlineOf } from './coastLand';
 import { waveEbb, waveSpan } from './greatWave';
 import { bandHalfWidthAt, bandHeading, bandRoomToward, type JourneyPlan, laysTideSpurs, placeOf } from './journey';
@@ -13,8 +13,12 @@ import { worldConfig } from './worldConfig';
 export type Coast = {
     /** How far a world point lies offshore, in metres out from the band's edge; negative inland. */
     offshoreAt: (point: Vec2) => number;
-    /** The spur of rock that cuts off the shore by a chunk; undefined where none does. */
+    /** The spur of rock across the shore nearest a chunk, in its bay or at a headland of it; undefined where none is. */
     spurAt?: (chunk: ChunkCoordinates) => Spur | undefined;
+    /** Whether a chunk lies past a headland its bay's beach ends at, where nobody comes. */
+    isPastHeadland?: (chunk: ChunkCoordinates) => boolean;
+    /** How far along the walk the headlands lie that the beach a chunk lies by ends at, in chunks; none where it runs on. */
+    headlandsOf?: (chunk: ChunkCoordinates) => Vec2 | undefined;
     /** The bay a chunk lies by. */
     bayOf: (chunk: ChunkCoordinates) => number;
     /** Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. */
@@ -61,23 +65,29 @@ const onLattice = (at: (point: Vec2) => number): ((point: Vec2) => number) => {
     };
 };
 
+/** How far past a headland, in chunks, a chunk's middle lies once none of the headland's rock can be in it. */
+const clearOfHeadland = 1.15;
+
 /**
- * The spur of rock that cuts off a bay's shore; undefined where none does. Where the tide has a say in it, its tip stands
- * under water even once the great wave has come as near as that bay lets it, so nobody ever walks round it dry.
+ * The spurs of rock across a bay's shore: the one that cuts it off, and those at its headlands. Where the tide has a say in
+ * them, their tips stand under water even once the great wave has come as near as that bay lets it, so nobody ever walks
+ * round one dry.
  */
-const spurIn = (seed: number, { edition, spine: [start] }: JourneyPlan, bays: Bays, bay: number): Spur | undefined => {
-    const along = spurBy(seed, bays, bay);
-    if (along === undefined) return undefined;
+const spursIn = (seed: number, { edition, spine: [start] }: JourneyPlan, bays: Bays, bay: number): Spur[] => {
+    const across = spurBy(seed, bays, bay);
+    const alongs = [...(across === undefined ? [] : [across]), ...(headlandsBy(bays, bay) ?? [])];
+    if (!alongs.length) return [];
 
     const [x, z] = bandHeading(seed);
     // The sea lies square to the band's heading, on the one side of it.
     const outward: Vec2 = [-z * bays.side, x * bays.side];
     const { until, under } = coastConfig.spur;
     const [, nearest] = waveSpan(bays, bay, true);
-    return {
+    const tip = laysTideSpurs(edition) ? outWhereDeep(waveEbb(nearest) + under) : until;
+    return alongs.map((along) => ({
         along: alongShore([(start.x + x * along) * size, (start.z + z * along) * size], outward),
-        until: laysTideSpurs(edition) ? outWhereDeep(waveEbb(nearest) + under) : until,
-    };
+        until: tip,
+    }));
 };
 
 /** The coast along a journey, on the side its bays lie. */
@@ -109,12 +119,31 @@ export const layCoast = (seed: number, plan: JourneyPlan, bays: Bays): Coast => 
         return (beyond - standoffAt(seed, bays, projected(point))) * size;
     });
     const bayOf = (chunk: ChunkCoordinates) => bayNear(bays, projected(middleOf(chunk))) ?? 0;
+    const spurs = bays.bays.map((_, bay) => spursIn(seed, plan, bays, bay));
+    const [headingX, headingZ] = heading;
+    const outward: Vec2 = [-headingZ * bays.side, headingX * bays.side];
+    const headlandsOf = (chunk: ChunkCoordinates) => headlandsBy(bays, bayOf(chunk));
     const seaChunks = new Map<string, boolean>();
     const inland = new Map<string, ChunkCoordinates | undefined>();
     return {
         offshoreAt,
         bayOf,
-        spurAt: (chunk) => spurIn(seed, plan, bays, bayOf(chunk)),
+        spurAt: (chunk) => {
+            const here = alongShore(middleOf(chunk), outward);
+            const off = ({ along }: Spur) => Math.abs(along - here);
+            return spurs[bayOf(chunk)]?.reduce<Spur | undefined>(
+                (near, spur) => (near && off(near) <= off(spur) ? near : spur),
+                undefined,
+            );
+        },
+        headlandsOf,
+        isPastHeadland: (chunk) => {
+            const headlands = headlandsOf(chunk);
+            if (!headlands) return false;
+
+            const along = projected(middleOf(chunk));
+            return along < headlands[0] - clearOfHeadland || along > headlands[1] + clearOfHeadland;
+        },
         isSea: (chunk) => {
             const key = chunkKey(chunk);
             let sea = seaChunks.get(key);

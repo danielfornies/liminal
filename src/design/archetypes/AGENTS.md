@@ -455,6 +455,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     not one sign;
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
     windows go down storey after storey into the rain, neon running down its walls.
+  - **where it meets the megastructure** (`concreteAndNeon.ts`, favoured along their border by `design/meetings.ts`):
+    - a street at the foot of the structure (`buttressStreet`): neon down one hand, and on the other one wall with no top, ribs raking up it with
+      lamps let into the ground between them, a number in no numerals painted as tall as a house, and the way on cut through the wall itself;
+    - a lantern market (`lanternMarket`) under the structure's beams: shops down both sides, yellow paper lanterns under awnings on lattices of rod,
+      crates and bicycles left before them. It is the one warm place there, so keep cold light out of it;
+    - the megastructure has the outfall basin (`outfallBasin`): a building on one stem in black water, widening as it climbs until it is the
+      ceiling, with pipes that pour from every side of it.
   - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and
     the only rubbish is one row of bins, all alike, put out for collection (`binsPutOut`).
   - Blocks built against an open edge leave the way over it free where `mouthAcross` puts it, as the sweeps do, so
@@ -1304,7 +1311,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a warm pool at the railing, a deck under cane, lemons, the chapel, an old tree over two benches. A new one is an entry in
     `sceneOf`, set out by how far it lies out to sea and along the shore of its middle. One that stands across the border of two rooms is laid by
     `context.acrossRooms`. Lines and places on a cliff's face are in `faceLines.ts`;
-  - where a beach is cut off, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
+  - where a beach is cut off, and at the headlands it ends at, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are
     black smokers (`addSmoker`), people of drowned stone going down together, one of whom has turned round, the bow of a
