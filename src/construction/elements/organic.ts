@@ -19,7 +19,9 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
 import type { Quad } from '../quads';
-import { airOverFloor, hewRock, prismOfRock, slabOfRock } from './hewn';
+import { airOverFloor, hewRock, leveeOfRock, prismOfRock } from './hewn';
+import { layRoughRock } from './rockFloor';
+import type { RockGrain } from './rockRelief';
 
 /**
  * Building blocks for architecture that is not a box: walls of any plan, floors of any outline and at
@@ -278,21 +280,20 @@ const addRubble = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, mat
 };
 
 /**
- * A lip of rock along an edge, thick and running down into what is under it, which a carved cave melds into
- * its own rock; where none does, a heap of boulders along it.
+ * A lip of rock along `path`, a brink at the height of its floor: broad at its foot and never the same height for long. A
+ * carved cave melds it into its own rock; where none does, it is a heap of boulders.
  */
 const addRockLip = (
     context: ChunkContext,
-    from: Vec2,
-    to: Vec2,
-    floor: Vec2,
-    { material, height }: { material: MaterialKey; height: number },
+    path: readonly Vec3[],
+    { material = 'concrete', height = guardHeightOf('rock') }: GuardOptions,
 ): void =>
-    hewRock(
-        context,
-        [slabOfRock(from, to, 0.3, [floor[0] - 0.6, floor[1] - 0.6], [floor[0] + height, floor[1] + height])],
-        () => addRubble(context, from, to, floor, material, height),
-    );
+    hewRock(context, [leveeOfRock(path, height, context.origin)], () => {
+        for (const [index, to] of path.slice(1).entries()) {
+            const from = path[index];
+            addRubble(context, [from[0], from[2]], [to[0], to[2]], [from[1], to[1]], material, height);
+        }
+    });
 
 /** Turned balusters between a plinth and a broad handrail, as a palace stair or terrace has. */
 const addBalustrade = (context: ChunkContext, posts: readonly Vec3[], height: number, material: MaterialKey) => {
@@ -417,7 +418,14 @@ const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, o
         case 'none':
             return;
         case 'rock':
-            return addRockLip(context, from, to, floor, { material, height });
+            return addRockLip(
+                context,
+                [
+                    [from[0], floor[0], from[1]],
+                    [to[0], floor[1], to[1]],
+                ],
+                { material, height },
+            );
         case 'parapet':
         case 'seamed':
             return addParapet(context, from, to, floor, { material, height, seamed: style === 'seamed' });
@@ -443,7 +451,8 @@ export const guardFor = (context: ChunkContext, options: GuardOptions): GuardOpt
 
 /**
  * Stops anyone walking on a floor at `floor` (or sloping from `floor[0]` to `floor[1]`) from stepping off
- * the edge `from`–`to`, while bodies well below or above pass. Shown as a railing, parapet or glass.
+ * the edge `from`–`to`, while bodies well below or above pass. Shown as a railing, parapet or glass, unless the caller
+ * draws it (`isDrawn`).
  */
 export const addEdgeGuard = (
     context: ChunkContext,
@@ -451,6 +460,7 @@ export const addEdgeGuard = (
     to: Vec2,
     floor: number | Vec2,
     asked: GuardOptions = {},
+    isDrawn = true,
 ): void => {
     const options = guardFor(context, asked);
     const heights: Vec2 = typeof floor === 'number' ? [floor, floor] : floor;
@@ -462,7 +472,7 @@ export const addEdgeGuard = (
             top: Math.max(a[1], b[1]) + 1.1,
         });
     }
-    guardVisual(context, from, to, heights, options);
+    if (isDrawn) guardVisual(context, from, to, heights, options);
     const style = options.style ?? 'railing';
     if (style !== 'none' && heights[0] === heights[1])
         context.addRail(from, to, heights[0], options.height ?? guardHeightOf(style));
@@ -475,6 +485,8 @@ export type SlabOptions = {
      * laid over it to walk on (see `hewn.ts`).
      */
     hewn?: boolean;
+    /** What shaped the rock of its top, if that is rock as it was found: lumpy to look at, and walked as if level. */
+    grain?: RockGrain;
     material?: MaterialKey;
     sideMaterial?: MaterialKey;
     /** The soffit seen from below, when it differs from the sides. */
@@ -508,7 +520,9 @@ export const addSlab = (
     };
     if (hewn) {
         hewRock(context, [prismOfRock(outline, [top - thickness, top - 0.03])], build);
-        context.mesh.polygon(material, outline, top, 'up');
+        if (options.grain && outline.length === 4)
+            layRoughRock(context, material, outline.map(([x, z]): Vec3 => [x, top, z]) as Quad, options.grain, 'round');
+        else context.mesh.polygon(material, outline, top, 'up');
         context.hewn.air.push(airOverFloor(outline, top));
     } else {
         build();
@@ -620,7 +634,7 @@ export const addShaft = (context: ChunkContext, rect: Rect, options: ShaftOption
     const floor = options.floor ?? 'concrete';
     const shape: Vec2[] = outline ? [...outline] : rectCorners(rect);
     context.floorHoles.push(rect);
-    context.flatten(expandRect(rect, 1));
+    context.flatten(rect, 1);
     context.placement.reserve(expandRect(rect, 0.4));
     if (outline) {
         context.mesh.polygon(context.info.zone.materials.floor, rectCorners(rect), 0, 'up', [shape]);
@@ -649,6 +663,9 @@ export const addPathGuard = (
     options: GuardOptions & { closed?: boolean; gaps?: readonly Vec2[] } = {},
 ): void => {
     const points = options.closed ? [...path, path[0]] : path;
+    // Rock runs on round the bends of a path, so it is laid a whole stretch at a time.
+    const isRock = options.style === 'rock';
+    const stretches: Vec3[][] = [];
     let distance = 0;
     for (let i = 0; i < points.length - 1; i++) {
         const [a, b] = [points[i], points[i + 1]];
@@ -657,8 +674,14 @@ export const addPathGuard = (
             const t = (along - distance) / length;
             return lerp2(a, b, t);
         };
-        for (const [from, to] of outsideOf([distance, distance + length], options.gaps ?? []))
-            addEdgeGuard(context, at(from), at(to), floor, options);
+        for (const [from, to] of outsideOf([distance, distance + length], options.gaps ?? [])) {
+            addEdgeGuard(context, at(from), at(to), floor, options, !isRock);
+            const [[x0, z0], [x1, z1]] = [at(from), at(to)];
+            const last = stretches[stretches.length - 1]?.at(-1);
+            if (!last || Math.hypot(last[0] - x0, last[2] - z0) > 1e-3) stretches.push([[x0, floor, z0]]);
+            stretches[stretches.length - 1].push([x1, floor, z1]);
+        }
         distance += length;
     }
+    if (isRock) for (const stretch of stretches) addRockLip(context, stretch, options);
 };

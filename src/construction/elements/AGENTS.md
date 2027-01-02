@@ -552,6 +552,20 @@ Caves are hollowed out instead (`carveCave`, `caveHollow.ts`):
   folds, run in runnels, blown with blisters and split where it shrank.
 - **The relief only cuts rock back below head height**, but for slow swells, so the ways stay as wide as they were laid.
   Along the seams it is the same whatever the grain, since a cave and a hall of hell may share a mouth.
+- **The floor of a cave is rock too** (`rockFloor.ts`), and never a level way from door to door. Its lie comes from the world
+  (`floorRelief` in `rockRelief.ts`): beds breaking off in low steps, tipped slabs and a worn runnel in a cave; sheets of
+  set lava ending in blunt toes, pillows and splits in hell. It rises to meet the walls, and the zone's floor lies over the
+  rock as grit where it gathers, in the hollows.
+  - It is a relief of the chunk's ground, as on open land, so **whatever stands on it asks `context.groundHeight`** or is drawn
+    in a frame. What needs a level place calls `context.flatten`, which on rock reaches less than a metre past it.
+  - It is level in doorways, round stairs and along holes. Across an open edge it runs on into the next cave, both working
+    it out alike from the world. Under a flood it only rises, so the water is never too deep to stand in.
+  - `CaveOptions.floor` calms it (a mine was levelled once), keeps it low, or lays a shore of sand over it.
+  - Squares of it that lie in the walls are not drawn, and neither is any rock well under it.
+- **A narrow way over a drop is rough as well** (`layRoughRock`): hell's bridges, its circles and the ledges down a shaft. It is
+  lumpy by a hand at most and walked as if even.
+- The lip along lava is a levee (`leveeOfRock` in `hewn.ts`), broad at its foot and never the same height for long. Lay it
+  before the cave is carved, or it is built as a row of boulders instead of melded into the rock.
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
 - However narrow a cave's door, a body fits through it: the grid that stops bodies at the rock leaves the

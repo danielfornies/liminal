@@ -54,7 +54,7 @@ export type TerrainShape = {
     swell?: Swell;
     /** Chunk-local areas kept level with the floor plane, such as around pools and ruins. */
     flatAreas: readonly FlatArea[];
-    /** Knolls, hollows and banks of the chunk's own on top of the land (see {@link Relief}); none when left out. */
+    /** Knolls, hollows and banks of the chunk's own on top of the land, or the lie of a cave's rock floor; none when left out. */
     relief?: Relief;
     /** A round of still water of the chunk's own, lying in whatever hollow its relief makes for it. */
     pond?: Pond;
@@ -77,8 +77,9 @@ export type Pond = { center: Vec2; radius: number; surface: number };
 export type Flood = { bed?: Relief; surface: number; water: MaterialKey };
 
 /**
- * How far the ground rises or sinks at each point of a square grid over the chunk, `reliefSteps` cells each way
- * and row by row from its corner, in metres. It is 0 along the border, where the ground meets the next chunk's.
+ * How far the ground rises or sinks at each point of a square grid over the chunk, row by row from its corner, in metres:
+ * `reliefSteps` cells each way in the open, and twice as many on the floor of a cave. In the open it is 0 along the border,
+ * where the ground meets the next chunk's.
  */
 export type Relief = readonly number[];
 
@@ -111,6 +112,8 @@ const soilWander = { reach: 5, wavelength: 7.5, ragged: 1.2, raggedWavelength: 1
 /** How far from the chunk's border a pad's level fades out, so the ground still meets its neighbours. */
 const borderMeters = 4;
 const flattenMeters = 3.5;
+/** The same for the rock floor of a cave, which rises and falls far less, for the slope and for its way in from the border. */
+const rockSlopeMeters = 0.9;
 /** Ground right by an opening stays level with its floor this far before sloping away. */
 const apronMeters = 1.4;
 
@@ -155,7 +158,7 @@ export const levelledAmong = (rect: Rect, stood: readonly Vec2[], eased = false)
 const distanceOutside = (rect: Rect, [x, z]: Vec2): number =>
     Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
 
-export const isFlat = ({ ground, flood }: TerrainShape): boolean => !ground && !flood?.bed;
+export const isFlat = ({ ground, flood, relief }: TerrainShape): boolean => !ground && !flood?.bed && !relief;
 
 /**
  * Where a chunk-local point falls once nudged by a slow noise, in the same chunk-local metres: the line
@@ -394,11 +397,12 @@ export const landWater = (
 
 /** How far a chunk's own relief lifts the ground at a chunk-local point. */
 const reliefAt = (relief: Relief, [x, z]: Vec2): number => {
-    const scale = reliefSteps / worldConfig.chunkSize;
-    const [u, v] = [clamp(x * scale, 0, reliefSteps), clamp(z * scale, 0, reliefSteps)];
-    const [i, j] = [Math.min(reliefSteps - 1, Math.floor(u)), Math.min(reliefSteps - 1, Math.floor(v))];
+    const row = Math.round(Math.sqrt(relief.length));
+    const steps = row - 1;
+    const scale = steps / worldConfig.chunkSize;
+    const [u, v] = [clamp(x * scale, 0, steps), clamp(z * scale, 0, steps)];
+    const [i, j] = [Math.min(steps - 1, Math.floor(u)), Math.min(steps - 1, Math.floor(v))];
     const [s, t] = [u - i, v - j];
-    const row = reliefSteps + 1;
     const at = j * row + i;
     return (
         (relief[at] * (1 - s) + relief[at + 1] * s) * (1 - t) +
@@ -408,17 +412,27 @@ const reliefAt = (relief: Relief, [x, z]: Vec2): number => {
 
 /**
  * Ground height at a chunk-local point, from the chunk's floor plane: above or below it as the land
- * rolls, and level with it over the chunk's pads. 0 everywhere on a built floor, but for one that is flooded.
+ * rolls, and level with it over the chunk's pads. 0 everywhere on a built floor, but for one that is flooded and the
+ * rock floor of a cave.
  */
 export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
-    const { ground, origin, flood } = shape;
-    if (!ground) return flood?.bed ? reliefAt(flood.bed, point) : 0;
+    const { ground, origin, flood, relief } = shape;
+    if (!ground) {
+        const bed = flood?.bed ? reliefAt(flood.bed, point) : 0;
+        return relief ? bed + reliefAt(relief, point) * (1 - levelledAt(shape, point)) : bed;
+    }
 
     const [x, z] = point;
     const land = worldGround(shape.seed, origin, ground, [x + origin[0], z + origin[1]]) - shape.elevation;
-    const height = shape.relief ? land + reliefAt(shape.relief, point) : land;
-    if (!shape.flatAreas.length) return height;
+    const height = relief ? land + reliefAt(relief, point) : land;
+    return height * (1 - levelledAt(shape, point));
+};
 
+/** How far a chunk's flat areas bring a chunk-local point level with the floor plane, from 0 to 1. */
+const levelledAt = (shape: TerrainShape, point: Vec2): number => {
+    if (!shape.flatAreas.length) return 0;
+
+    const [x, z] = point;
     const size = worldConfig.chunkSize;
     const flattened = shape.flatAreas.reduce((factor, area) => {
         const level = 1 - smoothstep(0, slopeMeters(shape, area, point), distanceOutside(area.rect, point));
@@ -431,18 +445,21 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
         return factor * (1 - level * free);
     }, 1);
     const border = Math.min(x, z, size - x, size - z);
-    return height * (1 - (1 - flattened) * smoothstep(0, borderMeters, border));
+    return (1 - flattened) * smoothstep(0, shape.ground ? borderMeters : rockSlopeMeters, border);
 };
 
 /**
- * Over how many metres the land comes level at `point`, beside a flat area: about `flattenMeters` where its slope is even
- * all round, and by a slow noise over the land from that to half as long again where it is `eased` (`easedSlope`).
+ * Over how many metres the ground comes level at `point`, beside a flat area: on a cave's rock, `rockSlopeMeters`. The land
+ * takes about `flattenMeters` where its slope is even all round, and by a slow noise over it from that to half as long again
+ * where it is `eased` (`easedSlope`).
  */
-const slopeMeters = ({ seed, origin }: TerrainShape, { eased }: FlatArea, [x, z]: Vec2): number =>
-    eased
-        ? flattenMeters *
-          lerp(...easedSlope, valueNoise((x + origin[0]) / 4.3, (z + origin[1]) / 4.3, hash(seed, 'eased')))
-        : flattenMeters;
+const slopeMeters = ({ ground, seed, origin }: TerrainShape, { eased }: FlatArea, [x, z]: Vec2): number =>
+    !ground
+        ? rockSlopeMeters
+        : eased
+          ? flattenMeters *
+            lerp(...easedSlope, valueNoise((x + origin[0]) / 4.3, (z + origin[1]) / 4.3, hash(seed, 'eased')))
+          : flattenMeters;
 
 /** World height of the ground at a world point inside the chunk: the chunk's floor plane on a built floor. */
 export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number => {

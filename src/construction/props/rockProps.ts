@@ -367,10 +367,11 @@ export const addLavaToe = (
             // The ropes bow forward in the middle, where it ran fastest.
             const rope = 0.5 + 0.5 * Math.sin((along - 0.2 * across * across) * reach * 21 + seed);
             const lump = valueNoise(side * 3 + seed, along * 5, 2.2);
+            const at: Vec2 = [from[0] + out[0] * ahead - out[1] * side, from[1] + out[1] * ahead + out[0] * side];
             positions.push(
-                from[0] + out[0] * ahead - out[1] * side,
-                height * crown * (0.78 + 0.22 * rope + 0.2 * lump) - 0.015,
-                from[1] + out[1] * ahead + out[0] * side,
+                at[0],
+                context.groundHeight(at) + height * crown * (0.78 + 0.22 * rope + 0.2 * lump) - 0.015,
+                at[1],
             );
         }
     const index: number[] = [];
@@ -449,9 +450,11 @@ const workLampCandela = 9;
 /** A work lamp on a pole stood on the floor, its caged bulb on an arm: lit, failing, or dead. */
 export const addLampPost = (context: ChunkContext, [x, z]: Vec2, state: FixtureState, height = 1.75): void => {
     const { mesh } = context;
-    mesh.taperedTube('metalDark', [x, 0, z], [x, height, z], [0.045, 0.025], 6);
-    mesh.tube('metalDark', [x, height - 0.05, z], [x + 0.3, height - 0.08, z], 0.018, 5);
-    addBulb(context, [x + 0.3, height - 0.08, z], { material: 'workLamp', candela: workLampCandela, state });
+    const foot = context.groundHeight([x, z]);
+    const top = foot + height;
+    mesh.taperedTube('metalDark', [x, foot - 0.05, z], [x, top, z], [0.045, 0.025], 6);
+    mesh.tube('metalDark', [x, top - 0.05, z], [x + 0.3, top - 0.08, z], 0.018, 5);
+    addBulb(context, [x + 0.3, top - 0.08, z], { material: 'workLamp', candela: workLampCandela, state });
     context.addCircleCollider([x, z], 0.1);
 };
 
@@ -496,21 +499,16 @@ const addFloodMount = (context: ChunkContext, mount: FloodMount): Vec3 => {
         return head;
     }
     const [x, z] = mount.foot;
-    const { height } = mount;
+    const ground = context.groundHeight(mount.foot);
+    const [hips, head] = [ground + mount.height * 0.55, ground + mount.height];
     const turn = random.range(0, Math.PI * 2);
     for (let leg = 0; leg < 3; leg++) {
-        const angle = turn + (leg / 3) * Math.PI * 2;
-        mesh.tube(
-            'metalDark',
-            [x, height * 0.55, z],
-            [x + Math.cos(angle) * 0.42, 0, z + Math.sin(angle) * 0.42],
-            0.016,
-            4,
-        );
+        const foot = polar(mount.foot, turn + (leg / 3) * Math.PI * 2, 0.42);
+        mesh.tube('metalDark', [x, hips, z], [foot[0], context.groundHeight(foot), foot[1]], 0.016, 4);
     }
-    mesh.tube('metalDark', [x, height * 0.55, z], [x, height - 0.1, z], 0.022, 5);
+    mesh.tube('metalDark', [x, hips, z], [x, head - 0.1, z], 0.022, 5);
     context.addCircleCollider([x, z], 0.3);
-    return [x, height, z];
+    return [x, head, z];
 };
 
 /**
@@ -1511,6 +1509,7 @@ export const addRimstonePool = (context: ChunkContext, center: Vec2, radii: Vec2
     const { mesh } = context;
     context.addEmitter('spout', [center[0], rim, center[1]]);
     const outline = ragged(context, center, radii, { turn, rough: 0.1, corners: 14 });
+    context.flatten(boundsOf(outline));
     mesh.wall('flowstone', outline, [-0.05, rim], 1, { closed: true, smooth: true });
     mesh.wall('flowstone', outline, [-0.05, rim], -1, { closed: true, smooth: true });
     mesh.polygon('caveWater', outline, rim - 0.06, 'up');

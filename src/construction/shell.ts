@@ -20,6 +20,7 @@ import { buildFacade } from './elements/facades';
 import { buildLandBorder } from './elements/landBorders';
 import { drawLandFace } from './elements/landFace';
 import { drawOuterWalls } from './elements/outerWalls';
+import type { RockFloor } from './elements/rockFloor';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { standSea } from './elements/standingSea';
 import { runWallMouldings } from './elements/wallOrders';
@@ -85,6 +86,9 @@ const buildSkirts = (
     const step = size / count;
     const skirt = (side: Side, from: Vec2, to: Vec2, normal: Vec3) => {
         const [h0, h1] = [groundHeight(terrain, from), groundHeight(terrain, to)];
+        // A floor level with the next one's leaves no seam to close.
+        if (!terrain.ground && h0 === 0 && h1 === 0) return;
+
         const below = beside[side] ?? Number.POSITIVE_INFINITY;
         const foot = Math.min(h0 - skirtDepth.ground, h1 - skirtDepth.ground, below - skirtDepth.floor);
         mesh.quad(
@@ -423,15 +427,24 @@ export const buildGround = (
         holes = [],
         raised = 0,
         beside = {},
-    }: { holes?: readonly Rect[]; raised?: number; beside?: Partial<Record<Side, number>> } = {},
+        rockFloor,
+    }: {
+        holes?: readonly Rect[];
+        raised?: number;
+        beside?: Partial<Record<Side, number>>;
+        /** The floor of a cave, which has a grid and grounds of its own. */
+        rockFloor?: RockFloor;
+    } = {},
 ): void => {
-    const count = Math.round(worldConfig.chunkSize / cellMeters);
+    const count = rockFloor?.count ?? Math.round(worldConfig.chunkSize / cellMeters);
     const { step, points, cells, between } = groundGrid(count);
     const heightOf = heightsOf(terrain);
     const heights = points.map(heightOf);
-    const layers = soilLayers(terrain, floor, count);
+    const layers = rockFloor?.layers ?? soilLayers(terrain, floor, count);
     const heightAt = (point: Vec2): number => between(heights, point);
-    for (const { rect, corners } of cells) {
+    for (const [cell, { rect, corners }] of cells.entries()) {
+        if (rockFloor?.buried[cell]) continue;
+
         if (!holes.some((hole) => rectsOverlap(hole, rect))) {
             const outline = corners.map((index): Vec3 => [points[index][0], heights[index], points[index][1]]) as Quad;
             const normals = corners.map((index) => groundNormal(heightOf, points[index])) as Quad;
@@ -513,6 +526,7 @@ const shapeShell = (context: ChunkContext): void => {
         buildGround(mesh, context.terrain, floor, groundCellMeters, {
             holes: context.floorHoles,
             beside: floorsBeside(context.info),
+            ...(context.rockFloor ? { rockFloor: context.rockFloor } : {}),
         });
     }
     if (!context.isOutdoor) {

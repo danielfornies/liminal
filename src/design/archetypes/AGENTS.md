@@ -383,7 +383,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   rock a few metres in from each mouth, so the ways on show as lights (`lightTheWay`), strung on a line of their own, so a
   wing whose power is failing takes fewer of them; where that would spoil the dark, moss or worms mark the mouths instead.
   What a cave is lit by claims its floor before the rock is carved (`nookBy`), and the rock opens round it.
-  Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
+  Some caves have hands, herds and hunts painted in ochre on the rock at eye height. **No cave has a path laid through it**: the
+  ways are uneven rock with grit in its hollows, here wider and there narrower.
   - **a cavern, a mine gallery or a bat roost may lie under black water** (`design/floods.ts`), and a cavern is then lit by moss alone;
   - a cavern of stalagmites and stalactites, lit over a whole stretch by a pool with tubes burning under its water, by a fire
     before painted walls, or by moss;

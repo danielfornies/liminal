@@ -439,7 +439,7 @@ export type RockPoolOptions = {
 export const addRockPool = (context: ChunkContext, outline: readonly Vec2[], options: RockPoolOptions): void => {
     const hole = expandRect(boundsOf(outline), 0.05);
     context.floorHoles.push(hole);
-    context.flatten(expandRect(hole, 0.9));
+    context.flatten(hole, 0.9);
     for (const rect of options.keeps ?? [expandRect(hole, 0.35)]) context.placement.reserve(rect);
     mendFloor(context, hole, outline);
     const inward = signedArea(outline) > 0 ? 1 : -1;
@@ -499,7 +499,7 @@ export const addFissure = (context: ChunkContext, outline: readonly Vec2[], opti
     const { depth } = options;
     const hole = boundsOf(outline);
     context.floorHoles.push(hole);
-    context.flatten(expandRect(hole, 1));
+    context.flatten(hole, 1);
     context.placement.reserve(expandRect(hole, 0.4));
     mendFloor(context, hole, outline);
     const inward = signedArea(outline) > 0 ? 1 : -1;

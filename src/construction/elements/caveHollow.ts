@@ -5,7 +5,7 @@ import { compass } from '../../shared/geometry';
 import { clamp, middleOfSpan, smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { hashUnit } from '../../shared/random';
-import { mergeRuns, rectEncloses } from '../../shared/rect';
+import { expandRect, mergeRuns, rectEncloses } from '../../shared/rect';
 import { length3, unit } from '../../shared/vectors';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -24,13 +24,14 @@ import {
 import { meshField } from '../sculpt/surfaceNets';
 import { edgeOpeningHeight } from '../walls';
 import type { Keepout } from './rock';
+import { type FloorLie, type FloorMouth, layRockFloor } from './rockFloor';
 import { type RockGrain, roughen } from './rockRelief';
 
 /**
  * Caves hollowed out of solid rock rather than walled with it. The air of a cave is a distance field:
  * chambers domed over, passages round in section, room kept clear for stairs and pools, chimneys up to
  * the day. The rock round it is meshed as one surface that runs from the floor up the walls and over the
- * roof without a seam, lumpy at every scale.
+ * roof without a seam, lumpy at every scale. The floor is rock as well, rising and falling (`rockFloor.ts`).
  *
  * Where two such caves meet through an opening, each shapes the mouth from the edge alone, in world space,
  * so the passage runs on from one chunk into the next unbroken. Near the edges a room's chambers and
@@ -64,6 +65,8 @@ export type CaveOptions = {
     rugged?: number;
     /** What shaped the rock; broken, if not said. */
     grain?: RockGrain;
+    /** How its floor lies, if not as caves' do. */
+    floor?: FloorLie;
 };
 
 /** A spot on the rock: a point on its surface and the unit normal pointing out into the cave. */
@@ -299,8 +302,14 @@ export const distanceToPath = (points: readonly Vec2[], x: number, z: number): n
     return Math.sqrt(best);
 };
 
-/** A passage, round in section, its floor `half` either side of the path and its crown at `roof`. */
-const passageSolid = (points: readonly Vec2[], half: number, roof: number): Solid => {
+/** How much wider a passage is at its widest, in metres: water and lava never cut a way as wide here as there. */
+const passageWidens = 0.45;
+
+/**
+ * A passage, round in section, its floor `half` either side of the path and its crown at `roof`, and here and there up to
+ * `widens` wider.
+ */
+const passageSolid = (points: readonly Vec2[], half: number, roof: number, widens = 0): Solid => {
     const path = points.filter((_, index) => index % 2 === 0 || index === points.length - 1);
     const middle = Math.min(0.8, roof * 0.3);
     const rise = roof - middle;
@@ -310,13 +319,18 @@ const passageSolid = (points: readonly Vec2[], half: number, roof: number): Soli
     const zs = path.map(([, z]) => z);
     return {
         field: (x, y, z) => {
-            const d = distanceToPath(path, x, z) / across;
+            const away = distanceToPath(path, x, z);
+            const wider =
+                widens > 0 && away > across * 0.6 && away < across + 1.6
+                    ? widens * Math.max(0, valueNoise(x * 0.5, 2.3, z * 0.5))
+                    : 0;
+            const d = away / (across + wider * 1.6);
             const h = (y - middle) / rise;
             return (Math.sqrt(d * d + h * h) - 1) * scale;
         },
         bounds: [
-            [Math.min(...xs) - across, middle - rise, Math.min(...zs) - across],
-            [Math.max(...xs) + across, roof, Math.max(...zs) + across],
+            [Math.min(...xs) - across - widens, middle - rise, Math.min(...zs) - across - widens],
+            [Math.max(...xs) + across + widens, roof, Math.max(...zs) + across + widens],
         ],
     };
 };
@@ -384,15 +398,33 @@ const stairRoof = (context: ChunkContext): number =>
             .map((edge) => edge.level + 3.6),
     );
 
-/** The nearest of `solids` to a point, skipping those whose bounds lie well away from it. */
+/** How far past its chunk a cave's fields are asked, in metres: a cell of its rock and a bit. */
+const asked = 2;
+
+/**
+ * The nearest of `solids` to a point, skipping those whose bounds lie well away from it. A room lays hundreds of them, so
+ * they are looked up by the square metre of floor they stand over.
+ */
 const nearestOf = (solids: readonly Solid[]): Field => {
+    if (!solids.length) return () => 4;
+
+    const across = worldConfig.chunkSize + asked * 2;
+    const squares = Array.from({ length: across * across }, (): number[] => []);
+    const square = (at: number) => clamp(Math.floor(at + asked), 0, across - 1);
+    for (const [index, { bounds }] of solids.entries()) {
+        const [low, high] = bounds;
+        for (let j = square(low[2] - 1); j <= square(high[2] + 1); j++)
+            for (let i = square(low[0] - 1); i <= square(high[0] + 1); i++) squares[j * across + i].push(index);
+    }
     const fields = solids.map(({ field }) => field);
     const reaches = Float64Array.from(
         solids.flatMap(({ bounds: [low, high] }) => [...low.map((end) => end - 1), ...high.map((end) => end + 1)]),
     );
     return (x, y, z) => {
         let nearest = 4;
-        for (let index = 0; index < fields.length; index++) {
+        const near = squares[square(z) * across + square(x)];
+        for (let each = 0; each < near.length; each++) {
+            const index = near[each];
             const at = index * 6;
             if (
                 x < reaches[at] ||
@@ -423,7 +455,7 @@ const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: re
         if (space.kind === 'chamber') solids.push(chamberSolid(space.center, space.radii, space.turn, space.roof));
         else if (space.kind === 'passage') {
             const points = fromTheMouths(space.points, mouths, size);
-            solids.push(passageSolid(points, space.half, space.roof));
+            solids.push(passageSolid(points, space.half, space.roof, passageWidens));
             if (space.core) cores.push(passageSolid(points, space.core.half, space.core.roof));
         } else if (space.kind === 'clearing') clearings.push(clearingSolid(space.keepout, space.roof));
         else if (space.kind === 'chimney') chimneys.push(capsule(space.from, space.to, space.radius));
@@ -457,6 +489,7 @@ const hewnFieldsOf = (context: ChunkContext) => {
     const air = nearestOf(context.hewn.air);
     const rock = nearestOf(context.hewn.rock);
     const skin = worldConfig.wallHalfThickness;
+    const hasRock = context.hewn.rock.length > 0;
     return {
         any: context.hewn.air.length + context.hewn.rock.length > 0,
         /** How far a point lies in from the edge walls' skin of rock, from 0 at it to 1 clear of it. */
@@ -467,6 +500,8 @@ const hewnFieldsOf = (context: ChunkContext) => {
          * it, at a point in world space `world`.
          */
         meld: (open: number, [x, y, z]: Vec3, [wx, wy, wz]: Vec3, reach: number): number => {
+            if (!hasRock) return open;
+
             const hewn = rock(x, y, z);
             // Further off than its lumps and the fillet reach, it changes nothing.
             if (mostLumps - hewn - (1 - reach) * 2 + meldWidth < open) return open;
@@ -499,7 +534,7 @@ const airOf = (
     const ceiling = context.ceilingHeight;
     const mouthFields = mouths.map((mouth) => mouthField(mouth, size, [ox + shift, info.elevation, oz]));
     const cores = nearestOf(shape.cores);
-    // The rock stops a hand under the floor, except down the pits, shafts and fissures already cut in it.
+    // The pits, shafts and fissures already cut in the floor.
     const holes = [...context.floorHoles];
     const hewn = hewnFieldsOf(context);
     const overHole = (x: number, z: number): boolean => holes.some((hole) => rectEncloses(hole, [x, z]));
@@ -527,16 +562,28 @@ const airOf = (
         open = Math.min(open, walked + hewnSlack);
         open = Math.max(open, y - (ceiling - 0.3));
         for (const chimney of shape.chimneys) open = Math.min(open, chimney.field(x, y, z));
-        open = overHole(x, z) ? Math.min(open, y * 3 - 0.8) : Math.max(open, -0.45 - y);
+        if (overHole(x, z)) open = Math.min(open, y * 3 - 0.8);
         const world: Vec3 = [x + ox + shift, y + info.elevation, z + oz];
         open = roughen(open, world, y, blend, { rugged, grain });
-        open += (Math.min(open, Math.max(cores(x, y, z), -0.45 - y)) - open) * blend;
+        open += (Math.min(open, cores(x, y, z)) - open) * blend;
         if (!hewn.any) return open;
 
         // Blended rather than cut, so the rock rounds off into the air kept over steps instead of meeting it square.
         return smoothMin(melded ? hewn.meld(open, [x, y, z], world, hewn.reach(x, z)) : open, walked, 0.35);
     };
 };
+
+/** How far round the foot of a stair the floor is level, in metres. */
+const stairMargin = 0.3;
+
+/** Where the floor runs on over an edge: wherever a cave carved alike lies level beyond it with no doorway between them. */
+const floorMouthsOf = ({ info }: ChunkContext, mouths: readonly Mouth[], seams: Record<Side, Seam>): FloorMouth[] =>
+    mouths.flatMap(({ side, along }) => {
+        const { shape, level } = info.edges[side];
+        if (seams[side] !== 'joined' || shape.kind === 'door' || Math.abs(level) > 0.05) return [];
+
+        return [{ side, middle: middleOfSpan(along), half: (along[1] - along[0]) / 2 }];
+    });
 
 /** The height of the roof over `[x, z]`, found by climbing out of the air and closing in on the rock. */
 const roofOver = (air: Field, ceiling: number, [x, z]: Vec2): number | undefined => {
@@ -564,6 +611,13 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
     const shape = shapeOf(context, options.spaces, mouths);
     const { rugged = 1, grain = 'broken' } = options;
     const air = airOf(context, shape, mouths, seams, { rugged, grain, melded: true });
+    layRockFloor(context, air, {
+        grain,
+        mouths: floorMouthsOf(context, mouths, seams),
+        rock: grain === 'molten' ? 'hellFloor' : options.materials[0],
+        level: [...context.stairwells, ...context.hewn.ground].map((rect) => expandRect(rect, stairMargin)),
+        lie: options.floor ?? {},
+    });
     meshRock(context, air, seams, options.materials);
     const blocked = stopAtRock(
         context,
@@ -598,6 +652,9 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
 /** The most cells the rock is meshed in across a chunk: fine enough for the joints of broken rock to show. */
 const finestAcross = 64;
 
+/** How far under the floor the rock is meshed, in metres: past any slope between two of its points. */
+const unseenBelow = 0.32;
+
 /**
  * Meshes the rock round `air` on a lattice set in world space, so that neighbouring caves sample their
  * seams alike, and keeps the faces this chunk owns: its own half of a joined seam, the whole of a capped
@@ -608,7 +665,9 @@ const meshRock = (context: ChunkContext, air: Field, seams: Record<Side, Seam>, 
     const [ox, oz] = context.origin;
     const across = Math.max(24, Math.round(finestAcross * Math.min(1, mesh.detail)));
     const cell = size / across;
-    const lowest = Math.floor((-0.9 + info.elevation) / cell) * cell - info.elevation;
+    // Down a hole the rock of its brink and of whatever bridges it shows from beneath.
+    const deepest = context.floorHoles.length ? -0.9 : -0.65;
+    const lowest = Math.floor((deepest + info.elevation) / cell) * cell - info.elevation;
     const layers = Math.ceil((context.ceilingHeight + 0.6 - lowest) / cell) + 1;
     const slack = cell * 0.01;
     const keepsAcross = (start: number, along: boolean, low: Seam, high: Seam): boolean => {
@@ -619,12 +678,19 @@ const meshRock = (context: ChunkContext, air: Field, seams: Record<Side, Seam>, 
             : start < (high === 'capped' ? size + slack : size - slack);
         return lowOk && highOk;
     };
+    const holes = context.floorHoles.map((hole) => expandRect(hole, cell * 2));
+    /** Whether rock at a height shows: under the floor nobody sees it but down a hole. */
+    const shows = (x: number, y: number, z: number): boolean =>
+        y > Math.min(0, context.groundHeight([x, z])) - unseenBelow || holes.some((hole) => rectEncloses(hole, [x, z]));
     const { positions, normals } = meshField((x, y, z) => -air(x, y, z), {
         origin: [-cell, lowest, -cell],
         counts: [across + 3, layers, across + 3],
         cell,
-        keeps: ([x, , z], axis) =>
-            keepsAcross(x, axis === 0, seams.w, seams.e) && keepsAcross(z, axis === 2, seams.n, seams.s),
+        isRough: true,
+        keeps: ([x, y, z], axis) =>
+            keepsAcross(x, axis === 0, seams.w, seams.e) &&
+            keepsAcross(z, axis === 2, seams.n, seams.s) &&
+            shows(x, y, z),
     });
     const [dry, wet] = [materials[0], materials.at(-1) ?? materials[0]];
     for (let v = 0; v < positions.length; v += 9) {

@@ -1,8 +1,8 @@
 import { distanceToSegment, pointInPolygon } from '../../shared/geometry';
 import { clamp, lerp } from '../../shared/math';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import type { Bounds, Field, Solid } from '../sculpt/sdf';
+import { type Bounds, type Field, type Solid, valueNoise } from '../sculpt/sdf';
 
 /**
  * Rock left standing where a cave is cut: a stair hewn out of the wall, a lip of rock at the brink of a lava
@@ -122,6 +122,59 @@ export const slabOfRock = (from: Vec2, to: Vec2, half: number, bottom: Vec2, top
         [to[0] - nx, to[1] - nz],
     ];
     return { field, bounds: boundsOfPoints(corners, [Math.min(...bottom), Math.max(...top)]) };
+};
+
+/** How far a lip of rock leans out at its foot for every metre it stands, how its height varies, and how its flanks do. */
+const lipLie = { spread: 0.5, uneven: 0.42, wander: 0.26 } as const;
+
+/**
+ * Rock the lava or the water left along a brink, `path` being the floor at its foot: a low levee, about `height` high and
+ * never the same height for long, broad at its foot and blunt at its crown. `origin` is the chunk's corner.
+ */
+export const leveeOfRock = (path: readonly Vec3[], height: number, [ox, oz]: Vec2): Solid => {
+    const crown = 0.2;
+    const tallest = height * (1 + lipLie.uneven);
+    const reach = crown + (tallest + 0.6) * lipLie.spread + lipLie.wander;
+    const legs = path.slice(1).map((to, index) => {
+        const from = path[index];
+        const [dx, dz] = [to[0] - from[0], to[2] - from[2]];
+        return { x: from[0], z: from[2], dx, dz, y: from[1], dy: to[1] - from[1], square: dx * dx + dz * dz || 1e-6 };
+    });
+    const field: Field = (x, y, z) => {
+        let nearest = Number.POSITIVE_INFINITY;
+        let foot = 0;
+        for (let index = 0; index < legs.length; index++) {
+            const leg = legs[index];
+            const t = clamp(((x - leg.x) * leg.dx + (z - leg.z) * leg.dz) / leg.square, 0, 1);
+            const offX = x - leg.x - leg.dx * t;
+            const offZ = z - leg.z - leg.dz * t;
+            const square = offX * offX + offZ * offZ;
+            if (square >= nearest) continue;
+
+            nearest = square;
+            foot = leg.y + leg.dy * t;
+        }
+        const away = Math.sqrt(nearest);
+        // Too far off for how it wanders to matter.
+        if (away > reach + 0.8) return away - reach;
+
+        const wx = x + ox;
+        const wz = z + oz;
+        const under = foot + height * (1 + lipLie.uneven * valueNoise(wx * 0.9, 3.7, wz * 0.9)) - y;
+        const half = crown + Math.max(0, under) * lipLie.spread + lipLie.wander * valueNoise(wx * 1.5, y, wz * 1.5);
+        return Math.max(away - half, -under, foot - 0.6 - y) * 0.9;
+    };
+    const [[x0, y0, z0], [x1, y1, z1]] = boundsOfPoints(
+        path.map(([x, , z]): Vec2 => [x, z]),
+        [Math.min(...path.map(([, y]) => y)) - 0.6, Math.max(...path.map(([, y]) => y)) + tallest],
+    );
+    return {
+        field,
+        bounds: [
+            [x0 - reach, y0, z0 - reach],
+            [x1 + reach, y1, z1 + reach],
+        ],
+    };
 };
 
 /**
