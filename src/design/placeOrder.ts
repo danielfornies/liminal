@@ -47,13 +47,14 @@ export const placeOrderConfig = {
      * one end of it, and the walk is about so much longer there, as a share of its length.
      */
     convent: { clear: 2, costs: 0.7 },
-    /**
-     * How much likelier the walk is to come by a convent through places that suit it, and how seldom over the clouds, whose lanes a
-     * cliff would cut off.
-     */
+    /** How much likelier the walk is to come by the coast through places that go well with it than through one that clashes (`clashes`). */
     suits: 30,
-    aloft: 0.01,
-    /** How many walks are drawn, at the most, for one that goes well with the convents beside it. */
+    /**
+     * How ill a place goes with what lies beside it: one that does not suit a convent, one that no beach can be come to from, and the
+     * ways over the clouds by a convent, whose cliff would cut off their lanes.
+     */
+    clashes: { convent: 1, beach: 3, lanes: 100 },
+    /** How many walks are drawn, at the most, for one that goes well with the coast beside it. */
     attempts: 16,
     /** How far past the streets of home another place lies to either side of the one straight on. */
     ways: 4,
@@ -269,10 +270,23 @@ const leadsHome = (from: From, index: number, left: number): boolean =>
     passes[index].some(([entry, exit]) => beside.get(from)?.has(entry) && comesHome(exit, left & ~(1 << index)));
 
 /**
- * The ground a walk is dealt over: the seed of its world, from where to where, and the convents beside it (`held`), behind each of
- * which the places stay as they are for a while.
+ * The ground a walk is dealt over: the seed of its world, from where to where, the convents beside it (`held`), behind each of
+ * which the places stay as they are for a while, and the beaches that are come down to from it.
  */
-export type DealtGround = Bay & { seed: number; held: readonly Bay[] };
+export type DealtGround = Bay & { seed: number; held: readonly Bay[]; beaches: readonly Bay[] };
+
+/** How ill places go with the coast beside them: nothing where every one of them suits it. */
+const clashesOf = ({ held, beaches }: DealtGround, places: readonly DealtPlace[]): number => {
+    const { clashes, convent } = placeOrderConfig;
+    const isBy = (bays: readonly Bay[], { from, to }: Bay) =>
+        bays.some((bay) => from < bay.to + convent.clear && to > bay.from - convent.clear);
+    return places.reduce((sum, place) => {
+        const { aloft } = zones[place.zone];
+        const byConvent = aloft ? clashes.lanes : besideConvent.includes(place.zone) ? 0 : clashes.convent;
+        const byBeach = aloft || place.zone === 'hell' ? clashes.beach : 0;
+        return sum + (isBy(held, place) ? byConvent : 0) + (byBeach && isBy(beaches, place) ? byBeach : 0);
+    }, 0);
+};
 
 /** What a dreamer chose of a walk: a family, and how much likelier, here longer, each of its places is. */
 type Chosen = { family: FamilyId; themes?: Partial<Record<ZoneId, number>> };
@@ -338,9 +352,8 @@ const waysThrough = (
     dealt: readonly DealtStretch[],
     { family, themes = {} }: Chosen,
 ): { places: DealtPlace[]; weight: number }[] => {
-    const { seed, held } = ground;
-    const { suits, convent } = placeOrderConfig;
-    const { clear } = convent;
+    const { seed } = ground;
+    const { suits } = placeOrderConfig;
     const index = families.indexOf(family);
     const left = leftAfter(dealt);
     const after = left & ~(1 << index);
@@ -355,11 +368,7 @@ const waysThrough = (
         .filter((order) => beside.get(last)?.has(order[0]) && comesHome(order[order.length - 1], after))
         .map((order) => {
             const places = layPlaces(ground, order, { from: at, lengths: laid, after: still });
-            const beside = places.filter(({ from, to }) =>
-                held.some((each) => from < each.to + clear && to > each.from - clear),
-            );
-            if (beside.some(({ zone }) => zones[zone].aloft)) return { places, weight: placeOrderConfig.aloft };
-            return { places, weight: beside.every(({ zone }) => besideConvent.includes(zone)) ? suits : 1 };
+            return { places, weight: suits / (1 + suits * clashesOf(ground, places)) };
         });
 };
 
@@ -381,15 +390,7 @@ const dealStretch = (ground: DealtGround, dealt: readonly DealtStretch[], chosen
     return { family: chosen.family, places: ways[Number(drawn)].places };
 };
 
-/** How ill the places of a walk go with the convents beside it: nothing where every one of them suits. */
-const clashesOf = ({ held }: DealtGround, dealt: readonly DealtStretch[]): number =>
-    dealt
-        .flatMap(({ places }) =>
-            places.filter((place) => held.some(({ from, to }) => place.from < to && place.to > from)),
-        )
-        .reduce((sum, { zone }) => sum + (zones[zone].aloft ? 100 : besideConvent.includes(zone) ? 0 : 1), 0);
-
-/** The rest of a walk after what is `dealt` of it, drawn by the rules: of a few such walks, the one that goes best with its convents. */
+/** The rest of a walk after what is `dealt` of it, drawn by the rules: of a few such walks, the one that goes best with its coast. */
 const dealRest = (ground: DealtGround, dealt: readonly DealtStretch[]): DealtStretch[] => {
     let best: { walk: DealtStretch[]; clashes: number } | undefined;
     for (let attempt = 0; attempt < placeOrderConfig.attempts && best?.clashes !== 0; attempt++) {
@@ -399,7 +400,10 @@ const dealRest = (ground: DealtGround, dealt: readonly DealtStretch[]): DealtStr
             const random = new SeededRandom(hash(ground.seed, 'next family', attempt, ...before));
             walk.push(dealStretch(ground, walk, { family: random.weighted(nextFamilies(ground, walk)) }));
         }
-        const clashes = clashesOf(ground, walk);
+        const clashes = clashesOf(
+            ground,
+            walk.flatMap(({ places }) => places),
+        );
         if (!best || clashes < best.clashes) best = { walk, clashes };
     }
     return best?.walk ?? [...dealt];

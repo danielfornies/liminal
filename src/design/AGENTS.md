@@ -112,6 +112,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
+| `placeOrder.ts` | The order of a Drift through every place there is: which place may follow which, and how long each is |
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
 | `sleeping.ts` | What comes of falling asleep in the dream: being carried further on, or a knock that comes nearer each time they sleep on |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
@@ -220,6 +221,22 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   and themes both share come up most. `weight` sets which relative comes next most often. A preset
   (`presets.ts`) can narrow the families, scale single themes, let unrelated families follow one another and
   shorten the blend.
+- **Every place there is, each after one it could lie beside** (`placeOrder.ts`), from the sixty-third edition on, in a dream that sets
+  off down the streets of home. Any other dream goes by the families above, and Fever by none at all.
+  - **Which may follow which is chosen by hand**, place by place (`neighbours`), so a walk never goes from an overgrown park into the
+    megastructure. What may lie by the streets of home at either end is a list of its own (`besideHome`).
+  - **Each place has a stretch of the walk to itself**, right across the band (`placeOnWalk` in `journey.ts`), so no way through misses
+    one. It is a district of its own, whatever its shape. How long it is goes by what it is (`lengths`) and by the world (`uneven`).
+  - **A family's places come one after the other**, in any order that leads on. A family is only drawn where a walk could still come
+    through all the rest and end by home (`comesHome`).
+  - **Behind a convent the places stand still**: each goes on past one end of it at least (`convent`), or whoever walked through the convent
+    would miss one.
+  - **It goes by its coast** (`clashes`): of a few walks the rules draw (`attempts`), a world takes the one whose places suit it best. The
+    ways over the clouds keep clear of convents, and of beaches as hell does, since nobody comes down to one from either.
+  - **Pockets still slip in**, but only of what may lie beside the place they stand in, and of what leaks in anywhere (`pocketsIn`).
+  - What the dreamer leans to makes a place longer or shorter here, rather than likelier. No place is ever left out.
+  - To change how long the whole walk is, change `everyPlace` in the edition. A chunk of it is about 1.25 rooms of the way on, and
+    a room about 18 m on foot: some 75 minutes without a stop.
 - **The streets of home.** From the forty-sixth edition a Drift sets off down the estate on the hill (`homeStreets`, § The
   streets of home) and comes back to the exit by it. The walk is longer by both, and its families share what lies between.
 - **Halls in the fairs.** From the ninth edition, a fair district is cut into precincts of three rooms,
@@ -1854,7 +1871,8 @@ a few metres (`archetypes/homePatio.ts`), and the gate of the patio on the middl
   order. The walk comes onto them over open ground (`isWayHome`), whatever it comes out of. Their mood is `eerie`, and they grow stranger all the way to the exit (`homecoming` in `strangenessConfig`).
 - **Where you leave them by is where you come to** (`ways` in `journeyConfig`), from edition 49 on. The band stays wide past them, and
   another family of places lies to the left, ahead and to the right (`wayFromHomeAt`), on the level of the street. The stretch
-  after next leans to kin of the one you came by (`familyOddsAt`).
+  after next leans to kin of the one you came by (`familyOddsAt`). From edition 63 on the first place of the walk lies ahead, and for a
+  few rooms others that go with it to either side (`waysBeside`): by the railway a street, the shops or the school, where one does.
 - **The land round them lies level with them** (`streets` in `landForm.ts`), on the way out and on the way back, so no street meets
   a cliff. Nothing over the clouds or under the ground comes right before the way back: a meadow does (`wayHomeZone`).
 - **No bay of the sea comes near them**, on either way. The walk opens wide round home and never narrows on them, or a street

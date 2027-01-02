@@ -34,6 +34,8 @@ walking through. Read [`src/design/AGENTS.md`](../../../src/design/AGENTS.md) fi
 ## 3. Place it in the world
 
 - Add it to its family's `zones` (as a district) or `pockets` (as a place that slips in), with a weight.
+- A district also needs a length and its neighbours in `src/design/placeOrder.ts`, or a Drift never comes through it. What a Drift
+  comes through changes with it, so that goes by a new edition (`journeyEditions`).
 - Where it meets a particular neighbour by design, add an `edgeOverrides` entry in `worldConfig.ts`, keyed
   by the two ids sorted and joined by `|`.
 

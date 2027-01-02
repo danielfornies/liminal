@@ -6,7 +6,7 @@ import { type ChunkCoordinates, outwardOf, sides, type ZoneId } from '../types/w
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
 import { type Arrival, arrivalIn } from './arrivals';
-import { type Bays, layBays, seawardWidthAt } from './coastBays';
+import { type Bays, landsEndOf, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
 import { homeRailway } from './homeRailway';
 import {
@@ -3318,6 +3318,7 @@ const dealtGround = (seed: number, { length, homeStreets, bays }: JourneyShapeLa
     held: (bays?.bays ?? [])
         .filter((_, bay) => bays?.kinds[bay] === 'hanging')
         .map(({ from, to }) => ({ from: from - conventGround.past, to: to + conventGround.past })),
+    beaches: (bays?.bays ?? []).filter((_, bay) => bays && landsEndOf[bays.kinds[bay]] === 'beach'),
 });
 
 /** The families of a world's stretches, in order, as laid by `edition` and chosen so far by its dreamer. */
