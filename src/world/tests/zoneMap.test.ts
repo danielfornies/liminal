@@ -137,6 +137,8 @@ describe('theme areas', () => {
                 for (let z = -30; z < 30; z++) {
                     // A building among the villas stands by itself on purpose.
                     if (villaBuildingAt(seed, { x, z })) continue;
+                    // So does a room of back-of-house where three places meet, which is no district's theme.
+                    if (transitionConfig.connective.includes(zone(x, z))) continue;
 
                     const around = [zone(x + 1, z), zone(x - 1, z), zone(x, z + 1), zone(x, z - 1)];
                     if (!around.some((other) => belongs(zone(x, z), other))) lonely++;

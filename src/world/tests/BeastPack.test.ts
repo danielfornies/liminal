@@ -60,7 +60,7 @@ const pack = (kind: Beast, lying: PassedBeast[]) => {
     return { beastPack, puppets, places, woken, reaching, run };
 };
 const lyingAt = (...distances: number[]): PassedBeast[] =>
-    distances.map((distance, index) => ({ key: `w${index}`, beast: 'wreck', stone: 'rustDeep', distance }));
+    distances.map((distance, index) => ({ key: `w${index}`, beast: 'wreck', cut: { stone: 'rustDeep' }, distance }));
 
 describe('the beasts that hunt together', () => {
     test('others they have walked past get up one after another, and never more than there may be', () => {
@@ -85,7 +85,9 @@ describe('the beasts that hunt together', () => {
     });
 
     test('leave alone what is not of their kind, and a wolf hunts alone', () => {
-        const other = pack('wreck', [{ key: 'w0', beast: 'wolf', stone: 'basalt', distance: 9 }]);
+        const other = pack('wreck', [
+            { key: 'w0', beast: 'wolf', cut: { stone: 'basalt', breed: 'old' }, distance: 9 },
+        ]);
         other.beastPack.begin(usual, 'first', player);
         other.run(100);
         expect(other.woken).toEqual(['first']);

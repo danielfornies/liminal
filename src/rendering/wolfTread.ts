@@ -1,6 +1,7 @@
-import { huntingFrame, type WolfLeg, wolfLegs } from '../construction/props/huntingWolf';
+import { huntingWolves, type WolfLeg, wolfLegs } from '../construction/props/huntingWolf';
 import { distanceBetween } from '../shared/geometry';
 import { clamp, dampFactor, lerp, smoothFraction, smoothstep } from '../shared/math';
+import type { WolfBreed } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { footAt, shareOf } from './beastPose';
 import { wolfGait } from './wolfGait';
@@ -23,8 +24,8 @@ type Tread = Paw & { stride: number; lifted?: { at: number; from: Vec2; ground: 
 /** Its four paws, and how it goes, in metres and radians for each metre of its gait, by which it knows where to set them down. */
 export type WolfTread = { paws: readonly Tread[]; onward: Vec2; turning: number };
 
-/** Where the wolf is: `walked` as its pose has it (`BeastPose`). */
-export type WolfPlace = { feet: Vec3; turn: number; size?: number; walked: number };
+/** Where a wolf of some `breed` is: `walked` as its pose has it (`BeastPose`). */
+export type WolfPlace = { breed: WolfBreed; feet: Vec3; turn: number; size?: number; walked: number };
 
 /** How high the ground is at a place in the world, for someone standing at the height `feet`. */
 export type GroundUnder = (at: Vec2, feet: number) => number;
@@ -93,7 +94,11 @@ const fromWolf = ({ feet, turn, size = 1 }: WolfPlace, [x, z]: Vec2): Vec2 => {
     return [dx * cosine - dz * sine, dx * sine + dz * cosine];
 };
 
-const restOf = (leg: WolfLeg): Vec2 => [huntingFrame.feet[leg][0], huntingFrame.feet[leg][2]];
+/** Where the paw of `leg` rests, from where the wolf stands. */
+const restOf = ({ breed }: WolfPlace, leg: WolfLeg): Vec2 => {
+    const [aside, , ahead] = huntingWolves[breed].frame.feet[leg];
+    return [aside, ahead];
+};
 
 /** The paws of a wolf that has only now come to stand there, each where its gait has it. */
 export const treadBegun = (place: WolfPlace, under: GroundUnder): WolfTread => {
@@ -102,7 +107,7 @@ export const treadBegun = (place: WolfPlace, under: GroundUnder): WolfTread => {
     const paws = wolfLegs.map((leg): Tread => {
         const share = shareOf(walked, stride, starts[leg]);
         const { ahead, up, fold } = footAt(share, wolfGait);
-        const [aside, rest] = restOf(leg);
+        const [aside, rest] = restOf(place, leg);
         const at = beside(place, [aside, rest + ahead]);
         const from: Vec2 = [aside, rest - (stride * planted) / 2];
         const ground = groundAt(place, at, under);
@@ -129,7 +134,7 @@ const landingOf = (
 ): Vec2 => {
     const { feet, turn } = place;
     const there: Vec3 = [feet[0] + onward[0] * metres, feet[1], feet[2] + onward[1] * metres];
-    return beside({ ...place, feet: there, turn: turn + clamp(turning * metres, -0.6, 0.6) }, restOf(leg));
+    return beside({ ...place, feet: there, turn: turn + clamp(turning * metres, -0.6, 0.6) }, restOf(place, leg));
 };
 
 /** The paws of the wolf once it has gone from `before` to `place` at `speed` metres a second. */
@@ -203,7 +208,7 @@ export const treadOn = (
 
 /** A paw on the ground, dragged along where the wolf has left it further behind than its leg reaches. */
 const heldBack = (paw: Tread, leg: WolfLeg, place: WolfPlace, under: GroundUnder): Tread => {
-    const rest = beside(place, restOf(leg));
+    const rest = beside(place, restOf(place, leg));
     const at: Vec2 = [paw.at[0], paw.at[2]];
     const most = treadConfig.behind * (place.size ?? 1);
     const left = distanceBetween(rest, at);

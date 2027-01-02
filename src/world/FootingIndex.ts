@@ -19,6 +19,33 @@ const cellMeters = 1;
 /** An upward face in chunk-local metres: its corners' x, y, z in turn, and how a step on it sounds. */
 type Footing = { surface: FootstepSurface; corners: Float32Array };
 
+/** The upward faces of one material, nine numbers each. */
+type Faces = { surface: FootstepSurface; corners: Float32Array };
+
+/** The faces of a batch that can be stood on, if a step on it sounds of anything. */
+const facesOf = ({ slot, indices, corners }: WeldedGeometry): Faces[] => {
+    const surface = footstepOf(slot.material);
+    if (!surface) return [];
+
+    const { positions, normals, covers } = corners;
+    const upward: number[] = [];
+    for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+        if (normals[a * 3 + 1] + normals[b * 3 + 1] + normals[c * 3 + 1] < minimumUpward * 3) continue;
+
+        // Ground laid over another is what one steps on where it hides most of it.
+        if (covers && covers[a] + covers[b] + covers[c] < 1.5) continue;
+
+        upward.push(a, b, c);
+    }
+    const faces = new Float32Array(upward.length * 3);
+    for (const [index, corner] of upward.entries()) {
+        for (let axis = 0; axis < 3; axis++) faces[index * 3 + axis] = positions[corner * 3 + axis];
+        if (covers) faces[index * 3 + 1] += laidOver;
+    }
+    return upward.length ? [{ surface, corners: faces }] : [];
+};
+
 /** Height of the triangle at `(x, z)`, or `undefined` when the point lies outside it seen from above. */
 const heightOn = ({ corners: c }: Footing, x: number, z: number): number | undefined => {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = c;
@@ -35,17 +62,20 @@ const heightOn = ({ corners: c }: Footing, x: number, z: number): number | undef
 
 /**
  * What the ground of a chunk is made of underfoot, read from its built geometry: every face that can be
- * stood on, sorted into a grid of cells so a step looks only at the faces around it. Built on first use,
- * so only chunks someone walks through pay for it.
+ * stood on, sorted into a grid of cells so a step looks only at the faces around it. They are picked out at once, so the
+ * geometry need not be kept for them, and sorted on first use, so only chunks someone walks through pay for it.
  */
 export class FootingIndex {
     private cells?: Footing[][];
+    private faces: Faces[];
 
     constructor(
-        private readonly batches: readonly WeldedGeometry[],
+        batches: readonly WeldedGeometry[],
         /** Chunk size in metres; local coordinates run from 0 to it. */
         private readonly size: number,
-    ) {}
+    ) {
+        this.faces = batches.flatMap(facesOf);
+    }
 
     /** The surface under a chunk-local point for feet at `feet`: the highest within reach, if any. */
     surfaceAt([x, z]: Vec2, feet: number): FootstepSurface | undefined {
@@ -85,26 +115,9 @@ export class FootingIndex {
         if (this.cells) return this.cells;
 
         const cells: Footing[][] = Array.from({ length: this.perSide ** 2 }, () => []);
-        for (const {
-            slot,
-            indices,
-            corners: { positions, normals, covers },
-        } of this.batches) {
-            const surface = footstepOf(slot.material);
-            if (!surface) continue;
-
-            for (let i = 0; i < indices.length; i += 3) {
-                const [a, b, c] = [indices[i] * 3, indices[i + 1] * 3, indices[i + 2] * 3];
-                if (normals[a + 1] + normals[b + 1] + normals[c + 1] < minimumUpward * 3) continue;
-
-                // Ground laid over another is what one steps on where it hides most of it.
-                if (covers && covers[indices[i]] + covers[indices[i + 1]] + covers[indices[i + 2]] < 1.5) continue;
-
-                const corners = new Float32Array(9);
-                corners.set(positions.subarray(a, a + 3));
-                corners.set(positions.subarray(b, b + 3), 3);
-                corners.set(positions.subarray(c, c + 3), 6);
-                if (covers) for (const y of [1, 4, 7]) corners[y] += laidOver;
+        for (const { surface, corners: all } of this.faces) {
+            for (let at = 0; at < all.length; at += 9) {
+                const corners = all.subarray(at, at + 9);
                 const footing = { surface, corners };
                 const xs = [corners[0], corners[3], corners[6]];
                 const zs = [corners[2], corners[5], corners[8]];
@@ -115,6 +128,7 @@ export class FootingIndex {
                 }
             }
         }
+        this.faces = [];
         this.cells = cells;
         return cells;
     }

@@ -5,13 +5,13 @@ import { railTunnelAt } from '../design/homeRailway';
 import {
     bandRoomBeside,
     besideHomeStreets,
+    climatesOf,
     drawTheme,
     hasHomeStreets,
     homeStreetsAt,
     isConventGround,
     journeyEditionOf,
     keepsLevels,
-    laysClimates,
     laysKindredBands,
     type Stretch,
     seasideThemes,
@@ -376,20 +376,61 @@ const bandAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): Zone
     return clashes ? buffer : band;
 };
 
+/** Whether a chunk's ground is laid out as a whole, so that nothing else may stand on it: the estate on the hill, and the convent's. */
+const isHeldGround = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): boolean =>
+    keepsItsGround(seed, coordinates, zone) || (zone === cliffZone && isConventGround(seed, warped(seed, coordinates)));
+
 /**
- * What stands on a chunk of open country at the border of other country whose weather never meets its own, where one of
- * the two gives way as unrelated places indoors do (see {@link isBuffer}), or undefined.
+ * What would stand on a chunk of open country at the border of other country that does not belong under one sky with it,
+ * where one of the two gives way as unrelated places indoors do (see {@link isBuffer}), or undefined. Held ground never does.
  */
-const countryAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId | undefined => {
-    if (!laysClimates(journeyEditionOf(seed)) || zones[zone].enclosure !== 'outdoor') return undefined;
+const countryFor = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId | undefined => {
+    const climates = climatesOf(journeyEditionOf(seed));
+    if (!climates || zones[zone].enclosure !== 'outdoor') return undefined;
     if (chunkStrangeness(seed, coordinates) >= transitionConfig.surrealFrom) return undefined;
 
+    const holds = (chunk: ChunkCoordinates, its: ZoneId) => climates === 'passages' && isHeldGround(seed, chunk, its);
     for (const [dx, dz] of ringOffsets) {
-        const other = settledZone(seed, { x: coordinates.x + dx, z: coordinates.z + dz });
-        const country = countryBetween(zone, other);
-        if (country && yieldsTo(seed, zone, other)) return country;
+        const beside = { x: coordinates.x + dx, z: coordinates.z + dz };
+        const other = settledZone(seed, beside);
+        const country = countryBetween(zone, other, climates);
+        if (!country || holds(coordinates, zone)) continue;
+        if (holds(beside, other) || yieldsTo(seed, zone, other)) return country;
     }
     return undefined;
+};
+
+/** What took the place of the last of its own theme beside a chunk, where all of it round the chunk gave way: a scrap of country left alone goes too. */
+const countryRound = (seed: number, { x, z }: ChunkCoordinates, zone: ZoneId): ZoneId | undefined => {
+    if (climatesOf(journeyEditionOf(seed)) !== 'passages' || isHeldGround(seed, { x, z }, zone)) return undefined;
+
+    const sides = [
+        { x: x + 1, z },
+        { x: x - 1, z },
+        { x, z: z + 1 },
+        { x, z: z - 1 },
+    ].filter((beside) => settledZone(seed, beside) === zone);
+    const countries = sides.flatMap((beside) => countryFor(seed, beside, zone) ?? []);
+    return countries.length === sides.length ? countries[0] : undefined;
+};
+
+/**
+ * What stands on a chunk of open country at such a border (see {@link countryFor}): a building there is the back-of-house
+ * where it would come up against an indoor place unrelated to it, or against the building of another border.
+ */
+const countryAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId | undefined => {
+    const country = countryFor(seed, coordinates, zone) ?? countryRound(seed, coordinates, zone);
+    if (!country || zones[country].enclosure !== 'indoor') return country;
+
+    const clashes = ringOffsets.some(([dx, dz]) => {
+        const beside = { x: coordinates.x + dx, z: coordinates.z + dz };
+        const settled = settledZone(seed, beside);
+        const other = isBuffer(seed, beside, settled)
+            ? kindredBand(seed, beside, settled)
+            : (countryFor(seed, beside, settled) ?? settled);
+        return zones[other].enclosure === 'indoor' && kinship(country, other) === 'foreign';
+    });
+    return clashes ? transitionConfig.buffer : country;
 };
 
 /**
@@ -398,7 +439,7 @@ const countryAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): Z
  * along the journey (see `design/journey.ts`), with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
  * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
  * side's border chunks become a relative of both or service corridors ({@link bandAt}), so you pass through
- * somewhere that belongs between them, and so with open country whose weather never meets ({@link countryAt}). Last of all, a
+ * somewhere that belongs between them, and so with open country under skies that never meet ({@link countryAt}). Last of all, a
  * plot of the estate on the hill may be a building in place of a house (`design/villaBuildings.ts`), and the railway of the streets
  * of home goes on under the ground past the end of them, whatever lies there (`design/homeRailway.ts`).
  */

@@ -435,10 +435,14 @@ const fill = <TNodeType>(buffer: StorageBufferNode<TNodeType>, data: Float32Arra
     attribute.needsUpdate = true;
 };
 
+/** Yielded by work handed to the graphics card that is all it should be handed in one frame. */
+export type CardShare = 'card';
+
 /**
  * Bakes a chunk's light field on the GPU, as `bakeChunk` of `bake.ts` does on the CPU, for the
  * field texture: which fixtures and squares each place sees past the walls, the light each group of
- * patches sends on, then every cell. Four compute passes, each over everything at once, a chunk at a time.
+ * patches sends on, then every cell. Four compute passes, each over everything at once, a chunk at a time, in three shares
+ * for as many frames: in one, they would hold up the picture drawn after them.
  */
 export class ComputeBake {
     /** The field all lit surfaces sample, `slots` chunks of cells a side, written by the bake. */
@@ -467,29 +471,32 @@ export class ComputeBake {
 
     /**
      * Bakes `source` for the slot whose first texel is `slot` along x and z, which `ease` then brings in from
-     * what it shows, `eased` of the way to its bake before. Answers false, baking nothing, when the source
-     * holds more than the bake has room for (see `packingCapacity`).
+     * what it shows, `eased` of the way to its bake before by then. It yields where the graphics card has had its share of a frame.
+     * Answers false, baking nothing, when the source holds more than the bake has room for (see `packingCapacity`).
      */
-    bake(source: BakeSource, slot: Vec2, eased: number): boolean {
+    *bake(source: BakeSource, slot: Vec2, eased: () => number): Generator<CardShare, boolean> {
         const packed = packBake(source);
         if (!packed) return false;
 
         this.load(source, packed);
-        this.inputs.uniforms.slot.value.set(...slot);
-        this.inputs.uniforms.eased.value = eased;
         const { squareSight, gather, columnSight, cells } = this.kernels;
-        const passes: ComputeNode[] = [];
-        const pass = (kernel: ComputeNode, count: number) => {
-            // three.js declares `setCount`, but r188 has only the field.
-            kernel.count = count;
-            if (count > 0) passes.push(kernel);
-        };
-        pass(squareSight, squareCount * packed.fixtureCount);
-        pass(gather, packed.groupCount);
-        pass(columnSight, columnCount * (packed.fixtureCount + squareCount));
-        pass(cells, cellCount);
-        this.renderer.compute(passes);
+        this.run([squareSight, squareCount * packed.fixtureCount], [gather, packed.groupCount]);
+        yield 'card';
+        this.run([columnSight, columnCount * (packed.fixtureCount + squareCount)]);
+        yield 'card';
+        // Other slots have eased on meanwhile, by the same uniforms, and so has this one.
+        this.inputs.uniforms.slot.value.set(...slot);
+        this.inputs.uniforms.eased.value = eased();
+        this.run([cells, cellCount]);
         return true;
+    }
+
+    /** Runs each kernel over so many invocations, one after another. */
+    private run(...passes: readonly [ComputeNode, number][]): void {
+        // three.js declares `setCount`, but r188 has only the field.
+        for (const [kernel, count] of passes) kernel.count = count;
+        const wanted = passes.filter(([, count]) => count > 0).map(([kernel]) => kernel);
+        if (wanted.length) this.renderer.compute(wanted);
     }
 
     /** Shows the slot at `slot`, its lowest cells in layer `first`, as far as `eased` of the way to its latest bake. */

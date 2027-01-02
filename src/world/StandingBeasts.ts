@@ -1,7 +1,7 @@
 import type { BuiltBeast } from '../construction/buildChunk';
 import { beastOf, beasts } from '../design/huntingBeasts';
 import { distanceBetween } from '../shared/geometry';
-import type { Beast, BeastStone } from '../types/chunk';
+import type { Beast, BeastCut } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { LoadedChunk } from './ChunkStreamer';
 import { chunkKey } from './chunkKeys';
@@ -15,10 +15,10 @@ export type StandingWolvesHooks = {
     sees: (standing: Pick<BuiltBeast, 'feet' | 'turn'>, within: number) => boolean;
 };
 
-/** A beast the player has walked past and left behind their back: what it is cut from, and how far off it is. */
-export type PassedBeast = { key: string; beast: Beast; stone: BeastStone; distance: number };
+/** A beast the player has walked past and left behind their back: how it is cut, and how far off it is. */
+export type PassedBeast = { key: string; beast: Beast; cut: BeastCut; distance: number };
 
-/** Metres from the player within which the stone a beast is cut from is worth having ready. */
+/** Metres from the player within which a beast is worth having ready. */
 const readyWithin = 24;
 
 type Chunk = ReturnType<StandingWolvesHooks['around']>[number];
@@ -37,7 +37,7 @@ export class StandingBeasts {
     private readonly hidden = new WeakSet<BuiltBeast>();
     private taken?: FoundBeast;
     private passed: readonly PassedBeast[] = [];
-    private nearest?: BeastStone;
+    private nearest?: BeastCut;
 
     /** @param gone The keys of those that caught the player, added to as they do. */
     constructor(
@@ -50,8 +50,8 @@ export class StandingBeasts {
         return this.passed;
     }
 
-    /** What the nearest beast is cut from. */
-    get stoneNearby(): BeastStone | undefined {
+    /** How the nearest beast is cut. */
+    get cutNearby(): BeastCut | undefined {
         return this.nearest;
     }
 
@@ -60,7 +60,7 @@ export class StandingBeasts {
         const at: Vec2 = [feet[0], feet[2]];
         const passed: PassedBeast[] = [];
         const present = new Set<string>();
-        let nearest: { stone: BeastStone; distance: number } | undefined;
+        let nearest: { cut: BeastCut; distance: number } | undefined;
         for (const { key, beast, chunk } of this.beastsAround(at)) {
             present.add(key);
             if (this.away.get(key) === 'returning' && !couldBeSeen(beast)) this.away.delete(key);
@@ -70,13 +70,13 @@ export class StandingBeasts {
 
             const distance = distanceBetween([beast.feet[0], beast.feet[2]], at);
             if (distance < readyWithin && distance < (nearest?.distance ?? Number.POSITIVE_INFINITY))
-                nearest = { stone: beast.stone, distance };
+                nearest = { cut: beast.cut, distance };
             if (this.isLeftBehind(key, beast, feet, distance))
-                passed.push({ key, beast: beastOf(beast.stone), stone: beast.stone, distance });
+                passed.push({ key, beast: beastOf(beast.cut.stone), cut: beast.cut, distance });
         }
         // The place of one that comes back to a chunk no longer built is as it was once it is built again.
         for (const [key, state] of this.away) if (state === 'returning' && !present.has(key)) this.away.delete(key);
-        this.nearest = nearest?.stone;
+        this.nearest = nearest?.cut;
         this.passed = passed.sort((a, b) => a.distance - b.distance);
     }
 
@@ -88,8 +88,8 @@ export class StandingBeasts {
         this.away.set(key, 'hunting');
         this.taken = found;
         this.stand(found.chunk, found.beast, false);
-        const { feet: at, turn, stone } = found.beast;
-        return { feet: at, turn, stone };
+        const { feet: at, turn, cut } = found.beast;
+        return { feet: at, turn, cut };
     }
 
     /** Puts the beast last taken back at once, as though it had never been: it never walked. */
@@ -104,7 +104,7 @@ export class StandingBeasts {
     /** Whether the player at `feet`, `distance` metres off, has walked past the beast and left it out of view behind them. */
     private isLeftBehind(key: string, beast: BuiltBeast, feet: Vec3, distance: number): boolean {
         const { couldBeSeen, sees } = this.hooks;
-        const { wakes } = beasts[beastOf(beast.stone)];
+        const { wakes } = beasts[beastOf(beast.cut.stone)];
         if (!wakes) return false;
 
         const { seen, passed, from, to, level = Number.POSITIVE_INFINITY } = wakes;

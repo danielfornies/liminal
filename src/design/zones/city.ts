@@ -230,7 +230,7 @@ export const cityZones = {
             grade: {
                 tint: [1.02, 0.95, 1.08],
                 shade: [0.94, 0.82, 1.05],
-                saturation: 1.2,
+                saturation: 1.15,
                 contrast: 1.12,
                 vignette: 0.7,
             },
@@ -326,7 +326,7 @@ export const cityZones = {
             exposure: 1.2,
             darkness: 0.85,
             reflection: { intensity: 1 },
-            grade: { tint: [0.93, 1, 1.08], shade: [0.8, 0.98, 1], saturation: 1.2, contrast: 1.16, vignette: 0.7 },
+            grade: { tint: [0.93, 1, 1.08], shade: [0.8, 0.98, 1], saturation: 1.15, contrast: 1.16, vignette: 0.7 },
             particles: { rain: 3, steam: 0.12 },
             // The blocks stand too close for the wind to reach the street, but it gusts down now and then.
             weather: { wind: 0.25 },

@@ -54,7 +54,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `picture.ts` | How the player has the picture drawn, as the graphics menu sets it, and what of it is remembered |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest; how a phone or a tablet draws them, and how wide the view is on a narrow screen |
 | `OpeningWatch.ts` | Remembers the dream open, so one the browser closed or whose picture was lost is noticed and told of on the card. On a phone the next is drawn a lighter way |
-| `FramePace.ts` | Fits each frame to the machine by how long its frames take: how much of the work that can wait it has time for, and how sharp a picture it keeps up with |
+| `FramePace.ts` | Fits each frame to the machine by how long its frames take: how much of the work that can wait it has time for, and how sharp a picture it keeps up with. The picture takes its new size before the next frame is drawn: after one, that one is shown black |
 | `KeptSharpness.ts` | Remembers that sharpness from one dream to the next |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
@@ -121,6 +121,10 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - **Whatever outlives a chunk holds nothing of it.** One leaf of a door, by its parents, keeps every mesh of its chunk, and a
   phone closes the page after minutes of rooms kept so. Remember a chunk or its parts by key, or weakly (`WeakMap`), or
   forget them as it is taken down (`LightField.letGo`). `holds` in `shared/tests/` tells whether something is still held.
+- **On a phone the page keeps no copy of what the graphics card has.** Safari counts both, with every worker, and closes the
+  page for too much. Textures let go of their images once drawn (`toTexture`), and a chunk of its triangles (`letGoOnceDrawn` in
+  `construction/buildChunk.ts`), all but its doors' and its beasts', which move. Where mirrors or lamps' shadows look for them they
+  stay, as `keepsTriangles` says. Chrome shows little of this: weigh a change in WebKit.
 - **Never mark an attribute `DynamicDrawUsage`.** three.js sends such an attribute to the GPU again at every draw,
   changed or not: the doors of a school came to 3.6 MB a frame. `needsUpdate`, with `addUpdateRange` where only
   a part changed, sends it once.
@@ -162,7 +166,7 @@ their skylights. How low the haze lies before the sky goes by the air at the eye
 **The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
 `DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
 under until the next. Where the light has to come from elsewhere altogether, as on the way from a desert at night into a
-canyon that keeps no hours, it dims for a moment as behind a cloud and moves while it is out (`follow`).
+canyon it falls straight into, it dims for a moment as behind a cloud and moves while it is out (`follow`).
 
 **Leaves throw their shadows only near the player** (`shadeNearby` in `world/nearby.ts`, `castShadow: 'near'` on a material).
 Only those of the gardens and glasshouses throw any, and the trees of La Florida by patches of their own (`addCrownShade`): thousands of cards with holes in them, which the sun's shadows would
@@ -444,6 +448,9 @@ slot that has a new bake into the texture the surfaces sample. The page only pac
 3. which fixtures and squares each metre column of cells sees;
 4. the light of every cell, and its ambient fill.
 
+**A chunk's bake is spread over three frames or more**, the first two passes, the third and the last, and nothing else is handed to the
+card after one of them in the same frame (`CardShare`). The page's budget cannot tell how long the card will be at it.
+
 Under WebGL 2, which has no compute passes that write textures, the CPU bakes the field instead (`bakeChunk`
 in `bake.ts`), a few rows a frame. So does a neighbourhood too full for the GPU's buffers (`packingCapacity`).
 **The two bakes match byte for byte.** A change to one is made to the other, then checked by baking a chunk
@@ -477,7 +484,8 @@ WebGPU refuses to draw a picture that reads itself.
 Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in
 `materials/nodes/sunlit.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
-It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
+It takes the colour and the strength of the hour (`u_hourSun`), so by night the same beam is the moon's. It throws no spot or
+fill of its own, and is not drawn at all beyond 32 m.
 
 ### The parted light
 

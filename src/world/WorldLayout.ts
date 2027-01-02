@@ -113,6 +113,7 @@ import { type HotelStars, hotelFinishOf } from '../design/hotelStars';
 import {
     arrivalAt,
     bandHeading,
+    climatesOf,
     climbsFromCliffs,
     comesToGround,
     endsInWonder,
@@ -6138,6 +6139,11 @@ export class WorldLayout {
 
         const strangeness = Math.max(...chunks.map((chunk) => chunkStrangeness(this.seed, chunk)));
         const surreal = strangeness >= transitionConfig.surrealFrom;
+        const { walled } = transitionConfig;
+        const isWalledIn =
+            climatesOf(this.journeyEdition) === 'passages' && [a, b].some((zone) => walled.zones.includes(zone));
+        if (!surreal && isWalledIn && enclosures === 'outdoor') return walled.edges;
+
         return (surreal ? transitionConfig.surrealEdges : transitionConfig.foreignEdges)[enclosures];
     }
 

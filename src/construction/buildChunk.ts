@@ -86,6 +86,25 @@ export type DrawnChunk = {
 /** What the meshes of one chunk are made with. */
 type MeshMaking = Pick<DrawnChunk, 'flickerSeed' | 'bySea'> & { library: MaterialLibrary };
 
+/**
+ * Lets go of the page's copy of a geometry nothing ever changes once the graphics card has its own: a phone's browser counts
+ * both, and closes the page for too much. What drives its corners is left, as more than one attribute reads it.
+ */
+export const letGoOnceDrawn = ({ index, attributes }: BufferGeometry): void => {
+    for (const attribute of [index, ...Object.values(attributes)])
+        if (attribute instanceof BufferAttribute)
+            attribute.onUpload(() => {
+                attribute.array = attribute.array.slice(0, 0);
+            });
+};
+
+/** A batch of which only what it is made of is known any more. */
+const emptied = ({ slot }: WeldedGeometry): WeldedGeometry => ({
+    slot,
+    indices: new Uint32Array(0),
+    corners: { positions: new Float32Array(0), normals: new Float32Array(0), uvs: new Float32Array(0) },
+});
+
 /** A beast that may wake, the collider that is its own, and what takes it out of the picture and puts it back. */
 export type BuiltBeast = Omit<StandingBeast, 'collider'> & { collider: Collider; show: (isThere: boolean) => void };
 
@@ -101,7 +120,7 @@ export type BuiltChunk = ChunkContents & {
     flickerSeed: number;
     /** What the ground is made of underfoot, in chunk-local coordinates. */
     footing: FootingIndex;
-    /** Every triangle the chunk draws, by material, in chunk-local coordinates. */
+    /** Every triangle the chunk draws, by material, in chunk-local coordinates, or the materials alone where none are kept. */
     batches: readonly WeldedGeometry[];
     surfaces: SurfaceSums;
     /** The moving parts of each leaf of each door, in the order of `doors` and their leaves. */
@@ -570,8 +589,11 @@ export const materialsOf = (drawn: DrawnChunk): Set<MaterialKey> =>
         ...drawn.beams.map((beam) => beam.material),
     ]);
 
-/** Turns a drawn chunk's batches into meshes. */
-export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltChunk => {
+/**
+ * Turns a drawn chunk's batches into meshes. Unless it `keepsTriangles`, for what looks at them on the page, only the graphics
+ * card has them from then on.
+ */
+export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary, keepsTriangles = true): BuiltChunk => {
     const { contents, terrain, batches, surfaces, flickerSeed, bySea } = drawn;
     const making = { library, flickerSeed, bySea };
     const group = new Group();
@@ -579,6 +601,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
     const built = addMeshes(group, drawn.meshes, making, !!drawn.casters);
     const { animated: animatedGlows, indoors, nearby, nearCasters } = built;
     if (drawn.casters) group.add(casterMesh(drawn.casters));
+    if (!keepsTriangles) for (const child of group.children) if (child instanceof Mesh) letGoOnceDrawn(child.geometry);
     const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, making);
     const { statues: beastStatues, animated: beastGlows } = addBeasts(group, drawn, making);
     animatedGlows.push(...doors.animated, ...beastGlows);
@@ -592,7 +615,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         ownedMaterials,
         flickerSeed,
         footing,
-        batches,
+        batches: keepsTriangles ? batches : batches.map(emptied),
         surfaces,
         doorLeaves: doors.leaves,
         indoors,

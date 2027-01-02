@@ -32,8 +32,8 @@ export const heavenZones = {
             grade: {
                 tint: [1.04, 1, 0.98],
                 shade: [1.02, 0.9, 1.08],
-                saturation: 1.22,
-                contrast: 1.02,
+                saturation: 1.14,
+                contrast: 1.04,
                 vignette: 0.3,
             },
             // Thistledown and motes of light drifting over the flowers.
@@ -58,7 +58,7 @@ export const heavenZones = {
         atmosphere: {
             // The horizon glows rose and apricot under a zenith deep enough for a few stars by day.
             fog: { color: '#f2b4c6', densityPerMeter: 0.0011 },
-            sky: { zenithColor: '#1c3fc4', stars: 0.35, clouds: 0.26 },
+            sky: { zenithColor: '#2848b0', stars: 0.35, clouds: 0.26 },
             hemisphere: { skyColor: '#cfdcff', groundColor: '#f7d2e2', intensity: 0.6 },
             sun: { intensity: 6, color: '#ffd9a0' },
             environment: { intensity: 0.35 },
@@ -67,7 +67,7 @@ export const heavenZones = {
             grade: {
                 tint: [1.03, 1, 0.98],
                 shade: [0.9, 0.92, 1.12],
-                saturation: 1.28,
+                saturation: 1.14,
                 contrast: 1.16,
                 vignette: 0.3,
             },

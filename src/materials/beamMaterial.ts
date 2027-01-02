@@ -150,7 +150,7 @@ const withinShadowReach = ({ boxMin, boxMax, shear }: BeamBox, out?: Node<'float
 /**
  * A slanting beam of light through dusty air, drawn as the box it fills: each pixel adds up the glow along its
  * view ray through the box, so the beam has no faces or edges, only soft sides. A shadowed beam glows only where
- * the sun's shadow map says the sun reaches. `origin` is the world corner of the beam's chunk.
+ * the sun's shadow map says the sun reaches, by as much as the hour leaves of it, or of the moon. `origin` is the world corner of the beam's chunk.
  */
 export const createBeamMaterial = (
     spec: VolumeSpec,
@@ -200,7 +200,8 @@ export const createBeamMaterial = (
         const hazed = fadeIntoHaze(shared, halfway.mul(rayLength));
         const lit = leftByDark(shared, cameraPosition.add(ray.mul(halfway)).xz);
         const shining = out ? daylight.mul(out) : daylight;
-        return select(drawn, glow.mul(amount).mul(shining).mul(hazed).mul(lit), vec3(0));
+        const shown = glow.mul(amount).mul(shining).mul(hazed).mul(lit);
+        return select(drawn, shadowed ? shown.mul(shared.u_hourSun) : shown, vec3(0));
     })();
 
     const material = new MeshBasicNodeMaterial({

@@ -1,21 +1,22 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { plus } from '../../shared/vectors';
-import type { BeastStone } from '../../types/chunk';
+import { plus, times } from '../../shared/vectors';
+import type { WolfBreed, WolfStone } from '../../types/chunk';
 import type { Vec3 } from '../../types/geometry';
 import { type BeastDraw, type BeastEye, drawPiece } from './beastPieces';
 import {
     cutApart,
-    cutWolfEyes,
     type Frame,
     jawHinge,
     legJoints,
-    legStones,
     wolfBody,
-    wolfFrames,
+    wolfEyesIn,
+    wolfFrameOf,
     wolfHaunches,
     wolfHead,
+    wolfLegStones,
 } from './cubistBeasts';
 import { type Stone, stoneOf } from './dreamer/stone';
+import { wolfBuilds } from './wolfBuilds';
 import { eyeFrom } from './wolfEyes';
 
 /**
@@ -33,68 +34,92 @@ type LegBone = 'upper' | 'lower' | 'shank';
 /** A piece that moves as one. */
 export type WolfPiece = 'body' | 'head' | 'jaw' | 'stake' | `blade:${0 | 1}` | `${LegBone}:${WolfLeg}`;
 
-/** How it is cut: creeping up, its legs under it, and its mouth a little open. */
-export const huntingFrame: Frame = {
-    ...wolfFrames.stalking,
-    feet: [
-        [0.12, 0, 0.35],
-        [-0.12, 0, 0.35],
-        [0.12, 0, -0.56],
-        [-0.12, 0, -0.56],
-    ],
-};
-/** How far apart its slabs are drawn, as `CutWolfSlip` has it. */
+/** How far apart its slabs are drawn, as `CutWolfSlip` has it. Its face is whole, for it is alive. */
 const slip = 1;
 
-/** The joints of its legs as it is cut, each from the body down. */
-export const restingLegs = wolfHaunches(huntingFrame).map((root, leg) => ({
-    root,
-    ...legJoints(root, huntingFrame.feet[leg], leg > 1),
-}));
+/** A joint of each leg and where the leg hangs from, in the order of its `feet`, each from the body down. */
+type RestingLeg = { root: Vec3; upper: Vec3; lower: Vec3; lift: Vec3 };
 
-/** Where the hinge of its jaw is, as it is cut. The head is cut pitched, so the hinge lies a little off its middle. */
-const { head, gape } = huntingFrame;
-const [cosine, sine] = [Math.cos(head.pitch), Math.sin(head.pitch)];
-const hinge = plus(head.at, [
-    jawHinge[0],
-    jawHinge[1] * cosine - jawHinge[2] * sine,
-    jawHinge[1] * sine + jawHinge[2] * cosine,
-]);
-
-/** The joint each piece turns about, as the wolf is cut. The jaw's is told from the head's, which carries it. */
-export const pieceJoints: { head: Vec3; jaw: Vec3 } = {
-    head: head.at,
-    jaw: plus(hinge, [-head.at[0], -head.at[1], -head.at[2]]),
+/** A wolf of one breed as it is cut, before it moves. */
+type WolfAnatomy = {
+    /** Creeping up, its legs under it, and its mouth a little open. */
+    frame: Frame;
+    legs: readonly RestingLeg[];
+    /** The joint each piece turns about. The jaw's is told from the head's, which carries it. */
+    joints: { head: Vec3; jaw: Vec3 };
+    /** Where its eyes are, from the joint of its head. */
+    eyes: readonly BeastEye[];
 };
 
-/** Where its eyes are, from the joint of its head. */
-export const huntingWolfEyes: readonly BeastEye[] = cutWolfEyes(huntingFrame, slip).map((eye) => eyeFrom(eye, head.at));
+const anatomyOf = (breed: WolfBreed): WolfAnatomy => {
+    const stalking = wolfFrameOf('stalking', breed);
+    // Standing, its paws are in pairs: its gait takes them from there.
+    const pair = (leg: 0 | 2, ahead: number): [Vec3, Vec3] => {
+        const { stature } = wolfBuilds[breed];
+        const [x] = stalking.feet[leg];
+        const z = ahead + (leg ? stature.hind : stature.fore)[1];
+        return [
+            [x, 0, z],
+            [-x, 0, z],
+        ];
+    };
+    const frame: Frame = { ...stalking, feet: [...pair(0, 0.35), ...pair(2, -0.56)] };
+    const { head } = frame;
+    // The head is cut pitched, so the hinge lies a little off its middle.
+    const [cosine, sine] = [Math.cos(head.pitch), Math.sin(head.pitch)];
+    const [x, y, z] = times(jawHinge, wolfBuilds[breed].headSize);
+    return {
+        frame,
+        legs: wolfHaunches(frame).map((root, leg) => ({ root, ...legJoints(root, frame.feet[leg], leg > 1) })),
+        joints: { head: head.at, jaw: [x, y * cosine - z * sine, y * sine + z * cosine] },
+        eyes: wolfEyesIn(head, breed).map((eye) => eyeFrom(eye, head.at)),
+    };
+};
 
-/** The broken bough one of them leapt onto (`design/lurkingWolf.ts`): in at the breast, and splintered where it snapped off. */
-const stake = (): Stone[] => [
-    stoneOf('trunk', [
-        [-0.012, 0.64, 0.12],
-        [-0.03, 0.56, 0.5],
-        [0.034, 0.55, 0.5],
-        [0.004, 0.6, 0.5],
-        [-0.036, 0.43, 0.84],
-        [0.03, 0.42, 0.8],
-        [0.004, 0.5, 0.94],
-    ]),
-    stoneOf('trunk', [
-        [0.01, 0.52, 0.66],
-        [0.03, 0.5, 0.72],
-        [0.012, 0.48, 0.7],
-        [0.05, 0.42, 1.02],
-    ]),
-];
+/** Every breed of wolf as it is cut. */
+export const huntingWolves: Record<WolfBreed, WolfAnatomy> = {
+    watchful: anatomyOf('watchful'),
+    old: anatomyOf('old'),
+    starved: anatomyOf('starved'),
+};
 
-/** The wolf in pieces, cut from `stone`, as plain data, so a worker can make it and hand it over. */
-export const drawHuntingWolf = (stone: BeastStone): BeastDraw[] => {
+/**
+ * The broken bough one of them leapt onto (`design/lurkingWolf.ts`), from its `withers`: in at the breast under the neck, out
+ * between the forelegs, and splintered where it snapped off.
+ */
+const stake = (withers: Vec3): Stone[] =>
+    [
+        [
+            [-0.02, -0.14, -0.06],
+            [-0.045, -0.36, 0.2],
+            [0.045, -0.37, 0.2],
+            [0.006, -0.31, 0.24],
+            [-0.05, -0.74, 0.5],
+            [0.04, -0.7, 0.53],
+            [0.006, -0.66, 0.6],
+        ],
+        [
+            [0.01, -0.5, 0.36],
+            [0.04, -0.54, 0.4],
+            [0.014, -0.56, 0.36],
+            [0.075, -0.84, 0.58],
+        ],
+    ].map((points) =>
+        stoneOf(
+            'trunk',
+            points.map(([x, y, z]) => plus(withers, [x, y, z])),
+        ),
+    );
+
+/** A wolf of `breed` in pieces, cut from `stone`, as plain data, so a worker can make it and hand it over. */
+export const drawHuntingWolf = (stone: WolfStone, breed: WolfBreed): BeastDraw[] => {
+    const { frame, legs, joints } = huntingWolves[breed];
+    const { head, gape } = frame;
+    const hinge = plus(joints.head, joints.jaw);
     const draw = (piece: WolfPiece, joint: Vec3, all: readonly Stone[], material: MaterialKey): BeastDraw =>
-        drawPiece(piece, cutApart(all, huntingFrame, slip), material, joint);
-    const { stones, blades } = wolfBody(huntingFrame);
-    const skull = wolfHead(head, gape);
+        drawPiece(piece, cutApart(all, frame, slip, 'whole'), material, joint);
+    const { stones, blades } = wolfBody(frame, breed);
+    const skull = wolfHead(head, gape, breed);
     const ofHead = (all: readonly Stone[]) => all.filter((each) => !skull.jaw.has(each));
     const ofJaw = (all: readonly Stone[]) => all.filter((each) => skull.jaw.has(each));
     return [
@@ -105,14 +130,14 @@ export const drawHuntingWolf = (stone: BeastStone): BeastDraw[] => {
             stone,
         ),
         ...([0, 1] as const).map((side) => draw(`blade:${side}`, [0, 0, 0], [blades[side]], stone)),
-        drawPiece('stake', stake(), 'deadwood'),
+        drawPiece('stake', stake(frame.withers), 'deadwood'),
         draw('head', head.at, ofHead(skull.stones), stone),
         draw('head', head.at, ofHead(skull.teeth), 'bone'),
         draw('jaw', hinge, ofJaw(skull.stones), stone),
         draw('jaw', hinge, ofJaw(skull.teeth), 'bone'),
         ...wolfLegs.flatMap((leg) => {
-            const { root, upper, lower } = restingLegs[leg];
-            const [high, middle, ...low] = legStones(root, huntingFrame.feet[leg], leg > 1);
+            const { root, upper, lower } = legs[leg];
+            const [high, middle, ...low] = wolfLegStones(frame, leg, breed);
             return [
                 draw(`upper:${leg}`, root, [high], stone),
                 draw(`lower:${leg}`, upper, [middle], stone),

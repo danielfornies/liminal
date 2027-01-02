@@ -61,9 +61,10 @@ export type QualityPreset = {
     /**
      * The most workers that bake textures, and that draw chunks, at once. Each holds the code and what it works on, tens
      * of megabytes and more, so fewer take longer to open a dream and leave it more room. They stay as long as the
-     * dream unless they have a `tenure`. Applies after a reload.
+     * dream unless they have a `tenure`. Another plans what is ahead (`world/PlanAhead.ts`), or where it does not plan
+     * `apart`, the one that draws chunks. Applies after a reload.
      */
-    workers: { textures: number; chunks: number; tenure?: Tenure };
+    workers: { textures: number; chunks: number; plansApart: boolean; tenure?: Record<'textures' | 'chunks', Tenure> };
 };
 
 export const qualityPresets = {
@@ -87,7 +88,7 @@ export const qualityPresets = {
         shaftSteps: 20,
         mirrorTexels: 128,
         sheenTexels: 128,
-        workers: { textures: 6, chunks: 3 },
+        workers: { textures: 6, chunks: 3, plansApart: true },
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -109,7 +110,7 @@ export const qualityPresets = {
         shaftSteps: 16,
         mirrorTexels: 96,
         sheenTexels: 64,
-        workers: { textures: 6, chunks: 3 },
+        workers: { textures: 6, chunks: 3, plansApart: true },
     },
     low: {
         pixelRatioMax: 1,
@@ -131,7 +132,7 @@ export const qualityPresets = {
         shaftSteps: 10,
         mirrorTexels: 0,
         sheenTexels: 0,
-        workers: { textures: 6, chunks: 3 },
+        workers: { textures: 6, chunks: 3, plansApart: true },
     },
 } as const satisfies Record<string, QualityPreset>;
 
@@ -193,12 +194,15 @@ const handheldPixelRatios = {
 
 /**
  * A phone's browser closes a page whose workers hold too much together, which happens as a dream opens. In Safari one that
- * bakes all a dream opens with is left holding up to 200 MB.
+ * bakes all a dream opens with is left holding up to 200 MB, and one that draws or plans takes near a hundred before it has
+ * done anything.
  */
 const handheldWorkers = {
     textures: 1,
     chunks: 1,
-    tenure: { answers: 8, idleSeconds: 5 },
+    plansApart: false,
+    // One that draws and plans is slow until it has warmed up, and is told the whole plan, so it stays for more.
+    tenure: { textures: { answers: 8, idleSeconds: 5 }, chunks: { answers: 40, idleSeconds: 5 } },
 } as const satisfies QualityPreset['workers'];
 
 /** For a phone that cannot hold even the lowest level: half the texels along each side, and as little else as goes. */

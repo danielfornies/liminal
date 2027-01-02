@@ -44,7 +44,7 @@ export const gardenZones = {
             grade: {
                 tint: [1.03, 1, 0.95],
                 shade: [0.9, 0.94, 0.98],
-                saturation: 1.2,
+                saturation: 1.14,
                 contrast: 1.16,
                 vignette: 0.4,
             },

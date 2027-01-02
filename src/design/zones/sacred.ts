@@ -23,7 +23,7 @@ const basilicaAir = {
     exposure: 0.84,
     darkness: 0.58,
     reflection: { intensity: 0.55 },
-    grade: { tint: [1.05, 1, 0.92], shade: [1.03, 0.92, 0.78], saturation: 1.22, contrast: 1.26, vignette: 0.7 },
+    grade: { tint: [1.05, 1, 0.92], shade: [1.03, 0.92, 0.78], saturation: 1.14, contrast: 1.2, vignette: 0.7 },
     particles: { dust: 0.5 },
 } as const satisfies Atmosphere;
 

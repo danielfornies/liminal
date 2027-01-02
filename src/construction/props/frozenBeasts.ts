@@ -1,6 +1,8 @@
+import { wolfBreedIn, wolfBreeds } from '../../design/wolfBreeds';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
+import type { WolfBreed } from '../../types/chunk';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addSnowdrift } from '../elements/snowpack';
@@ -12,7 +14,7 @@ import {
     drawCutStag,
     drawCutWolf,
     type UnderPaws,
-    wolfFrames,
+    wolfFrameOf,
 } from './cubistBeasts';
 import { bar } from './dreamer/frames';
 import { meshStones, type Stone, stoneOf } from './dreamer/stone';
@@ -42,17 +44,23 @@ const beastStone = ({ info }: ChunkContext, random: SeededRandom): MaterialKey =
         ? random.pick(['honedSlate', 'basalt', 'basalt'] as const)
         : random.pick(['honedSlate', 'basalt', 'mossStone'] as const);
 
+/** Which wolf stands in the room (`design/wolfBreeds.ts`). */
+const breedIn = ({ info }: ChunkContext): WolfBreed => wolfBreedIn(info.record.mood);
+
 /** What is not said of a wolf is drawn from the room, whether it is one of the `heavier` ones as well. */
 export type WolfWanted = { pose?: CutWolfPose; slip?: CutWolfSlip; material?: MaterialKey; isHeavier?: true };
 
 /** The furthest the ground under a paw may lie from what the wolf stands on for its leg still to follow it. */
 const pawReach = 0.45;
 
-/** The ground under each paw of a wolf in `pose` that stands at the origin of the current frame. */
-const underPaws = (context: ChunkContext, pose: CutWolfPose): UnderPaws =>
-    wolfFrames[pose].feet.map(([x, , z]) =>
-        clamp(context.drawnGroundInFrame([x, z]), -pawReach, pawReach),
+/** The ground under each paw of a wolf in `pose` that stands at `at` in the current frame, from what lies there. */
+const underPaws = (context: ChunkContext, pose: CutWolfPose, breed: WolfBreed, at: Vec2 = [0, 0]): UnderPaws => {
+    const { size } = wolfBreeds[breed];
+    const lies = at[0] || at[1] ? context.drawnGroundInFrame(at) : 0;
+    return wolfFrameOf(pose, breed).feet.map(([x, , z]) =>
+        clamp(context.drawnGroundInFrame([at[0] + x * size, at[1] + z * size]) - lies, -pawReach, pawReach),
     ) as unknown as UnderPaws;
+};
 
 /** A wolf cut in stone, its feet in the ground and in the snow the wind has laid against it. */
 export const addCutWolf = (context: ChunkContext, placement: PropPlacement, wanted: WolfWanted = {}): void =>
@@ -61,16 +69,19 @@ export const addCutWolf = (context: ChunkContext, placement: PropPlacement, want
         const pose =
             wanted.pose ??
             random.weighted<CutWolfPose>({ stalking: 3, snarling: 3, watching: 2, howling: 1.2, lunging: 1 });
+        const breed = breedIn(context);
         const lies = (point: Vec2) => context.drawnGroundInFrame(point);
         const wolf: CutWolf & { material: MaterialKey } = {
             pose,
-            ground: underPaws(context, pose),
+            breed,
+            ground: underPaws(context, pose, breed),
             slip: wanted.slip ?? random.pick([0, 0, 0, 1, 1, 2] as const),
             material: wanted.material ?? beastStone(context, random),
         };
         const isHeavier = wanted.isHeavier ?? random.chance(heavier.chance);
         if (context.info.record.zone === 'winter')
             addSnowdrift(context, [0, -0.1], { width: 0.5, reach: 0.9, height: 0.16, yaw: random.range(0, 6), lies });
+        // The same round every wolf, so that what grows about one stays where it was.
         context.addSegmentCollider([0, -0.62], [0, 0.62], 0.24);
         context.standBeast(wolf.material, () =>
             mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawWeighed(mesh, wolf, isHeavier), -0.03),
@@ -223,16 +234,14 @@ export const addWolfLeap = (context: ChunkContext, placement: PropPlacement): vo
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh } = context;
         const material = beastStone(context, context.random);
+        const breed = breedIn(context);
         for (const { pose, slip, ahead, lift, side } of leap) {
             const lies = context.drawnGroundInFrame([side, ahead]);
-            const under = wolfFrames[pose].feet.map(
-                ([x, , z]) => context.drawnGroundInFrame([side + x, ahead + z]) - lies,
-            ) as unknown as UnderPaws;
             // The last of them is in the air.
-            const ground = pose === 'lunging' ? undefined : under;
+            const ground = pose === 'lunging' ? undefined : underPaws(context, pose, breed, [side, ahead]);
             mesh.withFrame(
                 { position: [side, ahead], turns: 0 },
-                () => drawWeighed(mesh, { pose, slip, material, ground }, pose === 'lunging'),
+                () => drawWeighed(mesh, { pose, breed, slip, material, ground }, pose === 'lunging'),
                 lies + lift,
             );
             context.addSegmentCollider([side, ahead - 0.6], [side, ahead + 0.6], 0.24);

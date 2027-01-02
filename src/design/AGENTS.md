@@ -100,6 +100,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
+| `wolfBreeds.ts` | The three wolves, the moods each is met in, and how large each is |
 | `lurkingWolf.ts` | The wolf in the tunnel out of the swamp: who it sees looking in, how long it only looks back, and how it comes |
 | `takenByDark.ts` | The dark taking the statue of the dreamer before their eyes: when, down what hall, and what each way of meeting it leaves |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
@@ -417,6 +418,16 @@ Themes belong to families (`regionConfig.families`), and `transitions.ts` says h
 - **Open country whose weather never meets** has a room of other country between it from edition 33 on (`countryBetween`): a
   canyon between the sand and the snow or the mud, a wood between a garden and either. Any other country runs into its
   neighbour, as sand does into a wood, which looks better than a strip of something else.
+- **Open places under skies at other hours** have a building between them from edition 54 on (`passages`), one that could stand in
+  both. It is gone in at under the one sky and out of under the other:
+  - a tenement or a car park between the night city and any country with a day, and an arcade between it and the fair at dusk;
+  - a church at the edge of the old town, a fair's hall at the edge of the night fair, a factory between the yards and a garden;
+  - a hotel or a church between the white terraces of the convent and the night, the snow, the smog or the swamp.
+
+  Held ground, the estate on the hill and the convent's, never gives way: the other side does. Where such a building would come up
+  against an unrelated one, it is the back-of-house (`countryAt` in `world/zoneMap.ts`). **A new open-air zone that keeps no
+  hours belongs in this table.**
+- **A court opens onto other open ground by a door in its own wall, or not at all** (`walled`), from the same edition.
 - **Where the world frays** (the same `strangenessAt` that brings oddities, above
   `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the
   desert, and a hotel corridor opens wide onto a bath hall.
@@ -837,12 +848,18 @@ the other side of the sky.
 - **`rays` are nothing while the sun and the moon change places**, since they fan out from wherever the light comes from.
 - **A lamp may wait for the evening** (`dusk` in `types/lights.ts`): it comes on once the light has gone far enough, and out again in
   the morning (`shared/lightBehavior.ts`).
-- Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon
-  rain or the canyon with its cut beams, keeps no hours: leave `hours` out.
+- Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell or the neon
+  rain, keeps no hours: leave `hours` out.
+- **A place sunk deep between walls keeps them `overhead`**, as the canyon does: the light only ever falls straight in, down the
+  beams its rooms are laid for (`sunInto` in `archetypes/canyon.ts`). By day it is the sun's. It fades as the sun sinks behind the
+  walls, there is none at dusk, and by night the moon stands over the slot and its beams are blue (`overheadLight`).
 - **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
   none. Its sun stands still, low on the side it sets (`heldGold`), whatever the hour is elsewhere. On the way in from a
   place at another hour the light veils over, and comes back from the west.
   Whoever leaves it walks out into that same evening: the clock goes on from `heldGoldSecond`.
+- **Open country that can be seen from open country keeps the same clock**, or a field would go dark beside a hill still at noon. What
+  keeps none is always dark, or has a building or a wood round it (§ Between places). The yard behind a club is always under the
+  night of the streets (`openYards.ts`).
 - **`sunShafts`** says how strongly a place's air catches that sun, in shafts cut by whatever stands in its way
   (`rendering/AGENTS.md`). The cutting is the room's work: window bars, slats, leaves and trunks.
 - `?hour=` holds the clock.
@@ -1276,7 +1293,7 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   a plinth or a dais. Each is sunk a little into the ground and leans, as if it had stopped there long ago, and
   what comes up is a creature, a body half buried or a head in the earth, seldom an abstract form.
 - **Cut beasts** (`props/cubistBeasts.ts`, `props/frozenBeasts.ts`). In the forest and the winter wolves are cut with a
-  saw, all planes and teeth, and their eyes are dark: lit eyes mean a wolf that is alive. They stand watching a
+  saw, all planes and teeth, and their eyes are dark: lit eyes mean a wolf that is alive. Which of three wolves they are goes by the mood (`wolfBreeds.ts`). They stand watching a
   way, in mid leap, or round a stag they brought down, with stone crows on it. On a slope each is cut anew, its paws on the
   ground under them and its body along it (`standingOn`), and weighs what it does on level ground.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
@@ -1667,6 +1684,18 @@ it. Chunks placed by hand, or saved before there were moods, have none: their la
 their zone's, and the music and unease read them as the zone's commonest mood (`moodOf`). `?mood=<mood>`
 gives every new chunk that mood, to look at it. The dream colours a place's traits towards a mood of its own
 (`tint`, `world/AGENTS.md` § The dreamer).
+
+## One film
+
+Every place has a light and a colour of its own, but all of them are shot on the same film. `tests/zoneLooks.test.ts` holds the
+grade of each zone, finish and room to one range, so that none looks like a picture out of another game:
+
+- saturation from 0.6, as in the megastructure and the swamp, to 1.16, as on the estate in its summer;
+- contrast from 1 to 1.22, and a vignette of at least 0.15;
+- a colour in the shadows (`shade`), always.
+
+**What makes a place unlike the next is its light, its haze and what it is built of**, never a stronger grade. Ground that fills the
+view, such as turf or snow, keeps to colours found in the land beside it.
 
 ## Weather
 

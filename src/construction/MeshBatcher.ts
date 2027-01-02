@@ -155,6 +155,11 @@ const fineDetail = 1;
 const [smallRadius, slenderRadius] = [0.05, 0.02];
 /** Up to how many metres in radius a bar is a wire, and the sides a wire gets. */
 const [wireRadius, wireSides] = [0.005, 4];
+/**
+ * How far, in metres, the sides of a small thing looked at from close by may stray from a true circle, and the most it gets: fewer
+ * where it is round both ways, as a ball is, and each side more is a whole row.
+ */
+const closeRound = { strays: 0.0008, most: 32, mostOfBall: 16 } as const;
 /** The sides a round thing is drawn with, and those the room's detail would give it, by which it weighs. */
 type Sides = { drawn: number; refined: number };
 
@@ -388,6 +393,8 @@ export class MeshBatcher {
     /** What moves what is drawn now, in chunk coordinates, if the wind or a machine does. */
     private carrier: Carried | null = null;
     private isIndoors = false;
+    /** See {@link closely}. */
+    private isClose = false;
     private seen: SeenAt | undefined;
 
     /**
@@ -444,12 +451,41 @@ export class MeshBatcher {
      * small, a castor, a tap, a wire, that finer sides would show nowhere, and fewest in a wire. `refined` is
      * what it would have at the room's detail, by which it weighs.
      */
-    private sidesOf(wanted: number, minimum: number, radius: number, smallest: number): Sides {
+    private sidesOf(
+        wanted: number,
+        minimum: number,
+        radius: number,
+        smallest: number,
+        least = this.closeSides(radius),
+    ): Sides {
         const refined = this.segments(wanted, minimum);
-        if (radius > smallest) return { drawn: refined, refined };
+        if (radius > smallest) return { drawn: Math.max(refined, least), refined };
 
         const enough = radius <= wireRadius ? Math.min(wanted, wireSides) : wanted;
-        return { drawn: Math.min(refined, Math.max(minimum, enough)), refined };
+        return { drawn: Math.max(Math.min(refined, Math.max(minimum, enough)), least), refined };
+    }
+
+    /**
+     * Draws `draw` as what somebody may bend down to and look at from a hand's breadth away: no cup, bowl or plate in it shows its
+     * sides. It weighs in the room as it would without (see {@link layoutTriangles}).
+     */
+    closely(draw: () => void): void {
+        const previous = this.isClose;
+        this.isClose = this.showsFineParts;
+        try {
+            draw();
+        } finally {
+            this.isClose = previous;
+        }
+    }
+
+    /** The fewest sides a round thing `radius` thick may have where it is looked at {@link closely}. A wire never shows its own. */
+    private closeSides(radius: number, most: number = closeRound.most): number {
+        const thick = radius * this.frameScale;
+        if (!this.isClose || thick <= wireRadius) return 0;
+
+        const sides = Math.PI / Math.acos(1 - closeRound.strays / thick);
+        return Math.min(most, Math.ceil(sides / 2) * 2);
     }
 
     /** How many triangles have been drawn so far, in every material. */
@@ -1064,7 +1100,14 @@ export class MeshBatcher {
         const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction);
         if (spin) rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), spin));
         const matrix = scratchShapeMatrix.compose(new Vector3(...center), rotation, new Vector3(...radii));
-        const { drawn: around, refined } = this.sidesOf(segments, 5, Math.max(...radii), smallRadius);
+        const { drawn: around, refined } = this.sidesOf(
+            segments,
+            5,
+            Math.max(...radii),
+            smallRadius,
+            // A flat one, such as a leaf or a fold of cloth, is round nowhere that shows.
+            this.closeSides(Math.min(...radii), closeRound.mostOfBall),
+        );
         const rowsOf = (sides: number) => Math.max(4, Math.ceil(sides * 0.6));
         const shape = cachedShape(`unitSphere:${around}`, () => new SphereGeometry(1, around, rowsOf(around)));
         const heavier = (refined * (rowsOf(refined) - 1)) / (around * (rowsOf(around) - 1));
@@ -1081,19 +1124,27 @@ export class MeshBatcher {
         profile: readonly Vec2[],
         options: { scale?: Vec3; rotation?: Vec3; segments?: number } = {},
     ): void {
-        const around = this.segments(options.segments ?? 20, 5);
+        const [wide, , deep] = options.scale ?? [1, 1, 1];
+        const widest = Math.max(...profile.map(([radius]) => radius)) * Math.max(wide, deep);
+        const { drawn: around, refined } = this.sidesOf(options.segments ?? 20, 5, widest, 0);
         const shape = latheShape(profile, around);
         const matrix = scratchShapeMatrix.compose(
             new Vector3(...base),
             new Quaternion().setFromEuler(new Euler(...(options.rotation ?? [0, 0, 0]))),
             new Vector3(...(options.scale ?? [1, 1, 1])),
         );
-        this.appendShape(input, shape, matrix, 'planar', 1);
+        this.appendShape(input, shape, matrix, 'planar', 1, refined / around);
     }
 
     sphere(input: SlotInput, center: Vec3, radius: number, segments = 16): void {
         const matrix = scratchShapeMatrix.makeTranslation(...center);
-        const { drawn: around, refined } = this.sidesOf(segments, 4, radius, smallRadius);
+        const { drawn: around, refined } = this.sidesOf(
+            segments,
+            4,
+            radius,
+            smallRadius,
+            this.closeSides(radius, closeRound.mostOfBall),
+        );
         const wantedOf = (sides: number) => Math.max(3, Math.ceil(sides * 0.75));
         // Half as many rows as sides leaves it as round seen from beside as from above.
         const rows = Math.min(wantedOf(around), Math.max(8, Math.ceil(around / 2)));
@@ -1129,13 +1180,9 @@ export class MeshBatcher {
         this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
     }
 
-    /**
-     * Triangles cut for one place alone, as a thing on uneven ground is, and so not remembered. They count in
-     * {@link layoutTriangles} as the same thing on level ground does, which `level` has as {@link faceted} is given it.
-     */
-    facetedOnce(input: SlotInput, mesh: SculptedMesh, level: { name: string; make: () => SculptedMesh }): void {
-        const { count } = sculptedGeometry(level.name, level.make).attributes.position;
-        this.weighing(count / 3, () => this.appendShape(input, geometryOf(mesh), identity, 'planar'));
+    /** Triangles cut for one place alone, as a thing on uneven ground is, and so not remembered (see {@link faceted}). */
+    facetedOnce(input: SlotInput, mesh: SculptedMesh): void {
+        this.appendShape(input, geometryOf(mesh), identity, 'planar');
     }
 
     /**
@@ -1399,7 +1446,8 @@ export class MeshBatcher {
         // Joints as far apart as leaves a wide ring within 2 mm of a true circle.
         const enough = Math.max(8, Math.round((50 * Math.sqrt(radius) * arc) / (Math.PI * 2)));
         // Finer than that, no detail shows.
-        const around = Math.min(this.segments(Math.min(wanted, enough), 4), Math.max(enough, 4));
+        const plain = Math.min(this.segments(Math.min(wanted, enough), 4), Math.max(enough, 4));
+        const around = Math.max(plain, Math.round((this.closeSides(radius) * arc) / (Math.PI * 2)));
         // A thin wire needs few sides round its section: a plate's rim or a napkin ring is a millimetre or two.
         const radial = this.segments(clamp(Math.round(tube * 400), 4, 8), 3);
         const shape = cachedShape(

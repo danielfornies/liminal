@@ -51,7 +51,6 @@
     --in-focus: #fffdf8;
     --paper-dim: rgba(241, 235, 223, 0.8);
     --paper-faint: rgba(241, 235, 223, 0.62);
-    --stamp: #f0a06a;
     --record: #ff5a3c;
     --halo:
         0 0 8px rgba(0, 0, 0, 0.85),
@@ -466,7 +465,7 @@ img {
     border-bottom: 1px solid rgba(241, 235, 223, 0.25);
     border-radius: 0;
     outline: none;
-    caret-color: var(--stamp);
+    caret-color: #f0a06a;
     transition:
         color 0.4s,
         border-color 0.4s;
@@ -577,7 +576,7 @@ img {
 }
 
 /* What lies under a gallery would show through it. */
-.title-screen:has(> .gallery:not([hidden])) > :is(.card, .settings, .date-stamp) {
+.title-screen:has(> .gallery:not([hidden])) > :is(.card, .settings) {
     visibility: hidden;
 }
 
@@ -890,28 +889,12 @@ img {
     padding: 10px 0;
 }
 
-/* The orange date a film camera burns into the corner of the print. */
-.title-screen .date-stamp {
-    position: absolute;
-    right: clamp(24px, 4vw, 60px);
-    bottom: 34px;
-    font: 600 19px / 1 var(--text);
-    font-variant-numeric: lining-nums tabular-nums;
-    letter-spacing: 0.14em;
-    color: var(--stamp);
-    opacity: 0.72;
-    filter: blur(0.7px);
-    transform: rotate(-0.5deg);
-    pointer-events: none;
-}
-
 /* Awake: the morning that filled the view settles slowly into the last card, and nothing on it is out of focus. */
 .end-screen {
     --paper: #2b241d;
     --in-focus: #2b241d;
     --paper-dim: rgba(43, 36, 29, 0.86);
     --paper-faint: rgba(43, 36, 29, 0.72);
-    --stamp: #b0501c;
     background: radial-gradient(ellipse 85% 80% at 50% 45%, #fdf7ec 30%, #f5e4c8 78%, #ebcba2);
     backdrop-filter: none;
     animation: settle 3s ease-out both;
@@ -964,23 +947,11 @@ img {
     .title-screen .settings {
         padding-bottom: max(14px, env(safe-area-inset-bottom));
     }
-
-    .title-screen .date-stamp {
-        bottom: 24px;
-    }
 }
 
 @media (max-width: 760px), (max-height: 560px) {
     .title-screen .controls dl {
         gap: 9px 22px;
-    }
-
-    /* The foot of the card is as wide as the window, so the date goes to the other corner. */
-    .title-screen .date-stamp {
-        top: max(20px, env(safe-area-inset-top));
-        right: max(20px, env(safe-area-inset-right));
-        bottom: auto;
-        font-size: 15px;
     }
 
     .title-screen .settings {

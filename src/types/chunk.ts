@@ -338,16 +338,28 @@ export type Refuge = { rect: Rect; heights: Vec2; door?: string };
 export type Beast = 'wolf' | 'goat' | 'wreck';
 
 /** What a beast that may wake is cut from or plated with, which says which beast it is (`beastOf`). */
-export type BeastStone = 'honedSlate' | 'basalt' | 'mossStone' | 'hellStatue' | WreckPlate;
+export type BeastStone = WolfStone | 'hellStatue' | WreckPlate;
+
+/** What the wolves are cut from. */
+export type WolfStone = 'honedSlate' | 'basalt' | 'mossStone';
+
+/**
+ * Which wolf it is: one that only looks, heavy and maned with its head under its shoulders, or all legs and ribs. Where
+ * each is met is in `design/wolfBreeds.ts`, and how each is cut in `construction/props/wolfBuilds.ts`.
+ */
+export type WolfBreed = 'watchful' | 'old' | 'starved';
+
+/** One beast that may wake, as it is carved: from what, and of a wolf, of which breed. */
+export type BeastCut = { stone: WolfStone; breed: WolfBreed } | { stone: Exclude<BeastStone, WolfStone> };
 
 /** The plates of the machines that mend themselves. */
 export type WreckPlate = 'robotEnamel' | 'machineGreen' | 'rustDeep';
 
 /**
  * A stone beast that may wake once the player has passed it (`design/huntingBeasts.ts`): where it stands, how far it is
- * turned from +z, and which of the chunk's colliders is its own.
+ * turned from +z, how it is cut, and which of the chunk's colliders is its own.
  */
-export type StandingBeast = { feet: Vec3; turn: number; stone: BeastStone; collider: number };
+export type StandingBeast = { feet: Vec3; turn: number; cut: BeastCut; collider: number };
 
 /**
  * A chamber between the sea and the dry (`construction/props/lockProps.ts`), alike at both its `end`s so that nobody can

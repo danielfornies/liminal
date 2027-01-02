@@ -8,7 +8,7 @@ import { swellAt } from '../shared/swell';
 import { cross, dot, minus, times, unit } from '../shared/vectors';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
-import { oppositeSide, type Side, sides } from '../types/world';
+import { type ChunkCoordinates, oppositeSide, type Side, sides } from '../types/world';
 import { borderOf } from './borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
@@ -55,6 +55,9 @@ const standInConfig = {
 
 /** How far off a stand-in is drawn for: the ground of one far off is coarser. */
 export type StandInGrain = keyof typeof standInConfig.groundCellMeters;
+
+/** A chunk seen from afar, and how far off it is drawn for. */
+export type FarChunk = { coordinates: ChunkCoordinates; grain: StandInGrain };
 
 /** How finely the face of a wall that is the land itself is drawn from afar. */
 const landGrain: FaceGrain = { column: 2, row: 2.6, proud: 0.03 - standInConfig.wallInset, isHollow: true };
@@ -412,3 +415,10 @@ export const farWaysOf = (info: ChunkInfo): BatchedGeometry[] => {
                 positions[at + 1] += swellAt(info.swell, [positions[at], positions[at + 2]]);
     return [...ways, ...slides];
 };
+
+/** What of a chunk is drawn from afar: its rough likeness, or the ways over the clouds alone. */
+export const farDrawings = { likeness: standInOf, ways: farWaysOf } satisfies Record<
+    string,
+    (info: ChunkInfo, grain: StandInGrain) => BatchedGeometry[]
+>;
+export type FarDrawing = keyof typeof farDrawings;

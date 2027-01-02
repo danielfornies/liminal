@@ -2,7 +2,7 @@ import { beasts } from '../design/huntingBeasts';
 import type { Variation } from '../design/reactions';
 import { distanceBetween } from '../shared/geometry';
 import { anyWithin } from '../shared/random';
-import type { Beast, BeastStone } from '../types/chunk';
+import type { Beast, BeastCut } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import type { BeastHunt, Hunted } from './BeastHunt';
@@ -81,8 +81,8 @@ export class BeastPack {
         return true;
     }
 
-    comeAlong(stone: BeastStone, way: readonly Vec3[]): boolean {
-        return this.lead.comeAlong(stone, way);
+    comeAlong(cut: BeastCut, way: readonly Vec3[]): boolean {
+        return this.lead.comeAlong(cut, way);
     }
 
     abandon(): void {
@@ -113,7 +113,7 @@ export class BeastPack {
         const idle = others.find((hunter) => !hunter.now);
         const next = this.behind().find(({ beast }) => beast === now.kind);
         this.untilNext -= deltaSeconds;
-        if (!idle || !next || !idle.isReady(next.stone) || this.untilNext > 0) return;
+        if (!idle || !next || !idle.isReady(next.cut) || this.untilNext > 0) return;
 
         const slow = anyWithin([1.05, 1.3]);
         const wakes = idle.begin({ side: 1, far: 0.5, slow, extra: 0 }, next.key, feet);

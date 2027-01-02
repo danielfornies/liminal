@@ -50,7 +50,7 @@ export const megastructureZones = {
             // Dark, though never so dark that a hall is lost altogether past its last lamp.
             darkness: 0.68,
             reflection: { intensity: 0.2 },
-            grade: { tint: [0.95, 1, 1.04], shade: [0.86, 0.94, 1], saturation: 0.5, contrast: 1.14, vignette: 0.65 },
+            grade: { tint: [0.95, 1, 1.04], shade: [0.86, 0.94, 1], saturation: 0.6, contrast: 1.14, vignette: 0.65 },
             particles: { dust: 0.22, ash: 0.04 },
             beyond: 1,
         },

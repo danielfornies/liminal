@@ -13,7 +13,7 @@ number to tune goes in `design/`, and what remembers, waits or moves goes here.
 | `chunkKeys.ts`, `zoneMap.ts` | The keys chunks and edges are kept by, and where the zones lie |
 | `curatedPlan.ts`, `curatedMap.ts` | The curated world laid from its plan, frozen and patched, and drawn as a map |
 | `onlyWay.ts`, `pockets.ts`, `roomBlocks.ts`, `tunnelRuns.ts`, `skyWalk.ts` | What the layout asks of many rooms at once: the one way left over a line across the walk, which rooms hang by one way in, which make one hall, and how tunnels and the ways over the clouds run on |
-| `ChunkStreamer.ts`, `StandInRing.ts`, `nearby.ts`, `worldFiles.ts` | Building the chunks round the player nearest first, the stand-ins past those, what is drawn only from near, and what is fetched before the first room |
+| `ChunkStreamer.ts`, `StandInRing.ts`, `StandInSheet.ts`, `nearby.ts`, `worldFiles.ts` | Building the chunks round the player nearest first, the stand-ins past those, what is drawn only from near, and what is fetched before the first room |
 | `WorldPhysics.ts`, `Obstacles.ts`, `FootingIndex.ts` | What is solid and where a body stands, whether it has room, and what the ground underfoot is made of |
 | `HeldFast.ts`, `FallenIn.ts` | Nobody is held (below) |
 | `DoorSystem.ts`, `doorPlaces.ts`, `Knocking.ts` | Every door's state and motion, where someone stands at one, and the doors that knock |
@@ -51,6 +51,9 @@ second every few rooms. So a worker does it (`PlanAhead.ts`), with a `WorldLayou
   `tests/planMirror.test.ts` holds the two to the same rooms;
 - **whatever changes the plan sets `dirty`**, which counts up `revision`: an answer the page's own changes have overtaken is
   let go, and the worker is told the world again;
+- a phone has one worker to plan and to draw the chunks (`plansApart` in `rendering/quality.ts`), since in Safari each takes near
+  a hundred megabytes before it has done anything. A room's plan goes first, then the chunks, and what lies far off with them in turn.
+  The worker is let go of after so many answers, and the next is told the world whole;
 - the page still plans for itself where there is no worker, as the world opens, and for a room the player is about to step into.
 
 ## Where worlds are kept
@@ -194,6 +197,20 @@ Three beasts come after the player: a stone wolf in the forest and the snow, a g
 the works and the burning yards (`design/huntingBeasts.ts`, played out by `BeastHunt.ts`). One kind hunts at a time, and only
 wrecks hunt together. What sets one apart from another is in `beasts`.
 
+**There are three wolves**, and the mood of a place says which is met there (`design/wolfBreeds.ts`, cut in
+`construction/props/wolfBuilds.ts`). Statue and hunter are the same breed, so what comes is what was walked past:
+
+| Breed | Moods | To whoever meets it |
+| --- | --- | --- |
+| `watchful` | `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, or none | As large as a wolf is, with long eyes that look straight at them |
+| `starved` | `lonely`, `melancholy`, `eerie` | All legs and ribs, as tall at the shoulder as the old one, with small sunken eyes. It is met most in the snow |
+| `old` | `creepy`, `menacing` | Very large and maned, its head under its shoulders. The one in the tunnel is one too |
+
+`?mood=` shows each, as in `?archetype=wolfRidge&mood=menacing`.
+
+**A wolf that is alive has a whole face.** The saw has slipped the two halves of a stone one's apart; they have met by the time it
+comes, so its eyes are level (`cutApart`).
+
 **The wolf** wakes behind the back of a player who has walked past it (`huntConfig`):
 
 - **It sleeps** until they have seen it from near and left it out of view (`wakes` in `beasts`), so no stare harms or wakes
@@ -208,7 +225,7 @@ wrecks hunt together. What sets one apart from another is in `beasts`.
 - **Keep staring** for `holds` seconds once it has stopped, from within `holdsWithin` metres, and its eyes go out. It is
   stone for good. Left well behind, it is back in its place once nobody sees either. From further off a stare only
   stops it.
-- **Let it come within two metres**, and it springs (`wolfSpring.ts`, timed by `springs` in `beasts`):
+- **Let it come within two metres**, or a little more of a larger one, and it springs (`wolfSpring.ts`, timed by `springs` in `beasts`):
   - It crouches where it is and snarls as they are turned to face it. Then it crosses the rest in a burst, its paws ahead of
     it and its jaws wide.
   - It bears them down and stands over them, and its jaws close round their face as their eyes shut. However large it is and
@@ -262,7 +279,8 @@ move. One that is whole wakes as a wolf does, behind someone who has walked righ
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the
   works. Left behind, it is back where it lay. One that caught them is gone for good, as a wolf is.
 
-**A wolf's eyes are eyes**, never two dots (`construction/props/wolfEyes.ts`): long and slanted under the brow, and blank. They have
+**A wolf's eyes are eyes**, never two dots (`construction/props/wolfEyes.ts`): long and slanted under the brow, or small and
+sunk in the skull of a starved one, and blank. They have
 no pupil and no iris, only the burning, molten down the middle and
 dark red at the lids. **Only a wolf that is alive has them**: the one that hunts, until it is stone again, and the one in the
 tunnel. The stone wolves and the one at the edge of sight have none, so lit eyes always mean it is coming. From afar they are
@@ -289,7 +307,7 @@ uneasy moment that may or may not come: every walk out of a swamp has it, once (
   catch fire (`looksIn`): straight in under the bank, from as near as the bank lets anyone come upright, or nearer.
 - **It stares**, its eyes flaring and dying down to a steady burn (`eyesKindled`), and does not move for several seconds. It growls
   from the moment they open, louder and louder. Then it creeps on towards them (`wakes`), or comes at once for whoever makes off.
-- **It is twice as large as any other wolf** (`size`), and the only one whose eyes are green.
+- **It is an old one, and larger than any in the wild** (`size`), its shoulders as high as a person. It is the only one whose eyes are green.
 - **In the dark its eyes loom** larger, further apart and brighter than they are (`looms`), or they would be two specks from there. They
   come down to their own size as the rest of it comes into the light.
 - **It comes**, on its belly as far as the mouth, and on its feet from there, faster than anyone runs (`comes`). No stare stops

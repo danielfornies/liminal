@@ -19,6 +19,7 @@ export const cliffZones = {
         footsteps: 'gravel',
         soundscape: { beds: { rain: 0.6, wind: 0.36, water: 0.14 }, reverb: 0.12, eventsPerMinute: 0.6 },
         atmosphere: {
+            hours: true,
             fog: { color: '#c3d6ea', densityPerMeter: 0.0055 },
             sky: { zenithColor: '#2a62b8', stars: 0, clouds: 0.34 },
             hemisphere: { skyColor: '#bcd6f7', groundColor: '#a8946c', intensity: 0.92 },
@@ -30,9 +31,9 @@ export const cliffZones = {
             grade: {
                 tint: [1.03, 1, 0.96],
                 shade: [0.93, 0.96, 1.03],
-                saturation: 1.22,
+                saturation: 1.14,
                 contrast: 1.1,
-                vignette: 0.18,
+                vignette: 0.26,
             },
             particles: { rain: 1.2, seeds: 0.05, dust: 0.03 },
             weather: { wind: 0.5 },

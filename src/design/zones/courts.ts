@@ -17,6 +17,7 @@ export const courtZones = {
         footsteps: 'concrete',
         soundscape: { beds: { rain: 0.7, wind: 0.2 }, reverb: 0.35, eventsPerMinute: 0.8 },
         atmosphere: {
+            hours: true,
             fog: { color: '#a9b2b8', densityPerMeter: 0.012 },
             sky: { zenithColor: '#5f7da6', stars: 0.4, clouds: 0.5 },
             hemisphere: { skyColor: '#c6d4e6', groundColor: '#5a564c', intensity: 0.95 },

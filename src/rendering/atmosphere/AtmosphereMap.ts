@@ -141,5 +141,9 @@ const halfFloatArray = (data: Uint16Array, size: number, layers: number): DataAr
         unpackAlignment: 2,
         needsUpdate: true,
     });
+    // Each bake brings arrays of its own, so the page lets go of them once the graphics card has them.
+    texture.onUpdate = () => {
+        texture.image.data = null;
+    };
     return texture;
 };

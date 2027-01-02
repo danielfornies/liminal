@@ -2,7 +2,7 @@ import type { ZoneDefinition } from '../../types/zones';
 
 /**
  * Open country that is not quite a memory of anywhere: green downs under a bright blue sky, corn over head
- * height in an evening that does not end, and the back gardens of houses nobody answers.
+ * height where it is nearly evening even by day, and the back gardens of houses nobody answers.
  */
 export const countrysideZones = {
     downs: {
@@ -18,15 +18,22 @@ export const countrysideZones = {
         footsteps: 'grass',
         soundscape: { beds: { rain: 0.6, wind: 0.75 }, reverb: 0.02, eventsPerMinute: 0.5 },
         atmosphere: {
-            fog: { color: '#a8cdf8', densityPerMeter: 0.0125 },
-            sky: { zenithColor: '#0d4fd0', stars: 0, clouds: 0.62 },
-            hemisphere: { skyColor: '#bcd8ff', groundColor: '#6a8a34', intensity: 1.2 },
+            hours: true,
+            fog: { color: '#afc8e2', densityPerMeter: 0.0125 },
+            sky: { zenithColor: '#2c62b8', stars: 0, clouds: 0.62 },
+            hemisphere: { skyColor: '#bcd2f2', groundColor: '#6c7c42', intensity: 1.15 },
             sun: { intensity: 4.2, color: '#fff4dc' },
             environment: { intensity: 0.25 },
             exposure: 0.85,
             darkness: 0,
             reflection: { intensity: 0 },
-            grade: { tint: [0.98, 1.02, 1.02], saturation: 1.35, contrast: 1.08, vignette: 0.2 },
+            grade: {
+                tint: [1, 1.01, 0.99],
+                shade: [0.9, 0.95, 0.99],
+                saturation: 1.08,
+                contrast: 1.06,
+                vignette: 0.36,
+            },
             particles: { rain: 1.2, seeds: 0.12 },
             weather: { wind: 1 },
         },
@@ -43,6 +50,7 @@ export const countrysideZones = {
         footsteps: 'gravel',
         soundscape: { beds: { rain: 0.6, wind: 0.6, drone: 0.12 }, reverb: 0.02, eventsPerMinute: 1 },
         atmosphere: {
+            hours: true,
             fog: { color: '#a9a386', densityPerMeter: 0.03 },
             sky: { zenithColor: '#1c2b36', stars: 0.05, clouds: 0.5 },
             hemisphere: { skyColor: '#93a5a8', groundColor: '#2c2a20', intensity: 0.85 },
@@ -74,6 +82,7 @@ export const countrysideZones = {
         footsteps: 'grass',
         soundscape: { beds: { rain: 0.8, wind: 0.45, city: 0.15 }, reverb: 0.08, eventsPerMinute: 1.2 },
         atmosphere: {
+            hours: true,
             fog: { color: '#a3adb2', densityPerMeter: 0.02 },
             sky: { zenithColor: '#6f86a6', stars: 0, clouds: 0.7 },
             hemisphere: { skyColor: '#c8d4e0', groundColor: '#55503a', intensity: 1.05 },

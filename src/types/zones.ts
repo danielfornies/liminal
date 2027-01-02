@@ -130,9 +130,10 @@ export type Atmosphere = {
     sunBreaks?: number;
     /**
      * Whether the place keeps the hours of the dream's one clock (`design/hours.ts`), so evening comes to it, and night,
-     * or stays for ever in its long gold evening. Left out, the sun stands high over it.
+     * or stays for ever in its long gold evening. Or it keeps them `overhead`, sunk so deep that the light only ever falls
+     * straight in: the sun's until it sinks behind the walls, then the moon's. Left out, the sun stands high over it.
      */
-    hours?: true | 'gold';
+    hours?: true | 'gold' | 'overhead';
     /**
      * How thickly the air catches the sun, from 0 to 1, so that whatever stands in its light cuts it into shafts
      * (`rendering/SunShafts.ts`). Left out, it does not.

@@ -1,3 +1,4 @@
+import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { type ScanId, scanIds } from '../../design/scans';
 import { clamp, lerp } from '../../shared/math';
 import { servedUrl } from '../../shared/served';
@@ -220,7 +221,10 @@ export const decodeScan = (buffer: ArrayBuffer): ScanData => {
     };
 };
 
-/** The scans loaded so far, by id: each its file's bytes until it is first drawn, since most rooms draw few of them. */
+/**
+ * The scans loaded so far, by id: each its file's bytes, zipped as they came, until it is first drawn, since most rooms draw few
+ * of them and together they unpack to three times the size.
+ */
 const library = new Map<ScanId, ArrayBuffer | ScanData>();
 
 const isScan = (buffer: ArrayBuffer): boolean =>
@@ -229,10 +233,10 @@ const isScan = (buffer: ArrayBuffer): boolean =>
 /** Whether a file's bytes are gzipped. */
 const isGzipped = (bytes: Uint8Array): boolean => bytes[0] === 0x1f && bytes[1] === 0x8b;
 
-const gunzipped = async (buffer: ArrayBuffer): Promise<ArrayBuffer> =>
-    isGzipped(new Uint8Array(buffer))
-        ? new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-        : buffer;
+const gunzipped = (buffer: ArrayBuffer): ArrayBuffer => {
+    const bytes = new Uint8Array(buffer);
+    return isGzipped(bytes) ? gunzipSync(bytes).slice().buffer : buffer;
+};
 
 /** The name of a scan's file in `public/scans/`. */
 export const scanFile = (id: ScanId): string => `${id}.scan`;
@@ -246,9 +250,9 @@ export const loadScans = async (read: (file: string) => Promise<ArrayBuffer>): P
         scanIds.map(async (id) => {
             if (library.has(id)) return;
 
-            const bytes = await gunzipped(await read(scanFile(id)));
+            const bytes = await read(scanFile(id));
             // Unpacked only when drawn, so a page served in a file's place is caught here, not halfway through a room.
-            if (!isScan(bytes)) throw new Error(`${scanFile(id)} is not a scan`);
+            if (!isGzipped(new Uint8Array(bytes)) && !isScan(bytes)) throw new Error(`${scanFile(id)} is not a scan`);
 
             library.set(id, bytes);
         }),
@@ -275,7 +279,7 @@ export const scanOf = (id: ScanId): ScanData => {
     if (!scan) throw new MissingScan(id);
     if (!(scan instanceof ArrayBuffer)) return scan;
 
-    const decoded = decodeScan(scan);
+    const decoded = decodeScan(gunzipped(scan));
     library.set(id, decoded);
     return decoded;
 };

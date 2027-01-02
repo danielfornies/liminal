@@ -244,7 +244,7 @@ export const bathZones = {
             exposure: 0.85,
             darkness: 0.4,
             reflection: { intensity: 1 },
-            grade: { tint: [1.02, 1.01, 0.96], shade: [0.88, 1, 0.8], saturation: 0.8, contrast: 0.98, vignette: 0.35 },
+            grade: { tint: [1.02, 1.01, 0.96], shade: [0.88, 1, 0.8], saturation: 0.8, contrast: 1, vignette: 0.35 },
             particles: { dust: 0.06, vapour: 0.15 },
         },
     },

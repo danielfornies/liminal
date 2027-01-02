@@ -47,7 +47,7 @@ export const swampZones = {
             grade: {
                 tint: [0.92, 0.98, 1.05],
                 shade: [0.82, 0.94, 1.08],
-                saturation: 0.55,
+                saturation: 0.6,
                 contrast: 1.16,
                 vignette: 0.75,
             },

@@ -24,11 +24,12 @@ import {
     standInLayer,
     weatherLayer,
 } from './construction/buildChunk';
+import { hireDrawers } from './construction/drawers';
 import { openSpanOf, wallFacePoint } from './construction/edgeFrame';
 import { shadowsBegin } from './construction/lampSight';
 import { vigilChairSize } from './construction/props/vigilChair';
 import { fetchScans } from './construction/sculpt/scans';
-import { farWaysOf, standInOf } from './construction/standIn';
+import { type FarDrawing, farDrawings } from './construction/standIn';
 import { abyssConfig } from './design/abyss';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
@@ -182,7 +183,7 @@ import { expandRect, rectContains } from './shared/rect';
 import { swellAt } from './shared/swell';
 import { minus, plus, toPlan } from './shared/vectors';
 import { WorldClock } from './shared/WorldClock';
-import type { Beast, ChunkContents, Lair } from './types/chunk';
+import type { Beast, BeastCut, ChunkContents, Lair } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -675,6 +676,8 @@ export class App {
     /** Milliseconds this frame has spent on what can wait. */
     private waitingWork = 0;
     private sharpness: number;
+    /** Whether the picture is to be another size from the next frame on. Made so once one is drawn, that one would be shown blank. */
+    private isResharpened = false;
     private seconds = 0;
     private readonly wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
     private lastFrameMilliseconds = performance.now();
@@ -737,7 +740,7 @@ export class App {
         this.pace = new FramePace(period, options.sharpness, {
             resharpen: (sharpness) => {
                 this.sharpness = sharpness;
-                this.resize();
+                this.isResharpened = true;
                 host.keepsUp(sharpness, false);
             },
             trusted: (sharpness) => host.keepsUp(sharpness, true),
@@ -760,7 +763,9 @@ export class App {
                       : loadSave(options.seed, options.dream),
             options.overrides,
         );
-        this.plans = new PlanAhead(this.layout, options.overrides);
+        const { workers } = preset;
+        const drawers = hireDrawers(workers.chunks, workers.tenure?.chunks);
+        this.plans = new PlanAhead(this.layout, options.overrides, workers.plansApart ? hireDrawers(1) : drawers);
         this.layout.save.doors ??= {};
         this.dreamer = this.startingDreamer(options.dreamer);
         // Sleep tried out leaves what the world remembers alone.
@@ -781,11 +786,13 @@ export class App {
             this.layout,
             this.library,
             preset.geometryDetail,
-            preset.workers,
+            drawers,
             options.oddity,
             (group, wanted, away) => this.shaders.warm(group, wanted, away),
             (metres) => this.strokes.note(metres),
             this.plans,
+            // Mirrors and the lamps' shadows look for them.
+            preset.mirrorTexels > 0 || lampShadowsFor(preset, options.picture.lampShadows) > 0,
         );
         this.standIns = this.createStandIns(preset.standInRadius);
         this.farWays = this.createFarWays(preset.farWayRadius);
@@ -925,7 +932,7 @@ export class App {
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
         this.title = host.title;
-        this.ending = new EndScreen(root, options.seed, {
+        this.ending = new EndScreen(root, {
             newWorld: () => {
                 const { dream } = this.layout;
                 host.openWorld(randomSeed(), dream.kind === 'curated' ? defaultDream : dream);
@@ -941,7 +948,7 @@ export class App {
                     this.scene,
                     this.library,
                     this.shared,
-                    (stone) => this.streamer.carveBeast(stone),
+                    (cut) => this.streamer.carveBeast(cut),
                     (mesh) => this.shaders.warm(mesh),
                 ),
         );
@@ -1009,10 +1016,11 @@ export class App {
     }
 
     /** What the stand-ins of every kind ask of the world. */
-    private get standInWorld(): StandInWorld {
+    /** The world as a ring of stand-ins that shows `drawing` of it asks about it. */
+    private standInWorld(drawing: FarDrawing): StandInWorld {
         return {
             plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
-            planAfar: this.plans.isThere ? (chunks) => this.plans.glimpse(chunks) : undefined,
+            planAfar: this.plans.isThere ? (wanted) => this.plans.glimpse(wanted, drawing) : undefined,
             isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
             isGone: (coordinates) => this.layout.isGone(coordinates),
             builds: () => this.streamer.version,
@@ -1022,21 +1030,21 @@ export class App {
     /** Rough stand-ins carrying the world on, `radius` chunks out, past the chunks built round the player. */
     private createStandIns(radius: number): StandInRing {
         const material = createStandInMaterial(this.shared, { reachMeters: radius * worldConfig.chunkSize });
-        return new StandInRing(this.scene, this.standInWorld, this.library, {
+        return new StandInRing(this.scene, this.standInWorld('likeness'), this.library, {
             radius,
             sectorChunks: 6,
             coarseFrom: standInRingConfig.coarseFrom,
-            draw: standInOf,
+            draw: farDrawings.likeness,
             material,
         });
     }
 
     /** The ways over the clouds, `radius` chunks out, thinning away into the air at the last. */
     private createFarWays(radius: number): StandInRing {
-        return new StandInRing(this.scene, this.standInWorld, this.library, {
+        return new StandInRing(this.scene, this.standInWorld('ways'), this.library, {
             radius,
             sectorChunks: 8,
-            draw: farWaysOf,
+            draw: farDrawings.ways,
             includes: (coordinates) => this.layout.carriesWay(coordinates),
             material: createStandInMaterial(this.shared, farWayLook(this.shared, radius * worldConfig.chunkSize)),
             isPastFarPlane: true,
@@ -1124,8 +1132,8 @@ export class App {
             couldBeSeen: (standing) => this.couldBeSeen(standing),
             offCentre: (standing) => this.offCentre(standing, 0.6, huntConfig.lost),
             figure: {
-                prepare: (stone) => figure.prepare(stone),
-                show: (stone) => figure.show(stone),
+                prepare: (cut) => figure.prepare(cut),
+                show: (cut) => figure.show(cut),
                 hide: () => figure.hide(),
                 pose: (standing, pose, burning, isSeen) =>
                     figure.pose(standing, pose, { burning, isSeen, eye: this.camera.position }),
@@ -1168,13 +1176,14 @@ export class App {
 
     /** The wolf in the tunnel out of the swamp, that comes for whoever looks in. */
     private createLurkingWolf(figure: BeastFigure, memory: { wolfSlain?: true }): LurkingWolf {
-        const { stone, eyes: burnIn } = lurkingConfig;
+        const { stone, breed, eyes: burnIn } = lurkingConfig;
+        const cut: BeastCut = { stone, breed };
         return new LurkingWolf(
             {
                 physics: this.physics,
                 figure: {
-                    prepare: () => figure.prepare(stone),
-                    show: () => figure.show(stone),
+                    prepare: () => figure.prepare(cut),
+                    show: () => figure.show(cut),
                     hide: () => figure.hide(),
                     pose: ({ standing, pose, ...eyes }) =>
                         figure.pose(standing, pose, {
@@ -1222,7 +1231,7 @@ export class App {
 
     /** The goat that sets out from far off in hell, over the plan of the world until it is near. */
     private createStalker(isTrial: boolean): Stalker {
-        const [stone] = beasts.goat.stones;
+        const cut: BeastCut = { stone: 'hellStatue' };
         return new Stalker(
             {
                 sidesOf: (chunk) =>
@@ -1231,7 +1240,7 @@ export class App {
                         .filter((side) => beasts.goat.zones.includes(this.layout.zoneOf(neighborOf(chunk, side)))),
                 wayOn: (from) => this.wayOnFrom(from)?.side,
                 isBuilt: (chunk) => !!this.streamer.chunk(chunk),
-                prepare: () => this.beastFigures[0].prepare(stone),
+                prepare: () => this.beastFigures[0].prepare(cut),
                 findUnseen: (from, chunk) => {
                     const { chunkSize } = worldConfig;
                     const { elevation = from[1] } = this.streamer.chunk(chunk) ?? {};
@@ -1246,7 +1255,7 @@ export class App {
                             !this.couldBeSeen({ feet: at, turn: 0 }),
                     );
                 },
-                comeAlong: (way) => this.beastHunt.comeAlong(stone, way),
+                comeAlong: (way) => this.beastHunt.comeAlong(cut, way),
                 out: () => this.beastHunt.nowOf('goat'),
                 tread: (at, distance, weight) => this.hearTread('goat', at, distance, weight),
                 scream: (at, distance) => this.audio.scream(this.heardOff(at, distance), farness(distance)),
@@ -2366,6 +2375,7 @@ export class App {
     }
 
     private resize(): void {
+        this.isResharpened = false;
         const [width, height] = [window.innerWidth, window.innerHeight];
         const { preset } = this;
         const { resolution, fieldOfView } = this.picture;
@@ -2417,6 +2427,7 @@ export class App {
         const gap = milliseconds - this.lastFrameMilliseconds;
         this.waitingWork = 0;
         this.lastFrameMilliseconds = milliseconds;
+        if (this.isResharpened) this.resize();
         if (this.selfWalk) this.walkItself(this.selfWalk.record);
         else this.keepTime(gap / 1000);
         if (!this.selfWalk || this.selfWalk.record.drawsNext()) {

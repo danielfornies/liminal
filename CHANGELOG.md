@@ -2,6 +2,69 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the moon in the canyon
+
+This applies to every dream, including the one you are in.
+
+- It was always noon in the canyons. It is not any more. The beams go out when the sun gets down behind the rock, and for a while there is nothing but the red.
+- Then the moon comes and stands exactly over the gap. The beams come back where they were, and they are blue.
+- The moon does not stand there for anybody else. You may look up.
+- The light between the pines on the terraces used to stay gold all night. It has been told about the moon.
+
+## 1 January 2027, travelling light
+
+This is for dreams on a phone, including the one you are in.
+
+- The phone had been carrying every room twice: once to look at, and once in case anybody asked. Nobody asked. It has put the second one down.
+- It had also unpacked seventy statues on the chance of meeting one. They are back in their crates until you do.
+- Two people were employed, one to think of the rooms and one to build them. They turn out to be the same person. They need less space now.
+- The far-off sirens and the whispers are kept smaller. They are just as far off.
+- You should be able to walk out of the streets and into the baths without waking.
+
+## 1 January 2027, the same film
+
+The colours and the hours are for every dream, including the one you are in. What stands between places is for dreams begun from now on.
+
+- The hills were the green of a toy. They are the green of hills.
+- Some places were developed a little too bright, and some had hardly any colour left. They have all been put through the same machine.
+- It stayed afternoon on the hills, in the corn, in the back gardens, in the courtyards and on the terraces, however late it got next door. They have been given the time.
+- The yard behind the club is only ever used at night. It is night there.
+- You will no longer step off a street at midnight into a field at noon. Somebody has put a building in between. Go in at one side and come out at the other, and do not look at your watch.
+- In the same way there is a hotel before the snow, a church at the end of the old town, and some trees before the swamp.
+- Further in, where things have stopped making sense, nothing has been put in between. We did look.
+
+## 1 January 2027, a smoother walk
+
+This applies to every dream, including the one you are in.
+
+- The places far off used to be put out again, all of them, whenever one of them changed. You may have felt it as a step that took longer than the others. Now only the one that changed is put out again.
+- The light in a room you have not reached yet arrives over several moments instead of one. You are not meant to notice. Please walk on.
+- The plates are round. They had corners.
+- The fruit in the bowls used to lie inside other fruit. It lies on it now. There are limes, and pomegranates. You know about pomegranates.
+
+## 1 January 2027, undated
+
+- The orange date has gone from the corner of the menus, and from the last card. It said it was the nineties. It was never sure which year.
+
+## 1 January 2027, the wolves
+
+This applies to every dream, including the one you are in. The wolves you have already walked past have been looked at as well.
+
+- There were many wolves and they were all the same wolf. There are three now. Which one you meet depends on how the place feels, so you will have some idea beforehand.
+- Where nothing is wrong, it only looks at you. It used to have one eye higher than the other. It would like you to forget that.
+- Where everybody has left, mostly in the snow, there is one that has not eaten. It is taller than it should be. Please do not count its legs; there are four.
+- Where something is there, that is what is there. It is old. Its head is lower than its shoulders, and its shoulders are higher than you would like.
+- The stone ones still have their faces in two halves. If you see one whose face has closed, it is not one of the stone ones.
+- The one in the tunnel has been in there longer than we thought.
+
+## 1 January 2027, a blink
+
+This applies to every dream, including the one you are in. It is for slower machines, and phones.
+
+- When your machine fell behind, we made the picture a little smaller to help it along. Everything went black for an instant while we did.
+- You may have thought that you had blinked. That was us.
+- The picture is still made smaller. It is done between one moment and the next now, and nobody sees.
+
 ## 1 January 2027, chair legs
 
 This applies to every dream, including the one you are in.

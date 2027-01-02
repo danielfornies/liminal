@@ -221,7 +221,8 @@ the card, which says so too, and draws the next as before.
 `dark`, `flood`, `wolf`, `goat` and `wreck`. Four of them want the right place:
 
 - `flood`: have the sea in the rooms, such as `?zone=hotel&stars=1&drowned=0.5&unease=flood`.
-- `wolf`: walk past a stone wolf in the forest or the winter. Every one of them wakes.
+- `wolf`: walk past a stone wolf in the forest or the winter. Every one of them wakes. Add `?mood=solitary`, `eerie` or
+  `menacing` for each of the three.
 - `goat`: be in hell. It sets out within seconds, from a few rooms away, and again soon after it has caught you.
 - `wreck`: walk past a machine lying on its face in the works or the burning yards. Every one that is whole gets up.
 
