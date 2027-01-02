@@ -12,6 +12,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:affected": "node scripts/tests/affected.ts",
+    "licences": "node scripts/licences/write.ts",
     "curated:map": "node scripts/curated/curated.ts map",
     "curated:freeze": "node scripts/curated/curated.ts freeze",
     "curated:patch": "node scripts/curated/curated.ts patch",
