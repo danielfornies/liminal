@@ -1,5 +1,5 @@
 import { onAxis } from '../shared/geometry';
-import { clamp, floorMod } from '../shared/math';
+import { clamp, floorMod, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Axis } from '../types/geometry';
@@ -10,6 +10,7 @@ import type { RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
 import { estateAxis } from './hillEstate';
 import { homeRailway, homeRailwayConfig, railTunnelAt } from './homeRailway';
+import { journeyEditionOf, laysLongPassages } from './journey';
 import { strangenessAt } from './strangeness';
 import { type EdgeOdds, worldConfig } from './worldConfig';
 
@@ -32,8 +33,14 @@ export const metroLineConfig = {
         tunnel: { metroTunnel: 1 },
         platform: { metroPlatform: 1 },
         behind: { metroPassage: 2, metroRelayRoom: 3, metroShelter: 1.6 },
+        walk: { metroWalk: 1.2, metroSplit: 1 },
         concourse: { metroTicketHall: 4, metroPassage: 1.4 },
     },
+    /**
+     * The passages people change trains by: the odds that the rooms behind a stretch of the lines are one, all the way from station
+     * to station, and how far it swings aside on the way, in metres, so that nobody in it ever sees its end.
+     */
+    walks: { odds: 0.62, swings: [2.9, 3.6], wavers: 0.9 },
     /** The share of rooms on a line that climb to another floor of the metro where one lies higher beside them. */
     climbs: 0.12,
     /** The ways out of the side of a tunnel, off a platform, and between the rooms behind. */
@@ -41,6 +48,9 @@ export const metroLineConfig = {
         tunnel: { wall: 0.58, door: 0.42 },
         platform: { wall: 0.25, door: 0.75 },
         behind: { wall: 0.3, door: 0.7 },
+        walk: { wall: 0.82, door: 0.18 },
+        /** Where a passage comes out at a station. */
+        concourse: { wide: 1 },
     },
     /** The odds that the lines of a floor were given up and lived in, where the world is plausible, and how many more where it frays. */
     dark: { from: 0.26, fraying: 0.4 },
@@ -112,6 +122,10 @@ const railPlaceAt = (seed: number, chunk: ChunkCoordinates): MetroPlace | undefi
     };
 };
 
+/** Whether the row behind a stretch of the lines is one long passage. */
+const isWalk = (seed: number, stretch: number, row: number): boolean =>
+    laysLongPassages(journeyEditionOf(seed)) && hashUnit(seed, 'metro walk', stretch, row) < metroLineConfig.walks.odds;
+
 /** Where on its floor of the metro a chunk lies, wherever it is asked for. */
 export const metroPlaceAt = (seed: number, coordinates: ChunkCoordinates): MetroPlace => {
     const onRailway = railPlaceAt(seed, coordinates);
@@ -126,24 +140,44 @@ export const metroPlaceAt = (seed: number, coordinates: ChunkCoordinates): Metro
     const past = floorMod(along + stopsOn, every);
     const isStation = past < platforms;
     const isBehind = floorMod(across + rowsOn, rows) === rows - 1;
+    const stretch = hash(cell.x, cell.z, Math.floor((along + stopsOn) / every));
+    const behind = isWalk(seed, stretch, across) ? 'walk' : 'behind';
     return {
         axis,
-        part: isBehind ? (isStation ? 'concourse' : 'behind') : isStation ? 'platform' : 'tunnel',
-        stretch: hash(cell.x, cell.z, Math.floor((along + stopsOn) / every)),
+        part: isBehind ? (isStation ? 'concourse' : behind) : isStation ? 'platform' : 'tunnel',
+        stretch,
         past,
         row: across,
     };
 };
 
 /** How far aside a tunnel lies `along` metres into its chunk, across its line: not at all at a station. */
-export const metroSwing = (seed: number, { stretch, past, isStraight }: MetroPlace, along: number): number => {
-    if (isStraight) return 0;
+export const metroSwing = (seed: number, place: MetroPlace, along: number): number => {
+    if (place.isStraight) return 0;
 
-    const { every, platforms, swings } = metroLineConfig;
-    const share = clamp((past - platforms + along / worldConfig.chunkSize) / (every - platforms), 0, 1);
-    const most = (hashUnit(seed, 'metro swing', stretch) * 2 - 1) * swings;
-    return most * Math.sin(Math.PI * share) ** 2;
+    const most = (hashUnit(seed, 'metro swing', place.stretch) * 2 - 1) * metroLineConfig.swings;
+    return most * Math.sin(Math.PI * shareOf(place, along)) ** 2;
 };
+
+/** How far along its stretch a room between two stations lies `along` metres in, from 0 to 1. */
+const shareOf = ({ past }: MetroPlace, along: number): number => {
+    const { every, platforms } = metroLineConfig;
+    return clamp((past - platforms + along / worldConfig.chunkSize) / (every - platforms), 0, 1);
+};
+
+/** How far aside a long passage lies `along` metres into its chunk: down the middle only where it comes out at a station. */
+export const walkSwing = (seed: number, place: MetroPlace, along: number): number => {
+    const { swings, wavers } = metroLineConfig.walks;
+    const share = shareOf(place, along);
+    const [hand, most, second] = ['hand', 'most', 'second'].map((of) =>
+        hashUnit(seed, 'metro walk', of, place.stretch, place.row),
+    );
+    const bow = lerp(...swings, most) * Math.sin(Math.PI * share) ** 2;
+    return (hand < 0.5 ? -1 : 1) * bow + (second * 2 - 1) * wavers * Math.sin(2 * Math.PI * share) ** 2;
+};
+
+/** How far in from the stations a room of a long passage lies: 0 beside one, 1 midway between two. */
+export const walkDepth = (place: MetroPlace): number => 1 - Math.abs(2 * shareOf(place, worldConfig.chunkSize / 2) - 1);
 
 const isLine = (part: Part): boolean => part === 'tunnel' || part === 'platform';
 
@@ -160,23 +194,33 @@ export const metroWay = (
 
     const [here, there] = [metroPlaceAt(seed, a), metroPlaceAt(seed, b)];
     const isAlong = (a.z === b.z ? 'x' : 'z') === here.axis;
-    if (isAlong) return isLine(here.part) ? 'through' : 'behind';
+    if (isAlong) {
+        if (isLine(here.part)) return 'through';
+
+        const walks = [here, there].filter(({ part }) => part === 'walk').length;
+        return walks === 2 ? 'through' : walks === 1 ? 'concourse' : 'behind';
+    }
+    if (here.part === 'walk' || there.part === 'walk') return 'walk';
 
     return here.past < metroLineConfig.platforms || there.past < metroLineConfig.platforms ? 'platform' : 'tunnel';
 };
+
+const runsOn = (part: Part): boolean => isLine(part) || part === 'walk';
 
 /**
  * Whether a room of the metro leaves a higher floor of it beside it alone: a line runs on under a floor above it, and the way up
  * is mostly from the rooms behind.
  */
 export const keepsToLine = (seed: number, coordinates: ChunkCoordinates): boolean =>
-    isLine(metroPlaceAt(seed, coordinates).part) &&
+    runsOn(metroPlaceAt(seed, coordinates).part) &&
     hashUnit(seed, 'metro climbs', coordinates.x, coordinates.z) >= metroLineConfig.climbs;
 
 /** The rooms of a chunk's part of its floor, out of those that may stand there by `odds`; undefined where none may. */
 export const metroRoomOdds = (seed: number, coordinates: ChunkCoordinates, odds: RoomOdds): RoomOdds | undefined => {
-    const rooms = typedEntries(metroLineConfig.rooms[metroPlaceAt(seed, coordinates).part] as RoomOdds).filter(
-        ([id]) => (odds[id] ?? 0) > 0,
+    const { part, past } = metroPlaceAt(seed, coordinates);
+    const rooms = typedEntries(metroLineConfig.rooms[part] as RoomOdds).filter(
+        // A passage that has just come together again goes on as one for a while before it parts.
+        ([id]) => (odds[id] ?? 0) > 0 && (id !== 'metroSplit' || past % 2 === 1),
     );
     return rooms.length ? Object.fromEntries(rooms) : undefined;
 };

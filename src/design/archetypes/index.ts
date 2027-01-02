@@ -150,6 +150,7 @@ import { megastructureHomes } from './megastructureHomes';
 import { megastructureStreets } from './megastructureStreets';
 import { metroArchetypes } from './metro';
 import { metroRoomArchetypes } from './metroRooms';
+import { metroWalkArchetypes } from './metroWalks';
 import { modelVillageArchetypes } from './modelVillage';
 import { moltenWayArchetypes } from './moltenWay';
 import { nearMoonArchetypes } from './nearMoon';
@@ -514,6 +515,7 @@ export const archetypes = dressed({
     ...galleryMirrorArchetypes,
     ...galleryPatternArchetypes,
     ...galleryTunnelArchetypes,
+    ...metroWalkArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

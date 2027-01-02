@@ -487,6 +487,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     others without a track, and with doors wherever it might bend, has had its track taken up.
   - The **platform** is its own tube beside the track, or one broad vault over both, with steps down to the rails at its ends.
   - Behind them are the **ticket hall**, the **relay room**, the **shelter** and the tiled passage of `tunnels.ts`.
+  - Or the whole row behind a stretch is one **long passage** on foot from station to station (`metroWalks.ts`), a tiled tube that
+    swings slowly aside (`walkSwing`), so there is always a bend before its end. Every other room of it may part round a pier, one way up a
+    few steps and the other down. On a line given up the tiles thin out the further in it goes (`walkDepth`), to bare clay and pit props.
   - **In a city by the sea** (`isMosaic`, one floor in five or so) the tunnels are arches of concrete, and the stations low broad
     halls in white tile (`hall` in `stations`), their dado, columns and benches covered in broken mosaic (`metroShards`).
   - A **floodgate** hangs half down over a tunnel now and then (`hangFloodgate`), just high enough to walk under. A sea lock that

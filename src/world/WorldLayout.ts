@@ -6011,7 +6011,7 @@ export class WorldLayout {
         if (!way) return undefined;
         if (way === 'through') return { kind: 'open' };
         // Nobody cut a door into a tunnel under water.
-        if (way === 'tunnel' && metroDips(this.seed, a)) return { kind: 'wall' };
+        if ((way === 'tunnel' || way === 'walk') && metroDips(this.seed, a)) return { kind: 'wall' };
 
         return this.shapeEdge(random.weighted(metroLineConfig.beside[way]), random);
     }

@@ -275,6 +275,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     the neon rain, and a pocket of the megastructure, the works and the clubs. Nothing stands between the rooms of a line but
     where the journey keeps two of its stretches apart. Its floors are nine rooms wide, each at one level under the lowest of the
     ground over it (`sinks` in `elevation.ts`), so a line is not broken by steps. `familyThemes` keeps it out of older worlds.
+  - **Long passages behind the lines**, from the fifty-fifth edition (`longPassages`, `walks` in `metroLines.ts`): on most stretches
+    the five rooms between two stations are one way on foot, with nothing between them, few doors in its sides and a wide way out at
+    either end. The rest keep the rooms behind the doors.
   - **Dark water has come up in the lowest places** (`floods.ts`): a stretch of a line given up, a few rooms of sewer or a few
     caves lie under black water to wade through, waist deep at the most. How deep a room is flooded stays in its record
     (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
