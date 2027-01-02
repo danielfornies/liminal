@@ -60,6 +60,7 @@ import {
 } from '../design/elevation';
 import {
     endlessCellOf,
+    endlessDepth,
     endlessEdges,
     endlessGateWidth,
     endlessOdds,
@@ -4805,10 +4806,13 @@ export class WorldLayout {
     ) {
         const strangeness = chunkStrangeness(this.seed, coordinates);
         const all = plausibleOdds(archetypeWeights(zone), strangeness);
-        const endless = endlessOdds(all);
-        if (endless && !deadEnd && this.isEndlessPlace(coordinates)) return endless;
+        const hasEndless = endlessOdds(all) !== undefined;
+        if (hasEndless && !deadEnd && this.isEndlessPlace(coordinates)) {
+            const endless = endlessOdds(all, this.depthInZone(coordinates, endlessDepth.endlessCrossing));
+            if (endless) return endless;
+        }
 
-        const odds = endless ? otherThanEndless(all) : all;
+        const odds = hasEndless ? otherThanEndless(all) : all;
         // The track of the railway runs on through every room of its tunnel, whatever lies higher beside one.
         const onRailway = railTunnelAt(this.seed, coordinates)?.isBehind === false;
         if (onRailway) return metroRoomOdds(this.seed, coordinates, odds) ?? odds;
@@ -4876,12 +4880,28 @@ export class WorldLayout {
             this.zoneOf(chunk) === zone &&
             !this.isExit(chunk) &&
             !this.isInDeadEnd(chunk) &&
+            this.depthInZone(chunk, endlessDepth.brink) >= endlessDepth.brink &&
             !this.liesBelowNeighbor(chunk, this.elevation(chunk));
         if (!mayStand(coordinates)) return false;
 
         const cell = endlessCellOf(this.seed, coordinates);
         const own = cell.findIndex(({ x, z }) => x === coordinates.x && z === coordinates.z);
         return !cell.slice(0, own).some(mayStand);
+    }
+
+    /** How many rooms a chunk lies from the nearest of another zone: 1 right beside one, and `most` for all so far in or further. */
+    depthInZone({ x, z }: ChunkCoordinates, most: number): number {
+        const zone = this.zoneOf({ x, z });
+        for (let off = 1; off < most; off++)
+            for (const [alongX, alongZ] of [
+                [1, 0],
+                [0, 1],
+                [1, 1],
+                [1, -1],
+            ])
+                for (const way of [off, -off])
+                    if (this.zoneOf({ x: x + alongX * way, z: z + alongZ * way }) !== zone) return off;
+        return most;
     }
 
     /** Whether either of two chunks holds a room without walls, which is come into only by gates. */

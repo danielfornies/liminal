@@ -69,7 +69,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
 | `greatHall.ts` | How each room of the hall of the lion is told its place in it |
 | `darkHalls.ts` | The halls kept in the dark, and the air in them |
-| `endlessRooms.ts` | The rooms of the megastructure with no walls, and how many of their sides lead nowhere |
+| `endlessRooms.ts` | The rooms of the megastructure with no walls: how deep in they lie, how many of their sides lead nowhere, and the weather that comes in |
 | `steamRooms.ts` | The hot, wet rooms of the baths and the saunas, and the steam that stands in them |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
@@ -1715,6 +1715,9 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
     player. What stood in plain sight a minute ago is gone, and something else comes out where nothing was.
   - **No two spells are as thick** (`thickness`): one is a haze over the grass, the next hides the end of the path.
   - Between two walls a place keeps most of the haze it has of its own, so the swamps never clear.
+- **The megastructure has weather indoors** (`endlessWeather` in `endlessRooms.ts`): fog, rain and storms under its lid. It comes in only to the
+  rooms that look out (`Atmosphere.openAir`, by `zoneUnderSky`), which keep the hours too, `overhead`, as the lamps in the lid do. It
+  turns quickly there, and in the halls between goes on unseen, heard through the walls.
 - **The swamps have only fog.** Any other weather lights their haze and lets their sky go dark over it.
 - **Thunderheads.** In the `thunderhead` weather storm clouds kilometres high stand over the horizon in a clear sky,
   lightning going about inside them and down through them to the ground (`thunderheads`). They grow and come slowly

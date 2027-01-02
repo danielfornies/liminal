@@ -365,6 +365,11 @@ export const createSharedUniforms = () => ({
     u_bolt: sharedVector4(new Vector4()),
     /** That bolt's own seed, how bright it is against the flash, its width in radians, and how high the strike lit the sky. */
     u_boltLook: sharedVector4(new Vector4(0, 0, 0.002, 0.1)),
+    /**
+     * Where the last strike fell among the endless structure (`rendering/structureStrikes.ts`): the middle of its bolt in the world, and how many
+     * metres off over the ground that is, 0 where it fell anywhere else.
+     */
+    u_struck: sharedVector4(new Vector4()),
     /** The storm clouds over the horizon as last drawn, and as next (see `Thunderheads`). */
     u_thunderheads: texture(placeholder([0, 0, 0, 0])),
     u_thunderheadsNext: texture(placeholder([0, 0, 0, 0])),
@@ -401,6 +406,8 @@ export const createSharedUniforms = () => ({
     u_summer: sharedNumber(0),
     /** 1 in a room without walls that looks out on the endless structure, 0 anywhere else: the well over it is wider (`wellAt`). */
     u_looksOut: sharedNumber(0),
+    /** How much of the endless structure the player has come far enough in to make out, from 0 where it begins to 1 in its heart. */
+    u_vastness: sharedNumber(0),
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
     u_cover: texture(new DepthTexture(1, 1)),
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */

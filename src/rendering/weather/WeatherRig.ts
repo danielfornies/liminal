@@ -10,7 +10,7 @@ import type { CloudNoise } from '../CloudNoise';
 import { AirParticles } from './AirParticles';
 import { CoverMap } from './CoverMap';
 import { CrowFlight } from './CrowFlight';
-import { Lightning, type Strike } from './Lightning';
+import { type BoltWay, Lightning, type Strike } from './Lightning';
 import { PoolMist, type SteamSource } from './PoolMist';
 import { particleLooks } from './particleLooks';
 import { RainSplashes } from './RainSplashes';
@@ -39,6 +39,8 @@ export type WeatherWorld = {
     sky: WeatherNow;
     wind: WindNow;
     densityNear: (kind: ParticleKind) => number;
+    /** The next way for a bolt among the endless structure, where the player looks out on it. */
+    struckTowers?: () => BoltWay | undefined;
     /** The pools near the player that steam. */
     steaming: () => SteamSource[];
     renderer: WebGPURenderer;
@@ -152,7 +154,9 @@ export class WeatherRig {
         this.driftClouds(deltaSeconds, windDirection, windSpeed, world.windHere);
         this.thunderheads.update(deltaSeconds, traits.thunderheads, camera.rotation.y);
         const storm: Vec2 | undefined = sky.front?.isShelf ? [-windDirection[0], -windDirection[1]] : undefined;
-        const strike = this.lightning.update(seconds, deltaSeconds, traits, this.thunderheads.strikable(), storm);
+        const ground = world.struckTowers && { eye: camera.position.toArray(), way: world.struckTowers };
+        const clouds = this.thunderheads.strikable();
+        const strike = this.lightning.update(seconds, deltaSeconds, traits, clouds, storm, ground);
         const flash = this.lightning.flashAt(seconds);
         showWeatherAir(this.shared, { traits, drift: this.drift, wallDrift: this.wallDrift, flash });
         // What glows fades by the haze where the eye is, so by the wall of fog it stands in.

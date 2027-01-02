@@ -2,6 +2,7 @@ import type { ChunkCoordinates } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
 import type { ArchetypeId } from './archetypes';
 import { inTheDark, isDarkHall } from './darkHalls';
+import { inTheOpen, isEndlessRoom } from './endlessRooms';
 import { inSummer, isEstateRoom } from './hillEstate';
 import { isWhole, openShare, precincts } from './precincts';
 import { inSteam, steamIn } from './steamRooms';
@@ -49,12 +50,14 @@ const inTheNight = (zone: ZoneDefinition): ZoneDefinition => {
 
 /**
  * `zone` as it is over a room of `archetype`: the works' yards under a clearer sky where they lie open, an estate in
- * its summer (`hillEstate.ts`), the yard behind a club in the night, a hall kept in the dark (`darkHalls.ts`), and a room full of steam (`steamRooms.ts`). The same zone always gives the same object.
+ * its summer (`hillEstate.ts`), the yard behind a club in the night, a hall kept in the dark (`darkHalls.ts`), a room of the
+ * megastructure that looks out on it (`endlessRooms.ts`), and a room full of steam (`steamRooms.ts`). The same zone always gives the same object.
  */
 export const zoneUnderSky = (zone: ZoneDefinition, archetype: ArchetypeId): ZoneDefinition => {
     if (isEstateRoom(archetype)) return inSummer(zone);
     if (archetype === nightYard) return inTheNight(zone);
     if (isDarkHall(archetype)) return inTheDark(zone);
+    if (isEndlessRoom(archetype)) return inTheOpen(zone);
     const steam = steamIn(archetype);
     if (steam) return inSteam(zone, steam);
     if (!isOpenYard(archetype)) return zone;

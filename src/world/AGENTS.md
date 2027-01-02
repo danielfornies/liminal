@@ -26,6 +26,7 @@ number to tune goes in `design/`, and what remembers, waits or moves goes here.
 | `DreamerStatue.ts`, `statuePlaces.ts`, `StoodPlaces.ts`, `LookedAt.ts`, `LostPiece.ts`, `HandInHand.ts`, `Company.ts`, `InTheGlass.ts`, `TakenByDark.ts` | The statue that comes and goes, and each way of meeting it |
 | `WaveFalling.ts`, `Abyss.ts`, `SeaDraining.ts`, `SeaLock.ts`, `LockPassage.ts`, `LockBasin.ts`, `StairPassage.ts` | The great wave coming in, what waits in the abyss, the sea going out of the rooms, the locks and lifts, and the emergency stair of the metro |
 | `WeatherSpells.ts` | One weather turning into the next as the player walks |
+| `Uncovering.ts` | How much of the megastructure can be made out, more the deeper the player has come |
 | `Autopilot.ts`, `Playthrough.ts` | A dream that walks itself, and the record it keeps ([`README.md`](../../README.md) § Playthroughs) |
 
 ## Rules

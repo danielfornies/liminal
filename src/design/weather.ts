@@ -3,6 +3,7 @@ import type { Mood, MoodTint } from '../types/moods';
 import type { WeatherState, WeatherTraits } from '../types/weather';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { endlessWeather, isEndlessRoom } from './endlessRooms';
 import { evenedOdds } from './fullness';
 import { hillEstateConfig, isEstateRoom } from './hillEstate';
 import { tintedTraits } from './moods';
@@ -606,7 +607,7 @@ export const weatherConfig = {
 /**
  * The odds of each weather over `place`: its zone's, leaned by its room and its mood, and evened out by how strange
  * it is, so the sky's rarest weathers come where the dream frays. Where its mood has hold of it (`moodHold.ts`) the mood
- * leans it up to twice as hard. Under a roof there are none, save one of glass.
+ * leans it up to twice as hard. Under a roof there are none, save one of glass and the rooms of the megastructure that look out on it.
  */
 export const weatherOdds = ({
     zone,
@@ -619,7 +620,9 @@ export const weatherOdds = ({
 }: WeatherPlace): WeatherOdds | undefined => {
     if (isStill) return { clear: 1 };
 
-    const odds = weatherConfig.zones[weatherConfig.underGlass[zone] ?? zone];
+    const odds = isEndlessRoom(archetype)
+        ? endlessWeather.odds
+        : weatherConfig.zones[weatherConfig.underGlass[zone] ?? zone];
     if (!odds) return undefined;
 
     const rooms: Partial<Record<ArchetypeId, WeatherOdds>> = weatherConfig.rooms;
@@ -634,5 +637,11 @@ export const weatherOdds = ({
 };
 
 /** How quickly the weather turns over `place`, by its mood as the dream coloured it, 1 as usual. */
-export const weatherPace = ({ mood, tint, archetype }: WeatherPlace): number =>
-    tintedTraits(mood, tint).weatherPace * (isEstateRoom(archetype) ? hillEstateConfig.weather.pace : 1);
+export const weatherPace = ({ mood, tint, archetype }: WeatherPlace): number => {
+    const own = isEstateRoom(archetype)
+        ? hillEstateConfig.weather.pace
+        : isEndlessRoom(archetype)
+          ? endlessWeather.pace
+          : 1;
+    return tintedTraits(mood, tint).weatherPace * own;
+};

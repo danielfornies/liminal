@@ -8,6 +8,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
+| `structureStrikes.ts` | Which of its aerials lightning strikes, worked out on the CPU by the shader's own rolls |
 | `cityBeyond.ts` | The city without end that stands over the neon rain's roofs |
 | `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts`, `BeneathWave.ts`, `wreckage.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer, the dark of dread, and what is seen under the great wave |
@@ -176,10 +177,24 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
 (`structureBeyond.ts`):
 
 - it is a city of cast concrete, built on over itself far past any use, after *NaissanceE* and *Blame!*: huge plain masses,
-  ribbed like stacks of slabs or cut with a recess as tall as a building, with a few strings of small windows;
+  ribbed like stacks of slabs or cut with a recess as tall as a building, with a few strings of small windows, courses of milky
+  glass and seams of cold light under its decks, as the halls have;
+- **all of it is indoors.** A `lid` closes it over, so high that it has weather under it, and there is no sky. Banks of great lamps in the
+  lid, over every canyon, are its daylight. They follow the hours (`u_hourSun`): white by day, amber as they cool, out at dusk and a dim
+  blue through the night. `SkyDome` works out no sky where the structure covers it;
+- **every light on it comes from a lamp that is seen** (`lampsOn`): from the lid, only on what faces up and on walls that stand on a
+  canyon, and from the troughs under some beams, a pool on the wall each runs into. The troughs and the windows burn all night;
+- **it is uncovered little by little** (`u_vastness`, `world/Uncovering.ts`): at the border of the place the haze lies several times as thick,
+  and draws back as the player goes deeper, until the lid shows;
 - **nothing in it hangs in the air.** A tower stands in nearly every column of bays, each storey its own breadth and depth, so it
   steps in and overhangs as it climbs. All else is carried by towers: decks run round them on ribs, buildings are laid as beams
-  through whole rows of them, and masts stand straight out of their walls over the drop;
+  through whole rows of them, and masts stand straight out of their walls over the drop, each ending in an upright aerial with a
+  red light at its tip. Bundles of cable hang over the canyons, made fast in a tower on either side. No beam runs along a canyon,
+  where nothing would hold it up;
+- aerials and cables hang in one upright plane to a bay (`mastLine`), and only over the two canyons before the eye, so a ray tries a
+  handful of planes (`wiresBefore`) rather than looking for a wire in every bay;
+- lightning strikes those aerials, or leaps from one to the towers across (`structureStrikes.ts`, `struckLight`), and lights the faces
+  round it. **That file works out the same aerials as the shader**: change a roll, a chance or a place in the one and change it in the other;
 - **the light comes up out of the depths** (`abyss`): the haze burns brighter the deeper it lies and dims overhead, so near
   masses stand nearly black against it, their tops the darkest of them, and melt into it far off;
 - rows of bays stand empty from end to end as canyons, which only the beams cross, so the eye goes on between the towers until the
@@ -187,7 +202,7 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
   cross there, so straight out from any side there is no end;
 - the haze hides its concrete less than it hides a wall, and its lights less still (`haze`), so there is mass behind mass;
 - each ray walks its bays one at a time and stops at the first face, or where the haze has closed (`shownTo`), so it costs only
-  where it shows. **A roll of its own for every piece is what makes it slow**: several come out of one (`rollsOf`), and where
+  where it shows. SwiftShader runs every branch whether it is taken or not, so its timings count what a real card skips. **A roll of its own for every piece is what makes it slow**: several come out of one (`rollsOf`), and where
   the towers stand takes none.
 
 The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom. A wall drawn in

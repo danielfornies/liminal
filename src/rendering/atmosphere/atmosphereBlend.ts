@@ -148,7 +148,7 @@ export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: Archetype
     vector.set(atmosphere.grade.shade ?? [1, 1, 1], channels.shade);
     for (const kind of particleKinds) vector[particleChannels[kind]] = atmosphere.particles[kind] ?? 0;
     vector[channels.wind] = atmosphere.weather?.wind ?? 0;
-    vector[channels.open] = enclosure === 'outdoor' ? 1 : 0;
+    vector[channels.open] = enclosure === 'outdoor' ? 1 : (atmosphere.openAir ?? 0);
     vector[channels.smog] = atmosphere.smog ?? 0;
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;
     vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');

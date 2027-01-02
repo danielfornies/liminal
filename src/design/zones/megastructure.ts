@@ -40,7 +40,7 @@ export const megastructureZones = {
         edges: { open: 0.55, wide: 0.33, door: 0.07, wall: 0.05 },
         footsteps: 'concrete',
         // Its own weight, low down, and long quiets over it: nothing in the middle of hearing holds on.
-        soundscape: { beds: { hum: 0.1, wind: 0.4, drone: 0.65 }, reverb: 1, eventsPerMinute: 1.5 },
+        soundscape: { beds: { hum: 0.1, wind: 0.4, drone: 0.65, rain: 0.45 }, reverb: 1, eventsPerMinute: 1.5 },
         atmosphere: {
             fog: { color: '#434e56', densityPerMeter: 0.0125 },
             sky: { zenithColor: '#4b5054', stars: 0, clouds: 0 },

@@ -129,6 +129,11 @@ export type Atmosphere = {
      */
     sunBreaks?: number;
     /**
+     * How far a place under a roof lets in the weather and the hours all the same, from 0 to 1, as a hall with its side gone
+     * does. Places in the open air take all of both without it.
+     */
+    openAir?: number;
+    /**
      * Whether the place keeps the hours of the dream's one clock (`design/hours.ts`), so evening comes to it, and night,
      * or stays for ever in its long gold evening. Or it keeps them `overhead`, sunk so deep that the light only ever falls
      * straight in: the sun's until it sinks behind the walls, then the moon's. Left out, the sun stands high over it.
