@@ -55,7 +55,7 @@ export const placeOrderConfig = {
      */
     clashes: { convent: 1, beach: 3, lanes: 100 },
     /** How many walks are drawn, at the most, for one that goes well with the coast beside it. */
-    attempts: 16,
+    attempts: 24,
     /** How far past the streets of home another place lies to either side of the one straight on. */
     ways: 4,
 } as const satisfies { lengths: Record<FamilyId, Partial<Record<ZoneId, number>>>; [key: string]: unknown };
@@ -278,13 +278,18 @@ export type DealtGround = Bay & { seed: number; held: readonly Bay[]; beaches: r
 /** How ill places go with the coast beside them: nothing where every one of them suits it. */
 const clashesOf = ({ held, beaches }: DealtGround, places: readonly DealtPlace[]): number => {
     const { clashes, convent } = placeOrderConfig;
-    const isBy = (bays: readonly Bay[], { from, to }: Bay) =>
-        bays.some((bay) => from < bay.to + convent.clear && to > bay.from - convent.clear);
+    const isBy = (bays: readonly Bay[], { from, to }: Bay, clear: number) =>
+        bays.some((bay) => from < bay.to + clear && to > bay.from - clear);
     return places.reduce((sum, place) => {
         const { aloft } = zones[place.zone];
-        const byConvent = aloft ? clashes.lanes : besideConvent.includes(place.zone) ? 0 : clashes.convent;
         const byBeach = aloft || place.zone === 'hell' ? clashes.beach : 0;
-        return sum + (isBy(held, place) ? byConvent : 0) + (byBeach && isBy(beaches, place) ? byBeach : 0);
+        const unsuited = besideConvent.includes(place.zone) ? 0 : clashes.convent;
+        const byConvent = aloft ? clashes.lanes : Math.max(byBeach, unsuited);
+        return (
+            sum +
+            (isBy(held, place, convent.clear) ? byConvent : 0) +
+            (byBeach && isBy(beaches, place, 0) ? byBeach : 0)
+        );
     }, 0);
 };
 
@@ -390,23 +395,29 @@ const dealStretch = (ground: DealtGround, dealt: readonly DealtStretch[], chosen
     return { family: chosen.family, places: ways[Number(drawn)].places };
 };
 
+/** A walk on from what is `dealt` of it, each family drawn by the rules on a stream that goes by `attempt`. */
+const drawnOn = (ground: DealtGround, dealt: readonly DealtStretch[], attempt: number): DealtStretch[] => {
+    const walk = [...dealt];
+    while (walk.length < families.length) {
+        const before = walk.map(({ family }) => family);
+        const random = new SeededRandom(hash(ground.seed, 'next family', attempt, ...before));
+        walk.push(dealStretch(ground, walk, { family: random.weighted(nextFamilies(ground, walk)) }));
+    }
+    return walk;
+};
+
 /** The rest of a walk after what is `dealt` of it, drawn by the rules: of a few such walks, the one that goes best with its coast. */
 const dealRest = (ground: DealtGround, dealt: readonly DealtStretch[]): DealtStretch[] => {
-    let best: { walk: DealtStretch[]; clashes: number } | undefined;
-    for (let attempt = 0; attempt < placeOrderConfig.attempts && best?.clashes !== 0; attempt++) {
-        const walk = [...dealt];
-        while (walk.length < families.length) {
-            const before = walk.map(({ family }) => family);
-            const random = new SeededRandom(hash(ground.seed, 'next family', attempt, ...before));
-            walk.push(dealStretch(ground, walk, { family: random.weighted(nextFamilies(ground, walk)) }));
-        }
-        const clashes = clashesOf(
-            ground,
-            walk.flatMap(({ places }) => places),
-        );
-        if (!best || clashes < best.clashes) best = { walk, clashes };
+    const clashesIn = (walk: DealtStretch[]) =>
+        walk.slice(dealt.length).reduce((sum, { places }) => sum + clashesOf(ground, places), 0);
+    let walk = drawnOn(ground, dealt, 0);
+    let clashes = clashesIn(walk);
+    for (let attempt = 1; attempt < placeOrderConfig.attempts && clashes; attempt++) {
+        const other = drawnOn(ground, dealt, attempt);
+        const others = clashesIn(other);
+        if (others < clashes) [walk, clashes] = [other, others];
     }
-    return best?.walk ?? [...dealt];
+    return walk;
 };
 
 /** The walks the rules lay, by their ground: one is asked for again at every choice its dreamer makes. */

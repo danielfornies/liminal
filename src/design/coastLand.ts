@@ -52,9 +52,21 @@ export const coastConfig = {
      * A spur of rock across a beach that is cut off: how `high` over the sea it stands, and at the least over the land it
      * comes out of; how far out from the waterline its tip lies, in metres, in walks where the tide has no say in it
      * (`until`), and how deep `under` the sea its tip stands in the others, however far the tide draws out; half its
-     * width along the top, how far its sides run out from there, and how far it `wanders` over what length.
+     * width along the top, how far its sides run out from there, and how far it `wanders` over what length. A walk through every
+     * place there is has more bays, and its wave comes nearer by smaller steps: there a tip lies so much `further` out, past where the
+     * bed may be shallower than most.
      */
-    spur: { high: 5.6, overLand: 3.2, until: 30, under: 3.2, half: 1.5, side: 1.7, wanders: 3, wavelength: 13 },
+    spur: {
+        high: 5.6,
+        overLand: 3.2,
+        until: 30,
+        under: 3.2,
+        further: 6,
+        half: 1.5,
+        side: 1.7,
+        wanders: 3,
+        wavelength: 13,
+    },
     /** Banks and troughs on the sea bed, as deep as they may be at most. */
     ripple: { amplitude: 0.5, wavelength: 13 },
     /** Metres between the points the coast is worked out at; between them it is even. */

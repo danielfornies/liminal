@@ -73,7 +73,7 @@ const clearOfHeadland = 1.15;
  * them, their tips stand under water even once the great wave has come as near as that bay lets it, so nobody ever walks
  * round one dry.
  */
-const spursIn = (seed: number, { edition, spine: [start] }: JourneyPlan, bays: Bays, bay: number): Spur[] => {
+const spursIn = (seed: number, { edition, spine: [start], dealt }: JourneyPlan, bays: Bays, bay: number): Spur[] => {
     const across = spurBy(seed, bays, bay);
     const alongs = [...(across === undefined ? [] : [across]), ...(headlandsBy(bays, bay) ?? [])];
     if (!alongs.length) return [];
@@ -81,9 +81,9 @@ const spursIn = (seed: number, { edition, spine: [start] }: JourneyPlan, bays: B
     const [x, z] = bandHeading(seed);
     // The sea lies square to the band's heading, on the one side of it.
     const outward: Vec2 = [-z * bays.side, x * bays.side];
-    const { until, under } = coastConfig.spur;
+    const { until, under, further } = coastConfig.spur;
     const [, nearest] = waveSpan(bays, bay, true);
-    const tip = laysTideSpurs(edition) ? outWhereDeep(waveEbb(nearest) + under) : until;
+    const tip = laysTideSpurs(edition) ? outWhereDeep(waveEbb(nearest) + under) + (dealt ? further : 0) : until;
     return alongs.map((along) => ({
         along: alongShore([(start.x + x * along) * size, (start.z + z * along) * size], outward),
         until: tip,

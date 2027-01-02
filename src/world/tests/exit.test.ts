@@ -51,7 +51,7 @@ describe('the exit', () => {
             }
             expect(reached.has(chunkKey(exit)), `seed ${seed}`).toBe(true);
         }
-    }, 180_000);
+    }, 300_000);
 
     test('meets a cliff no room can climb by moving the way ahead to the height of the way in, and keeps the move', () => {
         // Worlds that keep streets and gardens on the ground (`keepsLevels`) seldom meet one: this is the last before them.
