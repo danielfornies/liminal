@@ -100,6 +100,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
+| `wear.ts`, `waitingStatues.ts` | How far gone a place is that people used to keep up, by its mood, and who is still waiting there |
 | `moodHold.ts`, `moodAir.ts`, `moodBends.ts`, `moodMarks.ts` | How firmly a mood has hold of a room, and what it then does to its light and air, to its ceilings and props, and what it leaves there |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
@@ -288,6 +289,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     (`ChunkRecord.flood`), so no room anybody has seen floods later. The curated world has none.
   - **Depots**, from the fifty-ninth edition (`depots`, `metroDepots.ts`): a floor in four of the metro is one from side to side. What
     stands on a track goes by the seed and the place alone, so two rooms never disagree about the train they share.
+  - **Stations built lately**, from the sixtieth edition (`modernStations`, `metroLines.ts`): of the floors still in use, three in ten.
   - **Most of the water in the metro lies in a dip** (`dips.ts`): on a stretch of a given-up line, up to five tunnels between two
     stations go down about two metres and up again, track and all, and the water stands level at the bottom. No door opens off such a
     stretch. `world/tunnelRuns.ts` finds the run, and the first of its rooms built settles all of it in the save (`dips`), its ways too,
@@ -299,7 +301,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     car parks. It lies at one level and is done out one way from end to end (`airportFinishAt`). Since the fifty-eighth (`wideField`) each
     district of it is one airport, its rows laid across the walk, with an apron three rooms deep and a runway two rooms wide. Its one
     airliner takes nine rooms, in the first of a few places where all nine fit (`planeStandsAt`), and each keeps in its `variant` which of
-    them it is. An airport with no such place has none.
+    them it is. An airport with no such place has none. Since the sixtieth (`departures`) its concourse has check-in and security.
   - **an old town**, from the forty-eighth edition (`laysOldTown`): a district of the night city and of the church, and a pocket of the
     great houses, so that a walk may climb from the alleys through its lanes to a cathedral or its graves. `cameLater` in
     `journey.ts` keeps it out of older worlds. It stands on small shelves of the land (`wing` in `elevation.ts`), so there is a
@@ -1696,6 +1698,9 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
   - **A mark** (`moodMarks.ts`), in the places with little of their own to bend, such as caves, canyons, tunnels and open land: stones going up in a
     winding line with nothing under them, though never under the sky, rain that stopped before the floor, black thorns all leaning one way, bare
     footprints that go on up the wall, or one chair. A whole wing has the same one. A new zone of that kind goes in `sparse`.
+- **Places that people kept up go by the mood too** (`wear.ts`). `wearOf` is how far gone a room is, from 0 to 1, and `wearStateOf` names it:
+  `kept`, `tired`, `left` or `wrecked`. The metro, its trains, the airport and its plane ask for it. Draw what it does to a room from a
+  stream of its own, so that nothing else in the room moves with the mood.
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
   `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
   tree stands), and it adds dead trunks to a wood's kinds.

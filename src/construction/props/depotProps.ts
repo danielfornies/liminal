@@ -1,12 +1,16 @@
-import { BufferGeometry, Float32BufferAttribute, Matrix4 } from 'three';
+import { Matrix4 } from 'three';
 import { type DepotCar, depotConfig } from '../../design/metroDepots';
+import type { WearState } from '../../design/wear';
+import { graffitiPieces, graffitiStencils, graffitiTags } from '../../materials/wallSheets';
+import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { sheetPiece } from '../elements/hangingParts';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
 import { addSlab } from '../elements/organic';
 import { addFlight, stepCount } from '../elements/stairs';
-import { benches, type CarForm, carName, carSkin, metroCar } from './metroCar';
+import { benches, type CarForm, carLooks, carName, carSkin, metroCar } from './metroCar';
 
 /**
  * What a depot of the metro is made of (`design/archetypes/metroDepot.ts`). Everything is in the frame of the shed: its tracks along z,
@@ -130,21 +134,48 @@ export const addDepotTrack = (
         mesh.box('grating', [x + bar - 0.012, -0.045, -reach], [x + bar + 0.012, 0, reach], ['bottom']);
 };
 
-const drawCar = ({ mesh }: ChunkContext, x: number, form: CarForm): void => {
-    const moved = new Matrix4().makeTranslation(x, 0, 0);
-    const name = carName(form);
-    for (const [material, { positions, normals }] of carSkin(form).parts)
-        mesh.prepared(
-            material,
-            `metroCar:${name}:${material}`,
-            () => {
-                const geometry = new BufferGeometry();
-                geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-                geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-                return geometry;
-            },
-            moved,
+/** The odds in a car so far gone that each length of its side between two doors has been painted from its foot to its roof, and that it has been signed. */
+const carPaint: Record<WearState, { pieces: number; tags: number }> = {
+    kept: { pieces: 0, tags: 0 },
+    tired: { pieces: 0, tags: 0.25 },
+    left: { pieces: 0.6, tags: 0.6 },
+    wrecked: { pieces: 0.96, tags: 0.9 },
+};
+
+/** What has been sprayed over the sides of a car at `x`, its panes and all, and over the walls inside one that stands `open`. */
+const sprayCar = (
+    context: ChunkContext,
+    x: number,
+    { wear, open, random }: { wear: WearState; open: CarForm['open']; random: SeededRandom },
+): void => {
+    const { mesh } = context;
+    const { pieces, tags } = carPaint[wear];
+    const spray = (side: number, out: number, z: number, high: number, draw: () => void): void =>
+        mesh.withFrame({ position: [x + side * out, z], turns: side > 0 ? 1 : 3 }, draw, high);
+    const sign = (side: number, out: number, z: number, high: number): void => {
+        const size = random.range(0.45, 0.85);
+        const cell = random.pick([...graffitiTags, ...graffitiStencils]);
+        spray(side, out, z, high, () =>
+            sheetPiece(context, 'graffiti', cell, [size, size], { askew: random.range(-0.15, 0.15) }),
         );
+    };
+    const isOpen = open.some((door) => door !== undefined);
+    for (const side of [-1, 1]) {
+        for (const bay of [-2.5, 2.5]) {
+            if (random.chance(pieces)) {
+                const wide = random.range(2.7, 3.5);
+                spray(side, metroCar.wide + 0.02, bay, 0.95, () =>
+                    sheetPiece(context, 'graffiti', random.pick(graffitiPieces), [wide, wide / 2]),
+                );
+            }
+            if (random.chance(tags)) sign(side, metroCar.wide + 0.02, bay + random.range(-1.2, 1.2), 0.98);
+        }
+        for (const end of [-6.5, 6.5]) if (random.chance(tags * 0.7)) sign(side, metroCar.wide + 0.02, end, 1);
+        // Inside, over the backs of the seats and on the panels between the windows.
+        if (isOpen)
+            for (const z of [-3.5, -1.5, 1.5, 3.5])
+                if (random.chance(tags * 0.6)) sign(-side, -1.17, z, metroCar.floor + random.range(0.5, 1.2));
+    }
 };
 
 /**
@@ -159,14 +190,24 @@ export const addDepotCar = (
         open,
         isThrough,
         isLit,
-    }: Pick<DepotCar, 'isJoined' | 'isLit'> & { open: CarForm['open']; isThrough: boolean },
+        wear,
+        random,
+    }: Pick<DepotCar, 'isJoined' | 'isLit'> & {
+        open: CarForm['open'];
+        isThrough: boolean;
+        wear: WearState;
+        random: SeededRandom;
+    },
 ): void => {
     const { mesh } = context;
     const { half, floor, doorHalf, gangway } = metroCar;
     const isOpen = open.some((door) => door !== undefined);
     const through = isJoined.map((joined) => joined && isOpen && isThrough) as [boolean, boolean];
     const ends = isJoined.map((joined) => (joined ? 'gangway' : 'cab')) as unknown as CarForm['ends'];
-    mesh.withoutRefinement(() => drawCar(context, x, { ends, open, through }));
+    const look = random.integer(0, carLooks - 1);
+    const form: CarForm = { ends, open, through, wear, look };
+    carSkin(form).drawIn(mesh, `metroCar:${carName(form)}`, new Matrix4().makeTranslation(x, 0, 0));
+    sprayCar(context, x, { wear, open, random });
 
     const solid = (across: Vec2, along: Vec2, [bottom, top]: Vec2): void =>
         context.addBoxCollider(

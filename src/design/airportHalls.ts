@@ -9,7 +9,7 @@ import { neighborOf } from '../world/chunkKeys';
 import { districtCellOf, voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId, RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
-import { journeyEditionOf, laysWideField, walkNear } from './journey';
+import { journeyEditionOf, laysDepartures, laysWideField, walkNear } from './journey';
 import { type EdgeOdds, worldConfig } from './worldConfig';
 
 /**
@@ -28,7 +28,14 @@ export const airportConfig = {
     /** How far to the left of the plane the skybridge to it begins, at a door in the glass, in metres. */
     bridge: 20.5,
     rooms: {
-        concourse: { airportWalkway: 3, airportBoard: 1.5, airportShutters: 2, airportCarousel: 1.3 },
+        concourse: {
+            airportWalkway: 3,
+            airportBoard: 1.5,
+            airportShutters: 2,
+            airportCarousel: 1.3,
+            airportCheckIn: 1.9,
+            airportSecurity: 1.4,
+        },
         gates: { airportGate: 1 },
         apron: { airportApron: 6, airportPlane: 0.9, airportStair: 0.9 },
         runway: { airportRunway: 1 },
@@ -64,6 +71,9 @@ const fieldRooms: readonly ArchetypeId[] = [
 ];
 /** The rooms of it that lie right outside the glass. */
 const apronRooms: readonly ArchetypeId[] = ['airportApron', 'airportPlane', 'airportStair'];
+
+/** The halls before the gates, which came with the sixtieth edition. */
+const departureRooms: readonly ArchetypeId[] = ['airportCheckIn', 'airportSecurity'];
 
 const isWide = (seed: number): boolean => laysWideField(journeyEditionOf(seed));
 
@@ -240,7 +250,8 @@ export const airportOdds = (seed: number, coordinates: ChunkCoordinates, odds: R
     const { row, deep } = airportPlaceAt(seed, coordinates);
     // The one plane of a wide field is stood there by the layout, and steps only where the door of another would be.
     const isOut = (id: ArchetypeId): boolean =>
-        isWide(seed) && (id === 'airportPlane' || (id === 'airportStair' && deep > 0));
+        (isWide(seed) && (id === 'airportPlane' || (id === 'airportStair' && deep > 0))) ||
+        (departureRooms.includes(id) && !laysDepartures(journeyEditionOf(seed)));
     const rooms = typedEntries(airportConfig.rooms[row] as RoomOdds).filter(
         ([id]) => (odds[id] ?? 0) > 0 && !isOut(id),
     );

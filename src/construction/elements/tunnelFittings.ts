@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import type { SheetCell } from '../../materials/wallSheets';
 import { distanceBetween, lerp2, quarterTurned, turnAt, yawTo } from '../../shared/geometry';
 import { lerp, sagAt } from '../../shared/math';
 import { raised } from '../../shared/vectors';
@@ -239,6 +240,66 @@ export const spotsOnLining = (lining: Lining, at: RunPlace, spacing: number, out
     return pathsAlong(lining, middle[0]).flatMap((path) =>
         markAlong(path, spacing).map((mark) => raised(mark.at, middle[1])),
     );
+};
+
+/** A sheet laid on the lining of a way: what it is cut from, how wide and high it is, how high its middle is up the wall, and along which path of `pathsAlong`, by what share of it. */
+type LaidSheet = { material: MaterialKey; cell: SheetCell; size: Vec2; height: number; path: number; along: number };
+
+/** How many pieces a sheet is laid in along a wall and up it, to follow the way it curves. */
+const sheetPieces = [6, 4] as const;
+
+/** Lays a piece of a sheet (`materials/wallSheets.ts`) over the lining of a way, curved as that is, as paint lies on it. Returns whether the wall was long enough. */
+export const layOnLining = (context: ChunkContext, lining: Lining, sheet: LaidSheet): boolean => {
+    const {
+        material,
+        cell,
+        size: [wide, tall],
+        height,
+    } = sheet;
+    const [inset] = wallPointAt(lining.points, height).at;
+    const paths = pathsAlong(lining, inset);
+    if (!paths.length) return false;
+
+    const { total, markAt } = measure(paths[sheet.path % paths.length]);
+    if (total < wide + 0.4) return false;
+
+    const start = lerp(0.2, total - wide - 0.2, sheet.along);
+    const [across, up] = sheetPieces;
+    const rows = Array.from({ length: up + 1 }, (_, row) => {
+        const { at, normal } = wallPointAt(lining.points, height + tall * (row / up - 0.5));
+        return Array.from({ length: across + 1 }, (_, column) => {
+            const mark = markAt(start + (wide * column) / across);
+            const inward = quarterTurned(mark.heading);
+            const out = at[0] - inset + normal[0] * 0.008;
+            return {
+                at: [mark.at[0] + inward[0] * out, at[1] + normal[1] * 0.008, mark.at[1] + inward[1] * out] as Vec3,
+                normal: [inward[0] * normal[0], normal[1], inward[1] * normal[0]] as Vec3,
+                uv: [lerp(...cell.u, column / across), lerp(...cell.v, row / up)] as Vec2,
+            };
+        });
+    });
+    for (let row = 0; row < up; row++)
+        for (let column = 0; column < across; column++) {
+            const corners = [
+                rows[row][column],
+                rows[row][column + 1],
+                rows[row + 1][column + 1],
+                rows[row + 1][column],
+            ] as const;
+            const each = <T>(part: (corner: (typeof corners)[number]) => T): [T, T, T, T] => [
+                part(corners[0]),
+                part(corners[1]),
+                part(corners[2]),
+                part(corners[3]),
+            ];
+            context.mesh.smoothQuad(
+                material,
+                each(({ at }) => at),
+                each(({ normal }) => normal),
+                each(({ uv }) => uv),
+            );
+        }
+    return true;
 };
 
 /** Runs `run` along `lining` from one end of the way to the other. */

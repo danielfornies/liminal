@@ -20,6 +20,24 @@ This applies to dreams you start from now on. The one you are in was laid before
 - You get to it through a low passage. You leave it through another. Nobody has said whether it is the same one.
 - It has lamps. You may have seen them already, from somewhere else, a long way off, and wondered.
 
+## 2 January 2027, nobody has been in to clean
+
+This applies to every dream.
+
+- You can now walk the whole length of the plane. There are twenty-eight rows, and every seat reclines except all of them.
+- There is a second door at the back, with steps. You may have been hoping for one.
+- The airport has a proper ceiling, on proper columns, and better seats. You can sit in them. You have plenty of time.
+- Places now take after their mood. A hopeful station could open tomorrow. A melancholy one was shut years ago, and somebody has been in with a spray can.
+- In the worst of them the windows are on the floor. Please mind the gap, and also the glass.
+- In some moods the masks on the plane have come down. Put on your own before helping the others. There may be others.
+- The queue at the gate is made of stone. It is still moving faster than you would think.
+
+And this is for dreams begun from now on:
+
+- The airport has check-in. The line folds back and forth five times. There is nobody in it, and you will walk all of it anyway.
+- It has security, too. Somebody went through and never came back for their shoes.
+- Some of the metro has been modernised. There is glass along the platform now, so that nobody can fall in front of the train. There is no train.
+
 ## 2 January 2027, at a jog
 
 This applies to every dream, the one you are in as well.

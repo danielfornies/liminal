@@ -21,7 +21,15 @@ import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
 import { joinedUp } from '../joinedUp';
 import { buildShell } from '../shell';
-import { buildWalkGraph, cellMeters, flood, isEntered, openingCells, type WalkGraph } from '../walkGraph';
+import {
+    buildWalkGraph,
+    cellMeters,
+    flood,
+    isEntered,
+    openingCells,
+    openingGroups,
+    type WalkGraph,
+} from '../walkGraph';
 import { heldByTurns, roomsUnderTest, someRoomsOnly, testedAt } from './roomsUnderTest';
 
 /**
@@ -248,17 +256,20 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
             if (isLedged) continue;
 
             const graph = walkGraph(context);
-            const openings = openingCells(context, graph);
-            if (openings.length < 2) continue;
+            for (const openings of openingGroups(context, graph)) {
+                if (openings.length < 2) continue;
 
-            const reached = flood(graph, openings[0].cells);
-            for (const opening of openings.slice(1)) {
-                const edges = JSON.stringify(Object.fromEntries(sides.map((side) => [side, info.edges[side].shape])));
-                const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z} ${edges}`;
-                expect(
-                    isEntered(graph, reached, opening.cells),
-                    `${where}: ${opening.side} cut off from ${openings[0].side}`,
-                ).toBe(true);
+                const reached = flood(graph, openings[0].cells);
+                for (const opening of openings.slice(1)) {
+                    const edges = JSON.stringify(
+                        Object.fromEntries(sides.map((side) => [side, info.edges[side].shape])),
+                    );
+                    const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z} ${edges}`;
+                    expect(
+                        isEntered(graph, reached, opening.cells),
+                        `${where}: ${opening.side} cut off from ${openings[0].side}`,
+                    ).toBe(true);
+                }
             }
         }
     });

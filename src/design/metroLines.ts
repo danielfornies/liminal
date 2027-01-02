@@ -10,7 +10,7 @@ import type { RoomOdds } from './archetypes';
 import { elevationConfig } from './elevation';
 import { estateAxis } from './hillEstate';
 import { homeRailway, homeRailwayConfig, railTunnelAt } from './homeRailway';
-import { journeyEditionOf, laysDepots, laysLongPassages } from './journey';
+import { journeyEditionOf, laysDepots, laysLongPassages, laysModernStations } from './journey';
 import { depotConfig } from './metroDepots';
 import { strangenessAt } from './strangeness';
 import { type EdgeOdds, worldConfig } from './worldConfig';
@@ -63,7 +63,9 @@ export const metroLineConfig = {
     green: 0.4,
     /** The odds, out of those left, that it is the white tile and broken mosaic of a city by the sea. */
     mosaic: 0.35,
-    finishes: { cream: 0, green: 1, dark: 2, mosaic: 3 },
+    /** The odds that a floor still in use was built lately, before any of those. */
+    modern: 0.3,
+    finishes: { cream: 0, green: 1, dark: 2, mosaic: 3, modern: 4 },
     darkMoods: { creepy: 3, menacing: 2.4, eerie: 2.4, melancholy: 1 },
     moods: { lonely: 3, melancholy: 2, solitary: 2, eerie: 1.6, curious: 1, creepy: 0.5 },
 } as const satisfies {
@@ -240,10 +242,13 @@ export const metroRoomOdds = (seed: number, coordinates: ChunkCoordinates, odds:
 /** The finish of the floor of the metro a chunk lies on: tiled and kept, or given up and lived in, the likelier where the world frays. */
 export const metroFinishAt = (seed: number, coordinates: ChunkCoordinates): number => {
     const { cell, point } = floorOf(seed, coordinates);
-    const { dark, green, mosaic, finishes } = metroLineConfig;
+    const { dark, modern, green, mosaic, finishes } = metroLineConfig;
     const { chunkSize } = worldConfig;
     const strangeness = strangenessAt(seed, [point.x * chunkSize, point.z * chunkSize]);
     if (hashUnit(seed, 'metro dark', cell.x, cell.z) < dark.from + dark.fraying * strangeness) return finishes.dark;
+
+    const isLate = hashUnit(seed, 'metro built lately', cell.x, cell.z) < modern;
+    if (isLate && laysModernStations(journeyEditionOf(seed))) return finishes.modern;
 
     const tiled = hashUnit(seed, 'metro tiles', cell.x, cell.z);
     if (tiled < green) return finishes.green;

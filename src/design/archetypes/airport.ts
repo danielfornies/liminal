@@ -16,75 +16,32 @@ import {
     addDepartureBoard,
     addFieldLamp,
     addGateDesk,
-    addSeatRow,
     addShutteredShop,
     addWalkway,
     carouselRadius,
     gateDeskSize,
-    seatRowSize,
     walkwayWidth,
 } from '../../construction/props/airportProps';
 import { addAirstairs, airstairs } from '../../construction/props/airstairs';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { jetliner } from '../../construction/props/jetliner/form';
 import { addJetliner } from '../../construction/props/jetliner/stand';
+import { addShatteredGlass, addStruckPane } from '../../construction/props/shatteredGlass';
 import { addPlant } from '../../construction/props/spaProps';
 import { edgeOpeningHeight } from '../../construction/walls';
-import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides, turnsFromWall } from '../../types/world';
 import { airportPlaceAt, airportSide, standOf } from '../airportHalls';
+import { type WearState, wearOf, wearStateOf } from '../wear';
+import { frameOf, hall, placeSeats, raiseHall, standInLine, wearStream } from './airportKit';
 import type { Archetype } from './archetype';
-import {
-    type AxisFrame,
-    axisFrame,
-    ceilingLightGrid,
-    fixtureState,
-    footprintOf,
-    isSolidAt,
-    solidSides,
-} from './recipes';
+import { type AxisFrame, fixtureState, footprintOf, isSolidAt, solidSides } from './recipes';
 
 /**
  * The airport at night: a concourse, its gates, and through the glass the field (`design/airportHalls.ts`). Everything in it is for
  * waiting, and there is nothing to wait for. **No name, number, word or arrow stands anywhere in it.**
  */
-
-/** How the lamps of the halls fare: turned down for the night, one in two of them. */
-const turnedDown = { flickering: 0.03, dead: 0.52 } as const;
-
-const frameOf = ({ info }: ChunkContext): { frame: AxisFrame; ahead: Side } => {
-    const { axis, ahead } = airportPlaceAt(info.worldSeed, info.coordinates);
-    return { frame: axisFrame(axis), ahead };
-};
-
-/** The black or the rust of the seats, by how the hall is done out. */
-const clothOf = ({ info }: ChunkContext): MaterialKey => (info.record.finish ? 'velvet' : 'grandLeatherBlack');
-
-const lightHall = (context: ChunkContext, { axis }: AxisFrame): void =>
-    ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis, odds: turnedDown });
-
-/** A room of the concourse, its lamps hung last. */
-const hall = (label: string, weight: number, fill: (context: ChunkContext, frame: AxisFrame) => void): Archetype => ({
-    zone: 'airport',
-    label,
-    weight,
-    takesStairs: false,
-    keepsSquare: true,
-    build: (context) => {
-        const { frame } = frameOf(context);
-        fill(context, frame);
-        lightHall(context, frame);
-    },
-});
-
-/** Seats in a row about `at`, where there is floor for them. */
-const placeSeats = (context: ChunkContext, at: Vec2, turns: PropPlacement['turns'], count: number): void => {
-    const row: PropPlacement = { position: at, turns };
-    if (context.placement.claim(footprintOf(row, seatRowSize(count)), { borderMargin: 0.6 }))
-        addSeatRow(context, row, count, clothOf(context));
-};
 
 /** Two moving walkways side by side down the middle of the hall. Both have stopped, and it is quicker to walk beside them. */
 const airportWalkway = hall('Walkways that have stopped', 3, (context, frame) => {
@@ -149,6 +106,49 @@ const airportCarousel = hall('One suitcase', 1.3, (context) => {
     context.addSight(middle, 3, 'sombre');
 });
 
+/** The odds in a hall so far gone that a pane of the glass before the field is cracked, and that it is out. */
+const struckPanes: Record<WearState, { cracked: number; broken: number }> = {
+    kept: { cracked: 0, broken: 0 },
+    tired: { cracked: 0.04, broken: 0 },
+    left: { cracked: 0.16, broken: 0.09 },
+    wrecked: { cracked: 0.2, broken: 0.34 },
+};
+
+/** Lays the panes of a stretch of the glass from `low` up, each between two posts and two rails, with what has become of it, and what is out of it on the floor. */
+const layPanes = (context: ChunkContext, side: Side, [from, to]: Vec2, low: number): void => {
+    const { mesh } = context;
+    const { top, depth, post, rail } = glassWall;
+    const random = wearStream(context, `glass ${side} ${from} ${low}`);
+    const { cracked, broken } = struckPanes[wearStateOf(wearOf(context.info))];
+    const wall = wallFrame(side);
+    for (let bay = Math.floor(from / post) * post; bay < to; bay += post) {
+        const along: Vec2 = [Math.max(from, bay), Math.min(to, bay + post)];
+        for (const up of low < rail
+            ? ([
+                  [low, rail],
+                  [rail, top],
+              ] as const)
+            : ([[low, top]] as const)) {
+            const state = random.weighted({ whole: 1 - cracked - broken, cracked, broken });
+            const rect = wall.rect(along, [depth - 0.006, depth + 0.006]);
+            if (state !== 'broken')
+                mesh.box('glass', [rect.x0, up[0], rect.z0], [rect.x1, up[1], rect.z1], ['top', 'bottom']);
+            const wide = along[1] - along[0];
+            if (state === 'whole' || wide < 0.5) continue;
+
+            const middle = (along[0] + along[1]) / 2;
+            mesh.withFrame({ position: wall.point(middle, depth), turns: turnsFromWall[side] }, () =>
+                addStruckPane(
+                    context,
+                    { across: [0.05 - wide / 2, wide / 2 - 0.05], up: [up[0] + 0.05, up[1] - 0.05], out: 0.01, state },
+                    random,
+                ),
+            );
+            if (state === 'broken') addShatteredGlass(context, wall.point(middle, depth + 0.75), random);
+        }
+    }
+};
+
 /** The glass before the field at `side`, in its frame, with a way through it where there is a door. */
 const glaze = (context: ChunkContext, side: Side): void => {
     const { mesh, size, ceilingHeight, info } = context;
@@ -157,12 +157,11 @@ const glaze = (context: ChunkContext, side: Side): void => {
     const wall = wallFrame(side);
     const span = openSpanOf(info.edges[side].shape);
     const head = span ? edgeOpeningHeight(context, side) : 0;
-    const { top, depth } = glassWall;
+    const { depth } = glassWall;
     const pane = (along: Vec2, low: number): void => {
         if (along[1] - along[0] < 0.05) return;
 
-        const rect = wall.rect(along, [depth - 0.006, depth + 0.006]);
-        mesh.box('glass', [rect.x0, low, rect.z0], [rect.x1, top, rect.z1], ['top', 'bottom']);
+        layPanes(context, side, along, low);
         if (low === 0) context.addSegmentCollider(wall.point(along[0], depth), wall.point(along[1], depth), 0.08);
     };
     if (!span) pane([0, size], 0);
@@ -199,10 +198,14 @@ const airportGate: Archetype = {
         };
         if (placement.claim(footprintOf(desk, gateDeskSize), { borderMargin: 0.3 }))
             addGateDesk(context, desk, random.chance(0.4));
+        // As far back from the desk as there is floor for them.
+        const line = Array.from({ length: 7 }, (_, place) => wall.point(beside, 2.95 + place * 0.95));
+        const blocked = line.findIndex((at) => !placement.claim(rectAround(at, 0.36), { borderMargin: 0.4 }));
+        standInLine(context, blocked < 0 ? line : line.slice(0, blocked), turnsFromWall[oppositeSide[ahead]]);
         for (const depth of [5, 8.4, 11.8])
             for (const along of [4.3, size - 4.3])
                 placeSeats(context, wall.point(along, depth), frame.axis === 'x' ? 0 : 1, 6);
-        lightHall(context, frame);
+        raiseHall(context, frame);
     },
 };
 

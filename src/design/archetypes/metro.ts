@@ -18,17 +18,20 @@ import {
     addShelterBunk,
     addStationSign,
 } from '../../construction/props/metroProps';
+import { addLineLamp, addPlatformDoors, addSteelBench } from '../../construction/props/modernMetroProps';
 import { addMossPatch } from '../../construction/props/rockProps';
 import { addMattress } from '../../construction/props/sculptureProps';
+import { addShatteredGlass } from '../../construction/props/shatteredGlass';
 import { addBench } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp, middleOfSpan } from '../../shared/math';
-import { hash, hashUnit } from '../../shared/random';
+import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { neighborOf } from '../../world/chunkKeys';
 import { metroLineConfig, metroPlaceAt } from '../metroLines';
+import { wearConfig, wearOf, wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
 import {
     type Line,
@@ -43,6 +46,7 @@ import {
     type WayOut,
     waysOut,
 } from './metroLineKit';
+import { sprayLining } from './metroWear';
 import { type AxisFrame, alongHeading, alongIn, fixtureState, footprintOf } from './recipes';
 import { keepWayClear, slabField, unionOf } from './sweeps';
 
@@ -50,16 +54,28 @@ import { keepWayClear, slabField, unionOf } from './sweeps';
 export const isGivenUp = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
     info.record.finish === metroLineConfig.finishes.dark;
 
+/** How far gone a room of the metro is, from 0 to 1: as its mood has it, and no less than left where its floor was given up. */
+export const metroWearOf = (context: Pick<ChunkContext, 'info'>): number =>
+    Math.max(wearOf(context.info), isGivenUp(context) ? wearConfig.states.left : 0);
+
 /** Whether a room of the metro is of the city by the sea, in white tile, concrete and broken mosaic. */
 export const isMosaic = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
     info.record.finish === metroLineConfig.finishes.mosaic;
 
+/** Whether a floor of the metro was built lately: granite, white panels, and glass between its platforms and the track. */
+export const isModern = ({ info }: Pick<ChunkContext, 'info'>): boolean =>
+    info.record.finish === metroLineConfig.finishes.modern;
+
 /** The iron a tunnel is lined with: rusted where nobody has painted it for as long as anyone lived there. */
 export const metroIronOf = (context: ChunkContext): MaterialKey => (isGivenUp(context) ? 'metroIronRust' : 'metroIron');
 
-/** How the lamps of a room fare: most of them out on the lines given up. */
-export const metroLamps = (context: ChunkContext): { flickering: number; dead: number } =>
-    isGivenUp(context) ? { flickering: 0.2, dead: 0.62 } : { flickering: 0.08, dead: 0.16 };
+/** How the lamps of a room fare: the further gone it is the fewer of them burn, and on the lines given up most of them are out. */
+export const metroLamps = (context: ChunkContext): { flickering: number; dead: number } => {
+    const wear = metroWearOf(context);
+    return isGivenUp(context)
+        ? { flickering: 0.2, dead: 0.62 }
+        : { flickering: 0.02 + 0.2 * wear, dead: 0.04 + 0.5 * wear ** 1.5 };
+};
 
 /** A tunnel's section: bored round through clay and ringed in iron, or an arch of concrete where the city is by the sea. */
 const tunnelShapes = {
@@ -184,7 +200,7 @@ const metroTunnel: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { random } = context;
-        const isArched = isMosaic(context);
+        const isArched = isMosaic(context) || isModern(context);
         const lining = isArched ? 'panelConcrete' : metroIronOf(context);
         const face = context.info.zone.materials.wallUpper;
         const line = lineOf(context);
@@ -222,6 +238,7 @@ const metroTunnel: Archetype = {
                 state: fixtureState(random, metroLamps(context), context.blackoutAt([at[0], at[2]])),
             });
         markWaysOut(context, line, ways, 2.05);
+        sprayLining(context, tunnel);
         hangFloodgate(context, line, ways, section.crown);
         if (isGivenUp(context))
             // Nobody kept a fire in under the water, and what grows by its own light has the place to itself.
@@ -296,7 +313,7 @@ const stretchesOf = (whole: Stretch, cuts: readonly Vec2[]): Stretch[] => {
 const layStretch = (context: ChunkContext, frame: AxisFrame, { from, to, steps }: Stretch, [near, far]: Vec2): void => {
     const { mesh, placement } = context;
     const { height, tread } = platform;
-    const paving = isMosaic(context) ? 'schoolTerrazzo' : 'metroPaving';
+    const paving = isModern(context) ? 'galleryGranite' : isMosaic(context) ? 'schoolTerrazzo' : 'metroPaving';
     const rect = frame.rect([from, to], [Math.min(near, far), Math.max(near, far)]);
     mesh.box('grimeConcrete', [rect.x0, 0, rect.z0], [rect.x1, height - 0.06, rect.z1], ['top', 'bottom']);
     mesh.box(paving, [rect.x0, height - 0.06, rect.z0], [rect.x1, height, rect.z1], ['bottom']);
@@ -337,7 +354,7 @@ const layStretch = (context: ChunkContext, frame: AxisFrame, { from, to, steps }
 
 /** What a station's enamel and hoardings are, one paint all along its floor. */
 const stationPaintOf = (context: ChunkContext): MaterialKey => {
-    if (isMosaic(context)) return 'paintBlue';
+    if (isMosaic(context) || isModern(context)) return 'paintBlue';
     return context.info.record.finish === metroLineConfig.finishes.green ? 'paintGreen' : 'paintRed';
 };
 
@@ -354,11 +371,47 @@ const standColumns = (
         if (along < from + 0.9 || along > to - 0.9) continue;
 
         const at = frame.point(along, across);
+        context.addCircleCollider(at, 0.32);
+        if (isModern(context)) {
+            mesh.cylinder('metalDark', at, 0.27, [height, height + 0.12], { segments: 28 });
+            mesh.cylinder('terminalSteel', at, 0.285, [height + 0.12, roof(at) + 0.05], { segments: 28 });
+            continue;
+        }
         mesh.cylinder('metroShards', at, 0.3, [height, height + 2.1], { segments: 18 });
         mesh.cylinder('brass', at, 0.315, [height + 2.1, height + 2.15], { segments: 18 });
         mesh.cylinder('panelConcrete', at, 0.28, [height + 2.15, roof(at) + 0.05], { segments: 18 });
-        context.addCircleCollider(at, 0.32);
     }
+};
+
+/** The glass along the edge of a length of platform in a station built lately, its doors onto the track, and whatever has become of them. */
+const glazePlatform = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { from, to }: Stretch,
+    { across, towards }: { across: number; towards: 1 | -1 },
+): void => {
+    const { worldSeed, coordinates } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro doors', towards, from));
+    const wear = metroWearOf(context);
+    const [long, gates] = [to - from, Math.floor((to - from) / 3)];
+    addPlatformDoors(
+        context,
+        {
+            position: frame.point((from + to) / 2, across + towards * 0.24),
+            turns: frame.facingAcross(towards),
+            elevation: platform.height,
+        },
+        {
+            long,
+            open: random.chance(0.6) && gates ? random.integer(0, gates - 1) : undefined,
+            lamps: fixtureState(random, metroLamps(context)),
+            wear: {
+                cracked: wearStateOf(wear) === 'kept' ? 0 : 0.2 * wear,
+                broken: wear < wearConfig.states.left ? 0 : 0.4 * wear,
+                random,
+            },
+        },
+    );
 };
 
 /** Benches, signs and hoardings along the wall behind a length of platform, `wall` metres across the room, facing `turns`. */
@@ -374,6 +427,9 @@ const furnishPlatform = (
     const count = Math.floor((to - from) / pitch);
     const paint = stationPaintOf(context);
     const isDark = isGivenUp(context);
+    const wear = wearStateOf(metroWearOf(context));
+    const { worldSeed, coordinates } = context.info;
+    const glass = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro glass', towards, from));
     for (let place = 0; place < count; place++) {
         const along = from + ((place + 0.5) * (to - from)) / count;
         const at = (aside: number): PropPlacement => ({
@@ -383,10 +439,20 @@ const furnishPlatform = (
         });
         if (place % 2 === 0) {
             if (isDark && random.chance(0.7)) addShelterBunk(context, at(0.75));
+            else if (isModern(context)) addSteelBench(context, at(0.5));
             else if (isMosaic(context)) addShardBench(context, at(0.62), 1.9);
             else addBench(context, at(0.72), 1.8);
             addStationSign(context, at(off.sign), paint, isDark ? 2.35 : 2.05);
-        } else addPosterFrame(context, at(off.hoarding), { width: 2.1, bottom: 0.75, tall: 1.5 });
+        } else {
+            const isBroken = glass.chance(wear === 'wrecked' ? 0.85 : wear === 'left' ? 0.4 : 0);
+            addPosterFrame(context, at(off.hoarding), {
+                width: 2.1,
+                bottom: 0.75,
+                tall: 1.5,
+                struck: isBroken ? glass : undefined,
+            });
+            if (isBroken) addShatteredGlass(context, at(off.hoarding + 0.45).position, glass, height);
+        }
     }
 };
 
@@ -406,7 +472,7 @@ const metroPlatform: Archetype = {
         const { frame, place } = line;
         const [track] = [size / 2];
         const isTube = hashUnit(info.worldSeed, 'metro station', place.stretch) < 0.62;
-        const kind = isMosaic(context) ? 'hall' : isTube ? 'tube' : 'vault';
+        const kind = isMosaic(context) || isModern(context) ? 'hall' : isTube ? 'tube' : 'vault';
         const hand = hash(info.worldSeed, 'metro platform', place.stretch, place.row) % 2 ? 1 : -1;
         const { half, off, shape, signsOff } = stations[kind];
         const middle = track + hand * off;
@@ -437,6 +503,7 @@ const metroPlatform: Archetype = {
             finish: { lower: wallLower, upper: wallUpper, wainscot },
             face: wallUpper,
         });
+        sprayLining(context, tunnel, platform.height);
         keepWayClear(context, { field, spines: laid.walks });
         layTrack(context, laid, tunnelSection(tunnelShapes.bored, tunnelHalf).crown + 0.6);
 
@@ -470,6 +537,8 @@ const metroPlatform: Archetype = {
             const wall = track + towards * (off + half);
             for (const stretch of stretchesOf(whole, cuts)) {
                 layStretch(context, frame, stretch, [track + towards * platform.edge, wall + towards * 0.1]);
+                if (isModern(context))
+                    glazePlatform(context, frame, stretch, { across: track + towards * platform.edge, towards });
                 furnishPlatform(context, frame, stretch, { wall, towards, off: signsOff });
                 const across = track + towards * (platform.edge + 2.7);
                 if (kind === 'hall') standColumns(context, frame, stretch, { across, roof: tunnel.roofOver });
@@ -478,15 +547,13 @@ const metroPlatform: Archetype = {
                 if (along < hall[0] + 0.6 || along > hall[1] - 0.6) continue;
 
                 const at = frame.point(along, track + towards * (platform.edge + 1.8));
-                addPlatformLamp(
-                    context,
-                    { position: at, turns: frame.axis === 'x' ? 0 : 1 },
-                    {
-                        height: platform.height + 2.75,
-                        roof: tunnel.roofOver(at),
-                        state: fixtureState(random, lamps, context.blackoutAt(at)),
-                    },
-                );
+                const lamp: PropPlacement = { position: at, turns: frame.axis === 'x' ? 0 : 1 };
+                const roof = tunnel.roofOver(at);
+                const state = fixtureState(random, lamps, context.blackoutAt(at));
+                const height = platform.height + 2.75;
+                if (isModern(context))
+                    addLineLamp(context, lamp, { long: 3.3, height: Math.min(height, roof - 0.3), roof, state });
+                else addPlatformLamp(context, lamp, { height, roof, state });
             }
         }
         if (kind === 'tube')
