@@ -809,7 +809,7 @@ saved as `save.echo` once the house is made, read by `design/archetypes/house.ts
   porcelain figurine, a painting's subject in the frame over the bed (`keepFromTheDream`). Furniture and
   oddities leave nothing.
 
-The last card answers the walk in a line for each thing the dream remembers (`answersOf` in
+The credits roll as the player goes out, and then the last card answers the walk in a line for each thing the dream remembers (`answersOf` in
 `ui/EndScreen.ts`): what the dreamer could not stop looking at, whether they opened the doors that knocked or
 left them knocking, wandered down the blind ways or kept to the way (`ways`), took their time or ran.
 

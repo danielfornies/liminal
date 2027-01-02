@@ -436,6 +436,7 @@ the import again.
 deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.ts`).
 
 - It comes round again and again, dipping at the seam, and follows the music toggle.
+- It comes back as the dream ends, under the credits and the last card.
 - A browser that will not play sound before the page is touched starts it at the first click or key.
 - It plays on unbroken from the card's first choice through the loading of the world chosen, since a new
   world opens in the same page (`Game.ts`). Leaving a world for another brings it back as the next loads.

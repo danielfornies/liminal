@@ -403,8 +403,8 @@ export type AppOptions = {
  */
 export type AppHost = {
     title: TitleScreen;
-    /** The music under the title card, playing until the player enters; none for a pinned camera. */
-    titleMusic?: TitleMusic;
+    /** The music under the title card and the credits, begun again if it has ended; none for a pinned camera. */
+    titleMusic: () => TitleMusic | undefined;
     openWorld: (seed: number, dream: Dream) => void;
     /** Opens a world read from a file, in place of any kept of the same seed and dream. */
     openCopy: (world: WorldExport) => void;
@@ -2181,7 +2181,7 @@ export class App {
     }
 
     private async load(): Promise<void> {
-        if (this.host.titleMusic) this.audio.playTitleMusic(this.host.titleMusic);
+        this.playTitleMusic();
         this.resize();
         this.reached('laying out');
         this.title.showProgress(0.05, 'Laying out the halls…');
@@ -2226,7 +2226,7 @@ export class App {
         this.reached('ready');
         this.title.showReady(this.homecoming);
         if (this.options.debugView || this.selfWalk) this.title.visible = false;
-        if (this.layout.save.wentOut) this.showLastCard();
+        if (this.layout.save.wentOut) this.showLastCard(false);
         requestAnimationFrame(this.frame);
     }
 
@@ -3636,21 +3636,28 @@ export class App {
         this.playScene(scene, () => this.endGame());
     }
 
-    /** The end of it all: the last card, there again whenever the world is opened. */
+    /** The end of it all: the credits over their music, and the last card, there again whenever the world is opened. */
     private endGame(): void {
         this.layout.save.wentOut = true;
         this.save();
-        this.showLastCard();
+        this.playTitleMusic();
+        this.showLastCard(true);
         this.input.releaseLock();
     }
 
-    /** The last card: only a new world follows. */
-    private showLastCard(): void {
+    private playTitleMusic(): void {
+        const music = this.host.titleMusic();
+        if (music) this.audio.playTitleMusic(music);
+    }
+
+    /** The last card, after the credits where the dream has only now ended (`isNew`): only a new world follows. */
+    private showLastCard(isNew: boolean): void {
         const { save } = this.layout;
         this.title.visible = false;
         this.ending.show(
             save.escaped ?? { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount },
             save.echo,
+            isNew,
         );
     }
 

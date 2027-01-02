@@ -726,36 +726,124 @@ img {
     color: var(--paper-faint);
 }
 
-/* Whose work the dream is made of, to read rather than to choose from. */
+/* Whose work the dream is made of, rolling up the middle of the view and fading at its edges (`Roll.ts`). */
+.title-screen .gallery.credits {
+    padding: 0;
+}
+
+.title-screen .credits header {
+    position: absolute;
+    top: max(20px, env(safe-area-inset-top));
+    right: max(clamp(20px, 6vw, 96px), env(safe-area-inset-right));
+    z-index: 1;
+}
+
+.title-screen .credits .hint {
+    margin: 42vh auto 0;
+    padding: 0 24px;
+    text-align: center;
+}
+
+.title-screen .credits .hint:empty {
+    display: none;
+}
+
 .title-screen .credits .grid {
+    flex: 1;
     display: block;
-    max-width: 62em;
+    min-height: 0;
+    padding: 34vh max(20px, env(safe-area-inset-right)) 46vh max(20px, env(safe-area-inset-left));
+    outline: none;
+    scrollbar-width: none;
+    text-align: center;
+    mask-image: linear-gradient(transparent, #000 16% 84%, transparent);
 }
 
 .title-screen .credits section {
-    margin-bottom: 34px;
-    font: 500 16px / 1.7 var(--text);
+    max-width: 46em;
+    margin: 0 auto 88px;
+    font: 500 17px / 1.6 var(--text);
+    font-variant-numeric: lining-nums;
     letter-spacing: 0.02em;
     color: var(--paper-faint);
 }
 
+.title-screen .credits .name {
+    margin: 0 0 88px;
+    font: 200 clamp(60px, 9vw, 132px) / 1.1 var(--voice);
+    letter-spacing: -0.015em;
+}
+
 .title-screen .credits h3 {
-    margin: 0;
-    font: 300 24px / 1.4 var(--voice);
+    margin: 0 0 4px;
+    font: 300 28px / 1.4 var(--voice);
     color: var(--paper);
 }
 
 .title-screen .credits p {
-    margin: 2px 0 6px;
+    margin: 2px 0;
+    text-wrap: balance;
 }
 
-.title-screen .credits :is(.names, a, summary) {
+/* Whose game it is: the name is what is read, and not what they did. */
+.title-screen .credits .author h3 {
+    font: inherit;
+    color: inherit;
+}
+
+.title-screen .credits p.author {
+    font: 300 clamp(34px, 5vw, 52px) / 1.25 var(--voice);
+    letter-spacing: 0;
+    color: var(--paper);
+}
+
+.title-screen .credits :is(a, summary, li, dd) {
     color: var(--paper-dim);
 }
 
+.title-screen .credits summary {
+    cursor: var(--pointer-lit);
+}
+
+.title-screen .credits .names {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(10.5em, 40vw), 1fr));
+    gap: 4px 20px;
+    margin: 22px 0 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+}
+
+/* Each work to the left of the middle, and whoever made it to the right. */
+.title-screen .credits dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 24px;
+    margin: 22px 0 0;
+}
+
+.title-screen .credits dt {
+    text-align: right;
+}
+
+.title-screen .credits dd {
+    margin: 0;
+    text-align: left;
+}
+
 .title-screen .credits pre {
-    font: 500 12px / 1.6 var(--text);
+    max-width: 44em;
+    margin: 16px auto 0;
+    font: 500 13px / 1.6 var(--text);
+    text-align: left;
     white-space: pre-wrap;
+}
+
+.title-screen .credits .copyright {
+    margin: 120px 0 0;
+    font: 300 21px / 1.7 var(--voice);
+    color: var(--paper-dim);
 }
 
 /* A question before a dream is lost for good. */
@@ -902,6 +990,19 @@ img {
 
 .end-screen .buttons button {
     filter: none;
+}
+
+/* The credits roll over the same morning, and the card comes up as they make way. */
+.end-screen .credits {
+    background: none;
+}
+
+.end-screen > .card {
+    transition: opacity 1.6s ease;
+}
+
+.end-screen:has(> .gallery:not([hidden])) > .card {
+    opacity: 0;
 }
 
 @keyframes settle {

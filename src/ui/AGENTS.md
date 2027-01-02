@@ -14,7 +14,8 @@ typefaces are Spectral for what the cards offer, and Ysabeau for small print and
 | `KeptDreams.ts`, `photograph.ts` | Every dream walked, each with a print of the view it was left at |
 | `thumbnailPack.ts`, `packing.ts`, `thumbnails.ts` | The photographs of the rooms, a pack to each page of the gallery (`thumbnailPacks` in `vite.config.ts`) |
 | `GraphicsMenu.ts` | The graphics menu, which changes nothing until *apply* is pressed |
-| `EndScreen.ts`, `Credits.ts`, `creditsList.ts` | The last card, and whose work the dream is made of |
+| `EndScreen.ts` | The last card. As a dream ends the credits roll over the morning first, and make way for it |
+| `Credits.ts`, `Roll.ts`, `creditsList.ts` | The credits, which roll up the view: whose game it is (`design/authorship.ts`), its music, and all that `public/THIRD_PARTY_LICENSES.md` lists |
 | `Eyes.ts` | The player's eyelids, a dazzle of light, and the morning |
 | `Prompt.ts`, `Toast.ts`, `Minimap.ts`, `Hud.ts` | What lies over the walk: the prompt, short messages, the map, and architect mode's words |
 | `TouchControls.ts`, `PadControls.ts`, `focusTravel.ts`, `pointers/` | Thumbs, a gamepad and which choice it moves to next, and the pointers |
