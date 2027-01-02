@@ -520,8 +520,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **How near it comes** (`lies` in `coastBays.ts`). From edition 14 a bay cuts into the band on its seaward side, down to
   its `shoulder`, so the shore lies a few rooms from the middle of the walk rather than past its whole width, except beside a step
   over the clouds, which has no way down to a beach. In a custom
-  dream the first bay opens a few rooms from the bedroom, even in a dream of a single step. Before that edition, a dream
-  of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
+  dream the first bay opens a few rooms from the bedroom, even in a dream of a single step: 2 or 3 until edition 62, and from then on
+  5 to 7, or 4 in a dream too short for that (`atLeast`). Before edition 14, a dream of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
 - **It is unveiled little by little** (`unveils`, `BayKind`), in walks planned by edition 29 or later. Nobody can walk the
   whole dream along its beaches, and the first ones are only looked at:
   - Before any of it is seen it is **heard**, faintly, from the side it lies on (`src/audio/AGENTS.md` § Sound).
@@ -566,6 +566,13 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     its bay (`spurIn` in `coast.ts`), 50 to 65 m out, so nobody strolls round it on the bared bed. Before, it ended 30 m out. No room of the walk leads out close beside it (`offSpur`), so nobody finds it at their door.
   - The bays between are **longer** than they were, and the last is always open, for the great wave is there. A short dream has
     a cove first if it has two bays, and nothing but an open shore if it has one.
+  - **A beach ends at its headlands** in walks planned by edition 62 or later (`headlands`, `headlandsBy` in `coastBays.ts`), so that
+    nobody walks for minutes along a shore that only leads back. A spur of rock stands across it a little past either end of its bay,
+    in sight from the last way down to it, and no room within `byHeadland` rooms of it is walled off from the sand by chance. Before, a beach
+    ran on round its headlands beside no room at all, for some 200 m and up to 800, to a wall nobody could see.
+    - Past a headland the coast goes on, to be looked at. Its bed is shut off behind the rock, so whoever rounds the tip soon turns back.
+    - **Nothing ever puts anyone down there** (`WorldLayout.leadsAshore`): no lock, door in the deep or wave. Ask it of any new way out of the sea.
+    - `headlands.test.ts` checks how far every beach goes on past its last way inland.
   - `enclosedShore.test.ts` checks that a cove has one way down, and that nobody crosses a spur but round its tip, under water.
   - A walk of fewer than four bays holds back one at the most, and one of fewer
     than three none (`bayConfig.withheld`), so every walk with a sea has a beach in it.
@@ -1093,7 +1100,7 @@ random stream, so they never disturb the rooms they visit. Each oddity has a `we
 where it cannot happen, and a `place(context, random)` that returns false when it found no room. The last
 room of a dead end goes through every oddity there is, again and again (`deadEndRounds`), until two fit.
 
-**What is out of place still suits the place** (`belongings.ts`), from edition 62 on. Every zone has a `Character`, such as
+**What is out of place still suits the place** (`belongings.ts`), from edition 63 on. Every zone has a `Character`, such as
 `transit`, `home` or `bath`. Dreams begun under an earlier edition ask nothing of it (`keepsToPlace`).
 
 - **Oddities** come as often as `oddityFit` lets them for the character: no chandelier hangs at a gate, and chairs face a
@@ -1718,7 +1725,7 @@ of offices is lonely and the next eerie, and so does a whole bay of the sea (§ 
 - **Places that people kept up go by the mood too** (`wear.ts`). `wearOf` is how far gone a room is, from 0 to 1, and `wearStateOf` names it:
   `kept`, `tired`, `left` or `wrecked`. The metro, its trains, the airport and its plane ask for it. Draw what it does to a room from a
   stream of its own, so that nothing else in the room moves with the mood.
-- **What was let go shows** (`neglect.ts`), in most of the places people kept up, from edition 62 on. `signsOf` is what each loses first: an
+- **What was let go shows** (`neglect.ts`), in most of the places people kept up, from edition 63 on. `signsOf` is what each loses first: an
   office its ceiling tile by tile, a hotel its wallpaper by the strip, a car park its lamps. `shown` is how many of them a room has by its
   `WearState`, and a `kept` one has none. They lie where nobody is stopped by them (`construction/props/ruin.ts`).
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.

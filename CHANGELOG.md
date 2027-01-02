@@ -17,6 +17,15 @@ And this is for dreams begun from now on:
 - The newer stations have newer escalators, in glass. They have stopped as well.
 - The newer passages have advertisements, lit from behind. There is nothing on them. You may feel it is meant for you.
 
+## 2 January 2027, no further along the beach
+
+This is for dreams begun from now on.
+
+- Beaches end now. There are rocks across them at either end, where you can see them. They used to go on for a long time, and then there was nothing there, and you still could not get past it.
+- There is always a way back inland not far from the rocks. Nobody has to walk all the way back to the door they came by.
+- You may still look at the rest of the coast. It is only for looking at.
+- In a custom dream the sea keeps its distance for a few more rooms. You will hear about it in good time.
+
 ## 2 January 2027, two records fewer
 
 This applies to every dream, including the one you are in.

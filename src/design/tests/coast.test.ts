@@ -6,7 +6,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave, parseSave } from '../../world/worldSave';
 import { archetypes } from '../archetypes';
 import { layCoast, middleOf } from '../coast';
-import { bayConfig, layBays, seawardWidthAt, standoffAt } from '../coastBays';
+import { bayConfig, headlandsBy, layBays, seawardWidthAt, standoffAt } from '../coastBays';
 import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
 import { dreamerPresets, freshDreamer } from '../dreamer';
@@ -77,6 +77,25 @@ describe('the coast', () => {
                 const { bays } = layBays(seed, steps * journeyEditions[latestJourney].stepLength, 'customInlets');
                 expect(bays.length).toBeGreaterThan(0);
                 expect(bays[0].from).toBeLessThanOrEqual(from[1]);
+            }
+    });
+
+    test('a custom dream whose beaches end at headlands comes by the sea later, and still always does', () => {
+        const { from, atLeast } = bayConfig.lies.customHeadlands;
+        const { stepLength } = journeyEditions[latestJourney];
+        for (const steps of [1, 2, 3, 6])
+            for (let seed = 0; seed < 60; seed++) {
+                const laid = layBays(seed, steps * stepLength, 'customHeadlands');
+                const [first] = laid.bays;
+                expect(first.from).toBeLessThanOrEqual(from[1]);
+                expect(first.from).toBeGreaterThanOrEqual(steps > 1 ? from[0] : 4);
+                expect(first.to - first.from).toBeGreaterThanOrEqual(atLeast);
+                for (const [bay, { from: near, to: far }] of laid.bays.entries()) {
+                    const [nearer, further] = headlandsBy(laid, bay) ?? [0, steps * stepLength];
+                    expect(nearer).toBeLessThan(near);
+                    expect(nearer).toBeGreaterThanOrEqual(0);
+                    expect(further).toBeGreaterThan(far);
+                }
             }
     });
 
@@ -420,7 +439,7 @@ describe('washed up on the shore', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
             const lips = seaAlong(layout, 30).filter((chunk) => {
-                if (layout.landsEndBy(chunk) !== 'beach') return false;
+                if (!layout.leadsAshore(chunk)) return false;
 
                 const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
                 const { out } = layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0);

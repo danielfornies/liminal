@@ -11,7 +11,7 @@ import type { OddityId, StrayId } from './oddities';
  * What may turn up where. A strange thing unsettles a place only if the place could nearly have had it: a pram at a gate, a wheelchair on
  * a platform, a row of chairs turned to a wall. A chandelier over the same gate is only from another game. So every place has a
  * {@link Character}, and each character its own odds of every oddity and its own things that somebody may have left there. How
- * the thing stands, and which of them it is, goes by the mood. Worlds planned before the sixty-second edition take anything anywhere.
+ * the thing stands, and which of them it is, goes by the mood. Worlds planned before the sixty-third edition take anything anywhere.
  */
 export type Character =
     | 'transit'

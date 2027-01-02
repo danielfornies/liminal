@@ -32,20 +32,27 @@ const roomsBeside = (layout: WorldLayout, bay: number): { chunk: ChunkCoordinate
 const bayOfKind = (layout: WorldLayout, kind: string): number =>
     layout.journey?.bays?.kinds.findIndex((each) => each === kind) ?? -1;
 
-/** A chunk of the sea beside a bay of the walk, and the spur across its shore, if there is one. */
-const shoreBy = (layout: WorldLayout, bay: number): { shore?: ChunkCoordinates; spur?: Spur } => {
+/** A chunk of the sea beside a bay of the walk, as near as there is to `at` along it, and the spur across its shore nearest that, if there is one. */
+const shoreBy = (layout: WorldLayout, bay: number, at?: number): { shore?: ChunkCoordinates; spur?: Spur } => {
+    const { from, to } = layout.journey?.bays?.bays[bay] ?? { from: 0, to: 0 };
+    const off = ({ along }: { along: number }) => Math.abs(along - (at ?? (from + to) / 2));
     const shore = roomsBeside(layout, bay)
+        .sort((a, b) => off(a) - off(b))
         .flatMap(({ chunk }) => sides.map((side) => neighborOf(chunk, side)))
         .find((chunk) => layout.isSea(chunk));
     return { shore, spur: shore && layout.commitInfo(shore).ground?.coast?.spur };
 };
 
-/** The spur across the first shore of a walk that has one: where it lies, the rooms beside that shore, and those it stands in. */
-const spurOf = (seed: number) => {
+/**
+ * The spur across the first shore of a walk that is cut off, or the one at its further headland: where it lies, the rooms beside
+ * that shore, and those it stands in.
+ */
+const spurOf = (seed: number, isHeadland = false) => {
     const layout = new WorldLayout(seed, emptySave());
     const outward = layout.outToSea;
-    const rooms = roomsBeside(layout, bayOfKind(layout, 'cutOff'));
-    const { shore, spur } = shoreBy(layout, bayOfKind(layout, 'cutOff'));
+    const bay = bayOfKind(layout, 'cutOff');
+    const rooms = roomsBeside(layout, bay);
+    const { shore, spur } = shoreBy(layout, bay, isHeadland ? layout.journey?.bays?.bays[bay].to : undefined);
     if (!shore || !spur) throw new Error(`no spur in ${seed}`);
 
     const [x, z] = middleOf(shore);
@@ -95,7 +102,7 @@ const sidesOfSpur = (layout: WorldLayout, spur: Spur, chunk: ChunkCoordinates) =
 };
 
 describe('the shores that shut the walk in', () => {
-    const cutOff = seeds.map(spurOf);
+    const cutOff = seeds.map((seed) => spurOf(seed));
 
     test.each(seeds)('seed %i: a cove has one way down to it', (seed) => {
         const layout = new WorldLayout(seed, emptySave());
@@ -113,9 +120,12 @@ describe('the shores that shut the walk in', () => {
             }
     });
 
-    test('a spur of rock is passed inland or round its tip, never over it', () => {
+    test.each([
+        ['a spur of rock', cutOff],
+        ['the headland a beach ends at', seeds.map((seed) => spurOf(seed, true))],
+    ])('%s is passed inland or round its tip, never over it', (_, spurs) => {
         let [barred, rounded] = [0, 0];
-        for (const { seed, layout, spur, held } of cutOff) {
+        for (const { seed, layout, spur, held } of spurs) {
             expect(held.length).toBeGreaterThan(2);
             for (const chunk of held) {
                 const { ashore, hasTip, isCrossed, isRounded } = sidesOfSpur(layout, spur, chunk);

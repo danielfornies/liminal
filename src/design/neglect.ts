@@ -75,6 +75,35 @@ const fallsAs: Partial<Record<MaterialKey, 'tile' | 'plaster'>> = {
     galleryCeiling: 'plaster',
 };
 
+/** What is on a wall in strips, and comes off it in strips. */
+const papers: ReadonlySet<MaterialKey> = new Set<MaterialKey>([
+    'wallpaper',
+    'paperRose',
+    'paperBlue',
+    'paperOchre',
+    'paperOlive',
+    'bedroomWallpaper',
+    'bedroomWallpaperWorn',
+    'hotelIvory',
+    'hotelBurgundySilk',
+    'hotelMidnightSilk',
+    'hotelEmeraldSilk',
+    'hotelLozenges',
+    'hotelYellowedPaper',
+    'hotelAshenPaper',
+    'hotelFlayedFlock',
+    'hotelScorchedPaper',
+    'hotelSeaStripe',
+    'hotelRedDamask',
+    'hotelSilverDamask',
+    'grandStripe',
+    'grandStripeRose',
+    'grandBlueDamask',
+    'grandSilkRose',
+    'grandLozenge',
+    'grandTartan',
+]);
+
 /** How large the tiles of a floor are, where it has tiles that can come up. */
 const tileSides: Partial<Record<MaterialKey, number>> = {
     spaFloor: 0.15,
@@ -140,7 +169,7 @@ const show: Record<Sign, (showing: Showing) => void> = {
         if (at) liftTiles(context, at, side, random);
     },
     peeling: ({ context, random }) => {
-        if (context.isOutdoor) return;
+        if (context.isOutdoor || !papers.has(context.info.zone.materials.wallUpper)) return;
 
         const top = Math.min(context.ceilingHeight - 0.06, 3.4);
         const foot = top - peelSize[1];
