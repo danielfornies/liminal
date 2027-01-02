@@ -22,6 +22,7 @@ pnpm playthrough                               # the game plays itself, photogra
 pnpm looks                                     # open a few places in Chrome; fail if one is broken or blank
 pnpm ship                                      # once GitHub's tests pass, build and publish origin/main
 pnpm surfaces:means                            # bake every texture and write down its mean colour
+pnpm licences                                  # list what others made for the game, and stop if any is not free
 pnpm curated:map                               # the curated world as a map, and what is left to the rules
 pnpm curated:freeze                            # pin all the curated world leaves to the rules
 pnpm curated:patch <file>                      # lay a plan patch from architect mode into the curated world

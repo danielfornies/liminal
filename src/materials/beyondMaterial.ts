@@ -1,7 +1,7 @@
-import { cameraPosition, float, length, normalWorldGeometry, positionWorld } from 'three/tsl';
+import { cameraPosition, length, normalWorldGeometry, positionWorld } from 'three/tsl';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { skyAlong } from '../rendering/SkyDome';
-import { wellAt } from '../rendering/structureBeyond';
+import { wellBefore } from '../rendering/structureBeyond';
 import type { SharedUniforms } from './sharedUniforms';
 
 /**
@@ -14,7 +14,7 @@ export const createBeyondMaterial = (shared: SharedUniforms): MeshBasicNodeMater
     const material = new MeshBasicNodeMaterial({ name: 'beyond', fog: false });
     const toSurface = positionWorld.sub(cameraPosition).toVar();
     const started = length(toSurface).toVar();
-    const well = wellAt(positionWorld.xz.add(normalWorldGeometry.xz), float(1));
+    const well = wellBefore(shared, positionWorld.xz.add(normalWorldGeometry.xz));
     material.outputNode = skyAlong(shared, toSurface.div(started), { started, well });
     return material;
 };

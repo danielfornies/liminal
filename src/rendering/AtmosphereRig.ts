@@ -241,6 +241,11 @@ export class AtmosphereRig {
         return [this.adapted[at], this.adapted[at + 1], this.adapted[at + 2]];
     }
 
+    /** Has the light that falls straight in come from the lamps in the lid of the megastructure, or from the sky. */
+    set fromLamps(isFrom: boolean) {
+        this.clock.fromLamps = isFrom;
+    }
+
     /** Has the hour stand still over the open places, or go on. */
     set hourStands(stands: boolean) {
         this.clock.stands = stands;

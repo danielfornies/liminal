@@ -8,6 +8,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
+| `CausewaySides.ts` | The open sides of a long crossing, from end to end at once |
 | `structureStrikes.ts` | Which of its aerials lightning strikes, worked out on the CPU by the shader's own rolls |
 | `cityBeyond.ts` | The city without end that stands over the neon rain's roofs |
 | `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |
@@ -188,7 +189,9 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
   stand one behind another, each paler (`ranksBefore`);
 - **all of it is indoors.** A `lid` closes it over, so high that it has weather under it, and there is no sky. Banks of great lamps in the
   lid, over every canyon, are its daylight. They follow the hours (`u_hourSun`): white by day, amber as they cool, out at dusk and a dim
-  blue through the night. `SkyDome` works out no sky where the structure covers it;
+  blue through the night. Nobody switches them all at once: each bank has a light of its own it turns at, heard after the seconds its
+  sound takes to come down (`world/LampWatch.ts`). `SkyDome` works out no sky where the structure covers it;
+- **what moves there is small and slow**: the cars of a few lifts (`liftOn`), a lamp carried over a walkway, the rain. Nothing large ever should;
 - **every light on it comes from a lamp that is seen** (`lampsOn`): from the lid, only on what faces up and on walls that stand on a
   canyon, and from the troughs under some beams, a pool on the wall each runs into. The troughs and the windows burn all night;
 - **it is uncovered little by little** (`u_vastness`, `world/Uncovering.ts`): at the border of the place the haze lies several times as thick,
@@ -246,7 +249,9 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
 - a short march takes fewer steps, but never longer ones than `shortestStep` on average: much longer and the cloud
   below the ways turns to grain. The land's colour is worked out only where the cloud lets it through;
 - **glass over the sky has cloud behind it and before it**: the dome writes `skyOpacity` as its alpha, glass with
-  `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through;
+  `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through.
+  The endless structure lowers it too, down to the 1 of a solid thing where there is nothing else to see, so a sea of
+  cloud near by never lies over it;
 - **from up on the ways, all that shows below is a far landscape seen as from a plane** (`cloudSeaConfig.beside`). As the
   eye climbs, the sea lies over the places beside it too, open in the same gaps, and the land falls away under them
   (`landBelowConfig.under`). Whatever stands there pales with distance into what lies behind it (`lostBeside`). The ways

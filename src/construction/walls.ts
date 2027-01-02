@@ -1,3 +1,4 @@
+import { causewayRoom } from '../design/causeways';
 import { isDarkHall } from '../design/darkHalls';
 import { isLand } from '../design/elevation';
 import { finishedZone } from '../design/finishes';
@@ -84,6 +85,9 @@ const hangsOver = 12;
  */
 export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean => {
     const { neighbor, shape } = owner.info.edges[side];
+    // From one room of a long crossing into the next there is only the walk.
+    const isOnward = shape.kind === 'open' && neighbor.archetype === causewayRoom;
+    if (isOnward && owner.info.record.archetype === causewayRoom) return true;
     if (!owner.info.zone.aloft) return false;
 
     return (

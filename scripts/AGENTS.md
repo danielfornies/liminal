@@ -21,6 +21,7 @@ Each folder holds one tool, and the top of its main file says how to run it and 
 | `backdrops/` | Photographs the places behind the title card, into `src/ui/backdrops/` |
 | `bedroom/` | Photographs the real bedroom for the exit's doorway, into `public/bedroom/` |
 | `icons/` | Draws the icons of the game as an app and in a tab into `public/icons/`, which `public/manifest.webmanifest` names |
+| `licences/` | Lists what others made for the game and the licence of each, in `public/THIRD_PARTY_LICENSES.md`, and asks their sources whether they are free to use (`sources.ts`) |
 | `desktop/`, `stores/` | Try out the desktop version, and check the build against a store's limits ([`desktop/AGENTS.md`](../desktop/AGENTS.md)) |
 
 ## Rules
@@ -29,4 +30,5 @@ Each folder holds one tool, and the top of its main file says how to run it and 
   compiling, such as an `enum`. `pnpm type-check` covers only what `src/` imports of them.
 - **Whatever imports the game's modules goes through Vite** (`gameModules.ts`), since those name each other without `.ts`.
 - **An import is run again safely**: what it downloaded is in a cache, and it only makes what is missing or named.
-- **What is imported is credited** in the `CREDITS.md` beside it.
+- **What is imported is credited** in the `CREDITS.md` beside it, and then listed with `pnpm licences`. The tests fail while the
+  list is out of date, or while a file is credited to nobody.

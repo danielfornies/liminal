@@ -29,7 +29,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { lampsInSea, openAt, sampleLightField } from '../materials/nodes/air';
 import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
-import { seaWithoutEnd, underSeaOr } from '../materials/nodes/sea';
+import { isEyeUnderSea, seaWithoutEnd } from '../materials/nodes/sea';
 import { throughSmog } from '../materials/nodes/smog';
 import { solidHash } from '../materials/nodes/solidPattern';
 import type { SharedUniforms } from '../materials/sharedUniforms';
@@ -499,9 +499,10 @@ const horizonMist = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): 
 /**
  * The sky over each place: its zenith overhead, its sun or moon behind drifting cloud, and towards the horizon
  * its own haze, thickening into mist. Everything is read from the sky's soft copy of the air, so looking across
- * borders shows one place's sky giving way gradually to the next.
+ * borders shows one place's sky giving way gradually to the next. In `a` is its opacity (`skyOpacity`): an endless structure
+ * is as solid as anything, so no sea of cloud near by is laid over it.
  */
-const skyColour = (shared: SharedUniforms, look: Node<'vec3'>, from: LookingOut): Node<'vec3'> =>
+const skyColour = (shared: SharedUniforms, look: Node<'vec3'>, from: LookingOut): Node<'vec4'> =>
     Fn(() => {
         const direction = look.toVar();
         const structure = structureBeyond(
@@ -547,7 +548,7 @@ const skyColour = (shared: SharedUniforms, look: Node<'vec3'>, from: LookingOut)
             seen.assign(mix(farHillsOver(shared, far, misty), structure.rgb, structure.a));
         });
         const beyondRoom = cameraPosition.xz.add(direction.xz.mul(darkenedFrom));
-        return seen.mul(leftByDark(shared, beyondRoom));
+        return vec4(seen.mul(leftByDark(shared, beyondRoom)), mix(skyOpacity, 1, structure.a));
     })();
 
 /**
@@ -559,14 +560,15 @@ export const skyAlong = (
     look: Node<'vec3'>,
     from: LookingOut = { started: float(0), well: wellAt(cameraPosition.xz, shared.u_looksOut) },
 ): Node<'vec4'> =>
-    vec4(
-        underSeaOr(
-            shared,
-            () => seaWithoutEnd(shared, look.toVar(), lampsInSea(shared)),
-            () => skyColour(shared, look, from),
-        ),
-        skyOpacity,
-    );
+    Fn(() => {
+        const seen = vec4(0).toVar();
+        If(isEyeUnderSea(shared), () => {
+            seen.assign(vec4(seaWithoutEnd(shared, look.toVar(), lampsInSea(shared)), skyOpacity));
+        }).Else(() => {
+            seen.assign(skyColour(shared, look, from));
+        });
+        return seen;
+    })();
 
 /**
  * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or moon,

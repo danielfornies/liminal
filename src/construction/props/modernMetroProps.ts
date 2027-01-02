@@ -98,6 +98,13 @@ export const addPlatformDoors = (
         }
     });
 
+/** A column clad in steel, from a dark foot at `floor` up to `top`, with nothing else to it. */
+export const addSteelColumn = (context: ChunkContext, at: Vec2, [floor, top]: Vec2): void => {
+    context.mesh.cylinder('metalDark', at, 0.27, [floor, floor + 0.12], { segments: 28 });
+    context.mesh.cylinder('terminalSteel', at, 0.285, [floor + 0.12, top], { segments: 28 });
+    context.addCircleCollider(at, 0.32);
+};
+
 let bench: Skin | undefined;
 
 /** Four seats of bent steel plate on one beam, full of small holes. */
@@ -183,4 +190,56 @@ export const addLineLamp = (
                 { behavior: behaviorOf(state), lightPosition: [0, height - 0.25, 0], candela: 14 },
                 strip,
             );
+    });
+
+/** One side of a gate in a station built lately: a slim steel cabinet with a line of light along its shoulder, its glass leaf drawn back into it. Where it has been `struck` that is mostly on the floor. */
+export const addGlassGate = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    lamp: 'green' | 'red' | 'dead',
+    struck?: SeededRandom,
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.roundedBox('airframeGrey', [-0.09, 0.06, -0.8], [0.09, 1, 0.8], 0.04, 1);
+        mesh.box('metalDark', [-0.07, 0, -0.74], [0.07, 0.06, 0.74], ['bottom']);
+        if (struck) {
+            mesh.withFrame({ position: [0.106, 0], turns: 1 }, () =>
+                addStruckPane(context, { across: [-0.3, 0.32], up: [0.2, 1.62], out: 0, state: 'broken' }, struck),
+            );
+            addShatteredGlass(context, [0.45, 0], struck);
+        } else mesh.box('glass', [0.1, 0.2, -0.32], [0.112, 1.62, 0.3]);
+        mesh.box('metalDark', [0.085, 0.16, 0.28], [0.13, 1.64, 0.32]);
+        // Where a card was held against it, at either end.
+        for (const end of [-1, 1])
+            mesh.orientedBox('screen', [0, 1.005, end * 0.62], [0.13, 0.012, 0.2], [0, 0, 0], 0.004);
+        const line = (slot: Parameters<typeof mesh.box>[0]): void => {
+            for (const side of [-1, 1])
+                mesh.box(slot, [side * 0.091 - 0.003, 0.93, -0.72], [side * 0.091 + 0.003, 0.945, 0.72]);
+        };
+        if (lamp === 'dead') line('metalDark');
+        else
+            addGlow(
+                context,
+                lamp === 'green' ? 'ledGreen' : 'signalRed',
+                { lightPosition: [0, 1.2, 0], candela: 0.7 },
+                line,
+            );
+        context.addBoxCollider({ x0: -0.11, z0: -0.8, x1: 0.13, z1: 0.8 }, { bottom: 0, top: 1.1 });
+    });
+
+/** A machine for tickets in a station built lately: a steel slab with one great screen in it, leaning back, and a slot under that. */
+export const addTouchMachine = (context: ChunkContext, placement: PropPlacement, isAwake: boolean): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.roundedBox('metalDark', [-0.42, 0, -0.3], [0.42, 2.05, 0.18], 0.03, 1);
+        mesh.roundedBox('airframeGrey', [-0.38, 0.08, 0.1], [0.38, 1.98, 0.22], 0.02, 1);
+        const face = (slot: Parameters<typeof mesh.box>[0]): void =>
+            mesh.box(slot, [-0.3, 1.02, 0.22], [0.3, 1.7, 0.226]);
+        mesh.box('screen', [-0.33, 0.99, 0.216], [0.33, 1.73, 0.223]);
+        if (isAwake) addGlow(context, 'screenGlow', { lightPosition: [0, 1.4, 0.7], candela: 2.6 }, face);
+        mesh.box('metalDark', [-0.24, 0.5, 0.2], [0.24, 0.72, 0.226]);
+        mesh.box('screen', [0.12, 0.82, 0.216], [0.28, 0.94, 0.228]);
+        mesh.box('paintBlue', [-0.38, 1.82, 0.216], [0.38, 1.94, 0.226]);
+        context.addBoxCollider({ x0: -0.42, x1: 0.42, z0: -0.3, z1: 0.24 });
     });

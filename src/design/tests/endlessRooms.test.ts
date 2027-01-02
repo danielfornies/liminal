@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { sides } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { causewayRoom } from '../causeways';
 import { endlessDepth, endlessOdds, isEndlessRoom } from '../endlessRooms';
 import { zoneUnderSky } from '../openYards';
 import { weatherOdds } from '../weather';
@@ -19,9 +20,11 @@ const megastructureOf = (seed: number) => {
 
 test.each([211, 422, 633])('world %i of the megastructure opens onto the endless structure every few rooms', (seed) => {
     const { layout, rooms } = megastructureOf(seed);
-    const endless = rooms.filter((room) => isEndlessRoom(layout.chunk(room).archetype));
-    expect(endless.length / rooms.length).toBeGreaterThan(0.08);
-    expect(endless.length / rooms.length).toBeLessThan(0.2);
+    // The causeways are laid by themselves (`causeways.ts`), and take up room of their own.
+    const dealt = rooms.filter((room) => layout.chunk(room).archetype !== causewayRoom);
+    const endless = dealt.filter((room) => isEndlessRoom(layout.chunk(room).archetype));
+    expect(endless.length / dealt.length).toBeGreaterThan(0.08);
+    expect(endless.length / dealt.length).toBeLessThan(0.2);
 
     // The first is come upon some way in, and the widest only in the heart of the place.
     for (const room of endless) {

@@ -40,6 +40,7 @@ import {
     crackle,
     distantEvents,
     type Heard,
+    lampsSwitched,
     nextInterval,
     type Output,
     PassingSounds,
@@ -54,7 +55,7 @@ import {
 } from './soundEvents';
 import { surfConfig, surfHeard } from './surfHeard';
 import type { TitleMusic } from './TitleMusic';
-import { type Peal, Thunder, thunderBelow } from './thunder';
+import { type Peal, Thunder, thunderBelow, thunderConfig } from './thunder';
 import { thunderRecordings } from './thunderRecordings';
 import { drip, FarWave, farWaveSound, lap, runoff, splash, WadingSound, type WadingState } from './water';
 import { WaveUpon } from './waveUpon';
@@ -615,6 +616,19 @@ export class AudioEngine {
     lampDies({ behind, ...at }: Placement & { behind: boolean }): void {
         const { context, noise } = this;
         if (context && noise) lampDying(context, this.around(behind, 0.3), noise, at);
+    }
+
+    /** A bank of the great lamps in the lid of the megastructure is switched, `meters` off, and heard once the sound has come that far. */
+    switchLamps({ meters, pan }: { meters: number; pan: number }): void {
+        const { context, noise } = this;
+        if (!context || !noise) return;
+
+        const level = Math.min(1, 300 / meters);
+        lampsSwitched(context, this.around(false, 0.8), noise, {
+            delay: meters / thunderConfig.speedOfSound,
+            level,
+            pan,
+        });
     }
 
     /** The statue's sigh, heard from where it stands, `at`: a hint that someone is there. */
