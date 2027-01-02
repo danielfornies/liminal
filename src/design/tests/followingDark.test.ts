@@ -7,7 +7,8 @@ const { dark: tuning } = uneaseConfig;
 const still: Vec2 = [0, 0];
 const ahead: Vec2 = [0, -1.55];
 const back: Vec2 = [0, 1.55];
-const flight: Vec2 = [0, -2.2];
+const jog: Vec2 = [0, -2.3];
+const flight: Vec2 = [0, -3.3];
 
 /** The dark after `seconds` of someone moving at `velocity`, from where it stood. */
 const after = (dark: FollowingDark, seconds: number, velocity: Vec2, running = false): FollowingDark => {
@@ -28,6 +29,11 @@ describe('the dark that follows', () => {
     test('gains on someone who runs, until it catches them within a breath of running', () => {
         expect(hasCaught(after(followed, 4, flight, true))).toBe(false);
         expect(hasCaught(after(followed, 10, flight, true))).toBe(true);
+    });
+
+    test('gains on someone who jogs as well, and takes longer over it', () => {
+        expect(hasCaught(after(followed, 8, jog, true))).toBe(false);
+        expect(hasCaught(after(followed, 14, jog, true))).toBe(true);
     });
 
     test('stands where it is while the player stands, then leaves them be', () => {
