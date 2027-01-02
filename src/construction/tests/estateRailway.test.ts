@@ -96,7 +96,10 @@ describe('the railway through the estate on the hill', () => {
                 ...info,
                 edges: recordOf(sides, (side) => ({ ...info.edges[side], isFenced: undefined })),
             };
-            for (const { side, cells: gate } of openingCells({ info: looked } as ChunkContext, graph))
+            for (const { side, cells: gate } of openingCells(
+                { info: looked, raisedWays: [] as ChunkContext['raisedWays'] } as ChunkContext,
+                graph,
+            ))
                 if (info.edges[side].isFenced)
                     expect(isEntered(graph, reached, gate), `${nameOf(info)}, ${side}`).toBe(false);
         }
