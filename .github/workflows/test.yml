@@ -1,5 +1,6 @@
-# Every Vitest suite, on every push to any branch. A commit is deployed only once this has passed on it,
-# and a pass on main starts deploy.yml (infra/AGENTS.md). The repository is public, so its runners cost nothing.
+# Every Vitest suite, on every push to any branch, but for a push to main of a commit that has already passed on its
+# own branch. A commit is deployed only once this has passed on it, and a pass on main starts deploy.yml
+# (infra/AGENTS.md). The repository is public, so its runners cost nothing.
 name: Test
 
 on:
@@ -15,9 +16,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether this very commit has passed before, as when a branch lands on main. A run started by hand always tests, and so
+  # does a push when GitHub does not answer.
+  passed:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.earlier.outputs.run }}
+    steps:
+      - id: earlier
+        run: |
+          run="$(gh run list --workflow test.yml --commit "$GITHUB_SHA" --event push --status success --limit 1 \
+            --json url --jq '.[0].url // empty')" || run=""
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "${run:+Already passed: $run}" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
   # The tests are dealt out over ten machines, evenly by how long each file takes (scripts/tests/evenShards.ts),
   # and each asks for a worker per core.
   test:
+    needs: passed
+    if: ${{ !cancelled() && !needs.passed.outputs.run }}
     runs-on: ubuntu-latest
     strategy:
       matrix:

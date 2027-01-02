@@ -60,6 +60,8 @@ export const createGradeUniforms = () => ({
     vivid: uniform(0),
     underwater: uniform(0),
     heat: uniform(0),
+    /** How far the dreamer's eye bends the view (`DreamLens.ts`), 0 for not at all. */
+    bend: uniform(0),
     /** From 0 to 1: the dark closing in from the edges and the colour draining, in an uneasy moment. */
     dread: uniform(0),
     /** From 0 to 1: how far everything has gone black. */
@@ -83,20 +85,34 @@ const hash = (position: Node<'vec2'>) => {
 };
 
 /**
- * Where the picture is read from: swaying underwater, and wavering in heat rising off hot ground, where far
+ * Where the eye of the dreamer finds what it shows at `at` (`DreamLens.ts`): nearer the middle the further in, by `bend` in the
+ * very middle and not at all in the corners. So the bent view never looks for anything past the edge of the one drawn.
+ */
+const bentUv = (at: Node<'vec2'>, bend: Node<'float'>): Node<'vec2'> => {
+    const fromCentre = at.sub(0.5);
+    const aspect = screenSize.x.div(screenSize.y);
+    const across = fromCentre.mul(vec2(aspect, 1));
+    // The square of how far out it lies, 1 in the corners.
+    const out = dot(across, across).mul(4).div(aspect.mul(aspect).add(1));
+    return fromCentre.mul(float(1).sub(bend.mul(out.oneMinus()))).add(0.5);
+};
+
+/**
+ * Where the picture is read from: bent by the dreamer's eye, swaying underwater, and wavering in heat rising off hot ground, where far
  * things, and the sky low over them, waver in fine ripples running upwards while what is near the eye stays
  * still. The picture's v runs down the screen.
  */
 const swayedUv = (settings: GradeUniforms, distanceAt: (at: Node<'vec2'>) => Node<'float'>): Node<'vec2'> => {
-    const { seconds, underwater, heat } = settings;
-    const at = uv().toVar();
+    const { seconds, underwater, heat, bend } = settings;
+    const bent = bentUv(uv(), bend).toVar();
+    const at = bent.toVar();
     at.addAssign(
         vec2(sin(at.y.mul(22).add(seconds.mul(2))), cos(at.x.mul(18).add(seconds.mul(1.7))))
             .mul(0.004)
             .mul(underwater),
     );
     If(heat.greaterThan(0.001), () => {
-        const far = smoothstep(7, 38, distanceAt(uv()));
+        const far = smoothstep(7, 38, distanceAt(bent));
         const ripple = vec2(at.x.mul(screenSize.x.div(screenSize.y)), float(1).sub(at.y)).mul(vec2(31, 47));
         const rising = ripple.y.sub(seconds.mul(4.1));
         const waver = vec2(
@@ -228,7 +244,7 @@ export const filmGrade = (
         // screen about 540 pixels high, so they read as texture on any display.
         const texel = max(1, floor(screenSize.y.div(540).add(0.5)));
         const at = swayedUv(settings, distanceAt);
-        const fromCentre = at.sub(0.5);
+        const fromCentre = uv().sub(0.5);
         const radiusSquared = dot(fromCentre, fromCentre);
         const sample = (point: Node<'vec2'>) => view.sample(point).level(float(0));
 

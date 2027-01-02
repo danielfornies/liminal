@@ -11,7 +11,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `deploy.sh` | Uploads a built `dist` with the deployment token |
 | `upload-music.sh` | Mirrors `public/music/` into the private container and refreshes the deploy's read key |
 | `fetch-music.sh` | Downloads the music before a build that has none, and fails rather than ship the game silent |
-| `../.github/workflows/test.yml` | Every suite, dealt out evenly over ten machines (`scripts/tests/evenShards.ts`), on every push to any branch |
+| `../.github/workflows/test.yml` | Every suite, dealt out evenly over ten machines (`scripts/tests/evenShards.ts`), on every push to any branch. A commit that passed on its branch is not tested again on `main` |
 | `../.github/workflows/windows.yml` | Opens a few places of the built game in Chrome on Windows and photographs them (`scripts/looks/look.ts`), on every push to any branch. No deploy waits for it |
 | `../.github/workflows/deploy.yml` | Runs `ship.sh` when the tests pass on `main`, or by hand |
 | `../.github/workflows/playthrough.yml` | Has the game play itself on one of GitHub's Macs, by hand, and keeps the report |
@@ -29,8 +29,10 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   keeps two sessions from uploading at once.
 - **A change the site is not built from publishes nothing**: the docs, `desktop/`, `infra/`, `scripts/` and the workflows.
 - **The tests run on GitHub, not the laptop.** The repository is public, so its runners cost nothing, and
-  `test.yml` runs every suite on every push. `ship.sh` waits for that run on the commit it deploys, or on
-  the newest earlier commit that differs from it only in `CHANGELOG.md`, and stops if it failed.
+  `test.yml` runs every suite on every push. A push to `main` of a commit that has already passed on its branch
+  passes at once and deploys, so wait for the branch to pass before landing it. `ship.sh` waits for that run on
+  the commit it deploys, or on the newest earlier commit that differs from it only in `CHANGELOG.md`, and stops
+  if it failed.
 - **The tag `live` marks what the site serves.** `ship.sh` moves it once the site serves the new build, so
   `git log live..origin/main` lists what is waiting to go out.
 - **Every deploy has release notes** at the top of `CHANGELOG.md`. The `deploy` skill writes them by hand.

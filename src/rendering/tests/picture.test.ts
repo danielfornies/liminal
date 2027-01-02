@@ -17,6 +17,7 @@ describe('storedPicture', () => {
             lampShadows: defaultLampShadows,
             engine: 'steady',
             blur: true,
+            lens: true,
             fieldOfView: defaultFieldOfView,
         };
         expect(storedPicture('low', true, 'steady')).toEqual(usual);
@@ -38,6 +39,7 @@ describe('storedPicture', () => {
             lampShadows: 'on',
             engine: 'fast',
             blur: false,
+            lens: false,
             fieldOfView: 84,
         };
         keepPicture(kept);
