@@ -173,7 +173,8 @@ in the baths for two or three, and in a flat for less than one:
 - a material keeps sound as the steps on it say (`footstepOf`): carpet swallows the high notes, boards the low. A wall counts
   as hard. So **give cloth a footstep** even where nobody stands on it, or a room hung with it rings like a bath;
 - what reaches the open sky never comes back, so an alley answers and a meadow does not;
-- the larger the room, the later its first echoes come off the walls.
+- the larger the room, the later its first echoes come off the walls;
+- out on the megastructure (`overTheDrop`) a step comes back once more on its own, over a second later, off the far side (`late`).
 
 `RoomEcho` holds a few tails of noise and plays the two a room's echo lies between. Each is made the first time a room needs it.
 A zone's `reverb` says how loud the echo is, not how long: raise it for a place that should feel emptier than it is.
@@ -436,6 +437,7 @@ the import again.
 deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.ts`).
 
 - It comes round again and again, dipping at the seam, and follows the music toggle.
+- It comes back as the dream ends, under the credits and the last card.
 - A browser that will not play sound before the page is touched starts it at the first click or key.
 - It plays on unbroken from the card's first choice through the loading of the world chosen, since a new
   world opens in the same page (`Game.ts`). Leaving a world for another brings it back as the next loads.

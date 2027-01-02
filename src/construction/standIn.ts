@@ -1,4 +1,5 @@
 import { airportSide, isField } from '../design/airportHalls';
+import { causewayRoom } from '../design/causeways';
 import { frontOf } from '../design/fronts';
 import { heightFromAfar } from '../design/standingHeights';
 import { viaductRooms } from '../design/viaductLines';
@@ -16,6 +17,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { drawFarField, fieldGroundOf, frameGlass } from './elements/airportField';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarCanyon } from './elements/farCanyon';
+import { drawFarCauseway } from './elements/farCauseway';
 import { drawFarEstate } from './elements/farEstate';
 import { drawFarFront } from './elements/farFronts';
 import { drawFarGlasshouse, raiseFarGlazing } from './elements/farGlasshouse';
@@ -348,6 +350,10 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher, grain: StandInGr
     const owner: EdgeOwner = plain.isOutdoor
         ? plain
         : { ...plain, ceilingHeight: Math.max(...sides.map((side) => edgeWallHeight(plain, side))) };
+    if (info.record.archetype === causewayRoom) {
+        drawFarCauseway(mesh, info, size);
+        return;
+    }
     const { floor, ceiling } = zone.materials;
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
     const isViaduct = viaductRooms.includes(info.record.archetype);

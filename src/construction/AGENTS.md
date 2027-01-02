@@ -174,7 +174,7 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   shader follows it through the walls for every pixel in its reach, which cost over a millisecond a lamp at 1080p.
 - **Keep what a chunk holds plain data.** A chunk's `ChunkInfo` and everything its `contents()` returns cross
   between threads, so they hold no functions and no class instances, short of `ground`, which the page
-  makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.
+  makes again from the terrain. `tests/crossingChecks.ts` checks every archetype.
 - **A worker knows only what it is told.** The edition, the dream and the chosen stretches of a world are kept by seed in each thread,
   so every request to draw a chunk carries them (`WorldRules` in `design/journey.ts`). Without them a worker lays the land and the
   streets of an older or another dream by the rules of a new Drift, metres off from where the page has them.
@@ -182,8 +182,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   budget, drawn at the high preset's detail, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
   reachable from one another on foot, and its deepest and highest floors within reach.
 - **The room checks are dealt out between files.** The runner gives each test file a core of its own, so
-  `tests/archetypes.N.test.ts` and `tests/budget.N.test.ts` each build their share of the rooms side by side
-  (`scripts/tests/dealt.ts`). Add a file to split them further, and give a new slow suite its time in
+  `tests/archetypes.N.test.ts`, `tests/budget.N.test.ts` and `tests/crossing.N.test.ts` each build their share of
+  the rooms side by side (`scripts/tests/dealt.ts`). Add a file to split them further, and give a new slow suite its time in
   `scripts/tests/evenShards.ts`, which shares the files out between GitHub's machines; `house.test.ts` checks the house and the bedroom, and `homeHallways.test.ts` the hallways of home.
 - **A change to a few recipes builds only their rooms.** `pnpm test:affected` names the recipe files a
   change reaches in `ROOM_FILES` when it reaches nothing all rooms share. The suites that build every

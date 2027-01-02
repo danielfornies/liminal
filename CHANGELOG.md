@@ -2,6 +2,41 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, everybody who was here
+
+This applies to every dream, including the one you are in.
+
+- When you finally go out into the morning, the credits roll. It was somebody's dream all along. His name is on it.
+- There is music under them, if you have the music on. That is his too.
+- Everyone else who gave something is in there, down to whoever recorded the doors. It takes a couple of minutes. You can scroll ahead, or close them, and nobody will mind.
+- If you stop to read a licence, they wait for you.
+- They are behind *credits* on the first card as well, if you would rather know how it ends.
+
+## 2 January 2027, please have your ticket ready
+
+This applies to every dream that has met the modern part of the metro.
+
+- The newer stations have newer gates. They are glass, and they are open, and the light on one of them is red. It knows what you did.
+- The ticket machines are one big screen each. Nobody is behind a desk. They were let go.
+
+## 2 January 2027, the lifts are running
+
+This applies to every dream, including the one you are in.
+
+- In the megastructure the lamps in the ceiling no longer come on all together. They come on one bank at a time, and you hear each one a second or two after you see it. Somebody is going round.
+- Some of the lifts still run. There is a light in them. They do not stop at your floor, or at any.
+- If you drop something out there you will hear it twice. If you did not drop anything, you will hear it once.
+- People still use the footbridges. One at a time, with a lamp, and never the one you are looking for.
+- There were clouds in one corner of the megastructure, and some mountains. There is no outside, so they have been taken down.
+
+## 2 January 2027, the long way across
+
+This applies to dreams you start from now on. The one you are in was laid before anyone thought of it.
+
+- There is a walk in the megastructure now that goes out over the drop and does not come back. It is two and a half metres wide. It takes about two minutes, if you do not stop, and there is a place about halfway where you will.
+- You get to it through a low passage. You leave it through another. Nobody has said whether it is the same one.
+- It has lamps. You may have seen them already, from somewhere else, a long way off, and wondered.
+
 ## 2 January 2027, nobody has been in to clean
 
 This applies to every dream.

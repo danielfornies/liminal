@@ -72,6 +72,7 @@ to them on the way, from the dark that follows to the statue behind them, is tol
 | `onceOnly.ts` | The rooms a world holds once, wherever it holds their place |
 | `greatHall.ts` | How each room of the hall of the lion is told its place in it |
 | `darkHalls.ts` | The halls kept in the dark, and the air in them |
+| `causeways.ts` | The long crossings of the megastructure: where each runs, room after room, and how wide the walk is |
 | `endlessRooms.ts` | The rooms of the megastructure with no walls: how deep in they lie, how many of their sides lead nowhere, and the weather that comes in |
 | `steamRooms.ts` | The hot, wet rooms of the baths and the saunas, and the steam that stands in them |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
@@ -516,7 +517,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **How near it comes** (`lies` in `coastBays.ts`). From edition 14 a bay cuts into the band on its seaward side, down to
   its `shoulder`, so the shore lies a few rooms from the middle of the walk rather than past its whole width, except beside a step
   over the clouds, which has no way down to a beach. In a custom
-  dream the first bay opens a few rooms from the bedroom, even in a dream of a single step: 2 or 3 until edition 61, and from then on
+  dream the first bay opens a few rooms from the bedroom, even in a dream of a single step: 2 or 3 until edition 62, and from then on
   5 to 7, or 4 in a dream too short for that (`atLeast`). Before edition 14, a dream of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
 - **It is unveiled little by little** (`unveils`, `BayKind`), in walks planned by edition 29 or later. Nobody can walk the
   whole dream along its beaches, and the first ones are only looked at:
@@ -562,7 +563,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     its bay (`spurIn` in `coast.ts`), 50 to 65 m out, so nobody strolls round it on the bared bed. Before, it ended 30 m out. No room of the walk leads out close beside it (`offSpur`), so nobody finds it at their door.
   - The bays between are **longer** than they were, and the last is always open, for the great wave is there. A short dream has
     a cove first if it has two bays, and nothing but an open shore if it has one.
-  - **A beach ends at its headlands** in walks planned by edition 61 or later (`headlands`, `headlandsBy` in `coastBays.ts`), so that
+  - **A beach ends at its headlands** in walks planned by edition 62 or later (`headlands`, `headlandsBy` in `coastBays.ts`), so that
     nobody walks for minutes along a shore that only leads back. A spur of rock stands across it a little past either end of its bay,
     in sight from the last way down to it, and no room within `byHeadland` rooms of it is walled off from the sand by chance. Before, a beach
     ran on round its headlands beside no room at all, for some 200 m and up to 800, to a wall nobody could see.

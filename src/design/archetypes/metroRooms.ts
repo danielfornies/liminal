@@ -15,16 +15,19 @@ import {
     shelterBunkSize,
     ticketGateSize,
 } from '../../construction/props/metroProps';
+import { addGlassGate, addLineLamp, addSteelColumn, addTouchMachine } from '../../construction/props/modernMetroProps';
 import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addTicketDesk } from '../../construction/props/spaProps';
 import { clamp, lerp, middleOfSpan } from '../../shared/math';
+import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { StairLook } from '../stairLooks';
+import { wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { buildSpiralHall, raisedCeiling } from './levels';
-import { isGivenUp, isMosaic, metroIronOf, metroLamps } from './metro';
+import { isGivenUp, isModern, isMosaic, metroIronOf, metroLamps, metroWearOf } from './metro';
 import {
     type AxisFrame,
     alongWall,
@@ -53,13 +56,37 @@ const standGates = (context: ChunkContext, frame: AxisFrame): void => {
     const count = Math.floor((size - 2.2) / pitch);
     const shut = random.integer(1, count - 2);
     const isDark = isGivenUp(context);
+    const { worldSeed, coordinates } = context.info;
+    const struck = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro gates'));
+    const broken = { kept: 0, tired: 0, left: 0.2, wrecked: 0.6 }[wearStateOf(metroWearOf(context))];
     for (let gate = 0; gate < count; gate++) {
         const across = size / 2 + (gate - (count - 1) / 2) * pitch;
         const post: PropPlacement = { position: frame.point(size / 2, across), turns: frame.facingAlong(1) };
         if (!placement.claim(footprintOf(post, ticketGateSize), { borderMargin: 0.1 })) continue;
 
-        addTicketGate(context, post, isDark ? 'dead' : gate === shut ? 'red' : 'green');
+        const lamp = isDark ? 'dead' : gate === shut ? 'red' : 'green';
+        if (isModern(context)) addGlassGate(context, post, lamp, struck.chance(broken) ? struck : undefined);
+        else addTicketGate(context, post, lamp);
     }
+};
+
+/** Light in two long lines down a hall built lately. */
+const hangLines = (context: ChunkContext, frame: AxisFrame): void => {
+    const { random, size, ceilingHeight } = context;
+    for (const across of [5.2, size - 5.2])
+        for (const along of [2, 6, 10, 14]) {
+            const at = frame.point(along, across);
+            addLineLamp(
+                context,
+                { position: at, turns: frame.axis === 'x' ? 0 : 1 },
+                {
+                    long: 3.9,
+                    height: Math.min(3.5, ceilingHeight - 0.3),
+                    roof: ceilingHeight,
+                    state: fixtureState(random, metroLamps(context), context.blackoutAt(at)),
+                },
+            );
+        }
 };
 
 /**
@@ -79,18 +106,24 @@ const metroTicketHall: Archetype = {
                 const at = frame.point(along, across);
                 if (!placement.claim(rectAround(at, 0.42), { borderMargin: 0.4 })) continue;
 
-                addColumn(context, at, {
-                    style: 'round',
-                    radius: 0.34,
-                    material: context.info.zone.materials[isMosaic(context) ? 'wallLower' : 'wallUpper'],
-                });
+                if (isModern(context)) addSteelColumn(context, at, [0, context.ceilingHeight]);
+                else
+                    addColumn(context, at, {
+                        style: 'round',
+                        radius: 0.34,
+                        material: context.info.zone.materials[isMosaic(context) ? 'wallLower' : 'wallUpper'],
+                    });
             }
         standGates(context, frame);
         const walls = random.shuffle(solidSides(context));
         const [machines, map] = walls;
         if (machines)
             alongWall(context, machines, 1.1, [0.9, 0.62], (position, turns) =>
-                addTicketMachine(context, { position, turns }, !isDark && random.chance(0.4)),
+                (isModern(context) ? addTouchMachine : addTicketMachine)(
+                    context,
+                    { position, turns },
+                    !isDark && random.chance(0.4),
+                ),
             );
         if (map) {
             let hung = false;
@@ -105,12 +138,14 @@ const metroTicketHall: Archetype = {
             position: frame.point(random.pick([4.6, size - 4.6]), size / 2),
             turns: frame.facingAlong(random.pick([1, -1])),
         };
-        if (placement.claim(footprintOf(desk, [2.5, 1.5]))) {
+        // Nobody has sold a ticket by hand in a station built lately.
+        if (!isModern(context) && placement.claim(footprintOf(desk, [2.5, 1.5]))) {
             addTicketDesk(context, desk);
             const [x, z] = desk.position;
             if (!isDark) addBulb(context, [x, 2.5, z], { cableTop: context.headroom, candela: 12 });
         }
-        ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: metroLamps(context) });
+        if (isModern(context)) hangLines(context, frame);
+        else ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: metroLamps(context) });
     },
 };
 
@@ -337,7 +372,7 @@ const metroEscapeShaft: Archetype = {
     weight: 0,
     connector: 2.4,
     build: (context) => {
-        const iron = isMosaic(context) ? 'panelConcrete' : metroIronOf(context);
+        const iron = isMosaic(context) || isModern(context) ? 'panelConcrete' : metroIronOf(context);
         context.finishIn({ wallLower: iron, wallUpper: iron, ceiling: 'grimeConcrete', floor: 'grimeConcrete' });
         buildSpiralHall(context);
     },

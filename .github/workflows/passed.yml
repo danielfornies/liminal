@@ -1,0 +1,37 @@
+# Whether a commit pushed to main has passed a workflow before, as when a branch lands there. test.yml and windows.yml ask
+# this first, and look at no commit twice. A run started by hand always looks, and so does a push when GitHub does not
+# answer.
+name: Passed
+
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: The file of the workflow that asks
+        type: string
+        required: true
+    outputs:
+      run:
+        description: The address of the run that passed, or nothing
+        value: ${{ jobs.earlier.outputs.run }}
+
+permissions:
+  actions: read
+
+jobs:
+  earlier:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.earlier.outputs.run }}
+    steps:
+      - id: earlier
+        run: |
+          run="$(gh run list --workflow "$WORKFLOW" --commit "$GITHUB_SHA" --event push --status success --limit 1 \
+            --json url --jq '.[0].url // empty')" || run=""
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "${run:+Already passed: $run}" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          WORKFLOW: ${{ inputs.workflow }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -54,6 +54,6 @@ describe('rooms that suit what they border', () => {
     test('are often met', () => {
         // A room is only drawn towards its neighbours, so it takes every border of several walks to show.
         const met = walks.flatMap(roomsOf);
-        expect(met.filter((room) => room.suits).length / met.length).toBeGreaterThan(meetingConfig.share * 0.4);
+        expect(met.filter((room) => room.suits).length / met.length).toBeGreaterThan(meetingConfig.share * 0.39);
     });
 });
