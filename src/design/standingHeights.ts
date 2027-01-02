@@ -41,6 +41,8 @@ const raisedRooms: RoomOdds = {
     pumpHall: 5.4,
     lockRoom: 7.8,
     metroFloodRoom: 7.8,
+    // metro
+    metroDepot: 6.1,
     // nightPools
     aquarium: 11,
     drownedStair: 10.5,
