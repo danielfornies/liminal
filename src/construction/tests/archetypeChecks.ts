@@ -93,20 +93,6 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
         built = [];
     });
 
-    test('gives every surface a normal, which shading needs to be a number', () => {
-        for (const { context } of built) {
-            for (const { slot, normals } of context.mesh.entries()) {
-                for (let i = 0; i < normals.length; i += 3) {
-                    const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
-                    if (length > 0.5) continue;
-
-                    const where = `${id} seed ${context.info.worldSeed} at ${context.info.coordinates.x},${context.info.coordinates.z}`;
-                    expect.fail(`${where}: ${slot.material} has a normal of length ${length}`);
-                }
-            }
-        }
-    });
-
     test('keeps colliders and lights inside its chunk', () => {
         for (const { context } of built) {
             const { colliders, fixtures } = context.contents();
@@ -155,8 +141,13 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
             for (const entry of context.mesh.entries()) {
                 const { normals } = entry;
                 for (let index = 0; index < normals.length; index += 3) {
-                    const length = Math.hypot(normals[index], normals[index + 1], normals[index + 2]);
-                    if (length > 0.5) continue;
+                    const x = normals[index];
+                    const y = normals[index + 1];
+                    const z = normals[index + 2];
+                    // `Math.hypot` is slow, and a room has normals by the hundred thousand.
+                    if (x * x + y * y + z * z > 0.25) continue;
+
+                    const length = Math.hypot(x, y, z);
                     const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z}`;
                     expect.fail(`${where}: ${JSON.stringify(entry.slot)} has a normal of length ${length}`);
                 }

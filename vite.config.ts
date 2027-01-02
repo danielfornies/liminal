@@ -209,6 +209,8 @@ export default defineConfig({
         // Rooms draw scanned sculptures, which the page fetches before building any; the tests read them from disk.
         setupFiles: ['scripts/tests/loadScans.ts'],
         sequence: { sequencer: EvenShards },
+        // Building a room makes and drops arrays by the thousand. Room for more of them spares a tenth of the time.
+        execArgv: ['--max-semi-space-size=64'],
         // Some suites plan or build hundreds of chunks for half a minute at a stretch, longer on a busy machine.
         // The limit is only there to stop a test that hangs.
         testTimeout: 120_000,

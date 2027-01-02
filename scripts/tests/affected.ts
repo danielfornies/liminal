@@ -105,8 +105,8 @@ const recipeFiles = new Set(
 
 const changedSources = changed.filter((file) => importsOf.has(file));
 const shared = reach(roomSuites, recipeFiles);
-// A change outside src/, as to package.json or vite.config.ts, may reach every test, so it builds every room. No test
-// sees the docs or the photographs of the rooms.
+// A change outside src/, as to package.json or vite.config.ts, may reach every test, so it builds every room. No room
+// is built from the docs or from its photograph.
 const isUnseen = (file: string): boolean => file.endsWith('.md') || /^thumbnails\/.+\.webp$/.test(file);
 const touchesShared =
     changedSources.some((file) => shared.has(file)) ||
