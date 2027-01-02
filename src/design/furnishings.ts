@@ -567,6 +567,18 @@ export const furnishingPools = {
         lounger: 0.3,
         bench: 0.3,
     },
+    /** What people set down while they waited for something to leave, and went without. */
+    waiting: {
+        suitcases: 4,
+        trolley: 1.6,
+        bench: 1.6,
+        chair: 1.4,
+        trunk: 1,
+        wheelchair: 0.9,
+        boxes: 0.6,
+        pram: 0.5,
+        coatStand: 0.3,
+    },
     /** A study, a library or a morning room: somewhere to write and to keep things. */
     study: {
         desk: 3,

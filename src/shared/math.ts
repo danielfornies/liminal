@@ -36,3 +36,7 @@ export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(
 
 /** What is left of `value` past the last whole `by` below it: from 0 up to `by`, for a value under 0 too. */
 export const floorMod = (value: number, by: number): number => ((value % by) + by) % by;
+
+/** From `from` to `to` in `count` even steps, both ends among them. */
+export const evenly = (from: number, to: number, count: number): number[] =>
+    Array.from({ length: count + 1 }, (_, index) => lerp(from, to, index / count));

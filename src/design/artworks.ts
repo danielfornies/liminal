@@ -88,6 +88,8 @@ import {
     randomTurns,
     turnsToward,
 } from './archetypes/recipes';
+import { artFitOf, keepsToPlace, type PieceSort } from './belongings';
+import { toneLean } from './moodBends';
 import { type ScanId, type ScanKind, scans, sharedScanIds } from './scans';
 import { type StatueLook, statueLookOf } from './statueLooks';
 
@@ -969,57 +971,61 @@ const animalMonumental = animalPiece({
     reach: 6.8,
 });
 
+type TonedMaker = PieceMaker & { tone: Tone };
+
 /** A maker whose pieces stir `tone` in whoever looks at them (see `design/dreamer.ts`). */
-const toned =
-    (tone: Tone, maker: PieceMaker): PieceMaker =>
-    (...parameters) => {
-        const piece = maker(...parameters);
-        return piece && { ...piece, tone };
-    };
+const toned = (tone: Tone, maker: PieceMaker): TonedMaker =>
+    Object.assign(
+        (...parameters: Parameters<PieceMaker>) => {
+            const piece = maker(...parameters);
+            return piece && { ...piece, tone };
+        },
+        { tone },
+    );
 
 /** The makers of each size of piece, and their odds. */
-const makers: Record<ArtScale, [PieceMaker, number][]> = {
+const makers: Record<ArtScale, [TonedMaker, number, PieceSort][]> = {
     small: [
-        [toned('wondrous', statue), 4],
-        [toned('wondrous', scannedGroup), 2.6],
-        [toned('tender', scannedReclining), 1.4],
-        [toned('sombre', bust), 3],
-        [toned('dreadful', veiled), 2],
-        [toned('sombre', castPerson), 2.4],
-        [toned('nostalgic', castMemory), 1.8],
-        [toned('tender', easel), 1.2],
-        [toned('wondrous', abstractForm), 2.4],
-        [toned('tender', animalSmall), 3.5],
-        [toned('wondrous', scannedAnimal), 4],
-        [toned('sombre', scannedAnimalHead), 1.2],
+        [toned('wondrous', statue), 4, 'people'],
+        [toned('wondrous', scannedGroup), 2.6, 'antique'],
+        [toned('tender', scannedReclining), 1.4, 'antique'],
+        [toned('sombre', bust), 3, 'people'],
+        [toned('dreadful', veiled), 2, 'people'],
+        [toned('sombre', castPerson), 2.4, 'people'],
+        [toned('nostalgic', castMemory), 1.8, 'people'],
+        [toned('tender', easel), 1.2, 'form'],
+        [toned('wondrous', abstractForm), 2.4, 'form'],
+        [toned('tender', animalSmall), 3.5, 'beast'],
+        [toned('wondrous', scannedAnimal), 4, 'antique'],
+        [toned('sombre', scannedAnimalHead), 1.2, 'antique'],
     ],
     large: [
-        [toned('wondrous', heroicStatue), 3],
-        [toned('wondrous', giantHead(1.4, 2.4)), 2.4],
-        [toned('wondrous', giantHand(1.8, 3)), 2],
-        [toned('wondrous', abstractForm), 1.4],
-        [toned('wondrous', animalLarge), 2.4],
-        [toned('wondrous', scannedAnimalLarge), 3],
-        [toned('wondrous', metamorphosis), 1.4],
-        [toned('tender', animalPair), 1.8],
+        [toned('wondrous', heroicStatue), 3, 'people'],
+        [toned('wondrous', giantHead(1.4, 2.4)), 2.4, 'giant'],
+        [toned('wondrous', giantHand(1.8, 3)), 2, 'giant'],
+        [toned('wondrous', abstractForm), 1.4, 'form'],
+        [toned('wondrous', animalLarge), 2.4, 'beast'],
+        [toned('wondrous', scannedAnimalLarge), 3, 'antique'],
+        [toned('wondrous', metamorphosis), 1.4, 'form'],
+        [toned('tender', animalPair), 1.8, 'beast'],
     ],
     colossal: [
-        [toned('wondrous', colossalFigure([3, 7], 2.4, 0.5)), 3],
-        [toned('wondrous', giantHead(2.8, 6)), 2.6],
-        [toned('wondrous', giantHand(3.2, 8)), 2],
-        [toned('sombre', toppledColossus), 1.8],
-        [toned('dreadful', buriedColossus([3, 6], 2.2)), 1.8],
-        [toned('wondrous', animalColossal), 3.4],
-        [toned('dreadful', buriedAnimal([3, 6], 2.2)), 1.6],
+        [toned('wondrous', colossalFigure([3, 7], 2.4, 0.5)), 3, 'giant'],
+        [toned('wondrous', giantHead(2.8, 6)), 2.6, 'giant'],
+        [toned('wondrous', giantHand(3.2, 8)), 2, 'giant'],
+        [toned('sombre', toppledColossus), 1.8, 'giant'],
+        [toned('dreadful', buriedColossus([3, 6], 2.2)), 1.8, 'giant'],
+        [toned('wondrous', animalColossal), 3.4, 'beast'],
+        [toned('dreadful', buriedAnimal([3, 6], 2.2)), 1.6, 'beast'],
     ],
     // As big as a building, for the open air: seen from three streets away through the haze.
     monumental: [
-        [toned('wondrous', colossalFigure([7, 12], 5.5, 0.6)), 3],
-        [toned('wondrous', giantHead(7, 12)), 2],
-        [toned('wondrous', giantHand(9, 16)), 1.6],
-        [toned('dreadful', buriedColossus([8, 14], 6)), 2],
-        [toned('wondrous', animalMonumental), 3],
-        [toned('dreadful', buriedAnimal([8, 14], 5.5)), 2],
+        [toned('wondrous', colossalFigure([7, 12], 5.5, 0.6)), 3, 'giant'],
+        [toned('wondrous', giantHead(7, 12)), 2, 'giant'],
+        [toned('wondrous', giantHand(9, 16)), 1.6, 'giant'],
+        [toned('dreadful', buriedColossus([8, 14], 6)), 2, 'giant'],
+        [toned('wondrous', animalMonumental), 3, 'beast'],
+        [toned('dreadful', buriedAnimal([8, 14], 5.5)), 2, 'beast'],
     ],
 };
 
@@ -1150,8 +1156,14 @@ export const pickPiece = (
     room = artHeadroom(context),
 ): Piece | undefined => {
     const options = makers[scale];
+    const keeps = keepsToPlace(context.info);
     for (let attempt = 0; attempt < 4; attempt++) {
-        const weights = Object.fromEntries(options.map(([, weight], index) => [String(index), weight]));
+        const weights = Object.fromEntries(
+            options.map(([{ tone }, weight, sort], index) => [
+                String(index),
+                weight * artFitOf(context.info, sort) * (keeps ? toneLean(context.info.record, tone) : 1),
+            ]),
+        );
         const [maker] = options[Number(random.weighted(weights))];
         const piece = maker(context, random, room, statueLookOf(context));
         if (piece) return piece;

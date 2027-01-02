@@ -14,6 +14,7 @@ import {
     addTinyDoor,
     type DoorwayFill,
 } from '../construction/elements/surreal';
+import { addSeatRow } from '../construction/props/airportProps';
 import {
     type AnimalPose,
     type AnimalSpecies,
@@ -83,10 +84,11 @@ import {
 } from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { wallHeadOf } from '../construction/softening';
+import type { MaterialKey } from '../materials/materialCatalog';
 import type { PaintingSubject } from '../materials/textures/paintingTexture';
 import { polar, polarOffset } from '../shared/geometry';
 import { lerp } from '../shared/math';
-import { typedKeys } from '../shared/objects';
+import { typedEntries, typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import { expandRect, rectArea, rectAround, rectContains, rectOf, rectsOverlap } from '../shared/rect';
 import type { Motif, Tone } from '../types/dreamer';
@@ -94,7 +96,14 @@ import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
 import type { ArchetypeId } from './archetypes';
-import { claimFreeSpot, type FreeSpotOptions, randomTurns, solidSides, turnsToward } from './archetypes/recipes';
+import {
+    claimFreeSpot,
+    type FreeSpotOptions,
+    isCeilingClear,
+    randomTurns,
+    solidSides,
+    turnsToward,
+} from './archetypes/recipes';
 import {
     addArtwork,
     addTableau,
@@ -106,6 +115,7 @@ import {
     pieceOf,
     placePiece,
 } from './artworks';
+import { type Character, characterOf, fitOf, keepsToPlace, stanceOdds, strayOdds } from './belongings';
 import { indoorStyle } from './doors';
 import { dreamerConfig } from './dreamer';
 import { fullnessTraitsOf } from './fullness';
@@ -114,6 +124,7 @@ import { homeStreetsAt } from './journey';
 import { toneLean } from './moodBends';
 import { moodConfig } from './moods';
 import { stairLookFor } from './stairLooks';
+import { statueLookOf } from './statueLooks';
 import { chunkStrangeness } from './strangeness';
 import { worldConfig } from './worldConfig';
 
@@ -241,16 +252,33 @@ type Stray = {
     height: number;
     /** Whether it is a car, which never strays onto the estate on the hill: its streets have none. */
     isCar?: true;
+    /** Whether it turns up only in worlds where things keep to their places (`belongings.ts`). */
+    isLate?: true;
     draw: (context: ChunkContext, placement: PropPlacement) => void;
 };
 
-const strays: Stray[] = [
-    { home: 'grand', size: [1.7, 2.25], height: 1.35, draw: (context, placement) => addBed(context, placement) },
-    { home: 'grand', size: [0.85, 0.85], height: 1, draw: (context, placement) => addArmchair(context, placement) },
-    { home: 'grand', size: [0.7, 0.7], height: 1.25, draw: (context, placement) => addLampTable(context, placement) },
-    { home: 'grand', size: [0.7, 0.7], height: 1.6, draw: (context, placement) => addUrn(context, placement) },
-    { home: 'grand', size: [1.1, 0.7], height: 1.9, draw: addLuggageCart },
-    {
+const strays = {
+    grandBed: {
+        home: 'grand',
+        size: [1.7, 2.25],
+        height: 1.35,
+        draw: (context, placement) => addBed(context, placement),
+    },
+    armchair: {
+        home: 'grand',
+        size: [0.85, 0.85],
+        height: 1,
+        draw: (context, placement) => addArmchair(context, placement),
+    },
+    lampTable: {
+        home: 'grand',
+        size: [0.7, 0.7],
+        height: 1.25,
+        draw: (context, placement) => addLampTable(context, placement),
+    },
+    urn: { home: 'grand', size: [0.7, 0.7], height: 1.6, draw: (context, placement) => addUrn(context, placement) },
+    luggageCart: { home: 'grand', size: [1.1, 0.7], height: 1.9, draw: addLuggageCart },
+    workDesk: {
         home: 'office',
         size: [1.5, 1.5],
         height: 1.2,
@@ -261,105 +289,169 @@ const strays: Stray[] = [
                 addOfficeChair(context, { position: [0.1, 0.4], turns: 2, pose: { yaw: 0.4 } });
             }),
     },
-    { home: 'office', size: [0.65, 0.65], height: 1.05, draw: addOfficeChair },
-    { home: 'office', size: [0.5, 0.7], height: 1.35, draw: addFilingCabinet },
-    { home: 'office', size: [0.45, 0.45], height: 1.35, draw: addWaterCooler },
-    { home: 'bath', size: [0.7, 2.1], height: 1, draw: addLounger },
-    { home: 'bath', size: [0.8, 0.8], height: 1.6, draw: (context, placement) => addPlant(context, placement) },
-    { home: 'bath', size: [1.8, 0.5], height: 0.5, draw: (context, placement) => addBench(context, placement) },
-    { home: 'bath', size: [1.3, 1.3], height: 1.1, draw: addSaunaStove },
-    {
+    officeChair: { home: 'office', size: [0.65, 0.65], height: 1.05, draw: addOfficeChair },
+    filingCabinet: { home: 'office', size: [0.5, 0.7], height: 1.35, draw: addFilingCabinet },
+    waterCooler: { home: 'office', size: [0.45, 0.45], height: 1.35, draw: addWaterCooler },
+    lounger: { home: 'bath', size: [0.7, 2.1], height: 1, draw: addLounger },
+    plant: { home: 'bath', size: [0.8, 0.8], height: 1.6, draw: (context, placement) => addPlant(context, placement) },
+    bench: { home: 'bath', size: [1.8, 0.5], height: 0.5, draw: (context, placement) => addBench(context, placement) },
+    saunaStove: { home: 'bath', size: [1.3, 1.3], height: 1.1, draw: addSaunaStove },
+    vendingMachine: {
         home: 'street',
         size: [0.95, 0.85],
         height: 1.9,
         draw: (context, placement) => addVendingMachine(context, placement),
     },
-    {
+    arcadeCabinet: {
         home: 'street',
         size: [0.8, 1],
         height: 1.9,
         draw: (context, placement) =>
             addArcadeCabinet(context, placement, 'neonPink', { isOn: true, castsLight: true }),
     },
-    {
+    car: {
         home: 'street',
         size: [1.9, 4.6],
         height: 1.5,
         isCar: true,
         draw: (context, placement) => addStrayCar(context, placement, context.random),
     },
-    {
+    stretchedCar: {
         home: 'street',
         size: [1.9, stretchedCarLength],
         height: 1.5,
         isCar: true,
         draw: (context, placement) => addStretchedCar(context, placement, context.random),
     },
-    { home: 'land', size: [3.5, 1.8], height: 2.4, draw: addSwingSet },
-    {
+    swingSet: { home: 'land', size: [3.5, 1.8], height: 2.4, draw: addSwingSet },
+    plainChair: {
         home: 'dream',
         size: [0.55, 0.55],
         height: 0.95,
         draw: (context, placement) => addPlainChair(context, placement),
     },
-    {
+    sofa: {
         home: 'house',
         size: [2, 0.95],
         height: 0.95,
         draw: (context, placement) =>
             addSofa(context, placement, context.random.pick(['fabric', 'velvet', 'damask'] as const)),
     },
-    {
+    floorLamp: {
         home: 'house',
         size: [0.5, 0.5],
         height: 1.75,
         draw: (context, placement) => addFloorLamp(context, placement, context.random.chance(0.7)),
     },
-    {
+    grandfatherClock: {
         home: 'house',
         size: [0.6, 0.45],
         height: 2.35,
         draw: (context, placement) => addGrandfatherClock(context, placement),
     },
-    {
+    piano: {
         home: 'house',
         size: [1.6, 1.25],
         height: 1.3,
         draw: (context, placement) => addUprightPiano(context, placement),
     },
-    { home: 'house', size: [1.2, 0.65], height: 2.1, draw: (context, placement) => addWardrobe(context, placement) },
-    {
+    wardrobe: {
+        home: 'house',
+        size: [1.2, 0.65],
+        height: 2.1,
+        draw: (context, placement) => addWardrobe(context, placement),
+    },
+    standingMirror: {
         home: 'house',
         size: [0.8, 0.55],
         height: 1.75,
         draw: (context, placement) => addStandingMirror(context, placement),
     },
-    {
+    television: {
         home: 'house',
         size: [0.75, 0.5],
         height: 1.25,
         draw: (context, placement) => addTelevision(context, placement, context.random.chance(0.5)),
     },
-    { home: 'house', size: [0.5, 0.4], height: 0.8, draw: addTelephoneTable },
-    { home: 'house', size: [0.75, 0.45], height: 1.9, draw: addBirdcage },
-    { home: 'house', size: [0.6, 0.8], height: 1.2, draw: (context, placement) => addRockingChair(context, placement) },
-    { home: 'house', size: [0.6, 0.6], height: 1.6, draw: (context, placement) => addDressForm(context, placement) },
-    { home: 'house', size: [0.6, 0.6], height: 1.9, draw: addCoatStand },
-    { home: 'house', size: [0.5, 0.5], height: 1.3, draw: addGramophone },
-    { home: 'house', size: [1, 2.1], height: 1.05, draw: (context, placement) => addIronBed(context, placement) },
-    { home: 'house', size: [1.2, 0.35], height: 2.1, draw: (context, placement) => addBookcase(context, placement) },
-    { home: 'house', size: [0.7, 0.9], height: 1, draw: addWheelchair },
-    { home: 'house', size: [0.6, 0.6], height: 1.8, draw: (context, placement) => addMannequin(context, placement) },
-    { home: 'house', size: [0.85, 0.55], height: 0.7, draw: addSuitcases },
-    { home: 'house', size: [0.5, 1.2], height: 1, draw: (context, placement) => addRockingHorse(context, placement) },
-    { home: 'house', size: [0.65, 1.15], height: 1.05, draw: (context, placement) => addPram(context, placement) },
-    { home: 'house', size: [0.6, 0.65], height: 0.65, draw: (context, placement) => addTricycle(context, placement) },
-    { home: 'house', size: [1.15, 0.85], height: 1.6, draw: (context, placement) => addDollhouse(context, placement) },
-];
+    telephoneTable: { home: 'house', size: [0.5, 0.4], height: 0.8, draw: addTelephoneTable },
+    birdcage: { home: 'house', size: [0.75, 0.45], height: 1.9, draw: addBirdcage },
+    rockingChair: {
+        home: 'house',
+        size: [0.6, 0.8],
+        height: 1.2,
+        draw: (context, placement) => addRockingChair(context, placement),
+    },
+    dressForm: {
+        home: 'house',
+        size: [0.6, 0.6],
+        height: 1.6,
+        draw: (context, placement) => addDressForm(context, placement),
+    },
+    coatStand: { home: 'house', size: [0.6, 0.6], height: 1.9, draw: addCoatStand },
+    gramophone: { home: 'house', size: [0.5, 0.5], height: 1.3, draw: addGramophone },
+    ironBed: {
+        home: 'house',
+        size: [1, 2.1],
+        height: 1.05,
+        draw: (context, placement) => addIronBed(context, placement),
+    },
+    bookcase: {
+        home: 'house',
+        size: [1.2, 0.35],
+        height: 2.1,
+        draw: (context, placement) => addBookcase(context, placement),
+    },
+    wheelchair: { home: 'house', size: [0.7, 0.9], height: 1, draw: addWheelchair },
+    mannequin: {
+        home: 'house',
+        size: [0.6, 0.6],
+        height: 1.8,
+        draw: (context, placement) => addMannequin(context, placement),
+    },
+    suitcases: { home: 'house', size: [0.85, 0.55], height: 0.7, draw: addSuitcases },
+    rockingHorse: {
+        home: 'house',
+        size: [0.5, 1.2],
+        height: 1,
+        draw: (context, placement) => addRockingHorse(context, placement),
+    },
+    pram: {
+        home: 'house',
+        size: [0.65, 1.15],
+        height: 1.05,
+        draw: (context, placement) => addPram(context, placement),
+    },
+    tricycle: {
+        home: 'house',
+        size: [0.6, 0.65],
+        height: 0.65,
+        draw: (context, placement) => addTricycle(context, placement),
+    },
+    dollhouse: {
+        home: 'house',
+        size: [1.15, 0.85],
+        height: 1.6,
+        draw: (context, placement) => addDollhouse(context, placement),
+    },
+    gateSeats: {
+        home: 'office',
+        size: [1.45, 1.5],
+        height: 0.95,
+        isLate: true,
+        draw: (context, placement) =>
+            addSeatRow(context, placement, { count: 2, cloth: 'gateSeat', random: context.random }),
+    },
+} satisfies Record<string, Stray>;
+
+/** Everything that can turn up where it does not belong, by name. */
+export type StrayId = keyof typeof strays;
+
+/** What could turn up anywhere, in worlds planned before things kept to their places. */
+const anywhere: readonly Stray[] = Object.values<Stray>(strays).filter((stray) => !stray.isLate);
 
 /** Everyday things to blow up to a giant's size or shrink to a doll's. */
 const resizable: Stray[] = [
-    ...strays.filter((stray) => stray.size[0] < 1.25 && stray.size[1] < 1.25),
+    ...anywhere.filter((stray) => stray.size[0] < 1.25 && stray.size[1] < 1.25),
     { home: 'bath', size: [0.4, 0.4], height: 0.4, draw: addBucket },
 ];
 
@@ -368,12 +460,6 @@ const homeOf = (context: ChunkContext): Home => homes[context.info.record.zone];
 
 /** The highest an object may stand: just under the ceiling indoors, well up in the air outdoors. */
 const headroom = (context: ChunkContext): number => (context.isOutdoor ? 14 : context.ceilingHeight - 0.25);
-
-/** Whether nothing hangs from or opens in the ceiling over `rect`, and no gallery runs beneath it. */
-const ceilingClear = (context: ChunkContext, rect: Rect): boolean =>
-    context.liningCrown === undefined &&
-    !context.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) &&
-    !context.raisedFloors.some((floor) => floor.height > 0.3 && rectsOverlap(floor, rect));
 
 /** Whether a light hangs near the edge of `rect`, where the moulding round a painted sky would cut it. */
 const lightsUnderEdge = (context: ChunkContext, rect: Rect): boolean => {
@@ -397,9 +483,12 @@ const halfOf = ([width, depth]: Vec2, turns: QuarterTurns, askew: boolean): Vec2
 const strangePose = (context: ChunkContext, random: SeededRandom, height: number): Omit<PropPlacement, 'position'> => {
     const turns = randomTurns(random);
     const yaw = random.range(-0.5, 0.5);
-    const roll = random.next();
-    if (roll < 0.45) return { turns, pose: { yaw } };
-    if (roll < 0.75) {
+    const { upright, sunken, adrift } = keepsToPlace(context.info)
+        ? stanceOdds(context.info)
+        : { upright: 0.45, sunken: 0.3, adrift: 0.25 };
+    const roll = random.next() * (upright + sunken + adrift);
+    if (roll < upright) return { turns, pose: { yaw } };
+    if (roll < upright + sunken) {
         const tilt: PropPose = {
             yaw,
             pitch: random.range(0.08, 0.28) * (random.chance(0.5) ? 1 : -1),
@@ -416,13 +505,31 @@ const strangePose = (context: ChunkContext, random: SeededRandom, height: number
 const grounded = (context: ChunkContext, position: Vec2, elevation?: number): number | undefined =>
     elevation === undefined ? undefined : context.groundHeight(position) + elevation;
 
+/** Those of `things` that a room's place could nearly have had; all of them where none is, or where things keep to no place. */
+const suitedTo = (context: ChunkContext, things: readonly Stray[]): readonly Stray[] => {
+    if (!keepsToPlace(context.info)) return things;
+
+    const own: readonly Stray[] = typedEntries(strayOdds(context.info)).map(([id]) => strays[id]);
+    const suited = things.filter((each) => own.includes(each));
+    return suited.length ? suited : things;
+};
+
+/** One of the things that may have been left in a place like this, of those that `fits`. */
+const pickStray = (context: ChunkContext, random: SeededRandom, fits: (stray: Stray) => boolean): Stray | undefined => {
+    const odds: Partial<Record<StrayId, number>> = Object.fromEntries(
+        typedEntries(strayOdds(context.info)).filter(([id]) => fits(strays[id])),
+    );
+    return Object.keys(odds).length ? strays[random.weighted(odds)] : undefined;
+};
+
 const strayObject = (context: ChunkContext, random: SeededRandom): boolean => {
     const home = homeOf(context);
     const room = headroom(context);
     const isCarless = isEstateRoom(context.info.record.archetype);
-    const candidates = strays.filter(
-        (stray) => stray.home !== home && stray.height < room && !(isCarless && stray.isCar),
-    );
+    const fits = (stray: Stray): boolean => stray.height < room && !(isCarless && stray.isCar);
+    const candidates = keepsToPlace(context.info)
+        ? [pickStray(context, random, fits)].filter((stray) => stray !== undefined)
+        : anywhere.filter((stray) => stray.home !== home && fits(stray));
     if (!candidates.length) return false;
 
     const stray = random.pick(candidates);
@@ -449,12 +556,19 @@ const strayObject = (context: ChunkContext, random: SeededRandom): boolean => {
 };
 
 /** A set of furniture that belongs together, laid out round its origin in `size`. */
-type FurnitureSet = { size: Vec2; height: number; draw: (context: ChunkContext) => void };
+type FurnitureSet = {
+    size: Vec2;
+    height: number;
+    /** The places it could be out of; anywhere, where it does not say. */
+    of?: readonly Character[];
+    draw: (context: ChunkContext) => void;
+};
 
 const furnitureSets: FurnitureSet[] = [
     {
         size: [2.2, 1.6],
         height: 1.25,
+        of: ['grand', 'home', 'art', 'sacred', 'sky'],
         draw: (context) => {
             addArmchair(context, { position: [-0.5, 0.1], turns: 0, pose: { yaw: 0.3 } });
             addLampTable(context, { position: [0.55, -0.35], turns: 0 });
@@ -463,6 +577,7 @@ const furnitureSets: FurnitureSet[] = [
     {
         size: [1.6, 1.6],
         height: 1.2,
+        of: ['work', 'industry', 'vast'],
         draw: (context) => {
             addDesk(context, { position: [0, -0.35], turns: 0 });
             addCrtMonitor(context, { position: [0, -0.35], turns: 0 }, true);
@@ -472,6 +587,7 @@ const furnitureSets: FurnitureSet[] = [
     {
         size: [2.6, 2.4],
         height: 1.35,
+        of: ['grand', 'home', 'sky', 'bath'],
         draw: (context) => {
             addBed(context, { position: [0, 0], turns: 0 });
             addLampTable(context, { position: [1.25, -0.8], turns: 0 });
@@ -480,6 +596,7 @@ const furnitureSets: FurnitureSet[] = [
     {
         size: [3.2, 2.4],
         height: 1.05,
+        of: ['work', 'vast'],
         draw: (context) => {
             addConferenceTable(context, { position: [0, 0], turns: 0 }, 2.2);
             for (const x of [-0.6, 0.6])
@@ -490,6 +607,7 @@ const furnitureSets: FurnitureSet[] = [
     {
         size: [2.6, 1.8],
         height: 1.75,
+        of: ['home', 'town', 'play'],
         draw: (context) => {
             addSofa(context, { position: [0, -0.3], turns: 0 }, 'fabric');
             addFloorLamp(context, { position: [1.1, -0.5], turns: 0 });
@@ -499,11 +617,13 @@ const furnitureSets: FurnitureSet[] = [
     {
         size: [2.2, 2.2],
         height: 1.05,
+        of: ['home', 'grand', 'play', 'town'],
         draw: (context) => addDiningTable(context, { position: [0, 0], turns: 0 }, { seats: 4 }),
     },
     {
         size: [1.8, 1.5],
         height: 1.3,
+        of: ['grand', 'home', 'art', 'play', 'sacred'],
         draw: (context) => addUprightPiano(context, { position: [0, -0.2], turns: 0 }),
     },
     {
@@ -521,12 +641,18 @@ const furnitureSets: FurnitureSet[] = [
     },
 ];
 
+/** The sets of furniture that could be a room's own, or any of them in worlds where things keep to no place. */
+const setsFor = ({ info }: ChunkContext): FurnitureSet[] => {
+    const character = characterOf(info.record.zone);
+    return keepsToPlace(info) ? furnitureSets.filter(({ of }) => !of || of.includes(character)) : furnitureSets;
+};
+
 /**
  * A corner of a room hanging upside down from the ceiling, lamp still lit; sometimes with its twin
  * standing the right way up on the floor beneath, as if the room were reflected in its own ceiling.
  */
 const invertedRoom = (context: ChunkContext, random: SeededRandom): boolean => {
-    const set = random.pick(furnitureSets.filter((candidate) => candidate.height < context.ceilingHeight - 1.3));
+    const set = random.pick(setsFor(context).filter((candidate) => candidate.height < context.ceilingHeight - 1.3));
     if (!set) return false;
 
     const turns = randomTurns(random);
@@ -541,7 +667,7 @@ const invertedRoom = (context: ChunkContext, random: SeededRandom): boolean => {
             random.range(2.4 + half[1], size - 2.4 - half[1]),
         ];
         const footprint = rectAround(position, half[0], half[1]);
-        if (!ceilingClear(context, expandRect(footprint, 0.4)) || !context.isClear(footprint)) continue;
+        if (!isCeilingClear(context, expandRect(footprint, 0.4)) || !context.isClear(footprint)) continue;
         // Anything hanging to head height, or with its twin beneath, needs the floor under it kept clear.
         const around = expandRect(footprint, 0.9);
         const needsFloor = hangsLow || twin;
@@ -757,7 +883,7 @@ const impossibleSky = (context: ChunkContext, random: SeededRandom): boolean => 
         const x = random.range(1.8, context.size - 1.8 - width);
         const z = random.range(1.8, context.size - 1.8 - depth);
         const rect = { x0: x, z0: z, x1: x + width, z1: z + depth };
-        if (!ceilingClear(context, expandRect(rect, 0.3)) || lightsUnderEdge(context, rect)) continue;
+        if (!isCeilingClear(context, expandRect(rect, 0.3)) || lightsUnderEdge(context, rect)) continue;
 
         addPaintedSky(context, rect);
         return true;
@@ -892,7 +1018,9 @@ const drift = (context: ChunkContext, random: SeededRandom): boolean => {
     const water = widestWater(context);
     if (!water) return false;
 
-    const floaters = strays.filter((stray) => stray.size[0] < 2.3 && stray.size[1] < 2.3 && stray.home !== 'street');
+    const floaters = suitedTo(context, anywhere).filter(
+        (stray) => stray.size[0] < 2.3 && stray.size[1] < 2.3 && stray.home !== 'street',
+    );
     const count = random.integer(1, 3);
     let placed = 0;
     for (let item = 0; item < count; item++) {
@@ -946,13 +1074,13 @@ const misplacedPool = (context: ChunkContext, random: SeededRandom): boolean => 
 
 /** An everyday thing at a giant's size, or a whole doll's-house corner of it on the floor. */
 const wrongScale = (context: ChunkContext, random: SeededRandom): boolean => {
-    const stray = random.pick(resizable);
+    const stray = random.pick(suitedTo(context, resizable));
     if (random.chance(0.35)) {
         const scale = random.range(0.14, 0.28);
         const position = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.3 });
         if (!position) return false;
 
-        const set = random.pick(furnitureSets);
+        const set = random.pick(setsFor(context));
         context.withFrame({ position, turns: randomTurns(random), pose: { scale, yaw: random.range(-0.4, 0.4) } }, () =>
             set.draw(context),
         );
@@ -1079,6 +1207,12 @@ const beastMaterials = [
     'limestone',
 ] as const;
 
+/** What beasts are cast in here: what this place makes its people in, or anything, in worlds where things keep to no place. */
+const beastStoneIn = (context: ChunkContext): readonly MaterialKey[] => {
+    const { stone, cast, metal } = statueLookOf(context);
+    return keepsToPlace(context.info) ? [...stone, cast, metal[0]] : beastMaterials;
+};
+
 const bigBeasts: readonly AnimalSpecies[] = ['horse', 'bull', 'stag', 'lion', 'bear', 'elephant', 'dog', 'wolf', 'ram'];
 const smallBeasts: readonly AnimalSpecies[] = ['cat', 'hare', 'owl', 'dog', 'tortoise', 'ram', 'heron', 'swan'];
 
@@ -1098,7 +1232,7 @@ const strayAnimal = (context: ChunkContext, random: SeededRandom): boolean => {
         addAnimal(
             context,
             { position, turns, pose: tilt, elevation: grounded(context, position, elevation) },
-            { species, pose, material: random.pick(beastMaterials), style: vision.style, decay: vision.decay },
+            { species, pose, material: random.pick(beastStoneIn(context)), style: vision.style, decay: vision.decay },
         );
         return true;
     }
@@ -1126,7 +1260,7 @@ const herd = (context: ChunkContext, random: SeededRandom): boolean => {
     const center = claimFreeSpot(context, random, halfOf([total, width * 2], turns, false), { clearance: 0.7 });
     if (!center) return false;
 
-    const material = random.pick(beastMaterials);
+    const material = random.pick(beastStoneIn(context));
     context.withFrame({ position: center, turns }, () => {
         let x = -total / 2;
         for (const [index, { species, pose }] of beasts.entries()) {
@@ -1168,7 +1302,7 @@ const chimera = (context: ChunkContext, random: SeededRandom): boolean => {
         {
             species,
             pose,
-            material: random.pick(beastMaterials),
+            material: random.pick(beastStoneIn(context)),
             humanHead: true,
             scale,
             plinth: plinth ? 'basalt' : undefined,
@@ -1185,7 +1319,7 @@ const wrongScaleAnimal = (context: ChunkContext, random: SeededRandom): boolean 
         const center = claimFreeSpot(context, random, [1, 1], { clearance: 0.3 });
         if (!center) return false;
 
-        const material = random.pick(beastMaterials);
+        const material = random.pick(beastStoneIn(context));
         context.withFrame({ position: center, turns: 0 }, () => {
             for (let beast = 0; beast < count; beast++) {
                 const { species, pose } = pickAnimal(random, [...bigBeasts, ...smallBeasts]);
@@ -1231,7 +1365,7 @@ export const giantAnimal = (
         addAnimal(
             context,
             { position, turns, pose: { yaw: random.range(-0.4, 0.4) } },
-            { species: kind, pose, material: random.pick(beastMaterials), scale },
+            { species: kind, pose, material: random.pick(beastStoneIn(context)), scale },
         );
         return true;
     }
@@ -1249,7 +1383,7 @@ const animalAudience = (context: ChunkContext, random: SeededRandom): boolean =>
     const center = claimFreeSpot(context, random, halfOf([width, depth], turns, false), { clearance: 0.7 });
     if (!center) return false;
 
-    const material = random.pick(beastMaterials);
+    const material = random.pick(beastStoneIn(context));
     context.withFrame({ position: center, turns }, () => {
         addEasel(context, { position: [0, depth / 2 - 0.6], turns: 2 }, random.pick(paintingSubjects));
         for (let row = 0; row < rows; row++)
@@ -1301,6 +1435,10 @@ type WallPiece = {
 /** What a face, a skull or a hand in a wall is carved in. */
 const wallStone = ['marbleStatuary', 'plasterCast', 'basalt', 'limestone', 'bronze'] as const;
 
+/** What those are carved in here. */
+const wallStoneIn = (context: ChunkContext): readonly MaterialKey[] =>
+    keepsToPlace(context.info) ? statueLookOf(context).stone : wallStone;
+
 /** A beast's forequarters bursting out of the wall, its body behind cut off where the wall's face crosses it. */
 const beastInWall = (context: ChunkContext, random: SeededRandom, room: number): WallPiece | undefined => {
     const species = random.pick(bigBeasts);
@@ -1311,7 +1449,7 @@ const beastInWall = (context: ChunkContext, random: SeededRandom, room: number):
     if (scale < 0.8) return undefined;
 
     const cut = zRange[0] + length * random.range(0.4, 0.58);
-    const material = random.pick(beastMaterials);
+    const material = random.pick(beastStoneIn(context));
     return {
         half: (half[0] + 0.1) * scale,
         out: (zRange[1] - cut) * scale,
@@ -1338,7 +1476,7 @@ const headInWall =
         const outward = facing === 'out';
         const cut = outward ? random.range(0.05, 0.2) : random.range(-0.15, 0.1);
         const rise = random.range(0.1, Math.max(0.1, room - 1.15 * height - 0.1));
-        const material = random.pick(wallStone);
+        const material = random.pick(wallStoneIn(context));
         return {
             half: 0.45 * height,
             out: ((outward ? 0.55 : 0.45) - cut) * height,
@@ -1362,7 +1500,7 @@ const handInWall = (context: ChunkContext, random: SeededRandom, room: number): 
 
     const wrist = random.range(lowest, highest);
     const gesture = random.weighted<HandGesture>({ reaching: 2, grasping: 1.6, pointing: 1 });
-    const material = random.pick(wallStone);
+    const material = random.pick(wallStoneIn(context));
     return {
         half: 0.32 * s,
         out: (1.3 - cut) * s,
@@ -1483,7 +1621,7 @@ const drownedAnimals = (context: ChunkContext, random: SeededRandom): boolean =>
                 elevation: worldConfig.waterLevel - height * scale * random.range(0.25, 0.5),
                 pose: { yaw: random.range(-1, 1), pitch: random.range(-0.15, 0.15), roll: random.range(-0.3, 0.3) },
             },
-            { species, pose, material: random.pick(beastMaterials), scale },
+            { species, pose, material: random.pick(beastStoneIn(context)), scale },
         );
         placed++;
     }
@@ -1574,7 +1712,7 @@ const birdMobile = (context: ChunkContext, random: SeededRandom): boolean => {
     if (!flatCeilingZones.includes(context.info.record.zone) || context.ceilingHeight < 2.8) return false;
 
     const center = claimFreeSpot(context, random, [0.95, 0.95], { clearance: 0.2 });
-    if (!center || !ceilingClear(context, rectAround(center, 1.1, 1.1))) return false;
+    if (!center || !isCeilingClear(context, rectAround(center, 1.1, 1.1))) return false;
 
     const count = random.integer(4, 6);
     const material = random.pick(['bronze', 'chrome', 'plasterCast', 'porcelain', 'pewter'] as const);
@@ -1644,7 +1782,7 @@ const stackedAnimals = (context: ChunkContext, random: SeededRandom): boolean =>
     );
     if (!center) return false;
 
-    const material = random.pick(beastMaterials);
+    const material = random.pick(beastStoneIn(context));
     context.withFrame({ position: center, turns }, () => {
         addAnimal(
             context,
@@ -1955,7 +2093,10 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
         (oddityTones[id] === record.held ? dreamerConfig.strangening.held.more : 1) * toneLean(record, oddityTones[id]);
     context.underLining(() => {
         for (const id of oddityIds)
-            odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context) * held(id);
+            odds[id] =
+                options.only && options.only !== id
+                    ? 0
+                    : oddities[id].weight(context) * held(id) * fitOf(context.info, id);
     });
     const count = deadEnd ? oddityConfig.deadEnd : fullness.seconds && random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];

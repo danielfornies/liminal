@@ -1,4 +1,5 @@
-import type { Vec2, Vec3 } from '../../../types/geometry';
+import type { Vec3 } from '../../../types/geometry';
+import { type BodySection, bodyFrom } from '../aircraft';
 
 /**
  * The measurements of a single-aisle airliner, in metres, as the commonest one in the world has them: 37.6 m long, 34.1 m from wing tip to
@@ -36,8 +37,8 @@ export const jetliner = {
     ],
 } as const;
 
-/** How the body swells from its nose and draws in to its tail: how far back, its top and its foot from the axis, and half its width. */
-const sections: readonly (readonly [number, number, number, number])[] = [
+/** How the body swells from its nose and draws in to its tail. */
+const sections: readonly BodySection[] = [
     [0, -0.62, -0.68, 0.03],
     [0.05, -0.4, -0.92, 0.28],
     [0.18, -0.22, -1.13, 0.53],
@@ -63,35 +64,8 @@ const sections: readonly (readonly [number, number, number, number])[] = [
     [37.57, 0.98, 0.88, 0.14],
 ];
 
-/** The slope of each measure at each section, so that the curve through them never overshoots one. */
-const slopes = sections.map((_, index) =>
-    [1, 2, 3].map((measure) => {
-        const rate = (from: number): number =>
-            (sections[from + 1][measure] - sections[from][measure]) / (sections[from + 1][0] - sections[from][0]);
-        if (index === 0) return rate(0);
-        if (index === sections.length - 1) return rate(index - 1);
-        const [before, after] = [rate(index - 1), rate(index)];
-        return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
-    }),
-);
-
 /** The body `along` from the nose: its top and its foot over the ground, and half its width. */
-export const bodyAt = (along: number): { top: number; foot: number; half: number } => {
-    const last = sections.length - 2;
-    const found = sections.findIndex(([at], index) => index > 0 && along <= at) - 1;
-    const index = found < 0 ? last : Math.min(last, found);
-    const [from, to] = [sections[index], sections[index + 1]];
-    const span = to[0] - from[0];
-    const t = Math.max(0, Math.min(1, (along - from[0]) / span));
-    const [top, foot, half] = [1, 2, 3].map(
-        (measure) =>
-            from[measure] * (1 + 2 * t) * (1 - t) ** 2 +
-            slopes[index][measure - 1] * span * t * (1 - t) ** 2 +
-            to[measure] * t * t * (3 - 2 * t) +
-            slopes[index + 1][measure - 1] * span * t * t * (t - 1),
-    );
-    return { top: jetliner.axis + top, foot: jetliner.axis + foot, half };
-};
+export const bodyAt = bodyFrom(sections, jetliner.axis);
 
 /** A point of the body's skin, `turn` radians round it from straight up towards its right side, `proud` of it by so much. */
 export const skinAt = (along: number, turn: number, proud = 0): Vec3 => {
@@ -104,18 +78,4 @@ export const skinAt = (along: number, turn: number, proud = 0): Vec3 => {
 export const turnAtHeight = (along: number, high: number): number => {
     const { top, foot } = bodyAt(along);
     return Math.acos(Math.max(-1, Math.min(1, (high - (top + foot) / 2) / ((top - foot) / 2))));
-};
-
-/** The outline of a wing cut through, a metre long and as thick as `thick`: over it from the back edge to the front, and back under it. */
-export const wingSection = (thick: number, points: number): { over: Vec2[]; under: Vec2[] } => {
-    const at = (share: number): number =>
-        5 *
-        thick *
-        (0.2969 * Math.sqrt(share) - 0.126 * share - 0.3516 * share ** 2 + 0.2843 * share ** 3 - 0.1036 * share ** 4);
-    const camber = (share: number): number => 0.016 * Math.sin(Math.PI * Math.min(1, share * 0.82 + 0.18 * share ** 3));
-    const shares = Array.from({ length: points }, (_, index) => (1 - Math.cos((index / (points - 1)) * Math.PI)) / 2);
-    return {
-        over: shares.map((share) => [share, camber(share) + at(share)]),
-        under: shares.map((share) => [share, camber(share) - at(share) * 0.92]),
-    };
 };

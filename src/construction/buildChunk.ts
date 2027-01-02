@@ -15,6 +15,7 @@ import { fenceGreen } from '../design/archetypes/hillEstate';
 import { leaveHighWater } from '../design/highWater';
 import { mingle } from '../design/minglings';
 import { leaveMark } from '../design/moodMarks';
+import { showNeglect } from '../design/neglect';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
 import { growInTheSea } from '../design/seaGrowth';
@@ -461,6 +462,11 @@ const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbs
         workWalls(context);
     } catch (error) {
         noteFailure('Wall works', info, error);
+    }
+    try {
+        showNeglect(context);
+    } catch (error) {
+        noteFailure('Neglect', info, error);
     }
     if (!keepsToItself) {
         try {

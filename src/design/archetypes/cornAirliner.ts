@@ -1,6 +1,7 @@
 import { addAirliner } from '../../construction/props/airliner';
 import { addSuitcases } from '../../construction/props/homeProps';
 import { rectAround } from '../../shared/rect';
+import { wearOf, wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
 import { along, plantCorn, waysTo, within } from './countryKit';
 import { axisFrame, preferredAxis, turnsToward } from './recipes';
@@ -30,7 +31,7 @@ const cornAirliner: Archetype = {
         plantCorn(context, [within(lot), along(ways, 1)], { crossings: within(lot) });
         placement.reserve(frame.rect([1.2, size - 1.2], [middle - 1.7, middle + 1.7]));
         placement.reserve(rectAround(foot, 1.2));
-        addAirliner(context, { position: [middle, middle], turns, decay: 'whole' });
+        addAirliner(context, { position: [middle, middle], turns, decay: 'whole' }, wearStateOf(wearOf(context.info)));
         // Set out in one straight line under the wing, a pile to a passenger, square to the plane.
         for (let pile = 0; pile < 4; pile++) {
             const at = frame.point(middle + heading * (0.4 - pile * 1.15), middle + doorSide * 2.9);

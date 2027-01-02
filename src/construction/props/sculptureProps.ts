@@ -1,3 +1,4 @@
+import { takesAntiques } from '../../design/belongings';
 import { type ScanId, type ScanKind, scanIds, scans } from '../../design/scans';
 import { statueLookOf, statueStream } from '../../design/statueLooks';
 import { paintingMaterialOf } from '../../materials/catalog/artMaterials';
@@ -202,7 +203,7 @@ const scanInPlaceOf = (context: ChunkContext, pose: FigurePose, half: number): S
     if (!random.chance(scannedShare)) return undefined;
 
     const height = figureHeight[pose];
-    const fitting = (statueLookOf(context).scans ?? scanIds).filter((id) => {
+    const fitting = (statueLookOf(context).scans ?? (takesAntiques(context.info) ? scanIds : [])).filter((id) => {
         if (scans[id].kind !== kind) return false;
 
         const [min, max] = scanBounds(id);

@@ -22,6 +22,7 @@ import {
     tuckedBeast,
     wildBeast,
 } from './artworks';
+import { keepsToPlace } from './belongings';
 import { hangCeilingPlant } from './ceilingPlant';
 import { fullnessTraitsOf } from './fullness';
 import { type FurnishingPool, furnishFreely, furnishingFrom } from './furnishings';
@@ -368,6 +369,32 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     },
 };
 
+/** What the places people pass through are dressed with in worlds where things keep to their places (`belongings.ts`). */
+const suitedDressings: Partial<Record<ZoneId, Dressing>> = {
+    airport: {
+        tableau: 0.05,
+        pools: [{ chance: 0.3, pool: 'waiting', most: 2 }],
+    },
+    metro: {
+        tableau: 0.03,
+        wall: { chance: 0.3, most: 1, set: hangings.deep },
+        pools: [{ chance: 0.18, pool: 'waiting', most: 1, neglected: true }],
+    },
+    viaduct: { pools: [{ chance: 0.05, pool: 'waiting', most: 1, neglected: true }] },
+    parking: {
+        wall: { chance: 0.35, most: 2, set: hangings.works },
+        pools: [
+            { chance: 0.1, pool: 'dumped', most: 1, neglected: true },
+            { chance: 0.14, pool: 'waiting', most: 1, neglected: true },
+            { chance: 0.1, pool: 'workshop', most: 1 },
+        ],
+    },
+};
+
+/** What a room may be dressed with, by where it is. */
+const dressingOf = (info: ChunkInfo): Dressing | undefined =>
+    (keepsToPlace(info) ? suitedDressings[info.record.zone] : undefined) ?? dressings[info.record.zone];
+
 /** Odds of a ventilation fan on a wall with a lamp shining through it, the lamp's colour and strength. */
 type FanDressing = { chance: number; tone: FanOptions['tone']; candela: number };
 
@@ -585,7 +612,7 @@ const dreamtLean: Vec2 = [0.4, 3];
  * zone's odds together, so a place that is dressed often still is, but never with two things at once.
  */
 export const wingTheme = (info: ChunkInfo): Theme | undefined => {
-    const dressing = dressings[info.record.zone];
+    const dressing = dressingOf(info);
     if (!dressing) return undefined;
 
     const themes = themesOf(dressing);
@@ -649,7 +676,7 @@ export const letBeastIn = (context: ChunkContext): void => {
 
 /** The furniture a room's daises may hold, if its zone has any and its wing is not bare. */
 export const furniturePoolOf = (info: ChunkInfo): FurnishingPool | undefined =>
-    fullnessTraitsOf(info).dressing > 0 ? dressings[info.record.zone]?.pools?.[0]?.pool : undefined;
+    fullnessTraitsOf(info).dressing > 0 ? dressingOf(info)?.pools?.[0]?.pool : undefined;
 
 /**
  * Dresses a finished room with what its wing is dressed with, as often as its wing is full (`fullness.ts`). Draws

@@ -14,6 +14,12 @@ export const depotMaterials = {
     trainGlass: { kind: 'glass', color: '#9db0ad', opacity: 0.2 },
     /** Splinters of it on a floor. */
     shatteredGlass: { ...plain('#b7cdc7', 0.12), clearcoat: { amount: 1, roughness: 0.05 } },
+    /** What comes off a building and lies about in it (`construction/props/ruin.ts`). */
+    looseSheet: plain('#cfc9b8', 0.92),
+    looseSheetFoxed: plain('#a8987a', 0.95),
+    fallenLeaf: plain('#5f3f20', 0.9),
+    fallenLeafPale: plain('#8a6c3a', 0.9),
+    fallenPlaster: plain('#b9b3a5', 0.97),
     /** The edge of a pane where it has broken, and the cracks in one that has not yet. */
     glassEdge: plain('#9fb4ad', 0.3),
     /** The same metal and the same red after years of brake dust and damp. */

@@ -1,8 +1,9 @@
 import type { MaterialKey } from '../../../materials/materialCatalog';
-import { lerp } from '../../../shared/math';
+import { evenly, lerp } from '../../../shared/math';
 import type { Vec2, Vec3 } from '../../../types/geometry';
 import { type Sheet, Skin } from '../../Skin';
-import { bodyAt, jetliner, skinAt, turnAtHeight, wingSection } from './form';
+import { drawBlade, turned, wingSection } from '../aircraft';
+import { bodyAt, jetliner, skinAt, turnAtHeight } from './form';
 
 /** How finely it is drawn: as it is walked round, or as it stands a long way off. */
 export type JetlinerGrain = 'near' | 'far';
@@ -11,9 +12,6 @@ const ways = [-1, 1] as const;
 const white: MaterialKey = 'airframeWhite';
 const grey: MaterialKey = 'airframeGrey';
 const bare: MaterialKey = 'airframeBare';
-
-const evenly = (from: number, to: number, count: number): number[] =>
-    Array.from({ length: count + 1 }, (_, index) => lerp(from, to, index / count));
 
 /** A patch laid on the skin of the body, its corners each so far along and so far round, `proud` of it by a hair. */
 const patch = (
@@ -118,31 +116,6 @@ const drawFairing = (skin: Skin, grain: JetlinerGrain): void => {
         }),
     );
     skin.sheet(grey, rows, { towards: [0, -1, 0] });
-};
-
-/** Something flat that flies: its stations out from the body, each a section of it `chord` long, its `front` edge bare metal where that is kept warm in the cold. */
-const drawBlade = (
-    skin: Skin,
-    stations: readonly { chord: number; thick: number; place: (along: number, over: number) => Vec3 }[],
-    {
-        points,
-        paint,
-        front = paint,
-        towards,
-    }: { points: number; paint: MaterialKey; front?: MaterialKey; towards: Vec3 },
-): void => {
-    const sheets = (side: 'over' | 'under'): Vec3[][] =>
-        stations.map(({ chord, thick, place }) =>
-            wingSection(thick, points)[side].map(([along, high]) => place(along * chord, high * chord)),
-        );
-    const [above, below] = [sheets('over'), sheets('under')];
-    const edged = (_: number, place: number): MaterialKey => (place < Math.ceil(points * 0.2) ? front : paint);
-    skin.sheet(edged, above, { towards });
-    skin.sheet(edged, below, { towards: [-towards[0], -towards[1], -towards[2]] });
-    const last = stations.length - 1;
-    const tip: Sheet = [above[last], below[last]];
-    const out = above[last][0].map((part, axis) => part - above[0][0][axis]) as Vec3;
-    skin.sheet(paint, tip, { towards: out });
 };
 
 const wingAt = (out: number): { lead: number; chord: number; high: number; thick: number } => {
@@ -281,23 +254,6 @@ const drawTail = (skin: Skin, grain: JetlinerGrain): void => {
             })),
             { points, paint: grey, front: bare, towards: [0, 1, 0] },
         );
-};
-
-/** A shape turned on the long axis of an engine, its mouth at `at`: each step so far back from there, and so wide. It is seen from inside where it `isHollow`. */
-const turned = (
-    skin: Skin,
-    material: MaterialKey | ((row: number) => MaterialKey),
-    at: Vec3,
-    steps: readonly Vec2[],
-    around: number,
-    isHollow = false,
-): void => {
-    const rows = steps.map(([back, radius]) =>
-        evenly(0, Math.PI * 2, around)
-            .slice(0, -1)
-            .map((turn): Vec3 => [at[0] + Math.cos(turn) * radius, at[1] + Math.sin(turn) * radius, at[2] + back]),
-    );
-    skin.sheet(material, rows, { isRound: true, away: 'axis', isHollow });
 };
 
 /** The two engines under the wings: a bright lip, the fan inside with its white curl, and the hot end behind. */

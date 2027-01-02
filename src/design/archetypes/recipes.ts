@@ -834,3 +834,9 @@ export const besideTrail = (trail: Trail, index: number, offset: number): Vec2 |
 
     return [a[0] - ((b[1] - a[1]) / length) * offset, a[1] + ((b[0] - a[0]) / length) * offset];
 };
+
+/** Whether nothing hangs from or opens in the ceiling over `rect`, and no gallery runs beneath it. */
+export const isCeilingClear = (context: ChunkContext, rect: Rect): boolean =>
+    context.liningCrown === undefined &&
+    !context.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) &&
+    !context.raisedFloors.some((floor) => floor.height > 0.3 && rectsOverlap(floor, rect));
