@@ -318,7 +318,8 @@ still builds on a level floor at 0, and the slope is laid over the whole room at
 - A room in the open is seen from afar on its slope as well (`standInOf`).
 - An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
 - A way on over the ground, such as a tunnel in the air, is no opening of the plan. Both rooms it joins say where it is with
-  `addRaisedWay`, and the checks hold them to it as they do to a doorway.
+  `addRaisedWay`, and the checks hold them to it as they do to a doorway. One that `passesOver` a room, such as the aisle of a plane with
+  no door there, need only lead to the others that do (`openingGroups`).
 
 ## Only what the eye can see
 

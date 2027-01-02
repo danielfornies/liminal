@@ -327,6 +327,7 @@ import {
     parseExport,
     storeSave,
     type WorldExport,
+    type WorldSave,
 } from './world/worldSave';
 
 /** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
@@ -774,7 +775,7 @@ export class App {
                 : options.washed && !options.overrides?.zone
                   ? newSave(options.dream)
                   : this.previewing
-                    ? emptySave()
+                    ? this.previewedSave()
                     : options.playthrough
                       ? (parseExport(globalThis.walkedSoFar ?? '') ?? newSave(options.dream))
                       : loadSave(options.seed, options.dream),
@@ -2021,6 +2022,13 @@ export class App {
             overrides?.drowned ||
             overrides?.stars
         );
+    }
+
+    /** The save a preview begins with: none of any dream's, but where the URL names the steps of one and no place to see in its stead. */
+    private previewedSave(): WorldSave {
+        const { dream, overrides } = this.options;
+        const isOwnDream = dream?.kind === 'custom' && !overrides?.zone && !overrides?.archetype;
+        return isOwnDream ? newSave(dream) : emptySave();
     }
 
     /** The player, walking the floors and colliders of the loaded chunks. */

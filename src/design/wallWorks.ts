@@ -29,10 +29,12 @@ import {
     type WallPaint,
 } from '../materials/wallSheets';
 import { hash, SeededRandom } from '../shared/random';
+import type { ChunkInfo } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import { sides, type ZoneId } from '../types/world';
 import { abstractSubjects, classicSubjects, paintingTones, surrealSubjects } from './artworks';
 import { isDarkHall } from './darkHalls';
+import { wearOf } from './wear';
 
 /**
  * What the walls of each place are worked with, over what hangs on them (`hangings.ts`): mosaic borders in
@@ -412,6 +414,7 @@ const works: Partial<Record<ZoneId, readonly WallWork[]>> = {
         },
         { kind: 'bands', chance: 0.15, looks: [[line('rust', 0.025), line('rust', 0.06)]], bottom: [1.2], gap: 0.06 },
     ],
+    airport: sprayed(0.06, 0.12, [0.4, 1]),
     field: sprayed(0.12, 0.18, [0.3, 0.7]),
     downs: sprayed(0, 0, [0.3, 0.7]),
     cornfield: sprayed(0, 0, [0.3, 0.7]),
@@ -660,6 +663,13 @@ const putUp = (site: WallSite, work: WallWork): boolean => {
     }
 };
 
+/** The places people kept clean until they stopped coming, where what is sprayed goes by how far gone the room is (`wear.ts`). */
+const neglected: ReadonlySet<ZoneId> = new Set(['metro', 'airport']);
+
+/** How much likelier than usual it is that a room's walls have been worked so, for how long it has been left. */
+const neglectOf = (work: WallWork, info: ChunkInfo): number =>
+    work.kind === 'marks' && neglected.has(info.record.zone) ? 5 * wearOf(info) ** 1.4 : 1;
+
 /**
  * Works the walls of a finished room as its place does, before its shell goes up. It draws from streams of
  * its own, so nothing else in the room moves for it, and never at home, nor in a hall kept dark, where none would be seen.
@@ -672,7 +682,9 @@ export const workWalls = (context: ChunkContext): void => {
         new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, name));
     const random = stream('wallWorks');
     const chosen = random
-        .shuffle((works[record.zone] ?? []).filter((work) => random.chance(work.chance)))
+        .shuffle(
+            (works[record.zone] ?? []).filter((work) => random.chance(work.chance * neglectOf(work, context.info))),
+        )
         // The line the sea has left is the one thing that runs round a room it has been in.
         .filter(({ kind }) => !(record.highWater || record.drowned) || (kind !== 'bands' && kind !== 'stripes'))
         .slice(0, wallWorkConfig.most);

@@ -80,6 +80,8 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     terracedBasins: ['spa', 'nightPools', 'cave', 'sea'],
     // The airport, and what people leave it by
     airportShutters: ['furnitureStore', 'arcade', 'hotel', 'office'],
+    airportCheckIn: ['parking', 'metro', 'street', 'hotel'],
+    airportSecurity: ['office', 'service', 'metro'],
     airportCarousel: ['parking', 'metro', 'hotel', 'street'],
     airportBoard: ['office', 'metro', 'parking'],
     airportApron: ['parking', 'viaduct', 'works'],

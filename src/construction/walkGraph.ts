@@ -138,7 +138,7 @@ export const flood = (graph: WalkGraph, starts: [number, number][]): Set<Surface
     return seen;
 };
 
-type OpeningCells = { side: Side; cells: [number, number][] };
+type OpeningCells = { side: Side; cells: [number, number][]; passesOver?: true };
 
 const doorwayCells = (context: ChunkContext, graph: WalkGraph): OpeningCells[] =>
     sides.flatMap((side) => {
@@ -163,7 +163,7 @@ const doorwayCells = (context: ChunkContext, graph: WalkGraph): OpeningCells[] =
 
 /** Cells just inside each way on over the ground (`ChunkContext.addRaisedWay`), as {@link openingCells} has them. */
 const raisedCells = ({ raisedWays, size, info }: ChunkContext, { count }: WalkGraph): OpeningCells[] =>
-    raisedWays.map(({ from, to, height }) => {
+    raisedWays.map(({ from, to, height, passesOver }) => {
         const isAlongX = Math.abs(to[0] - from[0]) > Math.abs(to[1] - from[1]);
         const isFar = (isAlongX ? from[1] : from[0]) > size / 2;
         const [start, end] = isAlongX ? [from[0], to[0]] : [from[1], to[1]];
@@ -173,7 +173,8 @@ const raisedCells = ({ raisedWays, size, info }: ChunkContext, { count }: WalkGr
                 const [along, across] = [Math.floor(at / cellMeters), isFar ? count - 1 - deep : deep];
                 cells.push([isAlongX ? across * count + along : along * count + across, info.elevation + height]);
             }
-        return { side: isAlongX ? (isFar ? 's' : 'n') : isFar ? 'e' : 'w', cells };
+        const side = isAlongX ? (isFar ? 's' : 'n') : isFar ? 'e' : 'w';
+        return { side, cells, ...(passesOver ? { passesOver } : {}) };
     });
 
 /**
@@ -184,6 +185,12 @@ export const openingCells = (context: ChunkContext, graph: WalkGraph): OpeningCe
     ...doorwayCells(context, graph),
     ...raisedCells(context, graph),
 ];
+
+/** The openings that must lead to one another: all the room's own together, and those of what only passes over it. */
+export const openingGroups = (context: ChunkContext, graph: WalkGraph): OpeningCells[][] => {
+    const openings = openingCells(context, graph);
+    return [openings.filter((each) => !each.passesOver), openings.filter((each) => each.passesOver)];
+};
 
 /** Whether a body at any of an opening's `cells` stands on one of the `reached` surfaces, at the opening's own height. */
 export const isEntered = (

@@ -12,12 +12,14 @@ import {
     openDoorsOf,
     shed,
 } from '../../construction/props/depotProps';
+import { hash, SeededRandom } from '../../shared/random';
 import type { PropPlacement } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { carOn, depotConfig, hasPit } from '../metroDepots';
 import { metroPlaceAt } from '../metroLines';
+import { wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
-import { isGivenUp } from './metro';
+import { isGivenUp, metroWearOf } from './metro';
 import { axisFrame, fixtureState } from './recipes';
 
 /**
@@ -48,6 +50,7 @@ const metroDepot: Archetype = {
         const isCrossing = place.past === 0;
         const needsWay = acrossSides.every((side) => info.edges[side].shape.kind !== 'wall');
         const isDark = isGivenUp(context);
+        const wear = wearStateOf(metroWearOf(context));
         const aside = (track: number): number => order * (track - 1) * depotConfig.apart;
         /** Whether a way out at an end of the shed comes out on a track, or so near it that nothing may stand there. */
         const isInTheWay = (side: Side, track: number): boolean => {
@@ -93,7 +96,11 @@ const metroDepot: Archetype = {
                         isJoined: car.isJoined,
                         open: open[index],
                         isThrough: car.isOpen,
-                        isLit: car.isLit && !isDark,
+                        isLit: car.isLit && !isDark && wear !== 'wrecked',
+                        wear,
+                        random: new SeededRandom(
+                            hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'depot car', track),
+                        ),
                     });
                 else if (!isCrossing && !isPit && random.chance(0.35)) addWheelSets(context, x, random.integer(2, 4));
                 if (!isCrossing) continue;

@@ -43,6 +43,14 @@ export const metroZones = {
                 wallUpper: 'metroTileWhite',
                 grade: { tint: [1.03, 1, 0.95], shade: [0.93, 0.97, 1] },
             },
+            // As they are built now: granite, white panels to over a head, and concrete as it came out of its moulds.
+            {
+                floor: 'galleryGranite',
+                ceiling: 'panelConcrete',
+                wallLower: 'stationPanel',
+                wallUpper: 'panelConcrete',
+                grade: { tint: [0.97, 1, 1.05], shade: [0.9, 0.97, 1.05] },
+            },
         ],
         // Between lines a door, or a wall. What runs on open is laid by the lines themselves (`metroLines.ts`).
         edges: { door: 0.74, wall: 0.26 },
