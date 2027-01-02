@@ -99,7 +99,6 @@ const recordings = {
     woodenGate: freesound('RealSquink', 788015, '12262933', 'Wooden Gate'),
     theatreDoor: freesound('LampEight', 402460, '706234', 'Door Close Heavy Metal Glass Medium Creak Seal Theatre'),
     largeMetalDoor: freesound('AudioPapkin', 814881, '8698658', 'Closing large metal door-003'),
-    largeMetalDoorFirst: freesound('AudioPapkin', 814976, '8698658', 'Closing large metal door-001'),
     bunkerGate: freesound(
         'ALEFF-ATMOS',
         452784,
@@ -280,7 +279,6 @@ const sets = {
         kind: 'hit',
         cuts: [
             ['largeMetalDoor', [1.2, 4.8]],
-            ['largeMetalDoorFirst', [0, 1.35]],
             ['bunkerGate', [4.4, 7.9]],
         ],
     },

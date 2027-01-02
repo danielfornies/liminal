@@ -1,85 +1,111 @@
-// The package lets nothing import its licence by name.
-import threeLicence from '../../node_modules/three/LICENSE?raw';
-import { sampleLibrary } from '../design/sampleLibrary';
-import { scans } from '../design/scans';
+import { author } from '../design/authorship';
+import { musicLibrary } from '../design/musicLibrary';
 import { servedUrl } from '../shared/served';
-import spectralLicence from './fonts/OFL-Spectral.txt?raw';
-import ysabeauLicence from './fonts/OFL-Ysabeau.txt?raw';
 
-/** What some people gave the game: what it is, where to find more of it, and their names or the works'. */
-export type CreditSection = {
-    title: string;
-    note: string;
-    page?: { name: string; url: string };
-    names: readonly string[];
-    /** The words that must go wherever the work goes. */
-    licence?: string;
+/** A work and whoever made it. */
+type Credited = { title: string; by: string };
+
+/** What made the game: what it is, whose it is, where to find more of it, and the licence it was given under. */
+export type CreditSection = { title: string; note?: string; page?: { name: string; url: string } } & (
+    | { kind: 'author'; name: string; works: readonly string[] }
+    | { kind: 'people'; names: readonly string[]; licence: string }
+    | { kind: 'works'; works: readonly Credited[]; licence: string }
+    /** Software or a typeface. `text` is the words that must go wherever the work goes. */
+    | { kind: 'notice'; licence: string; text: string }
+);
+
+type Notice = { heading: string; name: string; licence: string; page: string; text: string };
+type Work = Credited & { heading: string; licence: string };
+
+const noticeIn = /^### (?<name>.+)\n\n(?<licence>[^,\n]+), (?<page>\S+)\n\n```text\n(?<text>[\s\S]*?)\n```$/gm;
+const rowIn = /^\| (?!Title \||--- \|)(?<title>.+?) (?<!\\)\| (?<by>.+?) (?<!\\)\| (?<licence>[^|]+) \| \S+ \|$/gm;
+
+/** What `public/THIRD_PARTY_LICENSES.md` lists, as `scripts/licences/thirdParty.ts` writes it, each under its heading. */
+export const thirdPartyIn = (list: string): { notices: Notice[]; works: Work[] } => {
+    const parts = list.split(/^## /m).slice(1);
+    const under = <T>(pattern: RegExp): T[] =>
+        parts.flatMap((part) => {
+            const heading = part.slice(0, part.indexOf('\n'));
+            return [...part.matchAll(pattern)].map(({ groups }) => {
+                const cells = Object.entries(groups ?? {}).map(([key, cell]) => [key, cell.replaceAll('\\|', '|')]);
+                return { heading, ...Object.fromEntries(cells) } as T;
+            });
+        });
+    return { notices: under<Notice>(noticeIn), works: under<Work>(rowIn) };
 };
 
-/** The columns of each row of a table of recordings: its file, the recording, who made it and where it is from. */
-const tableRow = /^\| `[^|]+` \| [^|]+ \| (?<by>[^|]+) \| http/gm;
-/** A line of the list of photographs: its folder, its name, who took it and where it is from. */
-const photographLine = /^- `[^`]+`: "[^"]+" by (?<by>.+?), https/gm;
+/** Each once, as a reader looks for it. */
+const inOrder = (names: readonly string[]): string[] =>
+    [...new Set(names)].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
 
-/** Everyone a list of credits under `public/` names. */
-export const namesIn = (credits: string): string[] =>
-    [tableRow, photographLine].flatMap((line) =>
-        [...credits.matchAll(line)].flatMap(({ groups }) => groups?.by.split(', ') ?? []),
+/** The recordings the music was cut from, by name: a clip's title goes on with its part and its times. */
+export const musicTitles = (): string[] =>
+    inOrder(
+        musicLibrary.map(({ title }) => {
+            const name = title.replace(/(?:, \w+)? \d+:\d\d–\d+:\d\d$/, '').replaceAll('-', ' ');
+            return name[0].toUpperCase() + name.slice(1);
+        }),
     );
 
-/** Each name once, as a reader looks for it. */
-const inOrder = (names: readonly string[]): string[] =>
-    [...new Set(names.map((name) => name.trim()))].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-
-const read = async (folder: string): Promise<string[]> => {
-    const response = await fetch(servedUrl(`${folder}/CREDITS.md`));
-    if (!response.ok) throw new Error(`No credits in ${folder}: ${response.status}`);
-
-    return namesIn(await response.text());
+/** What is said of some software and typefaces, by name. */
+const noticeNotes: Readonly<Record<string, string>> = {
+    three: 'It draws all of it.',
+    fflate: 'It unpacks the sculptures.',
+    Spectral: 'For what the dream says.',
+    Ysabeau: 'For small print.',
 };
 
 export const creditSections = async (): Promise<CreditSection[]> => {
-    const [surfaces, ...recordings] = await Promise.all(
-        ['textures', 'sounds/doors', 'sounds/player', 'sounds/thunder'].map(read),
-    );
-    const given: readonly { licence: string; author: string; title: string }[] = sampleLibrary;
+    const response = await fetch(servedUrl('THIRD_PARTY_LICENSES.md'));
+    if (!response.ok) throw new Error(`No list of third-party licences: ${response.status}`);
+
+    const { notices, works } = thirdPartyIn(await response.text());
+    const listed = (heading: string, isListed = (_licence: string) => true) => {
+        const found = works.filter((work) => work.heading === heading && isListed(work.licence));
+        return { works: found, licence: inOrder(found.map(({ licence }) => licence)).join(' · ') };
+    };
+    const people = ({ works: made, licence }: ReturnType<typeof listed>) =>
+        ({ kind: 'people', names: inOrder(made.flatMap(({ by }) => by.split(', '))), licence }) as const;
+    const noticed = (heading: string): CreditSection[] =>
+        notices
+            .filter((notice) => notice.heading === heading)
+            .map(({ name, page, licence, text }) => ({
+                kind: 'notice',
+                title: name === 'three' ? 'three.js' : name,
+                note: noticeNotes[name],
+                page: { name: new URL(page).host, url: page },
+                licence,
+                text,
+            }));
     return [
+        { kind: 'author', title: 'Created by', name: author, works: [] },
+        { kind: 'author', title: 'Music by', name: author, works: musicTitles() },
         {
             title: 'Sculptures',
             note: 'Scanned in the museums that keep them, and given away by Three D Scans, SMK Open, Thorvaldsens Museum and Poly Haven.',
             page: { name: 'threedscans.com', url: 'https://threedscans.com' },
-            names: Object.values(scans).map((scan) =>
-                'artist' in scan ? `${scan.title}, ${scan.artist}` : scan.title,
-            ),
+            kind: 'works',
+            ...listed('Sculptures'),
         },
         {
             title: 'Sounds',
             note: 'Recorded by the people of Freesound, and given to everyone.',
             page: { name: 'freesound.org', url: 'https://freesound.org' },
-            names: inOrder([
-                ...recordings.flat(),
-                ...given.filter(({ licence }) => licence === 'CC0').map(({ author }) => author),
-            ]),
+            ...people(listed('Sounds', (licence) => licence === 'CC0')),
         },
         {
             title: 'Old records',
             note: 'So old that they belong to nobody.',
-            names: given.filter(({ licence }) => licence !== 'CC0').map(({ title, author }) => `${title}, ${author}`),
+            kind: 'works',
+            ...listed('Sounds', (licence) => licence !== 'CC0'),
         },
         {
             title: 'Surfaces',
             note: 'Photographed for Poly Haven, and given to everyone.',
             page: { name: 'polyhaven.com', url: 'https://polyhaven.com' },
-            names: inOrder(surfaces),
+            ...people(listed('Surfaces')),
         },
-        { title: 'Spectral', note: 'A typeface, for what the dream says.', names: [], licence: spectralLicence },
-        { title: 'Ysabeau', note: 'A typeface, for small print.', names: [], licence: ysabeauLicence },
-        {
-            title: 'three.js',
-            note: 'It draws all of it.',
-            page: { name: 'threejs.org', url: 'https://threejs.org' },
-            names: [],
-            licence: threeLicence,
-        },
+        ...noticed('Typefaces'),
+        ...noticed('Software'),
     ];
 };

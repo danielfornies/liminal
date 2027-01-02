@@ -304,7 +304,7 @@ A recording is unpacked the first time it is wanted and let go two minutes after
 70 MB, and a phone unpacks them to little more than half of it (`handheldRate` in `unpacking.ts`). What must sound the
 moment it is asked for, such as a knock or a beast, asks through `buffer`, which keeps it for good.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 141 files and about 14 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 139 files and about 13 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 
@@ -437,6 +437,7 @@ the import again.
 deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.ts`).
 
 - It comes round again and again, dipping at the seam, and follows the music toggle.
+- It comes back as the dream ends, under the credits and the last card.
 - A browser that will not play sound before the page is touched starts it at the first click or key.
 - It plays on unbroken from the card's first choice through the loading of the world chosen, since a new
   world opens in the same page (`Game.ts`). Leaving a world for another brings it back as the next loads.

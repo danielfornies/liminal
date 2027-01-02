@@ -18,7 +18,12 @@ import {
     addShelterBunk,
     addStationSign,
 } from '../../construction/props/metroProps';
-import { addLineLamp, addPlatformDoors, addSteelBench } from '../../construction/props/modernMetroProps';
+import {
+    addLineLamp,
+    addPlatformDoors,
+    addSteelBench,
+    addSteelColumn,
+} from '../../construction/props/modernMetroProps';
 import { addMossPatch } from '../../construction/props/rockProps';
 import { addMattress } from '../../construction/props/sculptureProps';
 import { addShatteredGlass } from '../../construction/props/shatteredGlass';
@@ -371,15 +376,14 @@ const standColumns = (
         if (along < from + 0.9 || along > to - 0.9) continue;
 
         const at = frame.point(along, across);
-        context.addCircleCollider(at, 0.32);
         if (isModern(context)) {
-            mesh.cylinder('metalDark', at, 0.27, [height, height + 0.12], { segments: 28 });
-            mesh.cylinder('terminalSteel', at, 0.285, [height + 0.12, roof(at) + 0.05], { segments: 28 });
+            addSteelColumn(context, at, [height, roof(at) + 0.05]);
             continue;
         }
         mesh.cylinder('metroShards', at, 0.3, [height, height + 2.1], { segments: 18 });
         mesh.cylinder('brass', at, 0.315, [height + 2.1, height + 2.15], { segments: 18 });
         mesh.cylinder('panelConcrete', at, 0.28, [height + 2.15, roof(at) + 0.05], { segments: 18 });
+        context.addCircleCollider(at, 0.32);
     }
 };
 

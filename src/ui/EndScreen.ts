@@ -1,4 +1,5 @@
 import type { DreamEcho, Motif } from '../types/dreamer';
+import { Credits } from './Credits';
 import { cardTitle } from './cardTitle';
 import { element } from './dom';
 import { dreamOverlay } from './TitleScreen';
@@ -52,16 +53,20 @@ export const answersOf = (echo: DreamEcho | undefined): string[] => {
 
 /**
  * The last card, shown once the player has gone out into the morning: how long the dream took, what it made of how it was
- * walked (`answersOf`), and a new world, the only thing that follows.
+ * walked (`answersOf`), the credits again, and a new world, the only thing that follows.
  */
 export class EndScreen {
     private readonly root: HTMLDivElement;
     private readonly summary = element('p', { className: 'status' });
     private readonly answer = element('p', { className: 'answer' });
+    private readonly credits: Credits;
 
     constructor(parent: HTMLElement, actions: EndScreenActions) {
         const newWorldButton = element('button', { text: 'New world' });
         newWorldButton.addEventListener('click', actions.newWorld);
+        const creditsButton = element('button', { text: 'Credits' });
+        this.credits = new Credits(() => newWorldButton.focus(), true);
+        creditsButton.addEventListener('click', () => this.credits.open());
         this.root = dreamOverlay(
             'end-screen hidden',
             [],
@@ -71,18 +76,21 @@ export class EndScreen {
                     this.summary,
                     this.answer,
                     element('p', { className: 'status', text: 'Out into the morning' }),
-                    element('div', { className: 'buttons' }, [newWorldButton]),
+                    element('div', { className: 'buttons' }, [newWorldButton, creditsButton]),
                 ]),
+                this.credits.element,
             ],
         );
         parent.append(this.root);
     }
 
-    show(stats: { seconds: number; places: number }, echo?: DreamEcho): void {
+    /** Shows the card, or first the credits if the dream has only now ended (`isNew`), which make way for it. */
+    show(stats: { seconds: number; places: number }, echo: DreamEcho | undefined, isNew: boolean): void {
         const places = `${stats.places} ${stats.places === 1 ? 'place' : 'places'}`;
         this.summary.textContent = `${formatDuration(stats.seconds)} · ${places} dreamed through`;
         this.answer.textContent = answersOf(echo).join(' ');
         this.root.classList.remove('hidden');
+        if (isNew) this.credits.open();
     }
 
     get visible(): boolean {

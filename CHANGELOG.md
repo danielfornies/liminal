@@ -13,6 +13,32 @@ This applies to every dream, though only to the parts of it you have not been to
 - Somewhere in the megastructure, a long way down, somebody has left a city on. You can see it from some of the ledges. You cannot get there from here.
 - The megastructure drains into a room. It has been draining for some time.
 
+## 2 January 2027, two records fewer
+
+This applies to every dream, including the one you are in.
+
+- Two of the old records are gone from the gramophones and the radios. It was not certain whose they were, so they have been given back. The other five belong to nobody. They have been asked.
+- The robot arms in the works are bigger than they sounded before. They are the same arms.
+- The thing that walks about in there has changed its footstep. You will know it when you hear it. Please don't wait to be sure.
+- The blast doors shut in two ways now instead of three. Both of them are final.
+
+## 2 January 2027, everybody who was here
+
+This applies to every dream, including the one you are in.
+
+- When you finally go out into the morning, the credits roll. It was somebody's dream all along. His name is on it.
+- There is music under them, if you have the music on. That is his too.
+- Everyone else who gave something is in there, down to whoever recorded the doors. It takes a couple of minutes. You can scroll ahead, or close them, and nobody will mind.
+- If you stop to read a licence, they wait for you.
+- They are behind *credits* on the first card as well, if you would rather know how it ends.
+
+## 2 January 2027, please have your ticket ready
+
+This applies to every dream that has met the modern part of the metro.
+
+- The newer stations have newer gates. They are glass, and they are open, and the light on one of them is red. It knows what you did.
+- The ticket machines are one big screen each. Nobody is behind a desk. They were let go.
+
 ## 2 January 2027, the lifts are running
 
 This applies to every dream, including the one you are in.
