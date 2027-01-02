@@ -62,7 +62,7 @@ const choiceName = (choice: DreamChoice): string => (choice === 'custom' ? 'Cust
 
 const controls = [
     ['WASD', 'walk'],
-    ['Shift', 'run'],
+    ['Shift', 'tap to jog, hold to sprint'],
     ['C', 'crouch'],
     ['E', 'open, sit, lie down'],
     ['M', 'map'],
@@ -72,7 +72,7 @@ const controls = [
 
 /** The same for thumbs. */
 const touchControls = [
-    ['left thumb', 'walk, and further out run'],
+    ['left thumb', 'walk, further out jog, furthest sprint'],
     ['right thumb', 'look round'],
     ['tap', 'do what the prompt says'],
 ] as const;
@@ -80,7 +80,8 @@ const touchControls = [
 /** The same on a gamepad, whose buttons Sony marks with shapes and everyone else with letters. */
 const padControls = [
     ['left stick', 'walk'],
-    ['triggers', 'run'],
+    ['press left stick', 'jog'],
+    ['triggers', 'sprint'],
     ['right stick', 'look round'],
     ['A or ✕', 'do what the prompt says'],
     ['B or ○', 'crouch'],

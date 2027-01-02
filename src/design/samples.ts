@@ -222,6 +222,12 @@ export const sampleConfig = {
     ] as const satisfies readonly SampleKind[],
     /** Seconds a thing takes to fade in as it comes into reach, or out as it leaves. */
     fade: 1.5,
+    /** What is left of what is heard `far` off, and of a `knock`, under the player's own steps and breath, and how soon. */
+    covered: {
+        far: { still: 1, walking: 1, jogging: 0.5, sprinting: 0.25 },
+        knock: { still: 1, walking: 1, jogging: 0.75, sprinting: 0.55 },
+        seconds: 1.5,
+    },
     /**
      * What is heard far off. Beds loop as loud as `bedLevel` at a zone's level of 1, the birds as loud again
      * as the mood's `birds` has them, and each kind of bed is dulled above its `bedBands` hertz, as walls or

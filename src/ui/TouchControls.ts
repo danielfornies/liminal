@@ -2,6 +2,7 @@ import type { PlayerInput } from '../player/PlayerInput';
 import { isTouched, thumbIntent, thumbStick } from '../player/touch';
 import { distanceBetween } from '../shared/geometry';
 import { clamp } from '../shared/math';
+import type { Gait } from '../types/gait';
 import type { Vec2 } from '../types/geometry';
 import { element } from './dom';
 
@@ -44,18 +45,22 @@ const iconButton = (icon: keyof typeof icons, label: string, pressed: () => void
 
 /**
  * What a phone or a tablet has in place of keys and a mouse, over the view while the game is held by touch. A thumb on
- * the left walks from wherever it comes down, and runs when drawn further; one on the right looks round, and
+ * the left walks from wherever it comes down, and jogs, then sprints, when drawn further; one on the right looks round, and
  * taps to do what the prompt says. Pause, the map and crouching are buttons.
  */
 export class TouchControls {
     private readonly knob = element('div', { className: 'knob' });
     private readonly stick = element('div', { className: 'stick' }, [this.knob]);
-    private readonly walkHint = element('p', { className: 'walk-hint', text: 'drag to walk, further to run' });
+    private readonly walkHint = element('p', {
+        className: 'walk-hint',
+        text: 'drag to walk, further to jog, all the way to sprint',
+    });
     private readonly lookHint = element('p', { className: 'look-hint', text: 'drag to look, tap to open or sit' });
     private readonly crouchButton: HTMLButtonElement;
     private readonly root: HTMLDivElement;
     private free = false;
     private walker?: Finger;
+    private gait: Gait = 'walking';
     private looker?: Finger;
     private wakeLock?: WakeLockSentinel;
 
@@ -74,7 +79,8 @@ export class TouchControls {
             iconButton('pause', 'Pause', () => input.releaseLock()),
             this.crouchButton,
         ]);
-        this.root.style.setProperty('--reach', `${thumbStick.running}px`);
+        this.root.style.setProperty('--reach', `${thumbStick.sprinting}px`);
+        this.root.style.setProperty('--jogs-from', `${thumbStick.jogging}px`);
         this.root.addEventListener('pointerdown', (event) => this.land(event));
         this.root.addEventListener('pointermove', (event) => this.move(event));
         this.root.addEventListener('pointerup', (event) => this.lift(event, true));
@@ -98,7 +104,8 @@ export class TouchControls {
         this.root.classList.toggle('held', held);
         this.walker = undefined;
         this.looker = undefined;
-        this.stick.classList.remove('visible');
+        this.gait = 'walking';
+        this.stick.classList.remove('visible', 'jogging', 'sprinting');
         if (held) void this.stayAwake();
         else void this.wakeLock?.release();
     }
@@ -149,19 +156,22 @@ export class TouchControls {
     }
 
     private walk([dx, dy]: Vec2): void {
-        const intent = thumbIntent([dx, dy]);
+        const intent = thumbIntent([dx, dy], this.gait);
+        this.gait = intent.gait;
         this.input.steer(intent);
-        const drawn = clamp(thumbStick.running / Math.max(1, Math.hypot(dx, dy)), 0, 1);
+        const drawn = clamp(thumbStick.sprinting / Math.max(1, Math.hypot(dx, dy)), 0, 1);
         this.knob.style.translate = `${dx * drawn}px ${dy * drawn}px`;
-        this.stick.classList.toggle('running', intent.running);
+        this.stick.classList.toggle('jogging', intent.gait === 'jogging');
+        this.stick.classList.toggle('sprinting', intent.gait === 'sprinting');
         if (this.free && (intent.forward || intent.strafe)) this.walkHint.classList.add('learnt');
     }
 
     private lift({ pointerId, timeStamp }: PointerEvent, isDone: boolean): void {
         if (pointerId === this.walker?.id) {
             this.walker = undefined;
+            this.gait = 'walking';
             this.input.steer();
-            this.stick.classList.remove('visible', 'running');
+            this.stick.classList.remove('visible', 'jogging', 'sprinting');
         }
         if (pointerId !== this.looker?.id) return;
 

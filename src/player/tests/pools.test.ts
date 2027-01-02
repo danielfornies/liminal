@@ -27,7 +27,7 @@ const pool = [water(-6, 0, -depth), ...steps];
 const dive = (colliders: Collider[] = [], floorRegions = pool) => {
     const chunk = { colliders, floorRegions, elevation: 0, ground: () => 0 } as unknown as ChunkContents;
     const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
-    const intent: MovementIntent = { forward: 0, strafe: 0, running: false, crouching: false };
+    const intent: MovementIntent = { forward: 0, strafe: 0, gait: 'walking', crouching: false };
     const input = { movement: () => intent, consumeLook: () => [0, 0], standUp: () => {} } as unknown as PlayerInput;
     const player = new PlayerController(new PerspectiveCamera(), input, physics, () => 'tile');
     const crossings: WaterCrossing[] = [];

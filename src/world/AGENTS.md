@@ -180,7 +180,7 @@ Lamps die behind the player with a clunk each, up to a front that stands in the 
 drains as it nears (`design/followingDark.ts`, tuned in `uneaseConfig.dark`). It moves by how they move:
 
 - **Walk**, and it comes up to `follows` metres behind, then keeps pace.
-- **Run**, and it gains on them, `gaining` faster than they go, so a long run brings it up to them.
+- **Jog or sprint**, and it gains on them, `gaining` faster than they go, so a long run brings it up to them.
 - **Stop**, and it stops where it is. After `patience` seconds of standing still it draws off, or after
   `patienceWarned` where the statue holds up its palm to them (§ The statue before the dark).
 - **Turn and walk into it**, and in under a second (`faced`) it draws off for good, the lamps coming back on.
@@ -219,8 +219,9 @@ comes, so its eyes are level (`cutApart`).
 - **Its place stands empty** while it hunts (`StandingBeasts.ts`). Those that may wake are the wolves `addCutWolf`
   stands in the forest and the winter, a kill's among them, never one stopped in a leap
   (`ChunkContext.standBeast`).
-- **Look away**, and it stalks nearer, faster than they walk and slower than they run. Far off and unseen it keeps up
-  with a run too (`arriving`), so running wins room, not safety.
+- **Look away**, and it stalks nearer, faster than they walk. Behind the back of someone who jogs it gains on them too
+  (`chasing`), and only a sprint is faster. Far off and unseen it keeps up even with that (`arriving`), so sprinting wins
+  room, not safety.
 - **Stare at it**, and it slows until it stops in the middle of a step. It still covers ground as it slows, so a late
   look can be too late. Only the middle of the view counts (`middle`).
 - **Keep staring** for `holds` seconds once it has stopped, from within `holdsWithin` metres, and its eyes go out. It is
@@ -604,7 +605,8 @@ walking is the right one: each is its own dream, and both reach the exit.
 - **Blind ways** (`design/wandering.ts`): each dead end the player steps into is strayed down, and each whose door
   they walk `keptBeyond` chunks past without stepping in is kept past (`dreamer.ways`). One kept past and
   strayed down later counts as strayed.
-- **Pace**: seconds spent running faster than `rushingSpeed`, and standing or sitting still (`lingeringSpeed`).
+- **Pace**: seconds spent sprinting, and standing or sitting still (`lingeringSpeed`). A jog is only a way to get along
+  and counts for nothing, but in an eerie, creepy or menacing place it counts as half a flight (`haste`).
 - **What holds the eye** (`Gaze.ts`): seconds spent looking at things of each tone, counted once the
   eye has rested on one for `gaze.settleSeconds`, near the middle of the view, close enough and with no wall
   between. A glance counts for nothing.

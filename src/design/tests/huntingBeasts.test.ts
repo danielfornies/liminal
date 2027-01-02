@@ -50,6 +50,14 @@ describe('the wolf that hunts', () => {
         expect(advanceHunt(unseen, meeting({ ...far, seen: true })).speed).toBeLessThanOrEqual(huntConfig.fastest);
     });
 
+    test('behind their back gains on someone who jogs and loses someone who sprints, and is never seen to hurry', () => {
+        const after = (playerSpeed: number) => goOn(huntBegun(), 8, { playerSpeed }).hunt;
+        expect(after(2.3).speed).toBeGreaterThan(2.3);
+        expect(after(3.3).speed).toBeLessThan(3);
+        const seen = advanceHunt(after(2.3), meeting({ playerSpeed: 2.3, seen: true }));
+        expect(seen.speed).toBeLessThanOrEqual(huntConfig.fastest);
+    });
+
     test('slows to a stop under a stare, over long enough to be seen stopping', () => {
         const { slows, fastest } = huntConfig;
         const half = goOn(stalking, 1, staring);

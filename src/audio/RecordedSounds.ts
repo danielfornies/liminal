@@ -13,6 +13,7 @@ import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { anyBetween, randomSeed, SeededRandom } from '../shared/random';
 import { servedUrl } from '../shared/served';
+import type { Effort } from '../types/gait';
 import type { Mood } from '../types/moods';
 import {
     type Blows,
@@ -143,6 +144,8 @@ export class RecordedSounds {
     private readonly knocks: GainNode;
     /** What shows the way on is heard whatever hush the place has fallen into. */
     private readonly signs: GainNode;
+    /** What the player's own steps and breath leave of what is heard far off, and of a knock. */
+    private readonly covered: { far: GainNode; calls: GainNode; knocks: GainNode };
     /** Holds back what is heard far off now and then, so that nothing else draws the ear. */
     spared = false;
     private readonly buffers = new Map<SampleId, AudioBuffer>();
@@ -174,6 +177,7 @@ export class RecordedSounds {
     private mood: Mood = 'serene';
     /** The share of its level each swelling bed is heard at, and when it next drifts. */
     private readonly swells = new Map<DistantBedKind, { share: number; until: number }>();
+    private coveredBy: Effort = 'still';
     /** When the organ last called from far off falls silent, so no two play over one another. */
     private organEnds = 0;
 
@@ -189,9 +193,11 @@ export class RecordedSounds {
         this.knocks = gain(context, 1);
         this.signs = gain(context, 1);
         output(this.room, 0.8);
-        output(this.far, 0.15);
-        output(this.calls, 1.5);
-        output(this.knocks, 0.5);
+        this.covered = { far: gain(context, 1), calls: gain(context, 1), knocks: gain(context, 1) };
+        for (const bus of ['far', 'calls', 'knocks'] as const) this[bus].connect(this.covered[bus]);
+        output(this.covered.far, 0.15);
+        output(this.covered.calls, 1.5);
+        output(this.covered.knocks, 0.5);
         output(this.signs, 0.9);
         this.buses = [this.room, this.far, this.calls, this.knocks];
         this.buffer(knockSample);
@@ -293,6 +299,18 @@ export class RecordedSounds {
             const open = band[1] * clamp(1.2 - each.distance / reach, 0.3, 1);
             voice.dull.frequency.setTargetAtTime(Math.min(open, faint?.hertz ?? open), now, 0.2);
         }
+    }
+
+    /** Covers what is heard far off, and a knock less, with the steps and the breath of a body going about with such `effort`. */
+    cover(effort: Effort): void {
+        if (effort === this.coveredBy) return;
+
+        this.coveredBy = effort;
+        const now = this.context.currentTime;
+        const { far, knock, seconds } = sampleConfig.covered;
+        const { covered } = this;
+        for (const { gain } of [covered.far, covered.calls]) gain.setTargetAtTime(far[effort], now, seconds / 3);
+        covered.knocks.gain.setTargetAtTime(knock[effort], now, seconds / 3);
     }
 
     /** Turns the beds heard far off to where a player facing `yaw` hears them, `seconds` after the last turn. */
