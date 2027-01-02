@@ -1,6 +1,7 @@
-# Looks at the game on Windows, on every push to any branch: a few places are opened in Chrome and photographed, and the
-# run fails if one does not open, complains or stays blank (scripts/looks/look.ts). Nobody waits for it: a deploy
-# needs only test.yml. The photographs are one file, looks.html, that opens in the browser from the run's page.
+# Looks at the game on Windows, on every push to any branch, but for a push to main of a commit that has already passed
+# on its own branch: a few places are opened in Chrome and photographed, and the run fails if one does not open,
+# complains or stays blank (scripts/looks/look.ts). Nobody waits for it: a deploy needs only test.yml. The photographs
+# are one file, looks.html, that opens in the browser from the run's page.
 #
 # GitHub's Windows machines have no graphics card. Windows then draws in software, by the same Direct3D 12 a card is
 # reached through, so shaders that Direct3D refuses are caught here, and faults of a card's own driver are not. By hand, it
@@ -28,8 +29,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  passed:
+    permissions:
+      actions: read
+    uses: ./.github/workflows/passed.yml
+    with:
+      workflow: windows.yml
+
   # Built on Linux, as the live site is, and so the same files.
   build:
+    needs: passed
+    if: ${{ !cancelled() && !needs.passed.outputs.run }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -50,6 +60,8 @@ jobs:
 
   look:
     needs: build
+    # Said outright, since GitHub would otherwise leave this out wherever an earlier job was left out.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
