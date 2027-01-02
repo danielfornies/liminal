@@ -1,37 +1,16 @@
-# Every Vitest suite, on every push to any branch, but for a push to main of a commit that has already passed on its
-# own branch. A commit is deployed only once this has passed on it, and a pass on main starts deploy.yml
-# (infra/AGENTS.md). The repository is public, so its runners cost nothing.
-name: Test
-
+name: Bench rooms
 on:
   push:
-  workflow_dispatch:
-
+    branches: [bench-rooms]
 permissions:
   contents: read
-
-# A newer push to a branch stops the run of the one before, and frees its machines. On main every run finishes.
-concurrency:
-  group: test-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  passed:
-    permissions:
-      actions: read
-    uses: ./.github/workflows/passed.yml
-    with:
-      workflow: test.yml
-
-  # The tests are dealt out over ten machines, evenly by how long each file takes (scripts/tests/evenShards.ts),
-  # and each asks for a worker per core.
-  test:
-    needs: passed
-    if: ${{ !cancelled() && !needs.passed.outputs.run }}
+  bench:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        order: ['none s64 old s32', 's32 old none s64', 'old s64 s32 none', 's64 none s32 old']
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -42,4 +21,17 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }} --maxWorkers=$(nproc)
+      - run: |
+          lscpu | grep -E 'Model name|L3|^CPU\(s\)'
+          cp src/construction/tests/archetypeChecks.ts new.ts
+          cp vite.config.ts config.ts
+          for v in ${{ matrix.order }}; do
+            cp new.ts src/construction/tests/archetypeChecks.ts
+            size=16
+            case $v in s64) size=64;; s32) size=32;; old) cp old.ts.txt src/construction/tests/archetypeChecks.ts;; esac
+            sed "s/max-semi-space-size=64/max-semi-space-size=$size/" config.ts > vite.config.ts
+            s=$(date +%s.%N)
+            node_modules/.bin/vitest run archetypes.3.test archetypes.11.test archetypes.19.test budget.2.test --maxWorkers=4 > log.txt 2>&1 || tail -30 log.txt
+            e=$(date +%s.%N)
+            echo "BENCH $v $(echo "$e - $s" | bc) $(sed 's/\x1b\[[0-9;]*m//g' log.txt | grep -oE '(archetypes|budget)\.[0-9]+\.test\.ts \([^)]*\) [0-9]+ms' | tr '\n' ' ')"
+          done
