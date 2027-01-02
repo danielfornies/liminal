@@ -1,0 +1,25 @@
+name: Race
+on: push
+permissions:
+  contents: write
+jobs:
+  race:
+    if: "!contains(github.event.head_commit.message, 'Results')"
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+        with: { version: 12.26.0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - run: |
+          git worktree add ../old dd2c59d3a376f57975a796a90df08fe26690efb6 && git worktree add ../new 3e07df021f874df36b95590976ad527fd5009268
+          for b in old new; do (cd ../$b && pnpm install --frozen-lockfile && pnpm exec vite build); done
+          (cd ../old && pnpm preview --port 5301 --strictPort &) ; (cd ../new && pnpm preview --port 5302 --strictPort &) ; sleep 10
+          CHROME_FLAGS="--use-angle=metal --enable-unsafe-webgpu --ignore-gpu-blocklist" node scripts/race.ts
+      - if: always()
+        run: |
+          git config user.name Claude && git config user.email noreply@anthropic.com
+          git add race.json && git commit -m "Results" && git push
