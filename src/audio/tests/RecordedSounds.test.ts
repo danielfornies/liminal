@@ -63,7 +63,7 @@ describe('the recordings kept unpacked', () => {
 
     it('stay for good where something else asked for them ahead of time', async () => {
         const { clock, sounds } = soundsAt();
-        const id = 'song-bubbles' as SampleId;
+        const id = 'song-rose-room' as SampleId;
         sounds.buffer(id);
         await loaded();
         clock.currentTime = recordingKeeping.keepsFor * 9;
