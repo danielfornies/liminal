@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, underfoot
+
+This applies to every dream, including the one you are in.
+
+- Somebody had swept the caves. The floors were as flat as a corridor, and nobody would say who had done it. The rock has been put back: it steps, it tips, and the grit lies where it fell.
+- There are no paths down there now. There are only places where the rock lets you through.
+- In hell the floor is what the lava left when it stopped. It stopped in the middle of things.
+- The boulders along the lava stood in a neat row, like the edge of a garden. There is no gardener. The lava has made its own banks.
+- The bridges, the ledges and the circles have been walked on by a great many people. You can feel it now.
+- The mine is still level. That one was people.
+
 ## 2 January 2027, the moon in the canyon
 
 This applies to every dream, including the one you are in.
