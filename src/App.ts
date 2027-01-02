@@ -35,7 +35,15 @@ import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { deepLiftConfig } from './design/deepLift';
 import { drainConfig } from './design/draining';
-import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
+import {
+    type DreamerPresetId,
+    dreamerConfig,
+    dreamerPresets,
+    fade,
+    fleeingOf,
+    freshDreamer,
+    hasteOf,
+} from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { isEndlessRoom } from './design/endlessRooms';
 import { lampBefore } from './design/followingDark';
@@ -2550,7 +2558,7 @@ export class App {
 
     private selfWalkIntent(): MovementIntent {
         const { forward = 0, crouching = false } = this.selfWalk ?? {};
-        return { forward, strafe: 0, running: false, crouching };
+        return { forward, strafe: 0, gait: 'walking', crouching };
     }
 
     /** Takes a dream that walks itself a few steps on, or holds it still for its photograph. */
@@ -2794,7 +2802,7 @@ export class App {
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease, haste);
         this.drainSea(deltaSeconds);
         this.moveStatue(deltaSeconds, focus);
-        this.watchDreamer(deltaSeconds, focus);
+        this.watchDreamer(deltaSeconds, focus, mood);
         this.sleepOn(deltaSeconds);
         this.senseWay(deltaSeconds, here, mood);
         this.leadOn(deltaSeconds, here);
@@ -2805,6 +2813,7 @@ export class App {
         const isCaught = (dark?.state === 'caught' && blackout > 0.5) || eyesOpen < 0.5;
         const caught = isCaught ? uneaseConfig.dark.breathlessness : 0;
         this.audio.breathe(breathing ? Math.max(this.player.stamina.breathlessness, caught) : 0);
+        this.audio.coverFarOff(this.input.locked ? this.player.effort : 'still');
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
             radius: playerRadius,
@@ -3912,7 +3921,7 @@ export class App {
             active: this.outInTheDream,
             held: this.holdsUnease,
             moving: this.player.speed > 0.4,
-            running: this.player.speed > dreamerConfig.rushingSpeed,
+            running: this.isRunning,
             resting: this.repose !== undefined,
             yaw: this.player.yaw,
             position,
@@ -3991,7 +4000,7 @@ export class App {
                 this.repose !== undefined ||
                 this.holdsUnease,
             position,
-            running: this.player.speed > dreamerConfig.rushingSpeed,
+            running: this.isRunning,
             dark,
             front,
         });
@@ -4002,6 +4011,12 @@ export class App {
         };
         const { stands, opensEyes } = this.taken;
         if (stands) this.takenEyes.update(deltaSeconds, 0, this.camera.position, !opensEyes);
+    }
+
+    /** Whether the player jogs or sprints, rather than walks. */
+    private get isRunning(): boolean {
+        const { effort } = this.player;
+        return effort === 'jogging' || effort === 'sprinting';
     }
 
     /** How the player has moved over the ground since the last frame, however hard they push at a wall. */
@@ -4056,13 +4071,13 @@ export class App {
      * Remembers how the dream is walked, out in it: running, standing or sitting still, and what holds the
      * eye among the sights of the chunks around, and what it is.
      */
-    private watchDreamer(deltaSeconds: number, focus: Vec2): void {
+    private watchDreamer(deltaSeconds: number, focus: Vec2, mood: Mood): void {
         if (!this.outInTheDream) return;
 
         fade(this.dreamer, deltaSeconds);
         const { speed } = this.player;
         if (this.repose || speed < dreamerConfig.lingeringSpeed) this.dreamer.lingering += deltaSeconds;
-        else if (speed > dreamerConfig.rushingSpeed) this.dreamer.rushing += deltaSeconds;
+        else this.dreamer.rushing += deltaSeconds * hasteOf(this.player.effort, mood);
         const { position, rotation } = this.camera;
         const sights = this.streamer.around(focus).flatMap((chunk) => chunk.sights);
         const look = { eye: [position.x, position.z] satisfies Vec2, yaw: rotation.y, pitch: rotation.x };
@@ -4127,7 +4142,7 @@ export class App {
             nearExit: this.nearExit,
             position,
             moving: this.player.speed > 0.4,
-            running: this.player.speed > dreamerConfig.rushingSpeed,
+            running: this.isRunning,
             speed: this.player.speed,
             resting: this.repose !== undefined,
             beside,

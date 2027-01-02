@@ -1,5 +1,6 @@
 import { PerspectiveCamera } from 'three';
 import type { ChunkContents } from '../../types/chunk';
+import type { Gait } from '../../types/gait';
 import type { Collider, FootstepSurface } from '../../types/world';
 import { WorldPhysics } from '../../world/WorldPhysics';
 import { type FootstepEvent, PlayerController } from '../PlayerController';
@@ -25,7 +26,7 @@ const walker = ({
         ground: ([, z]: [number, number]) => ground(z),
     } as unknown as ChunkContents;
     const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
-    const intent: MovementIntent = { forward: 0, strafe: 0, running: false, crouching: false };
+    const intent: MovementIntent = { forward: 0, strafe: 0, gait: 'walking', crouching: false };
     const input = { movement: () => intent, consumeLook: () => [0, 0], standUp: () => {} } as unknown as PlayerInput;
     const player = new PlayerController(new PerspectiveCamera(), input, physics, () => surface);
     const footsteps: FootstepEvent[] = [];
@@ -91,42 +92,76 @@ describe('walking', () => {
     });
 });
 
-describe('running', () => {
-    test('gets a fresh body well ahead of a walk, in longer strides rather than hurried ones', () => {
-        const { intent, footsteps, play, pace } = walker();
+describe('jogging and sprinting', () => {
+    const paceAt = (gait: Gait, ground?: (z: number) => number) => {
+        const { intent, play, pace } = walker({ ground });
         intent.forward = 1;
-        play(1);
-        const walking = pace();
-        intent.running = true;
+        intent.gait = gait;
+        play(3);
+        return pace();
+    };
+
+    test('each get a fresh body well ahead of the last, in longer strides rather than hurried ones', () => {
+        expect(paceAt('jogging')).toBeGreaterThan(paceAt('walking') * 1.5);
+        expect(paceAt('sprinting')).toBeGreaterThan(paceAt('jogging') * 1.35);
+        const { intent, footsteps, play } = walker();
+        intent.forward = 1;
+        intent.gait = 'sprinting';
         play(1);
         const before = footsteps.length;
-        expect(pace()).toBeGreaterThan(walking * 1.7);
+        play(1);
         expect(footsteps.length - before).toBeLessThanOrEqual(3);
+    });
+
+    test('are slower uphill, a little quicker down an easy slope, and careful down a steep one', () => {
+        for (const gait of ['walking', 'jogging', 'sprinting'] as const) {
+            const level = paceAt(gait);
+            expect(paceAt(gait, (z) => z * -0.15)).toBeLessThan(level * 0.92);
+            expect(paceAt(gait, (z) => z * 0.1)).toBeGreaterThan(level * 1.03);
+            expect(paceAt(gait, (z) => z * 0.5)).toBeLessThan(level * 0.95);
+        }
+    });
+
+    test('stay ahead of a walk on any slope', () => {
+        for (const steep of [-0.6, -0.15, 0.15, 0.6])
+            expect(paceAt('jogging', (z) => z * steep)).toBeGreaterThan(paceAt('walking', (z) => z * steep) * 1.15);
+    });
+
+    test('a jog goes on and on by turns with a walk, and never stops', () => {
+        const { player, intent, play, pace } = walker();
+        intent.forward = 1;
+        const walking = paceAt('walking');
+        intent.gait = 'jogging';
+        const paces = Array.from({ length: 200 }, () => {
+            play(1);
+            return pace();
+        });
+        expect(Math.min(...paces.slice(1))).toBeGreaterThan(walking * 0.95);
+        expect(paces.some((metres) => metres < walking * 1.05)).toBe(true);
+        const resumed = paces.findLastIndex((metres) => metres > walking * 1.4);
+        expect(resumed).toBeGreaterThan(paces.findIndex((metres) => metres < walking * 1.05 && metres > 0.9));
+        expect(player.stamina.spent).toBe(false);
     });
 });
 
-describe('running on and on', () => {
+describe('sprinting on and on', () => {
     test('slows the body, then stops it where it is for a few seconds, however hard it is asked to go on', () => {
         const { player, intent, footsteps, play, pace } = walker();
-        const { runSeconds, spentSeconds } = staminaConfig;
+        const { spentIn, spentSeconds } = staminaConfig;
         intent.forward = 1;
-        const walking = (() => {
-            play(1);
-            return pace();
-        })();
-        intent.running = true;
+        intent.gait = 'sprinting';
         play(1);
         const fresh = pace();
-        play(runSeconds - 4);
+        play(spentIn.sprinting - 3.5);
         const tired = pace();
-        expect(tired).toBeLessThan(fresh * 0.9);
-        expect(tired).toBeGreaterThan(walking);
+        expect(tired).toBeLessThan(fresh * 0.92);
+        expect(tired).toBeGreaterThan(2);
         while (!player.stamina.spent) play(frame);
         play(1);
         const steps = footsteps.length;
         expect(pace()).toBeLessThan(0.01);
         expect(footsteps).toHaveLength(steps);
         play(spentSeconds - 1.5);
-        expect(pace()).toBeGreaterThan(walking);
+        expect(pace()).toBeGreaterThan(1.5);
     });
 });

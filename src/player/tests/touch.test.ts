@@ -2,7 +2,7 @@ import { thumbIntent, thumbStick } from '../touch';
 
 describe('thumbIntent', () => {
     test('stands under a thumb that has hardly moved', () => {
-        expect(thumbIntent([3, -4])).toEqual({ forward: 0, strafe: 0, running: false });
+        expect(thumbIntent([3, -4])).toEqual({ forward: 0, strafe: 0, gait: 'walking' });
     });
 
     test('walks the way the thumb is drawn, faster the further, and never faster than a key asks', () => {
@@ -17,8 +17,22 @@ describe('thumbIntent', () => {
         expect(Math.hypot(askew.forward, askew.strafe)).toBeCloseTo(1);
     });
 
-    test('runs only once drawn past the walk', () => {
-        expect(thumbIntent([0, -thumbStick.reach]).running).toBe(false);
-        expect(thumbIntent([0, -thumbStick.running]).running).toBe(true);
+    test('jogs drawn past the walk, and sprints drawn all the way', () => {
+        const { reach, jogging, sprinting } = thumbStick;
+        expect([reach, jogging, sprinting].map((drawn) => thumbIntent([0, -drawn]).gait)).toEqual([
+            'walking',
+            'jogging',
+            'sprinting',
+        ]);
+    });
+
+    test('keeps its gait under a thumb that trembles on a border', () => {
+        const { jogging, sprinting, sticks } = thumbStick;
+        expect(thumbIntent([0, 1 - jogging], 'walking').gait).toBe('walking');
+        expect(thumbIntent([0, 1 - jogging], 'jogging').gait).toBe('jogging');
+        expect(thumbIntent([0, 1 - sprinting], 'jogging').gait).toBe('jogging');
+        expect(thumbIntent([0, 1 - sprinting], 'sprinting').gait).toBe('sprinting');
+        expect(thumbIntent([0, sticks + 1 - sprinting], 'sprinting').gait).toBe('jogging');
+        expect(thumbIntent([0, sticks + 1 - jogging], 'jogging').gait).toBe('walking');
     });
 });

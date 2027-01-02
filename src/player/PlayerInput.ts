@@ -1,22 +1,31 @@
+import type { Gait } from '../types/gait';
 import type { Vec2 } from '../types/geometry';
 import { isPadded } from './pad';
+import { RunKey } from './RunKey';
 import { isTouched } from './touch';
 
 /** What the player is asking for this frame; axes run from -1 to 1. */
-export type MovementIntent = { forward: number; strafe: number; running: boolean; crouching: boolean };
+export type MovementIntent = { forward: number; strafe: number; gait: Gait; crouching: boolean };
+
+/** What a thumb or a stick asks for: its hand has a button of its own to crouch. */
+export type SteeredIntent = Omit<MovementIntent, 'crouching'>;
 
 const movementKeys = {
     forward: ['KeyW', 'ArrowUp'],
     back: ['KeyS', 'ArrowDown'],
     left: ['KeyA', 'ArrowLeft'],
     right: ['KeyD', 'ArrowRight'],
-    run: ['ShiftLeft', 'ShiftRight'],
 } as const;
+
+/** Tapped to jog, and held to sprint (`RunKey`). */
+const runKeys: readonly string[] = ['ShiftLeft', 'ShiftRight'];
+
+const secondsNow = () => performance.now() / 1000;
 
 /** Pressed once to crouch, and again to stand. */
 const crouchKey = 'KeyC';
 
-const stillThumb = { forward: 0, strafe: 0, running: false } as const satisfies Omit<MovementIntent, 'crouching'>;
+const stillThumb = { forward: 0, strafe: 0, gait: 'walking' } as const satisfies SteeredIntent;
 
 /**
  * The player's hands on the game: keys and a pointer-locked mouse on one element, thumbs on its touch controls
@@ -30,7 +39,8 @@ export class PlayerInput {
     private crouchWanted = false;
     /** What holds the game, if no locked pointer does. */
     private heldBy?: 'thumbs' | 'pad';
-    private thumb: Omit<MovementIntent, 'crouching'> = stillThumb;
+    private thumb: SteeredIntent = stillThumb;
+    private readonly runKey = new RunKey();
     /** Hears the player take hold of the game or let go of it. */
     onLockChange?: () => void;
 
@@ -44,14 +54,30 @@ export class PlayerInput {
             'keydown',
             (event) => {
                 this.pressed.add(event.code);
+                if (runKeys.includes(event.code) && !event.repeat && this.locked) this.runKey.press(secondsNow());
                 if (event.code === crouchKey && !event.repeat && this.locked) this.toggleCrouch();
                 // The browser lets go of a locked pointer by itself, except in full screen (`ui/fullScreen.ts`).
                 if (event.code === 'Escape') this.releaseLock();
             },
             { signal },
         );
-        window.addEventListener('keyup', (event) => this.pressed.delete(event.code), { signal });
-        window.addEventListener('blur', () => this.pressed.clear(), { signal });
+        window.addEventListener(
+            'keyup',
+            ({ code }) => {
+                this.pressed.delete(code);
+                if (!runKeys.includes(code) || runKeys.some((each) => this.pressed.has(each))) return;
+                if (this.runKey.release(secondsNow())) this.standUp();
+            },
+            { signal },
+        );
+        window.addEventListener(
+            'blur',
+            () => {
+                this.pressed.clear();
+                this.runKey.forget();
+            },
+            { signal },
+        );
         document.addEventListener('mousemove', (event) => this.onMouseMove(event), { signal });
         document.addEventListener(
             'pointerlockchange',
@@ -104,7 +130,7 @@ export class PlayerInput {
     }
 
     /** Has a thumb or a stick walk the body, until told otherwise; nothing asks it to stand. */
-    steer(thumb: Omit<MovementIntent, 'crouching'> = stillThumb): void {
+    steer(thumb: SteeredIntent = stillThumb): void {
         this.thumb = thumb;
     }
 
@@ -114,8 +140,10 @@ export class PlayerInput {
         this.lookDelta[1] += dy;
     }
 
+    /** Ducks, which ends a jog, or stands again. */
     toggleCrouch(): void {
         this.crouchWanted = !this.crouchWanted;
+        if (this.crouchWanted) this.runKey.settle();
     }
 
     movement(): MovementIntent {
@@ -123,15 +151,17 @@ export class PlayerInput {
         if (this.thumb.forward || this.thumb.strafe) return { ...this.thumb, crouching: this.crouchWanted };
 
         const held = (codes: readonly string[]) => (codes.some((code) => this.pressed.has(code)) ? 1 : 0);
+        const forward = held(movementKeys.forward) - held(movementKeys.back);
+        const strafe = held(movementKeys.right) - held(movementKeys.left);
         return {
-            forward: held(movementKeys.forward) - held(movementKeys.back),
-            strafe: held(movementKeys.right) - held(movementKeys.left),
-            running: held(movementKeys.run) === 1,
+            forward,
+            strafe,
+            gait: this.runKey.gaitAt(secondsNow(), forward !== 0 || strafe !== 0),
             crouching: this.crouchWanted,
         };
     }
 
-    /** Lets go of the wish to crouch, as breaking into a run does. */
+    /** Lets go of the wish to crouch, as breaking into a jog or a sprint does. */
     standUp(): void {
         this.crouchWanted = false;
     }

@@ -50,7 +50,7 @@ describe('a crack in the ground', () => {
             if (!start) continue;
 
             const { physics, crack, place, yaw } = start;
-            const intent: MovementIntent = { forward: 1, strafe: 0, running: false, crouching: false };
+            const intent: MovementIntent = { forward: 1, strafe: 0, gait: 'walking', crouching: false };
             const input = {
                 movement: () => intent,
                 consumeLook: () => [0, 0],
