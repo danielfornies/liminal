@@ -1,0 +1,32 @@
+# Asks the pages the game's sounds and scans come from whether each is free to use (scripts/licences/sources.ts), when what
+# is credited changes, or by hand from the Actions tab. Nobody waits for it: that the list is complete and up to date is
+# checked by test.yml.
+name: Licences
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - public/**/CREDITS.md
+      - src/design/sampleLibrary.ts
+      - scripts/licences/**
+      - .github/workflows/licences.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licences-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node scripts/licences/sources.ts | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

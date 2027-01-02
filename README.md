@@ -354,5 +354,6 @@ The music store, its key, deploying by hand and the limits of the Free plan are 
 Copyright © 2026-2027 Daniel Fornies. All rights reserved. You may play the game where it is officially available, but
 may not copy, change or redistribute any of it without written permission. The full terms are in [`LICENSE`](LICENSE).
 
-The sounds, scans, textures, fonts and software made by others stay under their own licences, and the game's credits name
-them.
+The sounds, scans, textures, fonts and software made by others stay under their own licences, listed in
+[`public/THIRD_PARTY_LICENSES.md`](public/THIRD_PARTY_LICENSES.md), which ships with the game. `pnpm licences` writes it, and
+stops if anything is not free to use.
