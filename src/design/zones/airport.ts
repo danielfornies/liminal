@@ -14,7 +14,7 @@ export const airportZones = {
         wainscotHeight: 0.12,
         form: { trim: 'shadowGap', edgeRadius: 0.02, propEdgeRadius: 0.01 },
         materials: {
-            floor: 'hallTerrazzo',
+            floor: 'galleryGranite',
             ceiling: 'officeSlatCeiling',
             wallLower: 'metalPaint',
             wallUpper: 'plaster',

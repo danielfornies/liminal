@@ -154,11 +154,11 @@ const screening = (): Skin => {
 
     const skin = new Skin();
     const [half, long] = [0.44, 1.1];
-    skin.box('terminalSteel', [-half, 0.12, -long], [half, 0.72, long]);
-    skin.box('terminalSteel', [-half, 1.28, -long], [half, 1.52, long]);
+    skin.box('airframeGrey', [-half, 0.12, -long], [half, 0.72, long]);
+    skin.box('airframeGrey', [-half, 1.28, -long], [half, 1.52, long]);
     for (const side of [-1, 1]) {
         const [a, b] = [side * (half - 0.07), side * half];
-        skin.box('terminalSteel', [Math.min(a, b), 0.72, -long], [Math.max(a, b), 1.28, long]);
+        skin.box('airframeGrey', [Math.min(a, b), 0.72, -long], [Math.max(a, b), 1.28, long]);
         skin.box(
             'gateSeat',
             [Math.min(side * half, side * (half + 0.006)), 0.2, -long + 0.1],
@@ -234,10 +234,10 @@ export const addArch = (context: ChunkContext, placement: PropPlacement, isAwake
         const half = archWide / 2;
         for (const side of [-1, 1]) {
             const [a, b] = [side * half, side * (half + 0.13)];
-            mesh.roundedBox('terminalSteel', [Math.min(a, b), 0, -0.3], [Math.max(a, b), 2.12, 0.3], 0.03, 1);
+            mesh.roundedBox('airframeGrey', [Math.min(a, b), 0, -0.3], [Math.max(a, b), 2.12, 0.3], 0.03, 1);
             context.addBoxCollider({ x0: Math.min(a, b), z0: -0.3, x1: Math.max(a, b), z1: 0.3 });
         }
-        mesh.roundedBox('terminalSteel', [-half - 0.13, 2.1, -0.3], [half + 0.13, 2.34, 0.3], 0.03, 1);
+        mesh.roundedBox('airframeGrey', [-half - 0.13, 2.1, -0.3], [half + 0.13, 2.34, 0.3], 0.03, 1);
         mesh.box('rubberFloor', [-half, 0, -0.3], [half, 0.012, 0.3]);
         const lamp = (slot: Parameters<typeof mesh.box>[0]): void =>
             mesh.box(slot, [-0.16, 2.2, 0.3], [0.16, 2.235, 0.306]);
