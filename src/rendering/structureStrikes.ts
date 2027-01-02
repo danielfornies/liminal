@@ -19,7 +19,7 @@ const strikeConfig = {
     lands: [-14, 12],
 } as const;
 
-const { span, storey, tower, mast, aerial, deck } = structureBeyondConfig;
+const { span, storey, tower, mast, aerial, deck, district } = structureBeyondConfig;
 const { fround } = Math;
 
 /** A share as `fract` has it on the GPU, in its own precision. */
@@ -37,9 +37,18 @@ const rollAt = (point: Vec3): number => {
 /** Whether a row of bays stands empty from end to end, by its number along `x` or `z`. */
 const isCanyon = (row: number, start: number): boolean => fraction(row * 0.381966 + start) <= tower.canyons;
 
+/** How many bays into its district a row lies, by its number along `x` or `z`. */
+const inDistrict = (row: number, start: number): number =>
+    (((row + start) % district.bays) + district.bays) % district.bays;
+
 /** Whether the column of bays at `[x, z]` holds a tower, for an eye that looks out from the column `well`. */
-const holdsTower = ([x, z]: Vec2, well: Vec2): boolean =>
-    x !== well[0] && z !== well[1] && !isCanyon(x, 0.13) && !isCanyon(z, 0.57);
+const holdsTower = ([x, z]: Vec2, well: Vec2): boolean => {
+    const place = [inDistrict(x, district.starts[0]), inDistrict(z, district.starts[1])];
+    if (x === well[0] || z === well[1] || Math.min(...place) < district.gulf) return false;
+
+    const isMass = Math.max(...place) < district.gulf + district.mass;
+    return isMass || (!isCanyon(x, 0.13) && !isCanyon(z, 0.57));
+};
 
 /** An aerial over the drop: its tip, and which way the canyon goes on past it to the towers on the far side. */
 export type Aerial = { tip: Vec3; across: Vec2 };

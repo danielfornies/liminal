@@ -39,6 +39,10 @@ import { lightningColor, towardStrike } from './weather/weatherAir';
  *
  * - A tower stands in the middle of nearly every column of bays, rising through every storey, each storey of it its own breadth
  *   and depth between `tower`'s bounds, so it steps in and overhangs as it climbs. Some are `walls`, as broad as their bay.
+ * - **The bays keep no even beat.** Every `district` has a gulf several bays wide from end to end, one each way, and where two of them meet
+ *   a `mass` stands at the corner: one building as broad as a quarter of a town, without a step or a gap in it, and the towers are small by it.
+ * - Something the size of a person is in sight nearly anywhere: galleries with doors and a rail, stairs in the recesses, and here and there a
+ *   lit `walkway` over a canyon.
  * - A `deck` runs round a tower at the foot of some storeys, held on ribs, and in the storey at the ground its top lies at
  *   the floor.
  * - A `beam` is a building that runs along a whole row, through one tower after another and over every canyon between.
@@ -57,6 +61,10 @@ export const structureBeyondConfig = {
     span: 48,
     storey: 36,
     tower: { canyons: 0.17, breadth: [25, 39], off: 2.4, walls: 0.34, wallDepth: [18, 30] },
+    /** How many bays a district is across, and how many of those its gulf takes, and then its mass. */
+    district: { bays: 13, gulf: 4, mass: 4, starts: [3, 8] },
+    /** In how many storeys at most a tower goes on unchanged before it steps. */
+    tiers: 4,
     deck: { chance: 0.16, thickness: 3, reach: [1.5, 4] },
     beam: { chance: 0.13, half: [3.5, 9], depth: [5, 15], height: [4, 20] },
     mast: { chance: 0.34, height: [6, 32], thick: 0.95, needle: 0.34, reach: [7, 24], strays: 16 },
@@ -66,18 +74,23 @@ export const structureBeyondConfig = {
      * middle, how much deeper each `strand` of it, how thick they are, and how many bays off one is still drawn.
      */
     cable: { chance: 0.5, height: [17, 34], sag: [5, 13], strands: [1, 1.24, 1.62], half: [0.09, 0.3], bays: 4 },
+    /** The footbridges over a canyon: the share of its storeys with one, how high it runs, its rail, and how far apart its lamps stand. */
+    walkway: { chance: 0.2, height: [5, 30], rail: 1.05, lamps: 8, lampAt: 2.5 },
     /**
      * The courses a face is laid in, `height` apart: the share of them that are rounded ribs, like a stack of slabs, or rows of
-     * small windows, or milky glass from joint to joint, the rest plain cast between its joints.
+     * small windows, or have a gallery along them, or milky glass from joint to joint, the rest plain cast between its joints.
      */
-    course: { height: 3.4, ribs: 0.3, windows: 0.34, glass: 0.06 },
+    course: { height: 3.4, ribs: 0.3, windows: 0.3, galleries: 0.17, glass: 0.05 },
     /**
      * The windows of a course: how far apart, how wide, and the share still lit in the `busyChance` of rows where any is, by day
      * and at `night`.
      */
-    window: { spacing: 2.3, width: 1.15, busy: 0.36, busyChance: 0.2, night: 0.42 },
-    /** The great recesses cut into a face: how far apart they may stand, across and up, and the share of places that have one. */
-    recess: { across: 15, up: 29, chance: 0.16 },
+    window: { spacing: 1.9, width: 0.62, busy: 0.36, busyChance: 0.2, night: 0.42 },
+    /** The doors along a gallery: how far apart, in metres, and the share with a lamp burning over them. */
+    door: { apart: 6.4, lit: 0.11 },
+    /** The great recesses cut into a face: how far apart they may stand, across and up, and the share of places that have one, and
+     * of those the share with a stair in it. */
+    recess: { across: 15, up: 29, chance: 0.16, stairs: 0.55 },
     /** How many beams and decks carry a seam of cold light under their lip. */
     seamChance: 0.16,
     /** How far apart the ribs under a deck or a beam run, and how wide they are. */
@@ -90,7 +103,12 @@ export const structureBeyondConfig = {
      * time the concrete is gone. Of what a fog or a storm adds over `thins` a metre only `kept` lies on it, or none of it would ever be
      * seen in one.
      */
-    haze: { veil: 0.44, carry: 0.34, spread: 1.2, thins: 0.02, kept: 0.4 },
+    haze: { veil: 0.44, carry: 0.34, spread: 0.8, thins: 0.02, kept: 0.4 },
+    /**
+     * How much darker than the haze mass still stands however far off it is: `near` of it close by, and a third of that every `fades` metres.
+     * Past what is walked through bay by bay, whole `ranks` of it stand one behind another, `apart` metres, in masses about `broad` across.
+     */
+    far: { near: 0.56, fades: 430, ranks: 4, apart: 230, broad: 74, stands: 0.66, lit: 0.022 },
     /**
      * **It is uncovered little by little** (`u_vastness`): how many times as thick that haze lies where the place begins and in its heart, and
      * what share of `shownTo` is looked through where it begins.
@@ -100,13 +118,16 @@ export const structureBeyondConfig = {
      * **The light comes up out of the depths**: the haze burns `glow` times brighter by the time it lies `deep` metres under the
      * eye, and is down to `dim` of its light `high` metres over it. Mass stands against it nearly black.
      */
-    abyss: { deep: 210, glow: 5.5, high: 170, dim: 0.28 },
+    abyss: { deep: 210, glow: 4.4, high: 170, dim: 0.28 },
+    /** How much of its light the haze keeps by day: the lamps are far up, and there is a great deal of dark to fill. */
+    byDay: 0.62,
     /** What of that light is the structure's own, and burns on through the night, as light in the haze `deep` metres down. */
     nightGlow: [0.013, 0.021, 0.025],
     /** How far the light of a strike reaches along the faces round it, in metres, and how strong it is on them and in the haze. */
-    struck: { reach: 46, faces: 3.2, haze: 0.11 },
+    struck: { reach: 46, faces: 3.2, haze: 0.07 },
     /**
-     * The lid, at world height `height`: its ribs and the lamps in it, in metres, how bright they burn, and how much light they shed on
+     * The lid, at world height `height`: its ribs and the lamps in it, in metres, the share of them `left` burning over
+     * a gulf, how bright they burn, and how much light they shed on
      * what faces up and on the walls of the canyons, down to `deepest` of it `reach` metres under them.
      */
     lid: {
@@ -114,6 +135,7 @@ export const structureBeyondConfig = {
         rib: 5,
         coffer: 12,
         bank: 15,
+        left: 0.3,
         burns: 2.6,
         onTops: 0.42,
         onWalls: 0.13,
@@ -167,16 +189,40 @@ type StructureHit = {
     bay: Node<'vec3'>;
 };
 
+/** Where a column of bays lies in its district, in bays each way: its gulfs come first, and its mass after them. */
+const inDistrict = (column: Node<'vec2'>) => {
+    const { bays, starts } = structureBeyondConfig.district;
+    // Kept off the edges of the whole numbers, where a share of 13 could round to either side.
+    return fract(
+        column
+            .add(vec2(...starts))
+            .add(0.5)
+            .div(bays),
+    ).mul(bays);
+};
+
+/** Whether what stands there is part of the mass, by its `place` in its district. */
+const isMass = (place: Node<'vec2'>) => {
+    const { gulf, mass } = structureBeyondConfig.district;
+    return min(place.x, place.y)
+        .greaterThan(gulf)
+        .and(max(place.x, place.y).lessThan(gulf + mass));
+};
+
 /**
  * Whether the column of bays at `column` holds a tower: all do, but the well the eye looks out from, and whole rows that
- * stand empty from end to end as canyons, where the eye goes on between the towers for ever. A wide well lies where two cross.
+ * stand empty from end to end as canyons and gulfs, where the eye goes on between the towers for ever. A wide well lies where two cross.
  */
 const hasTower = (column: Node<'vec2'>, well: Node<'vec3'>) => {
+    const { district, tower } = structureBeyondConfig;
     // Steps of the golden ratio fall evenly but never in a beat, so canyons come every few rows and no two side by side.
     const canyons = fract(column.mul(0.381966).add(vec2(0.13, 0.57)));
     const off = abs(column.sub(well.xy));
     const isClear = select(well.z.greaterThan(0.5), min(off.x, off.y), max(off.x, off.y)).lessThan(0.5);
-    return min(canyons.x, canyons.y).greaterThan(structureBeyondConfig.tower.canyons).and(isClear.not());
+    const place = inDistrict(column);
+    const isGulf = min(place.x, place.y).lessThan(district.gulf);
+    const isCanyon = min(canyons.x, canyons.y).lessThanEqual(tower.canyons).and(isMass(place).not());
+    return isCanyon.or(isGulf).or(isClear).not();
 };
 
 /** More rolls out of one: `roll` itself and as many more as asked for, each as good as its own for what is this coarse. */
@@ -211,7 +257,18 @@ const halfOf = (kind: Node<'float'>, rolls: Node<'vec4'>): Node<'vec2'> => {
     ).mul(0.5);
 };
 
-const storeyRolls = (bay: Node<'vec3'>) => rollsOf(hash13(vec3(bay.z, bay.y.mul(1.7).add(3.7), bay.x)));
+/** Which run of like storeys a storey belongs to, in a column of `kind`, and how far through it that is, from 0 to 1 at its top. */
+const tierOf = (level: Node<'float'>, kind: Node<'float'>) => {
+    const storeys = floor(fract(kind.mul(71.3)).mul(structureBeyondConfig.tiers)).add(1);
+    const at = level
+        .add(floor(kind.mul(50)))
+        .add(0.5)
+        .div(storeys);
+    return { tier: floor(at), isTop: fract(at).add(float(0.75).div(storeys)).greaterThan(1) };
+};
+
+const storeyRolls = (bay: Node<'vec3'>, kind: Node<'float'>) =>
+    rollsOf(hash13(vec3(bay.z, tierOf(bay.y, kind).tier.mul(1.7).add(3.7), bay.x)));
 
 /**
  * The roll of the beam along one row of towers in one storey, which has one where it is under `beam.chance`: none along a canyon, where no
@@ -219,7 +276,13 @@ const storeyRolls = (bay: Node<'vec3'>) => rollsOf(hash13(vec3(bay.z, bay.y.mul(
  */
 const beamRoll = (row: Node<'float'>, level: Node<'float'>, alongX: Node<'bool'>) =>
     select(
-        fract(row.mul(0.381966).add(select(alongX, 0.57, 0.13))).greaterThan(structureBeyondConfig.tower.canyons),
+        fract(row.mul(0.381966).add(select(alongX, 0.57, 0.13)))
+            .greaterThan(structureBeyondConfig.tower.canyons)
+            .and(
+                select(alongX, inDistrict(vec2(row)).y, inDistrict(vec2(row)).x).greaterThan(
+                    structureBeyondConfig.district.gulf,
+                ),
+            ),
         hash13(vec3(row, level.mul(2.3), select(alongX, 51.3, 67.9))),
         float(1),
     );
@@ -274,9 +337,13 @@ const bayHit = (
     };
     layBeam(true);
     layBeam(false);
-    If(hasTower(bay.xz, well), () => {
+    const isRooted = hasTower(bay.xz, well).toVar();
+    If(isRooted, () => {
         const { axis, kind } = columnAt(bay.xz);
-        const middle = axis.add(corner.xz).toVar();
+        const isWhole = isMass(inDistrict(bay.xz)).toVar();
+        const middle = select(isWhole, vec2(span / 2), axis)
+            .add(corner.xz)
+            .toVar();
         const boxOf = (reach: Node<'vec2'>, from: Node<'float'>, to: Node<'float'>) =>
             boxHit(
                 origin,
@@ -284,46 +351,55 @@ const bayHit = (
                 vec3(middle.x.sub(reach.x), from, middle.y.sub(reach.y)),
                 vec3(middle.x.add(reach.x), to, middle.y.add(reach.y)),
             );
-        const rolls = storeyRolls(bay).toVar();
-        const half = halfOf(kind, rolls).toVar();
+        const rolls = storeyRolls(bay, kind).toVar();
+        const half = select(isWhole, vec2(span / 2 + 0.02), halfOf(kind, rolls)).toVar();
         keep(boxOf(half, corner.y.sub(0.5), corner.y.add(storey + 0.5)), parts.tower);
 
-        If(rolls.w.lessThan(deck.chance), () => {
-            // It reaches out past both the storey it stands in and the one below, which holds it up.
-            const below = halfOf(kind, storeyRolls(bay.sub(vec3(0, 1, 0))));
-            const out = mix(deck.reach[0], deck.reach[1], rolls.w.div(deck.chance));
-            const ledge = max(half, below)
-                .add(out)
-                .min(span / 2 - structureBeyondConfig.tower.off);
-            keep(boxOf(ledge, corner.y, corner.y.add(deck.thickness)), parts.deck);
-        });
+        // A deck only where its tier sets out.
+        const isFoot = tierOf(bay.y.sub(1), kind).isTop;
+        If(
+            rolls.w
+                .lessThan(deck.chance * 2)
+                .and(isFoot)
+                .and(isWhole.not()),
+            () => {
+                // It reaches out past both the storey it stands in and the one below, which holds it up.
+                const below = halfOf(kind, storeyRolls(bay.sub(vec3(0, 1, 0)), kind));
+                const out = mix(deck.reach[0], deck.reach[1], rolls.w.div(deck.chance * 2));
+                const ledge = max(half, below)
+                    .add(out)
+                    .min(span / 2 - structureBeyondConfig.tower.off);
+                keep(boxOf(ledge, corner.y, corner.y.add(deck.thickness)), parts.deck);
+            },
+        );
     });
     const isWell = max(abs(bay.x.sub(well.x)), abs(bay.z.sub(well.y))).lessThan(0.5);
     // A mast sets out from the middle of its tower, across the rest of that bay and, where the next lies empty, on over the drop.
     // Those of one row point one way along x, those of the next the other, and likewise along z.
     for (const alongX of [true, false]) {
         const way = (alongX ? bay.z : bay.x).mul(0.5).fract().greaterThan(0.25).select(1, -1).toVar();
-        const isRooted = hasTower(bay.xz, well);
         const behind = alongX ? vec2(bay.x.sub(way), bay.z) : vec2(bay.x, bay.z.sub(way));
         const root = select(isRooted, bay.xz, behind).toVar();
         const roll = hash13(vec3(root.x, bay.y.mul(3.1).add(alongX ? 17.9 : 33.1), root.y)).toVar();
-        If(roll.lessThan(mast.chance).and(hasTower(root, well)).and(isWell.not()), () => {
-            const rolls = rollsOf(roll.div(mast.chance)).toVar();
-            const thick = select(isRooted, float(mast.thick), float(mast.needle));
-            const reached = select(isRooted, float(span / 2), mix(mast.reach[0], mast.reach[1], rolls.y));
-            const from = select(isRooted, float(span / 2), select(way.greaterThan(0), float(0), float(span)));
-            const to = from.add(way.mul(reached));
-            const height = corner.y.add(mix(mast.height[0], mast.height[1], rolls.z));
-            const line = mastLine(alongX ? bay.z : bay.x, alongX);
-            const base = alongX ? corner.x : corner.z;
-            const [low, high] = [base.add(min(from, to)), base.add(max(from, to))];
-            const [under, over] = [height.sub(thick), height.add(thick)];
-            keep(
-                alongX
-                    ? boxHit(origin, inverse, vec3(low, under, line.sub(thick)), vec3(high, over, line.add(thick)))
-                    : boxHit(origin, inverse, vec3(line.sub(thick), under, low), vec3(line.add(thick), over, high)),
-                parts.mast,
-            );
+        If(roll.lessThan(mast.chance).and(isWell.not()), () => {
+            If(hasTower(root, well), () => {
+                const rolls = rollsOf(roll.div(mast.chance)).toVar();
+                const thick = select(isRooted, float(mast.thick), float(mast.needle));
+                const reached = select(isRooted, float(span / 2), mix(mast.reach[0], mast.reach[1], rolls.y));
+                const from = select(isRooted, float(span / 2), select(way.greaterThan(0), float(0), float(span)));
+                const to = from.add(way.mul(reached));
+                const height = corner.y.add(mix(mast.height[0], mast.height[1], rolls.z));
+                const line = mastLine(alongX ? bay.z : bay.x, alongX);
+                const base = alongX ? corner.x : corner.z;
+                const [low, high] = [base.add(min(from, to)), base.add(max(from, to))];
+                const [under, over] = [height.sub(thick), height.add(thick)];
+                keep(
+                    alongX
+                        ? boxHit(origin, inverse, vec3(low, under, line.sub(thick)), vec3(high, over, line.add(thick)))
+                        : boxHit(origin, inverse, vec3(line.sub(thick), under, low), vec3(line.add(thick), over, high)),
+                    parts.mast,
+                );
+            });
         });
     }
     return { nearest, part };
@@ -336,11 +412,12 @@ const mastLine = (row: Node<'float'>, alongX: boolean) =>
         .mul(structureBeyondConfig.mast.strays)
         .add(row.add(0.5).mul(structureBeyondConfig.span));
 
-/** What hangs over the canyons before whatever stands behind it: how far along the ray, how much of a pixel it covers, and its red light. */
-type Wires = { distance: Node<'float'>; cover: Node<'float'>; light: Node<'float'> };
+/** What hangs over the canyons before whatever stands behind it: how far along the ray, how much of a pixel it covers, its red light,
+ * and the light of the lamps along its walkways. */
+type Wires = { distance: Node<'float'>; cover: Node<'float'>; light: Node<'float'>; lamps: Node<'float'> };
 
 /**
- * The cables and the aerials over the two canyons a room looks out along. Each bay of a canyon has one upright plane they all hang in, across
+ * The cables, the aerials and the walkways over the two canyons a room looks out along. Each bay of a canyon has one upright plane they all hang in, across
  * it, so a ray need only be tried where it passes through the nearest few of those planes. `until` is where the ray ends.
  */
 const wiresBefore = (
@@ -348,8 +425,13 @@ const wiresBefore = (
     until: Node<'float'>,
     seconds: Node<'float'>,
 ): Wires => {
-    const { span, storey, cable, mast, aerial } = structureBeyondConfig;
-    const found = { distance: float(1e9).toVar(), cover: float(0).toVar(), light: float(0).toVar() };
+    const { span, storey, cable, mast, aerial, walkway } = structureBeyondConfig;
+    const found = {
+        distance: float(1e9).toVar(),
+        cover: float(0).toVar(),
+        light: float(0).toVar(),
+        lamps: float(0).toVar(),
+    };
     const tryPlane = (alongX: boolean, bays: number) => {
         const [ahead, column, row] = alongX ? [ray.z, well.y, well.x] : [ray.x, well.x, well.y];
         const way = select(ahead.greaterThan(0), 1, -1);
@@ -383,6 +465,18 @@ const wiresBefore = (
                 const steep = sqrt(slope.mul(slope).add(1)).toVar();
                 for (const deeper of cable.strands)
                     cover.assign(max(cover, coverOf(abs(fast.sub(hangs.mul(sag).mul(deeper))).div(steep), half)));
+            });
+            // A walkway, its rail a line over it, and its lamps.
+            const walked = fract(roll.mul(83.1)).toVar();
+            If(walked.lessThan(walkway.chance).and(isLeft).and(isRight), () => {
+                const up = over.sub(mix(walkway.height[0], walkway.height[1], walked.div(walkway.chance))).toVar();
+                const post = abs(fract(beside.div(2)).sub(0.5)).mul(2);
+                const isRailed = up.greaterThan(0).and(up.lessThan(walkway.rail));
+                cover.assign(max(cover, coverOf(abs(up), float(0.2))));
+                cover.assign(max(cover, coverOf(abs(up.sub(walkway.rail)), float(0.035))));
+                cover.assign(max(cover, select(isRailed, coverOf(post, float(0.03)), float(0))));
+                const lamp = vec2(fract(beside.div(walkway.lamps)).sub(0.5).mul(walkway.lamps), up.sub(walkway.lampAt));
+                found.lamps.addAssign(float(0.03).div(dot(lamp, lamp).add(pixel.mul(pixel)).add(0.02)));
             });
             // The mast of the tower on the one side or the other that points out here, and the aerial at the end of it.
             const points = fract(canyon.mul(0.5)).greaterThan(0.25).select(1, -1).toVar();
@@ -477,13 +571,41 @@ const castFace = (
     column: Node<'float'>,
     { footprint, spread, night }: SeenFrom,
 ) => {
-    const { course, window, recess } = structureBeyondConfig;
+    const { course, window, recess, door } = structureBeyondConfig;
     const row = floor(point.y.div(course.height)).toVar();
     const inRow = fract(point.y.div(course.height)).mul(course.height).toVar();
     // Courses go in runs of five, so a face reads as a few great orders and not as stripes.
     const kind = hash13(vec3(floor(row.add(column).div(5)), column, 1.3)).toVar();
     const isRibbed = kind.lessThan(course.ribs);
     const isWindows = kind.greaterThanEqual(course.ribs).and(kind.lessThan(course.ribs + course.windows));
+
+    // A gallery runs along the middle course of its run: a slot in the wall with a rail before it, and doors, a lamp over a few.
+    const galleries = course.ribs + course.windows;
+    const isGallery = kind
+        .greaterThanEqual(galleries)
+        .and(kind.lessThan(galleries + course.galleries))
+        .and(abs(fract(row.add(column).div(5)).sub(0.5)).lessThan(0.05));
+    const slot = float(1).toVar();
+    const doorLight = float(0).toVar();
+    If(isGallery, () => {
+        const past = fract(across.div(door.apart))
+            .mul(door.apart)
+            .sub(door.apart / 2)
+            .toVar();
+        const isDoor = clamp(float(0.47).sub(abs(past)).div(footprint).add(0.5), 0, 1).mul(
+            band(inRow, 0.1, 2.2, footprint),
+        );
+        const rail = band(inRow, 1.02, 1.1, footprint).add(
+            band(fract(across.div(1.6)).mul(1.6), 0, 0.05, footprint).mul(band(inRow, 0, 1.1, footprint)),
+        );
+        slot.assign(mix(1, mix(0.3, 0.75, max(isDoor, rail)), band(inRow, 0.02, 2.9, footprint)));
+        const isBurning = hash13(vec3(floor(across.div(door.apart)), row, column.add(6.1))).lessThan(door.lit);
+        const off = past.mul(past).add(inRow.sub(2.45).mul(inRow.sub(2.45)));
+        const pool = float(0.1)
+            .div(off.add(footprint.mul(footprint)).add(0.07))
+            .mul(band(inRow, 0.02, 2.9, footprint));
+        doorLight.assign(select(isBurning, pool, float(0)));
+    });
 
     // A rib is round: pale along its belly, where the light from below reaches it, and lost in shadow over that.
     const rib = mix(0.5, 1.12, smoothstep(course.height, 0.3, inRow));
@@ -507,28 +629,56 @@ const castFace = (
         float(0),
     ).toVar();
 
+    // A stair goes up some of them, a flight this way and a flight that, with a light at every other landing.
+    const stair = float(0).toVar();
+    const landing = float(0).toVar();
+    If(cut.greaterThan(0.01).and(fract(deep.mul(613)).lessThan(recess.stairs)), () => {
+        const run = broad.sub(1).toVar();
+        const flights = inside.y.sub(1).div(6.4).toVar();
+        const turn = abs(fract(flights).mul(2).sub(1)).toVar();
+        const steep = sqrt(run.mul(run).add(10.3));
+        const aside = abs(inside.x.sub(1).sub(turn.mul(run)))
+            .mul(3.2)
+            .div(steep);
+        stair.assign(clamp(float(0.2).sub(aside).div(footprint).add(0.5), 0, 1));
+        const end = vec2(
+            inside.x.sub(1.6),
+            abs(fract(flights.add(0.5)).sub(0.5))
+                .mul(6.4)
+                .sub(0.9),
+        );
+        landing.assign(float(0.011).div(dot(end, end).add(footprint.mul(footprint)).add(0.06)));
+    });
+
     const roll = hash13(vec3(floor(across.div(window.spacing)), row, column)).toVar();
     const isBusy = hash13(vec3(row, column, 5.5)).lessThan(mix(window.busyChance, window.night, night));
     const isLit = isWindows.and(isBusy).and(roll.lessThan(window.busy));
     const strength = fract(roll.mul(97)).mul(0.9).add(0.35);
     const tone = mix(0.82, 1.12, hash13(vec3(floor(row.div(10)), column, 2.2)));
     const relief = select(isRibbed, ribs, select(isWindows, paneOf(footprint).mul(-0.45).add(1), float(1)));
-    const wall = tone.mul(relief).mul(joints.mul(-0.16).add(1));
-    // Milky glass, lit from far behind, each pane as bright as whatever burns there.
+    const wall = tone.mul(relief).mul(slot).mul(joints.mul(-0.16).add(1));
+    // Milky glass between close bars, lit from far behind: it is made out only where all round it is dark.
     const isGlass = kind.greaterThan(1 - course.glass);
-    const glass = vec3(0).toVar();
-    If(isGlass, () => {
-        const pane = hash13(vec3(floor(across.div(7.5)), row, column.add(4.4)));
-        const bar = max(joints, band(fract(across.div(1.875)).mul(1.875), 0, 0.12, footprint));
-        glass.assign(coldLight.mul(pane.mul(0.03).add(0.05)).mul(bar.oneMinus()));
-    });
+    const bars = band(fract(across.div(0.9)).mul(0.9), 0, 0.3, footprint);
+    const glass = coldLight.mul(
+        select(
+            isGlass,
+            bars
+                .oneMinus()
+                .mul(joints.oneMinus())
+                .mul(mix(0.022, 0.006, night)),
+            float(0),
+        ),
+    );
     return {
-        shade: mix(wall, tone.mul(0.34), cut),
+        shade: mix(wall, tone.mul(stair.mul(0.5).add(0.3)), cut),
         glow: lightOf(hash13(vec3(floor(row.div(6)), column, 3.7)))
             .mul(select(isLit, paneOf(max(footprint, spread)).mul(strength), float(0)))
             .mul(1.5)
             .add(glass)
-            .mul(cut.oneMinus()),
+            .add(lampLight.mul(doorLight))
+            .mul(cut.oneMinus())
+            .add(coldLight.mul(landing.mul(cut))),
     };
 };
 
@@ -542,7 +692,11 @@ const faceOf = (point: Node<'vec3'>, normal: Node<'vec3'>, at: StructureHit, see
     const { footprint } = seen;
     const level = abs(normal.y).greaterThan(0.5);
     const across = select(abs(normal.x).greaterThan(0.5), point.z, point.x).toVar();
-    const column = bay.x.add(bay.z.mul(17)).add(part.mul(5.3)).toVar();
+    // One mass is one building, whatever bay of it this is.
+    const place = inDistrict(bay.xz).toVar();
+    const isWhole = isMass(place).and(part.equal(parts.tower)).toVar();
+    const own = select(isWhole, floor(bay.xz.sub(place)), bay.xz);
+    const column = own.x.add(own.y.mul(17)).add(part.mul(5.3)).toVar();
     const cast = castFace(point, across, column, seen);
     const height = point.y.add(deck.thickness).sub(bay.y.mul(storey)).toVar();
     const onMast = part.greaterThanEqual(parts.mast);
@@ -567,7 +721,8 @@ const faceOf = (point: Node<'vec3'>, normal: Node<'vec3'>, at: StructureHit, see
     const levelShade = select(normal.y.lessThan(0), ribs.mul(0.5).add(0.6), float(1));
     // The storey over a face stands out over it as often as not.
     const shadowed = mix(overhang.dark, 1, smoothstep(storey, storey - overhang.reach, height));
-    const onTower = part.equal(parts.tower);
+    const steps = tierOf(bay.y, columnAt(bay.xz).kind).isTop;
+    const onTower = part.equal(parts.tower).and(steps).and(isWhole.not());
     const upRight = cast.shade.mul(select(onTower, shadowed, float(1)));
     return {
         /** How much of a lamp's light it gives back, against plain concrete. */
@@ -609,7 +764,11 @@ const lidOver = (shared: SharedUniforms, point: Node<'vec3'>, well: Node<'vec3'>
     // A bank is rows of tubes, each in a tray of its own.
     const bank = band(off.x, 0, lid.bank, footprint).mul(band(off.y, 0, lid.bank, footprint));
     const tubes = band(fract(point.x.div(3)).mul(3), 0, 1.7, footprint);
-    const isOpen = hasTower(bay, well).not();
+    // Over a gulf most banks have long been dark, and what is left of them lies in no order.
+    const place = inDistrict(bay);
+    const isGulf = min(place.x, place.y).lessThan(structureBeyondConfig.district.gulf);
+    const isBurning = hash13(vec3(bay.x, 8.8, bay.y)).lessThan(select(isGulf, lid.left, 0.85));
+    const isOpen = hasTower(bay, well).not().and(isBurning);
     return {
         shade: max(great.mul(0.5), small.mul(0.2)).add(0.1),
         glow: select(isOpen, lampsOverhead(shared).mul(bank.mul(tubes).mul(lid.burns)), vec3(0)),
@@ -749,6 +908,68 @@ const rainOver = (shared: SharedUniforms, direction: Node<'vec3'>, seen: Node<'f
     return light;
 };
 
+/** How much darker than the haze mass still stands `distance` metres off, where the haze lies `thick` on it. */
+const tailAt = (distance: Node<'float'>, thick: Node<'float'>) => {
+    const { near, fades } = structureBeyondConfig.far;
+    return exp(distance.div(-fades).mul(thick.div(0.0115).max(1))).mul(near);
+};
+
+/**
+ * What stands past the last bay looked through, where a canyon goes on that far: rank behind rank of masses, each paler than the one before it,
+ * so there is never an end to it, only less and less to make out. `air` is the haze behind them all.
+ */
+const ranksBefore = (direction: Node<'vec3'>, air: Node<'vec3'>, thick: Node<'float'>) => {
+    const { far, shownTo } = structureBeyondConfig;
+    const colour = air.toVar();
+    const alongX = abs(direction.x).greaterThan(abs(direction.z)).toVar();
+    const ahead = select(alongX, direction.x, direction.z).toVar();
+    const way = select(ahead.greaterThan(0), 1, -1).toVar();
+    const [stood, aside, sideways] = [
+        select(alongX, cameraPosition.x, cameraPosition.z).mul(way).toVar(),
+        select(alongX, cameraPosition.z, cameraPosition.x),
+        select(alongX, direction.z, direction.x),
+    ];
+    // They stand where they stand in the world, and the eye comes nearer to them.
+    const first = floor(stood.add(shownTo.ahead).div(far.apart)).add(1).toVar();
+    for (let behind = far.ranks - 1; behind >= 0; behind--) {
+        const rank = first.add(behind).toVar();
+        const distance = rank.mul(far.apart).sub(stood).div(abs(ahead).max(0.2)).toVar();
+        const across = aside
+            .add(sideways.mul(distance))
+            .div(far.broad)
+            .add(fract(rank.mul(0.618)))
+            .toVar();
+        const height = cameraPosition.y.add(direction.y.mul(distance)).toVar();
+        const pixel = distance.mul(1.45).div(screenSize.y).toVar();
+        const rolls = rollsOf(
+            hash13(vec3(floor(across), rank.mul(way), floor(height.div(145).add(rank.mul(0.37))))),
+        ).toVar();
+        const half = mix(0.24, 0.5, rolls.y);
+        const upright = clamp(
+            half
+                .sub(abs(fract(across).sub(0.5)))
+                .mul(far.broad)
+                .div(pixel)
+                .add(0.5),
+            0,
+            1,
+        );
+        const laid = fract(height.div(145).add(rank.mul(0.37)))
+            .mul(145)
+            .sub(rolls.w.mul(90))
+            .toVar();
+        const level = clamp(min(laid, float(26).sub(laid)).div(pixel).add(0.5), 0, 1).mul(
+            select(rolls.z.lessThan(0.4), 1, 0),
+        );
+        const stands = max(upright.mul(select(rolls.x.lessThan(far.stands), 1, 0)), level);
+        const light = hash13(vec3(floor(across.mul(far.broad).div(5)), floor(height.div(4)), rank));
+        const burning = select(light.lessThan(far.lit), light.div(far.lit).mul(0.09), float(0));
+        const tail = tailAt(distance, thick).mul(stands).toVar();
+        colour.assign(mix(colour, air.mul(0.12), tail).add(coldLight.mul(burning.mul(tail))));
+    }
+    return colour;
+};
+
 /** What the haze's own colour turns to between the towers: a little greener, as light come a long way through dust. */
 const hazeTint = vec3(0.9, 1.04, 1);
 
@@ -812,7 +1033,10 @@ export const structureBeyond = (
             const thick = airAt(point.xz, 0).toVar();
             const lying = min(thick.a, passing.thins).add(max(thick.a.sub(passing.thins), 0).mul(passing.kept));
             const haze = vec4(thick.rgb, lying.mul(mix(...uncovered.thick, vastness))).toVar();
-            const open = haze.rgb.mul(hazeTint).toVar();
+            const open = haze.rgb
+                .mul(hazeTint)
+                .mul(mix(1, structureBeyondConfig.byDay, day))
+                .toVar();
             const airOver = (height: Node<'float'>) => open.mul(burnsAt(height, day)).add(ownLightAt(height, night));
             const air = airOver(point.y).toVar();
             const colour = air.toVar();
@@ -821,7 +1045,12 @@ export const structureBeyond = (
                 // How wide a pixel is where the ray lands, so far detail blurs into a glimmer, not a flicker.
                 const slant = max(abs(dot(normal, direction)), 0.2);
                 const footprint = distance.mul(1.45).div(screenSize.y).div(slant);
-                clear.assign(clearThrough(shared, distance, point.y, haze.a.mul(passing.veil)));
+                clear.assign(
+                    max(
+                        clearThrough(shared, distance, point.y, haze.a.mul(passing.veil)),
+                        tailAt(distance, haze.a).mul(vastness),
+                    ),
+                );
                 const carried = clearThrough(shared, distance, point.y, haze.a.mul(passing.carry)).toVar();
                 const veiled = clear.oneMinus().toVar();
                 const spread = veiled.mul(passing.spread);
@@ -849,6 +1078,8 @@ export const structureBeyond = (
                     .mul(shade)
                     .add(lamps.mul(concrete));
                 colour.assign(lit.mul(clear).add(air.mul(veiled)).add(glow.mul(carried)));
+            }).ElseIf(vastness.greaterThan(0.3), () => {
+                colour.assign(mix(air, ranksBefore(direction, air, haze.a), smoothstep(0.3, 1, vastness)));
             });
             colour.addAssign(struckLight(shared, direction, { point, normal, seen: distance, clear }));
             colour.addAssign(air.mul(rainOver(shared, direction, distance)));
@@ -857,12 +1088,13 @@ export const structureBeyond = (
                 distance.sub(begun),
                 shared.u_time,
             );
-            If(wires.cover.add(wires.light).greaterThan(0.001), () => {
+            If(wires.cover.add(wires.light).add(wires.lamps).greaterThan(0.001), () => {
                 const hung = min(wires.distance, distance).add(begun).toVar();
                 const height = cameraPosition.y.add(direction.y.mul(hung)).toVar();
                 const veiled = clearThrough(shared, hung, height, haze.a.mul(passing.veil)).oneMinus();
                 colour.assign(mix(colour, airOver(height).mul(veiled.mul(0.96).add(0.02)), wires.cover));
                 colour.addAssign(beaconLight.mul(min(wires.light, 3)));
+                colour.addAssign(lampLight.mul(min(wires.lamps, 1.5)).mul(veiled.mul(-0.7).add(1)));
             });
             result.assign(vec4(colour, clamp(airAt(point.xz, 3).r, 0, 1)));
         });

@@ -179,6 +179,12 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
 - it is a city of cast concrete, built on over itself far past any use, after *NaissanceE* and *Blame!*: huge plain masses,
   ribbed like stacks of slabs or cut with a recess as tall as a building, with a few strings of small windows, courses of milky
   glass and seams of cold light under its decks, as the halls have;
+- **its bays keep no even beat.** Every `district` has a gulf four bays wide each way and, where they meet, a mass as broad as a quarter of
+  a town without a gap in it. Towers keep their shape for one to four storeys (`tierOf`), so no step comes on a beat either;
+- **something the size of a person is in sight nearly anywhere**: doors and a rail along the galleries, stairs in the recesses, lit
+  footbridges over the canyons. Keep them: without them nothing tells how large the rest is;
+- **it has no far end.** Mass keeps a little of its darkness however thick the haze (`tailAt`), and past the last bay looked through, ranks of it
+  stand one behind another, each paler (`ranksBefore`);
 - **all of it is indoors.** A `lid` closes it over, so high that it has weather under it, and there is no sky. Banks of great lamps in the
   lid, over every canyon, are its daylight. They follow the hours (`u_hourSun`): white by day, amber as they cool, out at dusk and a dim
   blue through the night. `SkyDome` works out no sky where the structure covers it;

@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the size of the megastructure
+
+This applies to every dream. The rooms you have already seen stay where they are.
+
+- Some of the drops in the megastructure are four times as wide as they were. They were always that wide. It was the haze that was polite about it.
+- One of the buildings is the size of a district. It has doors. They are the usual size for doors, which does not help.
+- There are footbridges across, with the lamps left on, and stairs, and galleries with a rail. Somebody was expected.
+- It no longer stops where you cannot see any further.
+- Most of the lamps in the ceiling have burnt out. It took them a long time.
+- It storms less often in there. When it does, you will notice.
+
 ## 2 January 2027, going somewhere else
 
 This is for dreams begun from now on.
