@@ -172,6 +172,8 @@ type JourneyShape = {
     departures?: true;
     /** Whether some floors of the metro were built lately, with glass along their platforms (`metroLines.ts`). */
     modernStations?: true;
+    /** Whether long crossings run out over the gulfs of the megastructure (`causeways.ts`). */
+    causeways?: true;
     /** Whether a railway runs through the estate on the hill (`hillEstate.ts`), out of one tunnel and into another. */
     railways?: true;
     /** Whether a convent stands on the cliffs between the hotels, the baths and the church (`cliffs.ts`). */
@@ -2208,6 +2210,65 @@ export const journeyEditions = {
         start: roundTheHouse,
         blindWays: shortBlindWays,
     },
+    /** As the sixtieth, and long crossings out over the gulfs of the megastructure. */
+    61: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        hotelRuns: true,
+        machineHalls: true,
+        longAisles: true,
+        shutGardens: true,
+        metro: true,
+        longPassages: true,
+        depots: true,
+        viaducts: true,
+        airport: true,
+        wideField: true,
+        departures: true,
+        modernStations: true,
+        causeways: true,
+        railways: true,
+        circulation: true,
+        cliffs: true,
+        oldTown: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'gardens',
+        arrivals: ['wood', 'town', 'nave'],
+        climbs: true,
+        oneSea: true,
+        tideSpurs: true,
+        seaForms: true,
+        climates: 'passages',
+        joinedStreets: true,
+        villaBuildings: true,
+        longRailway: true,
+        homeStreets: { leaving: 12, returning: 9, radius: 10 },
+        homeHill: 'bothWays',
+        start: roundTheHouse,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -2437,6 +2498,12 @@ export const laysModernStations = (edition: JourneyEdition): boolean => {
     return modernStations === true;
 };
 
+/** Whether long crossings run through the megastructure in worlds planned by `edition`. */
+export const laysCauseways = (edition: JourneyEdition): boolean => {
+    const { causeways }: JourneyShape = journeyEditions[edition];
+    return causeways === true;
+};
+
 /** Whether a convent stands on the cliffs in worlds planned by `edition`. */
 export const laysCliffs = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -2501,7 +2568,7 @@ export const climbsFromCliffs = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 60;
+export const latestJourney: JourneyEdition = 61;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
