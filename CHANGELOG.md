@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 2 January 2027, the walls of the megastructure
+
+This applies to every dream. In the one you are in, it applies to the rooms you have not seen yet.
+
+- Some rooms of the megastructure no longer have walls. They were not holding anything back. You can look up, and down, and straight ahead, and none of it ends.
+- In one of them the bridges meet on a pier. There is a bench. In another the floor stops, and a walk goes on a little further without it. There is a bench there as well.
+- The structure beyond has been rebuilt. It is heavier. Everything in it now rests on something, which rests on something else. Nobody has reached the first thing.
+- The light comes from underneath. It is best not to ask what it is for.
+- The holes in the concrete are round again.
+
 ## 2 January 2027, the moon in the canyon
 
 This applies to every dream, including the one you are in.
