@@ -3,6 +3,7 @@ import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
+import type { SlotInput } from '../MeshBatcher';
 import { Skin } from '../Skin';
 import { addShatteredGlass, addStruckPane, type PaneState } from './shatteredGlass';
 
@@ -242,4 +243,128 @@ export const addTouchMachine = (context: ChunkContext, placement: PropPlacement,
         mesh.box('screen', [0.12, 0.82, 0.216], [0.28, 0.94, 0.228]);
         mesh.box('paintBlue', [-0.38, 1.82, 0.216], [0.38, 1.94, 0.226]);
         context.addBoxCollider({ x0: -0.42, x1: 0.42, z0: -0.3, z1: 0.24 });
+    });
+
+/** The side of an escalator in a station built lately: how high its steel stands, its glass and its black rail, and how far the rail turns out past each end. */
+const balustrade = { skirt: 0.24, glass: 0.9, rail: 0.95, pane: 1.25, turn: 0.33 } as const;
+
+/**
+ * A side between two escalators from its `foot` up to its `head`: a low wall of steel, glass over it with a black rail round the edge, and
+ * a line of light along under the rail. `broken` is the share of its panes that are gone. It is drawn, and stops nobody by itself.
+ */
+export const addGlassBalustrade = (
+    context: ChunkContext,
+    { foot, head }: { foot: Vec3; head: Vec3 },
+    { lamps, broken, random }: { lamps: FixtureState; broken: number; random: SeededRandom },
+): void => {
+    const { mesh } = context;
+    const { skirt, glass, rail, pane, turn } = balustrade;
+    const long = Math.hypot(head[0] - foot[0], head[2] - foot[2]);
+    const [alongX, alongZ] = [(head[0] - foot[0]) / long, (head[2] - foot[2]) / long];
+    /** A point of its side: so far along from the foot, so high over its foot line, and so far out of its middle. */
+    const at = (along: number, up: number, out = 0): Vec3 => [
+        foot[0] + alongX * along - alongZ * out,
+        foot[1] + Math.max(0, Math.min(1, along / long)) * (head[1] - foot[1]) + up,
+        foot[2] + alongZ * along + alongX * out,
+    ];
+    const band = (slot: SlotInput, [from, to]: Vec2, [low, high]: Vec2, half: number): void => {
+        for (const side of [-1, 1])
+            mesh.quad(
+                slot,
+                [
+                    at(from, low, side * half),
+                    at(to, low, side * half),
+                    at(to, high, side * half),
+                    at(from, high, side * half),
+                ],
+                [-alongZ * side, 0, alongX * side],
+            );
+    };
+    const top = (slot: SlotInput, high: number, half: number): void =>
+        mesh.quad(
+            slot,
+            [at(0, high, -half), at(long, high, -half), at(long, high, half), at(0, high, half)],
+            [0, 1, 0],
+        );
+    band('airframeGrey', [0, long], [0, skirt], 0.07);
+    top('airframeGrey', skirt, 0.07);
+    band('metalDark', [0, long], [0, 0.035], 0.074);
+    const panes = Math.max(1, Math.round(long / pane));
+    for (let index = 0; index < panes; index++) {
+        const [from, to] = [(index / panes) * long + 0.006, ((index + 1) / panes) * long - 0.006];
+        if (!random.chance(broken)) {
+            band('glass', [from, to], [skirt, glass], 0.006);
+            continue;
+        }
+        // What is left of it stands in the steel, like teeth.
+        for (let tooth = from; tooth < to - 0.05; ) {
+            const wide = Math.min(to - tooth, random.range(0.07, 0.22));
+            const peak = random.range(0.03, 0.2);
+            const points = [
+                at(tooth, skirt),
+                at(tooth + wide, skirt),
+                at(tooth + wide * random.next(), skirt + peak),
+            ] as const;
+            for (const side of [-1, 1]) mesh.triangle('glass', points, [-alongZ * side, 0, alongX * side]);
+            tooth += wide;
+        }
+    }
+    if (lamps === 'dead') band('metalPaint', [0, long], [glass - 0.012, glass + 0.012], 0.02);
+    else band({ material: 'tube', animation: behaviorOf(lamps) }, [0, long], [glass - 0.012, glass + 0.012], 0.02);
+    // The rail runs on level past either end, and round down into the steel.
+    const middle = (rail + 0.06) / 2;
+    const round = (end: number, way: number): Vec3[] =>
+        Array.from({ length: 9 }, (_, step) => {
+            const angle = (step / 8) * Math.PI;
+            return at(end + way * Math.sin(angle) * turn, middle + Math.cos(angle) * (rail - middle));
+        });
+    const line = [...round(0, -1).reverse(), ...round(long, 1)];
+    for (let index = 1; index < line.length; index++) mesh.tube('rubber', line[index - 1], line[index], 0.04, 8, true);
+    // The steel its rail runs back into, past either end.
+    for (const [from, to] of [
+        [-turn * 0.8, 0],
+        [long, long + turn * 0.8],
+    ] as const) {
+        band('airframeGrey', [from, to], [0, skirt], 0.07);
+        const corners = [at(from, skirt, -0.07), at(to, skirt, -0.07), at(to, skirt, 0.07), at(from, skirt, 0.07)];
+        mesh.quad('airframeGrey', corners as [Vec3, Vec3, Vec3, Vec3], [0, 1, 0]);
+    }
+};
+
+/** A hoarding in a station built lately: a flat case with light behind the whole of its face, and nothing on it. Where it is `struck` the face is mostly gone. */
+export const addLightHoarding = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    {
+        width,
+        bottom,
+        tall,
+        lamps,
+        struck,
+    }: {
+        width: number;
+        bottom: number;
+        tall: number;
+        lamps: FixtureState;
+        struck?: SeededRandom;
+    },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const [half, top] = [width / 2, bottom + tall];
+        mesh.box('metalDark', [-half - 0.03, bottom - 0.03, -0.14], [half + 0.03, top + 0.03, 0.03], ['n']);
+        const isLit = lamps !== 'dead' && !struck;
+        const face = isLit ? ({ material: 'hoardingLight', animation: behaviorOf(lamps) } as const) : 'paintCream';
+        mesh.quad(
+            face,
+            [
+                [-half, bottom, 0.033],
+                [half, bottom, 0.033],
+                [half, top, 0.033],
+                [-half, top, 0.033],
+            ],
+            [0, 0, 1],
+        );
+        if (struck)
+            addStruckPane(context, { across: [-half, half], up: [bottom, top], out: 0.045, state: 'broken' }, struck);
     });

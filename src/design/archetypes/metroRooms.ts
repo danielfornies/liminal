@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { type RaisedOpening, raisedOpenings, wallFrame } from '../../construction/elements/levels';
-import { addBulb } from '../../construction/elements/lighting';
-import { addEdgeGuard } from '../../construction/elements/organic';
+import { addBulb, behaviorOf } from '../../construction/elements/lighting';
+import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
 import { addFirePit } from '../../construction/props/hellProps';
@@ -15,7 +15,13 @@ import {
     shelterBunkSize,
     ticketGateSize,
 } from '../../construction/props/metroProps';
-import { addGlassGate, addLineLamp, addSteelColumn, addTouchMachine } from '../../construction/props/modernMetroProps';
+import {
+    addGlassBalustrade,
+    addGlassGate,
+    addLineLamp,
+    addSteelColumn,
+    addTouchMachine,
+} from '../../construction/props/modernMetroProps';
 import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addTicketDesk } from '../../construction/props/spaProps';
 import { clamp, lerp, middleOfSpan } from '../../shared/math';
@@ -23,11 +29,11 @@ import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { StairLook } from '../stairLooks';
-import { wearStateOf } from '../wear';
+import { type WearState, wearStateOf } from '../wear';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { buildSpiralHall, raisedCeiling } from './levels';
-import { isGivenUp, isModern, isMosaic, metroIronOf, metroLamps, metroWearOf } from './metro';
+import { isGivenUp, isModern, isModernThrough, isMosaic, metroIronOf, metroLamps, metroWearOf } from './metro';
 import {
     type AxisFrame,
     alongWall,
@@ -216,8 +222,44 @@ const metroShelter: Archetype = {
 /** A bank of escalators in its wall's frame: its middle along the wall, and where it stands at either end, `[depth, height]`. */
 type Bank = { frame: FlightGround['frame']; middle: number; width: number; low: Vec2; high: Vec2 };
 
+/** The share of the glass along the escalators of a station built lately that has been broken, by how far gone it is. */
+const brokenSides: Record<WearState, number> = { kept: 0, tired: 0, left: 0.18, wrecked: 0.55 };
+
+/** The sides of a bank in a station built lately, in steel and glass, with light along under the rails. */
+const glazeBalustrades = (context: ChunkContext, { frame, middle, width, low, high }: Bank, lanes: number): void => {
+    const { worldSeed, coordinates } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro balustrades', low[1]));
+    const broken = brokenSides[wearStateOf(metroWearOf(context))];
+    for (let line = 0; line <= lanes; line++) {
+        const along = middle + (line / lanes - 0.5) * width;
+        const [head, foot] = [frame.point(along, high[0]), frame.point(along, low[0])];
+        addEdgeGuard(context, head, foot, [high[1], low[1]], { style: 'none' });
+        const lamps = fixtureState(random, metroLamps(context));
+        addGlassBalustrade(
+            context,
+            { foot: [foot[0], low[1], foot[1]], head: [head[0], high[1], head[1]] },
+            { lamps, broken, random },
+        );
+        if (lamps === 'dead' || line === 0 || line === lanes) continue;
+
+        for (const share of [0.24, 0.74]) {
+            const [x, z] = frame.point(along, lerp(high[0], low[0], share));
+            context.addLight([x, lerp(high[1], low[1], share) + 1.5, z], {
+                color: 0xf1f6ff,
+                candela: 9,
+                behavior: behaviorOf(lamps),
+            });
+        }
+    }
+};
+
 /** Walls of teak between the escalators of a bank, `lanes` of them, with the black rail that ran round each, and lamps standing along them. */
-const layBalustrades = (context: ChunkContext, { frame, middle, width, low, high }: Bank, lanes: number): void => {
+const layBalustrades = (context: ChunkContext, bank: Bank, lanes: number): void => {
+    if (isModernThrough(context)) {
+        glazeBalustrades(context, bank, lanes);
+        return;
+    }
+    const { frame, middle, width, low, high } = bank;
     const { mesh, random } = context;
     const odds = metroLamps(context);
     for (let line = 0; line <= lanes; line++) {
@@ -284,7 +326,9 @@ const layDoubled = (context: ChunkContext, { opening, ground, beside, landing }:
     const { mesh, placement } = context;
     const { frame, width, middle, run } = ground;
     const [half, far] = [opening.level / 2, headDepth + run];
-    const guard = { style: 'parapet', material: 'teak', height: 1 } as const;
+    const guard: GuardOptions = isModernThrough(context)
+        ? { style: 'glass', height: 1 }
+        : { style: 'parapet', material: 'teak', height: 1 };
     const flank = context.info.zone.materials.wallUpper;
     layHead(context, opening, ground, { stone: 'metalDark', guard, open: [middle - width / 2, middle + width / 2] });
     for (const { at, start, heading, from } of [

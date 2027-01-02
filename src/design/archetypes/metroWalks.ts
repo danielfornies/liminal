@@ -6,14 +6,17 @@ import { buildTunnel, type Tunnel, type TunnelOptions } from '../../construction
 import { addHoop, runAlong } from '../../construction/elements/tunnelFittings';
 import { tunnelSection } from '../../construction/elements/tunnelSections';
 import { addLineCap, addLineFence, addPosterFrame } from '../../construction/props/metroProps';
+import { addLightHoarding, addLineLamp } from '../../construction/props/modernMetroProps';
 import { clamp, lerp, smoothstep } from '../../shared/math';
+import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { type MetroPlace, metroPlaceAt, walkDepth, walkSwing } from '../metroLines';
 import { facingAlong } from '../seating';
+import { type WearState, wearStateOf } from '../wear';
 import type { ArchetypeId } from '.';
 import type { Archetype } from './archetype';
-import { isGivenUp, isModern, isMosaic, metroLamps } from './metro';
+import { isGivenUp, isModern, isModernThrough, isMosaic, metroLamps, metroWearOf } from './metro';
 import { passageHalf } from './metroLineKit';
 import { sprayLining } from './metroWear';
 import { type AxisFrame, alongHeading, alongIn, axisFrame, fixtureState } from './recipes';
@@ -143,11 +146,44 @@ const hangLamps = (context: ChunkContext, { roofOver }: Tunnel, field: WayField,
     const { random, size } = context;
     const odds = metroLamps(context);
     const fits = (at: Vec2) => at.every((value) => value > 0.9 && value < size - 0.9) && field(at) < -1;
-    for (const { at, heading } of spotsAlong(spines, 3.2, fits).slice(0, 8))
+    for (const { at, heading } of spotsAlong(spines, 3.2, fits).slice(0, 8)) {
+        if (isModernThrough(context)) {
+            // One line of light the length of the passage, in pieces that follow its bends.
+            const roof = roofOver(at);
+            addLineLamp(
+                context,
+                { position: at, turns: 0, pose: { yaw: Math.atan2(heading[0], heading[1]) + Math.PI / 2 } },
+                { long: 3.1, height: roof - 0.1, roof, state: fixtureState(random, odds, context.blackoutAt(at)) },
+            );
+            continue;
+        }
         context.underSoffit(roofOver(at), () =>
             context.mesh.withFrame({ position: at, turns: 0, pose: { yaw: Math.atan2(heading[0], heading[1]) } }, () =>
                 ceilingFixture('tube')(context, [0, 0], 'z', fixtureState(random, odds, context.blackoutAt(at))),
             ),
+        );
+    }
+};
+
+/** The share of a modern passage's hoardings whose face is broken, by how far gone it is. */
+const struckHoardings: Record<WearState, number> = { kept: 0, tired: 0, left: 0.25, wrecked: 0.7 };
+
+/** Hoardings lit from behind with nothing on them, down the wall of a passage in a station built lately. */
+const hangLightHoardings = (context: ChunkContext, tunnel: Tunnel, spacing: number): void => {
+    const { worldSeed, coordinates } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'metro hoardings'));
+    const struck = struckHoardings[wearStateOf(metroWearOf(context))];
+    for (const { at, normal } of flatSpots(tunnel, 1.3, spacing).slice(0, 7))
+        addLightHoarding(
+            context,
+            { position: add(at, normal, 0.09), ...facingAlong(normal), elevation: 0 },
+            {
+                width: 1.5,
+                bottom: 1.14,
+                tall: 0.92,
+                lamps: fixtureState(random, metroLamps(context)),
+                struck: random.chance(struck) ? random : undefined,
+            },
         );
 };
 
@@ -165,7 +201,8 @@ const hangPosters = (context: ChunkContext, tunnel: Tunnel, spacing: number): vo
 const fitWalk = (context: ChunkContext, tunnel: Tunnel, spines: Vec2[][], isBare: boolean): void => {
     if (!isBare) {
         runAlong(context, tunnel, { kind: 'rail', material: 'chrome', at: { height: 0.94 } });
-        hangPosters(context, tunnel, 2.5);
+        if (isModernThrough(context)) hangLightHoardings(context, tunnel, 4);
+        else hangPosters(context, tunnel, 2.5);
         return;
     }
     runAlong(context, tunnel, { kind: 'cables', count: 3, at: { height: 2.1 }, sides: 'one' });
