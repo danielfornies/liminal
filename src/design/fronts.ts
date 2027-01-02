@@ -57,6 +57,8 @@ const inTheWild: Partial<Record<ZoneId, Front>> = {
     parking: townBlock,
     // A block with no windows: nobody was ever meant to look into it, or out.
     mainframe: { height: 9, facing: 'boardConcrete', wall: 'facing' },
+    // The foot of a road going up, cast all in one.
+    viaduct: { height: 12, facing: 'panelConcrete', wall: 'facing' },
     // No sheet of concrete stands over the works: they come out in a face of their own plant.
     works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
 };
