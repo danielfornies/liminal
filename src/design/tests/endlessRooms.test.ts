@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { sides } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
-import { endlessDepth, isEndlessRoom } from '../endlessRooms';
+import { endlessDepth, endlessOdds, isEndlessRoom } from '../endlessRooms';
 import { zoneUnderSky } from '../openYards';
 import { weatherOdds } from '../weather';
 import { zones } from '../zones';
@@ -35,6 +35,14 @@ test.each([211, 422, 633])('world %i of the megastructure opens onto the endless
     });
     expect(shapes).not.toContain('open');
     expect(shapes.filter((kind) => kind === 'wall').length / shapes.length).toBeGreaterThan(0.25);
+});
+
+test('no other place has any such room, and the megastructure has a brink before it has a crossing', () => {
+    expect(endlessOdds({ openPlan: 2 })).toBeUndefined();
+    const odds = { voidCrossing: 1, brink: 1, endlessCrossing: 1 };
+    expect(endlessOdds(odds)).toEqual({ brink: 1, endlessCrossing: 1 });
+    expect(endlessOdds(odds, endlessDepth.brink)).toEqual({ brink: 1 });
+    expect(endlessOdds(odds, 1)).toBeUndefined();
 });
 
 describe('the weather inside the megastructure', () => {

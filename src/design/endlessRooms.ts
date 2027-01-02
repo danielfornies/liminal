@@ -71,7 +71,7 @@ export const endlessEdges = {
 export const endlessOdds = (odds: RoomOdds, depth: number = Number.POSITIVE_INFINITY): RoomOdds | undefined => {
     const from: Partial<Record<ArchetypeId, number>> = endlessDepth;
     const rooms = typedEntries(odds).filter(
-        ([id, weight = 0]) => weight > 0 && depth >= (from[id] ?? Number.POSITIVE_INFINITY),
+        ([id, weight = 0]) => isEndlessRoom(id) && weight > 0 && depth >= (from[id] ?? 0),
     );
     return rooms.length ? Object.fromEntries(rooms) : undefined;
 };
