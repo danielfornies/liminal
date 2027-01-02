@@ -1,6 +1,6 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
-import { plasterTexture } from '../textures/surfaceTextures';
-import { grout, hex, plain, swatches, tiles } from './helpers';
+import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
+import { grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     tile: tiles({
@@ -51,6 +51,9 @@ const textures = {
         grime: 0.25,
     }),
     skylight: recipe(() => plasterTexture({ seed: 18206, color: hex('#dfe4e4') })),
+    carpet: laidAt([1.6, 1.6], (meters) => carpetTexture({ seed: 18207, color: hex('#6b6169'), meters })),
+    carpetWorn: laidAt([1.6, 1.6], (meters) => carpetTexture({ seed: 18208, color: hex('#7f766f'), meters })),
+    carpetFresh: laidAt([1.6, 1.6], (meters) => carpetTexture({ seed: 18207, color: hex('#534857'), meters })),
     bandGreen: tiles({
         seed: 18205,
         size: 256,
@@ -109,8 +112,9 @@ export const mallMaterials = {
     /** The bottom of a fountain with the water gone: a tide line of lime on blue. */
     mallBasin: plain('#5f8fa0', 0.55),
     /** Carpet with the racks gone from it. */
-    mallCarpet: { ...plain('#57505a', 0.96), footstep: 'carpet' },
-    mallCarpetWorn: { ...plain('#6a6268', 0.96), footstep: 'carpet' },
-    mallCarpetFresh: { ...plain('#433c49', 0.96), footstep: 'carpet' },
+    mallCarpet: { kind: 'standard', ...textures.carpet, footstep: 'carpet' },
+    mallCarpetWorn: { kind: 'standard', ...textures.carpetWorn, footstep: 'carpet' },
+    /** The same where something stood on it, and nobody walked. */
+    mallCarpetFresh: { kind: 'standard', ...textures.carpetFresh, footstep: 'carpet' },
     mallCoin: plain('#b08d4c', 0.35, 0.9),
 } as const satisfies Record<string, MaterialSpec>;

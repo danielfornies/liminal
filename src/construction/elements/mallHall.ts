@@ -498,7 +498,7 @@ const glazeRoof = (context: ChunkContext, frame: AxisFrame, state: WearState, ra
 const layFloor = (context: ChunkContext, frame: AxisFrame, { band }: MallLook): void => {
     const { mesh } = context;
     const { gallery } = mallHall;
-    const lift = 0.006;
+    const lift = 0.014;
     for (const across of [gallery + 0.25, size - gallery - 0.25])
         mesh.level(band, frame.rect([0, size], [across - 0.15, across + 0.15]), lift);
     for (const along of [0, size / 3, (size * 2) / 3, size])
@@ -521,6 +521,80 @@ const layFloor = (context: ChunkContext, frame: AxisFrame, { band }: MallLook): 
             ],
             lift,
         );
+};
+
+/** What stands at the end of a concourse: how wide the front there is and how high, and how high up the clock hangs. */
+const endFront = { half: 2.9, head: 3.5, band: 4.9, out: 0.42, clock: 6.7, face: 0.72 } as const;
+
+/**
+ * Closes an end of the concourse that has no way through it with the front of a department store: a surround of tile, a grille let down in it, the
+ * ghost of a long name over that, and a clock that has stopped, with marks round it and no numbers.
+ */
+const closeEnd = (
+    context: ChunkContext,
+    side: Side,
+    look: MallLook,
+    { state, random }: { state: WearState; random: SeededRandom },
+): void => {
+    const { mesh, placement } = context;
+    const { half, head, band, out, clock, face } = endFront;
+    const middle = size / 2;
+    const wall = wallFrame(side);
+    const draw = blocksOn(mesh, wall.rect);
+    if (!placement.claim(wall.rect([middle - half - 0.5, middle + half + 0.5], [0, out + 0.1]), { borderMargin: -1 }))
+        return;
+
+    for (const way of [-1, 1]) {
+        const [a, b] = [middle + way * half, middle + way * (half + 0.5)];
+        draw(look.band, [Math.min(a, b), Math.max(a, b)], [0, band], [0, out]);
+    }
+    draw(look.band, [middle - half, middle + half], [head, band], [0, out]);
+    draw('darkPaint', [middle - half, middle + half], [0, head], [0, 0.03]);
+    const at = (along: number, up: number): Vec3 => {
+        const [x, z] = wall.point(along, out - 0.12);
+        return [x, up, z];
+    };
+    drawGrille(mesh, at, [middle - half, middle + half], [0.02, head]);
+    context.addSegmentCollider(wall.point(middle - half - 0.5, out), wall.point(middle + half + 0.5, out), 0.06);
+    const letters = random.integer(7, 11);
+    for (let letter = 0; letter < letters; letter++) {
+        const along = middle + ((letter + 0.5) / letters - 0.5) * 4.6;
+        const wide = (2.3 / letters) * random.range(0.6, 0.85);
+        draw('mallGhost', [along - wide, along + wide], [head + 0.38, band - 0.38], [out, out + 0.003]);
+    }
+    mesh.withFrame({ position: wall.point(middle, 0), turns: turnsFromWall[side], elevation: clock }, () => {
+        mesh.torus(look.trim, [0, 0, 0.06], face, 0.045, { axis: 'z' });
+        const ring = Array.from({ length: 33 }, (_, step): Vec3 => {
+            const angle = (step / 32) * Math.PI * 2;
+            return [Math.cos(angle) * face, Math.sin(angle) * face, 0.05];
+        });
+        for (let step = 0; step < 32; step++)
+            mesh.triangle('paintCream', [[0, 0, 0.05], ring[step], ring[step + 1]], [0, 0, 1]);
+        for (let mark = 0; mark < 12; mark++) {
+            const angle = (mark / 12) * Math.PI * 2;
+            const long = mark % 3 ? 0.08 : 0.15;
+            mesh.orientedBox(
+                'darkPaint',
+                [Math.sin(angle) * (face - 0.06 - long / 2), Math.cos(angle) * (face - 0.06 - long / 2), 0.056],
+                [0.025, long, 0.008],
+                [0, 0, -angle],
+            );
+        }
+        if (state === 'wrecked') return;
+
+        for (const [long, thick] of [
+            [0.36, 0.04],
+            [0.54, 0.026],
+        ]) {
+            const angle = random.range(0, Math.PI * 2);
+            mesh.orientedBox(
+                'darkPaint',
+                [(Math.sin(angle) * long) / 2, (Math.cos(angle) * long) / 2, 0.066],
+                [thick, long, 0.01],
+                [0, 0, -angle],
+            );
+        }
+    });
 };
 
 /**
@@ -555,4 +629,6 @@ export const raiseConcourse = (
         );
     }
     glazeRoof(context, frame, state, random);
+    for (const side of [frame.startSide, frame.endSide])
+        if (context.edgeKind(side) === 'wall') closeEnd(context, side, look, { state, random });
 };
